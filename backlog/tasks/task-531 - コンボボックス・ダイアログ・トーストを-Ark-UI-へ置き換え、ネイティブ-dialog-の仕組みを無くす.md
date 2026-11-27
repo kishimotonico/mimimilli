@@ -4,7 +4,7 @@ title: コンボボックス・ダイアログ・トーストを Ark UI へ置�
 status: In Progress
 assignee: []
 created_date: '2026-11-27 13:58'
-updated_date: '2026-11-27 16:09'
+updated_date: '2026-11-27 19:55'
 labels:
   - ui
 dependencies:
@@ -134,4 +134,12 @@ TASK-529 のマージ後に、別コミットで適用する。529.4 が ADR を
 - 「文脈」の Esc 協調の説明、「採らなかったもの」の表は変えない（判断の根拠であり、今回の書き換えに関係しない）
 - 順番の理由を書くので、「関連」の行に TASK-529 以降のタスク番号を足す必要は無い。段階4の親の番号が決まったら、関連に1つだけ足す
 - TASK-530 の AC3 が ADR の「5.40.0 は未対応」「メニューには finalFocusEl が無い」を書き換える。530 と本書き換えは別コミットにして、同じ文の編集が衝突しないようにする
+
+2026-11-28 引き継ぎ（夜間セッション終了時点）
+- 状態: TASK-530 は master にマージ済み（2188064f）。531.1 は完了（設計 doc-13、子 531.2〜531.6 を起票）。531.2 は実装とレビュー（Opus、コミット可）まで済み、ブランチ task-531.2-tag-combobox（db495e9f）。AC1・AC2 のみチェック済み。残りの確認手順は 531.2 の実装メモ
+- 次の一手: 531.2 の残りの確認（実ブラウザの AC3〜AC5、smoke と check・test、ユーザーの Windows 実機 IME）→ 統合ブランチ feat/task-531-ark-dialog-combobox へ fast-forward → 531.3。531.3 の着手前に、統合ブランチを master の最新へ追いつかせる
+- worktree: .worktrees/TASK-531.2（実装）、.worktrees/TASK-531.2-verify（検証用、7b32f972 のまま。使うときは merge --ff-only task-531.2-tag-combobox）。片付け待ち（ユーザー確認前）: .worktrees/TASK-530・TASK-530-verify（マージ済み）、.worktrees/TASK-531.1・-dialog・-combo・-focus（試作ハーネス。各ブランチにコミット済みで、Ark Combobox の配線の試作は task-531.1-combo の ark-dialog.tsx が最も新しい）
+- 試作の数字は doc-13 に転記済み。scratchpad の生ログは再起動で消えた
+- ユーザーへの未回答の確認: トーストを将来ライブラリを活かしたシンプルな実装に見直すドラフトを起票するか、上の worktree とブランチを片付けてよいか
+- 環境: 2026-11-28 未明、並列の負荷（フルテストの smoke の dev サーバー4組、検証の dev サーバーと Chrome、止められずに残った dev サーバー3組。load 108 を観測）の後にディスク I/O が上がって環境がフリーズし再起動した。重い確認（フルの test・smoke と実ブラウザ計測）は同時に走らせない。ユーザーは手間のかかる確認を omp など別エージェントに任せることを検討中。テストの重さ（smoke の dev サーバー4組、test の run-p での過剰な並列）の見直しは後日
 <!-- SECTION:NOTES:END -->
