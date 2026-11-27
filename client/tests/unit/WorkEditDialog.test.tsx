@@ -219,12 +219,10 @@ describe("WorkEditDialog", () => {
     await waitForReady();
 
     await userEvent.click(screen.getByRole("button", { name: "タグを追加" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "追加するタグ" }), {
-      target: { value: "癒し系" },
-    });
-    fireEvent.click(screen.getByRole("option", { name: /癒し系/ }));
+    await userEvent.type(screen.getByRole("combobox", { name: "追加するタグ" }), "癒し系");
+    await userEvent.click(screen.getByRole("option", { name: /癒し系/ }));
 
-    expect(screen.getByText("癒し系")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "タグ「癒し系」を削除" })).toBeInTheDocument();
     expect(editMutation.mutateAsync).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
