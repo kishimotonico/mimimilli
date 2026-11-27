@@ -21,9 +21,12 @@ export function findLayerTrigger(contentId: string): Element | null {
   return document.querySelector(`[aria-controls="${CSS.escape(contentId)}"]`);
 }
 
-/** 所属するポップオーバーまたは native dialog の内側へポータルする */
+/** 所属するポップオーバー・インラインのパネル・native dialog の内側へポータルする。インラインのパネルは data-layer-host で示す */
 export function layerContainer(anchor: Element | null): HTMLElement | null {
-  return anchor?.closest<HTMLElement>(`dialog, ${POPOVER_CONTENT_SELECTOR}`) ?? null;
+  return (
+    anchor?.closest<HTMLElement>(`dialog, ${POPOVER_CONTENT_SELECTOR}, [data-layer-host]`) ??
+    null
+  );
 }
 
 const popoverReturnTargets = new WeakMap<HTMLElement, RefObject<HTMLElement | null>>();

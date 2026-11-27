@@ -29,7 +29,7 @@ interface TagAddPopoverProps {
   onSelect: (tag: string) => void;
 }
 
-/** 「タグを追加」のボタンと、タグ入力のポップオーバー。親は flex の行で、インライン展開は行の下へ全幅で入る。Esc は TagCombobox が受ける */
+/** 「タグを追加」のボタンと、タグ入力のポップオーバー。親は flex の行で、インライン展開は行の下へ全幅で入る */
 export function TagAddPopover({
   suggestions,
   excludeTags,
@@ -115,7 +115,11 @@ export function TagAddPopover({
         </PopoverPopup>
       </MotionPopoverRoot>
       {mode === "inline" && (
-        <div ref={inlineRef} className={cn(layerPanelClass, "mt-1 basis-full")}>
+        <div
+          ref={inlineRef}
+          data-layer-host=""
+          className={cn(layerPanelClass, "mt-1 basis-full")}
+        >
           {combobox}
         </div>
       )}

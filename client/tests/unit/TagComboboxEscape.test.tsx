@@ -49,6 +49,23 @@ describe("TagCombobox Escape", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  it("リスト閉でもIME変換中のキーはonCancelも上の層も動かさず、既定動作は止めない", () => {
+    const { input, onCancel } = setup();
+    input.focus();
+    const reachedWindow = vi.fn();
+    window.addEventListener("keydown", reachedWindow);
+
+    const results = [
+      fireEvent.keyDown(input, { key: "Escape", keyCode: 229 }),
+      fireEvent.keyDown(input, { key: "Process", keyCode: 229 }),
+    ];
+    window.removeEventListener("keydown", reachedWindow);
+
+    expect(results).toEqual([true, true]);
+    expect(reachedWindow).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
   it("IME変換確定のEnterはタグを確定しない", async () => {
     const { input, onSelect } = setup();
     await userEvent.type(input, "睡");

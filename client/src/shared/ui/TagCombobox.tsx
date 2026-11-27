@@ -132,6 +132,7 @@ export default function TagCombobox({
     collection,
     disabled,
     inputValue: input,
+    value: [],
     open,
     inputBehavior: "autohighlight",
     selectionBehavior: "clear",

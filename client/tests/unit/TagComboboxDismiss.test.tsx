@@ -9,6 +9,7 @@ async function openList() {
     <div data-testid="scroller">
       <TagCombobox suggestions={["ASMR"]} onSelect={vi.fn()} onCancel={vi.fn()} />
       <button type="button">外側</button>
+      <p data-testid="plain">フォーカスできない外側</p>
     </div>,
   );
   const input = screen.getByRole("combobox");
@@ -24,7 +25,7 @@ describe("TagCombobox リストの閉じ方", () => {
     const input = await openList();
     await userEvent.clear(input);
     await userEvent.type(input, "ASM");
-    await userEvent.click(screen.getByRole("button", { name: "外側" }));
+    await userEvent.click(screen.getByTestId("plain"));
     await closed();
     expect(input).toHaveValue("ASM");
   });
