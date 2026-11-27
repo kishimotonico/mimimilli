@@ -4,10 +4,12 @@ export const POPOVER_CONTENT_SELECTOR = '[data-scope="popover"][data-part="conte
 export const MENU_CONTENT_SELECTOR = '[data-scope="menu"][data-part="content"]';
 export const MENU_TRIGGER_SELECTOR = '[data-scope="menu"][data-part="trigger"]';
 
+export const COMBOBOX_CONTENT_SELECTOR = '[data-scope="combobox"][data-part="content"]';
+
 /** メニュー・ポップオーバーの中身（開いている・退出中を問わない） */
 export const LAYER_CONTENT_SELECTOR = `${MENU_CONTENT_SELECTOR}, ${POPOVER_CONTENT_SELECTOR}`;
 
-export const OPEN_LAYER_SELECTOR = `${MENU_CONTENT_SELECTOR}:not([inert]), ${POPOVER_CONTENT_SELECTOR}:not([inert])`;
+export const OPEN_LAYER_SELECTOR = `${MENU_CONTENT_SELECTOR}:not([inert]), ${POPOVER_CONTENT_SELECTOR}:not([inert]), ${COMBOBOX_CONTENT_SELECTOR}:not([inert])`;
 
 /** メニューの中身（ポータルされた先を含む）の中の要素か */
 export function isInsideMenuContent(target: EventTarget | null): boolean {

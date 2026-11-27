@@ -66,12 +66,12 @@ describe("WorkEditDialog × WorkTagEditor: Escapeの契約統合", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "タグを追加" }));
     const tagInput = screen.getByRole("combobox", { name: "追加するタグ" });
-    fireEvent.change(tagInput, { target: { value: "睡" } });
+    await userEvent.type(tagInput, "睡");
     expect(screen.getByRole("listbox")).toBeInTheDocument();
 
-    fireEvent.keyDown(tagInput, { key: "Escape" });
+    await userEvent.keyboard("{Escape}");
 
-    expect(screen.queryByRole("listbox")).toBeNull(); // 候補だけが閉じる
+    await vi.waitFor(() => expect(screen.queryByRole("listbox")).toBeNull()); // 候補だけが閉じる
     expect(screen.getByRole("combobox", { name: "追加するタグ" })).toBeInTheDocument(); // タグ追加欄自体は開いたまま
     expect(screen.queryByRole("alertdialog", { name: "未保存の変更があります" })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();

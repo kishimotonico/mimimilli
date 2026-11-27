@@ -63,7 +63,6 @@ export function TagAddPopover({
     disabled,
     positioning: { placement: "bottom-start", boundary: boundary ?? undefined },
     initialFocusEl: () => popupRef.current?.querySelector("input") ?? null,
-    onEscapeKeyDown: (event) => event.preventDefault(),
   });
 
   const closeInline = () => {
