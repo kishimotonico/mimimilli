@@ -111,7 +111,7 @@ DRAFT-53 が要るのは右クリックメニュー、メニューから開く�
 
 コンボボックスとダイアログを置き換えるまでは、ネイティブ dialog の中に Ark UI のメニューとポップオーバーを置く。試作の S2（ネイティブ dialog の中の行メニュー）では、サブメニュー → メニュー → dialog の順に一段ずつ閉じた。
 
-コンボボックスは `TagCombobox` が IME と Esc の規約を作り込んでいる。ダイアログの中の Esc の一段と、リストを閉じる Esc で入力が残ることは試作で確かめたので、置き換えのときは残りの規約（候補の確定、退出アニメーションなど）を確かめる。
+`TagCombobox` は Ark UI の Combobox で作る（`inputBehavior: "autohighlight"`、`selectionBehavior: "clear"`、`allowCustomValue: true`、`openOnChange: true`。開閉は `open` を制御し、リストはメニューと同じ `layerContainer`・`layerPositioning`・`layerScale` で出す）。リストが開いている Esc は Ark UI の層に任せる。リストが閉じている Esc の `onCancel` と、IME 変換中のキーの握りつぶしは、Combobox の中の window の capture で受ける（zag の層は `isComposing` しか見ず、`keyCode` 229 の Esc でリストを閉じるため）。親の層に Esc の例外を持たせない。
 
 ### 採らなかったもの
 

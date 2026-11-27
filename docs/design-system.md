@@ -58,9 +58,9 @@
   - 付与した対象: `BarContent`（下部バー）・`PlayerTransportControls`（再生中の層）・`PopupContent`（ポップアップ）・`NowPlayingImmersiveMiniControls`（没入モード）の各再生/一時停止・前後トラック・±10秒・ループ・チャンネル入替ボタン、`PopupContent`の速度トリガー（`mle-ratepill`、速度メニュー項目自体は`role="menu"`配下として除外）、`BarVolumePopover`の音量トリガー
   - 意図的に付与しなかった対象: 停止・展開・折りたたみ・「再生中の作品を表示」等のナビゲーション系ボタン（再生状態を切り替える操作ではないため）、`ABRepeatBar`のA/B地点設定ボタン（再生状態を切り替える連続操作ではなく、その場で状態を確定させる一回限りのアクションのため、標準のSpace活性化のままでよい）
 - 再生中の層はEscで閉じる（通常・没入のどちらでも。没入の切り替えはボタンだけ）。開いているポップオーバーとモーダルが先にEscを受け、層はそれらが無いときだけ閉じる。
-- Escapeはレイヤーごとに一段だけ閉じる（`TagCombobox`）。候補表示中のEscapeは候補だけを閉じ、ダイアログのcancelや親popoverのdismissへは伝播させない。候補が閉じているときのEscapeは、呼び出し元が渡した`onCancel`があればそれ（編集キャンセル等）を呼び、`onCancel`が無ければ何もせずネイティブ`<dialog>`のcancelへ素通しする
-- メニューとポップオーバーは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。タグのポップオーバーでは Ark UI の Escape による閉じを止め、`TagCombobox` に処理を任せる。
-- IME変換中（`event.nativeEvent.isComposing`）はEscapeもEnterも無視する。変換の取り消し・確定はIME自身に任せ、候補の開閉・タグ確定・onCancelは発火させない
+- Escapeはレイヤーごとに一段だけ閉じる。メニュー・ポップオーバー・コンボボックスのリストは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。
+- `TagCombobox` は、リストが開いているときの Escape を Ark UI の層に任せ（リストだけ閉じ、入力は残る）、リストが閉じているときの Escape だけ、自分の入力欄からのものを window の capture で受けて `onCancel`（必須）を呼ぶ。親の層へは伝えない。親の `onEscapeKeyDown` で Escape を止める例外は持たない。
+- IME変換中のキー（`isComposingKey`、`isComposing` または keyCode 229）は、メニュー・ポップオーバーでは閉じる・実行に使わない。`TagCombobox` は自分の入力欄からの該当キーをすべて window の capture で `stopPropagation` する（`preventDefault` はしない）。変換の取り消し・確定はIME自身に任せ、リストの開閉・タグ確定・`onCancel`・上の層は動かさない
 
 ## 作品一覧・トラック一覧のキーボード操作
 
@@ -199,7 +199,7 @@ focus中はタイマーを止め、離れると残り時間から再開する。
   - 部品: `useMotionPopover`・`MotionPopoverRoot`・`MotionPopoverTrigger`・`PopoverPopup`。トリガーは `MotionPopoverTrigger`、無効にするときはフックの `disabled`（メニューと同じ）。親の退出で閉じるときは `closeOnParentExit`
   - 基準: 既定はトリガー。別の要素を基準にするときは `ids.anchor` にその要素の id を渡す（項目選択は `SplitButton` の外枠 `id`）。トリガーの id を `ids.trigger` で渡すときは、要素側の id を宣言的に付ける（パンくずは `Breadcrumbs` の `lastSegmentId`。DOM の id を書き換えない）
   - フォーカス: 戻し先は開く前の要素、切れていればトリガー。確定時は `closeAndReturn` でフォーカスを移してから閉じる。ポップオーバーの中から開くメニューはその Content 内にポータルする
-  - タグ追加: `TagAddPopover`（`WorkTagEditor` と `WorkEditTagsField` が共有）。幅260px・`bottom-start`・開いたら入力欄にフォーカス。Esc は止めて `TagCombobox` に任せる。狭い幅（`WorkTagEditor`）では開く時点でインライン展開に切り替え、トリガーは1つのまま。インラインのパネルは層と同じ枠で、外側の pointerdown と外へのフォーカス移動で閉じる（`useDismissOnOutsideInteraction`）
+  - タグ追加: `TagAddPopover`（`WorkTagEditor` と `WorkEditTagsField` が共有）。幅260px・`bottom-start`・開いたら入力欄にフォーカス。Esc は Ark UI の層に任せ、リストが閉じているときだけ `TagCombobox` の `onCancel` で閉じる。狭い幅（`WorkTagEditor`）では開く時点でインライン展開に切り替え、トリガーは1つのまま。インラインのパネルは層と同じ枠で、外側の pointerdown と外へのフォーカス移動で閉じる（`useDismissOnOutsideInteraction`）
   - 項目のボタン一覧: ポップオーバーの中に並べるボタン（「＋絞り込み」の1段目、`GroupValueQuickList` の値）は `popoverListItemClass`（高さ28px、ホバーとフォーカスで `--paper-2`）で描く。メニューの項目とは別に持つ
   - ポータルした層の中のイベント: React の木をたどって祖先のハンドラへ届く。層の側では止めない（stopPropagation はネイティブの伝播まで止め、⌘K・Ctrl+B・外側クリックなど window・document のリスナーに届かなくなる）。pointerdown・click・dblclick・keydown のハンドラを持つ層の祖先は `isFromPortaledLayer(event)`（`shared/ui/layer/layerEvents.ts`）で弾く（例: `PlayerDock` の `usePopupDrag`、`BarContent` の本体）。没入表示の面は、`NowPlayingImmersiveMiniControls` のラッパーが自前の stopPropagation（速度ピル自身のクリックにも要る既存の処理）で守っている。グローバルなキー（`useGlobalShortcuts` の Space・矢印）は層の中（`LAYER_CONTENT_SELECTOR`）では動かさない
 - フォーカスを残したまま無効にするボタン: `Button` の `softDisabled`（見た目、`aria-disabled`、自分の onClick と Enter・Space だけを無効にする。`disabled` 属性は付けない）。`SplitButton` の主ボタンとスキャンの中止ボタンが使う。Ark のトリガーは `softDisabled` では止まらないので、メニュー・ポップオーバーのトリガーはフックの `disabled` を使う
