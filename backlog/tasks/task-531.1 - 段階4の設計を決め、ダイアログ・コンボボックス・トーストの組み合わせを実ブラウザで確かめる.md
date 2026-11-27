@@ -1,10 +1,10 @@
 ---
 id: TASK-531.1
 title: 段階4の設計を決め、ダイアログ・コンボボックス・トーストの組み合わせを実ブラウザで確かめる
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 13:58'
-updated_date: '2026-11-27 15:15'
+updated_date: '2026-11-27 18:35'
 labels:
   - ui
 dependencies:
@@ -25,13 +25,13 @@ ADR-0043 と doc-10 は、ダイアログ・コンボボックス・トースト
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 設計書が doc として残り、各確認項目の結果（回数と数字）と `@ark-ui/react` のバージョンが書かれている
-- [ ] #2 確認: Ark Dialog（modal）の表示中に、body 直下のトースト（操作ボタン・閉じる）がクリックできるか。できない場合に採る手当て（`persistentElements`、dialog 内ポータル、`modal={false}`）が実測で決まっている。また現行の `popover="manual"` のトーストが Ark Dialog の上に見えるか
-- [ ] #3 確認: 入れ子ダイアログ（作品編集 > 確認 など）の重なり・二重の暗さ、Esc の一段、backdrop クリックで最前面だけが閉じること、閉じた後の戻し先。モーダルの `preventScroll` でレイアウトがずれないか（スクロールバー幅）
-- [ ] #4 確認: Ark Combobox の3形態（Ark Dialog の中、ポップオーバーの中、インライン）で、リスト開の Esc・リスト閉の Esc（`onCancel` を呼べる）・IME 変換中の Esc と Enter（CDP 合成、keyCode 229 を含む）・外側クリックとスクロールで閉じる・Esc 後のフォーカスが入力欄にあり再オープンしない。ネイティブ dialog の中の Ark Combobox を `onCancel` で補う形で、Esc の一段が壊れないか（成り立たなければ S4.2 と S4.3 を1つにまとめると設計書に書く）
-- [ ] #5 確認: `finalFocusEl` を関数で渡し、開いた元が消えていても指定の戻し先へ戻って BODY を経由しない（各10回）。ダイアログの退出アニメーション中のフォーカス復帰・inert・背後のショートカットの扱いが決まっている。メニュー項目からダイアログを開くとき（退出と初期フォーカスが重なる）の競合
-- [ ] #6 確認: `useGlobalShortcuts`・一覧の Esc・再生中の層の Esc が、ダイアログ表示中（body フォーカスと退出中を含む）に背後へ漏れないための判定の形
-- [ ] #7 末尾の「決めること」の回答が設計書に記録されている
+- [x] #1 設計書が doc として残り、各確認項目の結果（回数と数字）と `@ark-ui/react` のバージョンが書かれている
+- [x] #2 確認: Ark Dialog（modal）の表示中に、body 直下のトースト（操作ボタン・閉じる）がクリックできるか。できない場合に採る手当て（`persistentElements`、dialog 内ポータル、`modal={false}`）が実測で決まっている。また現行の `popover="manual"` のトーストが Ark Dialog の上に見えるか
+- [x] #3 確認: 入れ子ダイアログ（作品編集 > 確認 など）の重なり・二重の暗さ、Esc の一段、backdrop クリックで最前面だけが閉じること、閉じた後の戻し先。モーダルの `preventScroll` でレイアウトがずれないか（スクロールバー幅）
+- [x] #4 確認: Ark Combobox の3形態（Ark Dialog の中、ポップオーバーの中、インライン）で、リスト開の Esc・リスト閉の Esc（`onCancel` を呼べる）・IME 変換中の Esc と Enter（CDP 合成、keyCode 229 を含む）・外側クリックとスクロールで閉じる・Esc 後のフォーカスが入力欄にあり再オープンしない。ネイティブ dialog の中の Ark Combobox を `onCancel` で補う形で、Esc の一段が壊れないか（成り立たなければ S4.2 と S4.3 を1つにまとめると設計書に書く）
+- [x] #5 確認: `finalFocusEl` を関数で渡し、開いた元が消えていても指定の戻し先へ戻って BODY を経由しない（各10回）。ダイアログの退出アニメーション中のフォーカス復帰・inert・背後のショートカットの扱いが決まっている。メニュー項目からダイアログを開くとき（退出と初期フォーカスが重なる）の競合
+- [x] #6 確認: `useGlobalShortcuts`・一覧の Esc・再生中の層の Esc が、ダイアログ表示中（body フォーカスと退出中を含む）に背後へ漏れないための判定の形
+- [x] #7 末尾の「決めること」の回答が設計書に記録されている
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -157,4 +157,12 @@ S4.3 のあと、native dialog のために TASK-529 で入れた分岐は到達
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-28 ユーザー回答（決めること）: 1. 層を開いたまま backdrop を押したら層だけ閉じる（全層共通）。2. 確認ダイアログ（alertdialog）は backdrop で閉じない（Ark の既定）。4. ダイアログ内コンボボックスの IME は S4.2 の実装後にユーザーが Windows 実機でキー記録アーティファクトを使って確かめる。3 は S4.1 の結果が出てから判断する
+
+2026-11-28 ユーザー回答（設計書の判断）: 1. ダイアログの寿命は案B（呼び出し側の AnimatePresence＋useIsPresent を Ark の open に渡す）で承認。2. トーストは今は Ark の Toast に載せない（ADR-0043 からの逸脱を承認）。ただし将来はライブラリを十分に活用したシンプルな実装にしたい意向。3〜6 の挙動の変化（ダイアログ表示中のトーストにキーボードで届かない、再生バーの上に出る、閉じた直後の2回目の Esc は無視、Esc 後の ↓ は先頭をハイライト）は異論なし
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+段階4の設計を doc-13 として合意した。試作ハーネスで Ark Dialog・Combobox・現行トーストの組み合わせを 5.40.1 で実測し（トースト、入れ子、backdrop、IME と Esc、戻し先、背後へのキー漏れ）、Fable の2回のレビューを反映した。寿命は案B（呼び出し側の AnimatePresence）、トーストは今は Ark Toast に載せない、をユーザーが承認。子タスク 531.2〜531.6 を起票した（S4.3 は 531.3 の置き換えと 531.4 の戻し先に分割）
+<!-- SECTION:FINAL_SUMMARY:END -->

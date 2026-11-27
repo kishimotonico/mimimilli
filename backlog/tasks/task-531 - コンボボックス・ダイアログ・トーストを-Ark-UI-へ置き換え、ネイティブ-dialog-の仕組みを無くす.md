@@ -1,9 +1,10 @@
 ---
 id: TASK-531
 title: コンボボックス・ダイアログ・トーストを Ark UI へ置き換え、ネイティブ dialog の仕組みを無くす
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-27 13:58'
+updated_date: '2026-11-27 16:09'
 labels:
   - ui
 dependencies:
