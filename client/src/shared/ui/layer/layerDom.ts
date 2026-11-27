@@ -4,6 +4,10 @@ export const POPOVER_CONTENT_SELECTOR = '[data-scope="popover"][data-part="conte
 export const MENU_CONTENT_SELECTOR = '[data-scope="menu"][data-part="content"]';
 export const MENU_TRIGGER_SELECTOR = '[data-scope="menu"][data-part="trigger"]';
 
+/** インラインのパネルなど、中で開く層のポータル先になる要素に付ける属性 */
+export const LAYER_HOST_PROPS = { "data-layer-host": "" } as const;
+export const LAYER_HOST_SELECTOR = "[data-layer-host]";
+
 export const COMBOBOX_CONTENT_SELECTOR = '[data-scope="combobox"][data-part="content"]';
 
 /** メニュー・ポップオーバーの中身（開いている・退出中を問わない） */
@@ -24,7 +28,7 @@ export function findLayerTrigger(contentId: string): Element | null {
 /** 所属するポップオーバー・インラインのパネル・native dialog の内側へポータルする。インラインのパネルは data-layer-host で示す */
 export function layerContainer(anchor: Element | null): HTMLElement | null {
   return (
-    anchor?.closest<HTMLElement>(`dialog, ${POPOVER_CONTENT_SELECTOR}, [data-layer-host]`) ??
+    anchor?.closest<HTMLElement>(`dialog, ${POPOVER_CONTENT_SELECTOR}, ${LAYER_HOST_SELECTOR}`) ??
     null
   );
 }

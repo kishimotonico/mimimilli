@@ -4,6 +4,7 @@ import { I } from "../../../../shared/ui/Icon";
 import IconButton from "../../../../shared/ui/IconButton";
 import TagCombobox from "../../../../shared/ui/TagCombobox";
 import { cn } from "../../../../shared/lib/cn";
+import { LAYER_HOST_PROPS } from "../../../../shared/ui/layer/layerDom";
 import { layerPanelClass } from "../../../../shared/ui/layer/layerStyles";
 import { useDismissOnOutsideInteraction } from "../../../../shared/ui/layer/useDismissOnOutsideInteraction";
 import {
@@ -117,7 +118,7 @@ export function TagAddPopover({
       {mode === "inline" && (
         <div
           ref={inlineRef}
-          data-layer-host=""
+          {...LAYER_HOST_PROPS}
           className={cn(layerPanelClass, "mt-1 basis-full")}
         >
           {combobox}
