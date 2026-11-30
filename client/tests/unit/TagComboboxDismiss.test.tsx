@@ -58,6 +58,20 @@ describe("TagCombobox リストの閉じ方", () => {
     await vi.waitFor(() => expect(screen.queryByRole("listbox")).not.toBeNull());
   });
 
+  it("relatedTarget の無いフォーカス（BODY からの復帰）では候補を開かず、別の要素からのフォーカスでは開く", async () => {
+    const input = await openList();
+    await userEvent.click(screen.getByTestId("plain"));
+    await closed();
+    expect(input).toHaveValue("ASMR");
+
+    fireEvent.focus(input);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole("listbox")).toBeNull();
+
+    fireEvent.focus(input, { relatedTarget: screen.getByRole("button", { name: "外側" }) });
+    await vi.waitFor(() => expect(screen.queryByRole("listbox")).not.toBeNull());
+  });
+
   it("入力が空のままフォーカスしても候補は開かない", async () => {
     render(<TagCombobox suggestions={["ASMR"]} onSelect={vi.fn()} onCancel={vi.fn()} />);
     screen.getByRole("combobox").focus();
