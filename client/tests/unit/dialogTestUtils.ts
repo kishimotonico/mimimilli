@@ -10,7 +10,7 @@ export function inPresence(ui: ReactElement): ReactElement {
 /** Ark の層は開いた次のフレームでキー・外側クリックの購読を始める */
 async function settle() {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await new Promise((resolve) => setTimeout(resolve, 80));
   });
 }
 

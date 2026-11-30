@@ -96,6 +96,7 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 - 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと、`onInteractOutside` で `preventDefault` してダイアログを残す。層は Ark UI の外側クリックでそれぞれ閉じ、2回目の backdrop でダイアログが閉じる。判定は `OPEN_LAYER_SELECTOR`（`:not([inert])`）で document 全体から引く
 - Ark UI の Dialog は top layer を使わず、body へポータルする。重なりの階層はアプリ側（design-system.md の階層表。ダイアログは z-index 40、層は 50）
 - トースト本体の中の操作は、`onInteractOutside` で外側として扱わず、ダイアログを閉じない。zag の `persistentElements` は要素が無いと待ち受けの Promise が未処理の rejection になるため使わない。トーストは常に body の top layer に出る
+- 入れ子の子は親の退出を受け取らない。外から親を閉じたとき、子は親の退出の 0.12s のあいだ残り、親と一緒に消える
 - 背後でキーを受ける処理（再生のショートカット、一覧の Esc、再生中の層の Esc）は、`hasDialogLayer()`（開いている・退出中を問わずダイアログの content があるか）で止める。退出中の2回目の Esc も背後へ渡さない
 
 ### 置き換えの順番

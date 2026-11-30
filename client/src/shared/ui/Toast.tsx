@@ -216,7 +216,7 @@ function ToastContent({
 // 単一トーストの表示専用スロット。GlobalToastだけが唯一の呼び出し元で、表示要求の
 // 優先順位づけ（1件だけを選ぶ）はGlobalToast側が担う（design-system.md「単一ホストの
 // 優先順位チェーン」）。ダイアログより前面に出すため popover=manual で top layer に載せ、
-// 常に body へ出す。ダイアログ表示中に押せるのは、ダイアログ側が本体を persistentElements に渡すため。
+// 常に body へ出す。ダイアログ表示中に押せるのは、本体の pointer-events-auto と、ダイアログの onInteractOutside が本体の中の操作を外側として扱わないため。
 export default function Toast({
   message,
   variant = "info",

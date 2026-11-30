@@ -6,7 +6,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { PresenceWrapper, pressEscape } from "./dialogTestUtils";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { WorkEditDialog } from "../../src/features/library/ui/preview/WorkEditDialog";
 import { mockApi } from "../helpers/api";
@@ -15,7 +15,6 @@ import { buildSettings, buildWork, buildWorkEditSnapshotOf } from "../helpers/bu
 vi.mock("../../src/features/library/ui/preview/DlsiteEditor", () => ({
   DlsiteEditor: () => null,
 }));
-beforeEach(() => {});
 
 function renderDialog(onClose: () => void) {
   const work = buildWork({ id: "w1", physicalPath: "/lib/w1" });

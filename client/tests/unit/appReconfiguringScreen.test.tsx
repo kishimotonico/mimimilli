@@ -94,8 +94,6 @@ beforeEach(() => {
       }),
     }),
   );
-  // happy-domはネイティブ<dialog>のshowModal/closeを実装していないため、
-  // SettingsModalを開くテストのためにスタブする（settingsModal.test.tsと同様）。
 });
 
 describe("root再設定中の画面", () => {

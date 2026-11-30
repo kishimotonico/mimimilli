@@ -9,6 +9,8 @@ import { isComposingKey } from "./layer/keys";
 
 interface InlineEditKeyDownOptions {
   inputRef: RefObject<HTMLInputElement | null>;
+  /** 編集中の間だけ Escape の購読を持つ。入力欄を描く行が複数あっても、購読は編集中の1つだけになる */
+  active: boolean;
   onCommit: () => void;
   onCancel: () => void;
 }
@@ -16,10 +18,16 @@ interface InlineEditKeyDownOptions {
 // インライン編集入力のEnter確定・Escape取り消し。IME変換中のキーは扱わない。
 // Escape は親の層（Ark UI の document capture）より先に window の capture で受け、
 // 編集の取り消しだけにして、ダイアログなどの上の層へは渡さない。
-export function useInlineEditKeyDown({ inputRef, onCommit, onCancel }: InlineEditKeyDownOptions) {
+export function useInlineEditKeyDown({
+  inputRef,
+  active,
+  onCommit,
+  onCancel,
+}: InlineEditKeyDownOptions) {
   const latest = useLatest({ onCommit, onCancel });
 
   useEffect(() => {
+    if (!active) return;
     const handle = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || isComposingKey(event)) return;
       if (!inputRef.current || event.target !== inputRef.current) return;
@@ -29,7 +37,7 @@ export function useInlineEditKeyDown({ inputRef, onCommit, onCancel }: InlineEdi
     };
     window.addEventListener("keydown", handle, true);
     return () => window.removeEventListener("keydown", handle, true);
-  }, [inputRef, latest]);
+  }, [active, inputRef, latest]);
 
   return useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {

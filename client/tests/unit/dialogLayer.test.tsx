@@ -4,6 +4,14 @@ import { AnimatePresence } from "motion/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DialogLayer from "../../src/shared/ui/dialog/DialogLayer";
 import { hasDialogLayer } from "../../src/shared/ui/layer/layerDom";
+import userEvent from "@testing-library/user-event";
+import {
+  MenuPopup,
+  MotionMenuRoot,
+  MotionMenuTrigger,
+  useMotionMenu,
+} from "../../src/shared/ui/menu/MotionMenu";
+import { MenuLayerItem } from "../../src/shared/ui/menu/MenuLayerItem";
 import { pressBackdrop, pressEscape } from "./dialogTestUtils";
 
 afterEach(() => vi.restoreAllMocks());
@@ -136,5 +144,44 @@ describe("DialogLayer", () => {
       keyCode: 229,
     });
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("DialogLayer のフォーカスの戻し先", () => {
+  it("メニューの項目から開いたダイアログを閉じると、メニューのトリガーへ戻る", async () => {
+    function Host() {
+      const [open, setOpen] = useState(false);
+      const handle = useMotionMenu();
+      return (
+        <>
+          <MotionMenuRoot handle={handle}>
+            <MotionMenuTrigger>
+              <button type="button">メニュー</button>
+            </MotionMenuTrigger>
+            <MenuPopup>
+              <MenuLayerItem value="open" onSelect={() => setOpen(true)}>
+                開く
+              </MenuLayerItem>
+            </MenuPopup>
+          </MotionMenuRoot>
+          <AnimatePresence>
+            {open && (
+              <DialogLayer label="子" onClose={() => setOpen(false)}>
+                <button type="button">中身</button>
+              </DialogLayer>
+            )}
+          </AnimatePresence>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Host />);
+    const trigger = screen.getByRole("button", { name: "メニュー" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "開く" }));
+    await screen.findByRole("dialog", { name: "子" });
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "子" })).toBeNull());
+    expect(trigger).toHaveFocus();
   });
 });

@@ -278,7 +278,7 @@ focus中はタイマーを止め、離れると残り時間から再開する。
 - 既存ルート要素は直接 `motion.div` 等に置き換える（ラッパー DOM を被せない）。ただし collapse でルート要素に padding/border がある場合は、`overflow: hidden` だけを持つ無地のラッパーを 1 枚だけ被せる
 - `layout` / `layoutId` は使わない（カバーが歪むため）。スコープは出退場・opacity・transform・width・height(0↔auto) に限定する
 - fade の退出 `position: absolute` は最も近い positioned ancestor を基準にする。fade を使う箇所ごとに祖先が positioned かを確認する
-- AP 境界の子はコンポーネントとして切り出し、内部で `useIsPresent()` を呼ぶ。用途は (a) ルート要素への `inert={!isPresent}`、(b) document/window レベルのリスナー（outside click・Escape 等）の退出中解除、(c) Ark UI のダイアログの `open`（`DialogLayer`。退出の開始で閉じる）に限る。フォーカスの戻し先はアプリが決め、Ark UI のポップオーバーとダイアログでは `finalFocusEl` で渡して Ark UI が復帰を実行する。上記以外でフォーカス復帰に `useIsPresent()` を使わない。
+- AP 境界の子はコンポーネントとして切り出し、内部で `useIsPresent()` を呼ぶ。用途は (a) ルート要素への `inert={!isPresent}`、(b) document/window レベルのリスナー（outside click・Escape 等）の退出中解除、(c) 再オープン時の初期フォーカス、(d) Ark UI のダイアログの `open`（`DialogLayer`。退出の開始で閉じる）に限る。フォーカスの戻し先はアプリが決め、Ark UI のポップオーバーとダイアログでは `finalFocusEl` で渡して Ark UI が復帰を実行する。上記以外でフォーカス復帰に `useIsPresent()` を使わない。
 - クエリ購読は開閉状態に連動させない（`useXxxQuery(isOpen ? a : null)` のような引数の null 切替をしない）。子がマウントされている間は常に有効な引数で購読する
 - `MotionConfig reducedMotion="user"` は transform/layout のみ抑止し、opacity アニメは止まらない。`useMotionVariants` が reduce 時に全 variant の duration/delay を 0 にすることで opacity アニメも実質即完了させる
 - メニューとポップオーバーの出入りは `layerScale`、ダイアログは `dialogScale`（0.12s・.96→1）と backdrop の `fade`。`lightboxScale` を使うのは Lightbox だけ。
