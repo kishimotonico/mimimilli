@@ -4,6 +4,7 @@ title: ネイティブ dialog のために入れた段階2の例外とテスト�
 status: To Do
 assignee: []
 created_date: '2026-11-27 18:34'
+updated_date: '2026-11-30 03:04'
 labels:
   - ui
 dependencies:
@@ -28,3 +29,9 @@ S4.3b のあと、native dialog のために TASK-529 で入れた分岐は到�
 - [ ] #3 `docs/design-system.md` と ADR-0043 から、native dialog の例外の記述が消えている
 - [ ] #4 `pnpm check && pnpm test` と `pnpm test:smoke` が通る
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-30 申し送り（TASK-531.3 から）: useDialogModal を 531.3 で削除するため、motionPopover.test.tsx と tests/smoke/harness/popover-menu.tsx の親のネイティブ dialog は 531.3 で新しい共通のダイアログ部品に書き換え、ネイティブ dialog 専用の期待値はそこで削除する。531.5 では layerContainer の dialog 分岐のコードと、残っていればネイティブ dialog のハーネスを消す
+<!-- SECTION:NOTES:END -->
