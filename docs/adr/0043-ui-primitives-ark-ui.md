@@ -137,6 +137,7 @@ DRAFT-53 が要るのは右クリックメニュー、メニューから開く�
   - `restoreFocus: false` の CLOSE を `service.send` で送る（外へのフォーカス移動と `MenuLayerItem`）。メニューの open は制御しない。制御モードで `restoreFocus: false` を効かせるには、zag が `CONTROLLED.CLOSE` へ直前のイベントを `previousEvent` として引き継ぐ内部仕様にも頼ることになり、依存点が増えるため
   - トリガーが `defaultPrevented` と `data-disabled` を見て開かない（無効と `interceptOpen`）
   - 出現の起点を、zag が positioner に出す `--transform-origin` に頼る
+  - トーストが押せるのは、トースト本体の `pointer-events-auto` のクラスによる。ダイアログの `onInteractOutside` は、ポインターとフォーカスの外側のどちらでも、target がトースト本体の中なら `preventDefault` する。zag の `persistentElements` に頼らない
   - ダイアログの `onInteractOutside` が、層を開いているときの backdrop の判定を層の外側クリックより先に受ける順序に頼る。modal の間に開いている層は最前面のダイアログのものだけという前提（ポップオーバーからダイアログを開かない）
   - zag の dismissable が、`onInteractOutside` の `event.detail.target` に外側クリックの対象を渡す
   - サブメニューの Esc の置き換え（使い始めたとき）
