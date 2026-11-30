@@ -344,6 +344,19 @@ describe("ポップオーバーとメニューの重なり", () => {
     }
   });
 
+  it("ダイアログの中から開いたポップオーバーとメニューは body へ出て、ダイアログの content の外に描かれる", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderDialog();
+    try {
+      await openNestedMenu(user);
+      const content = document.querySelector('[data-scope="dialog"][data-part="content"]')!;
+      expect(content.contains(screen.getByRole("dialog", { name: "パネル" }))).toBe(false);
+      expect(document.body.contains(screen.getByRole("menu"))).toBe(true);
+    } finally {
+      unmount();
+    }
+  });
+
   it("ポップオーバーの外をクリックするとメニューごと閉じる", async () => {
     const user = userEvent.setup();
     const { onClose, unmount } = renderDialog();
