@@ -65,25 +65,6 @@ export default function DialogLayer({
     return usable(openerRef.current) ?? usable(fallbackFocus?.());
   };
 
-  const closing = useRef(false);
-  useLayoutEffect(() => {
-    if (isPresent) {
-      closing.current = false;
-      return;
-    }
-    if (closing.current) return;
-    closing.current = true;
-    const active = document.activeElement;
-    const lost =
-      !(active instanceof HTMLElement) ||
-      active === document.body ||
-      !active.isConnected ||
-      contentRef.current?.contains(active) ||
-      active.closest("[inert]");
-    if (lost) resolveReturnTarget()?.focus({ preventScroll: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 退出の開始でだけ動かす
-  }, [isPresent]);
-
   const keepFocus = () => {
     const last = lastFocusRef.current;
     if (document.activeElement === document.body && last?.isConnected) {
