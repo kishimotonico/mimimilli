@@ -120,15 +120,15 @@ export default function DialogLayer({
   return (
     <Dialog.RootProvider value={dialog} present>
       <Portal>
-        <Dialog.Backdrop asChild>
-          <motion.div
-            {...fade()}
-            className={cn(
-              "fixed inset-0 z-40 bg-[var(--scrim)]",
-              !isPresent && "pointer-events-none",
-            )}
-          />
-        </Dialog.Backdrop>
+        <motion.div
+          {...fade()}
+          data-scope="dialog"
+          data-part="backdrop"
+          className={cn(
+            "fixed inset-0 z-40 bg-[var(--scrim)]",
+            !isPresent && "pointer-events-none",
+          )}
+        />
         <Dialog.Positioner
           className={cn(
             "fixed inset-0 z-40 flex items-center justify-center",
