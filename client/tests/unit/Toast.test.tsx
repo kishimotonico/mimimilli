@@ -27,7 +27,7 @@ describe("Toast", () => {
     expect(host).toHaveClass("fixed", "z-[60]", "pointer-events-none");
   });
 
-  it("非表示時は退出アニメーション完了まで文言が消え、完了後に取り除かれる", async () => {
+  it("非表示時は退出アニメーション完了まで文言が消えず、完了後に取り除かれる", async () => {
     const { rerender } = render(<Toast message="エラー" onDismiss={() => {}} />);
     act(() => {
       rerender(<Toast message={null} onDismiss={() => {}} />);
@@ -64,6 +64,8 @@ describe("Toast", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByText("トーストB")).toBeInTheDocument();
+    expect(screen.queryByText("トーストA")).toBeNull();
+    expect(document.querySelectorAll("output")).toHaveLength(1);
   });
 
   it("action無しは既定5秒で自動的に閉じる", () => {
