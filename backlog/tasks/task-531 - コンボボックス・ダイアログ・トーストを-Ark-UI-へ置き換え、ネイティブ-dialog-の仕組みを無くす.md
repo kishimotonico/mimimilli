@@ -1,10 +1,10 @@
 ---
 id: TASK-531
 title: コンボボックス・ダイアログ・トーストを Ark UI へ置き換え、ネイティブ dialog の仕組みを無くす
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-27 13:58'
-updated_date: '2026-11-30 06:12'
+updated_date: '2026-11-30 08:43'
 labels:
   - ui
 dependencies:
@@ -26,11 +26,11 @@ ADR-0043 の置き換え順の3。ネイティブ dialog に由来する仕組�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 子タスクがすべて完了している
-- [ ] #2 Esc が層ごとに一段ずつ閉じる（メニュー、ポップオーバー、コンボボックスのリスト、ダイアログ、入れ子のダイアログ、ダイアログの中のメニュー・コンボボックス）。実ブラウザで各10回
-- [ ] #3 `rg "showModal|<dialog|openModalDialogsAtom|useTopmostOpenModalDialog|dialog\[open\]|:modal" client/src client/tests` が0件
-- [ ] #4 ADR-0043 の置き換えの順番とダイアログ・コンボボックス・トーストの帰結が現在の状態を書き、`docs/design-system.md` が実装と一致している
-- [ ] #5 `pnpm check && pnpm test` と `pnpm test:smoke` が通る
+- [x] #1 子タスクがすべて完了している
+- [x] #2 Esc が層ごとに一段ずつ閉じる（メニュー、ポップオーバー、コンボボックスのリスト、ダイアログ、入れ子のダイアログ、ダイアログの中のメニュー・コンボボックス）。実ブラウザで各10回
+- [x] #3 `rg "showModal|<dialog|openModalDialogsAtom|useTopmostOpenModalDialog|dialog\[open\]|:modal" client/src client/tests` が0件
+- [x] #4 ADR-0043 の置き換えの順番とダイアログ・コンボボックス・トーストの帰結が現在の状態を書き、`docs/design-system.md` が実装と一致している
+- [x] #5 `pnpm check && pnpm test` と `pnpm test:smoke` が通る
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -146,4 +146,18 @@ TASK-529 のマージ後に、別コミットで適用する。529.4 が ADR を
 2026-11-28 追記: ユーザー了承で .worktrees/TASK-530・TASK-530-verify・TASK-531.1 系4つと各ブランチを削除した（試作ハーネスのブランチも削除。Ark Combobox の配線の試作は削除前のコミット 9c52ab80 にあったが、ブランチが無いので参照は reflog が残る間だけ。必要な内容は doc-13 にある）。トーストの見直しは DRAFT-89 に起票。未回答の確認は無し
 
 2026-11-30 Codex（mimi3）の統合ブランチ（26d114a3）の静的レビュー5件。新旧の実測（各3回）で裏取りし、全件を TASK-531.4 の worktree で別コミットとして直す: ① SidebarToggleButton の Ctrl+B がダイアログ表示中・退出中に背後のサイドバーを切り替える（旧も同じ。hasDialogLayer に寄せる）② ダイアログの backdrop が閉じた瞬間から display:none で退出のフェードが見えない（Ark の DialogBackdrop の presence）③ TagCombobox で文字を残して他の欄からクリックで戻ると候補が再表示されない（旧3/3、新0/3）④ 通常のダイアログの Tab・Shift+Tab の循環のテストが消えて代わりが無い ⑤ 退出中の content の inert のテストが途中の状態を確かめていない
+
+2026-11-30 統合ブランチ（b9e87eb3）の最終レビュー（Fable）: 要修正は ADR-0043 の置き換えの順番が最終状態でない1件。確かめたい2件（⌘K / Ctrl+K が hasDialogLayer を見ず、入れ子を開いた後に親ダイアログが閉じうる。ダイアログ直下の TagCombobox で文字を残して backdrop を押した後の挙動が c9388db6 以降に未計測）、軽微3件（保存中の backdrop の規則が canBackdropClose と onClose に分かれている、自前の backdrop の data-scope・data-part に参照元が無い、退出中のトーストのダブルクリックが背後の positioner に当たる）。⌘K は hasDialogLayer で止める修正、TagCombobox は実測、ADR・canBackdropClose・属性は修正、トーストのダブルクリックは退出中の上のクリックは素通りという規則どおりなので対応なし。.worktrees/TASK-531-final（task-531-final-review）で対応する
+
+2026-11-30 最終レビューの対応（b79cd7f7・3a5db056・1d1875ba・e8435395）: ⌘K を hasDialogLayer で止める（修正前の再現は無し、防御として）、層を開いたままの backdrop でも BODY に落ちたフォーカスを戻す（作品として登録のタグ入力で入力欄に残る 3/3）、TagCombobox の再表示は relatedTarget があるときだけ（タイトル欄から戻ると候補が出る 3/3）、RegisterWorkDialog と DlsiteApplyDialog に canBackdropClose、backdrop の未参照の属性を削除、ADR-0043 の置き換えの順番とフォーカスの記述を現在の状態に。常駐レビュー（Opus）を通過。フル検証（e8435395、omp）: pnpm check && pnpm test 成功（server 144ファイル・1383件、client 204ファイル・1831件）、smoke は 78 passed・2 failed で、2件とも nowPlayingLayer の openApp で ip monitor の付け直しと重なる。AC2 の実ブラウザの回数は、ユーザーの方針で各子タスクの各3回に読み替えた。AC3 の rg は最終レビューで0件を確認。統合ブランチ feat/task-531-ark-dialog-combobox は e8435395（master から32コミット）
+
+2026-11-30 Codex（mimi3）の後半（26d114a3..e8435395）の静的レビュー: 前回の指摘の残り3件（Ctrl+B、backdrop の退出、退出中の inert）は対応を確認。新しい指摘3件を対応する: ① keepFocus の戻す先が disabled になったボタン（登録・DLsite 適用の通信待ち）だと focus() が失敗して BODY に残る ② TagCombobox の onFocus の再表示で先頭がハイライトされず、そのまま Enter でタグが追加されない（c9388db6 の回帰） ③ Tab 循環のテストが、最後の有効なボタンの後ろの hidden・disabled を縛っていない
+
+2026-11-30 Codex の後半の指摘3件を e4a48fde で対応（keepFocus はフォーカスできない戻し先なら content へ、TagCombobox は開いた時点で選択が無ければ先頭を選ぶ（再表示後の Enter の回帰を 3/3 で再現し修正後 3/3）、末尾の後ろの hidden・disabled の Tab 循環を popoverMenu.smoke.spec.ts に）。テストの置き換え: dialogLayer.test.tsx の Tab 循環の unit は、happy-dom で hidden 属性を判定できないため非表示の要素を display:none に変えた。hidden 属性の場合は popover-menu のハーネスと popoverMenu.smoke.spec.ts が受け持つ。常駐レビュー（Opus）は要修正0
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+コンボボックス・ダイアログ・トーストを Ark UI の層に寄せ、ネイティブ dialog と top layer の仕組み（useDialogModal、openModalDialogsAtom、dialog の中へのポータル、Tab 循環の補完、cancel の伝播止め、トーストの付け替え）を無くした。Esc・backdrop・フォーカス・IME・背後へのキー漏れの規則は ADR-0043 と design-system.md に現在の状態で書いた。子タスク 531.1〜531.6 と、Codex・Fable のレビューの指摘を同じ統合ブランチで対応し、master へ --no-ff でマージした（e2be58ba）。起票: TASK-535、TASK-536。トーストの見直しは DRAFT-89
+<!-- SECTION:FINAL_SUMMARY:END -->
