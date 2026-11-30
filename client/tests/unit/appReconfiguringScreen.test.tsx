@@ -96,12 +96,6 @@ beforeEach(() => {
   );
   // happy-domはネイティブ<dialog>のshowModal/closeを実装していないため、
   // SettingsModalを開くテストのためにスタブする（settingsModal.test.tsと同様）。
-  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
 });
 
 describe("root再設定中の画面", () => {

@@ -1,6 +1,6 @@
 // ScanModal のEsc/backdrop挙動のコンポーネントテスト。
-// happy-dom は <dialog> の showModal/close を実装していないため、テスト対象に必要な分だけ差し替える。
 import { createElement, Fragment } from "react";
+import { PresenceWrapper, pressBackdrop, pressEscape } from "./dialogTestUtils";
 import { cleanup, render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
@@ -107,12 +107,6 @@ async function showUnregisteredList() {
 
 beforeEach(() => {
   restoreListSize = mockUnregisteredListSize();
-  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
 
   worksById.clear();
   worksById.set(newWork.id, toListItem(newWork.id, newWork.title, newWork.trackCount));
@@ -216,10 +210,6 @@ const candidateUndetected: ScanCandidate = buildScanCandidate({
   path: "dlsite/未検出作品",
   inferredTitle: "未検出作品",
 });
-
-function dispatchCancel(dialog: HTMLElement) {
-  return fireEvent(dialog, new Event("cancel", { cancelable: true, bubbles: true }));
-}
 
 function createRunningJob(
   progress: ScanJobSnapshot["progress"] = { phase: "registering", processed: 3, total: 12 },
@@ -352,6 +342,7 @@ function renderModal(
         createElement(Fragment, null, createElement(ScanModal, modalProps), globalToast()),
       ),
     ),
+    { wrapper: PresenceWrapper },
   );
 
   const rerenderModal = (newOverrides: ModalOverrides = {}) => {
@@ -399,8 +390,7 @@ describe("ScanModal", () => {
     fireEvent.click(screen.getByText(newWork.title));
     expect(screen.getByDisplayValue(newWork.title)).toBeInTheDocument();
 
-    const dialog = screen.getByRole("dialog", { name: "スキャン" });
-    dispatchCancel(dialog);
+    await pressEscape();
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -419,12 +409,11 @@ describe("ScanModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("backdropクリックはモーダルを閉じる", () => {
+  it("backdropクリックはモーダルを閉じる", async () => {
     const onClose = vi.fn();
     renderModal({ onClose });
 
-    const dialog = screen.getByRole("dialog", { name: "スキャン" });
-    fireEvent.click(dialog);
+    await pressBackdrop();
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -1462,7 +1451,7 @@ describe("ScanModal", () => {
     );
     expect(screen.queryByText(candidateUndetected.inferredTitle)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
+    fireEvent.click(screen.getByRole("button", { name: "元に戻す", hidden: true }));
 
     await waitFor(() =>
       expect(api.requestsTo("POST /api/scan/candidates/exclusions/restore")[0]?.body).toEqual({

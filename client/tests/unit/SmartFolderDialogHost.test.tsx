@@ -212,6 +212,7 @@ describe("保存中のダイアログ", () => {
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
     await user.click(await screen.findByRole("button", { name: "保存" }));
     await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.requestsTo("PATCH /api/smart-folders/:id")).toHaveLength(0);
 
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
@@ -289,6 +290,7 @@ describe("グループ分けがあるときの並びの欄", () => {
     expect(screen.queryByLabelText("既定のソート")).toBeNull();
 
     act(() => store.set(smartFolderDialogAtom, null));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
     expect(await screen.findByLabelText("既定のソート")).toBeInTheDocument();
     expect(screen.queryByLabelText("CVのソート")).toBeNull();

@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from "react";
+import { PresenceWrapper } from "./dialogTestUtils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +22,11 @@ function renderDialog(dialogPreview = preview) {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+    createElement(
+      PresenceWrapper,
+      null,
+      createElement(QueryClientProvider, { client: queryClient }, children),
+    );
 
   const view = render(
     <RegisterWorkDialog
@@ -37,12 +42,6 @@ function renderDialog(dialogPreview = preview) {
 
 describe("RegisterWorkDialog", () => {
   beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.open = true;
-    });
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-      this.open = false;
-    });
     mockApi({ "GET /api/tags": [], "GET /api/tag-prefixes": [] });
   });
 
@@ -51,7 +50,11 @@ describe("RegisterWorkDialog", () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: queryClient }, children);
+      createElement(
+        PresenceWrapper,
+        null,
+        createElement(QueryClientProvider, { client: queryClient }, children),
+      );
     render(
       <RegisterWorkDialog
         folderPath="fanza/d00001.mp3"
@@ -81,7 +84,11 @@ describe("RegisterWorkDialog", () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: queryClient }, children);
+      createElement(
+        PresenceWrapper,
+        null,
+        createElement(QueryClientProvider, { client: queryClient }, children),
+      );
     render(
       <RegisterWorkDialog
         folderPath="/music/parent"

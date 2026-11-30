@@ -73,14 +73,7 @@ function rowOf(kind: string) {
 }
 
 describe("NeedsAttentionTab", () => {
-  beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.open = true;
-    });
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-      this.open = false;
-    });
-  });
+  beforeEach(() => {});
   afterEach(() => {
     vi.restoreAllMocks();
   });

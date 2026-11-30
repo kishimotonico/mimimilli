@@ -64,12 +64,14 @@ export default function DialogLayer({
       const opener = openerRef.current;
       return opener?.isConnected && !opener.closest("[inert]") ? opener : null;
     },
-    persistentElements: [getToastElement],
     onEscapeKeyDown: (event) => {
       if (isComposingKey(event)) event.preventDefault();
     },
     onInteractOutside: (event) => {
-      if (canBackdropClose && !canBackdropClose()) event.preventDefault();
+      const toast = getToastElement();
+      const target = event.detail.target;
+      if (toast && target instanceof Node && toast.contains(target)) event.preventDefault();
+      else if (canBackdropClose && !canBackdropClose()) event.preventDefault();
       else if (document.querySelector(OPEN_LAYER_SELECTOR)) event.preventDefault();
     },
   });

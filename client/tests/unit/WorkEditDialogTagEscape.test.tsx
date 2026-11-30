@@ -3,6 +3,7 @@
 // 競合しないことを確認する（WorkEditDialog.test.tsxはWorkTagEditorをモックしているため
 // この組み合わせだけはそちらではカバーできない）。
 import { fireEvent, render, screen } from "@testing-library/react";
+import { PresenceWrapper, pressEscape } from "./dialogTestUtils";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,14 +15,7 @@ import { buildSettings, buildWork, buildWorkEditSnapshotOf } from "../helpers/bu
 vi.mock("../../src/features/library/ui/preview/DlsiteEditor", () => ({
   DlsiteEditor: () => null,
 }));
-beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
-});
+beforeEach(() => {});
 
 function renderDialog(onClose: () => void) {
   const work = buildWork({ id: "w1", physicalPath: "/lib/w1" });
@@ -53,13 +47,14 @@ function renderDialog(onClose: () => void) {
         onClose={onClose}
       />
     </QueryClientProvider>,
+    { wrapper: PresenceWrapper },
   );
 }
 
 describe("WorkEditDialog × WorkTagEditor: Escapeの契約統合", () => {
   it("タグ候補が開いている状態でEscapeを押すと候補だけが閉じ、未保存確認プロンプトは出ない", async () => {
     const onClose = vi.fn();
-    const { container } = renderDialog(onClose);
+    renderDialog(onClose);
 
     // dirtyにする（未保存確認プロンプトが出せる状態を作る）
     fireEvent.change(screen.getByLabelText("タイトル"), { target: { value: "編集途中" } });
@@ -76,21 +71,18 @@ describe("WorkEditDialog × WorkTagEditor: Escapeの契約統合", () => {
     expect(screen.queryByRole("alertdialog", { name: "未保存の変更があります" })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
 
-    const dialog = container.querySelector("dialog");
-    expect(dialog?.open).toBe(true);
+    expect(screen.getByRole("dialog", { name: "作品を編集" })).toBeInTheDocument();
   });
 
-  it("フォーカスがタグ入力の外にある状態でEscapeを押すとdirtyなら未保存確認プロンプトが出る", () => {
+  it("フォーカスがタグ入力の外にある状態でEscapeを押すとdirtyなら未保存確認プロンプトが出る", async () => {
     const onClose = vi.fn();
-    const { container } = renderDialog(onClose);
+    renderDialog(onClose);
 
     fireEvent.change(screen.getByLabelText("タイトル"), { target: { value: "編集途中" } });
 
     // タグ追加欄は開かない（フォーカスはタイトル欄側のまま）＝428.13の除外セレクタ・
     // TagComboboxのEscapeガードのどちらも関与しない経路
-    const dialog = container.querySelector("dialog");
-    if (!dialog) throw new Error("dialog not found");
-    fireEvent(dialog, new Event("cancel", { cancelable: true, bubbles: true }));
+    await pressEscape();
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("alertdialog", { name: "未保存の変更があります" })).toBeInTheDocument();

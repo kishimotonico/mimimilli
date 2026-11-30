@@ -191,7 +191,7 @@ describe("WorkDetail: 登録解除", () => {
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
 
     expect(mutateAsync).not.toHaveBeenCalled();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
   it("解除に成功すると、prepareUnregister が返した関数を1回呼ぶ。失敗したときは呼ばない", async () => {

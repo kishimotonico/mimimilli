@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import { PresenceWrapper } from "./dialogTestUtils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyDlsiteState, type Work } from "@mimimilli/shared";
 import { WorkInfoDialog } from "../../src/features/library/ui/preview/WorkInfoDialog";
@@ -43,6 +44,7 @@ describe("WorkInfoDialog", () => {
         resumeTime="0:00"
         onClose={vi.fn()}
       />,
+      { wrapper: PresenceWrapper },
     );
 
     const link = screen.getByRole("link", { name: "DLsite" });
@@ -61,6 +63,7 @@ describe("WorkInfoDialog", () => {
         resumeTime="0:00"
         onClose={vi.fn()}
       />,
+      { wrapper: PresenceWrapper },
     );
 
     expect(screen.getByText("危険リンク")).toBeInTheDocument();
