@@ -51,6 +51,7 @@ export default function DialogLayer({
   const { dialogScale, lightboxScale, fade } = useMotionVariants();
   const contentRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const lastFocusRef = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     const active = document.activeElement;
@@ -83,13 +84,23 @@ export default function DialogLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 退出の開始でだけ動かす
   }, [isPresent]);
 
+  const keepFocus = () => {
+    const last = lastFocusRef.current;
+    if (document.activeElement === document.body && last?.isConnected) {
+      last.focus({ preventScroll: true });
+    }
+  };
+
   const dialog = useDialog({
     open: isPresent,
     role,
     onOpenChange: (details) => {
       if (!details.open) onClose();
     },
-    initialFocusEl: () => initialFocusEl?.() ?? contentRef.current,
+    initialFocusEl: () => {
+      const target = initialFocusEl?.();
+      return target && !target.matches(":disabled") ? target : contentRef.current;
+    },
     finalFocusEl: resolveReturnTarget,
     onEscapeKeyDown: (event) => {
       if (isComposingKey(event)) event.preventDefault();
@@ -98,8 +109,11 @@ export default function DialogLayer({
       const toast = getToastElement();
       const target = event.detail.target;
       if (toast && target instanceof Node && toast.contains(target)) event.preventDefault();
-      else if (canBackdropClose && !canBackdropClose()) event.preventDefault();
       else if (document.querySelector(OPEN_LAYER_SELECTOR)) event.preventDefault();
+      else if (role === "alertdialog" || (canBackdropClose && !canBackdropClose())) {
+        event.preventDefault();
+        keepFocus();
+      }
     },
   });
 
@@ -126,6 +140,9 @@ export default function DialogLayer({
               {...(motionKind === "lightbox" ? lightboxScale() : dialogScale())}
               aria-label={label}
               aria-labelledby={labelledBy}
+              onFocusCapture={(event) => {
+                lastFocusRef.current = event.target instanceof HTMLElement ? event.target : null;
+              }}
               inert={!isPresent}
               className={cn("outline-none", contentClassName)}
             >
