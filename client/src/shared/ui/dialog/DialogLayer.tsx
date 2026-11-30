@@ -91,8 +91,10 @@ export default function DialogLayer({
       const toast = getToastElement();
       const target = event.detail.target;
       if (toast && target instanceof Node && toast.contains(target)) event.preventDefault();
-      else if (document.querySelector(OPEN_LAYER_SELECTOR)) event.preventDefault();
-      else if (role === "alertdialog" || (canBackdropClose && !canBackdropClose())) {
+      else if (document.querySelector(OPEN_LAYER_SELECTOR)) {
+        event.preventDefault();
+        keepFocus();
+      } else if (role === "alertdialog" || (canBackdropClose && !canBackdropClose())) {
         event.preventDefault();
         keepFocus();
       }

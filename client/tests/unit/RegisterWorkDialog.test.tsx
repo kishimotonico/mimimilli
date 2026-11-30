@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from "react";
-import { PresenceWrapper } from "./dialogTestUtils";
+import { PresenceWrapper, pressBackdrop } from "./dialogTestUtils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -103,6 +103,42 @@ describe("RegisterWorkDialog", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "登録" })).toBeDisabled();
+  });
+
+  it("登録中は backdrop を押しても閉じない", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockApi({
+      "GET /api/tags": [],
+      "GET /api/tag-prefixes": [],
+      "POST /api/works": async () => {
+        await held;
+        return new Response(null, { status: 500 });
+      },
+    });
+    const onClose = vi.fn();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RegisterWorkDialog
+          folderPath="/music/test"
+          preview={preview}
+          onRegistered={vi.fn()}
+          onClose={onClose}
+        />
+      </QueryClientProvider>,
+      { wrapper: PresenceWrapper },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "登録" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "キャンセル" })).toBeDisabled());
+
+    await pressBackdrop();
+    expect(onClose).not.toHaveBeenCalled();
+    release();
   });
 
   describe("DLsite取得の契機", () => {
