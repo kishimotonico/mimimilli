@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { TagPrefix } from "@mimimilli/shared";
 import TagPrefixSettings from "../../src/features/settings/ui/TagPrefixSettings";
 import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
@@ -36,12 +36,6 @@ describe("TagPrefixSettings", () => {
         return prefixes.map((name) => PREFIXES.find((prefix) => prefix.prefix === name));
       },
       "DELETE /api/tag-prefixes/:prefix": () => apiNoContent(),
-    });
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.open = true;
-    });
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-      this.open = false;
     });
   });
 

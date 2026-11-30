@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from "react";
 import { useLatest } from "../../../shared/lib/useLatest";
-import { LAYER_CONTENT_SELECTOR } from "../../../shared/ui/layer/layerDom";
+import { hasDialogLayer, LAYER_CONTENT_SELECTOR } from "../../../shared/ui/layer/layerDom";
 
 /** ネイティブ操作を優先し、常に（全キー）グローバルショートカットの対象から外す要素。 */
 const SHORTCUT_EXEMPT_SELECTOR =
@@ -42,8 +42,8 @@ export function useGlobalShortcuts({
   const isActiveRef = useLatest(isActive);
 
   const isShortcutBlocked = useCallback(() => {
-    // モーダルdialogが開いている間は、フォーカス位置に関わらず背後の再生を操作しない。
-    return document.querySelector("dialog[open]") !== null || !isActiveRef.current;
+    // ダイアログがある間（退出中を含む）は、フォーカス位置に関わらず背後の再生を操作しない。
+    return hasDialogLayer() || !isActiveRef.current;
   }, [isActiveRef]);
 
   // プレイヤー操作ボタンの Space は、keydown で開く Ark のトリガーより先に止める必要があるので capture で扱う。

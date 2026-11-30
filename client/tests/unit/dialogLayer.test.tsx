@@ -1,0 +1,327 @@
+import { useState } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AnimatePresence } from "motion/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import DialogLayer from "../../src/shared/ui/dialog/DialogLayer";
+import { hasDialogLayer } from "../../src/shared/ui/layer/layerDom";
+import userEvent from "@testing-library/user-event";
+import {
+  MenuPopup,
+  MotionMenuRoot,
+  MotionMenuTrigger,
+  useMotionMenu,
+} from "../../src/shared/ui/menu/MotionMenu";
+import { MenuLayerItem } from "../../src/shared/ui/menu/MenuLayerItem";
+import { nextTimer, pressBackdrop, pressEscape } from "./dialogTestUtils";
+
+afterEach(() => vi.restoreAllMocks());
+
+function Toggle({
+  onClose = () => {},
+  canBackdropClose,
+}: {
+  onClose?: () => void;
+  canBackdropClose?: () => boolean;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <AnimatePresence>
+      {open && (
+        <DialogLayer
+          label="親"
+          canBackdropClose={canBackdropClose}
+          onClose={() => {
+            onClose();
+            setOpen(false);
+          }}
+        >
+          <button type="button">中身</button>
+        </DialogLayer>
+      )}
+    </AnimatePresence>
+  );
+}
+
+describe("DialogLayer", () => {
+  it("AnimatePresence の外に置くと開発時にエラーにする", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() =>
+      render(
+        <DialogLayer label="親" onClose={() => {}}>
+          <span />
+        </DialogLayer>,
+      ),
+    ).toThrow("AnimatePresence");
+  });
+
+  it("入れ子の子が自分の AnimatePresence を持たないと開発時にエラーにする", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() =>
+      render(
+        <AnimatePresence>
+          <DialogLayer label="親" onClose={() => {}}>
+            <DialogLayer label="子" onClose={() => {}}>
+              <span />
+            </DialogLayer>
+          </DialogLayer>
+        </AnimatePresence>,
+      ),
+    ).toThrow("AnimatePresence");
+  });
+
+  it("入れ子の子は自分の AnimatePresence で描ける。Esc は最前面だけ閉じる", async () => {
+    const onCloseChild = vi.fn();
+    const onCloseParent = vi.fn();
+    function Nested() {
+      const [child, setChild] = useState(false);
+      return (
+        <AnimatePresence>
+          <DialogLayer label="親" onClose={onCloseParent}>
+            <button type="button" onClick={() => setChild(true)}>
+              子を開く
+            </button>
+            <AnimatePresence>
+              {child && (
+                <DialogLayer label="子" role="alertdialog" onClose={onCloseChild}>
+                  <span />
+                </DialogLayer>
+              )}
+            </AnimatePresence>
+          </DialogLayer>
+        </AnimatePresence>
+      );
+    }
+    render(<Nested />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "子を開く" }));
+    await pressEscape();
+    expect(onCloseChild).toHaveBeenCalledTimes(1);
+    expect(onCloseParent).not.toHaveBeenCalled();
+  });
+
+  it("閉じると退出中も content が残り（hasDialogLayer）、inert になる", async () => {
+    render(<Toggle />);
+    expect(hasDialogLayer()).toBe(true);
+    await pressEscape();
+    const exiting = document.querySelector('[data-scope="dialog"][data-part="content"]');
+    expect(exiting).not.toBeNull();
+    expect(exiting).toHaveAttribute("inert");
+    expect(hasDialogLayer()).toBe(true);
+    await waitFor(() => expect(hasDialogLayer()).toBe(false));
+  });
+
+  it("backdrop は canBackdropClose が false のとき閉じない", async () => {
+    const onClose = vi.fn();
+    render(<Toggle onClose={onClose} canBackdropClose={() => false} />);
+    await pressBackdrop();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("層を開いたままの backdrop では閉じない", async () => {
+    const onClose = vi.fn();
+    render(<Toggle onClose={onClose} />);
+    const layer = document.createElement("div");
+    layer.setAttribute("data-scope", "menu");
+    layer.setAttribute("data-part", "content");
+    document.body.appendChild(layer);
+    await pressBackdrop();
+    expect(onClose).not.toHaveBeenCalled();
+    layer.remove();
+    await pressBackdrop();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("変換中の Esc では閉じない", async () => {
+    const onClose = vi.fn();
+    render(<Toggle onClose={onClose} />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    fireEvent.keyDown(screen.getByRole("button", { name: "中身" }), {
+      key: "Process",
+      keyCode: 229,
+    });
+    fireEvent.keyDown(screen.getByRole("button", { name: "中身" }), {
+      key: "Escape",
+      keyCode: 229,
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("DialogLayer のフォーカスの戻し先", () => {
+  it("メニューの項目から開いたダイアログを閉じると、メニューのトリガーへ戻る", async () => {
+    function Host() {
+      const [open, setOpen] = useState(false);
+      const handle = useMotionMenu();
+      return (
+        <>
+          <MotionMenuRoot handle={handle}>
+            <MotionMenuTrigger>
+              <button type="button">メニュー</button>
+            </MotionMenuTrigger>
+            <MenuPopup>
+              <MenuLayerItem value="open" onSelect={() => setOpen(true)}>
+                開く
+              </MenuLayerItem>
+            </MenuPopup>
+          </MotionMenuRoot>
+          <AnimatePresence>
+            {open && (
+              <DialogLayer label="子" onClose={() => setOpen(false)}>
+                <button type="button">中身</button>
+              </DialogLayer>
+            )}
+          </AnimatePresence>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Host />);
+    const trigger = screen.getByRole("button", { name: "メニュー" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "開く" }));
+    await screen.findByRole("dialog", { name: "子" });
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "子" })).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
+});
+
+describe("DialogLayer の戻し先", () => {
+  function Host({ withFallback }: { withFallback: boolean }) {
+    const [open, setOpen] = useState(false);
+    const [openerShown, setOpenerShown] = useState(true);
+    return (
+      <>
+        {openerShown && (
+          <button type="button" onClick={() => setOpen(true)}>
+            開く
+          </button>
+        )}
+        <button type="button" id="fallback">
+          代わり
+        </button>
+        <AnimatePresence>
+          {open && (
+            <DialogLayer
+              label="子"
+              fallbackFocus={withFallback ? () => document.getElementById("fallback") : undefined}
+              onClose={() => setOpen(false)}
+            >
+              <button type="button" onClick={() => setOpenerShown(false)}>
+                元を消す
+              </button>
+            </DialogLayer>
+          )}
+        </AnimatePresence>
+      </>
+    );
+  }
+
+  it("開いた元が残っていれば、閉じたときそこへ戻る", async () => {
+    render(<Host withFallback />);
+    const opener = screen.getByRole("button", { name: "開く" });
+    opener.focus();
+    fireEvent.click(opener);
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(opener).toHaveFocus();
+  });
+
+  it("開いた元が消えていれば fallbackFocus へ戻り、BODY に落ちない", async () => {
+    render(<Host withFallback />);
+    const opener = screen.getByRole("button", { name: "開く" });
+    opener.focus();
+    fireEvent.click(opener);
+    const remove = await screen.findByRole("button", { name: "元を消す", hidden: true });
+    fireEvent.click(remove);
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.getElementById("fallback")).toHaveFocus();
+  });
+
+  it("初期フォーカスの指定が無効な要素なら、content 自身にフォーカスする", async () => {
+    render(
+      <AnimatePresence>
+        <DialogLayer
+          label="親"
+          initialFocusEl={() => document.getElementById("off") as HTMLElement}
+          onClose={() => {}}
+        >
+          <input id="off" disabled aria-label="無効" />
+          <button type="button">ほか</button>
+        </DialogLayer>
+      </AnimatePresence>,
+    );
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-part")).toBe("content"));
+  });
+});
+
+describe("DialogLayer のフォーカストラップ", () => {
+  function TabHost() {
+    return (
+      <>
+        <button type="button">外</button>
+        <AnimatePresence>
+          <DialogLayer label="親" onClose={() => {}}>
+            <button type="button">先頭</button>
+            <button type="button" style={{ display: "none" }}>
+              非表示
+            </button>
+            <button type="button" disabled>
+              無効
+            </button>
+            <button type="button">末尾</button>
+          </DialogLayer>
+        </AnimatePresence>
+      </>
+    );
+  }
+
+  it("末尾から Tab で先頭へ、先頭から Shift+Tab で末尾へ循環し、BODY や外へ出ない", async () => {
+    const user = userEvent.setup();
+    render(<TabHost />);
+    const first = screen.getByRole("button", { name: "先頭", hidden: true });
+    const last = screen.getByRole("button", { name: "末尾", hidden: true });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    last.focus();
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+  });
+});
+
+describe("DialogLayer の backdrop 後のフォーカス", () => {
+  it("最後にフォーカスがあったボタンが無効になっていたら、content にフォーカスが残る", async () => {
+    function Busy() {
+      const [busy, setBusy] = useState(false);
+      return (
+        <AnimatePresence>
+          <DialogLayer label="親" canBackdropClose={() => !busy} onClose={() => {}}>
+            <button type="button" disabled={busy} onClick={() => setBusy(true)}>
+              登録
+            </button>
+          </DialogLayer>
+        </AnimatePresence>
+      );
+    }
+    render(<Busy />);
+    const button = screen.getByRole("button", { name: "登録", hidden: true });
+    button.focus();
+    fireEvent.focusIn(button);
+    fireEvent.click(button);
+    await nextTimer();
+    await nextTimer();
+    const blurLikeBrowser = () => (document.activeElement as HTMLElement | null)?.blur();
+    document.addEventListener("pointerdown", blurLikeBrowser, true);
+    await pressBackdrop();
+    document.removeEventListener("pointerdown", blurLikeBrowser, true);
+    expect(document.activeElement?.getAttribute("data-part")).toBe("content");
+  });
+});

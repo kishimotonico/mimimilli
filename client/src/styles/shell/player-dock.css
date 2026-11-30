@@ -2,7 +2,7 @@
    z-index の割り当ては docs/design-system.md の Overlay/z-index 一覧を参照。 */
 
 /* 両モードとも常駐チェック用 UI で position: fixed のオーバーレイ。
-   設定・スキャン等のモーダルは dialog の top layer に出るため、ここではモーダルより下に置く。 */
+   設定・スキャン等のダイアログは z-index 40 で重なるため、ここではダイアログより下に置く。 */
 .mle-bar1 {
   position: fixed;
   left: 0;

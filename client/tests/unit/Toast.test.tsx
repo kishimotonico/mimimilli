@@ -16,22 +16,18 @@ describe("Toast", () => {
     vi.restoreAllMocks();
   }
 
-  it("popover=manual で top layer に載せ、メッセージ表示時に showPopover を呼ぶ", () => {
-    const showPopover = vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
-
+  it("z-60 の fixed の host に出し、popover 属性を持たない", () => {
     render(<Toast message="ライブラリのエクスポートに失敗しました" onDismiss={() => {}} />);
 
-    const popover = document.body.querySelector("[popover='manual']");
-    expect(popover).toBeInTheDocument();
-    expect(screen.getByText("ライブラリのエクスポートに失敗しました")).toBeInTheDocument();
-    expect(showPopover).toHaveBeenCalled();
+    const host = screen
+      .getByText("ライブラリのエクスポートに失敗しました")
+      .closest("output")!.parentElement!;
+    expect(host.parentElement).toBe(document.body);
+    expect(host).not.toHaveAttribute("popover");
+    expect(host).toHaveClass("fixed", "z-[60]", "pointer-events-none");
   });
 
-  it("非表示時は退出アニメーション完了まで文言が消えず、完了後に hidePopover を呼ぶ", async () => {
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    const hidePopover = vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
-
+  it("非表示時は退出アニメーション完了まで文言が消えず、完了後に取り除かれる", async () => {
     const { rerender } = render(<Toast message="エラー" onDismiss={() => {}} />);
     act(() => {
       rerender(<Toast message={null} onDismiss={() => {}} />);
@@ -39,15 +35,11 @@ describe("Toast", () => {
 
     // 退出アニメーション中も文言は消えない（AnimatePresence が最後の要素を凍結表示する）
     expect(screen.getByText("エラー")).toBeInTheDocument();
-    expect(hidePopover).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(hidePopover).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText("エラー")).toBeNull());
   });
 
   it("退出中のトーストボタンは inert になっている", () => {
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
-
     const { rerender } = render(
       <Toast message="エラー" actionLabel="元に戻す" onAction={() => {}} onDismiss={() => {}} />,
     );
@@ -62,29 +54,22 @@ describe("Toast", () => {
     expect(output).toHaveAttribute("inert");
   });
 
-  it("退出中に新しいトーストが割り込んでも、古い退出の hidePopover に隠されない", async () => {
-    // ToastContent はキー無しで単一スロットに描画されるため、全トーストが同一キー("")を
-    // 共有する。AnimatePresence はexit中に同一キーが再出現すると退出を中断してそのスロットを
-    // 新しい子に差し替えるため、この経路では中断された古いexitのonExitCompleteは発火しない。
+  it("退出中に新しいトーストが割り込んでも、新しいトーストは残る", async () => {
     setMatchMediaReducedMotion(true);
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    const hidePopover = vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
 
     const { rerender } = render(<Toast message="トーストA" onDismiss={() => {}} />);
     rerender(<Toast message={null} onDismiss={() => {}} />);
     // 退出が完了するより前に、新しいトーストが割り込む
     rerender(<Toast message="トーストB" onDismiss={() => {}} />);
 
-    // 退出アニメーション相当の時間が経過してもなお、hidePopover は呼ばれない（呼ばれれば B も隠れてしまう）
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(hidePopover).not.toHaveBeenCalled();
     expect(screen.getByText("トーストB")).toBeInTheDocument();
+    expect(screen.queryByText("トーストA")).toBeNull();
+    expect(document.querySelectorAll("output")).toHaveLength(1);
   });
 
   it("action無しは既定5秒で自動的に閉じる", () => {
     vi.useFakeTimers();
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
     const onDismiss = vi.fn();
 
     render(<Toast message="候補から外しました" variant="success" onDismiss={onDismiss} />);
@@ -98,8 +83,6 @@ describe("Toast", () => {
 
   it("action付きは既定10秒で自動的に閉じる", () => {
     vi.useFakeTimers();
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
     const onDismiss = vi.fn();
 
     render(
@@ -121,8 +104,6 @@ describe("Toast", () => {
 
   it("error variant は自動的に閉じない", () => {
     vi.useFakeTimers();
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
     const onDismiss = vi.fn();
 
     render(<Toast message="取得に失敗しました" variant="error" onDismiss={onDismiss} />);
@@ -134,8 +115,6 @@ describe("Toast", () => {
 
   it("hover中は消去を止め、離れると残り時間から再開する", () => {
     vi.useFakeTimers();
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
     const onDismiss = vi.fn();
 
     render(<Toast message="候補から外しました" variant="success" onDismiss={onDismiss} />);
@@ -158,8 +137,6 @@ describe("Toast", () => {
 
   it("同じ文面でもrequestKeyが変われば寿命タイマーを取り直す", () => {
     vi.useFakeTimers();
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
     const onDismissA = vi.fn();
     const onDismissB = vi.fn();
 
@@ -195,8 +172,6 @@ describe("Toast", () => {
 
   it("hoverとfocusは独立に管理し、片方が外れても他方が残っていれば消去を止めたままにする", () => {
     vi.useFakeTimers();
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
     const onDismiss = vi.fn();
 
     render(

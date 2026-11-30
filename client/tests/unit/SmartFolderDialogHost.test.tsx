@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createStore, Provider } from "jotai";
 import { smartFolderDialogAtom } from "../../src/features/library/model/atoms";
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 import SmartFolderDialogHost from "../../src/features/library/ui/SmartFolderDialogHost";
 import { apiError, mockApi } from "../helpers/api";
+import { pressEscape } from "./dialogTestUtils";
 import { buildTagPrefix } from "../helpers/builders";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import {
@@ -170,13 +171,26 @@ describe("保存中のダイアログ", () => {
 
     expect(screen.getByRole("button", { name: "キャンセル" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "閉じる" })).toBeDisabled();
-    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+    await pressEscape();
     expect(store.get(smartFolderDialogAtom)).not.toBeNull();
 
     held.release();
     await act(async () => {
       await held.promise;
     });
+    await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
+  });
+
+  it("保存中でなければ Esc で閉じる", async () => {
+    mockApi({
+      "GET /api/tag-prefixes": [],
+      "GET /api/smart-folders": [...defaultSmartFolders(), folderA],
+    });
+    const store = renderHost();
+
+    act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
+    await screen.findByRole("textbox", { name: "名前" });
+    await pressEscape();
     await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
   });
 
@@ -212,6 +226,7 @@ describe("保存中のダイアログ", () => {
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
     await user.click(await screen.findByRole("button", { name: "保存" }));
     await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.requestsTo("PATCH /api/smart-folders/:id")).toHaveLength(0);
 
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
@@ -289,6 +304,7 @@ describe("グループ分けがあるときの並びの欄", () => {
     expect(screen.queryByLabelText("既定のソート")).toBeNull();
 
     act(() => store.set(smartFolderDialogAtom, null));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
     expect(await screen.findByLabelText("既定のソート")).toBeInTheDocument();
     expect(screen.queryByLabelText("CVのソート")).toBeNull();

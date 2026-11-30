@@ -79,14 +79,6 @@ describe("DlsiteEditor", () => {
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.open = true;
-    });
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-      this.open = false;
-    });
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
   });
 
   it("成功: 差分ありの適用でダイアログが閉じ、内部エラーを出さず成功トーストを出す", async () => {

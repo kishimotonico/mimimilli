@@ -73,12 +73,6 @@ describe("WorkDetailPatchScope", () => {
   let titlePatchReply: (body: { title?: string }) => Promise<Response> | Response;
 
   beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.open = true;
-    });
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-      this.open = false;
-    });
     titlePatchReply = () =>
       apiResponse(
         buildWorkSourceMutationResult(buildWorkEditSnapshotOf(makeWork("work-a"), "revision-2")),
@@ -119,7 +113,9 @@ describe("WorkDetailPatchScope", () => {
     );
 
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("button", { name: "ブックマークに追加" })).not.toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "ブックマークに追加", hidden: true }),
+    ).not.toBeDisabled();
   });
 
   it("タイトル mutation の失敗がブックマーク操作の pending 状態に影響しない", async () => {
@@ -140,7 +136,9 @@ describe("WorkDetailPatchScope", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "保存" })).toBeDisabled();
     });
-    expect(screen.getByRole("button", { name: "ブックマークに追加" })).not.toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "ブックマークに追加", hidden: true }),
+    ).not.toBeDisabled();
 
     await act(async () => {
       resolvePatch?.(

@@ -4,8 +4,7 @@ import Button from "../../../shared/ui/Button";
 import TextInput from "../../../shared/ui/TextInput";
 import { useRootFolder } from "../../../entities/settings/useSettingsQuery";
 import TagPrefixSettings from "./TagPrefixSettings";
-import Modal, { ModalHeader } from "../../../shared/ui/Modal";
-import { useDialogModal } from "../../../shared/ui/useDialogModal";
+import Modal, { ModalHeader } from "../../../shared/ui/dialog/Modal";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 
 const SECTION_CLASS = "flex flex-col gap-2";
@@ -36,7 +35,6 @@ export default function SettingsModal({ onClose, onChangeFolder, onExport }: Set
     }
     onClose();
   };
-  const dialog = useDialogModal({ onClose: dismiss });
 
   useEffect(() => {
     if (isEditingFolder) folderInputRef.current?.focus({ preventScroll: true });
@@ -64,7 +62,7 @@ export default function SettingsModal({ onClose, onChangeFolder, onExport }: Set
   };
 
   return (
-    <Modal dialog={dialog} size={440} labelledBy="settings-title">
+    <Modal onClose={dismiss} size={440} labelledBy="settings-title">
       <ModalHeader title="設定" titleId="settings-title" onClose={dismiss} />
 
       {/* Body */}

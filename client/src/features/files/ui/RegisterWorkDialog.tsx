@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { dlsiteInfoTags, normalizeTag, rjCodeFormatSchema } from "@mimimilli/shared";
 import type { DlsiteCachedCover, WorkCreateResponse, WorkRegisterPreview } from "@mimimilli/shared";
@@ -9,8 +8,7 @@ import IconButton from "../../../shared/ui/IconButton";
 import { I } from "../../../shared/ui/Icon";
 import TagCombobox from "../../../shared/ui/TagCombobox";
 import TextInput from "../../../shared/ui/TextInput";
-import Modal, { ModalFooter, ModalHeader } from "../../../shared/ui/Modal";
-import { useDialogModal } from "../../../shared/ui/useDialogModal";
+import Modal, { ModalFooter, ModalHeader } from "../../../shared/ui/dialog/Modal";
 import { allTagsQueryOptions } from "../../../entities/tag/allTagsQueryOptions";
 import { buildTagsWithAdded, buildTagsWithRemoved } from "../../../entities/work/editableTags";
 import Tag from "../../../entities/work/ui/Tag";
@@ -117,7 +115,6 @@ export default function RegisterWorkDialog({
   const close = () => {
     if (!submitBusy) onClose();
   };
-  const dialog = useDialogModal({ onClose: close });
 
   const definitionOf = (tag: string) => tagPrefixDefinition(tag, tagPrefixes);
 
@@ -149,8 +146,13 @@ export default function RegisterWorkDialog({
     ? sourceMutationErrorMessage(registerMutation.error, "作品の登録に失敗しました")
     : null;
 
-  return createPortal(
-    <Modal dialog={dialog} size={520} labelledBy="register-work-title">
+  return (
+    <Modal
+      onClose={close}
+      canBackdropClose={() => !submitBusy}
+      size={520}
+      labelledBy="register-work-title"
+    >
       <ModalHeader
         title={
           targetKind === "file" ? "このファイルを作品として登録" : "このフォルダーを作品として登録"
@@ -285,7 +287,6 @@ export default function RegisterWorkDialog({
           登録
         </Button>
       </ModalFooter>
-    </Modal>,
-    document.body,
+    </Modal>
   );
 }

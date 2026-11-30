@@ -4,7 +4,7 @@ import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { workCreateResponseSchema, workRegisterPreviewSchema } from "@mimimilli/shared";
 import FilePreview from "../../src/features/files/ui/FilePreview";
 import GlobalToast from "../../src/app/ui/GlobalToast";
@@ -72,15 +72,6 @@ function renderPreview(coverSkipped: "not_cached" | null) {
     ),
   );
 }
-
-beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
-});
 
 afterEach(cleanup);
 

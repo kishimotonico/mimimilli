@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { PresenceWrapper, pressEscape } from "./dialogTestUtils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -46,12 +47,6 @@ function withToast(queryClient: QueryClient, ui: ReactElement) {
 }
 
 beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
   mockGetWorkEditSnapshot.mockReset();
   mockGetWorkEditSnapshot.mockReturnValue(makeSnapshot());
   mockProjectWorkSource.mockReset();
@@ -83,7 +78,7 @@ function renderDialog(ui: ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const view = render(withToast(queryClient, ui));
+  const view = render(withToast(queryClient, ui), { wrapper: PresenceWrapper });
   return {
     ...view,
     queryClient,
@@ -219,12 +214,10 @@ describe("WorkEditDialog", () => {
     await waitForReady();
 
     await userEvent.click(screen.getByRole("button", { name: "タグを追加" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "追加するタグ" }), {
-      target: { value: "癒し系" },
-    });
-    fireEvent.click(screen.getByRole("option", { name: /癒し系/ }));
+    await userEvent.type(screen.getByRole("combobox", { name: "追加するタグ" }), "癒し系");
+    await userEvent.click(screen.getByRole("option", { name: /癒し系/ }));
 
-    expect(screen.getByText("癒し系")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "タグ「癒し系」を削除" })).toBeInTheDocument();
     expect(editMutation.mutateAsync).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
@@ -250,7 +243,7 @@ describe("WorkEditDialog", () => {
     expect(screen.queryByText("藤田茜")).toBeNull();
     expect(editMutation.mutateAsync).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
+    fireEvent.click(screen.getByRole("button", { name: "元に戻す", hidden: true }));
     expect(screen.getByText("藤田茜")).toBeInTheDocument();
     expect(editMutation.mutateAsync).not.toHaveBeenCalled();
   });
@@ -262,7 +255,7 @@ describe("WorkEditDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /を削除$/ }));
     fireEvent.click(screen.getByRole("button", { name: "削除する" }));
-    expect(screen.getByRole("button", { name: "元に戻す" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "元に戻す", hidden: true })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
@@ -283,26 +276,22 @@ describe("WorkEditDialog", () => {
   });
 
   it("未編集ならEscapeで確認なく即座に閉じる", async () => {
-    const { onClose, container } = renderEditDialog();
+    const { onClose } = renderEditDialog();
     await waitForReady();
 
-    const dialog = container.querySelector("dialog");
-    if (!dialog) throw new Error("dialog not found");
-    fireEvent(dialog, new Event("cancel", { cancelable: true, bubbles: true }));
+    await pressEscape();
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("未保存の変更があるときEscapeで即座に閉じず、保存/破棄/取消のプロンプトを出す", async () => {
-    const { onClose, container } = renderEditDialog();
+    const { onClose } = renderEditDialog();
     await waitForReady();
 
     fireEvent.change(screen.getByLabelText("タイトル"), {
       target: { value: "編集途中のタイトル" },
     });
-    const dialog = container.querySelector("dialog");
-    if (!dialog) throw new Error("dialog not found");
-    fireEvent(dialog, new Event("cancel", { cancelable: true, bubbles: true }));
+    await pressEscape();
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("alertdialog", { name: "未保存の変更があります" })).toBeInTheDocument();
@@ -328,7 +317,7 @@ describe("WorkEditDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(screen.getByLabelText("タイトル")).toHaveValue("編集途中");
   });
 
@@ -401,7 +390,7 @@ describe("WorkEditDialog", () => {
     expect(await screen.findByText("保存できませんでした。")).toBeInTheDocument();
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(screen.getByLabelText("タイトル")).toHaveValue("編集途中");
   });
 

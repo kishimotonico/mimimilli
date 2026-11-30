@@ -1,16 +1,18 @@
+import { Combobox, createListCollection, useCombobox } from "@ark-ui/react/combobox";
+import { Portal } from "@ark-ui/react/portal";
 import { normalizeTag, type NormalizedTag } from "@mimimilli/shared";
-import {
-  forwardRef,
-  useEffect,
-  useId,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type ForwardedRef,
-} from "react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "../lib/cn";
+import { useLatest } from "../lib/useLatest";
+import { isComposingKey } from "./layer/keys";
+import { layerContainer } from "./layer/layerDom";
+import { layerPositioning } from "./layer/layerPositioning";
+import { layerPanelClass } from "./layer/layerStyles";
+import { useCloseOnAnchorScroll } from "./layer/useCloseOnAnchorScroll";
+import { usePresenceLifetime } from "./layer/usePresenceLifetime";
 import TextInput from "./TextInput";
+import { useMotionVariants } from "./useMotionVariants";
 
 export type TagComboboxOption =
   | { kind: "suggestion"; value: string }
@@ -85,98 +87,101 @@ export interface TagComboboxProps {
    *  新規タグ作成ではなく単なる値指定のため誤解を招く（例: スマートフォルダー条件） */
   createLabel?: string;
   onSelect: (tag: string) => void;
-  onCancel?: () => void;
+  /** 候補が閉じている入力欄で Esc を押したとき（編集のキャンセル） */
+  onCancel: () => void;
 }
 
-/** commitPendingInput の結果。value が非nullのときだけ呼び出し側で確定値を反映する必要がある
- *  （空入力・既存値との重複は反映不要のため null） */
-export type TagComboboxCommitResult =
-  | { status: "ok"; value: string | null }
-  | { status: "invalid" };
-
-export interface TagComboboxHandle {
-  /** 現在の未確定入力を、Enterキーと同じ規則（アクティブな候補の確定）で確定する。
-   *  候補が無い入力（正規化できない・空文字以外で一致なし）は入力へフォーカスして invalid を返す。
-   *  保存時に未確定文字列を黙って破棄しないために使う */
-  commitPendingInput: () => TagComboboxCommitResult;
+interface ListItem {
+  value: string;
+  label: string;
+  kind: TagComboboxOption["kind"];
 }
 
-function TagComboboxImpl(
-  {
-    suggestions,
-    excludeTags = [],
-    disabled = false,
-    focusOnMount = false,
-    placeholder = "タグを追加",
-    label = "追加するタグ",
-    width = 220,
-    canCreate,
-    createLabel = "新規作成",
-    onSelect,
-    onCancel,
-  }: TagComboboxProps,
-  ref: ForwardedRef<TagComboboxHandle>,
-) {
-  const baseId = useId();
-  const listboxId = `${baseId}-listbox`;
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const suppressOpenOnFocus = useRef(false);
+export default function TagCombobox({
+  suggestions,
+  excludeTags = [],
+  disabled = false,
+  focusOnMount = false,
+  placeholder = "タグを追加",
+  label = "追加するタグ",
+  width = 220,
+  canCreate,
+  createLabel = "新規作成",
+  onSelect,
+  onCancel,
+}: TagComboboxProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState("");
-  const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [wantOpen, setWantOpen] = useState(false);
 
-  const options = useMemo(
-    () => getTagComboboxOptions(input, suggestions, { excludeTags, canCreate }),
+  const items = useMemo<ListItem[]>(
+    () =>
+      getTagComboboxOptions(input, suggestions, { excludeTags, canCreate }).map((option) => ({
+        value: `${option.kind}:${option.value}`,
+        label: option.value,
+        kind: option.kind,
+      })),
     [canCreate, excludeTags, input, suggestions],
   );
-  const isExpanded = isOpen && options.length > 0;
-  const activeOption = isExpanded ? options[activeIndex] : null;
-  const activeOptionId = activeOption ? `${baseId}-option-${activeIndex}` : undefined;
+  const collection = useMemo(() => createListCollection({ items }), [items]);
+  // 候補が0件のときは開いている扱いにしない（Esc を候補の閉じに使わず onCancel へ回すため）
+  const open = wantOpen && items.length > 0;
 
-  const openWithInput = (nextInput: string) => {
-    setInput(nextInput);
-    setIsOpen(nextInput.trim().length > 0);
-    setActiveIndex(0);
-  };
+  const combobox = useCombobox({
+    collection,
+    disabled,
+    inputValue: input,
+    value: [],
+    open,
+    inputBehavior: "autohighlight",
+    selectionBehavior: "clear",
+    allowCustomValue: true,
+    openOnChange: true,
+    positioning: layerPositioning({ sameWidth: true, placement: "bottom-start" }),
+    onInputValueChange: (details) => setInput(details.inputValue),
+    onOpenChange: (details) => setWantOpen(details.open),
+    onSelect: (details) => {
+      const item = items.find((candidate) => candidate.value === details.itemValue);
+      setInput("");
+      setWantOpen(false);
+      if (item) onSelect(item.label);
+    },
+  });
+  const { present, onExitComplete } = usePresenceLifetime(open);
 
-  const commitOption = (option: TagComboboxOption) => {
-    onSelect(option.value);
-    setInput("");
-    setIsOpen(false);
-    setActiveIndex(0);
-  };
+  // 入力を残したまま戻って開き直したとき、zag は先頭を選ばないので、autohighlight と揃えて先頭を選ぶ
+  const { highlightedValue, setHighlightValue } = combobox;
+  const firstValue = items[0]?.value;
+  useEffect(() => {
+    if (open && !highlightedValue && firstValue) setHighlightValue(firstValue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いた時点でだけ先頭を選ぶ
+  }, [open]);
 
-  useImperativeHandle(
-    ref,
-    (): TagComboboxHandle => ({
-      commitPendingInput: () => {
-        const trimmed = input.trim();
-        if (trimmed.length === 0) return { status: "ok", value: null };
-
-        const normalized = normalizeTag(trimmed);
-        const isAlreadyAdded =
-          normalized !== null && excludeTags.some((tag) => normalizeTag(tag) === normalized);
-        if (isAlreadyAdded) {
-          setInput("");
-          setIsOpen(false);
-          setActiveIndex(0);
-          return { status: "ok", value: null };
-        }
-
-        if (options.length === 0) {
-          inputRef.current?.focus();
-          return { status: "invalid" };
-        }
-
-        const option = options[activeIndex] ?? options[0]!;
-        setInput("");
-        setIsOpen(false);
-        setActiveIndex(0);
-        return { status: "ok", value: option.value };
-      },
-    }),
+  useCloseOnAnchorScroll(
+    open,
+    () => inputRef.current,
+    () => setWantOpen(false),
   );
+
+  const latest = useLatest({ open, onCancel });
+  // 自分の入力欄からの、IME 変換中のキーの握りつぶしと、候補が閉じているときの Esc を、
+  // 親の層（Ark UI の document capture）より先に window の capture で受ける
+  useEffect(() => {
+    const handle = (event: KeyboardEvent) => {
+      if (!inputRef.current || event.target !== inputRef.current) return;
+      if (isComposingKey(event)) {
+        event.stopPropagation();
+        return;
+      }
+      if (event.key !== "Escape" || latest.current.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      latest.current.onCancel();
+    };
+    window.addEventListener("keydown", handle, true);
+    return () => window.removeEventListener("keydown", handle, true);
+  }, [latest]);
 
   useEffect(() => {
     if (!focusOnMount || disabled) return;
@@ -188,156 +193,79 @@ function TagComboboxImpl(
     return () => cancelAnimationFrame(frameId);
   }, [focusOnMount, disabled]);
 
-  // 候補表示中は外側クリック・スクロールで候補だけを閉じる（ダイアログやフォーム自体は閉じない）。
-  useEffect(() => {
-    if (!isExpanded) return;
-
-    const closeCandidates = () => setIsOpen(false);
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (containerRef.current?.contains(event.target as Node)) return;
-      closeCandidates();
-    };
-
-    window.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("scroll", closeCandidates, true);
-    return () => {
-      window.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("scroll", closeCandidates, true);
-    };
-  }, [isExpanded]);
-
-  /* oxlint-disable jsx-a11y/prefer-tag-over-role -- Custom combobox needs ARIA listbox/option semantics and cannot use native select/datalist without changing tag creation behavior. */
   return (
     <div
-      ref={containerRef}
+      ref={rootRef}
       className={cn("relative", width === "full" && "w-full")}
       style={width === "full" ? undefined : { width }}
-      onBlur={(event) => {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-        setIsOpen(false);
-      }}
     >
-      <TextInput
-        ref={inputRef}
-        role="combobox"
-        aria-label={label}
-        aria-autocomplete="list"
-        aria-expanded={isExpanded}
-        aria-controls={listboxId}
-        aria-activedescendant={activeOptionId}
-        disabled={disabled}
-        value={input}
-        placeholder={placeholder}
-        font="jp"
-        surface={1}
-        onChange={(event) => openWithInput(event.target.value)}
-        onFocus={() => {
-          if (suppressOpenOnFocus.current) {
-            suppressOpenOnFocus.current = false;
-            return;
-          }
-          setIsOpen(input.trim().length > 0);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            if (options.length === 0) return;
-            setIsOpen(true);
-            setActiveIndex((current) => (current + 1) % options.length);
-            return;
-          }
+      <Combobox.RootProvider value={combobox} present={present}>
+        <Combobox.Control>
+          <Combobox.Input asChild>
+            <TextInput
+              ref={inputRef}
+              aria-label={label}
+              placeholder={placeholder}
+              font="jp"
+              surface={1}
+              onFocus={(event) => {
+                if (input !== "" && event.relatedTarget) setWantOpen(true);
+              }}
+            />
+          </Combobox.Input>
+        </Combobox.Control>
+        <AnimatePresence onExitComplete={onExitComplete}>
+          {open && (
+            <ListPopup
+              key="list"
+              items={items}
+              createLabel={createLabel}
+              container={layerContainer(rootRef.current)}
+            />
+          )}
+        </AnimatePresence>
+      </Combobox.RootProvider>
+    </div>
+  );
+}
 
-          if (event.key === "ArrowUp") {
-            event.preventDefault();
-            if (options.length === 0) return;
-            setIsOpen(true);
-            setActiveIndex((current) => (current - 1 + options.length) % options.length);
-            return;
-          }
-
-          if (event.key === "Enter") {
-            // IME変換確定のEnterはタグ確定に使わない。変換だけを終わらせる。
-            if (event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            if (activeOption) commitOption(activeOption);
-            return;
-          }
-
-          if (event.key === "Escape") {
-            // IME変換中のEscapeは変換取り消しに使う。候補やダイアログは閉じない。
-            if (event.nativeEvent.isComposing) return;
-
-            if (isExpanded) {
-              // 候補だけを閉じる。ダイアログのcancelやpopoverのdismissへ伝播させない。
-              event.preventDefault();
-              event.stopPropagation();
-              setIsOpen(false);
-              return;
-            }
-
-            // 候補が閉じている時は、このコンポーネントが持つ「編集キャンセル」に委譲する。
-            // onCancelが無い呼び出し元では何もせず、ネイティブdialogのEscapeキャンセルへ渡す。
-            if (onCancel) {
-              event.preventDefault();
-              event.stopPropagation();
-              onCancel();
-            }
-          }
-        }}
-      />
-
-      {isExpanded && (
-        <div
-          id={listboxId}
-          role="listbox"
-          tabIndex={-1}
-          className="absolute left-0 right-0 top-[calc(100%+4px)] z-20 overflow-hidden rounded-[6px] border border-line bg-paper-1 py-1 shadow-pop"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            event.stopPropagation();
-            setIsOpen(false);
-            suppressOpenOnFocus.current = true;
-            inputRef.current?.focus({ preventScroll: true });
-          }}
-        >
-          {options.map((option, index) => {
-            const isActive = index === activeIndex;
-            const optionId = `${baseId}-option-${index}`;
-            return (
-              <button
-                key={`${option.kind}:${option.value}`}
-                id={optionId}
-                role="option"
-                type="button"
-                aria-selected={isActive}
-                title={option.value}
-                className={cn(
-                  "flex min-h-7 w-full min-w-0 items-center gap-2 px-2.5 text-left font-jp text-body text-ink-1",
-                  "hover:bg-paper-2 focus:bg-paper-2",
-                  isActive && "bg-acc-soft text-acc-ink",
-                )}
-                onMouseEnter={() => setActiveIndex(index)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => commitOption(option)}
+function ListPopup({
+  items,
+  createLabel,
+  container,
+}: {
+  items: ListItem[];
+  createLabel: string;
+  container: HTMLElement | null;
+}) {
+  const isPresent = useIsPresent();
+  const { layerScale } = useMotionVariants();
+  const containerRef = useRef(container);
+  return (
+    <Portal container={containerRef}>
+      <Combobox.Positioner>
+        <Combobox.Content asChild>
+          <motion.div {...layerScale()} inert={!isPresent} className={cn(layerPanelClass, "py-1")}>
+            {items.map((item) => (
+              <Combobox.Item
+                key={item.value}
+                item={item}
+                title={item.label}
+                className="flex min-h-7 w-full min-w-0 cursor-default items-center gap-2 px-2.5 text-left font-jp text-body text-ink-1 data-[highlighted]:bg-acc-soft data-[highlighted]:text-acc-ink"
               >
-                {/* タグ名を主情報として省略記号+tooltipで表示し、「新規作成」は補足として控えめに添える */}
-                <span className="min-w-0 flex-1 truncate">{option.value}</span>
-                {option.kind === "create" && (
+                <Combobox.ItemText className="min-w-0 flex-1 truncate">
+                  {item.label}
+                </Combobox.ItemText>
+                {item.kind === "create" && (
                   <span className="shrink-0 font-mono text-label uppercase tracking-wide text-ink-2">
                     {createLabel}
                   </span>
                 )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+              </Combobox.Item>
+            ))}
+          </motion.div>
+        </Combobox.Content>
+      </Combobox.Positioner>
+    </Portal>
   );
-  /* oxlint-enable jsx-a11y/prefer-tag-over-role */
 }
-
-const TagCombobox = forwardRef(TagComboboxImpl);
-export default TagCombobox;

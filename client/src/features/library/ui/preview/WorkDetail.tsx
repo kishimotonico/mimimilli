@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { useSetAtom } from "jotai";
 import {
   getDefaultPlaylistTrackCount,
@@ -8,7 +9,7 @@ import {
 } from "@mimimilli/shared";
 import { useToast } from "../../../../shared/ui/useToast";
 import { apiErrorMessage } from "../../../../shared/lib/apiError";
-import ConfirmDialog from "../../../../shared/ui/ConfirmDialog";
+import ConfirmDialog from "../../../../shared/ui/dialog/ConfirmDialog";
 import { openPathInFilesAtom } from "../../../../entities/file-system/model/navigationAtoms";
 import { usePlayerActions } from "../../../../entities/player/model/usePlayerActions";
 import { usePlayWork } from "../../../../entities/player/model/usePlayWork";
@@ -16,7 +17,7 @@ import { useRootFolder } from "../../../../entities/settings/useSettingsQuery";
 import CoverImg from "../../../../entities/work/ui/CoverImg";
 import { getCoverImageUrl } from "../../../../entities/work/api";
 import { selectFixedCoverThumbnailWidth } from "../../../../entities/work/ui/coverThumbnailWidth";
-import Lightbox from "../../../../shared/ui/Lightbox";
+import Lightbox from "../../../../shared/ui/dialog/Lightbox";
 import {
   computeResumeProgressRatio,
   resumeProgressBarWidth,
@@ -259,44 +260,52 @@ export function WorkDetail({
         resumeOffsetSec={work.resume?.offsetSec ?? 0}
         onPlay={onPlay}
       />
-      {isEditDialogOpen && (
-        <WorkEditDialog
-          work={work}
-          tagSuggestions={tagSuggestions}
-          workPatchMutations={workPatchMutations}
-          onClose={() => setIsEditDialogOpen(false)}
-        />
-      )}
-      {isInfoDialogOpen && (
-        <WorkInfoDialog
-          work={work}
-          trackCount={tracks.length}
-          hasResume={hasResume}
-          resumeTrack={resumeTrack}
-          resumeTime={resumeTime}
-          onClose={() => setIsInfoDialogOpen(false)}
-        />
-      )}
-      {isLightboxOpen && work.cover && (
-        <Lightbox
-          src={getCoverImageUrl(work.id, work.cover.version)}
-          alt={work.title}
-          onClose={() => setIsLightboxOpen(false)}
-        />
-      )}
-      {isDeleteConfirmOpen && (
-        <ConfirmDialog
-          title="登録解除"
-          message={`「${work.title}」をライブラリから外します。タグや再生履歴（mimimilli.json）は消え、音声などのファイルは残ります。`}
-          confirmLabel="解除する"
-          onConfirm={() => {
-            const afterUnregister = prepareUnregister(work.id);
-            setIsDeleteConfirmOpen(false);
-            void handleDeleteConfirm(afterUnregister);
-          }}
-          onCancel={() => setIsDeleteConfirmOpen(false)}
-        />
-      )}
+      <AnimatePresence>
+        {isEditDialogOpen && (
+          <WorkEditDialog
+            work={work}
+            tagSuggestions={tagSuggestions}
+            workPatchMutations={workPatchMutations}
+            onClose={() => setIsEditDialogOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {isInfoDialogOpen && (
+          <WorkInfoDialog
+            work={work}
+            trackCount={tracks.length}
+            hasResume={hasResume}
+            resumeTrack={resumeTrack}
+            resumeTime={resumeTime}
+            onClose={() => setIsInfoDialogOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {isLightboxOpen && work.cover && (
+          <Lightbox
+            src={getCoverImageUrl(work.id, work.cover.version)}
+            alt={work.title}
+            onClose={() => setIsLightboxOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {isDeleteConfirmOpen && (
+          <ConfirmDialog
+            title="登録解除"
+            message={`「${work.title}」をライブラリから外します。タグや再生履歴（mimimilli.json）は消え、音声などのファイルは残ります。`}
+            confirmLabel="解除する"
+            onConfirm={() => {
+              const afterUnregister = prepareUnregister(work.id);
+              setIsDeleteConfirmOpen(false);
+              void handleDeleteConfirm(afterUnregister);
+            }}
+            onCancel={() => setIsDeleteConfirmOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

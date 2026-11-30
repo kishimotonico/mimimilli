@@ -2,6 +2,7 @@
 // prefix 定義の一覧・ラベル/色/並び順の編集・削除・新規追加と、データ中の未登録 prefix からの
 // ワンクリック登録（candidates）を提供する。データ取得・更新はこのコンポーネントで完結させる。
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TagPrefix, TagPrefixColorKey } from "@mimimilli/shared";
 import {
@@ -14,7 +15,7 @@ import {
 } from "../../../entities/tag/api";
 import { TAG_QUERY_KEYS } from "../../../entities/tag/queryKeys";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
-import ConfirmDialog from "../../../shared/ui/ConfirmDialog";
+import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useToast } from "../../../shared/ui/useToast";
 import { I } from "../../../shared/ui/Icon";
 import TagPrefixAddForm from "./TagPrefixAddForm";
@@ -226,18 +227,20 @@ export default function TagPrefixSettings() {
         </p>
       )}
 
-      {deleteTarget && (
-        <ConfirmDialog
-          title={`prefix「${deleteTarget.label}」を削除`}
-          message={`この prefix 定義を削除します。作品に付いた ${deleteTarget.prefix}/ タグ自体は消えませんが、表示名・専用色・保護設定は失われます。`}
-          confirmLabel="削除する"
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={() => {
-            deleteMutation.mutate(deleteTarget.prefix);
-            setDeleteTarget(null);
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {deleteTarget && (
+          <ConfirmDialog
+            title={`prefix「${deleteTarget.label}」を削除`}
+            message={`この prefix 定義を削除します。作品に付いた ${deleteTarget.prefix}/ タグ自体は消えませんが、表示名・専用色・保護設定は失われます。`}
+            confirmLabel="削除する"
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={() => {
+              deleteMutation.mutate(deleteTarget.prefix);
+              setDeleteTarget(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

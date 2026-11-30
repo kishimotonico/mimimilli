@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useGlobalShortcuts } from "../../src/features/player/model/useGlobalShortcuts";
+import { DIALOG_CONTENT_SELECTOR } from "../../src/shared/ui/layer/layerDom";
 
 function TestHost({
   onTogglePlay,
@@ -36,7 +37,7 @@ function TestHost({
 }
 
 afterEach(() => {
-  document.querySelectorAll("dialog").forEach((el) => el.remove());
+  document.querySelectorAll(DIALOG_CONTENT_SELECTOR).forEach((el) => el.remove());
 });
 
 describe("useGlobalShortcuts", () => {
@@ -119,9 +120,10 @@ describe("useGlobalShortcuts", () => {
     expect(onSeekRelative).not.toHaveBeenCalled();
   });
 
-  it("モーダルdialogが開いている間は、どこにフォーカスがあってもショートカットが発火しない", () => {
-    const dialog = document.createElement("dialog");
-    dialog.setAttribute("open", "");
+  it("ダイアログがある間は、どこにフォーカスがあってもショートカットが発火しない", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("data-scope", "dialog");
+    dialog.setAttribute("data-part", "content");
     document.body.appendChild(dialog);
 
     const onTogglePlay = vi.fn();

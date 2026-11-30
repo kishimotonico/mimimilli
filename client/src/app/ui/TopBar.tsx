@@ -14,6 +14,7 @@ import {
 } from "../../entities/player/model/atoms";
 import { cn } from "../../shared/lib/cn";
 import { resolveFocusReturnTarget } from "../../shared/ui/layer/focusReturnTarget";
+import { hasDialogLayer } from "../../shared/ui/layer/layerDom";
 import { useScanEntryStatus } from "../../features/scan/model/useScanEntryStatus";
 import ScanEntryButton from "./ScanEntryButton";
 
@@ -56,6 +57,7 @@ export default function TopBar() {
     if (mode !== "library" && mode !== "workDetail") return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey)) return;
+      if (hasDialogLayer()) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       const isEditable =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;

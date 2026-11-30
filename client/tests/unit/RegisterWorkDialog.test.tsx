@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from "react";
+import { PresenceWrapper, pressBackdrop } from "./dialogTestUtils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +22,11 @@ function renderDialog(dialogPreview = preview) {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+    createElement(
+      PresenceWrapper,
+      null,
+      createElement(QueryClientProvider, { client: queryClient }, children),
+    );
 
   const view = render(
     <RegisterWorkDialog
@@ -37,12 +42,6 @@ function renderDialog(dialogPreview = preview) {
 
 describe("RegisterWorkDialog", () => {
   beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.open = true;
-    });
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-      this.open = false;
-    });
     mockApi({ "GET /api/tags": [], "GET /api/tag-prefixes": [] });
   });
 
@@ -51,7 +50,11 @@ describe("RegisterWorkDialog", () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: queryClient }, children);
+      createElement(
+        PresenceWrapper,
+        null,
+        createElement(QueryClientProvider, { client: queryClient }, children),
+      );
     render(
       <RegisterWorkDialog
         folderPath="fanza/d00001.mp3"
@@ -81,7 +84,11 @@ describe("RegisterWorkDialog", () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: queryClient }, children);
+      createElement(
+        PresenceWrapper,
+        null,
+        createElement(QueryClientProvider, { client: queryClient }, children),
+      );
     render(
       <RegisterWorkDialog
         folderPath="/music/parent"
@@ -96,6 +103,43 @@ describe("RegisterWorkDialog", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "登録" })).toBeDisabled();
+  });
+
+  it("登録中は backdrop を押しても閉じない", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockApi({
+      "GET /api/tags": [],
+      "GET /api/tag-prefixes": [],
+      "POST /api/works": async () => {
+        await held;
+        return new Response(null, { status: 500 });
+      },
+    });
+    const onClose = vi.fn();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RegisterWorkDialog
+          folderPath="/music/test"
+          preview={preview}
+          onRegistered={vi.fn()}
+          onClose={onClose}
+        />
+      </QueryClientProvider>,
+      { wrapper: PresenceWrapper },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "登録" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "キャンセル" })).toBeDisabled());
+
+    await pressBackdrop();
+    expect(onClose).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(screen.getByRole("button", { name: "キャンセル" })).toBeEnabled());
   });
 
   describe("DLsite取得の契機", () => {

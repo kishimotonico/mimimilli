@@ -16,8 +16,7 @@ import { groupByFromKey, groupByKey } from "../../../entities/smart-folder/group
 import Button from "../../../shared/ui/Button";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
-import Modal from "../../../shared/ui/Modal";
-import { useDialogModal } from "../../../shared/ui/useDialogModal";
+import Modal from "../../../shared/ui/dialog/Modal";
 import {
   conditionRowText,
   duplicateDraft,
@@ -80,10 +79,6 @@ export default function SmartFolderDialog({
   const close = () => {
     if (!saving) onClose();
   };
-  const dialog = useDialogModal({
-    onClose: close,
-    initialFocusRef: isAll ? sortRef : nameRef,
-  });
 
   const children = rootChildren(draft.condition);
   const options = groupByOptions(tagPrefixes, draft.groupBy);
@@ -99,7 +94,8 @@ export default function SmartFolderDialog({
 
   return (
     <Modal
-      dialog={dialog}
+      onClose={close}
+      initialFocusEl={() => (isAll ? sortRef.current : nameRef.current)}
       size={620}
       height="short"
       labelledBy={titleId}

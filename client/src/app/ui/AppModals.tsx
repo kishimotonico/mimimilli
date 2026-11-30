@@ -1,6 +1,7 @@
 import type { WorkspacePath } from "@mimimilli/shared";
 import { lazy, Suspense, useCallback } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
+import { AnimatePresence } from "motion/react";
 import { activeModalAtom } from "../../shared/model/activeModalAtom";
 
 const SettingsModal = lazy(() => import("../../features/settings/ui/SettingsModal"));
@@ -28,9 +29,9 @@ export default function AppModals({
   const handleClose = useCallback(() => setActiveModal(null), [setActiveModal]);
 
   return (
-    <>
+    <AnimatePresence>
       {activeModal?.kind === "settings" && (
-        <Suspense fallback={null}>
+        <Suspense key="settings" fallback={null}>
           <SettingsModal
             onClose={handleClose}
             onChangeFolder={onChangeFolder}
@@ -39,7 +40,7 @@ export default function AppModals({
         </Suspense>
       )}
       {activeModal?.kind === "scan" && (
-        <Suspense fallback={null}>
+        <Suspense key="scan" fallback={null}>
           <ScanModal
             lastScanTime={lastScanTime}
             onClose={handleClose}
@@ -48,6 +49,6 @@ export default function AppModals({
           />
         </Suspense>
       )}
-    </>
+    </AnimatePresence>
   );
 }

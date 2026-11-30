@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Menu } from "@ark-ui/react/menu";
+import { AnimatePresence } from "motion/react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -19,7 +20,8 @@ import {
   PopoverPopup,
   useMotionPopover,
 } from "../../src/shared/ui/popover/MotionPopover";
-import { useDialogModal } from "../../src/shared/ui/useDialogModal";
+import { pressBackdrop } from "./dialogTestUtils";
+import DialogLayer from "../../src/shared/ui/dialog/DialogLayer";
 
 function Panel({
   name,
@@ -107,58 +109,21 @@ function NestedMenu() {
 }
 
 function DialogHost({ onClose }: { onClose: () => void }) {
-  const { dialogRef, handleCancel, handleBackdropClick } = useDialogModal({ onClose });
   return (
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 背景クリックはuseDialogModalで判定する。EscapeはonCancel（useDialogModal）で処理する。
-    <dialog
-      aria-label="親ダイアログ"
-      ref={dialogRef}
-      onCancel={handleCancel}
-      onClick={(event) => handleBackdropClick(event)}
-    >
-      <SinglePanel>
-        <NestedMenu />
-      </SinglePanel>
-      <button type="button">外の操作</button>
-    </dialog>
+    <AnimatePresence>
+      <DialogLayer onClose={onClose} label="親ダイアログ">
+        <SinglePanel>
+          <NestedMenu />
+        </SinglePanel>
+        <button type="button">外の操作</button>
+      </DialogLayer>
+    </AnimatePresence>
   );
 }
 
 function renderDialog(onClose = vi.fn()) {
-  // happy-dom は native dialog の開閉と Esc → cancel を再現しない。
-  const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
-  const close = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
-  Object.defineProperties(HTMLDialogElement.prototype, {
-    showModal: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-      },
-    },
-    close: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = false;
-      },
-    },
-  });
-  const restore = () => {
-    if (showModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModal);
-    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-    if (close) Object.defineProperty(HTMLDialogElement.prototype, "close", close);
-    else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
-  };
   const view = render(<DialogHost onClose={onClose} />);
-  return {
-    onClose,
-    unmount() {
-      try {
-        view.unmount();
-      } finally {
-        restore();
-      }
-    },
-  };
+  return { onClose, unmount: view.unmount };
 }
 
 async function openNestedMenu(user: ReturnType<typeof userEvent.setup>) {
@@ -372,10 +337,21 @@ describe("ポップオーバーとメニューの重なり", () => {
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "パネル" })).toBeNull());
       expect(onClose).not.toHaveBeenCalled();
       await waitFor(() => expect(panelTrigger()).toHaveFocus());
-      const dialog = screen.getByRole("dialog", { name: "親ダイアログ" });
-      expect(fireEvent.keyDown(panelTrigger(), { key: "Escape" })).toBe(true);
-      fireEvent(dialog, new Event("cancel", { bubbles: true, cancelable: true }));
-      expect(onClose).toHaveBeenCalledTimes(1);
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    } finally {
+      unmount();
+    }
+  });
+
+  it("ダイアログの中から開いたポップオーバーとメニューは body へ出て、ダイアログの content の外に描かれる", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderDialog();
+    try {
+      await openNestedMenu(user);
+      const content = document.querySelector('[data-scope="dialog"][data-part="content"]')!;
+      expect(content.contains(screen.getByRole("dialog", { name: "パネル" }))).toBe(false);
+      expect(document.body.contains(screen.getByRole("menu"))).toBe(true);
     } finally {
       unmount();
     }
@@ -403,13 +379,12 @@ describe("ポップオーバーとメニューの重なり", () => {
     try {
       await user.click(panelTrigger());
       await waitFor(() => expect(panelInput()).toHaveFocus());
-      const dialog = screen.getByRole("dialog", { name: "親ダイアログ" });
-      await user.click(dialog);
+      await pressBackdrop();
       await waitFor(() => expect(panelTrigger()).toHaveAttribute("aria-expanded", "false"));
       await waitFor(() => expect(panelTrigger()).toHaveFocus());
       expect(onClose).not.toHaveBeenCalled();
-      await user.click(dialog);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      await pressBackdrop();
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     } finally {
       unmount();
     }

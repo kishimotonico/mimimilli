@@ -4,6 +4,7 @@ import { I } from "../../../../shared/ui/Icon";
 import IconButton from "../../../../shared/ui/IconButton";
 import TagCombobox from "../../../../shared/ui/TagCombobox";
 import { cn } from "../../../../shared/lib/cn";
+import { LAYER_HOST_PROPS } from "../../../../shared/ui/layer/layerDom";
 import { layerPanelClass } from "../../../../shared/ui/layer/layerStyles";
 import { useDismissOnOutsideInteraction } from "../../../../shared/ui/layer/useDismissOnOutsideInteraction";
 import {
@@ -29,7 +30,7 @@ interface TagAddPopoverProps {
   onSelect: (tag: string) => void;
 }
 
-/** 「タグを追加」のボタンと、タグ入力のポップオーバー。親は flex の行で、インライン展開は行の下へ全幅で入る。Esc は TagCombobox が受ける */
+/** 「タグを追加」のボタンと、タグ入力のポップオーバー。親は flex の行で、インライン展開は行の下へ全幅で入る */
 export function TagAddPopover({
   suggestions,
   excludeTags,
@@ -63,7 +64,6 @@ export function TagAddPopover({
     disabled,
     positioning: { placement: "bottom-start", boundary: boundary ?? undefined },
     initialFocusEl: () => popupRef.current?.querySelector("input") ?? null,
-    onEscapeKeyDown: (event) => event.preventDefault(),
   });
 
   const closeInline = () => {
@@ -116,7 +116,11 @@ export function TagAddPopover({
         </PopoverPopup>
       </MotionPopoverRoot>
       {mode === "inline" && (
-        <div ref={inlineRef} className={cn(layerPanelClass, "mt-1 basis-full")}>
+        <div
+          ref={inlineRef}
+          {...LAYER_HOST_PROPS}
+          className={cn(layerPanelClass, "mt-1 basis-full")}
+        >
           {combobox}
         </div>
       )}

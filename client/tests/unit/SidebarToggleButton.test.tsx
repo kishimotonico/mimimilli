@@ -53,6 +53,21 @@ describe("SidebarToggleButton", () => {
     expect(store.get(librarySidebarOpenAtom)).toBe(true);
   });
 
+  it("ダイアログがある間（退出中を含む）は Ctrl+B で切り替えない", () => {
+    const store = renderToggle();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("data-scope", "dialog");
+    dialog.setAttribute("data-part", "content");
+    document.body.appendChild(dialog);
+
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(store.get(librarySidebarOpenAtom)).toBe(true);
+
+    dialog.remove();
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(store.get(librarySidebarOpenAtom)).toBe(false);
+  });
+
   it("状態を端末（localStorage）に保存する", () => {
     renderToggle();
     fireEvent.click(screen.getByRole("button", { name: "サイドバー" }));

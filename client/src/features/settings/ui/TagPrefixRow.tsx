@@ -52,6 +52,8 @@ export default function TagPrefixRow({
 }: TagPrefixRowProps) {
   const deleteDisabled = isMutating || p.protected;
   const handleLabelKeyDown = useInlineEditKeyDown({
+    inputRef: editingLabelInputRef,
+    active: isEditing,
     onCommit: onCommitEditLabel,
     onCancel: onCancelEditLabel,
   });

@@ -4,10 +4,26 @@ export const POPOVER_CONTENT_SELECTOR = '[data-scope="popover"][data-part="conte
 export const MENU_CONTENT_SELECTOR = '[data-scope="menu"][data-part="content"]';
 export const MENU_TRIGGER_SELECTOR = '[data-scope="menu"][data-part="trigger"]';
 
+/** インラインのパネルなど、中で開く層のポータル先になる要素に付ける属性 */
+export const LAYER_HOST_PROPS = { "data-layer-host": "" } as const;
+export const LAYER_HOST_SELECTOR = "[data-layer-host]";
+
+export const COMBOBOX_CONTENT_SELECTOR = '[data-scope="combobox"][data-part="content"]';
+
+export const DIALOG_CONTENT_SELECTOR = '[data-scope="dialog"][data-part="content"]';
+
 /** メニュー・ポップオーバーの中身（開いている・退出中を問わない） */
 export const LAYER_CONTENT_SELECTOR = `${MENU_CONTENT_SELECTOR}, ${POPOVER_CONTENT_SELECTOR}`;
 
-export const OPEN_LAYER_SELECTOR = `${MENU_CONTENT_SELECTOR}:not([inert]), ${POPOVER_CONTENT_SELECTOR}:not([inert])`;
+export const OPEN_LAYER_SELECTOR = `${MENU_CONTENT_SELECTOR}:not([inert]), ${POPOVER_CONTENT_SELECTOR}:not([inert]), ${COMBOBOX_CONTENT_SELECTOR}:not([inert])`;
+
+/**
+ * ページにダイアログの content があるか（退出中を含む。data-state は見ない）。
+ * LAYER_CONTENT_SELECTOR は「キーの target が層の中か」の包含の判定で、これはフォーカスの位置に関係なく背後のキー処理を止める存在の判定。
+ */
+export function hasDialogLayer(): boolean {
+  return document.querySelector(DIALOG_CONTENT_SELECTOR) !== null;
+}
 
 /** メニューの中身（ポータルされた先を含む）の中の要素か */
 export function isInsideMenuContent(target: EventTarget | null): boolean {
@@ -19,9 +35,11 @@ export function findLayerTrigger(contentId: string): Element | null {
   return document.querySelector(`[aria-controls="${CSS.escape(contentId)}"]`);
 }
 
-/** 所属するポップオーバーまたは native dialog の内側へポータルする */
+/** 所属するポップオーバー・インラインのパネルの内側へポータルする。インラインのパネルは data-layer-host で示す */
 export function layerContainer(anchor: Element | null): HTMLElement | null {
-  return anchor?.closest<HTMLElement>(`dialog, ${POPOVER_CONTENT_SELECTOR}`) ?? null;
+  return (
+    anchor?.closest<HTMLElement>(`${POPOVER_CONTENT_SELECTOR}, ${LAYER_HOST_SELECTOR}`) ?? null
+  );
 }
 
 const popoverReturnTargets = new WeakMap<HTMLElement, RefObject<HTMLElement | null>>();

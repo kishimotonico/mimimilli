@@ -52,15 +52,16 @@
 
 再生系のグローバルショートカット（`useGlobalShortcuts`、Space=再生/一時停止、←→=±10秒シーク）とEscapeは、フォーカス位置・ダイアログの有無によって有効範囲が変わる。実装からは読み取りにくい規約なので明記する。
 
-- モーダル `<dialog open>` が開いている間は、フォーカス位置に関わらずグローバルショートカットを全キー無効化する（dialog内でSpaceや矢印キーが背後の再生・seekを変えない）
+- ダイアログがある間は、フォーカス位置に関わらずグローバルショートカットを全キー無効化する（ダイアログ内でSpaceや矢印キーが背後の再生・seekを変えない）。判定は `hasDialogLayer()`（`layer/layerDom.ts`）で、退出中のダイアログも含み、フォーカスが BODY・content にあるときも止める
 - 除外セレクタ（ネイティブ操作を優先する）: `input, textarea, select, [contenteditable], [role="menu"], [role="listbox"], button, a`。フォーカスがこれらの中にあれば、Web標準どおりその要素自身の操作（テキスト入力・メニュー操作・ボタン活性化等）を優先し、グローバルショートカットは発火しない
 - ただし常設プレイヤーの操作ボタン（再生/一時停止・前後トラック・±10秒・ループ・チャンネル入替・速度トリガー・音量トリガー）には `data-player-control` 属性を付与しており、この属性を持つ要素にフォーカスがあるときだけ、Spaceは通常のbutton除外をバイパスして常にグローバルの再生/一時停止に回る（矢印キーは対象外で、通常のbuttonと同じくネイティブ動作優先のまま）。判定は`data-player-control`属性で行い、クラス名の文字列一致やDOM構造の推測には頼らない。ボタン自身のネイティブSpace活性化とグローバル側の再生トグルが二重発火しないよう、preventDefaultでボタンの既定動作を止める
   - 付与した対象: `BarContent`（下部バー）・`PlayerTransportControls`（再生中の層）・`PopupContent`（ポップアップ）・`NowPlayingImmersiveMiniControls`（没入モード）の各再生/一時停止・前後トラック・±10秒・ループ・チャンネル入替ボタン、`PopupContent`の速度トリガー（`mle-ratepill`、速度メニュー項目自体は`role="menu"`配下として除外）、`BarVolumePopover`の音量トリガー
   - 意図的に付与しなかった対象: 停止・展開・折りたたみ・「再生中の作品を表示」等のナビゲーション系ボタン（再生状態を切り替える操作ではないため）、`ABRepeatBar`のA/B地点設定ボタン（再生状態を切り替える連続操作ではなく、その場で状態を確定させる一回限りのアクションのため、標準のSpace活性化のままでよい）
-- 再生中の層はEscで閉じる（通常・没入のどちらでも。没入の切り替えはボタンだけ）。開いているポップオーバーとモーダルが先にEscを受け、層はそれらが無いときだけ閉じる。
-- Escapeはレイヤーごとに一段だけ閉じる（`TagCombobox`）。候補表示中のEscapeは候補だけを閉じ、ダイアログのcancelや親popoverのdismissへは伝播させない。候補が閉じているときのEscapeは、呼び出し元が渡した`onCancel`があればそれ（編集キャンセル等）を呼び、`onCancel`が無ければ何もせずネイティブ`<dialog>`のcancelへ素通しする
-- メニューとポップオーバーは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。タグのポップオーバーでは Ark UI の Escape による閉じを止め、`TagCombobox` に処理を任せる。
-- IME変換中（`event.nativeEvent.isComposing`）はEscapeもEnterも無視する。変換の取り消し・確定はIME自身に任せ、候補の開閉・タグ確定・onCancelは発火させない
+- 再生中の層はEscで閉じる（通常・没入のどちらでも。没入の切り替えはボタンだけ）。開いているポップオーバーとダイアログが先にEscを受け、層は `hasDialogLayer()` が false のときだけ閉じる。
+- Escapeはレイヤーごとに一段だけ閉じる。ダイアログ・メニュー・ポップオーバー・コンボボックスのリストは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。
+- `TagCombobox` は、リストが開いているときの Escape を Ark UI の層に任せ（リストだけ閉じ、入力は残る）、リストが閉じているときの Escape だけ、自分の入力欄からのものを window の capture で受けて `onCancel`（必須）を呼ぶ。親の層へは伝えない。親の `onEscapeKeyDown` で Escape を止める例外は持たない。
+- インライン編集の入力欄（`useInlineEditKeyDown`）は、Escape を自分の入力欄からのとき window の capture で受け、編集の取り消しだけにする（ダイアログは閉じない）。編集していないときの Escape はダイアログが閉じる
+- IME変換中のキー（`isComposingKey`、`isComposing` または keyCode 229）は、ダイアログ・メニュー・ポップオーバーでは閉じる・実行に使わない。`TagCombobox` は自分の入力欄からの該当キーをすべて window の capture で `stopPropagation` する（`preventDefault` はしない）。変換の取り消し・確定はIME自身に任せ、リストの開閉・タグ確定・`onCancel`・上の層は動かさない
 
 ## 作品一覧・トラック一覧のキーボード操作
 
@@ -70,7 +71,7 @@
 - 矢印キー: 上下（グリッドは左右も）で隣接する行/タイルへ移動する。移動先へは選択も追従させる（`onWorkSelect`）。グリッドの列移動は `gridNavigation.ts` の `getNextGridIndex`（固定列）/`getNextJustifiedIndex`（ジャスティファイド、隣接行で横位置が最も近いタイルを選ぶ）、リスト・トラック一覧は同じ `getNextGridIndex` を列数1で流用する（Up/Downが±1になる）。Home/Endは各関数が先頭・末尾のインデックスを返す
 - 仮想化された一覧（グリッド・リスト）は、移動先が現在描画範囲外にあることがある。`virtualizer.scrollToIndex` でスクロールしてから、対象要素が実際にDOMへ現れるまで `requestAnimationFrame` でフォーカスをリトライする（`shared/lib/focusVirtualItem.ts`）。対象行は `data-flat-index` 属性（`works` 配列でのフラットな位置）で特定する。トラック一覧は仮想化していないため、行のrefへ直接 `.focus()` する
 - Enter: その行の主アクション（作品グリッド・リストは再生、`work.status === "ok"` のときだけ。トラックは常に再生）。ダブルクリックも同じ主アクションを呼ぶ（グリッド・リスト共通）
-- Escape: 作品グリッド・リストは、選択中の作品があるときだけ選択解除する（`useWorkResultsDismiss`、両者で共有）。モーダル`<dialog>`が開いている場合、フォーカスが `input`/`textarea`/`select`/`[contenteditable="true"]`/`[aria-expanded="true"]` の中にある場合は何もしない（他レイヤーの操作を横取りしない）。一覧の背景クリック（行/タイル以外）でも同じ選択解除を行う
+- Escape: 作品グリッド・リストは、選択中の作品があるときだけ選択解除する（`useWorkResultsDismiss`、両者で共有）。ダイアログがある場合（`hasDialogLayer()`）、またはフォーカスが `input`/`textarea`/`select`/`[contenteditable="true"]`/`[aria-expanded="true"]` の中にある場合は何もしない（他レイヤーの操作を横取りしない）。一覧の背景クリック（行/タイル以外）でも同じ選択解除を行う
 
 ## クラス命名
 
@@ -90,42 +91,27 @@
 
 実装調査済みの値（正は実装）。
 
-| 要素                                                                                                                | 層                    |
-| ------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| プレイヤー（バー/ポップアップ）                                                                                     | z-index 32            |
-| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                         | z-index 34            |
-| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                       | z-index 32            |
-| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                          | z-index 33            |
-| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                | z-index 40            |
-| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                     | z-index 41            |
-| メニュー・ポップオーバー（`menuPanelClass` / `popoverPanelClass`。body または所属するネイティブ dialog へポータル） | z-index 50            |
-| 設定モーダル                                                                                                        | top layer（下記）     |
-| スキャンモーダル                                                                                                    | top layer（下記）     |
-| スマートフォルダーのダイアログ                                                                                      | top layer（下記）     |
-| 作品編集・DLsite適用プレビュー                                                                                      | top layer（下記）     |
-| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                   | **top layer（下記）** |
+| 要素                                                                                                                                                           | 層             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| プレイヤー（バー/ポップアップ）                                                                                                                                | z-index 32     |
+| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                    | z-index 34     |
+| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                  | z-index 32     |
+| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                     | z-index 33     |
+| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                           | z-index 40     |
+| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                | z-index 41     |
+| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                               | z-index 40     |
+| メニュー・ポップオーバー・コンボボックスのリスト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50     |
+| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                                                              | **z-index 60** |
 
-設定モーダル・スキャンモーダル・スマートフォルダーのダイアログ・作品編集・DLsite適用プレビューは
-ネイティブ `<dialog>` + `showModal()` で実装しており、z-index ではなくブラウザの
-top layer によって最前面に重なる。開閉ライフサイクル・Escapeキャンセル・
-backdropクリックの共通処理は `client/src/shared/ui/useDialogModal.ts` に、外枠（サイズ・角丸14px・1pxの `--line`・`--shadow-modal`・暗幕）と見出し（高さ52px以上、タイトル14px・太字、左右の余白は本文と同じ18pxで左端をそろえる、閉じるは30px角）・フッターは `client/src/shared/ui/Modal.tsx` の `Modal`・`ModalHeader`・`ModalFooter` に集約している。
-フォーカストラップと「多重モーダル時は最前面のEscだけが効く」挙動は top layer の
-ブラウザ標準実装に任せる。Escape・×ボタン・backdropクリックの閉じ方は progressive
-dismissal に統一しており、3経路とも `useDialogModal` の `onClose` 1本に集約する。
-編集中は内側の編集だけをキャンセルしてモーダルは開いたまま、非編集時は閉じる。
-保存中に閉じない等の条件は各モーダルが `onClose` 内で判断する。
+ダイアログは Ark UI の Dialog で、body へポータルし、z-index で重ねる（top layer は使わない）。共通部品は `shared/ui/dialog/DialogLayer.tsx`、外枠（サイズ・角丸14px・1pxの `--line`・`--shadow-modal`・暗幕）と見出し（高さ52px以上、タイトル14px・太字、左右の余白は本文と同じ18pxで左端をそろえる、閉じるは30px角）・フッターは `Modal`・`ModalHeader`・`ModalFooter`、確認は `ConfirmDialog`（`alertdialog`）、画像は `Lightbox`。表の「層の中」の値は再生中の層の重なり文脈の中だけで効き、ルートから見ると 34 なので、ダイアログの 40 と衝突しない。
 
-グローバルトーストは `popover="manual"` + `showPopover()` で同じ top layer に載せ、
-モーダル・ダイアログが開いていても通知が隠れないようにする。表示は
-`client/src/shared/ui/Toast.tsx` が `document.body` へポータルし、z-index では
-モーダルより上に出せない制約を避ける。top layer 内の前後関係は表示タイミングの
-新しい方が手前になるため、モーダル表示後にトーストを出せば常に最前面に見える。
+- 寿命は呼び出し側の `{open && <XxxDialog />}` を `AnimatePresence` で包んで決め、`DialogLayer` が `useIsPresent()` を Ark の `open` に渡す（退出中は content が `inert`）。入れ子のダイアログは親の children の中に、自分の `AnimatePresence` で描く。`AnimatePresence` が無いと開発時にエラーになる
+- Escape・×・キャンセル・backdrop の閉じ方は `onClose` 1本に集め、編集中は内側だけ閉じる・保存中は閉じない等の条件は各ダイアログが `onClose` の中で判断する。backdrop だけの条件（保存中）は `canBackdropClose`
+- 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと層だけ閉じ、ダイアログは残る。確認ダイアログは backdrop で閉じない
+- 初期フォーカスは `initialFocusEl`（確認はキャンセル、作品編集はタイトル、検索の保存は名前）。指定が無ければ content 自身。閉じたときは開いた元へ戻り、開いた元が消えていれば `fallbackFocus` へ戻る。確認ダイアログ（`alertdialog`）や保存中の backdrop、層を開いたままの backdrop を押しても、BODY に落ちたフォーカスは最後にダイアログの中でフォーカスがあった要素へ戻す
+- modal の間、Ark UI はダイアログの外を外側の操作として扱い、body の `pointer-events` を止める。トースト本体の中の操作は `onInteractOutside` で外側として扱わず、ダイアログは閉じない。ダイアログの表示中にトーストへキーボードでは届かない
 
-ただし `showModal()` 中の dialog はブラウザが dialog 以外の全体を暗黙に inert 化するため、
-popover で top layer に載せてもクリックは通らない。`Toast` は開いているモーダル
-dialog を `useTopmostOpenModalDialog`（`shared/ui/`）で検出し、そのdialog直下へポータルする
-ことでこれを回避する（inert化の対象から外れる）。モーダルが無ければ `document.body` へ
-ポータルする。モーダルが閉じれば body へ戻る。
+グローバルトーストは `client/src/shared/ui/Toast.tsx` が z-index 60 の fixed の host を `document.body` へポータルする。ダイアログ（40）・メニュー（50）より上に見え、host は `pointer-events-none` でトースト本体だけが押せる。位置はダイアログの有無で変わらない。
 
 ### Toast は単一ホスト（GlobalToast）に集約する
 
@@ -146,7 +132,7 @@ dialog を `useTopmostOpenModalDialog`（`shared/ui/`）で検出し、そのdia
 閉じない。閉じたい場合は呼び出し側が `onAction` 内で明示的に `toast.dismiss()` を呼ぶ
 （非同期操作なら完了後でよい）。
 
-Toast を複数箇所で描画すると、独立した2つのインスタンスが同じ固定位置（モーダルdialog直下）へ
+Toast を複数箇所で描画すると、独立した2つのインスタンスが同じ固定位置へ
 同時にポータルされ、一方が他方のボタンを覆って操作できなくなる。単一ホストに集約し、
 `GlobalToast` が「今どの1件を表示するか」を優先度チェーンで決めることでこの衝突を構造的に避ける。
 
@@ -189,7 +175,7 @@ focus中はタイマーを止め、離れると残り時間から再開する。
 - 一覧の上の帯（未登録のツールバー、更新済みの変化の種類のチップ行）は、載せるものがあるときだけ出し、空の帯は出さない。未登録は「問題あり」チップか「除外済み」があるときに出し、一覧が未スキャンや読み込み失敗でも除外済みがあれば出す。更新済みは件数が分かるとき（スキャンの記録が読めているとき）に出す。読み込み中は件数が分からないので、除外済みのある未登録の帯だけを出す
 - ボタン起点のメニューは Ark UI の `Menu` を `shared/ui/menu/` で組む。行の⋮（`RowMenu`）と主ボタンの▾（`SplitButton`）も同じ層の上に組む
   - 部品: `MotionMenu.tsx` の `useMotionMenu`・`MotionMenuRoot`・`MotionMenuTrigger`・`MenuPopup`、`menuStyles.ts` のクラス、`MenuCheckColumn`。別の層を開く項目は `MenuLayerItem`。トリガーは必ず `MotionMenuTrigger` で描く。フックのハンドルが公開するのは `open`・`closeAndReturn` だけ
-  - 位置: 常に `strategy: "fixed"`。トリガーを含む領域がスクロールしたら閉じる。ネイティブ dialog の中のトリガーから開くメニューは、`MenuPopup` がその dialog の中へ出す。ボタンの下（`bottom-end`）か上（`top-end`）に開き、アンカーとの間は6px（`LAYER_GUTTER`。呼び出し側で gutter を書かない）
+  - 位置: 常に `strategy: "fixed"`。トリガーを含む領域がスクロールしたら閉じる。ボタンの下（`bottom-end`）か上（`top-end`）に開き、アンカーとの間は6px（`LAYER_GUTTER`。呼び出し側で gutter を書かない）
   - 出入り: 不透明度と scale .96→1 の0.12秒（`layerScale`）。起点は zag が placement から決める `--transform-origin` で、flip しても向きに合う（呼び出し側で origin を書かない）。退出中は `inert`。`data-state` は退出中も `open` のまま
   - 見た目（全メニュー共通）: パネルは角6px・枠 `--line-soft`・`--shadow-pop`・内側余白4px、幅は内容幅で最小180px（再生速度だけ112px）・最大280px。項目は高さ28px・角4px・左右8px・`--fs-body`。ハイライトはホバーもキーボードも `--paper-2`、無効は `--ink-4`。アイコンは付けない
   - 項目の中身: 選択中は左のチェック列（14px）に `--acc` のチェックだけを出す（チェック・ラジオ項目を持つメニューだけ列を確保。背景・太字は使わない）。件数は右端に `--ink-3`・等幅11px。破壊的な項目は常に `--state-danger` で、区切り線（`--line-soft`）の下に置く。小見出しは10px・600・字間 .08em・`--ink-2`
@@ -199,7 +185,7 @@ focus中はタイマーを止め、離れると残り時間から再開する。
   - 部品: `useMotionPopover`・`MotionPopoverRoot`・`MotionPopoverTrigger`・`PopoverPopup`。トリガーは `MotionPopoverTrigger`、無効にするときはフックの `disabled`（メニューと同じ）。親の退出で閉じるときは `closeOnParentExit`
   - 基準: 既定はトリガー。別の要素を基準にするときは `ids.anchor` にその要素の id を渡す（項目選択は `SplitButton` の外枠 `id`）。トリガーの id を `ids.trigger` で渡すときは、要素側の id を宣言的に付ける（パンくずは `Breadcrumbs` の `lastSegmentId`。DOM の id を書き換えない）
   - フォーカス: 戻し先は開く前の要素、切れていればトリガー。確定時は `closeAndReturn` でフォーカスを移してから閉じる。ポップオーバーの中から開くメニューはその Content 内にポータルする
-  - タグ追加: `TagAddPopover`（`WorkTagEditor` と `WorkEditTagsField` が共有）。幅260px・`bottom-start`・開いたら入力欄にフォーカス。Esc は止めて `TagCombobox` に任せる。狭い幅（`WorkTagEditor`）では開く時点でインライン展開に切り替え、トリガーは1つのまま。インラインのパネルは層と同じ枠で、外側の pointerdown と外へのフォーカス移動で閉じる（`useDismissOnOutsideInteraction`）
+  - タグ追加: `TagAddPopover`（`WorkTagEditor` と `WorkEditTagsField` が共有）。幅260px・`bottom-start`・開いたら入力欄にフォーカス。Esc は Ark UI の層に任せ、リストが閉じているときだけ `TagCombobox` の `onCancel` で閉じる。狭い幅（`WorkTagEditor`）では開く時点でインライン展開に切り替え、トリガーは1つのまま。インラインのパネルは層と同じ枠で、外側の pointerdown と外へのフォーカス移動で閉じる（`useDismissOnOutsideInteraction`）。パネルは `data-layer-host` を持ち、中で開く候補のリストのポータル先になる（リストの操作がパネルの外側扱いにならない）
   - 項目のボタン一覧: ポップオーバーの中に並べるボタン（「＋絞り込み」の1段目、`GroupValueQuickList` の値）は `popoverListItemClass`（高さ28px、ホバーとフォーカスで `--paper-2`）で描く。メニューの項目とは別に持つ
   - ポータルした層の中のイベント: React の木をたどって祖先のハンドラへ届く。層の側では止めない（stopPropagation はネイティブの伝播まで止め、⌘K・Ctrl+B・外側クリックなど window・document のリスナーに届かなくなる）。pointerdown・click・dblclick・keydown のハンドラを持つ層の祖先は `isFromPortaledLayer(event)`（`shared/ui/layer/layerEvents.ts`）で弾く（例: `PlayerDock` の `usePopupDrag`、`BarContent` の本体）。没入表示の面は、`NowPlayingImmersiveMiniControls` のラッパーが自前の stopPropagation（速度ピル自身のクリックにも要る既存の処理）で守っている。グローバルなキー（`useGlobalShortcuts` の Space・矢印）は層の中（`LAYER_CONTENT_SELECTOR`）では動かさない
 - フォーカスを残したまま無効にするボタン: `Button` の `softDisabled`（見た目、`aria-disabled`、自分の onClick と Enter・Space だけを無効にする。`disabled` 属性は付けない）。`SplitButton` の主ボタンとスキャンの中止ボタンが使う。Ark のトリガーは `softDisabled` では止まらないので、メニュー・ポップオーバーのトリガーはフックの `disabled` を使う
@@ -224,7 +210,7 @@ focus中はタイマーを止め、離れると残り時間から再開する。
 - 件数（`.ct`）は JetBrains Mono 10.5px・`--ink-2`・tabular-nums。出す行は shared の `showsCount` で決め、条件が空のもの（すべて・ランダム）とグループ分けを持つものには出さない。条件が `hasError` だけの行は赤い丸（`.ct.is-error`、`--state-danger` 地に `--paper-1` の文字、padding 0 6px）で出す。アイコンの引き方は ADR-0040
 - 0件のときも行は隠さない（「エラー」も常に出す）。条件が `hasError` だけの行は、0件のとき赤い丸を出さない。ほかの行の0件は件数を出す
 - 最下部の統計（`.mll-sidebar__foot`）は「{N}作品 · {N}トラック · {合計時間}」。JetBrains Mono 10.5px・`--ink-2`・上辺に `--line-soft`。取得に失敗したときは「統計の取得に失敗しました」
-- 開閉の状態は端末の `localStorage`（`mimimilli:librarySidebarOpen`）に保存し、画面幅では自動で切り替えない。作品詳細でも同じ状態を使う。切り替えはアドレスバー左端のボタン（`SidebarToggleButton`）と Ctrl+B（Mac は ⌘B）。入力欄・テキストエリア・セレクト・contenteditable にフォーカスがあるときは Ctrl+B を奪わない
+- 開閉の状態は端末の `localStorage`（`mimimilli:librarySidebarOpen`）に保存し、画面幅では自動で切り替えない。作品詳細でも同じ状態を使う。切り替えはアドレスバー左端のボタン（`SidebarToggleButton`）と Ctrl+B（Mac は ⌘B）。入力欄・テキストエリア・セレクト・contenteditable にフォーカスがあるときと、ダイアログがある間（退出中を含む。`hasDialogLayer()`）は Ctrl+B を受け付けない
 - 作品詳細では、選択中の行は元のスマートフォルダー。その行を押すと、保持しているライブラリの状態（スマートフォルダー・グループの値・チップ・検索語・今のソート・seed）のまま一覧へ戻る。別の行を押すと入り直す（チップ・検索語・今のソートを捨てる）
 - グループ分けを持つ行はそれぞれ Ark UI の `Popover.Root` を持つ。ホバー約200ms・フォーカス中の ArrowRight で、その行のクイックオーバーレイを右に出す（`GroupValuePopover` の `placement="right"`、値の操作は後述）。
 
@@ -292,10 +278,10 @@ focus中はタイマーを止め、離れると残り時間から再開する。
 - 既存ルート要素は直接 `motion.div` 等に置き換える（ラッパー DOM を被せない）。ただし collapse でルート要素に padding/border がある場合は、`overflow: hidden` だけを持つ無地のラッパーを 1 枚だけ被せる
 - `layout` / `layoutId` は使わない（カバーが歪むため）。スコープは出退場・opacity・transform・width・height(0↔auto) に限定する
 - fade の退出 `position: absolute` は最も近い positioned ancestor を基準にする。fade を使う箇所ごとに祖先が positioned かを確認する
-- AP 境界の子はコンポーネントとして切り出し、内部で `useIsPresent()` を呼ぶ。用途は (a) ルート要素への `inert={!isPresent}`、(b) document/window レベルのリスナー（outside click・Escape 等）の退出中解除に限る。フォーカスの戻し先はアプリが決め、Ark UI のポップオーバーとダイアログでは `finalFocusEl` で渡して Ark UI が復帰を実行する。`useIsPresent()` をフォーカス復帰に使わない。
+- AP 境界の子はコンポーネントとして切り出し、内部で `useIsPresent()` を呼ぶ。用途は (a) ルート要素への `inert={!isPresent}`、(b) document/window レベルのリスナー（outside click・Escape 等）の退出中解除、(c) 再オープン時の初期フォーカス、(d) Ark UI のダイアログの `open`（`DialogLayer`。退出の開始で閉じる）に限る。フォーカスの戻し先はアプリが決め、Ark UI のポップオーバーとダイアログでは `finalFocusEl` で渡して Ark UI が復帰を実行する。上記以外でフォーカス復帰に `useIsPresent()` を使わない。
 - クエリ購読は開閉状態に連動させない（`useXxxQuery(isOpen ? a : null)` のような引数の null 切替をしない）。子がマウントされている間は常に有効な引数で購読する
 - `MotionConfig reducedMotion="user"` は transform/layout のみ抑止し、opacity アニメは止まらない。`useMotionVariants` が reduce 時に全 variant の duration/delay を 0 にすることで opacity アニメも実質即完了させる
-- メニューとポップオーバーの出入りは `layerScale` を使う。`lightboxScale` を使うのは Lightbox だけ。
+- メニューとポップオーバーの出入りは `layerScale`、ダイアログは `dialogScale`（0.12s・.96→1）と backdrop の `fade`。`lightboxScale` を使うのは Lightbox だけ。
 - hover は短い transition のみで十分。派手な演出は避ける
 - 操作不能な要素は `cursor: not-allowed` にする
 - 長時間ループするアニメーション（パルス等）は reduced motion 対応を原則とする

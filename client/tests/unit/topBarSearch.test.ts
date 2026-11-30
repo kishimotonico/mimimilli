@@ -111,6 +111,23 @@ describe("TopBar の検索入力", () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it("ダイアログがある間（退出中を含む）の⌘Kは検索ボックスへ移さない", () => {
+    renderTopBar("");
+    const input = screen.getByPlaceholderText(PLACEHOLDER) as HTMLInputElement;
+    input.blur();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("data-scope", "dialog");
+    dialog.setAttribute("data-part", "content");
+    document.body.appendChild(dialog);
+
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    expect(document.activeElement).not.toBe(input);
+
+    dialog.remove();
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    expect(document.activeElement).toBe(input);
+  });
+
   it("他のテキスト入力にフォーカス中の⌘Kは横取りしない", () => {
     renderTopBar("");
     const other = document.createElement("input");

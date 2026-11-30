@@ -118,7 +118,12 @@ function RjCodeInput({
     // 不正値は編集のまま入力欄へフォーカスを戻す（blurのたびに毎回効かせる）
     if (onCommit(value) === "invalid") inputRef.current?.focus();
   };
-  const handleKeyDown = useInlineEditKeyDown({ onCommit: commit, onCancel });
+  const handleKeyDown = useInlineEditKeyDown({
+    inputRef,
+    active: true,
+    onCommit: commit,
+    onCancel,
+  });
 
   return (
     <input

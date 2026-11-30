@@ -120,7 +120,10 @@ export function useWorkEditDraft({
       dispatch({ type: "saved", snapshot: outcome.snapshot });
       setProjection(outcome.projection);
       setSaveError(null);
-      if (options.closeAfterSave) onClose();
+      if (options.closeAfterSave) {
+        setIsUnsavedPromptOpen(false);
+        onClose();
+      }
       return true;
     } catch (cause) {
       failSave(cause);

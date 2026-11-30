@@ -9,7 +9,7 @@ import {
   MENU_SEPARATOR_CLASS,
   menuItemClass,
 } from "../../../../../shared/ui/menu/menuStyles";
-import { ModalFooter } from "../../../../../shared/ui/Modal";
+import { ModalFooter } from "../../../../../shared/ui/dialog/Modal";
 import type { FooterPlan } from "../../../model/unregisteredSelection";
 import DlsiteFetchProgress from "./DlsiteFetchProgress";
 import RegisterFieldsPopover, { REGISTER_APPLY_ALL } from "./RegisterFieldsPopover";

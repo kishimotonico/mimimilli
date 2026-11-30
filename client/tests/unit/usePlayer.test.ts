@@ -726,8 +726,6 @@ describe("usePlayer adapters", () => {
   });
 
   it("トラックスキップでトーストを出し、「このトラックを再試行」で元のトラックへ選び直してトーストを閉じる", async () => {
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
     const tracks: ResolvedTrack[] = [
       {
         id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",

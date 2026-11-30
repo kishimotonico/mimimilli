@@ -140,12 +140,13 @@ describe("NowPlayingLayer", () => {
   it("モーダルが開いているあいだの Esc は層を閉じない", () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     setup({ playing: true });
-    const spy = vi
-      .spyOn(document, "querySelector")
-      .mockImplementation((selector: string) => (selector === ":modal" ? document.body : null));
+    const dialog = document.createElement("div");
+    dialog.setAttribute("data-scope", "dialog");
+    dialog.setAttribute("data-part", "content");
+    document.body.appendChild(dialog);
 
     fireEvent.keyDown(document.body, { key: "Escape" });
-    spy.mockRestore();
+    dialog.remove();
     expect(back).not.toHaveBeenCalled();
   });
 

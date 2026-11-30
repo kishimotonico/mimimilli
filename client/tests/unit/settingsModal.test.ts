@@ -1,7 +1,7 @@
 // SettingsModal のEsc/backdrop挙動のコンポーネントテスト。
-// happy-dom は <dialog> の showModal/close を実装していないため、テスト対象に必要な分だけ差し替える。
 // TagPrefixSettings が react-query を使うため QueryClientProvider で包む。
 import { createElement } from "react";
+import { PresenceWrapper, pressBackdrop, pressEscape } from "./dialogTestUtils";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,12 +13,6 @@ import { mockApi } from "../helpers/api";
 import { buildSettings } from "../helpers/builders";
 
 beforeEach(() => {
-  HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-    this.open = true;
-  });
-  HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-    this.open = false;
-  });
   mockApi({
     "GET /api/settings": buildSettings({ rootFolder: "/audio" }),
     "GET /api/tag-prefixes": [],
@@ -54,12 +48,9 @@ function renderModal(options: RenderModalOptions = {}) {
         }),
       ),
     ),
+    { wrapper: PresenceWrapper },
   );
   return { onClose, onChangeFolder };
-}
-
-function dispatchCancel(dialog: HTMLElement) {
-  return fireEvent(dialog, new Event("cancel", { cancelable: true, bubbles: true }));
 }
 
 describe("SettingsModal", () => {
@@ -70,32 +61,29 @@ describe("SettingsModal", () => {
     expect(screen.queryByRole("button", { name: /未設定項目/ })).toBeNull();
   });
 
-  it("ルートフォルダー編集中のEscapeは編集フォームだけを閉じ、モーダルは閉じない", () => {
+  it("ルートフォルダー編集中のEscapeは編集フォームだけを閉じ、モーダルは閉じない", async () => {
     const { onClose } = renderModal();
     fireEvent.click(screen.getByRole("button", { name: "変更" }));
     expect(screen.getByLabelText("ルートフォルダーのパス")).toBeInTheDocument();
 
-    const dialog = screen.getByRole("dialog", { name: "設定" });
-    dispatchCancel(dialog);
+    await pressEscape();
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("ルートフォルダーのパス")).toBeNull();
   });
 
-  it("編集中でないときのEscapeは設定モーダルを閉じる", () => {
+  it("編集中でないときのEscapeは設定モーダルを閉じる", async () => {
     const { onClose } = renderModal();
-    const dialog = screen.getByRole("dialog", { name: "設定" });
-    dispatchCancel(dialog);
+    await pressEscape();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("backdropクリックは編集中は編集フォームだけを閉じ、モーダルは閉じない", () => {
+  it("backdropクリックは編集中は編集フォームだけを閉じ、モーダルは閉じない", async () => {
     const { onClose } = renderModal();
     fireEvent.click(screen.getByRole("button", { name: "変更" }));
     expect(screen.getByLabelText("ルートフォルダーのパス")).toBeInTheDocument();
 
-    const dialog = screen.getByRole("dialog", { name: "設定" });
-    fireEvent.click(dialog);
+    await pressBackdrop();
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("ルートフォルダーのパス")).toBeNull();

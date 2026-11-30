@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { AnimatePresence } from "motion/react";
 import { I } from "../../../shared/ui/Icon";
-import Lightbox from "../../../shared/ui/Lightbox";
+import Lightbox from "../../../shared/ui/dialog/Lightbox";
 import { formatFileSize } from "../../../shared/lib/format";
 import { getWorkspaceMediaUrl } from "../../../entities/file-system/api";
 import { getWorkFolderDisplay } from "../model/workFolderDisplay";
@@ -189,9 +190,11 @@ function ImageMedia({ entry, src }: { entry: FsEntry; src: string }) {
             />
           </div>
           <MediaCaption entry={entry} />
-          {isLightboxOpen && (
-            <Lightbox src={src} alt={entry.name} onClose={() => setIsLightboxOpen(false)} />
-          )}
+          <AnimatePresence>
+            {isLightboxOpen && (
+              <Lightbox src={src} alt={entry.name} onClose={() => setIsLightboxOpen(false)} />
+            )}
+          </AnimatePresence>
         </>
       )}
     </MediaLoadGuard>

@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
+import { AnimatePresence } from "motion/react";
 import { useSetAtom } from "jotai";
 import { dropFilesSelectionOfAtom } from "../model/filesNavigationActions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../../../shared/ui/useToast";
 import { I } from "../../../shared/ui/Icon";
 import Button from "../../../shared/ui/Button";
-import ConfirmDialog from "../../../shared/ui/ConfirmDialog";
+import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { updateCachesAfterRegistration } from "../../../entities/work/model/workCacheUpdates";
 import {
   useReassignWorkIdentityMutation,
@@ -204,55 +205,61 @@ export default function FilePreviewWorkActions({
         />
       )}
 
-      {showRegisterDialog && registerPreview && (
-        <RegisterWorkDialog
-          folderPath={entry.path}
-          targetKind={isDir ? "folder" : "file"}
-          preview={registerPreview}
-          onRegistered={(result) => {
-            setPendingProjection(result);
-            if (result.coverSkipped !== null) {
-              toast.show({
-                message: "作品を登録しました。カバーは適用できませんでした",
-                variant: "warning",
-                priority: "action",
-                dismissOnUnmount: false,
-              });
+      <AnimatePresence>
+        {showRegisterDialog && registerPreview && (
+          <RegisterWorkDialog
+            folderPath={entry.path}
+            targetKind={isDir ? "folder" : "file"}
+            preview={registerPreview}
+            onRegistered={(result) => {
+              setPendingProjection(result);
+              if (result.coverSkipped !== null) {
+                toast.show({
+                  message: "作品を登録しました。カバーは適用できませんでした",
+                  variant: "warning",
+                  priority: "action",
+                  dismissOnUnmount: false,
+                });
+              }
+              void onWorkRegistered?.();
+            }}
+            onClose={() => {
+              setShowRegisterDialog(false);
+              setRegisterPreview(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showUnregisterConfirm && (
+          <ConfirmDialog
+            title="登録解除"
+            message={
+              isSingleFileWorkEntry
+                ? "このファイルの作品データ（再生履歴・タグを含む）と管理ファイル（.mimimilli.json）を削除します。音声ファイル自体は削除されません。"
+                : "このフォルダーの作品データ（再生履歴・タグを含む）と管理ファイル（mimimilli.json）を削除します。音声などの物理ファイルは削除されません。"
             }
-            void onWorkRegistered?.();
-          }}
-          onClose={() => {
-            setShowRegisterDialog(false);
-            setRegisterPreview(null);
-          }}
-        />
-      )}
+            confirmLabel="解除する"
+            onConfirm={() => {
+              if (entry.workId) void unregister(entry.workId);
+            }}
+            onCancel={() => setShowUnregisterConfirm(false)}
+          />
+        )}
+      </AnimatePresence>
 
-      {showUnregisterConfirm && (
-        <ConfirmDialog
-          title="登録解除"
-          message={
-            isSingleFileWorkEntry
-              ? "このファイルの作品データ（再生履歴・タグを含む）と管理ファイル（.mimimilli.json）を削除します。音声ファイル自体は削除されません。"
-              : "このフォルダーの作品データ（再生履歴・タグを含む）と管理ファイル（mimimilli.json）を削除します。音声などの物理ファイルは削除されません。"
-          }
-          confirmLabel="解除する"
-          onConfirm={() => {
-            if (entry.workId) void unregister(entry.workId);
-          }}
-          onCancel={() => setShowUnregisterConfirm(false)}
-        />
-      )}
-
-      {showReassignConfirm && (
-        <ConfirmDialog
-          title="別の作品として取り込む"
-          message={`「${entry.path}」のWork IDを新しくして、別の作品として取り込みます。再生履歴やタグなどのユーザー状態は引き継ぎません。`}
-          confirmLabel="取り込む"
-          onConfirm={() => void reassign(entry.path)}
-          onCancel={() => setShowReassignConfirm(false)}
-        />
-      )}
+      <AnimatePresence>
+        {showReassignConfirm && (
+          <ConfirmDialog
+            title="別の作品として取り込む"
+            message={`「${entry.path}」のWork IDを新しくして、別の作品として取り込みます。再生履歴やタグなどのユーザー状態は引き継ぎません。`}
+            confirmLabel="取り込む"
+            onConfirm={() => void reassign(entry.path)}
+            onCancel={() => setShowReassignConfirm(false)}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

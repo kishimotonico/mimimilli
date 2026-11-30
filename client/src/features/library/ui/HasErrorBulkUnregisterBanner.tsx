@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import Button from "../../../shared/ui/Button";
-import ConfirmDialog from "../../../shared/ui/ConfirmDialog";
+import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useToast } from "../../../shared/ui/useToast";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useUnregisterMissingWorksMutation } from "../../../entities/work/model/workMutations";
@@ -37,18 +38,20 @@ export function HasErrorBulkUnregisterBanner({ missingCount }: HasErrorBulkUnreg
       >
         まとめて登録解除
       </Button>
-      {isConfirmOpen && (
-        <ConfirmDialog
-          title="登録解除"
-          message={`${missingCount}件の作品をライブラリから外します。タグや再生履歴（mimimilli.json）は消え、音声などのファイルは残ります。`}
-          confirmLabel="まとめて解除する"
-          onConfirm={() => {
-            setIsConfirmOpen(false);
-            void unregisterMissing();
-          }}
-          onCancel={() => setIsConfirmOpen(false)}
-        />
-      )}
+      <AnimatePresence>
+        {isConfirmOpen && (
+          <ConfirmDialog
+            title="登録解除"
+            message={`${missingCount}件の作品をライブラリから外します。タグや再生履歴（mimimilli.json）は消え、音声などのファイルは残ります。`}
+            confirmLabel="まとめて解除する"
+            onConfirm={() => {
+              setIsConfirmOpen(false);
+              void unregisterMissing();
+            }}
+            onCancel={() => setIsConfirmOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

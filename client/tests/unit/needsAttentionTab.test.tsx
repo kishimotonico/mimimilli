@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { workspacePath, type ScanDiagnostics } from "@mimimilli/shared";
 import NeedsAttentionTab, {
   type NeedsAttentionTabProps,
@@ -73,14 +73,6 @@ function rowOf(kind: string) {
 }
 
 describe("NeedsAttentionTab", () => {
-  beforeEach(() => {
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.open = true;
-    });
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
-      this.open = false;
-    });
-  });
   afterEach(() => {
     vi.restoreAllMocks();
   });

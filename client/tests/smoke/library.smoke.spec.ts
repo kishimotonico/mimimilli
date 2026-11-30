@@ -699,8 +699,9 @@ test("未登録タブでRJコードを編集でき、選んだ候補を除外し
   await page.getByRole("menu").getByRole("menuitem", { name: "除外", exact: true }).click();
   await expect(unregistered.getByRole("row", { name: excludeRowName })).toBeHidden();
 
-  await expect(dialog.getByText("「候補」を除外しました")).toBeVisible();
-  await dialog.getByRole("button", { name: "元に戻す" }).click();
+  const toast = page.locator("output");
+  await expect(toast.getByText("「候補」を除外しました")).toBeVisible();
+  await toast.locator("button", { hasText: "元に戻す" }).click();
   await expect(unregistered.getByRole("row", { name: excludeRowName })).toBeVisible();
   await dialog.getByRole("tab", { name: "新規作品" }).click();
   await expect(dialog.getByRole("tab", { name: "未登録（2件）" })).toBeVisible();
@@ -752,6 +753,7 @@ test("スキャン完了後に候補を選択登録でき、問題をFilesで確
     "aria-pressed",
     "true",
   );
+  await expect(dialog).toBeHidden();
   await expect(page.getByTitle("RJ501001_夜更けの図書室で囁き朗読")).toHaveClass(/is-on/);
 
   assertNoErrors(tracker);
