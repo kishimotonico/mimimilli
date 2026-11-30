@@ -381,7 +381,7 @@ function renderModal(
 }
 
 describe("ScanModal", () => {
-  it("Escapeはモーダルを閉じる（タイトル編集中でも、タブが編集stateを自分で持つため親は関知しない）", async () => {
+  it("タイトル編集中のEscapeは編集の取り消しだけで、モーダルは閉じない。編集していないときのEscapeは閉じる", async () => {
     const onClose = vi.fn();
     renderModal({ onClose });
 
@@ -391,7 +391,10 @@ describe("ScanModal", () => {
     expect(screen.getByDisplayValue(newWork.title)).toBeInTheDocument();
 
     await pressEscape();
+    expect(screen.queryByDisplayValue(newWork.title)).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
 
+    await pressEscape();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

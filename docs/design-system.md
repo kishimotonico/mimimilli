@@ -60,6 +60,7 @@
 - 再生中の層はEscで閉じる（通常・没入のどちらでも。没入の切り替えはボタンだけ）。開いているポップオーバーとダイアログが先にEscを受け、層は `hasDialogLayer()` が false のときだけ閉じる。
 - Escapeはレイヤーごとに一段だけ閉じる。ダイアログ・メニュー・ポップオーバー・コンボボックスのリストは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。
 - `TagCombobox` は、リストが開いているときの Escape を Ark UI の層に任せ（リストだけ閉じ、入力は残る）、リストが閉じているときの Escape だけ、自分の入力欄からのものを window の capture で受けて `onCancel`（必須）を呼ぶ。親の層へは伝えない。親の `onEscapeKeyDown` で Escape を止める例外は持たない。
+- インライン編集の入力欄（`useInlineEditKeyDown`）は、Escape を自分の入力欄からのとき window の capture で受け、編集の取り消しだけにする（ダイアログは閉じない）。編集していないときの Escape はダイアログが閉じる
 - IME変換中のキー（`isComposingKey`、`isComposing` または keyCode 229）は、ダイアログ・メニュー・ポップオーバーでは閉じる・実行に使わない。`TagCombobox` は自分の入力欄からの該当キーをすべて window の capture で `stopPropagation` する（`preventDefault` はしない）。変換の取り消し・確定はIME自身に任せ、リストの開閉・タグ確定・`onCancel`・上の層は動かさない
 
 ## 作品一覧・トラック一覧のキーボード操作

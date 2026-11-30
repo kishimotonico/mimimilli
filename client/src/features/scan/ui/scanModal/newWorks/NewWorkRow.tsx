@@ -24,6 +24,7 @@ export default function NewWorkRow({ work, edit, onOpenFiles, onOpenWorkDetail }
   const editing = edit.editingId === work.id;
   const editError = edit.editErrorFor(work.id);
   const handleKeyDown = useInlineEditKeyDown({
+    inputRef: edit.titleInputRef,
     onCommit: () => edit.saveTitle(work.id),
     onCancel: edit.cancelEdit,
   });
