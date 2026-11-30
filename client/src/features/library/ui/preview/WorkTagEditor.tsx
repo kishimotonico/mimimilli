@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import type { NormalizedTag, Work } from "@mimimilli/shared";
 import { sortTagsForDisplay } from "../../../../entities/work/sortTagsForDisplay";
@@ -57,6 +57,7 @@ export function WorkTagEditor({
   // expanded（編集ダイアログ）はそれ自体が明示的な編集操作のため常に編集中扱い
   const [isEditMode, setIsEditMode] = useState(false);
   const showRemoveButtons = expanded || isEditMode;
+  const editToggleRef = useRef<HTMLButtonElement>(null);
   const [boundary, setBoundary] = useState<HTMLElement | null>(null);
   const bindTagEditor = useCallback((node: HTMLDivElement | null) => {
     setBoundary(
@@ -200,6 +201,7 @@ export function WorkTagEditor({
           <div ref={bindTagEditor} className="contents">
             {!expanded && (
               <IconButton
+                ref={editToggleRef}
                 icon={I.edit}
                 label={isEditMode ? "タグ編集を終了" : "タグを編集"}
                 size="xs"
@@ -242,6 +244,7 @@ export function WorkTagEditor({
             confirmLabel="削除する"
             onConfirm={() => void confirmRemoveTag()}
             onCancel={cancelRemoveTag}
+            fallbackFocus={() => editToggleRef.current}
           />
         )}
       </AnimatePresence>
