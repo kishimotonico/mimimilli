@@ -18,6 +18,8 @@ export interface DialogLayerProps {
   labelledBy?: string;
   /** 開いたときにフォーカスする要素。省略時、または null のときは content 自身 */
   initialFocusEl?: () => HTMLElement | null;
+  /** 開いた元が消えているときの戻し先 */
+  fallbackFocus?: () => HTMLElement | null;
   /** backdrop で閉じてよいか。保存中などの条件を差し込む */
   canBackdropClose?: () => boolean;
   motionKind?: "dialog" | "lightbox";
@@ -35,6 +37,7 @@ export default function DialogLayer({
   label,
   labelledBy,
   initialFocusEl,
+  fallbackFocus,
   canBackdropClose,
   motionKind = "dialog",
   contentClassName,
@@ -50,8 +53,35 @@ export default function DialogLayer({
   const openerRef = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
-    openerRef.current = resolveFocusReturnTarget(document.activeElement);
+    const active = document.activeElement;
+    if (contentRef.current?.contains(active)) return;
+    openerRef.current = resolveFocusReturnTarget(active);
   }, []);
+
+  const resolveReturnTarget = () => {
+    const usable = (el: HTMLElement | null | undefined) =>
+      el?.isConnected && !el.closest("[inert]") ? el : null;
+    return usable(openerRef.current) ?? usable(fallbackFocus?.());
+  };
+
+  const closing = useRef(false);
+  useLayoutEffect(() => {
+    if (isPresent) {
+      closing.current = false;
+      return;
+    }
+    if (closing.current) return;
+    closing.current = true;
+    const active = document.activeElement;
+    const lost =
+      !(active instanceof HTMLElement) ||
+      active === document.body ||
+      !active.isConnected ||
+      contentRef.current?.contains(active) ||
+      active.closest("[inert]");
+    if (lost) resolveReturnTarget()?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 退出の開始でだけ動かす
+  }, [isPresent]);
 
   const dialog = useDialog({
     open: isPresent,
@@ -60,10 +90,7 @@ export default function DialogLayer({
       if (!details.open) onClose();
     },
     initialFocusEl: () => initialFocusEl?.() ?? contentRef.current,
-    finalFocusEl: () => {
-      const opener = openerRef.current;
-      return opener?.isConnected && !opener.closest("[inert]") ? opener : null;
-    },
+    finalFocusEl: resolveReturnTarget,
     onEscapeKeyDown: (event) => {
       if (isComposingKey(event)) event.preventDefault();
     },

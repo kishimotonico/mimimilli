@@ -38,6 +38,8 @@ interface ModalProps {
   labelledBy?: string;
   /** 開いたときにフォーカスする要素。省略時はモーダル自身。 */
   initialFocusEl?: () => HTMLElement | null;
+  /** 開いた元が消えているときの戻し先。 */
+  fallbackFocus?: () => HTMLElement | null;
   /** 背景クリックで閉じてよいか。保存中などの条件を差し込む。 */
   canBackdropClose?: () => boolean;
   /** 指定するとコンテンツ全体を form で包む。 */
@@ -52,6 +54,7 @@ export default function Modal({
   label,
   labelledBy,
   initialFocusEl,
+  fallbackFocus,
   canBackdropClose,
   onSubmit,
   children,
@@ -63,6 +66,7 @@ export default function Modal({
       label={label}
       labelledBy={labelledBy}
       initialFocusEl={initialFocusEl}
+      fallbackFocus={fallbackFocus}
       canBackdropClose={canBackdropClose}
       contentClassName={cn(
         "m-auto flex flex-col overflow-hidden rounded-4 border border-line bg-paper-1 font-jp text-ink-0 shadow-modal",
