@@ -200,6 +200,9 @@ export default function TagCombobox({
               placeholder={placeholder}
               font="jp"
               surface={1}
+              onFocus={() => {
+                if (input !== "") setWantOpen(true);
+              }}
             />
           </Combobox.Input>
         </Combobox.Control>
