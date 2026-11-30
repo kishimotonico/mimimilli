@@ -185,3 +185,73 @@ describe("DialogLayer のフォーカスの戻し先", () => {
     expect(trigger).toHaveFocus();
   });
 });
+
+describe("DialogLayer の戻し先", () => {
+  function Host({ withFallback }: { withFallback: boolean }) {
+    const [open, setOpen] = useState(false);
+    const [openerShown, setOpenerShown] = useState(true);
+    return (
+      <>
+        {openerShown && (
+          <button type="button" onClick={() => setOpen(true)}>
+            開く
+          </button>
+        )}
+        <button type="button" id="fallback">
+          代わり
+        </button>
+        <AnimatePresence>
+          {open && (
+            <DialogLayer
+              label="子"
+              fallbackFocus={withFallback ? () => document.getElementById("fallback") : undefined}
+              onClose={() => setOpen(false)}
+            >
+              <button type="button" onClick={() => setOpenerShown(false)}>
+                元を消す
+              </button>
+            </DialogLayer>
+          )}
+        </AnimatePresence>
+      </>
+    );
+  }
+
+  it("開いた元が残っていれば、閉じたときそこへ戻る", async () => {
+    render(<Host withFallback />);
+    const opener = screen.getByRole("button", { name: "開く" });
+    opener.focus();
+    fireEvent.click(opener);
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(opener).toHaveFocus();
+  });
+
+  it("開いた元が消えていれば fallbackFocus へ戻り、BODY に落ちない", async () => {
+    render(<Host withFallback />);
+    const opener = screen.getByRole("button", { name: "開く" });
+    opener.focus();
+    fireEvent.click(opener);
+    const remove = await screen.findByRole("button", { name: "元を消す", hidden: true });
+    fireEvent.click(remove);
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.getElementById("fallback")).toHaveFocus();
+  });
+
+  it("初期フォーカスの指定が無効な要素なら、content 自身にフォーカスする", async () => {
+    render(
+      <AnimatePresence>
+        <DialogLayer
+          label="親"
+          initialFocusEl={() => document.getElementById("off") as HTMLElement}
+          onClose={() => {}}
+        >
+          <input id="off" disabled aria-label="無効" />
+          <button type="button">ほか</button>
+        </DialogLayer>
+      </AnimatePresence>,
+    );
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-part")).toBe("content"));
+  });
+});
