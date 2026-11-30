@@ -108,7 +108,7 @@
 - 寿命は呼び出し側の `{open && <XxxDialog />}` を `AnimatePresence` で包んで決め、`DialogLayer` が `useIsPresent()` を Ark の `open` に渡す（退出中は content が `inert`）。入れ子のダイアログは親の children の中に、自分の `AnimatePresence` で描く。`AnimatePresence` が無いと開発時にエラーになる
 - Escape・×・キャンセル・backdrop の閉じ方は `onClose` 1本に集め、編集中は内側だけ閉じる・保存中は閉じない等の条件は各ダイアログが `onClose` の中で判断する。backdrop だけの条件（保存中）は `canBackdropClose`
 - 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと層だけ閉じ、ダイアログは残る。確認ダイアログは backdrop で閉じない
-- 初期フォーカスは `initialFocusEl`（確認はキャンセル、作品編集はタイトル、検索の保存は名前）。指定が無ければ content 自身。閉じたときは開いた元へ戻る
+- 初期フォーカスは `initialFocusEl`（確認はキャンセル、作品編集はタイトル、検索の保存は名前）。指定が無ければ content 自身。閉じたときは開いた元へ戻り、開いた元が消えていれば `fallbackFocus` へ戻る。確認ダイアログ（`alertdialog`）の backdrop を押しても、フォーカスはダイアログの中に保つ
 - modal の間、Ark UI はダイアログの外を外側の操作として扱い、body の `pointer-events` を止める。トースト本体の中の操作は `onInteractOutside` で外側として扱わず、ダイアログは閉じない。ダイアログの表示中にトーストへキーボードでは届かない
 
 グローバルトーストは `popover="manual"` + `showPopover()` で top layer に載せ、`client/src/shared/ui/Toast.tsx` が常に `document.body` へポータルする。ダイアログが z-index で重なるので、トーストは常にダイアログより上に見える。
@@ -210,7 +210,7 @@ focus中はタイマーを止め、離れると残り時間から再開する。
 - 件数（`.ct`）は JetBrains Mono 10.5px・`--ink-2`・tabular-nums。出す行は shared の `showsCount` で決め、条件が空のもの（すべて・ランダム）とグループ分けを持つものには出さない。条件が `hasError` だけの行は赤い丸（`.ct.is-error`、`--state-danger` 地に `--paper-1` の文字、padding 0 6px）で出す。アイコンの引き方は ADR-0040
 - 0件のときも行は隠さない（「エラー」も常に出す）。条件が `hasError` だけの行は、0件のとき赤い丸を出さない。ほかの行の0件は件数を出す
 - 最下部の統計（`.mll-sidebar__foot`）は「{N}作品 · {N}トラック · {合計時間}」。JetBrains Mono 10.5px・`--ink-2`・上辺に `--line-soft`。取得に失敗したときは「統計の取得に失敗しました」
-- 開閉の状態は端末の `localStorage`（`mimimilli:librarySidebarOpen`）に保存し、画面幅では自動で切り替えない。作品詳細でも同じ状態を使う。切り替えはアドレスバー左端のボタン（`SidebarToggleButton`）と Ctrl+B（Mac は ⌘B）。入力欄・テキストエリア・セレクト・contenteditable にフォーカスがあるときは Ctrl+B を奪わない
+- 開閉の状態は端末の `localStorage`（`mimimilli:librarySidebarOpen`）に保存し、画面幅では自動で切り替えない。作品詳細でも同じ状態を使う。切り替えはアドレスバー左端のボタン（`SidebarToggleButton`）と Ctrl+B（Mac は ⌘B）。入力欄・テキストエリア・セレクト・contenteditable にフォーカスがあるときと、ダイアログがある間（退出中を含む。`hasDialogLayer()`）は Ctrl+B を受け付けない
 - 作品詳細では、選択中の行は元のスマートフォルダー。その行を押すと、保持しているライブラリの状態（スマートフォルダー・グループの値・チップ・検索語・今のソート・seed）のまま一覧へ戻る。別の行を押すと入り直す（チップ・検索語・今のソートを捨てる）
 - グループ分けを持つ行はそれぞれ Ark UI の `Popover.Root` を持つ。ホバー約200ms・フォーカス中の ArrowRight で、その行のクイックオーバーレイを右に出す（`GroupValuePopover` の `placement="right"`、値の操作は後述）。
 

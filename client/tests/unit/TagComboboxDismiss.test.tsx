@@ -61,6 +61,7 @@ describe("TagCombobox リストの閉じ方", () => {
   it("入力が空のままフォーカスしても候補は開かない", async () => {
     render(<TagCombobox suggestions={["ASMR"]} onSelect={vi.fn()} onCancel={vi.fn()} />);
     screen.getByRole("combobox").focus();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 });

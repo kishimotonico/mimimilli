@@ -52,11 +52,12 @@ export default function DialogLayer({
   const contentRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const lastFocusRef = useRef<HTMLElement | null>(null);
+  const openerRecordedRef = useRef(false);
 
   useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (contentRef.current?.contains(active)) return;
-    openerRef.current = resolveFocusReturnTarget(active);
+    if (openerRecordedRef.current) return;
+    openerRecordedRef.current = true;
+    openerRef.current = resolveFocusReturnTarget(document.activeElement);
   }, []);
 
   const resolveReturnTarget = () => {
@@ -122,7 +123,10 @@ export default function DialogLayer({
               aria-label={label}
               aria-labelledby={labelledBy}
               onFocusCapture={(event) => {
-                lastFocusRef.current = event.target instanceof HTMLElement ? event.target : null;
+                const target = event.target;
+                if (target instanceof HTMLElement && contentRef.current?.contains(target)) {
+                  lastFocusRef.current = target;
+                }
               }}
               inert={!isPresent}
               className={cn("outline-none", contentClassName)}
