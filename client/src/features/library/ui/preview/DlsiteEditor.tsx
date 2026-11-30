@@ -144,7 +144,12 @@ function DlsiteApplyDialog({
   const tagsHeadingId = useId();
 
   return (
-    <Modal onClose={close} size={680} labelledBy="dlsite-apply-title">
+    <Modal
+      onClose={close}
+      canBackdropClose={() => !busy}
+      size={680}
+      labelledBy="dlsite-apply-title"
+    >
       <ModalHeader
         title="DLsite情報の適用"
         titleId="dlsite-apply-title"

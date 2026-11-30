@@ -104,8 +104,6 @@ export default function DialogLayer({
       <Portal>
         <motion.div
           {...fade()}
-          data-scope="dialog"
-          data-part="backdrop"
           className={cn(
             "fixed inset-0 z-40 bg-[var(--scrim)]",
             !isPresent && "pointer-events-none",

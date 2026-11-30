@@ -147,7 +147,12 @@ export default function RegisterWorkDialog({
     : null;
 
   return (
-    <Modal onClose={close} size={520} labelledBy="register-work-title">
+    <Modal
+      onClose={close}
+      canBackdropClose={() => !submitBusy}
+      size={520}
+      labelledBy="register-work-title"
+    >
       <ModalHeader
         title={
           targetKind === "file" ? "このファイルを作品として登録" : "このフォルダーを作品として登録"
