@@ -1,4 +1,5 @@
 import { Menu } from "@ark-ui/react/menu";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -13,7 +14,7 @@ import {
   PopoverPopup,
   useMotionPopover,
 } from "../../../src/shared/ui/popover/MotionPopover";
-import { useDialogModal } from "../../../src/shared/ui/useDialogModal";
+import DialogLayer from "../../../src/shared/ui/dialog/DialogLayer";
 
 function NestedMenu() {
   const handle = useMotionMenu();
@@ -31,10 +32,9 @@ function NestedMenu() {
 
 function DialogHost({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState(false);
-  const { dialogRef, handleCancel } = useDialogModal({ onClose });
   const handle = useMotionPopover({ open, onOpenChange: (details) => setOpen(details.open) });
   return (
-    <dialog ref={dialogRef} aria-label="親ダイアログ" onCancel={handleCancel}>
+    <DialogLayer label="親ダイアログ" onClose={onClose}>
       <MotionPopoverRoot handle={handle}>
         <MotionPopoverTrigger>
           <button type="button">ポップオーバーを開く</button>
@@ -43,7 +43,7 @@ function DialogHost({ onClose }: { onClose: () => void }) {
           <NestedMenu />
         </PopoverPopup>
       </MotionPopoverRoot>
-    </dialog>
+    </DialogLayer>
   );
 }
 
@@ -54,7 +54,7 @@ function App() {
       <button type="button" onClick={() => setOpen(true)}>
         ダイアログを開く
       </button>
-      {open && <DialogHost onClose={() => setOpen(false)} />}
+      <AnimatePresence>{open && <DialogHost onClose={() => setOpen(false)} />}</AnimatePresence>
     </>
   );
 }
