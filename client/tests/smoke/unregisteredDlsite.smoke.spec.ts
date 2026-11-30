@@ -44,6 +44,7 @@ test("未取得があるあいだ主ボタンは取得で、進捗の出入り�
   expect((await primary.boundingBox())?.x).toBe(primaryBefore?.x);
 
   await dialog.getByRole("banner").getByRole("button", { name: "閉じる" }).click();
+  await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: /^スキャン/ }).click();
   const reopened = page
     .getByRole("dialog", { name: "スキャン" })
@@ -154,9 +155,10 @@ test("先頭の行の︙メニューから除外でき、「元に戻す」で�
   await expect(page.getByText(/を除外しました/)).toBeVisible();
   await expect(panel.getByRole("checkbox", { name: firstName })).toBeHidden();
 
-  await page.getByRole("button", { name: "元に戻す" }).click();
+  const undo = page.locator("output").locator("button", { hasText: "元に戻す" });
+  await undo.click();
   await expect(panel.getByRole("checkbox", { name: firstName })).toBeVisible();
-  await expect(page.getByRole("button", { name: "元に戻す" })).toBeHidden();
+  await expect(undo).toBeHidden();
   assertNoErrors(tracker);
 });
 
