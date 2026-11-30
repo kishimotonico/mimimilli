@@ -7,29 +7,27 @@ export function inPresence(ui: ReactElement): ReactElement {
   return createElement(AnimatePresence, null, ui);
 }
 
-/** Ark の層は開いた次のフレームでキー・外側クリックの購読を始める */
-async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 80));
-  });
-}
+// zag は外側クリックの購読を開いた後の setTimeout(0) で始め、外側クリックの処理を押した次のフレームで行う
+const nextTimer = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+const nextFrame = () =>
+  act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 
 export async function pressEscape(target: Element = document.activeElement ?? document.body) {
-  await settle();
+  await nextTimer();
   fireEvent.keyDown(target, { key: "Escape" });
-  await settle();
+  await act(async () => {});
 }
 
 /** 最前面のダイアログの backdrop（positioner）を押す */
 export async function pressBackdrop() {
-  await settle();
+  await nextTimer();
   const positioners = document.querySelectorAll('[data-scope="dialog"][data-part="positioner"]');
   const target = positioners[positioners.length - 1];
   if (!target) throw new Error("ダイアログの positioner がありません");
   fireEvent.pointerDown(target, { button: 0, pointerType: "mouse" });
   fireEvent.pointerUp(target, { button: 0, pointerType: "mouse" });
   fireEvent.click(target);
-  await settle();
+  await nextFrame();
 }
 
 /** render の wrapper に渡す。ルートがダイアログのときの AnimatePresence */
