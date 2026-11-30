@@ -108,7 +108,7 @@
 - 寿命は呼び出し側の `{open && <XxxDialog />}` を `AnimatePresence` で包んで決め、`DialogLayer` が `useIsPresent()` を Ark の `open` に渡す（退出中は content が `inert`）。入れ子のダイアログは親の children の中に、自分の `AnimatePresence` で描く。`AnimatePresence` が無いと開発時にエラーになる
 - Escape・×・キャンセル・backdrop の閉じ方は `onClose` 1本に集め、編集中は内側だけ閉じる・保存中は閉じない等の条件は各ダイアログが `onClose` の中で判断する。backdrop だけの条件（保存中）は `canBackdropClose`
 - 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと層だけ閉じ、ダイアログは残る。確認ダイアログは backdrop で閉じない
-- 初期フォーカスは `initialFocusEl`（確認はキャンセル、作品編集はタイトル、検索の保存は名前）。指定が無ければ content 自身。閉じたときは開いた元へ戻り、開いた元が消えていれば `fallbackFocus` へ戻る。確認ダイアログ（`alertdialog`）の backdrop を押しても、フォーカスはダイアログの中に保つ
+- 初期フォーカスは `initialFocusEl`（確認はキャンセル、作品編集はタイトル、検索の保存は名前）。指定が無ければ content 自身。閉じたときは開いた元へ戻り、開いた元が消えていれば `fallbackFocus` へ戻る。確認ダイアログ（`alertdialog`）や保存中の backdrop、層を開いたままの backdrop を押しても、BODY に落ちたフォーカスは最後にダイアログの中でフォーカスがあった要素へ戻す
 - modal の間、Ark UI はダイアログの外を外側の操作として扱い、body の `pointer-events` を止める。トースト本体の中の操作は `onInteractOutside` で外側として扱わず、ダイアログは閉じない。ダイアログの表示中にトーストへキーボードでは届かない
 
 グローバルトーストは `client/src/shared/ui/Toast.tsx` が z-index 60 の fixed の host を `document.body` へポータルする。ダイアログ（40）・メニュー（50）より上に見え、host は `pointer-events-none` でトースト本体だけが押せる。位置はダイアログの有無で変わらない。

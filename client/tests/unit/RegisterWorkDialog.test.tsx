@@ -139,6 +139,7 @@ describe("RegisterWorkDialog", () => {
     await pressBackdrop();
     expect(onClose).not.toHaveBeenCalled();
     release();
+    await waitFor(() => expect(screen.getByRole("button", { name: "キャンセル" })).toBeEnabled());
   });
 
   describe("DLsite取得の契機", () => {
