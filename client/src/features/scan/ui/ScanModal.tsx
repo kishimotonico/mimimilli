@@ -2,8 +2,7 @@ import type { WorkspacePath } from "@mimimilli/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import Modal, { ModalHeader } from "../../../shared/ui/Modal";
-import { useDialogModal } from "../../../shared/ui/useDialogModal";
+import Modal, { ModalHeader } from "../../../shared/ui/dialog/Modal";
 import { cn } from "../../../shared/lib/cn";
 import { isFocusLost } from "../../../shared/lib/isFocusLost";
 import { I } from "../../../shared/ui/Icon";
@@ -113,10 +112,8 @@ export default function ScanModal({
   const scanPending = recordQuery.data !== undefined && recordQuery.data.finishedAt === null;
 
   // スキャン実行中でも閉じられる。スキャン自体はバックグラウンドで継続する。
-  const dialog = useDialogModal({ onClose });
-
   return (
-    <Modal dialog={dialog} size={960} height="fixed" labelledBy="scan-modal-title">
+    <Modal onClose={onClose} size={960} height="fixed" labelledBy="scan-modal-title">
       <ModalHeader
         title="スキャン"
         titleId="scan-modal-title"

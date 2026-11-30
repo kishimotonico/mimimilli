@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import {
   isSidecarMetaFileName,
   META_SIDECAR_SUFFIX,
@@ -14,7 +15,7 @@ import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMuta
 import { ApiRequestError } from "../../../../shared/api/http";
 import { apiErrorMessage } from "../../../../shared/lib/apiError";
 import Button from "../../../../shared/ui/Button";
-import ConfirmDialog from "../../../../shared/ui/ConfirmDialog";
+import ConfirmDialog from "../../../../shared/ui/dialog/ConfirmDialog";
 import { useToast } from "../../../../shared/ui/useToast";
 
 function useOutcomeToast() {
@@ -49,15 +50,17 @@ export function ReassignIdentityButton({ path }: { path: WorkspacePath }) {
       <Button size="sm" disabled={mutation.isPending} onClick={() => setConfirming(true)}>
         別の作品として取り込む
       </Button>
-      {confirming && (
-        <ConfirmDialog
-          title="別の作品として取り込む"
-          message={`「${path}」の作品IDを新しくして、別の作品として取り込みます。再生履歴やタグなどのユーザー状態は引き継ぎません。`}
-          confirmLabel="取り込む"
-          onConfirm={() => void reassign()}
-          onCancel={() => setConfirming(false)}
-        />
-      )}
+      <AnimatePresence>
+        {confirming && (
+          <ConfirmDialog
+            title="別の作品として取り込む"
+            message={`「${path}」の作品IDを新しくして、別の作品として取り込みます。再生履歴やタグなどのユーザー状態は引き継ぎません。`}
+            confirmLabel="取り込む"
+            onConfirm={() => void reassign()}
+            onCancel={() => setConfirming(false)}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }
@@ -107,15 +110,17 @@ export function UnregisterWorkButton({ workId, title }: { workId: string; title:
       <Button size="sm" disabled={mutation.isPending} onClick={() => setConfirming(true)}>
         登録解除
       </Button>
-      {confirming && (
-        <ConfirmDialog
-          title="登録解除"
-          message={`「${title}」をライブラリから外します。タグや再生履歴は消えます。`}
-          confirmLabel="解除する"
-          onConfirm={() => void unregister()}
-          onCancel={() => setConfirming(false)}
-        />
-      )}
+      <AnimatePresence>
+        {confirming && (
+          <ConfirmDialog
+            title="登録解除"
+            message={`「${title}」をライブラリから外します。タグや再生履歴は消えます。`}
+            confirmLabel="解除する"
+            onConfirm={() => void unregister()}
+            onCancel={() => setConfirming(false)}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { AnimatePresence } from "motion/react";
 import {
   computeDlsiteWorkDiff,
   defaultDlsiteApplySelection,
@@ -22,8 +22,7 @@ import {
 } from "../../../../entities/work/dlsiteFetchError";
 import Button from "../../../../shared/ui/Button";
 import TextInput from "../../../../shared/ui/TextInput";
-import Modal, { ModalFooter, ModalHeader } from "../../../../shared/ui/Modal";
-import { useDialogModal } from "../../../../shared/ui/useDialogModal";
+import Modal, { ModalFooter, ModalHeader } from "../../../../shared/ui/dialog/Modal";
 import { DLSITE_LINKAGE_STATUS_LABEL } from "../../../../entities/work/workStatusLabel";
 import { SourceProjectionNotice } from "../../../../entities/work/ui/SourceProjectionNotice";
 import {
@@ -142,11 +141,10 @@ function DlsiteApplyDialog({
   const close = () => {
     if (!busy) onClose();
   };
-  const dialog = useDialogModal({ onClose: close });
   const tagsHeadingId = useId();
 
-  return createPortal(
-    <Modal dialog={dialog} size={680} labelledBy="dlsite-apply-title">
+  return (
+    <Modal onClose={close} size={680} labelledBy="dlsite-apply-title">
       <ModalHeader
         title="DLsite情報の適用"
         titleId="dlsite-apply-title"
@@ -221,8 +219,7 @@ function DlsiteApplyDialog({
           選択内容を適用
         </Button>
       </ModalFooter>
-    </Modal>,
-    document.body,
+    </Modal>
   );
 }
 
@@ -414,17 +411,19 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
         path={rootFolder ? projectionWorkspacePath(snapshot, rootFolder) : null}
         onProjected={(result) => setProjection(result.projection)}
       />
-      {fetched && selection && (
-        <DlsiteApplyDialog
-          diff={fetched.diff}
-          hasCover={fetched.hasCover}
-          busy={busy}
-          selection={selection}
-          onSelectionChange={setSelection}
-          onApply={() => void apply()}
-          onClose={() => setFetched(null)}
-        />
-      )}
+      <AnimatePresence>
+        {fetched && selection && (
+          <DlsiteApplyDialog
+            diff={fetched.diff}
+            hasCover={fetched.hasCover}
+            busy={busy}
+            selection={selection}
+            onSelectionChange={setSelection}
+            onApply={() => void apply()}
+            onClose={() => setFetched(null)}
+          />
+        )}
+      </AnimatePresence>
     </section>
   );
 }

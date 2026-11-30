@@ -1,6 +1,7 @@
 import { useStore } from "jotai";
 import { useEffect, type RefObject } from "react";
 import { layerAtom } from "../../../entities/navigation/model/appRouteStore";
+import { hasDialogLayer, LAYER_CONTENT_SELECTOR } from "../../../shared/ui/layer/layerDom";
 
 // 作品グリッド・作品リストの両方が使う結果面共通のEscape/背景クリック選択解除。
 export function useWorkResultsDismiss(
@@ -19,8 +20,8 @@ export function useWorkResultsDismiss(
 
       const target = event.target instanceof Element ? event.target : null;
       if (
-        document.querySelector("dialog[open]") ||
-        target?.closest('dialog, [role="dialog"]') ||
+        hasDialogLayer() ||
+        target?.closest(LAYER_CONTENT_SELECTOR) ||
         target?.closest('input, textarea, select, [contenteditable="true"], [aria-expanded="true"]')
       ) {
         return;

@@ -3,7 +3,7 @@
 import { createElement } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ConfirmDialog from "../../src/shared/ui/ConfirmDialog";
+import ConfirmDialog from "../../src/shared/ui/dialog/ConfirmDialog";
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {

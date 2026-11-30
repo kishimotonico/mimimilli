@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import type { Track, Work } from "@mimimilli/shared";
 import { toSafeExternalUrlHref } from "@mimimilli/shared";
 import Button from "../../../../shared/ui/Button";
-import Modal, { ModalFooter, ModalHeader } from "../../../../shared/ui/Modal";
-import { useDialogModal } from "../../../../shared/ui/useDialogModal";
+import Modal, { ModalFooter, ModalHeader } from "../../../../shared/ui/dialog/Modal";
 import { formatDate, formatDateTime, formatDuration } from "../../../../shared/lib/format";
 import { formatCoverInfoLabel } from "../../../../shared/lib/coverLabel";
 import {
@@ -44,7 +43,6 @@ export function WorkInfoDialog({
   resumeTime,
   onClose,
 }: WorkInfoDialogProps) {
-  const dialog = useDialogModal({ onClose });
   const playlistLabel =
     work.playlists.length === 0
       ? "なし"
@@ -53,7 +51,7 @@ export function WorkInfoDialog({
         }`;
 
   return (
-    <Modal dialog={dialog} size={640} labelledBy="work-info-title">
+    <Modal onClose={onClose} size={640} labelledBy="work-info-title">
       <ModalHeader title="作品の情報" titleId="work-info-title" onClose={onClose} />
       <div className="mll-selectable flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
         <section aria-labelledby="work-info-basic-title" className="flex flex-col gap-1">

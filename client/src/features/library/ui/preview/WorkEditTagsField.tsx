@@ -1,9 +1,10 @@
 import { useEffect } from "react";
+import { AnimatePresence } from "motion/react";
 import type { NormalizedTag, TagPrefix } from "@mimimilli/shared";
 import { sortTagsForDisplay } from "../../../../entities/work/sortTagsForDisplay";
 import { tagPrefixDefinition } from "../../../../entities/tag/tagPrefixDefinition";
 import Tag from "../../../../entities/work/ui/Tag";
-import ConfirmDialog from "../../../../shared/ui/ConfirmDialog";
+import ConfirmDialog from "../../../../shared/ui/dialog/ConfirmDialog";
 import { useToast } from "../../../../shared/ui/useToast";
 import { TagAddPopover } from "./TagAddPopover";
 
@@ -79,15 +80,17 @@ export function WorkEditTagsField({
           />
         </div>
       </div>
-      {confirmingRemoveTag && (
-        <ConfirmDialog
-          title="保護タグの削除"
-          message={`「${confirmingRemoveTag}」は保護されたタグです。削除しますか？`}
-          confirmLabel="削除する"
-          onConfirm={onConfirmRemoveTag}
-          onCancel={onCancelRemoveTag}
-        />
-      )}
+      <AnimatePresence>
+        {confirmingRemoveTag && (
+          <ConfirmDialog
+            title="保護タグの削除"
+            message={`「${confirmingRemoveTag}」は保護されたタグです。削除しますか？`}
+            confirmLabel="削除する"
+            onConfirm={onConfirmRemoveTag}
+            onCancel={onCancelRemoveTag}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

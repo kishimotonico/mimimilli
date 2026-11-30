@@ -1,0 +1,110 @@
+import { useContext, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Dialog, useDialog } from "@ark-ui/react/dialog";
+import { Portal } from "@ark-ui/react/portal";
+import { motion, PresenceContext, useIsPresent } from "motion/react";
+import { cn } from "../../lib/cn";
+import { resolveFocusReturnTarget } from "../layer/focusReturnTarget";
+import { isComposingKey } from "../layer/keys";
+import { OPEN_LAYER_SELECTOR } from "../layer/layerDom";
+import { getToastElement } from "../Toast";
+import { useMotionVariants } from "../useMotionVariants";
+
+export interface DialogLayerProps {
+  /** Esc・×・backdrop・キャンセルの閉じ方をすべてここへ集める。閉じるかどうかは呼び出し側が決める */
+  onClose: () => void;
+  /** 確認は alertdialog（backdrop では閉じない） */
+  role?: "dialog" | "alertdialog";
+  label?: string;
+  labelledBy?: string;
+  /** 開いたときにフォーカスする要素。省略時、または null のときは content 自身 */
+  initialFocusEl?: () => HTMLElement | null;
+  /** backdrop で閉じてよいか。保存中などの条件を差し込む */
+  canBackdropClose?: () => boolean;
+  motionKind?: "dialog" | "lightbox";
+  contentClassName?: string;
+  children: ReactNode;
+}
+
+/**
+ * Ark UI の Dialog の共通層。寿命は呼び出し側の AnimatePresence で決め、退出の開始（useIsPresent）で
+ * Ark の open を閉じる。入れ子のダイアログは親の children の中に、自分の AnimatePresence で描く。
+ */
+export default function DialogLayer({
+  onClose,
+  role = "dialog",
+  label,
+  labelledBy,
+  initialFocusEl,
+  canBackdropClose,
+  motionKind = "dialog",
+  contentClassName,
+  children,
+}: DialogLayerProps) {
+  const presence = useContext(PresenceContext);
+  if (import.meta.env.DEV && !presence) {
+    throw new Error("ダイアログは呼び出し側の AnimatePresence の直下に置く");
+  }
+  const isPresent = useIsPresent();
+  const { dialogScale, lightboxScale, fade } = useMotionVariants();
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    openerRef.current = resolveFocusReturnTarget(document.activeElement);
+  }, []);
+
+  const dialog = useDialog({
+    open: isPresent,
+    role,
+    onOpenChange: (details) => {
+      if (!details.open) onClose();
+    },
+    initialFocusEl: () => initialFocusEl?.() ?? contentRef.current,
+    finalFocusEl: () => {
+      const opener = openerRef.current;
+      return opener?.isConnected && !opener.closest("[inert]") ? opener : null;
+    },
+    persistentElements: [getToastElement],
+    onEscapeKeyDown: (event) => {
+      if (isComposingKey(event)) event.preventDefault();
+    },
+    onInteractOutside: (event) => {
+      if (canBackdropClose && !canBackdropClose()) event.preventDefault();
+      else if (document.querySelector(OPEN_LAYER_SELECTOR)) event.preventDefault();
+    },
+  });
+
+  return (
+    <Dialog.RootProvider value={dialog} present>
+      <Portal>
+        <Dialog.Backdrop asChild>
+          <motion.div
+            {...fade()}
+            className={cn(
+              "fixed inset-0 z-40 bg-[var(--scrim)]",
+              !isPresent && "pointer-events-none",
+            )}
+          />
+        </Dialog.Backdrop>
+        <Dialog.Positioner
+          className={cn(
+            "fixed inset-0 z-40 flex items-center justify-center",
+            !isPresent && "pointer-events-none",
+          )}
+        >
+          <Dialog.Content asChild ref={contentRef}>
+            <motion.div
+              {...(motionKind === "lightbox" ? lightboxScale() : dialogScale())}
+              aria-label={label}
+              aria-labelledby={labelledBy}
+              inert={!isPresent}
+              className={cn("outline-none", contentClassName)}
+            >
+              <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>
+            </motion.div>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.RootProvider>
+  );
+}

@@ -1,9 +1,9 @@
-// モーダルの外枠。開閉・Escape・背景クリックは useDialogModal が担い、ここは見た目と構造だけを持つ。
+// モーダルの外枠。開閉・Escape・背景クリックは DialogLayer が担い、ここは見た目と構造だけを持つ。
 import type { FormEvent, ReactNode } from "react";
-import { cn } from "../lib/cn";
-import IconButton from "./IconButton";
-import { I } from "./Icon";
-import type { useDialogModal } from "./useDialogModal";
+import { cn } from "../../lib/cn";
+import IconButton from "../IconButton";
+import { I } from "../Icon";
+import DialogLayer from "./DialogLayer";
 
 const SIZE_CLASS = {
   alert: "w-[360px] gap-2.5 p-[18px_18px_14px]",
@@ -29,12 +29,15 @@ const HEIGHT_CLASS = {
 export type ModalSize = keyof typeof SIZE_CLASS;
 
 interface ModalProps {
-  dialog: ReturnType<typeof useDialogModal>;
+  /** Esc・×・背景クリックの閉じ方はすべてここへ集まる。閉じるかどうかは呼び出し側が決める */
+  onClose: () => void;
   size: ModalSize;
   height?: keyof typeof HEIGHT_CLASS;
   /** 見出しを持たないモーダルのアクセシブル名。見出しがあるときは labelledBy を使う。 */
   label?: string;
   labelledBy?: string;
+  /** 開いたときにフォーカスする要素。省略時はモーダル自身。 */
+  initialFocusEl?: () => HTMLElement | null;
   /** 背景クリックで閉じてよいか。保存中などの条件を差し込む。 */
   canBackdropClose?: () => boolean;
   /** 指定するとコンテンツ全体を form で包む。 */
@@ -43,28 +46,26 @@ interface ModalProps {
 }
 
 export default function Modal({
-  dialog,
+  onClose,
   size,
   height = "full",
   label,
   labelledBy,
+  initialFocusEl,
   canBackdropClose,
   onSubmit,
   children,
 }: ModalProps) {
-  const isAlert = size === "alert";
   return (
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 背景クリックはuseDialogModalで判定する。EscapeはonCancel（useDialogModal）で処理する。
-    <dialog
-      ref={dialog.dialogRef}
-      role={isAlert ? "alertdialog" : undefined}
-      aria-modal={isAlert ? true : undefined}
-      aria-label={label}
-      aria-labelledby={labelledBy}
-      onCancel={dialog.handleCancel}
-      onClick={(event) => dialog.handleBackdropClick(event, canBackdropClose)}
-      className={cn(
-        "m-auto flex flex-col overflow-hidden rounded-4 border border-line bg-paper-1 font-jp text-ink-0 shadow-modal backdrop:bg-[var(--scrim)]",
+    <DialogLayer
+      onClose={onClose}
+      role={size === "alert" ? "alertdialog" : "dialog"}
+      label={label}
+      labelledBy={labelledBy}
+      initialFocusEl={initialFocusEl}
+      canBackdropClose={canBackdropClose}
+      contentClassName={cn(
+        "m-auto flex flex-col overflow-hidden rounded-4 border border-line bg-paper-1 font-jp text-ink-0 shadow-modal",
         HEIGHT_CLASS[height],
         SIZE_CLASS[size],
       )}
@@ -76,7 +77,7 @@ export default function Modal({
       ) : (
         children
       )}
-    </dialog>
+    </DialogLayer>
   );
 }
 

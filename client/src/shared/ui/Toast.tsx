@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { cn } from "../lib/cn";
 import { useMotionVariants } from "./useMotionVariants";
-import { useTopmostOpenModalDialog } from "./useTopmostOpenModalDialog";
 import { I, type IconFC } from "./Icon";
 import IconButton from "./IconButton";
 import Button from "./Button";
@@ -42,6 +41,21 @@ interface ToastProps {
   requestKey?: string;
   /** 画面下の再生バーの上に出す */
   aboveDock?: boolean;
+}
+
+let toastElement: HTMLElement | null = null;
+
+/** 表示中のトースト本体。ダイアログの外側操作の判定から除外するために渡す */
+export function getToastElement(): HTMLElement | null {
+  return toastElement?.isConnected ? toastElement : null;
+}
+
+function bindToastElement(el: HTMLElement | null) {
+  if (!el) return;
+  toastElement = el;
+  return () => {
+    if (toastElement === el) toastElement = null;
+  };
 }
 
 function syncPopoverVisibility(el: HTMLElement, visible: boolean) {
@@ -166,6 +180,7 @@ function ToastContent({
   const VariantIcon = VARIANT_ICON[variant];
   return (
     <motion.output
+      ref={bindToastElement}
       inert={!isPresent}
       {...v}
       {...timerHandlers}
@@ -200,11 +215,8 @@ function ToastContent({
 
 // 単一トーストの表示専用スロット。GlobalToastだけが唯一の呼び出し元で、表示要求の
 // 優先順位づけ（1件だけを選ぶ）はGlobalToast側が担う（design-system.md「単一ホストの
-// 優先順位チェーン」）。showModal() の dialog より前面に出すため popover=manual で
-// top layer に載せる。ただし showModal() 中の dialog はブラウザが dialog 以外の全体を
-// 暗黙にinert化するため、popoverをtop layerに載せてもクリックは通らない。
-// 開いているモーダルdialogがあれば useTopmostOpenModalDialog（shared/ui/）で検出し、
-// 代わりにそのdialog直下へポータルしてinert化を避ける（閉じればbodyへ戻る）。
+// 優先順位チェーン」）。ダイアログより前面に出すため popover=manual で top layer に載せ、
+// 常に body へ出す。ダイアログ表示中に押せるのは、ダイアログ側が本体を persistentElements に渡すため。
 export default function Toast({
   message,
   variant = "info",
@@ -215,28 +227,25 @@ export default function Toast({
   aboveDock = false,
 }: ToastProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
-  const topmostOpenDialog = useTopmostOpenModalDialog();
-  const portalTarget = topmostOpenDialog ?? document.body;
-  const rendersAsDialogChild = portalTarget instanceof HTMLDialogElement;
 
   useLayoutEffect(() => {
     const el = popoverRef.current;
-    if (!el || message == null || rendersAsDialogChild) return;
+    if (!el || message == null) return;
     syncPopoverVisibility(el, true);
-  }, [message, rendersAsDialogChild]);
+  }, [message]);
 
   const handleExitComplete = () => {
     const el = popoverRef.current;
-    if (el && !rendersAsDialogChild) syncPopoverVisibility(el, false);
+    if (el) syncPopoverVisibility(el, false);
   };
 
   return createPortal(
     <div
       ref={popoverRef}
-      popover={rendersAsDialogChild ? undefined : "manual"}
+      popover="manual"
       className={cn(
         "pointer-events-none fixed inset-x-0 top-auto m-0 h-auto w-full max-w-none flex justify-center border-none bg-transparent p-0",
-        aboveDock && !rendersAsDialogChild ? "bottom-[calc(var(--dock-height)+12px)]" : "bottom-5",
+        aboveDock ? "bottom-[calc(var(--dock-height)+12px)]" : "bottom-5",
       )}
     >
       <AnimatePresence onExitComplete={handleExitComplete}>
@@ -252,6 +261,6 @@ export default function Toast({
         )}
       </AnimatePresence>
     </div>,
-    portalTarget,
+    document.body,
   );
 }

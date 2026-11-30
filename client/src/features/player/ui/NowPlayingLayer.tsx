@@ -6,6 +6,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef } from "react";
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
 import { closeLayerAtom, layerAtom } from "../../../entities/navigation/model/appRouteStore";
+import { hasDialogLayer } from "../../../shared/ui/layer/layerDom";
 import IconButton from "../../../shared/ui/IconButton";
 import { I } from "../../../shared/ui/Icon";
 import { nowPlayingViewModeAtom } from "../model/playerPresentationAtoms";
@@ -19,7 +20,7 @@ interface NowPlayingLayerProps {
 
 function handleEscape(event: KeyboardEvent, close: () => void) {
   if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
-  if (document.querySelector(":modal")) return;
+  if (hasDialogLayer()) return;
   event.preventDefault();
   close();
 }

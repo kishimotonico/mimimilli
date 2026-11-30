@@ -210,6 +210,11 @@ export function lightboxScaleVariant(reduced: boolean): MotionVariant {
   return scaleVariant(DUR.lightboxScale, 0.92, reduced, "center");
 }
 
+/** ダイアログの content の出入り。メニュー・ポップオーバーと同じ 0.12s・.96→1 で、起点は中央 */
+export function dialogScaleVariant(reduced: boolean): MotionVariant {
+  return scaleVariant(DUR.layerScale, 0.96, reduced, "center");
+}
+
 /** メニュー・ポップオーバーの出入り。起点は zag が placement から決める `--transform-origin` */
 export function layerScaleVariant(reduced: boolean): MotionVariant {
   return scaleVariant(DUR.layerScale, 0.96, reduced, "var(--transform-origin)");
@@ -261,6 +266,7 @@ export function useMotionVariants() {
     dockPopupScale: (opts?: WaitEnterOptions) => dockPopupScaleVariant(reduced, opts),
     lightboxScale: () => lightboxScaleVariant(reduced),
     layerScale: () => layerScaleVariant(reduced),
+    dialogScale: () => dialogScaleVariant(reduced),
     colstackWidth: (opts?: ColstackWidthOptions) => colstackWidthVariant(reduced, opts),
     previewSlide: () => previewSlideVariant(reduced),
   };

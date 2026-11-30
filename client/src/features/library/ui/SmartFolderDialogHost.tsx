@@ -1,9 +1,10 @@
 import { useAtom } from "jotai";
-import { ALL_SMART_FOLDER_ID, type SmartFolderWrite } from "@mimimilli/shared";
+import { AnimatePresence } from "motion/react";
+import { ALL_SMART_FOLDER_ID, type SmartFolderWrite, type SortId } from "@mimimilli/shared";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { smartFolderDialogAtom } from "../model/atoms";
 import { useLibraryNavigation } from "../model/useLibraryNavigation";
-import { changedColumns } from "../model/smartFolderEditing";
+import { changedColumns, type SmartFolderDialogTarget } from "../model/smartFolderEditing";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import SmartFolderDialog from "./SmartFolderDialog";
 
@@ -11,38 +12,63 @@ import SmartFolderDialog from "./SmartFolderDialog";
 export default function SmartFolderDialogHost() {
   const [dialog, setDialog] = useAtom(smartFolderDialogAtom);
   const nav = useLibraryNavigation();
+  const allSort =
+    nav.foldersStatus === "ready"
+      ? nav.folders.find((folder) => folder.id === ALL_SMART_FOLDER_ID)?.sort
+      : undefined;
+  if (dialog && nav.foldersStatus === "ready" && !allSort) {
+    throw new Error("「すべて」の既定のソートがありません");
+  }
+  return (
+    <AnimatePresence>
+      {dialog && allSort && (
+        <HostedDialog
+          key={
+            dialog.kind === "group" || dialog.kind === "save"
+              ? dialog.kind
+              : `${dialog.kind}:${dialog.folder.id}`
+          }
+          dialog={dialog}
+          allSort={allSort}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </AnimatePresence>
+  );
+}
+
+function HostedDialog({
+  dialog,
+  allSort,
+  onClose,
+}: {
+  dialog: SmartFolderDialogTarget;
+  allSort: SortId;
+  onClose: () => void;
+}) {
   const editor = useSmartFolderEditor();
   const { tagPrefixes } = useTagPrefixes();
-  if (!dialog || nav.foldersStatus !== "ready") return null;
-  const allSort = nav.folders.find((folder) => folder.id === ALL_SMART_FOLDER_ID)?.sort;
-  if (!allSort) throw new Error("「すべて」の既定のソートがありません");
-
   const save = async (data: SmartFolderWrite) => {
     if (dialog.kind === "edit") {
       const change = changedColumns(dialog.folder, data);
       const saved =
         Object.keys(change).length === 0 || (await editor.patch(dialog.folder.id, change));
-      if (saved) setDialog(null);
+      if (saved) onClose();
       return saved;
     }
     const created = await editor.create(data);
     if (!created) return false;
-    setDialog(null);
+    onClose();
     return true;
   };
 
   return (
     <SmartFolderDialog
-      key={
-        dialog.kind === "group" || dialog.kind === "save"
-          ? dialog.kind
-          : `${dialog.kind}:${dialog.folder.id}`
-      }
       target={dialog}
       allSort={allSort}
       tagPrefixes={tagPrefixes}
       onSave={save}
-      onClose={() => setDialog(null)}
+      onClose={onClose}
     />
   );
 }
