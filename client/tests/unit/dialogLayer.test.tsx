@@ -105,6 +105,10 @@ describe("DialogLayer", () => {
     render(<Toggle />);
     expect(hasDialogLayer()).toBe(true);
     await pressEscape();
+    const exiting = document.querySelector('[data-scope="dialog"][data-part="content"]');
+    expect(exiting).not.toBeNull();
+    expect(exiting).toHaveAttribute("inert");
+    expect(hasDialogLayer()).toBe(true);
     await waitFor(() => expect(hasDialogLayer()).toBe(false));
   });
 
@@ -253,5 +257,42 @@ describe("DialogLayer の戻し先", () => {
       </AnimatePresence>,
     );
     await waitFor(() => expect(document.activeElement?.getAttribute("data-part")).toBe("content"));
+  });
+});
+
+describe("DialogLayer のフォーカストラップ", () => {
+  function TabHost() {
+    return (
+      <>
+        <button type="button">外</button>
+        <AnimatePresence>
+          <DialogLayer label="親" onClose={() => {}}>
+            <button type="button">先頭</button>
+            <button type="button" hidden>
+              非表示
+            </button>
+            <button type="button" disabled>
+              無効
+            </button>
+            <button type="button">末尾</button>
+          </DialogLayer>
+        </AnimatePresence>
+      </>
+    );
+  }
+
+  it("末尾から Tab で先頭へ、先頭から Shift+Tab で末尾へ循環し、BODY や外へ出ない", async () => {
+    const user = userEvent.setup();
+    render(<TabHost />);
+    const first = screen.getByRole("button", { name: "先頭", hidden: true });
+    const last = screen.getByRole("button", { name: "末尾", hidden: true });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    last.focus();
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
   });
 });
