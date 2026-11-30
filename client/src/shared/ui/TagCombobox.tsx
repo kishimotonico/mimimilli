@@ -150,6 +150,14 @@ export default function TagCombobox({
   });
   const { present, onExitComplete } = usePresenceLifetime(open);
 
+  // 入力を残したまま戻って開き直したとき、zag は先頭を選ばないので、autohighlight と揃えて先頭を選ぶ
+  const { highlightedValue, setHighlightValue } = combobox;
+  const firstValue = items[0]?.value;
+  useEffect(() => {
+    if (open && !highlightedValue && firstValue) setHighlightValue(firstValue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いた時点でだけ先頭を選ぶ
+  }, [open]);
+
   useCloseOnAnchorScroll(
     open,
     () => inputRef.current,

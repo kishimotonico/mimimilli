@@ -67,10 +67,13 @@ export default function DialogLayer({
   };
 
   const keepFocus = () => {
+    if (document.activeElement !== document.body) return;
     const last = lastFocusRef.current;
-    if (document.activeElement === document.body && last?.isConnected) {
+    if (last?.isConnected && !last.matches(":disabled") && !last.closest("[inert]")) {
       last.focus({ preventScroll: true });
     }
+    if (document.activeElement === document.body)
+      contentRef.current?.focus({ preventScroll: true });
   };
 
   const dialog = useDialog({

@@ -12,7 +12,7 @@ import {
   useMotionMenu,
 } from "../../src/shared/ui/menu/MotionMenu";
 import { MenuLayerItem } from "../../src/shared/ui/menu/MenuLayerItem";
-import { pressBackdrop, pressEscape } from "./dialogTestUtils";
+import { nextTimer, pressBackdrop, pressEscape } from "./dialogTestUtils";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -268,7 +268,7 @@ describe("DialogLayer のフォーカストラップ", () => {
         <AnimatePresence>
           <DialogLayer label="親" onClose={() => {}}>
             <button type="button">先頭</button>
-            <button type="button" hidden>
+            <button type="button" style={{ display: "none" }}>
               非表示
             </button>
             <button type="button" disabled>
@@ -294,5 +294,34 @@ describe("DialogLayer のフォーカストラップ", () => {
     expect(first).toHaveFocus();
     await user.tab({ shift: true });
     expect(last).toHaveFocus();
+  });
+});
+
+describe("DialogLayer の backdrop 後のフォーカス", () => {
+  it("最後にフォーカスがあったボタンが無効になっていたら、content にフォーカスが残る", async () => {
+    function Busy() {
+      const [busy, setBusy] = useState(false);
+      return (
+        <AnimatePresence>
+          <DialogLayer label="親" canBackdropClose={() => !busy} onClose={() => {}}>
+            <button type="button" disabled={busy} onClick={() => setBusy(true)}>
+              登録
+            </button>
+          </DialogLayer>
+        </AnimatePresence>
+      );
+    }
+    render(<Busy />);
+    const button = screen.getByRole("button", { name: "登録", hidden: true });
+    button.focus();
+    fireEvent.focusIn(button);
+    fireEvent.click(button);
+    await nextTimer();
+    await nextTimer();
+    const blurLikeBrowser = () => (document.activeElement as HTMLElement | null)?.blur();
+    document.addEventListener("pointerdown", blurLikeBrowser, true);
+    await pressBackdrop();
+    document.removeEventListener("pointerdown", blurLikeBrowser, true);
+    expect(document.activeElement?.getAttribute("data-part")).toBe("content");
   });
 });

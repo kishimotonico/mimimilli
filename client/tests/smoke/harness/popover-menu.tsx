@@ -43,6 +43,13 @@ function DialogHost({ onClose }: { onClose: () => void }) {
           <NestedMenu />
         </PopoverPopup>
       </MotionPopoverRoot>
+      <button type="button">末尾</button>
+      <button type="button" hidden>
+        末尾の後の非表示
+      </button>
+      <button type="button" disabled>
+        末尾の後の無効
+      </button>
     </DialogLayer>
   );
 }

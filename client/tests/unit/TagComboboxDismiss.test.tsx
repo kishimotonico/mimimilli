@@ -72,6 +72,25 @@ describe("TagCombobox リストの閉じ方", () => {
     await vi.waitFor(() => expect(screen.queryByRole("listbox")).not.toBeNull());
   });
 
+  it("入力を残して戻って候補を出し直したあと、Enter で先頭の候補を確定する", async () => {
+    const onSelect = vi.fn();
+    render(
+      <div>
+        <TagCombobox suggestions={["ASMR", "ASMR2"]} onSelect={onSelect} onCancel={vi.fn()} />
+        <button type="button">外側</button>
+      </div>,
+    );
+    const input = screen.getByRole("combobox");
+    await userEvent.type(input, "ASM");
+    screen.getByRole("button", { name: "外側" }).focus();
+    await closed();
+
+    input.focus();
+    await vi.waitFor(() => expect(screen.queryByRole("listbox")).not.toBeNull());
+    await userEvent.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledWith("ASMR");
+  });
+
   it("入力が空のままフォーカスしても候補は開かない", async () => {
     render(<TagCombobox suggestions={["ASMR"]} onSelect={vi.fn()} onCancel={vi.fn()} />);
     screen.getByRole("combobox").focus();

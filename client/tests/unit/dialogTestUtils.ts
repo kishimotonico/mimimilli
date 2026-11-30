@@ -8,7 +8,7 @@ export function inPresence(ui: ReactElement): ReactElement {
 }
 
 // zag は外側クリックの購読を開いた後の setTimeout(0) で始め、外側クリックの処理を押した次のフレームで行う
-const nextTimer = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+export const nextTimer = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 const nextFrame = () =>
   act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 
@@ -24,7 +24,7 @@ export async function pressBackdrop() {
   const positioners = document.querySelectorAll('[data-scope="dialog"][data-part="positioner"]');
   const target = positioners[positioners.length - 1];
   if (!target) throw new Error("ダイアログの positioner がありません");
-  fireEvent.pointerDown(target, { button: 0, pointerType: "mouse" });
+  fireEvent.pointerDown(target, { button: 0, pointerType: "mouse", clientX: 9999, clientY: 9999 });
   fireEvent.pointerUp(target, { button: 0, pointerType: "mouse" });
   fireEvent.click(target);
   await nextFrame();
