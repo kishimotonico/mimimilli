@@ -64,6 +64,7 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 - Content は `asChild` で motion 要素にする。ルート要素を直接 motion 化するので、原則6（ラッパー DOM を被せない）に沿う
 - `AnimatePresence` の内側の子はコンポーネントとして切り出し、`useIsPresent()` で退出中に `inert` を付ける（原則3の用途 a）。退出中のポップアップの上をクリックすると、inert を素通りして背後の要素に当たる。これは意図どおりの動作とする
 - 表示する対象は、退出中も変わらないように props で渡すか、閉じても消さないアプリの状態から読む
+- ダイアログは常に描くトリガーを持たず、アプリの状態から開くので、部品を常に描く上の方式ではなく、呼び出し側の条件レンダーを `AnimatePresence` で包む。共通部品が `useIsPresent()` を Ark UI の `open` に渡し、`present` は常に true にする。閉じている間はマウントされず、退出中も最後の props で描かれる
 - この方式では退出中も `data-state` が `open` のままになる。スタイルやテストの条件に `data-state` を使わない
 
 ### フォーカス
@@ -88,11 +89,13 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 
 ### ダイアログ
 
-- ダイアログはネイティブ dialog から Ark UI の Dialog へ寄せる。次の既存の仕組みが要らなくなり、Esc とフォーカスがほかの層と1系統になる: inert を避けるためのポータル、`openModalDialogsAtom`、Tab 循環の補完、cancel の伝播止め、トーストの付け替え、backdrop クリックの判定
-- 置き換えはメニューとポップオーバーの次の段階で、コンボボックス、トーストと同じ統合ブランチで行う。それまでのネイティブ dialog の中のメニューとポップオーバーは、ポータル先を dialog の中にする
-- ダイアログにも退出アニメーションを付ける。メニュー・ポップオーバーと同じく、`AnimatePresence` と寿命を延ばすフックで組む（「motion との組み方」）。閉じた直後に動く Ark UI のフォーカス復帰と、退出中の `inert`・背後のショートカットの扱いは、置き換えの設計で決める
-- ネイティブ dialog の backdrop では、1クリックで内側の層と dialog が両方閉じないよう `useDialogModal` でガードする。dialog 自身への pointerdown を capture 段で受け、その時点で操作できる（`inert` でない）メニューまたはポップオーバーが dialog 内にあれば、続く click では dialog を閉じない。メニューでの動作は実ブラウザで確認済み。ポップオーバーのガードは単体テストと実ブラウザ（作品編集ダイアログのタグ追加ポップオーバーを開いて backdrop を押す。5回）で確認済みで、ポップオーバーだけ閉じ、dialog は残った。
-- Ark UI の Dialog は top layer を使わない（`showModal()` も popover 属性も使わず、既定で `document.body` へポータルする。ソースで確認）。ライブラリは z-index を決めず、層の順番を CSS 変数で渡すだけなので、重なりの階層はアプリ側で決める。置き換えのときに design-system.md の階層表へ組み込み、`dialog[open]` に依存する判定（`useGlobalShortcuts`、`useWorkResultsDismiss`）を書き換える
+- ダイアログは Ark UI の Dialog（`shared/ui/dialog/`）。ネイティブ dialog の inert を避けるためのポータル、Tab 循環の補完、cancel の伝播止め、トーストの付け替え、backdrop クリックの判定は無くなり、Esc とフォーカスがほかの層と1系統になった
+- 寿命は呼び出し側の `AnimatePresence` と `useIsPresent()`（「motion との組み方」）。退出中の content は `inert`。ダイアログの出入りは content が `dialogScale`、backdrop が `fade`
+- Esc・×・キャンセル・backdrop は `onClose` 1本に集め、閉じるかどうかは各ダイアログが決める。IME 変換中の Esc は `onEscapeKeyDown` の `isComposingKey` で止める。確認は `alertdialog` で、backdrop では閉じない
+- 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと、`onInteractOutside` で `preventDefault` してダイアログを残す。層は Ark UI の外側クリックでそれぞれ閉じ、2回目の backdrop でダイアログが閉じる。判定は `OPEN_LAYER_SELECTOR`（`:not([inert])`）で document 全体から引く
+- Ark UI の Dialog は top layer を使わず、body へポータルする。重なりの階層はアプリ側（design-system.md の階層表。ダイアログは z-index 40、層は 50）
+- トースト本体の中の操作は、`onInteractOutside` で外側として扱わず、ダイアログを閉じない。zag の `persistentElements` は要素が無いと待ち受けの Promise が未処理の rejection になるため使わない。トーストは常に body の top layer に出る
+- 背後でキーを受ける処理（再生のショートカット、一覧の Esc、再生中の層の Esc）は、`hasDialogLayer()`（開いている・退出中を問わずダイアログの content があるか）で止める。退出中の2回目の Esc も背後へ渡さない
 
 ### 置き換えの順番
 
@@ -127,21 +130,22 @@ DRAFT-53 が要るのは右クリックメニュー、メニューから開く�
 ## 帰結
 
 - 右クリックメニューとボタン起点のメニューを、サブメニュー・チェック項目・先頭文字移動付きで同じ項目定義から作れる
-- メニューとポップオーバーの Esc は Ark UI の層にまとめ、自作の Esc スタックと `@floating-ui/react` への直接依存は外した。ネイティブ dialog の補完は Dialog の置き換えまで残る。
+- メニューとポップオーバーの Esc は Ark UI の層にまとめ、自作の Esc スタックと `@floating-ui/react` への直接依存は外した
 - サブメニューを使い始めると、サブメニューの Esc はライブラリの既定に逆らう回避に依存する。Ark UI の更新でキーの扱いが変わると壊れうる（下の依存点を参照）。孫の階層のサブメニューは試していない
 - 退出中も `data-state` が `open` のままなので、退出中かどうかは `useIsPresent()` で見る
 - Ark UI の内部挙動に依存している点。更新のたびに実ブラウザで確かめる（手順は TASK-530 の実装メモ）
   - `restoreFocus: false` の CLOSE を `service.send` で送る（外へのフォーカス移動と `MenuLayerItem`）。メニューの open は制御しない。制御モードで `restoreFocus: false` を効かせるには、zag が `CONTROLLED.CLOSE` へ直前のイベントを `previousEvent` として引き継ぐ内部仕様にも頼ることになり、依存点が増えるため
   - トリガーが `defaultPrevented` と `data-disabled` を見て開かない（無効と `interceptOpen`）
   - 出現の起点を、zag が positioner に出す `--transform-origin` に頼る
-  - `useDialogModal` がダイアログの中のメニューの Tab を循環させず、メニューの Tab の処理に任せる
+  - ダイアログの `onInteractOutside` が、層を開いているときの backdrop の判定を層の外側クリックより先に受ける順序に頼る。modal の間に開いている層は最前面のダイアログのものだけという前提（ポップオーバーからダイアログを開かない）
+  - zag の dismissable が、`onInteractOutside` の `event.detail.target` に外側クリックの対象を渡す
   - サブメニューの Esc の置き換え（使い始めたとき）
 - メニューを開いたままプログラムの `focus()`（⌘K での検索欄など）で外の要素へ移すと、Ark UI の閉じ方がトリガーへ奪い返す。共通のメニューフックは、外へのフォーカス移動を `onInteractOutside`（`defaultPrevented` は zag のツリー判定の結果）で受け、`restoreFocus: false` の CLOSE で閉じて移動先のフォーカスを保つ。`restoreFocus` を付けられるのは `service.send` だけなので、メニューの CLOSE の送信（外へのフォーカス移動と `MenuLayerItem`）にはこれを使う。スクロールで閉じるときは公開の `api.setOpen(false)` で、トリガーへ戻る
-- ポップオーバーは軽い層なので、外側をクリックしたら内側のメニューごと閉じ、クリックされた要素の操作は通す。ネイティブ dialog の backdrop は操作要素ではないので、メニューだけを閉じて dialog は残す。ポップオーバーを開いている dialog でも、同じガードで dialog を残す。
+- ポップオーバーは軽い層なので、外側をクリックしたら内側のメニューごと閉じ、クリックされた要素の操作は通す。ダイアログの backdrop は操作要素ではないので、層だけを閉じてダイアログは残す
 - メニューの外のフォーカスできない領域をクリックすると、メニューは閉じてトリガーへ戻る。ボタン起点のメニューで、Esc・外側クリック（フォーカスできる要素とできない領域）を各10回、項目の実行を主要なメニューで測り、フォーカスの記録（focusin と activeElement の変化）で body を経由しなかった。ただしフォーカスできない領域のクリックでは、ブラウザの既定動作が mousedown で約10ms だけフォーカスを body へ移してから Ark UI がトリガーへ戻す。focusin は発生せず最終状態は正しいので、この例外は受け入れる。項目の実行でトリガー自体が消える場合（未登録の候補の除外・追加、作品の登録解除）も、body を経由しない
 - メニューの位置は `strategy: "fixed"` にする。`hideWhenDetached` で隠すと Chrome がフォーカスを外して body に落ち、矢印も効かなくなるので使わない。代わりに、トリガーを含む領域がスクロールしたらメニューを閉じる（フォーカスはトリガーへ戻る）。配置の結果（reference hidden）は、Ark UI の positioning から取れない（zag の menu が `onComplete` を上書きする）
 - 項目の実行でトリガーが消える・無効になるときは、状態を変える側が、操作の前に移し先を決め、状態を変えた直後に明示的にフォーカスを移す。他の機能の状態遷移を外から観測して後から動く補正（フレーム待ち、body に落ちたかの監視、inert のタイミング頼み）はしない。入れ替わる要素を自分で描く部品（スキャンの開始・中止のボタン）は、自分の描画の切り替わりでフォーカスを引き継いでよい。移すのは、フォーカスがどこにも無いか消える側の中にあるときだけで、ユーザーが他へ移したときは動かさない。処理中の操作要素は `disabled` 属性ではなく `aria-disabled` とハンドラ側のガード（`Button` の `softDisabled`、メニュー・ポップオーバーのトリガーはフックの `disabled`）で無効にし、フォーカスを落とさない。部品名と手順は、未登録候補の除外・追加（`UnregisteredTab`）、スキャンの開始・中止（`ScanSidebar`）、作品の登録解除（`WorkDetailPatchScope`・`WorkDetailPage`）のコードに任せる。
-- メニュー内の Tab は Ark UI が抑え、メニューは開いたまま動かない（メニューに tabbable な要素が無いと preventDefault する）。ダイアログの中でも同じになるよう、`useDialogModal` の Tab 循環はメニューの中のキーを扱わない。WAI-ARIA の「閉じて次へ進める」にするには、キーの横取りとフォーカス移動の補正が要るので、Ark UI の挙動を受け入れた
+- メニュー内の Tab は Ark UI が抑え、メニューは開いたまま動かない（メニューに tabbable な要素が無いと preventDefault する）。ダイアログの中でも同じになる。WAI-ARIA の「閉じて次へ進める」にするには、キーの横取りとフォーカス移動の補正が要るので、Ark UI の挙動を受け入れた
 - ラジオを持つメニュー（ソート、再生速度）は、キーボードで開いたときだけ現在値をハイライトする。マウスで開いたときは何もハイライトしない。日本語ラベルの先頭文字移動は、IME 中のキーが Process になるので対応しない
 - セレクトの入れ子の Esc は確かめていない。セレクトは Ark UI の Dialog の中で置き換えるときに確かめる
 - IME 変換中の Esc・Enter を無視する動作は、CDP で合成した入力でしか確かめていない（メニュー、ポップオーバーの検索欄、ダイアログの中のコンボボックス）。メニューキーと Shift+F10 も、実キーでは `contextmenu` が発火せず、行の矩形から撃ち直して確かめた。どちらも実機では確かめていない
@@ -149,4 +153,5 @@ DRAFT-53 が要るのは右クリックメニュー、メニューから開く�
 - 移行で消えた `popoverEscape.test` の「背面のダイアログのメニューは前面のダイアログの Esc を奪わない」「ダイアログの外のメニューはダイアログ内の Esc を奪わない」は、Ark UI ではダイアログを開いた時点でフォーカスが外れてメニューが閉じ、前提が成り立たないので移していない
 - メニューの open は制御しない（依存点の一覧を参照）。開く操作を呼び出し側が止めたいときは、`useMotionMenu` の `interceptOpen`（閉じているときのポインター・Enter・Space・ArrowDown・ArrowUp で呼び、true を返すと開かない）を使う。未登録タブの▾が、項目選択を開いているときは項目選択を閉じるだけにするのに使っている
 - Ark UI のメニュー項目は、テストで `fireEvent.click` を使っても実行されず、`userEvent.click` が要る
-- Ark UI の Dialog では、body にフォーカスがあると再生中の Space がダイアログの背後に漏れた。`dialog[open]` に依存する判定を書き換えるときに直す
+- Ark UI の Dialog では、body にフォーカスがあると再生中の Space がダイアログの背後に漏れる。背後でキーを受ける処理は `hasDialogLayer()` で止めて防いでいる
+- 確認ダイアログの backdrop は閉じない。クリックではブラウザの既定動作でフォーカスが body に移り、そのまま戻らない
