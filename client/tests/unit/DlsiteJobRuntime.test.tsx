@@ -43,8 +43,6 @@ describe("DlsiteJobRuntime", () => {
   let candidateRequests = 0;
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
     candidateRequests = 0;
     mockApi({
       "GET /api/scan/candidates": () => {

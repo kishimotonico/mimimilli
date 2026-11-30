@@ -26,7 +26,8 @@ Esc の層の協調はすべてのプリミティブの入れ子に関わり、B
 
 UIプリミティブの土台に Ark UI（`@ark-ui/react` 5.40.1。中身は Zag.js）を使う。載せるのは次のとおり。
 
-- 自作の実装からの載せ替え: メニュー、ポップオーバー、ダイアログ、コンボボックス、トースト。置き換えたものから自作の実装を削除する
+- 自作の実装からの載せ替え: メニュー、ポップオーバー、ダイアログ、コンボボックス。置き換えたものから自作の実装を削除する
+- トーストは Ark UI の Toast に載せず、自作の単一ホスト（`GlobalToast` と `Toast`）を残す。優先順位と破棄の規則（単一スロット、error > action > notice、選ばれなかった要求は即時破棄して `onDismiss`）が toaster のキューの考え方と合わず、載せても選別を前段に残して常に1件だけ流す形になる。Ark UI に任せられる寿命タイマーと hover・focus の一時停止は、今の `useAutoDismissTimer` とテストが持っている。出入りは motion の `fadeSlideUp` で組み、Ark UI の Toast の presence と時計が二重になる。ライブラリを活かしてより簡素にできる形が見えたら見直す（DRAFT-89）
 - ネイティブ要素からの置き換え: セレクト（`<select>`）、音量とグリッドサイズのスライダー（`<input type="range">`）、タブ（手書きの `role="tab"`）
 - 新設: ツールチップ。省略テキストの全文表示を `title` のまま残すかは、ツールチップの設計で決める
 
@@ -99,7 +100,7 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 - Esc・×・キャンセル・backdrop は `onClose` 1本に集め、閉じるかどうかは各ダイアログが決める。IME 変換中の Esc は `onEscapeKeyDown` の `isComposingKey` で止める。確認は `alertdialog` で、backdrop では閉じない
 - 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと、`onInteractOutside` で `preventDefault` してダイアログを残す。層は Ark UI の外側クリックでそれぞれ閉じ、2回目の backdrop でダイアログが閉じる。判定は `OPEN_LAYER_SELECTOR`（`:not([inert])`）で document 全体から引く
 - Ark UI の Dialog は top layer を使わず、body へポータルする。重なりの階層はアプリ側（design-system.md の階層表。ダイアログは z-index 40、層は 50）
-- トースト本体の中の操作は、`onInteractOutside` で外側として扱わず、ダイアログを閉じない。zag の `persistentElements` は要素が無いと待ち受けの Promise が未処理の rejection になるため使わない。トーストは常に body の top layer に出る
+- トースト本体の中の操作は、`onInteractOutside` で外側として扱わず、ダイアログを閉じない。zag の `persistentElements` は要素が無いと待ち受けの Promise が未処理の rejection になるため使わない。トーストは z-index 60 の fixed の host を body に出し、top layer は使わない（`popover` 属性・`showPopover` は無い）
 - 入れ子の子は親の退出を受け取らない。外から親を閉じたとき、子は親の退出の 0.12s のあいだ残り、親と一緒に消える
 - 背後でキーを受ける処理（再生のショートカット、一覧の Esc、再生中の層の Esc）は、`hasDialogLayer()`（開いている・退出中を問わずダイアログの content があるか）で止める。退出中の2回目の Esc も背後へ渡さない
 

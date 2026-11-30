@@ -38,7 +38,7 @@ motion を再導入し、出現・退出アニメーションの基盤を `Anima
 - **collapse**: motionが公式サポートする `height: 0 ↔ "auto"` + opacity + ルート `overflow:hidden` を使う。現行のgrid `0fr↔1fr` トリックは「CSSがheight:autoを扱えない」ことへの回避策であり廃止（gridTemplateRowsの直接アニメは公式ドキュメントに明記がなく不採用）。内側の子レイアウト（flex/flex-direction/gap）はCSS削除で失わない。対象3箇所（ScanModal警告・新規作品、AxisValueQuickListソートメニュー）はいずれもルートにpadding/borderが無くこの方式で成立することを確認済み
 - **ScanModal**: 単一スロット化はStatusRowの排他3状態のみ、方式は sync + 退出absolute（`mode="wait"` は現行の並置クロスフェードとタイミングが変わるため不使用）。警告・新規作品・フッターは同時表示の組み合わせがあるため独立AP境界のまま
 - **PlayerDock**: 現行どおり旧・新を並存させ入場側だけ180ms遅延（delayはbuilder経由）。`onExitComplete` で `switchingUiMode` 解除。rapid toggle・`onExitComplete` 一回保証は spy + fake timers の統合テストへ移管
-- **Toast**: `message=null` で即 `hidePopover()` する現行実装では退出が見えないため、`onExitComplete` まで遅延。文言差し替えは単一スロット契約（即時反映）を維持し `key={message}` 並存はさせない。**表示世代トークンの照合は行わない**（TASK-239の実装時に不要と判明。理由は下記）
+- **Toast**: `message=null` で即座に消す実装では退出が見えないため、`AnimatePresence` の退出の完了まで遅延。文言差し替えは単一スロット契約（即時反映）を維持し `key={message}` 並存はさせない。**表示世代トークンの照合は行わない**（TASK-239の実装時に不要と判明。理由は下記）
 - **軸切替の並存**: `useHoverGroupCoordinator` をインスタンストークン付きの所有権APIへ変更する。パネルref・`panelHandlers`・coordinator所有の document `pointermove` は現在openなownerのみに紐づけ、解除時はトークン一致を確認する
 - **reduced-motion**: `MotionConfig reducedMotion="user"` はtransform/layoutのみ抑止し**opacityアニメは止まらない**（motion.dev公式ドキュメントで確認）。よって `useMotionVariants` がreduce時に全variantの duration/delay を0にする。完了通知は「flush後に一度発火」と定義し（同一render内の同期発火は保証しない）、fake timers + spy でテストする。`matchMedia` スタブ（change listener API含む）を `tests/unit/setup.ts` に追加する
 - **`initial={false}`**: 現行 `skipInitial` は計13箇所（TopBar 1 / FilesView 1 / PlayerDock 2 / ScanModal 9）。フェーズ1で対応表を作成し各フェーズで消化する

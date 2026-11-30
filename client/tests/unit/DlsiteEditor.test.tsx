@@ -79,8 +79,6 @@ describe("DlsiteEditor", () => {
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });
-    vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-    vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
   });
 
   it("成功: 差分ありの適用でダイアログが閉じ、内部エラーを出さず成功トーストを出す", async () => {

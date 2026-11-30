@@ -91,17 +91,17 @@
 
 実装調査済みの値（正は実装）。
 
-| 要素                                                                                                                                                           | 層                    |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| プレイヤー（バー/ポップアップ）                                                                                                                                | z-index 32            |
-| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                    | z-index 34            |
-| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                  | z-index 32            |
-| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                     | z-index 33            |
-| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                           | z-index 40            |
-| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                | z-index 41            |
-| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                               | z-index 40            |
-| メニュー・ポップオーバー・コンボボックスのリスト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50            |
-| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                                                              | **top layer（下記）** |
+| 要素                                                                                                                                                           | 層             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| プレイヤー（バー/ポップアップ）                                                                                                                                | z-index 32     |
+| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                    | z-index 34     |
+| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                  | z-index 32     |
+| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                     | z-index 33     |
+| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                           | z-index 40     |
+| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                | z-index 41     |
+| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                               | z-index 40     |
+| メニュー・ポップオーバー・コンボボックスのリスト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50     |
+| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                                                              | **z-index 60** |
 
 ダイアログは Ark UI の Dialog で、body へポータルし、z-index で重ねる（top layer は使わない）。共通部品は `shared/ui/dialog/DialogLayer.tsx`、外枠（サイズ・角丸14px・1pxの `--line`・`--shadow-modal`・暗幕）と見出し（高さ52px以上、タイトル14px・太字、左右の余白は本文と同じ18pxで左端をそろえる、閉じるは30px角）・フッターは `Modal`・`ModalHeader`・`ModalFooter`、確認は `ConfirmDialog`（`alertdialog`）、画像は `Lightbox`。表の「層の中」の値は再生中の層の重なり文脈の中だけで効き、ルートから見ると 34 なので、ダイアログの 40 と衝突しない。
 
@@ -111,7 +111,7 @@
 - 初期フォーカスは `initialFocusEl`（確認はキャンセル、作品編集はタイトル、検索の保存は名前）。指定が無ければ content 自身。閉じたときは開いた元へ戻り、開いた元が消えていれば `fallbackFocus` へ戻る。確認ダイアログ（`alertdialog`）の backdrop を押しても、フォーカスはダイアログの中に保つ
 - modal の間、Ark UI はダイアログの外を外側の操作として扱い、body の `pointer-events` を止める。トースト本体の中の操作は `onInteractOutside` で外側として扱わず、ダイアログは閉じない。ダイアログの表示中にトーストへキーボードでは届かない
 
-グローバルトーストは `popover="manual"` + `showPopover()` で top layer に載せ、`client/src/shared/ui/Toast.tsx` が常に `document.body` へポータルする。ダイアログが z-index で重なるので、トーストは常にダイアログより上に見える。
+グローバルトーストは `client/src/shared/ui/Toast.tsx` が z-index 60 の fixed の host を `document.body` へポータルする。ダイアログ（40）・メニュー（50）より上に見え、host は `pointer-events-none` でトースト本体だけが押せる。位置はダイアログの有無で変わらない。
 
 ### Toast は単一ホスト（GlobalToast）に集約する
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { cn } from "../lib/cn";
@@ -56,16 +56,6 @@ function bindToastElement(el: HTMLElement | null) {
   return () => {
     if (toastElement === el) toastElement = null;
   };
-}
-
-function syncPopoverVisibility(el: HTMLElement, visible: boolean) {
-  if (!("showPopover" in el)) return;
-  try {
-    if (visible) el.showPopover();
-    else el.hidePopover();
-  } catch {
-    // 既に同じ状態のとき hidePopover / showPopover は DOMException になる
-  }
 }
 
 /**
@@ -215,8 +205,8 @@ function ToastContent({
 
 // 単一トーストの表示専用スロット。GlobalToastだけが唯一の呼び出し元で、表示要求の
 // 優先順位づけ（1件だけを選ぶ）はGlobalToast側が担う（design-system.md「単一ホストの
-// 優先順位チェーン」）。ダイアログより前面に出すため popover=manual で top layer に載せ、
-// 常に body へ出す。ダイアログ表示中に押せるのは、本体の pointer-events-auto と、ダイアログの onInteractOutside が本体の中の操作を外側として扱わないため。
+// 優先順位チェーン」）。z-60 の fixed の host を body へ出し、ダイアログ（40）・メニュー（50）より前面に置く。
+// ダイアログ表示中に押せるのは、本体の pointer-events-auto と、ダイアログの onInteractOutside が本体の中の操作を外側として扱わないため。
 export default function Toast({
   message,
   variant = "info",
@@ -226,29 +216,14 @@ export default function Toast({
   requestKey,
   aboveDock = false,
 }: ToastProps) {
-  const popoverRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const el = popoverRef.current;
-    if (!el || message == null) return;
-    syncPopoverVisibility(el, true);
-  }, [message]);
-
-  const handleExitComplete = () => {
-    const el = popoverRef.current;
-    if (el) syncPopoverVisibility(el, false);
-  };
-
   return createPortal(
     <div
-      ref={popoverRef}
-      popover="manual"
       className={cn(
-        "pointer-events-none fixed inset-x-0 top-auto m-0 h-auto w-full max-w-none flex justify-center border-none bg-transparent p-0",
+        "pointer-events-none fixed inset-x-0 z-[60] flex justify-center",
         aboveDock ? "bottom-[calc(var(--dock-height)+12px)]" : "bottom-5",
       )}
     >
-      <AnimatePresence onExitComplete={handleExitComplete}>
+      <AnimatePresence>
         {message != null && (
           <ToastContent
             message={message}

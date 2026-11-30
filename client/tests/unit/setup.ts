@@ -67,14 +67,6 @@ export function setMatchMediaReducedMotion(matches: boolean) {
   mediaQueryListeners.forEach((listener) => listener(event));
 }
 
-// happy-dom では Popover API が未実装のため、Toast の top layer 表示用にスタブする。
-if (!HTMLElement.prototype.showPopover) {
-  HTMLElement.prototype.showPopover = function () {};
-}
-if (!HTMLElement.prototype.hidePopover) {
-  HTMLElement.prototype.hidePopover = function () {};
-}
-
 // happy-dom では ResizeObserver が動作しないため、テスト用に動作する mock を提供する。
 // observe() 時に保存したコールバックを通じて、テスト側でサイズを手動注入できる。
 class MockResizeObserver implements ResizeObserver {

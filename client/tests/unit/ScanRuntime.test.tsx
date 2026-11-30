@@ -85,10 +85,7 @@ function renderRuntime() {
   return { store };
 }
 
-beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(() => {});
-  vi.spyOn(HTMLElement.prototype, "hidePopover").mockImplementation(() => {});
-});
+beforeEach(() => {});
 
 afterEach(() => {
   vi.unstubAllGlobals();
