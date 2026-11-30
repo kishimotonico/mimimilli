@@ -4,7 +4,7 @@ title: コンボボックス・ダイアログ・トーストを Ark UI へ置�
 status: In Progress
 assignee: []
 created_date: '2026-11-27 13:58'
-updated_date: '2026-11-27 19:57'
+updated_date: '2026-11-30 06:12'
 labels:
   - ui
 dependencies:
@@ -144,4 +144,6 @@ TASK-529 のマージ後に、別コミットで適用する。529.4 が ADR を
 - 環境: 2026-11-28 未明、並列の負荷（フルテストの smoke の dev サーバー4組、検証の dev サーバーと Chrome、止められずに残った dev サーバー3組。load 108 を観測）の後にディスク I/O が上がって環境がフリーズし再起動した。重い確認（フルの test・smoke と実ブラウザ計測）は同時に走らせない。ユーザーは手間のかかる確認を omp など別エージェントに任せることを検討中。テストの重さ（smoke の dev サーバー4組、test の run-p での過剰な並列）の見直しは後日
 
 2026-11-28 追記: ユーザー了承で .worktrees/TASK-530・TASK-530-verify・TASK-531.1 系4つと各ブランチを削除した（試作ハーネスのブランチも削除。Ark Combobox の配線の試作は削除前のコミット 9c52ab80 にあったが、ブランチが無いので参照は reflog が残る間だけ。必要な内容は doc-13 にある）。トーストの見直しは DRAFT-89 に起票。未回答の確認は無し
+
+2026-11-30 Codex（mimi3）の統合ブランチ（26d114a3）の静的レビュー5件。新旧の実測（各3回）で裏取りし、全件を TASK-531.4 の worktree で別コミットとして直す: ① SidebarToggleButton の Ctrl+B がダイアログ表示中・退出中に背後のサイドバーを切り替える（旧も同じ。hasDialogLayer に寄せる）② ダイアログの backdrop が閉じた瞬間から display:none で退出のフェードが見えない（Ark の DialogBackdrop の presence）③ TagCombobox で文字を残して他の欄からクリックで戻ると候補が再表示されない（旧3/3、新0/3）④ 通常のダイアログの Tab・Shift+Tab の循環のテストが消えて代わりが無い ⑤ 退出中の content の inert のテストが途中の状態を確かめていない
 <!-- SECTION:NOTES:END -->
