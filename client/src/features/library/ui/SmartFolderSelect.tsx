@@ -27,6 +27,11 @@ interface SmartFolderSelectProps {
   onChange: (value: string) => void;
 }
 
+/** zag の select は空文字を値として選べない（閉じたトリガーの ←／Home が捨てる）ので、部品の中だけ番兵に写す */
+const EMPTY_VALUE = "\u0000empty";
+const toInner = (value: string) => (value === "" ? EMPTY_VALUE : value);
+const fromInner = (value: string) => (value === EMPTY_VALUE ? "" : value);
+
 /** 検索の保存ダイアログのフィールド。`.mll-fld` の直下に置き、ラベルと入力を並べる */
 export default function SmartFolderSelect({
   label,
@@ -36,16 +41,20 @@ export default function SmartFolderSelect({
   triggerRef,
   onChange,
 }: SmartFolderSelectProps) {
-  const collection = useMemo(() => createListCollection({ items: options }), [options]);
+  const items = useMemo(
+    () => options.map((option) => ({ ...option, value: toInner(option.value) })),
+    [options],
+  );
+  const collection = useMemo(() => createListCollection({ items }), [items]);
   const select = useSelect({
     collection,
-    value: [value],
+    value: [toInner(value)],
     disabled,
     positioning: layerPositioning({
       sameWidth: true,
       placement: "bottom-start",
     }),
-    onValueChange: (details) => onChange(details.value[0] ?? ""),
+    onValueChange: (details) => onChange(fromInner(details.value[0] ?? EMPTY_VALUE)),
   });
   const { open } = select;
   const { present, onExitComplete } = usePresenceLifetime(open);
@@ -59,10 +68,10 @@ export default function SmartFolderSelect({
   return (
     <Select.RootProvider value={select} present={present} className="contents">
       <Select.Label>{label}</Select.Label>
-      <Select.Control ref={controlRef}>
+      <Select.Control ref={controlRef} className="min-w-0">
         <Select.Trigger
           ref={triggerRef}
-          className="flex h-[26px] w-full min-w-0 items-center gap-1.5 rounded-[5px] [font:inherit] border border-line bg-paper-1 px-1.5 text-left font-jp text-ink-0 disabled:cursor-not-allowed disabled:bg-paper-2 disabled:text-ink-2"
+          className="flex h-[26px] w-full min-w-0 items-center gap-1.5 rounded-[5px] border border-line bg-paper-1 px-1.5 text-left text-ink-0 disabled:cursor-not-allowed disabled:bg-paper-2 disabled:text-ink-2"
         >
           <Select.ValueText className="min-w-0 flex-1 truncate" />
           <I.chevD size={12} className="shrink-0 text-ink-2" />
@@ -70,7 +79,7 @@ export default function SmartFolderSelect({
       </Select.Control>
       <AnimatePresence onExitComplete={onExitComplete}>
         {open && (
-          <Popup key="popup" options={options} container={layerContainer(controlRef.current)} />
+          <Popup key="popup" options={items} container={layerContainer(controlRef.current)} />
         )}
       </AnimatePresence>
     </Select.RootProvider>

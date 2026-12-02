@@ -79,13 +79,15 @@ export default function SmartFolderDialog({
   };
 
   const children = rootChildren(draft.condition);
-  const options = groupByOptions(tagPrefixes, draft.groupBy);
   const groupByChoices = useMemo(
     () => [
       ...(target.kind !== "group" ? [{ value: "", label: "なし" }] : []),
-      ...options.map((option) => ({ value: option.key, label: option.label })),
+      ...groupByOptions(tagPrefixes, draft.groupBy).map((option) => ({
+        value: option.key,
+        label: option.label,
+      })),
     ],
-    [target.kind, options],
+    [target.kind, tagPrefixes, draft.groupBy],
   );
   const groupSortChoices = useMemo(
     () =>

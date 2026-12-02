@@ -7,7 +7,7 @@ import { smartFolderDialogAtom } from "../../src/features/library/model/atoms";
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 import SmartFolderDialogHost from "../../src/features/library/ui/SmartFolderDialogHost";
 import { apiError, mockApi } from "../helpers/api";
-import { pressEscape } from "./dialogTestUtils";
+import { pressBackdrop, pressEscape } from "./dialogTestUtils";
 import { buildTagPrefix } from "../helpers/builders";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import {
@@ -320,6 +320,46 @@ describe("セレクト", () => {
     await user.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
     expect(api.requestsTo("PATCH /api/smart-folders/:id")[0]?.body).toEqual({ sort: null });
+  });
+
+  it("閉じたトリガーの Home・← でも、値が空の選択肢へ戻れる", async () => {
+    mockApi({ "GET /api/tag-prefixes": [] });
+    const store = renderHost();
+    const user = userEvent.setup();
+
+    act(() =>
+      store.set(smartFolderDialogAtom, { kind: "edit", folder: { ...folderA, sort: "title-asc" } }),
+    );
+    const sort = await screen.findByRole("combobox", { name: "既定のソート" });
+    act(() => sort.focus());
+
+    await user.keyboard("{Home}");
+    expect(sort).toHaveTextContent("「すべて」と同じ");
+    await user.keyboard("{ArrowRight}");
+    expect(sort).toHaveTextContent("追加日（新しい順）");
+    await user.keyboard("{ArrowLeft}");
+    expect(sort).toHaveTextContent("「すべて」と同じ");
+  });
+
+  it("セレクトを開いたまま backdrop を押すとセレクトだけ閉じてトリガーへ戻り、もう一度押すとダイアログが閉じる", async () => {
+    mockApi({ "GET /api/tag-prefixes": [] });
+    const store = renderHost();
+    const user = userEvent.setup();
+
+    act(() =>
+      store.set(smartFolderDialogAtom, { kind: "edit", folder: { ...folderA, sort: "title-asc" } }),
+    );
+    const sort = await screen.findByRole("combobox", { name: "既定のソート" });
+    await user.click(sort);
+    await screen.findAllByRole("option");
+
+    await pressBackdrop();
+    await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(sort).toHaveFocus();
+
+    await pressBackdrop();
+    await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
   });
 
   it("Esc は一段ずつ閉じる。セレクトを閉じてもフォーカスは body を経由せずトリガーへ戻り、次の Esc でダイアログが閉じる", async () => {
