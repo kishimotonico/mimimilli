@@ -1,20 +1,24 @@
-import { useLayoutEffect, type ReactNode, type RefObject } from "react";
+import { useImperativeHandle, type ReactNode, type Ref } from "react";
 import { Tabs, useTabs } from "@ark-ui/react/tabs";
 import { isScanTabKey, type ScanTabKey } from "./types";
+
+export interface ScanTabsHandle {
+  /** 選択中のタブへフォーカスを移す。選択を変えた直後は flushSync のあとで呼ぶ */
+  focusSelected: () => void;
+}
 
 interface ScanTabsRootProps {
   value: ScanTabKey | null;
   onValueChange: (tab: ScanTabKey) => void;
-  /** 立てると、次の描画で選択中のタブへフォーカスを移して下ろす */
-  focusSelectedRef: RefObject<boolean>;
+  handleRef: Ref<ScanTabsHandle>;
   children: ReactNode;
 }
 
-/** Tabs の machine をここに閉じ、タブのフォーカス移動でパネル側（children）を描き直さない */
+/** 縦タブの設定（vertical・manual・loopFocus）を持つ。選択中のタブへフォーカスを移す口を出し、onValueChange を ScanTabKey に絞る */
 export default function ScanTabsRoot({
   value,
   onValueChange,
-  focusSelectedRef,
+  handleRef,
   children,
 }: ScanTabsRootProps) {
   const tabs = useTabs({
@@ -26,11 +30,7 @@ export default function ScanTabsRoot({
     activationMode: "manual",
     loopFocus: true,
   });
-  useLayoutEffect(() => {
-    if (!focusSelectedRef.current) return;
-    focusSelectedRef.current = false;
-    tabs.focus();
-  });
+  useImperativeHandle(handleRef, () => ({ focusSelected: () => tabs.focus() }));
   return (
     <Tabs.RootProvider
       value={tabs}

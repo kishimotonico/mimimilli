@@ -51,6 +51,7 @@ let api: ApiMock;
 let worksByIdFails = false;
 let patchWorkSourceReply: (request: ApiRequest) => unknown;
 let registerReply: unknown;
+let registerGate: Promise<void> | null = null;
 let serverCandidates: ScanCandidate[] = [];
 let appearedDuringRegister: ScanCandidate[] = [];
 let vanishedDuringRegister: string[] = [];
@@ -139,7 +140,8 @@ beforeEach(() => {
       params.id === work.id ? work : apiError(404, "not_found", `work not found: ${params.id}`),
     "GET /api/works/:id/source": () => scanSnapshot(work.title),
     "PATCH /api/works/:id": (request) => patchWorkSourceReply(request),
-    "POST /api/scan/candidates/register": () => {
+    "POST /api/scan/candidates/register": async () => {
+      await registerGate;
       const registered = new Set(
         (registerReply as { registered: { path: string }[] }).registered.map((entry) => entry.path),
       );
@@ -1185,6 +1187,56 @@ describe("ScanModal", () => {
     await waitFor(() =>
       expect(screen.getByRole("tabpanel", { name: /^新規作品/ })).toBeInTheDocument(),
     );
+  });
+
+  it("未登録のパネルにフォーカスがあるまま全件追加すると、新規作品のタブへフォーカスが移る", async () => {
+    registerReply = buildScanCandidatesRegisterResponse({
+      registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
+    });
+    renderModal({ candidates: [candidateDetected] });
+    await showUnregisteredList();
+    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
+    const add = within(unregistered).getByRole("button", { name: "1件を追加" });
+    add.focus();
+    fireEvent.click(add);
+
+    await waitFor(() => expect(screen.getByRole("tab", { name: /^新規作品/ })).toHaveFocus());
+  });
+
+  it("追加の途中で新規作品へ移ってフォーカスを置いたなら、全件追加が終わってもフォーカスを奪わない", async () => {
+    let release!: () => void;
+    registerGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    onTestFinished(() => {
+      registerGate = null;
+    });
+    registerReply = buildScanCandidatesRegisterResponse({
+      registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
+    });
+    renderModal({ candidates: [candidateDetected] });
+    await showUnregisteredList();
+    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
+    fireEvent.click(within(unregistered).getByRole("button", { name: "1件を追加" }));
+    await waitFor(() =>
+      expect(api.requestsTo("POST /api/scan/candidates/register")).toHaveLength(1),
+    );
+    await openTab("新規作品");
+    await waitForListed(newWork.title);
+    fireEvent.click(screen.getByText(newWork.title));
+    const input = screen.getByDisplayValue(newWork.title);
+    input.focus();
+
+    await act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await waitFor(() => expect(screen.getByText(/を追加しました/)).toBeInTheDocument());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+
+    expect(input).toHaveFocus();
   });
 
   it("全件追加に成功したときは警告トーストを出さない", async () => {
