@@ -282,8 +282,8 @@ function seedScanQueries(
   }
 }
 
-function openTab(name: string) {
-  fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${name}`) }));
+async function openTab(name: string) {
+  await userEvent.click(screen.getByRole("tab", { name: new RegExp(`^${name}`) }));
 }
 
 function renderModal(
@@ -385,7 +385,7 @@ describe("ScanModal", () => {
     const onClose = vi.fn();
     renderModal({ onClose });
 
-    openTab("新規作品");
+    await openTab("新規作品");
     await waitForListed(newWork.title);
     fireEvent.click(screen.getByText(newWork.title));
     expect(screen.getByDisplayValue(newWork.title)).toBeInTheDocument();
@@ -402,7 +402,7 @@ describe("ScanModal", () => {
     const onClose = vi.fn();
     renderModal({ onClose });
 
-    openTab("新規作品");
+    await openTab("新規作品");
     await waitForListed(newWork.title);
     fireEvent.click(screen.getByText(newWork.title));
     expect(screen.getByDisplayValue(newWork.title)).toBeInTheDocument();
@@ -416,6 +416,7 @@ describe("ScanModal", () => {
     const onClose = vi.fn();
     renderModal({ onClose });
 
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
     await pressBackdrop();
 
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -509,15 +510,54 @@ describe("ScanModal", () => {
     }
   });
 
-  it("選択中のタブでも件数を消さない", () => {
+  it("選択中のタブでも件数を消さない", async () => {
     renderModal({ candidates: [candidateDetected, candidateUndetected] });
     expect(screen.getByRole("tab", { name: "未登録（2件）", selected: true })).toBeInTheDocument();
 
-    openTab("新規作品");
+    await openTab("新規作品");
     expect(screen.getByRole("tab", { name: "未登録（2件）" })).toBeInTheDocument();
     expect(
       screen.getByRole("tab", { name: "新規作品（1件）", selected: true }),
     ).toBeInTheDocument();
+  });
+
+  describe("縦タブのキー操作", () => {
+    const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label"));
+
+    it("Tab で選択中のタブだけに止まり、上下の矢印でフォーカスだけが動いて Enter で選択される", async () => {
+      renderModal({ candidates: [candidateDetected], newCount: 2 });
+      const user = userEvent.setup();
+      const selected = screen.getByRole("tab", { selected: true });
+      expect(screen.getAllByRole("tab").filter((tab) => tab.tabIndex === 0)).toEqual([selected]);
+
+      await user.click(selected);
+      await user.keyboard("{ArrowDown}");
+      await waitFor(() => expect(screen.getByRole("tab", { name: /^要対応/ })).toHaveFocus());
+      expect(screen.getByRole("tab", { name: /^未登録/, selected: true })).toBeInTheDocument();
+
+      await user.keyboard("{ArrowDown}");
+      await waitFor(() => expect(screen.getByRole("tab", { name: /^新規作品/ })).toHaveFocus());
+      await user.keyboard("{Enter}");
+      expect(
+        await screen.findByRole("tab", { name: /^新規作品/, selected: true }),
+      ).toBeInTheDocument();
+    });
+
+    it("Home・End で端へ、端からの矢印で反対側の端へ巡る", async () => {
+      renderModal({ candidates: [candidateDetected], newCount: 2 });
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("tab", { selected: true }));
+      const names = tabNames();
+
+      await user.keyboard("{End}");
+      await waitFor(() => expect(screen.getByRole("tab", { name: names.at(-1)! })).toHaveFocus());
+      await user.keyboard("{ArrowDown}");
+      await waitFor(() => expect(screen.getByRole("tab", { name: names[0]! })).toHaveFocus());
+      await user.keyboard("{ArrowUp}");
+      await waitFor(() => expect(screen.getByRole("tab", { name: names.at(-1)! })).toHaveFocus());
+      await user.keyboard("{Home}");
+      await waitFor(() => expect(screen.getByRole("tab", { name: names[0]! })).toHaveFocus());
+    });
   });
 
   it("件数の有無でタブの行の高さが変わらないよう、件数の場所を常に確保する", () => {
@@ -554,7 +594,7 @@ describe("ScanModal", () => {
         "GET /api/smart-folders/:id/works": () => buildWorksPage([], { total: 0 }),
       });
       renderModal({ unseeded: ["candidates"], newCount: 0 });
-      openTab("未登録");
+      await openTab("未登録");
 
       expect(await within(tabpanel()).findByText("読み込み中...")).toBeInTheDocument();
       expect(within(tabpanel()).queryByText("未登録の候補はありません")).toBeNull();
@@ -587,14 +627,14 @@ describe("ScanModal", () => {
       expect(within(tabpanel()).getByText("検出済みDLsiteタイトル")).toBeInTheDocument();
     });
 
-    it("要対応は、スキャン前でも「スキャン結果はまだありません」を出さず、0件を出す", () => {
+    it("要対応は、スキャン前でも「スキャン結果はまだありません」を出さず、0件を出す", async () => {
       renderModal({
         candidates: [],
         newCount: 0,
         scanNotCompleted: true,
         record: buildScanRecord({ finishedAt: null }),
       });
-      openTab("要対応");
+      await openTab("要対応");
 
       expect(within(tabpanel()).getByText("要対応の項目はありません")).toBeInTheDocument();
       expect(within(tabpanel()).queryByText("スキャン結果はまだありません")).toBeNull();
@@ -606,7 +646,7 @@ describe("ScanModal", () => {
         "GET /api/scan/diagnostics": () => new Promise<never>(() => {}),
       });
       renderModal({ unseeded: ["diagnostics"], candidates: [candidateDetected] });
-      openTab("要対応");
+      await openTab("要対応");
 
       expect(await within(tabpanel()).findByText("読み込み中...")).toBeInTheDocument();
       expect(within(tabpanel()).queryByText("要対応の項目はありません")).toBeNull();
@@ -621,7 +661,7 @@ describe("ScanModal", () => {
         "GET /api/smart-folders/:id/works": () => buildWorksPage([], { total: 0 }),
       });
       renderModal({ unseeded: ["record"], candidates: [candidateDetected], newCount: 0 });
-      openTab("更新済み");
+      await openTab("更新済み");
 
       expect(await within(tabpanel()).findByText("読み込み中...")).toBeInTheDocument();
       expect(within(tabpanel()).getByRole("columnheader", { name: "作品" })).toBeInTheDocument();
@@ -631,11 +671,11 @@ describe("ScanModal", () => {
     it("新規作品と更新済みは、記録の完了時刻がなければ「スキャン結果はまだありません」を出す", async () => {
       renderModal({ record: buildScanRecord({ finishedAt: null }), newCount: 0 });
 
-      openTab("新規作品");
+      await openTab("新規作品");
       expect(
         await within(tabpanel()).findByText("スキャン結果はまだありません"),
       ).toBeInTheDocument();
-      openTab("更新済み");
+      await openTab("更新済み");
       expect(
         await within(tabpanel()).findByText("スキャン結果はまだありません"),
       ).toBeInTheDocument();
@@ -645,16 +685,15 @@ describe("ScanModal", () => {
       worksById.clear();
       renderModal({ newCount: 0, candidates: [] });
 
-      openTab("新規作品");
+      await openTab("新規作品");
       expect(await within(tabpanel()).findByText("新規作品はありません")).toBeInTheDocument();
-      openTab("更新済み");
+      await openTab("更新済み");
       expect(await within(tabpanel()).findByText("更新済みの作品はありません")).toBeInTheDocument();
     });
   });
 
   describe("着地タブ", () => {
     const selectedTab = () => screen.getByRole("tab", { selected: true }).textContent;
-    const tabpanel = () => screen.getByRole("tabpanel");
 
     it("開いたときは件数のあるタブを未登録、要対応、新規作品、更新済みの順に探す", () => {
       const attention = buildScanDiagnostics({ unreadablePaths: [workspacePath("locked")] });
@@ -718,8 +757,10 @@ describe("ScanModal", () => {
       mockApi({ "GET /api/scan/diagnostics": () => new Promise<never>(() => {}) });
       renderModal({ unseeded: ["diagnostics"], candidates: [], newCount: 0 });
       expect(screen.queryByRole("tab", { selected: true })).toBeNull();
-      expect(within(tabpanel()).queryByText("読み込み中...")).toBeNull();
-      expect(await within(tabpanel()).findByText("読み込み中...")).toBeInTheDocument();
+      expect(screen.queryByRole("tabpanel")).toBeNull();
+      expect(screen.queryByText("読み込み中...")).toBeNull();
+      expect(await screen.findByText("読み込み中...")).toBeInTheDocument();
+      expect(screen.queryByRole("tabpanel")).toBeNull();
     });
 
     it("読み込み失敗は件数不明として扱い、残りの件数で着地を決める", async () => {
@@ -824,7 +865,7 @@ describe("ScanModal", () => {
         });
         store.set(scanResultsRefreshedAtom, (count) => count + 1);
       });
-      fireEvent.click(screen.getByRole("tab", { name: /^更新済み/ }));
+      await openTab("更新済み");
       expect(selectedTab()).toContain("更新済み");
 
       act(() => {
@@ -995,7 +1036,7 @@ describe("ScanModal", () => {
     worksById.set(workA.id, toListItem(workA.id, workA.title, workA.trackCount));
 
     renderModal();
-    openTab("新規作品");
+    await openTab("新規作品");
     await waitForListed(workA.title);
     expect(screen.getByText(newWork.title)).toBeInTheDocument();
 
@@ -1008,7 +1049,7 @@ describe("ScanModal", () => {
     for (const id of manyIds) worksById.set(id, toListItem(id, `題名${id}`, 1));
 
     renderModal();
-    openTab("新規作品");
+    await openTab("新規作品");
     await waitForListed("題名work-many-0");
 
     const rows = screen.getAllByRole("row");
@@ -1036,7 +1077,7 @@ describe("ScanModal", () => {
     worksByIdFails = true;
 
     renderModal();
-    openTab("新規作品");
+    await openTab("新規作品");
 
     await waitFor(() => expect(screen.getByText("読み込みに失敗しました")).toBeInTheDocument());
     expect(screen.queryByText(newWork.title)).toBeNull();
@@ -1049,7 +1090,7 @@ describe("ScanModal", () => {
   it("タイトル保存に失敗したときエラーを表示し、ローカル表示は更新されない", async () => {
     patchWorkSourceReply = unstructuredServerError;
     renderModal();
-    openTab("新規作品");
+    await openTab("新規作品");
 
     await waitForListed(newWork.title);
     fireEvent.click(screen.getByText(newWork.title));
@@ -1067,7 +1108,7 @@ describe("ScanModal", () => {
 
   it("タイトル保存に成功したとき表示名が更新され編集モードが閉じる", async () => {
     renderModal();
-    openTab("新規作品");
+    await openTab("新規作品");
 
     await waitForListed(newWork.title);
     fireEvent.click(screen.getByText(newWork.title));
@@ -1081,7 +1122,7 @@ describe("ScanModal", () => {
 
   it("タイトル保存に成功すると正本キャッシュを更新し、一覧クエリを再取得する", async () => {
     const { queryClient } = renderModal();
-    openTab("新規作品");
+    await openTab("新規作品");
 
     await waitForListed(newWork.title);
     const searchCallsBefore = scanRecordQueries().length;
@@ -1105,7 +1146,7 @@ describe("ScanModal", () => {
 
   it("空文字・空白のみのタイトルは保存されず編集モードだけ閉じる", async () => {
     renderModal();
-    openTab("新規作品");
+    await openTab("新規作品");
 
     await waitForListed(newWork.title);
     fireEvent.click(screen.getByText(newWork.title));
@@ -1470,7 +1511,7 @@ describe("ScanModal", () => {
     const onOpenFiles = vi.fn();
     const onOpenWorkDetail = vi.fn();
     renderModal({ onOpenFiles, onOpenWorkDetail });
-    openTab("新規作品");
+    await openTab("新規作品");
     await waitForListed(newWork.title);
 
     fireEvent.click(screen.getByRole("button", { name: /作品詳細を開く/ }));
@@ -1492,7 +1533,7 @@ describe("ScanModal", () => {
         "GET /api/smart-folders/:id/works": () => new Promise<never>(() => {}),
       });
       renderModal({ record: updatedRecord(), newCount: 0 });
-      openTab("更新済み");
+      await openTab("更新済み");
 
       expect(await screen.findByText("読み込み中...")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /^すべて/ })).toBeInTheDocument();
@@ -1501,7 +1542,7 @@ describe("ScanModal", () => {
 
     it("作品ごとに変化を1行ずつ出し、値の差分は出さない", async () => {
       renderModal({ record: updatedRecord() });
-      openTab("更新済み");
+      await openTab("更新済み");
       await waitForListed("更新u1");
 
       expect(screen.getByText("旧/u1 → u1")).toBeInTheDocument();
@@ -1512,7 +1553,7 @@ describe("ScanModal", () => {
 
     it("種類で絞り込むとscanChangeで取り直し、件数0の種類は無効になる", async () => {
       renderModal({ record: updatedRecord() });
-      openTab("更新済み");
+      await openTab("更新済み");
       await waitForListed("更新u1");
 
       expect(screen.getByRole("button", { name: /^移動\s*1$/ })).toBeEnabled();
@@ -1531,7 +1572,7 @@ describe("ScanModal", () => {
 
     it("種類の絞り込みを切り替えても、ツールバーは残し、前の条件の行は出さない", async () => {
       renderModal({ record: updatedRecord() });
-      openTab("更新済み");
+      await openTab("更新済み");
       await waitForListed("更新u2");
 
       fireEvent.click(screen.getByRole("button", { name: /^移動/ }));
@@ -1546,7 +1587,7 @@ describe("ScanModal", () => {
     it("作品タイトルを押すと作品詳細を開く", async () => {
       const onOpenWorkDetail = vi.fn();
       renderModal({ record: updatedRecord(), onOpenWorkDetail });
-      openTab("更新済み");
+      await openTab("更新済み");
       await waitForListed("更新u1");
 
       fireEvent.click(screen.getByRole("button", { name: "更新u1" }));

@@ -1,5 +1,6 @@
 import type { WorkspacePath } from "@mimimilli/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Tabs, useTabs } from "@ark-ui/react/tabs";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import Modal, { ModalHeader } from "../../../shared/ui/dialog/Modal";
@@ -27,7 +28,9 @@ import {
 } from "./scanModal/scanTabs";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { useDelayedLoading } from "../../../shared/ui/useDelayedLoading";
-import type { CandidatesRegisteredResult, ScanTabKey } from "./scanModal/types";
+import { isScanTabKey, type CandidatesRegisteredResult, type ScanTabKey } from "./scanModal/types";
+
+const PANEL_CLASS = "flex min-h-0 flex-1 flex-col overflow-hidden";
 
 interface ScanModalProps {
   lastScanTime: string | null;
@@ -66,6 +69,22 @@ export default function ScanModal({
   };
   const [activeTab, setActiveTab] = useActiveTab(counts, pending);
   const landingLoading = useDelayedLoading(activeTab === null);
+  const tabs = useTabs({
+    value: activeTab,
+    onValueChange: ({ value }) => {
+      if (isScanTabKey(value)) setActiveTab(value);
+    },
+    orientation: "vertical",
+    activationMode: "manual",
+    loopFocus: true,
+  });
+  const panelRef = useRef<HTMLDivElement>(null);
+  const focusSelectedTabRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusSelectedTabRef.current) return;
+    focusSelectedTabRef.current = false;
+    tabs.focus();
+  });
 
   const handleUnregisteredRegistered = ({
     registeredTitles,
@@ -99,12 +118,8 @@ export default function ScanModal({
     });
     if (remainingCandidates === 0) {
       // 未登録のパネルごと消えるので、フォーカスを body へ落とさず、移る先のタブへ先に預ける
-      const inPanel = document
-        .getElementById("scan-tabpanel-unregistered")
-        ?.contains(document.activeElement);
-      if (inPanel || isFocusLost()) {
-        document.getElementById("scan-tab-newWorks")?.focus({ preventScroll: true });
-      }
+      const inPanel = panelRef.current?.contains(document.activeElement);
+      if (inPanel || isFocusLost()) focusSelectedTabRef.current = true;
       setActiveTab("newWorks");
     }
   };
@@ -121,10 +136,13 @@ export default function ScanModal({
         onClose={onClose}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <Tabs.RootProvider
+        value={tabs}
+        lazyMount
+        unmountOnExit
+        className="flex min-h-0 flex-1 overflow-hidden"
+      >
         <ScanSidebar
-          active={activeTab}
-          onSelect={setActiveTab}
           counts={counts}
           lastScanTime={lastScanTime}
           scanPending={scanPending}
@@ -132,35 +150,30 @@ export default function ScanModal({
           onFullScan={() => void start({ full: true })}
           onCancel={() => void cancel()}
         />
-        <div
-          role="tabpanel"
-          id={activeTab ? `scan-tabpanel-${activeTab}` : undefined}
-          aria-labelledby={activeTab ? `scan-tab-${activeTab}` : undefined}
-          className="flex min-h-0 flex-1 flex-col overflow-hidden"
-        >
+        <div ref={panelRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {landingLoading === "visible" ? (
             <CollectionStatus variant="list" kind="loading" />
           ) : (
             <>
-              {activeTab === "unregistered" && (
+              <Tabs.Content value="unregistered" className={PANEL_CLASS}>
                 <UnregisteredTab
                   onRegistered={handleUnregisteredRegistered}
                   onOpenFiles={onOpenFiles}
                 />
-              )}
-              {activeTab === "needsAttention" && (
+              </Tabs.Content>
+              <Tabs.Content value="needsAttention" className={PANEL_CLASS}>
                 <NeedsAttentionTab onOpenFiles={onOpenFiles} onOpenWorkDetail={onOpenWorkDetail} />
-              )}
-              {activeTab === "newWorks" && (
+              </Tabs.Content>
+              <Tabs.Content value="newWorks" className={PANEL_CLASS}>
                 <NewWorksTab onOpenFiles={onOpenFiles} onOpenWorkDetail={onOpenWorkDetail} />
-              )}
-              {activeTab === "updated" && (
+              </Tabs.Content>
+              <Tabs.Content value="updated" className={PANEL_CLASS}>
                 <UpdatedWorksTab onOpenFiles={onOpenFiles} onOpenWorkDetail={onOpenWorkDetail} />
-              )}
+              </Tabs.Content>
             </>
           )}
         </div>
-      </div>
+      </Tabs.RootProvider>
     </Modal>
   );
 }

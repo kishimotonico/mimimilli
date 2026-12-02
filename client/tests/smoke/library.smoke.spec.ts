@@ -736,6 +736,7 @@ test("スキャン完了後に候補を選択登録でき、問題をFilesで確
     "aria-selected",
     "true",
   );
+  await expect(dialog.getByRole("tab", { name: /^新規作品/ })).toBeFocused();
   const newlyRegistered = dialog.getByRole("tabpanel", { name: "新規作品" });
   await expect(newlyRegistered.getByRole("row", { name: /未登録作品/ })).toBeVisible();
   await expect(newlyRegistered.getByRole("row", { name: /候補/ })).toBeVisible();
