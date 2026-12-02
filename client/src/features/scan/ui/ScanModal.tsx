@@ -1,6 +1,6 @@
 import type { WorkspacePath } from "@mimimilli/shared";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Tabs, useTabs } from "@ark-ui/react/tabs";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Tabs } from "@ark-ui/react/tabs";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import Modal, { ModalHeader } from "../../../shared/ui/dialog/Modal";
@@ -15,6 +15,7 @@ import { scanNewCountQueryOptions } from "../../../entities/work/scanNewCountQue
 import { useScanCandidatesState } from "../model/useScanCandidatesCache";
 import { formatWorkNames } from "../model/formatWorkNames";
 import ScanSidebar from "./scanModal/ScanSidebar";
+import ScanTabsRoot from "./scanModal/ScanTabsRoot";
 import UnregisteredTab from "./scanModal/unregistered/UnregisteredTab";
 import NeedsAttentionTab from "./scanModal/NeedsAttentionTab";
 import NewWorksTab from "./scanModal/newWorks/NewWorksTab";
@@ -28,7 +29,7 @@ import {
 } from "./scanModal/scanTabs";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { useDelayedLoading } from "../../../shared/ui/useDelayedLoading";
-import { isScanTabKey, type CandidatesRegisteredResult, type ScanTabKey } from "./scanModal/types";
+import type { CandidatesRegisteredResult, ScanTabKey } from "./scanModal/types";
 
 const PANEL_CLASS = "flex min-h-0 flex-1 flex-col overflow-hidden";
 
@@ -69,22 +70,8 @@ export default function ScanModal({
   };
   const [activeTab, setActiveTab] = useActiveTab(counts, pending);
   const landingLoading = useDelayedLoading(activeTab === null);
-  const tabs = useTabs({
-    value: activeTab,
-    onValueChange: ({ value }) => {
-      if (isScanTabKey(value)) setActiveTab(value);
-    },
-    orientation: "vertical",
-    activationMode: "manual",
-    loopFocus: true,
-  });
   const panelRef = useRef<HTMLDivElement>(null);
   const focusSelectedTabRef = useRef(false);
-  useLayoutEffect(() => {
-    if (!focusSelectedTabRef.current) return;
-    focusSelectedTabRef.current = false;
-    tabs.focus();
-  });
 
   const handleUnregisteredRegistered = ({
     registeredTitles,
@@ -117,7 +104,7 @@ export default function ScanModal({
       priority: "notice",
     });
     if (remainingCandidates === 0) {
-      // 未登録のパネルごと消えるので、フォーカスを body へ落とさず、移る先のタブへ先に預ける
+      // 未登録のパネルが消えるので、フォーカスがそこにあったなら、切り替えの描画のあと選択中のタブへ移す
       const inPanel = panelRef.current?.contains(document.activeElement);
       if (inPanel || isFocusLost()) focusSelectedTabRef.current = true;
       setActiveTab("newWorks");
@@ -136,11 +123,10 @@ export default function ScanModal({
         onClose={onClose}
       />
 
-      <Tabs.RootProvider
-        value={tabs}
-        lazyMount
-        unmountOnExit
-        className="flex min-h-0 flex-1 overflow-hidden"
+      <ScanTabsRoot
+        value={activeTab}
+        onValueChange={setActiveTab}
+        focusSelectedRef={focusSelectedTabRef}
       >
         <ScanSidebar
           counts={counts}
@@ -173,7 +159,7 @@ export default function ScanModal({
             </>
           )}
         </div>
-      </Tabs.RootProvider>
+      </ScanTabsRoot>
     </Modal>
   );
 }

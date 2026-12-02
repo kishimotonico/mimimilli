@@ -416,7 +416,6 @@ describe("ScanModal", () => {
     const onClose = vi.fn();
     renderModal({ onClose });
 
-    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
     await pressBackdrop();
 
     expect(onClose).toHaveBeenCalledTimes(1);
