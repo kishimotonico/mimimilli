@@ -12,8 +12,7 @@ body {
   user-select: none;
 }
 input,
-textarea,
-select {
+textarea {
   user-select: text;
 }
 /* body 直下（#root の .mle-app と、createPortal で document.body へ出るポータル要素の
@@ -77,7 +76,7 @@ body ol {
    定義するためここには依存しない。ここに残っているのは TextInput の形に合わない
    文字入力（アクティブ編集中を border-acc で示すインライン編集欄、枠線をラッパー側に
    持つコンテナ型検索欄）向けの outline:none の土台。 */
-body :is(button, a, select, [tabindex]):focus-visible,
+body :is(button, a, [tabindex]):focus-visible,
 body
   input:is(
     [type="checkbox"],

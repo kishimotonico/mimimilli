@@ -4,7 +4,7 @@ import { hasDialogLayer, LAYER_CONTENT_SELECTOR } from "../../../shared/ui/layer
 
 /** ネイティブ操作を優先し、常に（全キー）グローバルショートカットの対象から外す要素。 */
 const SHORTCUT_EXEMPT_SELECTOR =
-  'input, textarea, select, [contenteditable], [role="menu"], [role="listbox"], button, a';
+  'input, textarea, [contenteditable], [role="menu"], [role="listbox"], button, a';
 
 /** 再生/一時停止・前後トラック・±10秒・ループ・速度・音量トリガーなど、常設プレイヤーの
  *  操作ボタン。Space はここにフォーカスがあっても常にグローバルの再生/一時停止として扱う

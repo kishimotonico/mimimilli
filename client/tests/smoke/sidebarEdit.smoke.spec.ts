@@ -163,10 +163,7 @@ test("編集のダイアログ: 自作の条件を × で外すと件数が変�
       children: [
         { type: "bookmarked" },
         { type: "duration", op: "gte", sec: 7200 },
-        {
-          type: "or",
-          children: [{ type: "hasError" }, { type: "bookmarked" }],
-        },
+        { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] },
       ],
     },
   });

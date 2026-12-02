@@ -89,19 +89,13 @@ export default function SmartFolderDialog({
   );
   const groupSortChoices = useMemo(
     () =>
-      groupSortOptions(draft.groupBy).map((option) => ({
-        value: option.id,
-        label: option.label,
-      })),
+      groupSortOptions(draft.groupBy).map((option) => ({ value: option.id, label: option.label })),
     [draft.groupBy],
   );
   const sortChoices = useMemo(
     () => [
       ...(!isAll ? [{ value: "", label: `「すべて」と同じ（${sortLabel(allSort)}）` }] : []),
-      ...SORT_OPTIONS.map((option) => ({
-        value: option.id,
-        label: option.label,
-      })),
+      ...SORT_OPTIONS.map((option) => ({ value: option.id, label: option.label })),
     ],
     [isAll, allSort],
   );
@@ -162,10 +156,7 @@ export default function SmartFolderDialog({
                       size="xs"
                       disabled={saving}
                       onClick={() =>
-                        setDraft({
-                          ...draft,
-                          condition: withoutRootChild(draft.condition, index),
-                        })
+                        setDraft({ ...draft, condition: withoutRootChild(draft.condition, index) })
                       }
                     />
                   )}

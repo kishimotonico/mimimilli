@@ -18,7 +18,7 @@ function TestHost({
     createElement("button", { type: "button" }, "button"),
     createElement("a", { href: "#" }, "link"),
     createElement("input", { type: "text" }),
-    createElement("select", null, createElement("option", null, "opt")),
+    createElement("button", { type: "button", role: "combobox" }, "select-trigger"),
     createElement("div", { role: "slider", tabIndex: 0 }, "slider"),
     createElement("div", { contentEditable: true }, "editable"),
     createElement(
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("useGlobalShortcuts", () => {
-  it("フォーカスがボタン・リンク・select・contentEditableにあるときはネイティブ動作を優先しショートカットを発火しない", () => {
+  it("フォーカスがボタン・リンク・セレクトのトリガー・contentEditableにあるときはネイティブ動作を優先しショートカットを発火しない", () => {
     const onTogglePlay = vi.fn();
     const onSeekRelative = vi.fn();
     const { getByRole, getByText } = render(
