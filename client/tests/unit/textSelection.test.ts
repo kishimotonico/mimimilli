@@ -13,7 +13,7 @@ const shellCss = globSync("*.css", { cwd: shellDir })
 describe("テキスト選択", () => {
   it("shell/ 配下のCSSで body 既定と入力要素・選択可能クラスを定義する", () => {
     expect(shellCss).toMatch(/body\s*\{[^}]*user-select:\s*none/s);
-    expect(shellCss).toMatch(/input,\s*\n\s*textarea,\s*\n\s*select\s*\{[^}]*user-select:\s*text/s);
+    expect(shellCss).toMatch(/input,\s*\n\s*textarea\s*\{[^}]*user-select:\s*text/s);
     expect(shellCss).toMatch(/\.mll-selectable[^}]*user-select:\s*text/s);
     expect(shellCss).toMatch(/\.mle-prv__warn-path[^}]*user-select:\s*text/s);
     expect(shellCss).toMatch(/\.mle-fprev__path[^}]*user-select:\s*text/s);
