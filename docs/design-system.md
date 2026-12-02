@@ -58,7 +58,8 @@
   - 付与した対象: `BarContent`（下部バー）・`PlayerTransportControls`（再生中の層）・`PopupContent`（ポップアップ）・`NowPlayingImmersiveMiniControls`（没入モード）の各再生/一時停止・前後トラック・±10秒・ループ・チャンネル入替ボタン、`PopupContent`の速度トリガー（`mle-ratepill`、速度メニュー項目自体は`role="menu"`配下として除外）、`BarVolumePopover`の音量トリガー
   - 意図的に付与しなかった対象: 停止・展開・折りたたみ・「再生中の作品を表示」等のナビゲーション系ボタン（再生状態を切り替える操作ではないため）、`ABRepeatBar`のA/B地点設定ボタン（再生状態を切り替える連続操作ではなく、その場で状態を確定させる一回限りのアクションのため、標準のSpace活性化のままでよい）
 - 再生中の層はEscで閉じる（通常・没入のどちらでも。没入の切り替えはボタンだけ）。開いているポップオーバーとダイアログが先にEscを受け、層は `hasDialogLayer()` が false のときだけ閉じる。
-- Escapeはレイヤーごとに一段だけ閉じる。ダイアログ・メニュー・ポップオーバー・コンボボックスのリストは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。
+- Escapeはレイヤーごとに一段だけ閉じる。ダイアログ・メニュー・ポップオーバー・コンボボックスのリスト・セレクトは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。
+- セレクトは Ark UI の Select（`SmartFolderSelect`、検索の保存ダイアログのフィールド）。トリガーは高さ26px・枠 `border-line`・`rounded-[5px]`・右に `chevD`、文字は入力欄と同じ。パネルはトリガーと同じ幅の `bottom-start` で、`layerPanelClass`・`layerScale` の出入り、項目はメニューと同じ高さ・ハイライトに、先頭のチェック列で選択中を示す。開いたとき現在値をハイライトする。値が空の選択肢も通常の値として並べる。`disabled` はトリガーに付く。ダイアログの中でも Escape はセレクトだけ閉じ、フォーカスはトリガーへ戻る
 - `TagCombobox` は、リストが開いているときの Escape を Ark UI の層に任せ（リストだけ閉じ、入力は残る）、リストが閉じているときの Escape だけ、自分の入力欄からのものを window の capture で受けて `onCancel`（必須）を呼ぶ。親の層へは伝えない。親の `onEscapeKeyDown` で Escape を止める例外は持たない。
 - インライン編集の入力欄（`useInlineEditKeyDown`）は、Escape を自分の入力欄からのとき window の capture で受け、編集の取り消しだけにする（ダイアログは閉じない）。編集していないときの Escape はダイアログが閉じる
 - IME変換中のキー（`isComposingKey`、`isComposing` または keyCode 229）は、ダイアログ・メニュー・ポップオーバーでは閉じる・実行に使わない。`TagCombobox` は自分の入力欄からの該当キーをすべて window の capture で `stopPropagation` する（`preventDefault` はしない）。変換の取り消し・確定はIME自身に任せ、リストの開閉・タグ確定・`onCancel`・上の層は動かさない
@@ -91,23 +92,23 @@
 
 実装調査済みの値（正は実装）。
 
-| 要素                                                                                                                                                           | 層             |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| プレイヤー（バー/ポップアップ）                                                                                                                                | z-index 32     |
-| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                    | z-index 34     |
-| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                  | z-index 32     |
-| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                     | z-index 33     |
-| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                           | z-index 40     |
-| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                | z-index 41     |
-| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                               | z-index 40     |
-| メニュー・ポップオーバー・コンボボックスのリスト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50     |
-| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                                                              | **z-index 60** |
+| 要素                                                                                                                                                                     | 層             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| プレイヤー（バー/ポップアップ）                                                                                                                                          | z-index 32     |
+| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                              | z-index 34     |
+| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                            | z-index 32     |
+| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                               | z-index 33     |
+| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                                     | z-index 40     |
+| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                          | z-index 41     |
+| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                                         | z-index 40     |
+| メニュー・ポップオーバー・コンボボックスのリスト・セレクト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50     |
+| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                                                                        | **z-index 60** |
 
 ダイアログは Ark UI の Dialog で、body へポータルし、z-index で重ねる（top layer は使わない）。共通部品は `shared/ui/dialog/DialogLayer.tsx`、外枠（サイズ・角丸14px・1pxの `--line`・`--shadow-modal`・暗幕）と見出し（高さ52px以上、タイトル14px・太字、左右の余白は本文と同じ18pxで左端をそろえる、閉じるは30px角）・フッターは `Modal`・`ModalHeader`・`ModalFooter`、確認は `ConfirmDialog`（`alertdialog`）、画像は `Lightbox`。表の「層の中」の値は再生中の層の重なり文脈の中だけで効き、ルートから見ると 34 なので、ダイアログの 40 と衝突しない。
 
 - 寿命は呼び出し側の `{open && <XxxDialog />}` を `AnimatePresence` で包んで決め、`DialogLayer` が `useIsPresent()` を Ark の `open` に渡す（退出中は content が `inert`）。入れ子のダイアログは親の children の中に、自分の `AnimatePresence` で描く。`AnimatePresence` が無いと開発時にエラーになる
 - Escape・×・キャンセル・backdrop の閉じ方は `onClose` 1本に集め、編集中は内側だけ閉じる・保存中は閉じない等の条件は各ダイアログが `onClose` の中で判断する。backdrop だけの条件（保存中）は `canBackdropClose`
-- 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと層だけ閉じ、ダイアログは残る。確認ダイアログは backdrop で閉じない
+- 層（メニュー・ポップオーバー・コンボボックスのリスト・セレクト）を開いたまま backdrop を押すと層だけ閉じ、ダイアログは残る。確認ダイアログは backdrop で閉じない
 - 初期フォーカスは `initialFocusEl`（確認はキャンセル、作品編集はタイトル、検索の保存は名前）。指定が無ければ content 自身。閉じたときは開いた元へ戻り、開いた元が消えていれば `fallbackFocus` へ戻る。確認ダイアログ（`alertdialog`）や保存中の backdrop、層を開いたままの backdrop を押しても、BODY に落ちたフォーカスは最後にダイアログの中でフォーカスがあった要素へ戻す
 - modal の間、Ark UI はダイアログの外を外側の操作として扱い、body の `pointer-events` を止める。トースト本体の中の操作は `onInteractOutside` で外側として扱わず、ダイアログは閉じない。ダイアログの表示中にトーストへキーボードでは届かない
 

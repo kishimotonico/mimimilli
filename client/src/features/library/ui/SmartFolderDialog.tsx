@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
 import {
   definitionOf,
@@ -17,6 +17,7 @@ import Button from "../../../shared/ui/Button";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import Modal from "../../../shared/ui/dialog/Modal";
+import SmartFolderSelect from "./SmartFolderSelect";
 import {
   conditionRowText,
   duplicateDraft,
@@ -69,12 +70,9 @@ export default function SmartFolderDialog({
   const [draft, setDraft] = useState<SmartFolderWrite>(initial);
   const [saving, setSaving] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
-  const sortRef = useRef<HTMLSelectElement>(null);
+  const sortRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const nameId = useId();
-  const groupId = useId();
-  const sortId = useId();
-  const groupSortId = useId();
   const isAll = target.kind === "edit" && target.folder.id === ALL_SMART_FOLDER_ID;
   const close = () => {
     if (!saving) onClose();
@@ -82,6 +80,31 @@ export default function SmartFolderDialog({
 
   const children = rootChildren(draft.condition);
   const options = groupByOptions(tagPrefixes, draft.groupBy);
+  const groupByChoices = useMemo(
+    () => [
+      ...(target.kind !== "group" ? [{ value: "", label: "なし" }] : []),
+      ...options.map((option) => ({ value: option.key, label: option.label })),
+    ],
+    [target.kind, options],
+  );
+  const groupSortChoices = useMemo(
+    () =>
+      groupSortOptions(draft.groupBy).map((option) => ({
+        value: option.id,
+        label: option.label,
+      })),
+    [draft.groupBy],
+  );
+  const sortChoices = useMemo(
+    () => [
+      ...(!isAll ? [{ value: "", label: `「すべて」と同じ（${sortLabel(allSort)}）` }] : []),
+      ...SORT_OPTIONS.map((option) => ({
+        value: option.id,
+        label: option.label,
+      })),
+    ],
+    [isAll, allSort],
+  );
   const groupByLabel = draft.groupBy === null ? "" : getGroupByLabel(draft.groupBy, tagPrefixes);
   const canSave = !saving && draft.name.trim() !== "";
 
@@ -139,7 +162,10 @@ export default function SmartFolderDialog({
                       size="xs"
                       disabled={saving}
                       onClick={() =>
-                        setDraft({ ...draft, condition: withoutRootChild(draft.condition, index) })
+                        setDraft({
+                          ...draft,
+                          condition: withoutRootChild(draft.condition, index),
+                        })
                       }
                     />
                   )}
@@ -149,63 +175,39 @@ export default function SmartFolderDialog({
           )}
         </div>
         <div className="mll-fld">
-          <label htmlFor={groupId}>グループ分け</label>
-          <select
-            id={groupId}
+          <SmartFolderSelect
+            label="グループ分け"
             value={groupByKey(draft.groupBy)}
+            options={groupByChoices}
             disabled={isAll || saving}
-            onChange={(event) =>
-              setDraft(withGroupBy(draft, groupByFromKey(event.target.value), initial))
-            }
-          >
-            {target.kind !== "group" && <option value="">なし</option>}
-            {options.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            onChange={(key) => setDraft(withGroupBy(draft, groupByFromKey(key), initial))}
+          />
         </div>
         {draft.groupSort !== null && (
           <div className="mll-fld">
-            <label htmlFor={groupSortId}>{`${groupByLabel}のソート`}</label>
-            <select
-              id={groupSortId}
+            <SmartFolderSelect
+              label={`${groupByLabel}のソート`}
               value={draft.groupSort}
+              options={groupSortChoices}
               disabled={saving}
-              onChange={(event) =>
-                setDraft({ ...draft, groupSort: event.target.value as GroupSortId })
-              }
-            >
-              {groupSortOptions(draft.groupBy).map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setDraft({ ...draft, groupSort: value as GroupSortId })}
+            />
           </div>
         )}
         <div className="mll-fld">
-          <label htmlFor={sortId}>{draft.groupBy === null ? "既定のソート" : "作品のソート"}</label>
-          <select
-            ref={sortRef}
-            id={sortId}
+          <SmartFolderSelect
+            label={draft.groupBy === null ? "既定のソート" : "作品のソート"}
             value={draft.sort ?? ""}
+            options={sortChoices}
             disabled={saving}
-            onChange={(event) =>
+            triggerRef={sortRef}
+            onChange={(value) =>
               setDraft({
                 ...draft,
-                sort: event.target.value === "" ? null : (event.target.value as SortId),
+                sort: value === "" ? null : (value as SortId),
               })
             }
-          >
-            {!isAll && <option value="">{`「すべて」と同じ（${sortLabel(allSort)}）`}</option>}
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          />
         </div>
       </div>
       <div className="mll-dlg-f">

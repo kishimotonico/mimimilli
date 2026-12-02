@@ -210,15 +210,14 @@
 .mll-fld.is-top > .lb {
   padding-top: 6px;
 }
-.mll-fld > label,
+.mll-fld label,
 .mll-fld > .lb {
   font-family: var(--font-sans);
   font-size: var(--fs-control);
   font-weight: 500;
   color: var(--ink-2);
 }
-.mll-fld input[type="text"],
-.mll-fld select {
+.mll-fld input[type="text"] {
   min-width: 0;
   height: 26px;
   padding: 0 6px;
@@ -228,13 +227,11 @@
   color: var(--ink-0);
   font: inherit;
 }
-.mll-fld input[type="text"]:focus,
-.mll-fld select:focus {
+.mll-fld input[type="text"]:focus {
   outline: none;
   border-color: var(--ink-3);
 }
-.mll-fld input:disabled,
-.mll-fld select:disabled {
+.mll-fld input:disabled {
   background: var(--paper-2);
   color: var(--ink-2);
   cursor: not-allowed;

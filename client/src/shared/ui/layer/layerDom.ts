@@ -10,12 +10,14 @@ export const LAYER_HOST_SELECTOR = "[data-layer-host]";
 
 export const COMBOBOX_CONTENT_SELECTOR = '[data-scope="combobox"][data-part="content"]';
 
+export const SELECT_CONTENT_SELECTOR = '[data-scope="select"][data-part="content"]';
+
 export const DIALOG_CONTENT_SELECTOR = '[data-scope="dialog"][data-part="content"]';
 
 /** メニュー・ポップオーバーの中身（開いている・退出中を問わない） */
 export const LAYER_CONTENT_SELECTOR = `${MENU_CONTENT_SELECTOR}, ${POPOVER_CONTENT_SELECTOR}`;
 
-export const OPEN_LAYER_SELECTOR = `${MENU_CONTENT_SELECTOR}:not([inert]), ${POPOVER_CONTENT_SELECTOR}:not([inert]), ${COMBOBOX_CONTENT_SELECTOR}:not([inert])`;
+export const OPEN_LAYER_SELECTOR = `${MENU_CONTENT_SELECTOR}:not([inert]), ${POPOVER_CONTENT_SELECTOR}:not([inert]), ${COMBOBOX_CONTENT_SELECTOR}:not([inert]), ${SELECT_CONTENT_SELECTOR}:not([inert])`;
 
 /**
  * ページにダイアログの content があるか（退出中を含む。data-state は見ない）。

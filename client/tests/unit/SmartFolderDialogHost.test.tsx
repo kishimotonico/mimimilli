@@ -54,8 +54,14 @@ describe("SmartFolderDialogHost", () => {
   });
 });
 
-const folderA = buildSmartFolder({ id: "sf-00000000-0000-4000-8000-00000000000a", name: "甲" });
-const folderB = buildSmartFolder({ id: "sf-00000000-0000-4000-8000-00000000000b", name: "乙" });
+const folderA = buildSmartFolder({
+  id: "sf-00000000-0000-4000-8000-00000000000a",
+  name: "甲",
+});
+const folderB = buildSmartFolder({
+  id: "sf-00000000-0000-4000-8000-00000000000b",
+  name: "乙",
+});
 const draft = {
   name: "雨",
   condition: { type: "and" as const, children: [] },
@@ -75,6 +81,16 @@ function renderHost(folders: SmartFolder[] = [...defaultSmartFolders(), folderA,
     </Provider>,
   );
   return store;
+}
+
+async function choose(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  option: string | RegExp,
+) {
+  await user.click(screen.getByRole("combobox", { name: label }));
+  await user.click(await screen.findByRole("option", { name: option }));
+  await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
 }
 
 function gate() {
@@ -218,7 +234,10 @@ describe("保存中のダイアログ", () => {
     const api = mockApi({
       "GET /api/tag-prefixes": [],
       "GET /api/smart-folders": [...defaultSmartFolders(), folderA],
-      "PATCH /api/smart-folders/:id": () => ({ ...folderA, name: `${folderA.name}改` }),
+      "PATCH /api/smart-folders/:id": () => ({
+        ...folderA,
+        name: `${folderA.name}改`,
+      }),
     });
     const store = renderHost();
     const user = userEvent.setup();
@@ -281,6 +300,30 @@ describe("保存中の入力欄", () => {
   });
 });
 
+describe("セレクトの値が空の選択肢", () => {
+  it("値が空の選択肢「すべて」と同じを選べ、開いたセレクトの Esc はセレクトだけを閉じてトリガーへ戻る", async () => {
+    mockApi({ "GET /api/tag-prefixes": [] });
+    const store = renderHost();
+    const user = userEvent.setup();
+
+    act(() =>
+      store.set(smartFolderDialogAtom, {
+        kind: "edit",
+        folder: { ...folderA, sort: "title-asc" },
+      }),
+    );
+    const sort = await screen.findByLabelText("既定のソート");
+    expect(sort).toHaveTextContent("タイトル（A→Z）");
+
+    await user.click(sort);
+    expect(await screen.findByRole("option", { name: /^「すべて」と同じ/ })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(sort).toHaveFocus();
+  });
+});
+
 describe("グループ分けがあるときの並びの欄", () => {
   const grouped = buildSmartFolder({
     id: "sf-00000000-0000-4000-8000-0000000000c1",
@@ -293,14 +336,19 @@ describe("グループ分けがあるときの並びの欄", () => {
   it("「CVのソート」「作品のソート」の2欄を出し、グループ分けなしでは「既定のソート」1欄だけを出す", async () => {
     mockApi({
       "GET /api/tag-prefixes": [
-        buildTagPrefix({ prefix: "cv", label: "CV", color: "cv", protected: true }),
+        buildTagPrefix({
+          prefix: "cv",
+          label: "CV",
+          color: "cv",
+          protected: true,
+        }),
       ],
     });
     const store = renderHost([...defaultSmartFolders(), grouped, folderA]);
 
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: grouped }));
-    expect(await screen.findByLabelText("CVのソート")).toHaveValue("last-played");
-    expect(screen.getByLabelText("作品のソート")).toHaveValue("title-asc");
+    expect(await screen.findByLabelText("CVのソート")).toHaveTextContent("最近再生した順");
+    expect(screen.getByLabelText("作品のソート")).toHaveTextContent("タイトル（A→Z）");
     expect(screen.queryByLabelText("既定のソート")).toBeNull();
 
     act(() => store.set(smartFolderDialogAtom, null));
@@ -313,22 +361,27 @@ describe("グループ分けがあるときの並びの欄", () => {
   it("グループ分けを変えると値の並びはそのグループ分けの初期値になり、開いたときのグループ分けに戻すと保存済みの値に戻る", async () => {
     mockApi({
       "GET /api/tag-prefixes": [
-        buildTagPrefix({ prefix: "cv", label: "CV", color: "cv", protected: true }),
+        buildTagPrefix({
+          prefix: "cv",
+          label: "CV",
+          color: "cv",
+          protected: true,
+        }),
       ],
     });
     const store = renderHost([...defaultSmartFolders(), grouped]);
     const user = userEvent.setup();
 
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: grouped }));
-    const groupBySelect = await screen.findByLabelText("グループ分け");
+    await screen.findByLabelText("グループ分け");
 
-    await user.selectOptions(groupBySelect, "addedYear");
-    expect(screen.getByLabelText("追加年のソート")).toHaveValue("name-desc");
+    await choose(user, "グループ分け", "追加年");
+    expect(screen.getByLabelText("追加年のソート")).toHaveTextContent("年（新しい順）");
 
-    await user.selectOptions(groupBySelect, "prefix:cv");
-    expect(screen.getByLabelText("CVのソート")).toHaveValue("last-played");
+    await choose(user, "グループ分け", "CV");
+    expect(screen.getByLabelText("CVのソート")).toHaveTextContent("最近再生した順");
 
-    await user.selectOptions(groupBySelect, "");
+    await choose(user, "グループ分け", "なし");
     expect(screen.queryByLabelText("CVのソート")).toBeNull();
     expect(screen.getByLabelText("既定のソート")).toBeInTheDocument();
   });
