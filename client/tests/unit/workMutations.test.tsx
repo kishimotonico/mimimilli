@@ -9,7 +9,7 @@ import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import {
   useBookmarkWorkMutation,
-  useEditWorkSourceMutation,
+  usePatchWorkSourceMutation,
   useUnregisterWorkMutation,
   type ActiveListCacheHandler,
 } from "../../src/entities/work/model/workMutations";
@@ -102,7 +102,7 @@ describe("正本変更の失敗", () => {
   it("meta 編集が失敗したら詳細を無効化し、一覧は触らない", async () => {
     vi.spyOn(workApi, "patchWorkSource").mockRejectedValue(new Error("conflict"));
     const { wrapper, isInvalidated } = setup();
-    const { result } = renderHook(() => useEditWorkSourceMutation(), { wrapper });
+    const { result } = renderHook(() => usePatchWorkSourceMutation(), { wrapper });
 
     await act(async () => {
       await result.current

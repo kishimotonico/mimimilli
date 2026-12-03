@@ -5,6 +5,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Work } from "@mimimilli/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WorkPage } from "../../src/features/library/ui/preview/WorkPage";
 import { buildWork, testUuid } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
@@ -43,6 +44,20 @@ vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
 }));
 vi.mock("../../src/entities/settings/useSettingsQuery", () => ({
   useRootFolder: () => "/library",
+  useRootFolderOrNull: () => "/library",
+}));
+vi.mock("../../src/features/library/ui/preview/useWorkPageEditor", () => ({
+  useWorkPageEditor: (work: Work) => ({
+    snapshot: null,
+    blockedMessage: null,
+    canEditSource: false,
+    projection: null,
+    urls: work.urls,
+    tags: {},
+    saveTitle: vi.fn(),
+    saveUrl: vi.fn(),
+    setProjection: vi.fn(),
+  }),
 }));
 
 afterEach(() => {
@@ -109,6 +124,11 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}
       onTagClick={vi.fn()}
       {...props}
     />,
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+      ),
+    },
   );
 }
 

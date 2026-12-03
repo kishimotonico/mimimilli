@@ -10,10 +10,11 @@ import { WORKS_DEFAULT_PAGE_SIZE, type Work, type WorkListItem } from "@mimimill
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import {
-  useLibraryWorkPatchMutations,
+  useLibraryBookmarkMutation,
   useLibrarySupportingQueries,
   useSuspenseLibraryWorks,
 } from "../../src/features/library/model/useLibraryQueries";
+import { usePatchWorkSourceMutation } from "../../src/entities/work/model/workMutations";
 import type { ReadyLibraryNavigation } from "../../src/features/library/model/useLibraryNavigation";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildNav } from "./fixtures/libraryNav";
@@ -146,8 +147,9 @@ function renderLibraryHooks(nav: ReadyLibraryNavigation, options?: { queryClient
       if (nav.view.kind !== "works") throw new Error("作品一覧のビューが必要です");
       const works = useSuspenseLibraryWorks(nav.view, "");
       const supporting = useLibrarySupportingQueries(nav, "");
-      const workPatchMutations = useLibraryWorkPatchMutations(nav.view, "");
-      return { ...works, ...supporting, workPatchMutations };
+      const patchMutation = usePatchWorkSourceMutation();
+      const bookmarkMutation = useLibraryBookmarkMutation(nav.view, "");
+      return { ...works, ...supporting, patchMutation, bookmarkMutation };
     },
     { wrapper },
   );
@@ -182,7 +184,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
     const worksCallsBeforePatch = worksCallUrls(api).length;
 
     await act(async () => {
-      await result.current.workPatchMutations.editMutation.mutateAsync({
+      await result.current.patchMutation.mutateAsync({
         workId: "p1-w1",
         sourceRevision: "revision-1",
         title: "更新後タイトル",
@@ -218,7 +220,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
     detailsById.set("p1-w1", { ...currentDetail, resume: driftedResume });
 
     await act(async () => {
-      await result.current.workPatchMutations.bookmarkMutation.mutateAsync({
+      await result.current.bookmarkMutation.mutateAsync({
         workId: "p1-w1",
         bookmarked: true,
       });
@@ -249,7 +251,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
     const worksCallsBeforePatch = worksCallUrls(api).length;
 
     await act(async () => {
-      await result.current.workPatchMutations.bookmarkMutation.mutateAsync({
+      await result.current.bookmarkMutation.mutateAsync({
         workId: "p1-w1",
         bookmarked: false,
       });
@@ -290,7 +292,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
     const worksCallsBeforePatch = worksCallUrls(api).length;
 
     await act(async () => {
-      await result.current.workPatchMutations.bookmarkMutation.mutateAsync({
+      await result.current.bookmarkMutation.mutateAsync({
         workId: "p1-w1",
         bookmarked: false,
       });

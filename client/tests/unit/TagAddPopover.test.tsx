@@ -3,12 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TagAddPopover } from "../../src/features/library/ui/preview/TagAddPopover";
 
-describe("TagAddPopover インライン展開", () => {
-  it("候補のクリックで確定し、リストはパネルの中へ出る", async () => {
+describe("TagAddPopover", () => {
+  it("候補のクリックで確定する", async () => {
     const onSelect = vi.fn();
     render(
       <TagAddPopover
-        inlineWhenNarrow
         suggestions={["ASMR", "睡眠用"]}
         excludeTags={[]}
         onSelect={onSelect}
@@ -18,7 +17,6 @@ describe("TagAddPopover インライン展開", () => {
     await userEvent.type(screen.getByRole("combobox"), "睡");
 
     const option = screen.getByRole("option", { name: /睡眠用/ });
-    expect(option.closest("[data-layer-host]")).not.toBeNull();
     await userEvent.click(option);
 
     expect(onSelect).toHaveBeenCalledWith("睡眠用");

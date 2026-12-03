@@ -14,7 +14,7 @@ import { I } from "../../../../shared/ui/Icon";
 import { useWorkPlayback, type WorkPlayback } from "./useWorkPlayback";
 import { useWorkPlayHistoryClear } from "./useWorkPlayHistoryClear";
 import { useWorkUnregisterConfirm } from "./useWorkUnregisterConfirm";
-import { workTitleScale } from "./workTitleScale";
+import { useWorkPageEditor } from "./useWorkPageEditor";
 import { WorkHeroCover } from "./WorkHeroCover";
 import { WorkInfoPanel } from "./WorkInfoPanel";
 import { WorkPageActions } from "./WorkPageActions";
@@ -22,7 +22,12 @@ import { WorkPlayButton } from "./WorkPlayButton";
 import { WorkStatusWarnings } from "./WorkStatusWarnings";
 import { WorkSummaryRow } from "./WorkSummaryRow";
 import { WorkTags } from "./WorkTags";
+import { WorkTitleEditor } from "./WorkTitleEditor";
 import { WorkTrackList } from "./WorkTrackList";
+import { WorkSourcePatchBlockedNotice } from "./WorkSourcePatchBlockedNotice";
+import { useRootFolderOrNull } from "../../../../entities/settings/useSettingsQuery";
+import { projectionWorkspacePath } from "../../../../entities/work/sourceMutation";
+import { SourceProjectionNotice } from "../../../../entities/work/ui/SourceProjectionNotice";
 
 const BAND_COVER_PX = 26;
 
@@ -55,6 +60,8 @@ export function WorkPage({
   const historyClear = useWorkPlayHistoryClear(work, playback.isLoaded);
   const openPathInFiles = useSetAtom(openPathInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
+  const editor = useWorkPageEditor(work);
+  const rootFolder = useRootFolderOrNull();
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const statusLabel = getWorkStatusLabel(work.status);
   const openFiles = () => openPathInFiles({ path: work.physicalPath, root: playback.rootFolder });
@@ -72,13 +79,19 @@ export function WorkPage({
                 </span>
               </div>
             )}
-            <div className="mle-prv__title-row">
-              <h1 className={cn("mle-prv__title", `is-${workTitleScale(work.title)}`)}>
-                {work.title}
-              </h1>
-            </div>
+            <WorkTitleEditor title={work.title} editor={editor} />
             <WorkSummaryRow work={work} trackCount={playback.tracks.length} />
-            <WorkTags work={work} onTagClick={onTagClick} />
+            <WorkTags work={work} onTagClick={onTagClick} editing={editor.tags} />
+            <WorkSourcePatchBlockedNotice message={editor.blockedMessage} />
+            <SourceProjectionNotice
+              projection={editor.projection}
+              path={
+                rootFolder && editor.snapshot
+                  ? projectionWorkspacePath(editor.snapshot, rootFolder)
+                  : null
+              }
+              onProjected={(result) => editor.setProjection(result.projection)}
+            />
             <WorkPageActions
               work={work}
               bookmarkMutation={bookmarkMutation}
@@ -104,7 +117,7 @@ export function WorkPage({
             resumeOffsetSec={playback.resumeOffsetSec}
             onPlay={playback.play}
           />
-          <WorkInfoPanel work={work} />
+          <WorkInfoPanel work={work} editor={editor} />
         </div>
       </div>
       {unregister.dialog}

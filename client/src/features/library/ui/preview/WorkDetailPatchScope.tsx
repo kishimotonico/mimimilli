@@ -4,7 +4,7 @@ import { useSetAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import type { NormalizedTag, Work } from "@mimimilli/shared";
 import type { ReadyLibraryViewState } from "../../model/useLibraryNavigation";
-import { useLibraryWorkPatchMutations } from "../../model/useLibraryQueries";
+import { useLibraryBookmarkMutation } from "../../model/useLibraryQueries";
 import { useUnregisterWorkMutation } from "../../../../entities/work/model/workMutations";
 import { deselectUnregisteredWorkAtom } from "../../../../entities/library/model/navigationActions";
 import { neighborInCachedWorks } from "../../model/neighborInCachedWorks";
@@ -28,7 +28,7 @@ export function WorkDetailPatchScope({
   searchQuery,
   ...rest
 }: WorkDetailPatchScopeProps) {
-  const workPatchMutations = useLibraryWorkPatchMutations(nav.view, searchQuery);
+  const bookmarkMutation = useLibraryBookmarkMutation(nav.view, searchQuery);
   const deleteMutation = useUnregisterWorkMutation();
   const queryClient = useQueryClient();
   const deselectUnregisteredWork = useSetAtom(deselectUnregisteredWorkAtom);
@@ -51,7 +51,7 @@ export function WorkDetailPatchScope({
     <div ref={detailRootRef} className="contents">
       <WorkPane
         work={work}
-        bookmarkMutation={workPatchMutations.bookmarkMutation}
+        bookmarkMutation={bookmarkMutation}
         deleteMutation={deleteMutation}
         prepareUnregister={prepareUnregister}
         {...rest}

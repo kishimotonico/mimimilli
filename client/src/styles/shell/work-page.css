@@ -181,3 +181,91 @@ a.mle-prv__link:hover > span {
     grid-template-columns: 72px minmax(0, 1fr);
   }
 }
+
+/* タイトルのその場の編集。✎ はホバーとフォーカスのときだけ出す */
+.mle-wp .mle-prv__title-row {
+  gap: 6px;
+}
+.mle-wp__title-pen {
+  flex: none;
+  margin-top: 9px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.mle-prv__title.is-long + .mle-wp__title-pen {
+  margin-top: 6px;
+}
+.mle-prv__title.is-xlong + .mle-wp__title-pen {
+  margin-top: 4px;
+}
+.mle-prv__title-row:hover .mle-wp__title-pen,
+.mle-wp__title-pen:focus-visible {
+  opacity: 1;
+}
+.mle-wp__title-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mle-wp__title-input {
+  width: calc(100% + 16px);
+  margin: -4px -8px;
+  padding: 3px 7px;
+  font-family: var(--font-jp);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  color: var(--ink-0);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-2);
+  background: var(--paper-1);
+  outline: none;
+}
+.mle-wp__title-input.is-long {
+  font-size: 25px;
+}
+.mle-wp__title-input.is-xlong {
+  font-size: 22px;
+  line-height: 1.3;
+}
+.mle-wp__title-edit .mle-prv__edit-error {
+  margin-top: 4px;
+}
+
+/* 関連URL。行のホバーで ✎・×、見出しのホバーで ＋ */
+.mle-prv__fld-add {
+  margin: -4px 0 -4px 2px;
+  vertical-align: middle;
+  opacity: 0;
+}
+.mle-prv__fld:hover .mle-prv__fld-add,
+.mle-prv__fld-add:focus-visible {
+  opacity: 1;
+}
+.mle-prv__lnkrow {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: var(--r-1);
+}
+.mle-prv__lnkrow:hover {
+  background: var(--paper-2);
+}
+.mle-prv__lnkrow-ops {
+  display: flex;
+  margin-left: auto;
+  opacity: 0;
+}
+.mle-prv__lnkrow:hover .mle-prv__lnkrow-ops,
+.mle-prv__lnkrow-ops:focus-within {
+  opacity: 1;
+}
+.mle-prv__lnkedit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+}

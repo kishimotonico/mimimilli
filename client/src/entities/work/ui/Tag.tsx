@@ -10,6 +10,8 @@ interface TagProps {
   /** このタグの prefix に対応する定義（ADR-0005）。ラベル・色をここから引く。
    *  未登録 prefix は prefix 文字列そのままのフォールバック表示 */
   definition?: TagPrefix | null;
+  /** onClick と一緒に渡すと、× はチップの内側に重ねてホバーで出す（作品ページのタグ）。
+   *  onRemove だけなら × はチップの中に並べて常に出す */
   onRemove?: () => void;
   onClick?: (opts: { ctrlKey: boolean; metaKey: boolean }) => void;
   /** onClick を持つ操作チップのアクセシブルネーム */
@@ -69,6 +71,35 @@ function RemoveSlot({
   );
 }
 
+// onClick と onRemove の両方を持つチップの ×。チップの内側の右端に、地色のグラデーションで重ねる。
+// チップの幅は変えず、ホバーとフォーカスのときだけ出す
+const OVERLAY_REMOVE =
+  "absolute inset-y-0 right-0 grid w-5 cursor-pointer place-items-center rounded-r-1 pl-1 text-[13px] leading-none text-ink-2 " +
+  "bg-[linear-gradient(to_right,transparent,var(--paper-3)_45%)] opacity-0 pointer-events-none transition-opacity duration-150 " +
+  "group-hover/tag:opacity-100 group-hover/tag:pointer-events-auto hover:text-ink-0 focus-visible:opacity-100 focus-visible:pointer-events-auto";
+
+function TagLabel({ tag, definition }: { tag: string; definition?: TagPrefix | null }) {
+  const parsed = parseTag(tag);
+  if (parsed.kind === "flat") return <>{parsed.value}</>;
+  // ラベル・色の解決は resolveTagPrefix（shared/src/tagPrefix.ts）に集約し、
+  // smartFolderDefinitions.getGroupByLabel と結果を揃える。definition は呼び出し側が
+  // 既に見つけている単一の定義なので、それを1件のリストとして渡す。
+  const { label: catLabel, color } = resolveTagPrefix(
+    parsed.prefix,
+    definition ? [definition] : [],
+  );
+  return (
+    <>
+      <span className="max-w-[64px] overflow-hidden text-ellipsis font-mono text-label uppercase text-ink-2">
+        {catLabel}
+      </span>
+      <span className="font-medium" style={{ color: tagPrefixColorToCss(color) }}>
+        {parsed.value}
+      </span>
+    </>
+  );
+}
+
 export default function Tag({
   tag,
   definition,
@@ -78,59 +109,49 @@ export default function Tag({
   pending,
   failed,
 }: TagProps) {
-  const parsed = parseTag(tag);
+  const value = parseTag(tag).value;
   const tagClass = cn(
     TAG_BASE,
     onClick && "cursor-pointer",
     failed && "ring-1 ring-[color:var(--r-coral)]",
   );
 
-  if (parsed.kind === "flat") {
-    const content = (
-      <>
-        {parsed.value}
-        <RemoveSlot value={parsed.value} onRemove={onRemove} pending={pending} failed={failed} />
-      </>
-    );
-
-    if (onClick && !onRemove) {
-      return (
+  if (onClick && onRemove) {
+    return (
+      <span className="group/tag relative inline-flex overflow-hidden rounded-1">
         <button
           type="button"
-          className={tagClass}
+          className={cn(tagClass, "group-hover/tag:bg-paper-3")}
           aria-label={ariaLabel}
           onClick={(e) => onClick({ ctrlKey: e.ctrlKey, metaKey: e.metaKey })}
         >
-          {content}
+          <TagLabel tag={tag} definition={definition} />
         </button>
-      );
-    }
-
-    return <span className={tagClass}>{content}</span>;
+        <button
+          type="button"
+          className={cn(OVERLAY_REMOVE, pending && "opacity-100")}
+          aria-label={`タグ「${value}」を外す`}
+          disabled={pending}
+          onClick={onRemove}
+        >
+          {pending ? (
+            <I.refresh size={10} className="motion-safe:animate-spin motion-reduce:animate-none" />
+          ) : (
+            "×"
+          )}
+        </button>
+      </span>
+    );
   }
-
-  // ラベル・色の解決は resolveTagPrefix（shared/src/tagPrefix.ts）に集約し、
-  // smartFolderDefinitions.getGroupByLabel と結果を揃える。definition は呼び出し側が
-  // 既に見つけている単一の定義なので、それを1件のリストとして渡す。
-  const { label: catLabel, color } = resolveTagPrefix(
-    parsed.prefix,
-    definition ? [definition] : [],
-  );
-  const valueStyle = { color: tagPrefixColorToCss(color) };
 
   const content = (
     <>
-      <span className="max-w-[64px] overflow-hidden text-ellipsis font-mono text-label uppercase text-ink-2">
-        {catLabel}
-      </span>
-      <span className="font-medium" style={valueStyle}>
-        {parsed.value}
-      </span>
-      <RemoveSlot value={parsed.value} onRemove={onRemove} pending={pending} failed={failed} />
+      <TagLabel tag={tag} definition={definition} />
+      <RemoveSlot value={value} onRemove={onRemove} pending={pending} failed={failed} />
     </>
   );
 
-  if (onClick && !onRemove) {
+  if (onClick) {
     return (
       <button
         type="button"

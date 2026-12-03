@@ -1,0 +1,265 @@
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  normalizeTag,
+  tagEquals,
+  type NormalizedTag,
+  type UrlEntry,
+  type Work,
+  type WorkEditSnapshot,
+  type WorkProjection,
+  type WorkSourceMutationResult,
+} from "@mimimilli/shared";
+import { ApiRequestError } from "../../../../shared/api/http";
+import { useToast } from "../../../../shared/ui/useToast";
+import { getWorkEditSnapshot } from "../../../../entities/work/api";
+import { WORK_QUERY_KEYS } from "../../../../entities/work/queryKeys";
+import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMutation";
+import {
+  useAddWorkTagMutation,
+  usePatchWorkSourceMutation,
+  useRemoveWorkTagMutation,
+} from "../../../../entities/work/model/workMutations";
+import { allTagsQueryOptions } from "../../../../entities/tag/allTagsQueryOptions";
+import { isProtectedTag } from "../../../../entities/tag/isProtectedTag";
+import { useTagPrefixes } from "../../../../entities/tag/useTagPrefixes";
+import {
+  applyUrlOperation,
+  revertUrlOperation,
+  tagOperationMessage,
+  TITLE_CHANGED_MESSAGE,
+  urlOperationMessage,
+  type UrlOperation,
+} from "../../model/workInlineEdit";
+import { sourceCommandBlockMessage } from "./WorkSourcePatchBlockedNotice";
+
+export const SOURCE_CHANGED_MESSAGE =
+  "作品データが他で更新されました。最新の内容を読み込んだので、もう一度保存してください。";
+const SOURCE_UNREADABLE_MESSAGE = "作品情報を読み込めないため編集できません。";
+const URL_UNDO_LOST_MESSAGE = "関連URLが他で変更されたため元に戻せませんでした。";
+
+/** 保存の結果。busy は別の保存中で受け付けなかった、blocked は正本が読めず編集を止めた */
+export type SaveResult =
+  | { status: "saved" }
+  | { status: "busy" }
+  | { status: "blocked" }
+  | { status: "failed"; message: string };
+
+export interface WorkTagsEditing {
+  canEdit: boolean;
+  suggestions: string[];
+  confirmingRemoveTag: NormalizedTag | null;
+  addTag: (raw: string) => Promise<SaveResult>;
+  /** 保護タグなら確認待ちにして null を返す（外すのは confirmRemoveTag） */
+  requestRemoveTag: (tag: NormalizedTag) => Promise<SaveResult | null>;
+  confirmRemoveTag: () => Promise<SaveResult>;
+  cancelRemoveTag: () => void;
+}
+
+export interface WorkPageEditor {
+  snapshot: WorkEditSnapshot | null;
+  /** 編集を止めている理由。null なら編集できる */
+  blockedMessage: string | null;
+  /** タイトル・関連URLを編集できる（基準の snapshot があり、止まっていない） */
+  canEditSource: boolean;
+  /** 最後の保存が一覧へ反映待ちのとき */
+  projection: WorkProjection | null;
+  urls: UrlEntry[];
+  tags: WorkTagsEditing;
+  saveTitle: (title: string) => Promise<SaveResult>;
+  saveUrl: (op: UrlOperation) => Promise<SaveResult>;
+  setProjection: (projection: WorkProjection | null) => void;
+}
+
+/**
+ * 作品ページのその場の編集。タイトル・関連URLは同じ source 読取りの値と revision を基準に PATCH し、
+ * タグは意図コマンドで送る（ADR-0025）。保存は1操作ずつで、成功するとトーストの「元に戻す」で
+ * 直前の1操作を、押した時点の snapshot を基準に取り消す（ADR-0044）。
+ */
+export function useWorkPageEditor(work: Work): WorkPageEditor {
+  const queryClient = useQueryClient();
+  const sourceKey = WORK_QUERY_KEYS.source(work.id);
+  const sourceQuery = useQuery({
+    queryKey: sourceKey,
+    queryFn: ({ signal }) => getWorkEditSnapshot(work.id, { signal }),
+  });
+  const tagsQuery = useQuery(allTagsQueryOptions);
+  const { tagPrefixes } = useTagPrefixes();
+  const patchMutation = usePatchWorkSourceMutation();
+  const addTagMutation = useAddWorkTagMutation();
+  const removeTagMutation = useRemoveWorkTagMutation();
+  const toast = useToast();
+  const busyRef = useRef(false);
+  const [saveBlock, setSaveBlock] = useState<{ message: string; revision: string | null } | null>(
+    null,
+  );
+  const [projection, setProjection] = useState<WorkProjection | null>(null);
+  const [confirmingRemoveTag, setConfirmingRemoveTag] = useState<NormalizedTag | null>(null);
+
+  const snapshot = sourceQuery.data ?? null;
+  const readBlock = sourceQuery.error
+    ? (sourceCommandBlockMessage(sourceQuery.error) ?? SOURCE_UNREADABLE_MESSAGE)
+    : null;
+  const blockedMessage =
+    readBlock ??
+    (saveBlock && saveBlock.revision === (snapshot?.sourceRevision ?? null)
+      ? saveBlock.message
+      : null);
+  const canEditSource = snapshot !== null && blockedMessage === null;
+
+  const latestSnapshot = () => queryClient.getQueryData<WorkEditSnapshot>(sourceKey) ?? null;
+
+  async function run(
+    perform: () => Promise<WorkSourceMutationResult>,
+    fallback: string,
+  ): Promise<SaveResult> {
+    if (busyRef.current) return { status: "busy" };
+    busyRef.current = true;
+    try {
+      const result = await perform();
+      setProjection(result.projection.status === "pending" ? result.projection : null);
+      return { status: "saved" };
+    } catch (cause) {
+      const block = sourceCommandBlockMessage(cause);
+      const revision = latestSnapshot()?.sourceRevision ?? null;
+      void sourceQuery.refetch();
+      if (block) {
+        setSaveBlock({ message: block, revision });
+        return { status: "blocked" };
+      }
+      if (cause instanceof ApiRequestError && cause.code === "source_changed") {
+        return { status: "failed", message: SOURCE_CHANGED_MESSAGE };
+      }
+      return { status: "failed", message: sourceMutationErrorMessage(cause, fallback) };
+    } finally {
+      busyRef.current = false;
+    }
+  }
+
+  function patchSource(
+    fields: { title?: string; urls?: UrlEntry[] },
+    fallback: string,
+  ): Promise<SaveResult> {
+    const base = latestSnapshot();
+    if (!base) return Promise.resolve({ status: "failed", message: SOURCE_UNREADABLE_MESSAGE });
+    return run(
+      () =>
+        patchMutation.mutateAsync({
+          workId: work.id,
+          sourceRevision: base.sourceRevision,
+          ...fields,
+        }),
+      fallback,
+    );
+  }
+
+  function offerUndo(message: string, undo: () => Promise<SaveResult>) {
+    toast.show({
+      message,
+      variant: "success",
+      actionLabel: "元に戻す",
+      onAction: () => {
+        void undo().then((result) => {
+          if (result.status === "saved" || result.status === "blocked") return;
+          if (result.status === "failed") toast.error(result.message);
+          offerUndo(message, undo);
+        });
+      },
+    });
+  }
+
+  function report(result: SaveResult) {
+    if (result.status === "failed") toast.error(result.message);
+  }
+
+  const addTagCommand = (tag: NormalizedTag) =>
+    run(() => addTagMutation.mutateAsync({ workId: work.id, tag }), "タグを保存できませんでした。");
+  const removeTagCommand = (tag: NormalizedTag) =>
+    run(
+      () => removeTagMutation.mutateAsync({ workId: work.id, tag }),
+      "タグを外せませんでした。",
+    );
+
+  const addTag = async (raw: string): Promise<SaveResult> => {
+    const tag = normalizeTag(raw);
+    if (!tag || work.tags.some((existing) => tagEquals(existing, tag))) return { status: "saved" };
+    const result = await addTagCommand(tag);
+    if (result.status === "saved") {
+      offerUndo(tagOperationMessage(tag, "add"), () => removeTagCommand(tag));
+    }
+    report(result);
+    return result;
+  };
+
+  const removeTag = async (tag: NormalizedTag): Promise<SaveResult> => {
+    const result = await removeTagCommand(tag);
+    if (result.status === "saved") {
+      offerUndo(tagOperationMessage(tag, "remove"), () => addTagCommand(tag));
+    }
+    report(result);
+    return result;
+  };
+
+  const saveTitle = async (title: string): Promise<SaveResult> => {
+    const before = latestSnapshot()?.title;
+    const result = await patchSource({ title }, "タイトルを保存できませんでした。");
+    if (result.status === "saved" && before !== undefined) {
+      offerUndo(TITLE_CHANGED_MESSAGE, () =>
+        patchSource({ title: before }, "タイトルを元に戻せませんでした。"),
+      );
+    }
+    return result;
+  };
+
+  const saveUrl = async (op: UrlOperation): Promise<SaveResult> => {
+    const base = latestSnapshot();
+    if (!base) return { status: "failed", message: SOURCE_UNREADABLE_MESSAGE };
+    const result = await patchSource(
+      { urls: applyUrlOperation(base.urls, op) },
+      "関連URLを保存できませんでした。",
+    );
+    // 削除は入力欄を持たないので、失敗はトーストで知らせる
+    if (op.kind === "remove") report(result);
+    if (result.status === "saved") {
+      offerUndo(urlOperationMessage(op), () => {
+        const current = latestSnapshot();
+        const reverted = current ? revertUrlOperation(current.urls, op) : null;
+        if (!reverted) {
+          return Promise.resolve<SaveResult>({ status: "failed", message: URL_UNDO_LOST_MESSAGE });
+        }
+        return patchSource({ urls: reverted }, "関連URLを元に戻せませんでした。");
+      });
+    }
+    return result;
+  };
+
+  return {
+    snapshot,
+    blockedMessage,
+    canEditSource,
+    projection,
+    urls: snapshot?.urls ?? work.urls,
+    saveTitle,
+    saveUrl,
+    setProjection,
+    tags: {
+      canEdit: blockedMessage === null,
+      suggestions: [...new Set(tagsQuery.data ?? [])],
+      confirmingRemoveTag,
+      addTag,
+      requestRemoveTag: async (tag) => {
+        if (isProtectedTag(tag, tagPrefixes)) {
+          setConfirmingRemoveTag(tag);
+          return null;
+        }
+        return removeTag(tag);
+      },
+      confirmRemoveTag: async () => {
+        const tag = confirmingRemoveTag;
+        setConfirmingRemoveTag(null);
+        return tag ? removeTag(tag) : { status: "saved" };
+      },
+      cancelRemoveTag: () => setConfirmingRemoveTag(null),
+    },
+  };
+}

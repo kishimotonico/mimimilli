@@ -15,7 +15,6 @@ import type {
   DlsitePreview,
   DlsiteStateUpdateBody,
   PlayHistory,
-  NormalizedTag,
   DlsiteRegistrationApply,
   ScanCandidatesResponse,
   UnregisterMissingWorksResult,
@@ -59,21 +58,20 @@ import {
   updateCachesAfterWorkReload,
 } from "./workCacheUpdates";
 
-/** 一括draft保存（ADR-0025）の変数。未変更のフィールドはキー自体を含めない */
-export type EditWorkSourceVariables = {
+/** 正本の部分更新（ADR-0025）。変えないフィールドはキー自体を含めない */
+export type PatchWorkSourceVariables = {
   workId: string;
   sourceRevision: string;
   title?: string;
-  tags?: NormalizedTag[];
   urls?: UrlEntry[];
 };
 export type WorkTagVariables = { workId: string; tag: string };
 export type BookmarkWorkVariables = { workId: string; bookmarked: boolean };
 
-export type EditWorkSourceMutation = UseMutationResult<
+export type PatchWorkSourceMutation = UseMutationResult<
   WorkSourceMutationResult,
   Error,
-  EditWorkSourceVariables
+  PatchWorkSourceVariables
 >;
 export type WorkTagMutation = UseMutationResult<WorkSourceMutationResult, Error, WorkTagVariables>;
 export type BookmarkWorkMutation = UseMutationResult<
@@ -108,10 +106,10 @@ function useSourceEditMutation<TVariables extends { workId: string }>(
   });
 }
 
-export function useEditWorkSourceMutation(): EditWorkSourceMutation {
-  return useSourceEditMutation<EditWorkSourceVariables>(
-    ({ workId, sourceRevision, title, tags, urls }) =>
-      patchWorkSource(workId, { sourceRevision, title, tags, urls }),
+export function usePatchWorkSourceMutation(): PatchWorkSourceMutation {
+  return useSourceEditMutation<PatchWorkSourceVariables>(
+    ({ workId, sourceRevision, title, urls }) =>
+      patchWorkSource(workId, { sourceRevision, title, urls }),
   );
 }
 

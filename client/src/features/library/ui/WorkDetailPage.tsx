@@ -12,7 +12,7 @@ import {
   playingWorkIdAtom,
 } from "../../../entities/player/model/atoms";
 import { useLibraryNavigation } from "../model/useLibraryNavigation";
-import { useLibraryWorkPatchMutations } from "../model/useLibraryQueries";
+import { useLibraryBookmarkMutation } from "../model/useLibraryQueries";
 import { useUnregisterWorkMutation } from "../../../entities/work/model/workMutations";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { WorkPage } from "./preview/WorkPage";
@@ -33,7 +33,7 @@ export default function WorkDetailPage() {
   const searchQuery = nav.foldersStatus === "ready" ? nav.view.q : "";
 
   const workQuery = useQuery(workDetailQueryOptions(workId));
-  const workPatchMutations = useLibraryWorkPatchMutations(view, searchQuery);
+  const bookmarkMutation = useLibraryBookmarkMutation(view, searchQuery);
   const deleteMutation = useUnregisterWorkMutation();
 
   // 作品が存在しない（登録解除済み・URLで直接開いた削除済み作品）と404で確認したら、置き換えでライブラリへ戻る。
@@ -81,7 +81,7 @@ export default function WorkDetailPage() {
       work={work}
       playingTrackIndex={isCurrentWorkPlaying ? (playingTrackIndex ?? null) : null}
       isPlaybackActive={isPlaybackActive}
-      bookmarkMutation={workPatchMutations.bookmarkMutation}
+      bookmarkMutation={bookmarkMutation}
       deleteMutation={deleteMutation}
       onTagClick={handleTagClick}
       prepareUnregister={prepareUnregister}

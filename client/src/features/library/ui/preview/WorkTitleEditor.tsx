@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from "react";
+import { cn } from "../../../../shared/lib/cn";
+import { I } from "../../../../shared/ui/Icon";
+import IconButton from "../../../../shared/ui/IconButton";
+import { NO_AUTOFILL_PROPS } from "../../../../shared/ui/noAutofill";
+import { useInlineEditKeyDown } from "../../../../shared/ui/useInlineEditKeyDown";
+import type { WorkPageEditor } from "./useWorkPageEditor";
+import { workTitleScale } from "./workTitleScale";
+
+interface WorkTitleEditorProps {
+  title: string;
+  editor: Pick<WorkPageEditor, "snapshot" | "canEditSource" | "saveTitle">;
+}
+
+/** 作品ページのタイトル。ホバーで出る ✎ から入力欄にし、Enter・フォーカス外で保存、Esc で取り消す */
+export function WorkTitleEditor({ title, editor }: WorkTitleEditorProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
+  const editingRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const penRef = useRef<HTMLButtonElement>(null);
+  const focusPenRef = useRef(false);
+  const isEditing = draft !== null;
+  const scale = workTitleScale(title);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      return;
+    }
+    if (focusPenRef.current) {
+      focusPenRef.current = false;
+      penRef.current?.focus({ preventScroll: true });
+    }
+  }, [isEditing]);
+
+  const start = (value: string) => {
+    editingRef.current = true;
+    setDraft(value);
+  };
+
+  const close = (returnFocus: boolean) => {
+    editingRef.current = false;
+    focusPenRef.current = returnFocus;
+    setDraft(null);
+    setError(null);
+  };
+
+  const commit = async (via: "enter" | "blur") => {
+    if (draft === null || !editingRef.current || savingRef.current) return;
+    const next = draft.trim();
+    if (!next || next === editor.snapshot?.title) {
+      close(via === "enter");
+      return;
+    }
+    savingRef.current = true;
+    setIsSaving(true);
+    const result = await editor.saveTitle(next);
+    savingRef.current = false;
+    setIsSaving(false);
+    if (result.status === "saved" || result.status === "blocked") {
+      close(via === "enter");
+      return;
+    }
+    if (result.status === "failed") {
+      setError(result.message);
+      inputRef.current?.focus();
+    }
+  };
+
+  const onKeyDown = useInlineEditKeyDown({
+    inputRef,
+    active: isEditing,
+    onCommit: () => void commit("enter"),
+    onCancel: () => {
+      if (!savingRef.current) close(true);
+    },
+  });
+
+  if (isEditing) {
+    return (
+      <div className="mle-wp__title-edit">
+        <input
+          ref={inputRef}
+          className={cn("mle-wp__title-input", `is-${scale}`)}
+          aria-label="タイトル"
+          aria-invalid={error !== null}
+          value={draft}
+          readOnly={isSaving}
+          {...NO_AUTOFILL_PROPS}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={onKeyDown}
+          onBlur={() => void commit("blur")}
+        />
+        {error && (
+          <p className="mle-prv__edit-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mle-prv__title-row">
+      <h1 className={cn("mle-prv__title", `is-${scale}`)}>{title}</h1>
+      <IconButton
+        ref={penRef}
+        icon={I.edit}
+        label="タイトルを変更"
+        size="xs"
+        tone="muted"
+        className="mle-wp__title-pen"
+        disabled={!editor.canEditSource}
+        onClick={() => {
+          if (editor.snapshot) start(editor.snapshot.title);
+        }}
+      />
+    </div>
+  );
+}
