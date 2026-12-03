@@ -122,15 +122,14 @@ export interface ExpectedFailure {
 
 /** trackErrors で集めた4種の異常がいずれも空であることを確認する。expected に当たる失敗レスポンスだけは除く */
 export function assertNoErrors(tracker: ErrorTracker, expected: ExpectedFailure[] = []) {
-  const isExpected = (line: string) => {
+  const matches = (line: string, e: ExpectedFailure) => {
     const [status, url] = line.split(" ");
-    return expected.some((e) => e.status === Number(status) && e.url.test(url ?? ""));
+    return e.status === Number(status) && e.url.test(url ?? "");
   };
+  const isExpected = (line: string) => expected.some((e) => matches(line, e));
   const failedResponses = tracker.failedResponses.filter((line) => !isExpected(line));
   for (const e of expected) {
-    const occurred = tracker.failedResponses.some(
-      (line) => e.status === Number(line.split(" ")[0]) && e.url.test(line.split(" ")[1] ?? ""),
-    );
+    const occurred = tracker.failedResponses.some((line) => matches(line, e));
     expect(occurred, `期待した失敗が起きていない: ${e.status} ${e.url}`).toBe(true);
   }
   const expectedStatuses = tracker.failedResponses
