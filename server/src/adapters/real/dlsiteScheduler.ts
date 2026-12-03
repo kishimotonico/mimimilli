@@ -215,13 +215,15 @@ export class DlsiteScheduler {
       await waitForQueue(previous, signal);
       if (signal?.aborted) throw abortError();
       // タイマーが早く戻っても間隔を割らないよう、起床のたびに残りを再計算する
-      for (let waitMs = this.remainingWaitMs(); waitMs > 0; waitMs = this.remainingWaitMs()) {
+      while (true) {
+        const waitMs = this.remainingWaitMs();
         if (
           waitMs > MAX_DLSITE_TIMER_MS ||
           (deadline !== undefined && this.addDelay(waitMs) > deadline)
         ) {
           throw new Error("DLsiteリクエストの総期限を超過しました");
         }
+        if (waitMs <= 0) break;
         await this.sleep(waitMs, signal);
       }
       if (signal?.aborted) throw abortError();
