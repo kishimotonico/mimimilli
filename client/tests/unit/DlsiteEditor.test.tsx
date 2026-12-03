@@ -210,6 +210,25 @@ describe("DlsiteEditor", () => {
     expect(screen.queryByText(/is not a function/)).not.toBeInTheDocument();
   });
 
+  it("失敗: 適用が失敗したあとキャンセルで閉じても、欄にエラーが残らない", async () => {
+    fetchDlsiteInfo.mockReturnValue(buildDlsitePreview());
+    applyDlsiteInfo.mockReturnValue(new Response("boom", { status: 500 }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    renderEditor(makeWork());
+    fireEvent.click(screen.getByRole("button", { name: "取得結果を確認" }));
+    await waitFor(() => expect(screen.getByText("DLsite情報の適用")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "選択内容を適用" }));
+    await waitFor(() =>
+      expect(within(screen.getByRole("dialog")).getByRole("alert")).toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+
+    await waitFor(() => expect(screen.queryByText("DLsite情報の適用")).not.toBeInTheDocument());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("画像なし: カバー行が適用不可として理由付きで無効表示される", async () => {
     const work = makeWork();
     const preview = buildDlsitePreview({
