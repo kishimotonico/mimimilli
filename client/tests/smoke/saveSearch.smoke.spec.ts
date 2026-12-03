@@ -159,17 +159,21 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
   const tracker = trackErrors(page);
   await openApp(page);
   await page.evaluate(() => {
-    const w = window as unknown as { __focusLog: string[] };
-    w.__focusLog = [];
-    document.addEventListener("focusout", (event) => {
-      const { relatedTarget, target } = event as FocusEvent;
-      if (target instanceof Element && target.closest("[role=dialog]") && !relatedTarget) {
-        w.__focusLog.push("blur-to-none");
-      }
-    });
+    const w = window as unknown as { __watch: boolean; __bodyFrames: number };
+    w.__watch = false;
+    w.__bodyFrames = 0;
+    const sample = () => {
+      if (w.__watch && document.activeElement === document.body) w.__bodyFrames += 1;
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
   });
-  const focusLog = () =>
-    page.evaluate(() => (window as unknown as { __focusLog: string[] }).__focusLog);
+  const setWatch = (on: boolean) =>
+    page.evaluate((value) => {
+      (window as unknown as { __watch: boolean }).__watch = value;
+    }, on);
+  const bodyFrames = () =>
+    page.evaluate(() => (window as unknown as { __bodyFrames: number }).__bodyFrames);
   const dialog = page.getByRole("dialog");
   const save = dialog.getByRole("button", { name: "保存", exact: true });
   const slowPost = async (status: number) => {
@@ -217,7 +221,7 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
         await expect(rail(page)).toHaveCount(0);
         await page.getByRole("button", { name: "検索を保存", exact: true }).click();
       },
-      returned: () => page.locator("[data-results-pane]:focus-within"),
+      returned: () => page.locator("[data-results-pane]"),
       cleanup: async () => {
         await sidebarToggle.click();
         await expect(rail(page)).toBeVisible();
@@ -229,6 +233,7 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
       await slowPost(409);
       await scenario.open();
       await expect(dialog.getByLabel("名前")).toBeFocused();
+      await setWatch(true);
       await save.click();
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
       await expect(save).toBeFocused();
@@ -244,13 +249,13 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
       await expect(dialog.getByLabel("名前")).toBeFocused();
       await expect(dialog).toHaveCount(0);
-      if (scenario.name.includes("閉")) await expect(scenario.returned()).toHaveCount(1);
-      else await expect(scenario.returned(), scenario.name).toBeFocused();
+      await expect(scenario.returned(), scenario.name).toBeFocused();
+      await setWatch(false);
       await page.unroute("**/api/smart-folders");
       await scenario.cleanup?.();
     }
   }
-  expect(await focusLog()).toEqual([]);
+  expect(await bodyFrames()).toBe(0);
   assertNoErrors(tracker, [{ status: 409, url: /\/api\/smart-folders$/ }]);
 });
 

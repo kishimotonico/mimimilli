@@ -291,14 +291,14 @@ describe("保存中の入力欄", () => {
   });
 });
 
-describe("保存中のフォーカス", () => {
+describe("保存中の操作", () => {
   const cases = [
     { by: "保存ボタンのクリック", start: "button" },
     { by: "名前での Enter", start: "name" },
   ] as const;
 
   it.each(cases)(
-    "$by で保存しても、保存中・失敗後ともフォーカスは body に落ちず、二重に保存されない",
+    "$by で保存すると、保存中は編集できず二重に保存されない。失敗してもフォーカスはダイアログ内に残る",
     async ({ start }) => {
       const held = gate();
       const api = mockApi({
@@ -311,8 +311,6 @@ describe("保存中のフォーカス", () => {
       });
       const store = renderHost();
       const user = userEvent.setup();
-      const focused: Element[] = [];
-      const record = () => focused.push(document.activeElement ?? document.body);
 
       act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
       const name = await screen.findByRole("textbox", { name: "名前" });
@@ -320,20 +318,18 @@ describe("保存中のフォーカス", () => {
       const saveButton = screen.getByRole("button", { name: "保存" });
       if (start === "button") await user.click(saveButton);
       else await user.keyboard("{Enter}");
-      record();
-      expect(document.activeElement).toBe(start === "button" ? saveButton : name);
+      expect(name).toHaveAttribute("readonly");
+      expect(saveButton).not.toHaveAttribute("disabled");
+      expect(saveButton).toHaveAttribute("aria-disabled", "true");
 
       await user.type(name, "x");
       await user.click(saveButton);
       await user.keyboard("{Enter}");
-      record();
       expect(name).toHaveValue(`${folderA.name}改`);
 
       held.release();
       await waitFor(() => expect(name).not.toHaveAttribute("readonly"));
-      record();
       expect(api.requestsTo("PATCH /api/smart-folders/:id")).toHaveLength(1);
-      expect(focused).not.toContain(document.body);
       expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
     },
   );
