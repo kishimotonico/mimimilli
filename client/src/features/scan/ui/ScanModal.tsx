@@ -7,6 +7,7 @@ import { useAtomValue } from "jotai";
 import Modal, { ModalHeader } from "../../../shared/ui/dialog/Modal";
 import { cn } from "../../../shared/lib/cn";
 import { isFocusLost } from "../../../shared/lib/isFocusLost";
+import { useLatest } from "../../../shared/lib/useLatest";
 import { I } from "../../../shared/ui/Icon";
 import { useToast } from "../../../shared/ui/useToast";
 import { useScanJobStore, useScanning } from "../../../entities/scan/useScanJob";
@@ -70,8 +71,7 @@ export default function ScanModal({
     updated: recordQuery.isPending,
   };
   const [activeTab, setActiveTab] = useActiveTab(counts, pending);
-  const activeTabRef = useRef(activeTab);
-  activeTabRef.current = activeTab;
+  const activeTabRef = useLatest(activeTab);
   const landingLoading = useDelayedLoading(activeTab === null);
   const tabsRef = useRef<ScanTabsHandle>(null);
   const unregisteredPanelRef = useRef<HTMLDivElement>(null);
