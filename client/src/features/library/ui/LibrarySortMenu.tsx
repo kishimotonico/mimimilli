@@ -80,7 +80,7 @@ function ReadySortMenu({
     setSavingDefault(false);
   };
 
-  const buttonTitle = currentSortLabel ? `ソート: ${currentSortLabel}` : "ソート";
+  const buttonTooltip = currentSortLabel ? `並び順: ${currentSortLabel}` : "並び順";
 
   const options: { id: string; label: string; select: () => void }[] =
     view.kind === "value-list"
@@ -109,7 +109,7 @@ function ReadySortMenu({
             size="sm"
             icon={I.sort}
             label="ソート"
-            tooltip={buttonTitle}
+            tooltip={buttonTooltip}
             active={menu.open}
           />
         </MotionMenuTrigger>

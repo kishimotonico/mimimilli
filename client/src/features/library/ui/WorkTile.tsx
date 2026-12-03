@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { memo } from "react";
 import type { WorkListItem } from "@mimimilli/shared";
 import CoverImg from "../../../entities/work/ui/CoverImg";
@@ -92,28 +93,32 @@ function WorkTile({
           loading="lazy"
         />
         {statusLabel && (
-          <span className="mll-grid-tile__status" title={statusLabel}>
-            <I.err size={12} />
-          </span>
+          <WithTooltip content={statusLabel}>
+            <span className="mll-grid-tile__status">
+              <I.err size={12} />
+            </span>
+          </WithTooltip>
         )}
         {isPlaying && (
-          <span
-            className="mll-grid-tile__now inline-flex items-center gap-[1px]"
-            aria-label={isPlaybackActive ? "再生中" : "一時停止中"}
-            title={isPlaybackActive ? "再生中" : "一時停止中"}
-          >
-            {[6, 10, 8].map((height, i) => (
-              <span
-                key={height}
-                aria-hidden="true"
-                className={cn(
-                  "block w-[2px] origin-bottom rounded-[1px] bg-current motion-reduce:animate-none",
-                  isPlaybackActive && "motion-safe:animate-[mll-eq-bar_840ms_ease-in-out_infinite]",
-                )}
-                style={{ height, animationDelay: `${i * 120}ms` }}
-              />
-            ))}
-          </span>
+          <WithTooltip content={isPlaybackActive ? "再生中" : "一時停止中"}>
+            <span
+              className="mll-grid-tile__now inline-flex items-center gap-[1px]"
+              aria-label={isPlaybackActive ? "再生中" : "一時停止中"}
+            >
+              {[6, 10, 8].map((height, i) => (
+                <span
+                  key={height}
+                  aria-hidden="true"
+                  className={cn(
+                    "block w-[2px] origin-bottom rounded-[1px] bg-current motion-reduce:animate-none",
+                    isPlaybackActive &&
+                      "motion-safe:animate-[mll-eq-bar_840ms_ease-in-out_infinite]",
+                  )}
+                  style={{ height, animationDelay: `${i * 120}ms` }}
+                />
+              ))}
+            </span>
+          </WithTooltip>
         )}
       </span>
       <span className="mll-grid-tile__title">{work.title}</span>

@@ -1,3 +1,4 @@
+import WithTooltip from "../../../../shared/ui/tooltip/WithTooltip";
 import { useEffect, useId, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import {
@@ -91,10 +92,9 @@ interface DlsiteDiffRowProps {
 function DlsiteDiffRow({ label, view, checked, onCheckedChange }: DlsiteDiffRowProps) {
   const current = view.kind === "same" ? view.value : view.before;
   const stateWord = view.kind === "same" ? "同一" : view.kind === "unavailable" ? "対象外" : null;
-  const tooltip = view.kind === "unavailable" ? view.reason : undefined;
-  return (
+  const reason = view.kind === "unavailable" ? view.reason : undefined;
+  const row = (
     <label
-      title={tooltip}
       className={`grid grid-cols-[18px_60px_minmax(0,1fr)_18px_minmax(0,1fr)] items-center gap-1.5 border-b border-line-soft py-2 ${
         view.kind === "change" ? "" : "opacity-50"
       }`}
@@ -117,6 +117,7 @@ function DlsiteDiffRow({ label, view, checked, onCheckedChange }: DlsiteDiffRowP
       </span>
     </label>
   );
+  return reason === undefined ? row : <WithTooltip content={reason}>{row}</WithTooltip>;
 }
 
 interface DlsiteApplyDialogProps {

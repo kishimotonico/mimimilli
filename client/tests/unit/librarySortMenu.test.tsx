@@ -88,7 +88,7 @@ describe("LibrarySortMenu", () => {
     const button = screen.getByRole("button", { name: "ソート" });
 
     expect(button).toBeEnabled();
-    await expectTooltip(button, "ソート: 追加日（新しい順）");
+    await expectTooltip(button, "並び順: 追加日（新しい順）");
 
     await userEvent.click(button);
     expect(screen.getByRole("menu", { name: "ソート" })).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe("LibrarySortMenu", () => {
 
   it("今のソートが無いときはスマートフォルダーの既定のソートを表示する", async () => {
     renderSortMenu({ folderId: "recent", sort: null });
-    await expectTooltip(screen.getByRole("button", { name: "ソート" }), "ソート: 最近再生した順");
+    await expectTooltip(screen.getByRole("button", { name: "ソート" }), "並び順: 最近再生した順");
   });
 
   it("「『すべて』と同じ」のスマートフォルダーは「すべて」の既定のソートの変更に従う", async () => {
@@ -109,7 +109,7 @@ describe("LibrarySortMenu", () => {
     );
     renderSortMenu({ folderId: "fav", sort: null, folders });
 
-    await expectTooltip(screen.getByRole("button", { name: "ソート" }), "ソート: タイトル（A→Z）");
+    await expectTooltip(screen.getByRole("button", { name: "ソート" }), "並び順: タイトル（A→Z）");
   });
 
   it("矢印キーで項目間をハイライト移動でき、先頭文字でも移動できる", async () => {
@@ -175,7 +175,7 @@ describe("LibrarySortMenu", () => {
     const button = screen.getByRole("button", { name: "ソート" });
 
     expect(button).toBeEnabled();
-    await expectTooltip(button, "ソート: 件数（多い順）");
+    await expectTooltip(button, "並び順: 件数（多い順）");
 
     await userEvent.click(button);
     const menu = screen.getByRole("menu", { name: "ソート" });
@@ -208,7 +208,7 @@ describe("LibrarySortMenu", () => {
   it("追加年の値一覧は、名前順を年の古い順・新しい順と呼ぶ", async () => {
     renderSortMenu({ folderId: "by-year" });
     const button = screen.getByRole("button", { name: "ソート" });
-    await expectTooltip(button, "ソート: 年（新しい順）");
+    await expectTooltip(button, "並び順: 年（新しい順）");
 
     await userEvent.click(button);
     const menu = screen.getByRole("menu", { name: "ソート" });
@@ -233,7 +233,7 @@ describe("LibrarySortMenu", () => {
     });
     await expectTooltip(
       screen.getByRole("button", { name: "ソート" }),
-      "ソート: 再生時間（長い順）",
+      "並び順: 再生時間（長い順）",
     );
   });
 

@@ -1,6 +1,7 @@
 // 詳細パネルの再生スプリットボタン。主ボタン1つに再生アクションを集約し、
 // 隣の▾から「最初から再生」を選べる（履歴あり/再生中のときのみ意味を持つ）。
 
+import WithTooltip from "../../../../shared/ui/tooltip/WithTooltip";
 import { Menu } from "@ark-ui/react/menu";
 import type { Track } from "@mimimilli/shared";
 import { I, type IconFC } from "../../../../shared/ui/Icon";
@@ -53,29 +54,39 @@ function getMainAction(props: WorkPlayButtonProps): MainAction {
 }
 
 export function WorkPlayButton(props: WorkPlayButtonProps) {
-  const { isPlayable, isLoaded, hasResume, resumeTrack, resumeTime, onPlayFromStart } = props;
+  const { isPlayable, isLoaded, hasResume, resumeTime, onPlayFromStart } = props;
   const main = getMainAction(props);
   const MainIcon = main.icon;
   // ▾は「最初から再生」が主ボタンと別の意味を持つときだけ出す。ロード中（再生/一時停止）
   // か、非ロードで履歴ありのときは主ボタンが「続きから」/トグルなので▾に意味がある。
   // 非ロードで履歴なしは主ボタン自体が既に「最初から再生」なので▾は省略する。
   const showMenuTrigger = isPlayable && (isLoaded || hasResume);
-  const title =
-    resumeTrack && hasResume ? `${resumeTrack.title} · ${resumeTime} から再開` : main.label;
+  const tooltip = isLoaded
+    ? main.label === main.text
+      ? null
+      : main.label
+    : hasResume && isPlayable
+      ? `続きから ${resumeTime}`
+      : main.label;
+
+  const button = (
+    <button
+      type="button"
+      className={`mle-prv__playbtn ${showMenuTrigger ? "has-caret" : ""}`}
+      disabled={!isPlayable}
+      aria-label={main.label}
+      onClick={main.onClick}
+    >
+      <MainIcon size={12} />
+      <span>{main.text}</span>
+    </button>
+  );
+  const playButton =
+    tooltip === null ? button : <WithTooltip content={tooltip}>{button}</WithTooltip>;
 
   return (
     <div className="mle-prv__playsplit">
-      <button
-        type="button"
-        className={`mle-prv__playbtn ${showMenuTrigger ? "has-caret" : ""}`}
-        disabled={!isPlayable}
-        aria-label={main.label}
-        title={title}
-        onClick={main.onClick}
-      >
-        <MainIcon size={12} />
-        <span>{main.text}</span>
-      </button>
+      {playButton}
       {showMenuTrigger && <PlayFromStartMenu onPlayFromStart={onPlayFromStart} />}
     </div>
   );

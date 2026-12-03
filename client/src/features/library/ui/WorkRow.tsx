@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import type { WorkListItem } from "@mimimilli/shared";
 import CoverImg from "../../../entities/work/ui/CoverImg";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
@@ -91,9 +92,11 @@ export default function WorkRow({
       <div className="mll-wrow__body">
         <span className="mll-wrow__title">
           {statusLabel && (
-            <span className="mll-wrow__status" title={statusLabel}>
-              <I.err size={11} />
-            </span>
+            <WithTooltip content={statusLabel}>
+              <span className="mll-wrow__status">
+                <I.err size={11} />
+              </span>
+            </WithTooltip>
           )}
           {work.title}
         </span>
@@ -101,23 +104,25 @@ export default function WorkRow({
       </div>
       <div className="mll-wrow__meta">
         {isPlaying && (
-          <span
-            className="now inline-flex items-center gap-[1px]"
-            aria-label={isPlaybackActive ? "再生中" : "一時停止中"}
-            title={isPlaybackActive ? "再生中" : "一時停止中"}
-          >
-            {[6, 10, 8].map((height, i) => (
-              <span
-                key={height}
-                aria-hidden="true"
-                className={cn(
-                  "block w-[2px] origin-bottom rounded-[1px] bg-current motion-reduce:animate-none",
-                  isPlaybackActive && "motion-safe:animate-[mll-eq-bar_840ms_ease-in-out_infinite]",
-                )}
-                style={{ height, animationDelay: `${i * 120}ms` }}
-              />
-            ))}
-          </span>
+          <WithTooltip content={isPlaybackActive ? "再生中" : "一時停止中"}>
+            <span
+              className="now inline-flex items-center gap-[1px]"
+              aria-label={isPlaybackActive ? "再生中" : "一時停止中"}
+            >
+              {[6, 10, 8].map((height, i) => (
+                <span
+                  key={height}
+                  aria-hidden="true"
+                  className={cn(
+                    "block w-[2px] origin-bottom rounded-[1px] bg-current motion-reduce:animate-none",
+                    isPlaybackActive &&
+                      "motion-safe:animate-[mll-eq-bar_840ms_ease-in-out_infinite]",
+                  )}
+                  style={{ height, animationDelay: `${i * 120}ms` }}
+                />
+              ))}
+            </span>
+          </WithTooltip>
         )}
         {!isPlaying && work.bookmarked && (
           <span className="fav">
