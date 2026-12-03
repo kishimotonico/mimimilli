@@ -24,7 +24,7 @@
 }
 
 .mle-tooltip[data-tone="inverse"] {
-  --tooltip-bg: oklch(98% 0.004 85);
+  --tooltip-bg: var(--paper-1);
   --tooltip-fg: var(--ink-0);
   --tooltip-key-bg: var(--paper-3);
   --tooltip-key-fg: var(--ink-1);

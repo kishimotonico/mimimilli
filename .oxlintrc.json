@@ -52,7 +52,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -135,7 +140,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -239,7 +249,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -343,7 +358,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -447,7 +467,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -551,7 +576,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -655,7 +685,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -759,7 +794,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -863,7 +903,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -967,7 +1012,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
               }
             ]
           }
@@ -1130,7 +1180,12 @@
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
-                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "importNamePattern": "^(Tooltip|useTooltip)",
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -1151,7 +1206,12 @@
         "patterns": [
           {
             "group": ["@ark-ui/react/tooltip"],
-            "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+            "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+          },
+          {
+            "group": ["@ark-ui/react"],
+            "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+            "importNamePattern": "^(Tooltip|useTooltip)"
           }
         ]
       }

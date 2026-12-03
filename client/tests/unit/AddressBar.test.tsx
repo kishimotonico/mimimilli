@@ -2,8 +2,7 @@
 // 作品一覧（works）・値一覧（value-list）のどちらも同じ viewMode に従うため、
 // 表示の種類に関わらずボタンの active 状態は viewMode と一致する。
 
-import { expectTooltip } from "../helpers/tooltip";
-import TooltipHost from "../../src/shared/ui/tooltip/TooltipHost";
+import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 import { createElement } from "react";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,13 +50,10 @@ function renderAddressBar(options?: {
       createElement(
         JotaiProvider,
         { store },
-        createElement(
-          LibraryNavigationProvider,
-          null,
-          createElement(TooltipHost, null, createElement(AddressBar)),
-        ),
+        createElement(LibraryNavigationProvider, null, createElement(AddressBar)),
       ),
     ),
+    { wrapper: TooltipHostWrapper },
   );
 
   return { store };

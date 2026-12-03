@@ -15,8 +15,7 @@ import { libraryRouteAtom } from "../../src/entities/library/model/navigationAto
 import { apiError, mockApi } from "../helpers/api";
 import { buildSmartFolder, defaultSmartFolders, seedSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
-import { expectTooltip } from "../helpers/tooltip";
-import TooltipHost from "../../src/shared/ui/tooltip/TooltipHost";
+import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 import { buildNav } from "./fixtures/libraryNav";
 
 function renderSortMenu(options?: {
@@ -61,10 +60,11 @@ function renderSortMenu(options?: {
           LibraryNavigationProvider,
           null,
           createElement(GlobalToast),
-          createElement(TooltipHost, null, createElement(LibrarySortMenu)),
+          createElement(LibrarySortMenu),
         ),
       ),
     ),
+    { wrapper: TooltipHostWrapper },
   );
 
   return { store, queryClient, api };

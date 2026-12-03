@@ -21,13 +21,19 @@ export const CLIENT_LAYER_RULES = [
   },
 ];
 
-export const TOOLTIP_IMPORT_RESTRICTION = {
-  group: ["@ark-ui/react/tooltip"],
-  message:
-    "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
-};
+const TOOLTIP_IMPORT_MESSAGE =
+  "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す";
 
-export const TOOLTIP_FOLDER_GLOB = "**/client/src/shared/ui/tooltip/**";
+export const TOOLTIP_IMPORT_RESTRICTIONS = [
+  { group: ["@ark-ui/react/tooltip"], message: TOOLTIP_IMPORT_MESSAGE },
+  {
+    group: ["@ark-ui/react"],
+    importNamePattern: "^(Tooltip|useTooltip)",
+    message: TOOLTIP_IMPORT_MESSAGE,
+  },
+];
+
+const TOOLTIP_FOLDER_GLOB = "**/client/src/shared/ui/tooltip/**";
 
 export const FEATURE_SIBLING_MESSAGE = (from, to) =>
   `features/${from} から features/${to} への sibling import は禁止`;
@@ -88,7 +94,11 @@ export function oxlintRestricted(patterns) {
   return [
     "error",
     {
-      patterns: patterns.map(({ group, message }) => ({ group, message })),
+      patterns: patterns.map(({ group, message, importNamePattern }) => ({
+        group,
+        message,
+        ...(importNamePattern && { importNamePattern }),
+      })),
     },
   ];
 }
@@ -113,7 +123,7 @@ export function buildOxlintLayerOverrides(featureNames) {
     overrides.push({
       files: [`**/client/src/${rule.from}/**`],
       rules: {
-        "no-restricted-imports": oxlintRestricted([...patterns, TOOLTIP_IMPORT_RESTRICTION]),
+        "no-restricted-imports": oxlintRestricted([...patterns, ...TOOLTIP_IMPORT_RESTRICTIONS]),
       },
     });
     if (rule.from === "shared") {
@@ -141,7 +151,7 @@ export function buildOxlintLayerOverrides(featureNames) {
         group: siblingImportGroups(to),
         message: FEATURE_SIBLING_MESSAGE(from, to),
       })),
-      TOOLTIP_IMPORT_RESTRICTION,
+      ...TOOLTIP_IMPORT_RESTRICTIONS,
     );
     overrides.push({
       files: [`**/client/src/features/${from}/**`],

@@ -7,8 +7,7 @@ import type { TagPrefix } from "@mimimilli/shared";
 import TagPrefixSettings from "../../src/features/settings/ui/TagPrefixSettings";
 import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
 import { buildTagPrefix } from "../helpers/builders";
-import { expectTooltip } from "../helpers/tooltip";
-import TooltipHost from "../../src/shared/ui/tooltip/TooltipHost";
+import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 
 const PREFIXES: TagPrefix[] = [
   buildTagPrefix({ prefix: "cv", label: "CV", color: "cv", protected: true, order: 0 }),
@@ -22,11 +21,8 @@ function renderSettings() {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
-    createElement(
-      QueryClientProvider,
-      { client: queryClient },
-      createElement(TooltipHost, null, createElement(TagPrefixSettings)),
-    ),
+    createElement(QueryClientProvider, { client: queryClient }, createElement(TagPrefixSettings)),
+    { wrapper: TooltipHostWrapper },
   );
 }
 

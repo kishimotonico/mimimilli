@@ -1,10 +1,28 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect } from "vitest";
+import type { ReactNode } from "react";
+import { expect, vi } from "vitest";
+import TooltipHost from "../../src/shared/ui/tooltip/TooltipHost";
 
-/** ホバーで開くまで待ち、出ているツールチップの文言を検査して閉じる（無効なボタンも対象） */
+/** render の `wrapper` に渡す。ツールチップを検査するテストだけが使う */
+export function TooltipHostWrapper({ children }: { children: ReactNode }) {
+  return <TooltipHost>{children}</TooltipHost>;
+}
+
+/** ホバーして開くまで進め、ツールチップの文言を検査して閉じきる（無効なボタンも対象） */
 export async function expectTooltip(trigger: HTMLElement, text: string) {
-  await userEvent.hover(trigger);
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(text);
-  await userEvent.unhover(trigger);
+  const ownsTimers = !vi.isFakeTimers();
+  if (ownsTimers) vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.hover(trigger);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(text);
+    expect(trigger).toHaveAttribute("data-current");
+    await user.unhover(trigger);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  } finally {
+    if (ownsTimers) vi.useRealTimers();
+  }
 }

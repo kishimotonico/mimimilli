@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Menu } from "@ark-ui/react/menu";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SHORTCUTS } from "../../src/shared/lib/shortcuts";
 import IconButton from "../../src/shared/ui/IconButton";
 import { I } from "../../src/shared/ui/Icon";
 import {
+  MenuPopup,
   MotionMenuRoot,
   MotionMenuTrigger,
   useMotionMenu,
@@ -34,6 +36,22 @@ function MenuTrigger() {
       <MotionMenuTrigger>
         <IconButton icon={I.sort} label="並び順" tooltip="並び順: 追加日" />
       </MotionMenuTrigger>
+    </MotionMenuRoot>
+  );
+}
+
+function RawMenuTrigger() {
+  const menu = useMotionMenu();
+  return (
+    <MotionMenuRoot handle={menu}>
+      <MotionMenuTrigger>
+        <WithTooltip content="生の層トリガー">
+          <button>raw</button>
+        </WithTooltip>
+      </MotionMenuTrigger>
+      <MenuPopup aria-label="メニュー">
+        <Menu.Item value="a">項目</Menu.Item>
+      </MenuPopup>
     </MotionMenuRoot>
   );
 }
@@ -105,6 +123,28 @@ describe("ツールチップ", () => {
     await user.hover(trigger);
     await flush(600);
     expect(tip()).toBeNull();
+  });
+
+  it("MotionMenuTrigger > WithTooltip > button でも層が開き、id と data-scope は menu のものが残る", async () => {
+    for (const withHost of [true, false]) {
+      const { unmount } = render(
+        withHost ? (
+          <TooltipHost>
+            <RawMenuTrigger />
+          </TooltipHost>
+        ) : (
+          <RawMenuTrigger />
+        ),
+      );
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const trigger = screen.getByRole("button", { name: "raw" });
+      expect(trigger.id).toMatch(/^menu:/);
+      expect(trigger).toHaveAttribute("data-scope", "menu");
+      await user.click(trigger);
+      expect(await screen.findByRole("menu")).toBeInTheDocument();
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      unmount();
+    }
   });
 
   it("aria-expanded が true のトリガーはホバーで開かない", async () => {

@@ -1,5 +1,6 @@
 import { Tooltip, useTooltip } from "@ark-ui/react/tooltip";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useLatest } from "../../lib/useLatest";
 import { LAYER_GUTTER } from "../layer/layerPositioning";
 import { TooltipHostContext } from "./tooltipContext";
 
@@ -15,11 +16,8 @@ export default function TooltipHost({ children }: { children: ReactNode }) {
     positioning: { strategy: "fixed", gutter: LAYER_GUTTER },
   });
 
-  const apiRef = useRef(api);
+  const apiRef = useLatest(api);
   const tabRef = useRef(false);
-  useEffect(() => {
-    apiRef.current = api;
-  });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -29,18 +27,20 @@ export default function TooltipHost({ children }: { children: ReactNode }) {
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === "Tab") tabRef.current = false;
     };
-    const onPointerDown = () => {
+    const resetTab = () => {
       tabRef.current = false;
     };
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("keyup", onKeyUp, true);
-    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointerdown", resetTab, true);
+    window.addEventListener("blur", resetTab);
     return () => {
+      window.removeEventListener("blur", resetTab);
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
-      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("pointerdown", resetTab, true);
     };
-  }, []);
+  }, [apiRef]);
 
   const value = useMemo(() => ({ api, isTabNavigation: () => tabRef.current }), [api]);
 
