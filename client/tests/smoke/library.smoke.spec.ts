@@ -760,7 +760,7 @@ test("スキャン完了後に候補を選択登録でき、問題をFilesで確
     "true",
   );
   await expect(dialog).toBeHidden();
-  await expect(fileRow(page, "RJ501001_夜更けの図書室で囁き朗読")).toHaveClass(/is-on/);
+  await expect(fileRow(page, "夜更けの図書室で囁き朗読")).toHaveClass(/is-on/);
 
   assertNoErrors(tracker);
 });
