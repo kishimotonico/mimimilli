@@ -4,12 +4,12 @@ import { useSetAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import type { NormalizedTag, Work } from "@mimimilli/shared";
 import type { ReadyLibraryViewState } from "../../model/useLibraryNavigation";
-import { useLibraryWorkPatchMutations } from "../../model/useLibraryQueries";
+import { useLibraryBookmarkMutation } from "../../model/useLibraryQueries";
 import { useUnregisterWorkMutation } from "../../../../entities/work/model/workMutations";
 import { deselectUnregisteredWorkAtom } from "../../../../entities/library/model/navigationActions";
 import { neighborInCachedWorks } from "../../model/neighborInCachedWorks";
 import { focusListAfterRemoval } from "../focusListEntry";
-import { WorkDetail } from "./WorkDetail";
+import { WorkPane } from "./WorkPane";
 
 interface WorkDetailPatchScopeProps {
   work: Work;
@@ -17,21 +17,18 @@ interface WorkDetailPatchScopeProps {
   searchQuery: string;
   playingTrackIndex: number | null;
   isPlaybackActive?: boolean;
-  tagSuggestions: string[];
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
-  layout?: "pane" | "full";
-  onExpand?: () => void;
-  onGoToPlayingScreen?: () => void;
+  onOpenWorkPage: () => void;
 }
 
-/** 作品単位で PATCH mutation を生成する。親で key={work.id} を付けてマウントし直すこと。 */
+/** 作品単位でブックマークと登録解除の mutation を生成する。親で key={work.id} を付けてマウントし直すこと。 */
 export function WorkDetailPatchScope({
   work,
   nav,
   searchQuery,
   ...rest
 }: WorkDetailPatchScopeProps) {
-  const workPatchMutations = useLibraryWorkPatchMutations(nav.view, searchQuery);
+  const bookmarkMutation = useLibraryBookmarkMutation(nav.view, searchQuery);
   const deleteMutation = useUnregisterWorkMutation();
   const queryClient = useQueryClient();
   const deselectUnregisteredWork = useSetAtom(deselectUnregisteredWorkAtom);
@@ -52,9 +49,9 @@ export function WorkDetailPatchScope({
 
   return (
     <div ref={detailRootRef} className="contents">
-      <WorkDetail
+      <WorkPane
         work={work}
-        workPatchMutations={workPatchMutations}
+        bookmarkMutation={bookmarkMutation}
         deleteMutation={deleteMutation}
         prepareUnregister={prepareUnregister}
         {...rest}

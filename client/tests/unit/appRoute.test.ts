@@ -7,7 +7,6 @@ import {
   type AppRoute,
 } from "../../src/entities/navigation/model/appRoute";
 import { appRouteAtom, setAppModeAtom } from "../../src/entities/navigation/model/appRouteStore";
-import { showLibraryWorkAtom } from "../../src/entities/library/model/navigationActions";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import {
   filesRelPathAtom,
@@ -83,18 +82,6 @@ describe("appRouteAtom と派生atom", () => {
 });
 
 describe("複数の項目を変える操作は1回の遷移になる", () => {
-  it("再生中の作品をLibraryで表示する操作は、Filesからでも1回のpushで全作品一覧の選択状態へ移る", () => {
-    history.replaceState(null, "", "/files/dlsite");
-    const store = createStore();
-
-    store.set(showLibraryWorkAtom, "work-1");
-
-    expect(store.get(appRouteAtom).mode).toBe("library");
-    expect(store.get(libraryRouteAtom).folderId).toBe("all");
-    expect(store.get(libraryRouteAtom).selectedWorkId).toBe("work-1");
-    expect(pendingWrites(store)).toEqual(["push"]);
-  });
-
   it("「Filesで開く」はFiles表示中でもpushになる", () => {
     history.replaceState(null, "", "/files/dlsite");
     const store = createStore();

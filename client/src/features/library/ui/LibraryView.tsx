@@ -3,7 +3,6 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { isHasErrorOnly, normalizeSearchQuery } from "@mimimilli/shared";
 import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
 import { libraryViewModeAtom } from "../model/atoms";
-import { openNowPlayingLayerAtom } from "../../../entities/navigation/model/appRouteStore";
 import { openWorkDetailAtom } from "../../../entities/work/model/navigationActions";
 import { buildEmptyWorksMessage } from "../model/emptyWorks";
 import { useLibraryNavigation, type ReadyLibraryNavigation } from "../model/useLibraryNavigation";
@@ -59,7 +58,6 @@ function LibraryViewBody({
   const { view } = nav;
   const searchQuery = view.q;
   const debouncedSearchQuery = useLibraryDebouncedSearchQuery(searchQuery);
-  const openNowPlaying = useSetAtom(openNowPlayingLayerAtom);
   const openWorkDetail = useSetAtom(openWorkDetailAtom);
   const viewMode = useAtomValue(libraryViewModeAtom);
 
@@ -69,7 +67,6 @@ function LibraryViewBody({
     isGroupValuesError,
     selectedWork,
     workDetailQuery,
-    tagSuggestions,
     tagPrefixes,
     isTagPrefixesError,
     refetchTagPrefixes,
@@ -100,7 +97,6 @@ function LibraryViewBody({
   const previewActions = useLibraryPreviewActions({
     selectedWork,
     openWorkDetail,
-    openNowPlaying,
   });
 
   return (
@@ -180,7 +176,6 @@ function LibraryViewBody({
                 dockedBarActive={dockedBarActive}
                 isErrorRow={isErrorRow}
                 missingWorksCount={missingWorksCountQuery.data}
-                tagSuggestions={tagSuggestions}
                 searchQuery={searchQuery}
                 onClearSearch={() => nav.setSearchQuery("")}
                 selectedWork={selectedWork}

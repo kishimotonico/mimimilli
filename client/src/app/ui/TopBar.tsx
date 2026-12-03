@@ -12,12 +12,23 @@ import {
   playerIsActiveAtom,
   playerStatusAtom,
   playingTrackTitleAtom,
+  playingWorkIdAtom,
 } from "../../entities/player/model/atoms";
+import { openWorkDetailAtom } from "../../entities/work/model/navigationActions";
+import type { PlaybackStatus } from "../../entities/player/model/playerCoreState";
 import { cn } from "../../shared/lib/cn";
 import { resolveFocusReturnTarget } from "../../shared/ui/layer/focusReturnTarget";
 import { hasDialogLayer } from "../../shared/ui/layer/layerDom";
 import { useScanEntryStatus } from "../../features/scan/model/useScanEntryStatus";
 import ScanEntryButton from "./ScanEntryButton";
+
+function PulseDot({ status }: { status: PlaybackStatus }) {
+  return (
+    <span
+      className={cn("dot", status === "playing" && "is-playing", status === "error" && "is-error")}
+    />
+  );
+}
 
 export default function TopBar() {
   const setActiveModal = useSetAtom(activeModalAtom);
@@ -32,9 +43,10 @@ export default function TopBar() {
   const isPlaying = useAtomValue(playerIsActiveAtom);
   const playingTrack = useAtomValue(playingTrackTitleAtom);
   const playerStatus = useAtomValue(playerStatusAtom);
-  const isActivelyPlaying = playerStatus === "playing";
+  const playingWorkId = useAtomValue(playingWorkIdAtom);
+  const openWorkDetail = useSetAtom(openWorkDetailAtom);
   const pulseLabel =
-    playerStatus === "error" ? "再生エラー" : isActivelyPlaying ? "再生中" : "一時停止中";
+    playerStatus === "error" ? "再生エラー" : playerStatus === "playing" ? "再生中" : "一時停止中";
 
   const placeholder = "ライブラリを検索（タイトル · CV · タグ · RJ ...）";
 
@@ -86,19 +98,26 @@ export default function TopBar() {
       {isPlaying && playingTrack && (
         <>
           <div className="mll-bar__divider" />
-          <WithTooltip content={pulseLabel}>
-            <div className="mll-bar__pulse">
-              <span
-                className={cn(
-                  "dot",
-                  isActivelyPlaying && "is-playing",
-                  playerStatus === "error" && "is-error",
-                )}
-                aria-label={pulseLabel}
-              />
-              <span className="lbl">{playingTrack}</span>
-            </div>
-          </WithTooltip>
+          {playingWorkId ? (
+            <WithTooltip content="作品ページ">
+              <button
+                type="button"
+                className="mll-bar__pulse is-link"
+                aria-label={`${pulseLabel}: ${playingTrack}`}
+                onClick={() => openWorkDetail(playingWorkId)}
+              >
+                <PulseDot status={playerStatus} />
+                <span className="lbl">{playingTrack}</span>
+              </button>
+            </WithTooltip>
+          ) : (
+            <WithTooltip content={pulseLabel}>
+              <div className="mll-bar__pulse">
+                <PulseDot status={playerStatus} />
+                <span className="lbl">{playingTrack}</span>
+              </div>
+            </WithTooltip>
+          )}
         </>
       )}
 

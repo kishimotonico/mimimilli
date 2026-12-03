@@ -24,7 +24,7 @@ const libraryRoute: AppRoute = {
     groupSort: "name-desc",
     seed: 4242,
   },
-  layer: { kind: "nowPlaying" },
+  layer: { kind: "focus" },
 };
 
 describe("appRouteCodec", () => {
@@ -37,7 +37,7 @@ describe("appRouteCodec", () => {
       sort: "title-asc",
       groupSort: "name-desc",
       seed: 4242,
-      layer: { kind: "nowPlaying" },
+      layer: { kind: "focus" },
     });
   });
 
@@ -103,7 +103,7 @@ describe("appRouteCodec", () => {
     const opened = (entryState: unknown) =>
       appRouteCodec.parse("/library/all", entryState).apply(libraryRoute).layer;
 
-    expect(opened({ layer: { kind: "nowPlaying" } })).toEqual({ kind: "nowPlaying" });
+    expect(opened({ layer: { kind: "focus" } })).toEqual({ kind: "focus" });
     expect(opened(undefined)).toBeNull();
     expect(opened({ layer: null })).toBeNull();
     expect(opened({ layer: { kind: "other" } })).toBeNull();

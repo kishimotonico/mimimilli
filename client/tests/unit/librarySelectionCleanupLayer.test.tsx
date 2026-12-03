@@ -9,10 +9,10 @@ import { useLibrarySelectionCleanup } from "../../src/features/library/model/use
 import { clearPendingOps, pendingWrites, seedLibraryRoute, seedRoute } from "../helpers/route";
 
 function openLayer(store: ReturnType<typeof createStore>) {
-  seedRoute(store, (route) => ({ ...route, layer: { kind: "nowPlaying" } }));
+  seedRoute(store, (route) => ({ ...route, layer: { kind: "focus" } }));
 }
 
-describe("背景の選択解除と再生中の層", () => {
+describe("背景の選択解除と集中モード（層）", () => {
   it("選択の解除は補正なので、層を保ち履歴を置き換える", () => {
     const store = createStore();
     seedLibraryRoute(store, { selectedWorkId: "w1" });

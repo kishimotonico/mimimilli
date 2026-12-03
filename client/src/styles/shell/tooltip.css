@@ -1,4 +1,4 @@
-/* ツールチップ（shared/ui/tooltip）。body へポータルされるので、没入面の反転は data-tone で切り替える。
+/* ツールチップ（shared/ui/tooltip）。body へポータルされるので、集中モードの反転は data-tone で切り替える。
    z-index は ダイアログ（40）・メニューなど（50）より上、トースト未満。 */
 
 .mle-tooltip {
@@ -45,4 +45,24 @@
   font-family: var(--font-mono);
   font-size: 10px;
   line-height: 1;
+}
+
+/* 見出しの下に等幅の補足（物理パスなど）を添える形。長いパスを折り返せるよう幅を広げる。 */
+.mle-tooltip[data-detail] {
+  max-width: 360px;
+}
+.mle-tooltip__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mle-tooltip__title {
+  font-weight: 600;
+}
+.mle-tooltip__detail {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }

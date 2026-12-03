@@ -4,10 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createStore, Provider } from "jotai";
 import { describe, expect, it, vi } from "vitest";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import {
-  appRouteAtom,
-  openNowPlayingLayerAtom,
-} from "../../src/entities/navigation/model/appRouteStore";
+import { appRouteAtom, openFocusModeAtom } from "../../src/entities/navigation/model/appRouteStore";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
 import { toastRequests } from "../helpers/toasts";
@@ -292,13 +289,13 @@ describe("保存のあとの行き先（保存を始めたときの route から
     seedLibraryRoute(store, { folderId: USER_ID, selectedTags: nts(["ASMR"]) });
     const pending = editor.patch(USER_ID, { condition: write.condition }, { reenter: true });
     await vi.waitFor(() => expect(release).toBeTypeOf("function"));
-    store.set(openNowPlayingLayerAtom);
+    store.set(openFocusModeAtom);
     clearPendingOps(store);
 
     release();
     await pending;
 
-    expect(store.get(appRouteAtom)).toMatchObject({ layer: { kind: "nowPlaying" } });
+    expect(store.get(appRouteAtom)).toMatchObject({ layer: { kind: "focus" } });
     expect(store.get(libraryRouteAtom).selectedTags).toEqual(["ASMR"]);
     expect(pendingWrites(store)).toEqual([]);
   });

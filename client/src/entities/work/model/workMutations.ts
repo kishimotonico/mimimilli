@@ -14,8 +14,9 @@ import type {
   DlsiteApplyResponse,
   DlsitePreview,
   DlsiteStateUpdateBody,
-  NormalizedTag,
+  PlayHistory,
   DlsiteRegistrationApply,
+  NormalizedTag,
   ScanCandidatesResponse,
   UnregisterMissingWorksResult,
   UrlEntry,
@@ -27,6 +28,7 @@ import type {
 import {
   addWorkTag,
   applyDlsiteInfo,
+  clearPlayHistory,
   createWork,
   deleteWork,
   fetchDlsiteInfo,
@@ -37,6 +39,7 @@ import {
   reassignIdentityConflict,
   registerScanCandidates,
   reloadWork,
+  restorePlayHistory,
   type ScanCandidatesRegisterOutcome,
   removeWorkTag,
   unregisterMissingWorks,
@@ -48,30 +51,33 @@ import {
   updateCachesAfterDlsiteSyncFetch,
   updateCachesAfterIdentityReassign,
   updateCachesAfterMissingUnregistration,
+  updateCachesAfterPlayHistoryChange,
   updateCachesAfterRegistration,
   updateCachesAfterSourceEdit,
+  updateCachesAfterPlayHistoryRestoreFailure,
   updateCachesAfterSourceEditFailure,
   updateCachesAfterUnregistration,
   updateCachesAfterWorkReload,
 } from "./workCacheUpdates";
 
-/** 一括draft保存（ADR-0025）の変数。未変更のフィールドはキー自体を含めない */
-export type EditWorkSourceVariables = {
+/** 正本の部分更新（ADR-0025）。変えないフィールドはキー自体を含めない */
+type PatchWorkSourceVariables = {
   workId: string;
   sourceRevision: string;
   title?: string;
+  /** 全置換。1タグずつの変更は意図コマンド（useAddWorkTagMutation など）で送る */
   tags?: NormalizedTag[];
   urls?: UrlEntry[];
 };
 export type WorkTagVariables = { workId: string; tag: string };
 export type BookmarkWorkVariables = { workId: string; bookmarked: boolean };
 
-export type EditWorkSourceMutation = UseMutationResult<
+type PatchWorkSourceMutation = UseMutationResult<
   WorkSourceMutationResult,
   Error,
-  EditWorkSourceVariables
+  PatchWorkSourceVariables
 >;
-export type WorkTagMutation = UseMutationResult<WorkSourceMutationResult, Error, WorkTagVariables>;
+type WorkTagMutation = UseMutationResult<WorkSourceMutationResult, Error, WorkTagVariables>;
 export type BookmarkWorkMutation = UseMutationResult<
   { bookmarked: boolean },
   Error,
@@ -104,8 +110,8 @@ function useSourceEditMutation<TVariables extends { workId: string }>(
   });
 }
 
-export function useEditWorkSourceMutation(): EditWorkSourceMutation {
-  return useSourceEditMutation<EditWorkSourceVariables>(
+export function usePatchWorkSourceMutation(): PatchWorkSourceMutation {
+  return useSourceEditMutation<PatchWorkSourceVariables>(
     ({ workId, sourceRevision, title, tags, urls }) =>
       patchWorkSource(workId, { sourceRevision, title, tags, urls }),
   );
@@ -148,6 +154,27 @@ export function useBookmarkWorkMutation(options?: {
       await updateCachesAfterBookmark(queryClient, change, activeList?.queryKey ?? null);
     },
     onError: (_error, { workId }) => updateCachesAfterSourceEditFailure(queryClient, workId),
+  });
+}
+
+/** 再開位置と最後に再生した日時を消す。結果は消す前の値で、取り消しは useRestorePlayHistoryMutation に渡す */
+export function useClearPlayHistoryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<PlayHistory, Error, string>({
+    mutationFn: (workId) => clearPlayHistory(workId),
+    onSuccess: (_previous, workId) =>
+      updateCachesAfterPlayHistoryChange(queryClient, workId, { resume: null, lastPlayedAt: null }),
+  });
+}
+
+export function useRestorePlayHistoryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, { workId: string; history: PlayHistory }>({
+    mutationFn: ({ workId, history }) => restorePlayHistory(workId, history),
+    onSuccess: (_data, { workId, history }) =>
+      updateCachesAfterPlayHistoryChange(queryClient, workId, history),
+    onError: (_error, { workId }) =>
+      updateCachesAfterPlayHistoryRestoreFailure(queryClient, workId),
   });
 }
 

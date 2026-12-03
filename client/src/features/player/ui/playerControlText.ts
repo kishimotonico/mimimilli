@@ -12,7 +12,7 @@ export const PLAYER_CONTROL_TEXT = {
   seekBackward: { text: "10秒戻る", shortcut: SHORTCUTS.seekBackward },
   seekForward: { text: "10秒進む", shortcut: SHORTCUTS.seekForward },
   loop: { text: "ループ" },
-  channelSwap: { text: "左右チャンネル入替" },
+  playbackOptions: { text: "再生オプション" },
   playbackRate: { text: "再生速度" },
 } as const satisfies Record<string, PlayerControlText>;
 

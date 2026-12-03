@@ -3,12 +3,15 @@
 import { usePlaybackProgress } from "../model/usePlaybackProgress";
 import { useSeekDrag } from "./useSeekDrag";
 import { formatTime, formatDuration } from "../../../shared/lib/format";
+import type { PlayerState } from "../model/usePlayerState";
+import AbRepeatMarks from "./AbRepeatMarks";
 
 interface PopupSeekProps {
   onSeek: (t: number) => void;
+  abRepeat: PlayerState["abRepeat"];
 }
 
-export default function PopupSeek({ onSeek }: PopupSeekProps) {
+export default function PopupSeek({ onSeek, abRepeat }: PopupSeekProps) {
   const { currentTime, duration, pct } = usePlaybackProgress();
   const seek = useSeekDrag({ duration, currentTime, onSeek });
 
@@ -27,6 +30,7 @@ export default function PopupSeek({ onSeek }: PopupSeekProps) {
       >
         <div className="mle-popup__seek-track">
           <div className="mle-popup__seek-fill" style={{ width: `${Math.min(100, pct)}%` }} />
+          <AbRepeatMarks abRepeat={abRepeat} duration={duration} labeled />
           <div className="mle-popup__seek-thumb" style={{ left: `${Math.min(100, pct)}%` }} />
         </div>
       </div>

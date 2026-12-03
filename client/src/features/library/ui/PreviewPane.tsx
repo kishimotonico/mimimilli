@@ -4,7 +4,7 @@ import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { I } from "../../../shared/ui/Icon";
 import { WorkDetailPatchScope } from "./preview/WorkDetailPatchScope";
 
-// 作品詳細のプレビュー。ADR-0012 §3 により、結果面は常に全幅で表示し、
+// 作品の右ペイン（見るだけ）。ADR-0012 §3 により、結果面は常に全幅で表示し、
 // プレビューは作品選択時にだけスライドインする（LibraryView 側で AnimatePresence を使って配線）。
 
 interface PreviewPaneProps {
@@ -17,15 +17,12 @@ interface PreviewPaneProps {
   playingTrackIndex: number | null;
   isPlaybackActive?: boolean;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
-  tagSuggestions: string[];
   nav: ReadyLibraryViewState & Pick<LibraryViewActions, "selectWork">;
   searchQuery: string;
   /** grid/listスライドインどちらの経路でも同じ閉じ方にする。 */
   onClose: () => void;
-  /** 全画面詳細（/work/:id）へ遷移する */
-  onExpand: () => void;
-  /** 表示中の作品が再生中の作品と一致するときだけ渡す */
-  onGoToPlayingScreen?: () => void;
+  /** 作品ページ（/work/:id）へ遷移する */
+  onOpenWorkPage: () => void;
 }
 
 export default function PreviewPane({
@@ -36,17 +33,15 @@ export default function PreviewPane({
   playingTrackIndex,
   isPlaybackActive,
   onTagClick,
-  tagSuggestions,
   nav,
   searchQuery,
   onClose,
-  onExpand,
-  onGoToPlayingScreen,
+  onOpenWorkPage,
 }: PreviewPaneProps) {
   return (
     <div className="mle-prv-anchor">
       <button type="button" className="mle-prv__close" aria-label="詳細を閉じる" onClick={onClose}>
-        <I.chev size={14} />
+        <I.x size={14} />
       </button>
       <div className="mle-prv">
         {selectedWork ? (
@@ -57,10 +52,8 @@ export default function PreviewPane({
             searchQuery={searchQuery}
             playingTrackIndex={playingTrackIndex}
             isPlaybackActive={isPlaybackActive}
-            tagSuggestions={tagSuggestions}
             onTagClick={onTagClick}
-            onExpand={onExpand}
-            onGoToPlayingScreen={onGoToPlayingScreen}
+            onOpenWorkPage={onOpenWorkPage}
           />
         ) : isSelectedWorkLoading ? (
           <CollectionStatus variant="list" kind="loading" />

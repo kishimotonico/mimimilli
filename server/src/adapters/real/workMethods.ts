@@ -8,6 +8,7 @@ import type {
   IdentityConflictReassignBody,
   IdentityConflict,
   NormalizedTag,
+  PlayHistory,
   ResumeBody,
   Work,
   WorkBookmarkPatch,
@@ -381,6 +382,24 @@ export function createWorkMethods(deps: {
     async touchLastPlayed(id: string): Promise<boolean> {
       if (!catalog.workExists(id)) return false;
       return user.touchLastPlayed(id);
+    },
+
+    async clearPlayHistory(id: string): Promise<PlayHistory | null> {
+      if (!catalog.workExists(id)) return null;
+      return user.clearPlayHistory(id);
+    },
+
+    async restorePlayHistory(id: string, history: PlayHistory): Promise<boolean> {
+      if (!catalog.workExists(id)) return false;
+      if (history.resume) {
+        const track = catalog.resolveResumeTrackDuration(
+          id,
+          history.resume.playlistId,
+          history.resume.trackId,
+        );
+        validateResumeRequest(track, history.resume.offsetSec);
+      }
+      return user.restorePlayHistory(id, history);
     },
 
     async listTags(): Promise<string[]> {

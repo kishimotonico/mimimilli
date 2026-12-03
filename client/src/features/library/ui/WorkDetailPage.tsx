@@ -5,21 +5,17 @@ import { ApiRequestError } from "../../../shared/api/http";
 import type { NormalizedTag } from "@mimimilli/shared";
 import { workDetailIdAtom } from "../../../entities/work/model/navigationAtoms";
 import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
-import { allTagsQueryOptions } from "../../../entities/tag/allTagsQueryOptions";
-import {
-  leaveMissingWorkDetailAtom,
-  openNowPlayingLayerAtom,
-} from "../../../entities/navigation/model/appRouteStore";
+import { leaveMissingWorkDetailAtom } from "../../../entities/navigation/model/appRouteStore";
 import {
   playerIsPlayingOrLoadingAtom,
   playingTrackIndexAtom,
   playingWorkIdAtom,
 } from "../../../entities/player/model/atoms";
 import { useLibraryNavigation } from "../model/useLibraryNavigation";
-import { useLibraryWorkPatchMutations } from "../model/useLibraryQueries";
+import { useLibraryBookmarkMutation } from "../model/useLibraryQueries";
 import { useUnregisterWorkMutation } from "../../../entities/work/model/workMutations";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
-import { WorkDetail } from "./preview/WorkDetail";
+import { WorkPage } from "./preview/WorkPage";
 import { neighborInCachedWorks } from "../model/neighborInCachedWorks";
 import { focusListOnReturnAtom } from "../model/focusListOnReturnAtom";
 
@@ -28,7 +24,6 @@ export default function WorkDetailPage() {
   const playingWorkId = useAtomValue(playingWorkIdAtom);
   const playingTrackIndex = useAtomValue(playingTrackIndexAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
-  const openNowPlaying = useSetAtom(openNowPlayingLayerAtom);
   const leaveMissingWorkDetail = useSetAtom(leaveMissingWorkDetailAtom);
   const queryClient = useQueryClient();
   const setFocusListOnReturn = useSetAtom(focusListOnReturnAtom);
@@ -38,8 +33,7 @@ export default function WorkDetailPage() {
   const searchQuery = nav.foldersStatus === "ready" ? nav.view.q : "";
 
   const workQuery = useQuery(workDetailQueryOptions(workId));
-  const tagsQuery = useQuery(allTagsQueryOptions);
-  const workPatchMutations = useLibraryWorkPatchMutations(view, searchQuery);
+  const bookmarkMutation = useLibraryBookmarkMutation(view, searchQuery);
   const deleteMutation = useUnregisterWorkMutation();
 
   // 作品が存在しない（登録解除済み・URLで直接開いた削除済み作品）と404で確認したら、置き換えでライブラリへ戻る。
@@ -83,19 +77,15 @@ export default function WorkDetailPage() {
   }
 
   return (
-    <div className="mx-auto h-full w-full max-w-[880px] overflow-y-auto">
-      <WorkDetail
-        work={work}
-        layout="full"
-        playingTrackIndex={isCurrentWorkPlaying ? (playingTrackIndex ?? null) : null}
-        isPlaybackActive={isPlaybackActive}
-        tagSuggestions={tagsQuery.data ?? []}
-        workPatchMutations={workPatchMutations}
-        deleteMutation={deleteMutation}
-        onTagClick={handleTagClick}
-        onGoToPlayingScreen={isCurrentWorkPlaying ? openNowPlaying : undefined}
-        prepareUnregister={prepareUnregister}
-      />
-    </div>
+    <WorkPage
+      key={work.id}
+      work={work}
+      playingTrackIndex={isCurrentWorkPlaying ? (playingTrackIndex ?? null) : null}
+      isPlaybackActive={isPlaybackActive}
+      bookmarkMutation={bookmarkMutation}
+      deleteMutation={deleteMutation}
+      onTagClick={handleTagClick}
+      prepareUnregister={prepareUnregister}
+    />
   );
 }

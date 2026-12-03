@@ -40,17 +40,19 @@ test("確認ダイアログの backdrop ではフォーカスを失わず、Esc 
   assertNoErrors(tracker);
 });
 
-test("保護タグの削除を確定して開いた元のチップが消えても、フォーカスはタグ編集のボタンへ戻る", async ({
+test("作品ページで保護タグを確認して外すと、チップが消えてもフォーカスはタグの ＋ へ移る", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
   await openApp(page);
   await page.getByText("ツンデレ後輩との放課後トレーニング", { exact: false }).first().click();
-  await page.getByRole("button", { name: "タグを編集" }).click();
-  await page.getByRole("button", { name: "タグ「天音かなで」を削除" }).click();
+  await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
+  await page.getByRole("button", { name: /^タグ「.+\/天音かなで」で絞り込む$/ }).hover();
+  await page.getByRole("button", { name: "タグ「天音かなで」を外す" }).click();
   const confirm = page.getByRole("alertdialog", { name: "保護タグの削除" });
   await confirm.getByRole("button", { name: "削除する" }).click();
   await expect(confirm).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "タグ編集を終了" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "タグ「天音かなで」を外す" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "タグを追加" })).toBeFocused();
   assertNoErrors(tracker);
 });

@@ -3,10 +3,8 @@ import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useCallback, useState } from "react";
 import { type MotionVariant, useMotionVariants } from "../../../shared/ui/useMotionVariants";
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
-import {
-  layerAtom,
-  openNowPlayingLayerAtom,
-} from "../../../entities/navigation/model/appRouteStore";
+import { openFocusModeAtom } from "../../../entities/navigation/model/appRouteStore";
+import { openWorkDetailAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
 import { usePlayerState, type PlayerState } from "../model/usePlayerState";
 import { usePopupDrag } from "../model/usePopupDrag";
@@ -23,7 +21,8 @@ interface DockBarProps {
   onPrev: () => void;
   onSeek: (t: number) => void;
   onSwitchToPopup: () => void;
-  onOpenNowPlaying: () => void;
+  onOpenFocus: () => void;
+  onOpenWorkPage: () => void;
   onSetVolume: (v: number) => void;
   onStop: () => void;
   onRetryError: () => void;
@@ -53,13 +52,15 @@ interface DockPopupProps {
   onSeekRelative: (deltaSec: number) => void;
   onSetVolume: (v: number) => void;
   onSetLoop: (l: boolean) => void;
+  onSetChannelSwap: (enabled: boolean) => void;
+  onSetABPoint: (point: "a" | "b") => void;
+  onClearABRepeat: () => void;
   onSetPlaybackRate: (r: number) => void;
   onNext: () => void;
   onPrev: () => void;
   onFold: () => void;
-  onOpenNowPlaying: () => void;
-  onShowPlayingWork: () => void;
-  onStop: () => void;
+  onOpenFocus: () => void;
+  onOpenWorkPage: () => void;
   onRetryError: () => void;
   onDismissError: () => void;
 }
@@ -90,25 +91,20 @@ function DockPopup({ variant, switching, ...popupProps }: DockPopupProps) {
   );
 }
 
-interface PlayerDockProps {
-  onShowPlayingWork: (workId: string) => void;
-}
-
-export default function PlayerDock({ onShowPlayingWork }: PlayerDockProps) {
+export default function PlayerDock() {
   const state = usePlayerState();
   const actions = usePlayerActions();
   const isPlaying = useAtomValue(playerIsActiveAtom);
-  const layerOpen = useAtomValue(layerAtom) !== null;
-  const openNowPlaying = useSetAtom(openNowPlayingLayerAtom);
+  const openFocus = useSetAtom(openFocusModeAtom);
+  const openWorkDetail = useSetAtom(openWorkDetailAtom);
   const [uiMode, setUiMode] = useAtom(playerUiModeAtom);
   const [switchingUiMode, setSwitchingUiMode] = useState(false);
   const { dockBarSlide, dockBarSwitch, dockPopupScale } = useMotionVariants();
 
-  const handleShowPlayingWork = useCallback(() => {
-    const workId = state.currentWork?.id;
-    if (!workId) return;
-    onShowPlayingWork(workId);
-  }, [onShowPlayingWork, state.currentWork]);
+  const workId = state.isFilePlayback ? undefined : state.currentWork?.id;
+  const openWorkPage = useCallback(() => {
+    if (workId) openWorkDetail(workId);
+  }, [openWorkDetail, workId]);
 
   const switchUiMode = (nextMode: "bar" | "popup") => {
     setSwitchingUiMode(true);
@@ -119,11 +115,8 @@ export default function PlayerDock({ onShowPlayingWork }: PlayerDockProps) {
     setSwitchingUiMode(false);
   }, []);
 
-  // 再生中の層は自前の操作部を持つため、層が開いている間は PlayerDock（バー/ポップアップ）を
-  // 描画しない。playerUiModeAtom（bar/popup）の保存値はここでは変更せず、
-  // 層を閉じれば保存値どおりに復元される。
-  const showBar = isPlaying && uiMode === "bar" && !layerOpen;
-  const showPopup = isPlaying && uiMode === "popup" && !layerOpen;
+  const showBar = isPlaying && uiMode === "bar";
+  const showPopup = isPlaying && uiMode === "popup";
   const barVariant = switchingUiMode
     ? dockBarSwitch({ waitEnter: uiMode === "bar" })
     : dockBarSlide();
@@ -143,7 +136,8 @@ export default function PlayerDock({ onShowPlayingWork }: PlayerDockProps) {
             onPrev={actions.prevTrack}
             onSeek={actions.seek}
             onSwitchToPopup={() => switchUiMode("popup")}
-            onOpenNowPlaying={() => openNowPlaying()}
+            onOpenFocus={() => openFocus()}
+            onOpenWorkPage={openWorkPage}
             onSetVolume={actions.setVolume}
             onStop={actions.stop}
             onRetryError={actions.retryPlayback}
@@ -163,13 +157,15 @@ export default function PlayerDock({ onShowPlayingWork }: PlayerDockProps) {
             onSeekRelative={actions.seekRelative}
             onSetVolume={actions.setVolume}
             onSetLoop={actions.setLoop}
+            onSetChannelSwap={actions.setChannelSwap}
+            onSetABPoint={actions.setABPoint}
+            onClearABRepeat={actions.clearABRepeat}
             onSetPlaybackRate={actions.setPlaybackRate}
             onNext={actions.nextTrack}
             onPrev={actions.prevTrack}
             onFold={() => switchUiMode("bar")}
-            onOpenNowPlaying={() => openNowPlaying()}
-            onShowPlayingWork={handleShowPlayingWork}
-            onStop={actions.stop}
+            onOpenFocus={() => openFocus()}
+            onOpenWorkPage={openWorkPage}
             onRetryError={actions.retryPlayback}
             onDismissError={actions.dismissError}
           />

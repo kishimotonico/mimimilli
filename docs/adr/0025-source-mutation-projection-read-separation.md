@@ -2,7 +2,7 @@
 
 - ステータス: 承認
 - 日付: 2026-09-21
-- 関連: [ADR-0017](0017-meta-source-projection-and-work-identity.md)、[ADR-0008](0008-persistence-topology-query-ownership-playback-ids.md)、[ADR-0015](0015-client-error-contracts.md)、backlog TASK-452〜456
+- 関連: [ADR-0017](0017-meta-source-projection-and-work-identity.md)、[ADR-0008](0008-persistence-topology-query-ownership-playback-ids.md)、[ADR-0015](0015-client-error-contracts.md)、[ADR-0044](0044-work-page-single-view-inline-edit.md)（編集 UI の保存方式を置き換え）、backlog TASK-452〜456
 
 ## 文脈
 
@@ -69,6 +69,8 @@ ADR-0017 は正本と投影を分離し、作品編集を source-first にした
 保存結果には確定した編集 snapshot を使う。Work の再取得成功を source 保存成功の条件にしない。catalog 公開後の応答構築で起きた失敗を投影失敗として表示しない。通信断は結果不明として扱い、操作の成功も失敗も推測しない。現在値の確認に留める。
 
 ### 編集 UI の保存方式
+
+この節は [ADR-0044](0044-work-page-single-view-inline-edit.md) で置き換えた。作品編集ダイアログはなくなり、作品ページでの項目ごとの即時保存とトーストの「元に戻す」になる。
 
 作品編集ダイアログは一括 draft 保存にする。対象は title・tags・urls とする。設定、bookmark、DLsite の重い操作は含めない。背景取得で dirty な入力を消さない。閉じる際の保存・破棄をこの方式に揃える。
 

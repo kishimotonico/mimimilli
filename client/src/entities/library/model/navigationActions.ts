@@ -25,7 +25,6 @@ import {
   setLibrarySearchQuery,
   setLibrarySort,
   settleLibraryFolder,
-  showLibraryWork,
 } from "./libraryRouteTransitions";
 
 export const openLibraryFolderAtom = appRouteAction(openLibraryFolder);
@@ -42,7 +41,6 @@ export const reshuffleLibrarySeedAtom = appRouteAction(reshuffleLibrarySeed);
 export const setLibrarySearchQueryAtom = appRouteAction(setLibrarySearchQuery);
 export const searchLibraryInAllAtom = appRouteAction(searchLibraryInAll);
 export const backToLibraryValueListAtom = appRouteAction(backToLibraryValueList);
-export const showLibraryWorkAtom = appRouteAction(showLibraryWork);
 
 const settleTransitionAtom = appRouteAction(settleLibraryFolder);
 

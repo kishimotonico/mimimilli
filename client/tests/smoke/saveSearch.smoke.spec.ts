@@ -1,11 +1,12 @@
-// 検索の保存と、再生中の層を挟んだ探索（ADR-0041・構想の2本の流れ）。
+// 検索の保存と、集中モードを挟んだ探索（ADR-0041・構想の2本の流れ）。
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   assertNoErrors,
   failSmartFolderCreate,
   openApp,
-  openNowPlayingFromBar,
+  openFocusFromBar,
+  focusMode,
   toastItems,
   trackErrors,
 } from "./support";
@@ -316,7 +317,7 @@ test("エラーのトーストが出たままでも、上書きの「元に戻�
   expect(tracker.pageErrors).toEqual([]);
 });
 
-test("ライブラリ → 層を開く → 閉じる → 戻る で、元の画面に戻って探索を続けられる", async ({
+test("ライブラリ → 集中モード → 出る → 戻る で、元の画面に戻って探索を続けられる", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
@@ -332,9 +333,9 @@ test("ライブラリ → 層を開く → 閉じる → 戻る で、元の画�
     .click();
   const valuePath = path(page);
 
-  await openNowPlayingFromBar(page);
-  await page.getByRole("button", { name: "再生中を閉じる" }).click();
-  await expect(page.locator(".mle-layer")).toHaveCount(0);
+  await openFocusFromBar(page);
+  await page.getByRole("button", { name: "集中モードを出る" }).click();
+  await expect(focusMode(page)).toHaveCount(0);
   expect(path(page)).toBe(valuePath);
 
   await page.goBack();

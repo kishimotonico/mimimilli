@@ -2,8 +2,9 @@ import type { RouteTransition } from "../../../shared/model/routeStore";
 import type { AppRoute } from "../../navigation/model/appRoute";
 import { appRouteAction } from "../../navigation/model/appRouteStore";
 
-/** 全画面作品詳細（/work/:id）へ遷移する。ライブラリ右ペイン・再生中の層どちらからも使う。 */
-export function openWorkDetail(route: AppRoute, workId: string): RouteTransition<AppRoute> {
+/** 作品ページ（/work/:id）へ遷移する。すでにその作品ページにいれば何もしない */
+export function openWorkDetail(route: AppRoute, workId: string): RouteTransition<AppRoute> | null {
+  if (route.mode === "workDetail" && route.workId === workId) return null;
   return {
     route: {
       mode: "workDetail",

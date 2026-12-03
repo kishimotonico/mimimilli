@@ -15,7 +15,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 /** アドレスバー左端のサイドバー開閉ボタン。Ctrl+B（Mac は ⌘B）でも切り替える。入力欄では奪わない */
 export default function SidebarToggleButton() {
   const [open, setOpen] = useAtom(librarySidebarOpenAtom);
-  // 再生中の層が開いている間は、サイドバーが層の下に隠れているので受け付けない
+  // 集中モードの間は、サイドバーが下に隠れているので受け付けない
   const layerOpen = useAtomValue(layerAtom) !== null;
 
   useEffect(() => {

@@ -1,0 +1,271 @@
+/* 作品ページ（/work/:id、.mle-wp*）。ヒーローは .mle-prv__* を共有し、寸法だけ大きくする。 */
+
+.mle-wp {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  container: work-page / inline-size;
+}
+.mle-wp__col {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 40px 40px 60px;
+}
+.mle-app.has-docked-bar .mle-wp__col {
+  padding-bottom: 30px;
+}
+.mle-wp .mle-prv__hero {
+  gap: 32px;
+  margin-bottom: 20px;
+}
+.mle-wp .mle-prv__title {
+  min-width: 0;
+  font-size: 30px;
+}
+/* 長いタイトルは全文を出し、長さで文字を段階的に下げる */
+.mle-wp .mle-prv__title.is-long {
+  font-size: 25px;
+}
+.mle-wp .mle-prv__title.is-xlong {
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+/* 下段。狭いときはトラックの下に情報を積む（隠れる面は作らない） */
+.mle-prv__info {
+  margin-top: 36px;
+}
+.mle-prv__info .mle-sect {
+  margin: 0 0 8px;
+}
+@container work-page (min-width: 1000px) {
+  .mle-wp__col {
+    max-width: 1160px;
+  }
+  .mle-wp__lower {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    column-gap: 48px;
+    align-items: start;
+  }
+  .mle-prv__info {
+    position: sticky;
+    top: 8px;
+    margin-top: 0;
+    padding-top: 8px;
+  }
+}
+
+/* トラックの見出し帯。貼り付くのはこの1段だけ。貼り付いている間は背景と下線が出る。 */
+.mle-wp__band {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  margin: -8px 0;
+}
+.mle-wp__band::before {
+  content: "";
+  position: absolute;
+  inset: 0 -12px;
+  z-index: -1;
+  background: var(--paper-0);
+  box-shadow: 0 1px 0 var(--line-soft);
+  opacity: 0;
+}
+.mle-wp__band.is-stuck::before {
+  opacity: 1;
+}
+.mle-wp__band-label {
+  font-family: var(--font-sans);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.mle-wp__band-rule {
+  flex: 1;
+  height: 1px;
+  background: var(--line-soft);
+}
+.mle-wp__band.is-stuck .mle-wp__band-rule {
+  visibility: hidden;
+}
+.mle-wp__band-cover {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: var(--shadow-thumb);
+}
+.mle-wp__band-play .mle-prv__playsplit {
+  width: auto;
+}
+.mle-wp__band-play .mle-prv__playbtn {
+  flex: none;
+  min-width: 96px;
+}
+
+/* 情報欄。値だけを静かに見せる */
+.mle-prv__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 560px;
+}
+.mle-prv__fld {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-secondary);
+}
+.mle-prv__fld-label {
+  padding-top: 6px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.mle-prv__fld-value {
+  min-width: 0;
+  min-height: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--ink-1);
+}
+.mle-prv__fld-mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  line-height: var(--lh-mono);
+}
+.mle-prv__fld-none {
+  color: var(--ink-3);
+}
+.mle-prv__link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  height: 26px;
+  color: var(--ink-0);
+  font-weight: 500;
+}
+.mle-prv__link > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mle-prv__link svg {
+  color: var(--ink-3);
+}
+a.mle-prv__link:hover > span {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+@container work-page (min-width: 1000px) {
+  .mle-prv__fields {
+    max-width: none;
+  }
+  .mle-prv__fld {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+}
+
+/* タイトルのその場の編集。✎ はホバーとフォーカスのときだけ出す */
+.mle-wp .mle-prv__title-row {
+  gap: 6px;
+}
+.mle-wp__title-pen {
+  flex: none;
+  margin-top: 9px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.mle-prv__title.is-long + .mle-wp__title-pen {
+  margin-top: 6px;
+}
+.mle-prv__title.is-xlong + .mle-wp__title-pen {
+  margin-top: 4px;
+}
+.mle-prv__title-row:hover .mle-wp__title-pen,
+.mle-wp__title-pen:focus-visible {
+  opacity: 1;
+}
+.mle-wp__title-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mle-wp__title-input {
+  width: calc(100% + 16px);
+  margin: -4px -8px;
+  padding: 3px 7px;
+  font-family: var(--font-jp);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  color: var(--ink-0);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-2);
+  background: var(--paper-1);
+  outline: none;
+}
+.mle-wp__title-input.is-long {
+  font-size: 25px;
+}
+.mle-wp__title-input.is-xlong {
+  font-size: 22px;
+  line-height: 1.3;
+}
+.mle-wp__title-edit .mle-prv__edit-error {
+  margin-top: 4px;
+}
+
+/* 関連URL。行のホバーで ✎・×、見出しのホバーで ＋ */
+.mle-prv__fld-add {
+  margin: -4px 0 -4px 6px;
+  vertical-align: middle;
+  opacity: 0;
+}
+.mle-prv__fld:hover .mle-prv__fld-add,
+.mle-prv__fld-add:focus-visible {
+  opacity: 1;
+}
+.mle-prv__lnkrow {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: var(--r-1);
+}
+.mle-prv__lnkrow:hover {
+  background: var(--paper-2);
+}
+.mle-prv__lnkrow-ops {
+  display: flex;
+  margin-left: auto;
+  opacity: 0;
+}
+.mle-prv__lnkrow:hover .mle-prv__lnkrow-ops,
+.mle-prv__lnkrow-ops:focus-within {
+  opacity: 1;
+}
+.mle-prv__lnkedit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+}

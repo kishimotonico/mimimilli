@@ -5,7 +5,7 @@ import ToastHost from "../../shared/ui/Toast";
 
 // アプリで唯一のトーストの描画場所（design-system.md「トースト」）。
 export default function GlobalToast() {
-  // AppShell と同じ条件（層が開いている間は PlayerDock を描画しない）で、再生バーが実際に出ているときだけ上へ避ける
+  // 再生バーが見えているときだけ上へ避ける。集中モードの間はバーが下に隠れるので避けない
   const dockBarVisible = useAtomValue(playerDockBarVisibleAtom);
   const layerOpen = useAtomValue(layerAtom) !== null;
   return <ToastHost aboveDock={dockBarVisible && !layerOpen} />;

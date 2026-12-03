@@ -4,16 +4,10 @@
 import { useQuery, useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { WORKS_DEFAULT_PAGE_SIZE, type WorksPage } from "@mimimilli/shared";
 import { getSmartFolderWorks } from "../../../entities/smart-folder/api";
-import { allTagsQueryOptions } from "../../../entities/tag/allTagsQueryOptions";
 import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { useDebouncedValue } from "../../../shared/lib/useDebouncedValue";
-import {
-  useAddWorkTagMutation,
-  useBookmarkWorkMutation,
-  useEditWorkSourceMutation,
-  useRemoveWorkTagMutation,
-} from "../../../entities/work/model/workMutations";
+import { useBookmarkWorkMutation } from "../../../entities/work/model/workMutations";
 import { missingWorksCountQueryOptions } from "../../../entities/work/missingWorksCountQueryOptions";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
@@ -95,7 +89,6 @@ export function useLibrarySupportingQueries(
 ) {
   const groupValuesQuery = useFolderGroupValuesQuery(nav.view, debouncedSearchQuery);
   const workDetailQuery = useQuery(workDetailQueryOptions(nav.selectedWorkId));
-  const tagsQuery = useQuery(allTagsQueryOptions);
   const {
     tagPrefixes,
     isError: isTagPrefixesError,
@@ -112,29 +105,19 @@ export function useLibrarySupportingQueries(
     refetchGroupValues: groupValuesQuery.refetch,
     selectedWork: workDetailQuery.data ?? null,
     workDetailQuery,
-    tagSuggestions: tagsQuery.data ?? [],
     tagPrefixes,
     isTagPrefixesError,
     refetchTagPrefixes,
   };
 }
 
-/** 編集ダイアログの一括保存（title・tags・urls）・ブックマーク・詳細ペイン常駐タグの
- *  意図コマンドを独立した mutation として提供する。ブックマークだけは表示中の一覧を
- *  画面側で揃え、その一覧の再取得を省く。view は一覧が揃うまで null（揃える一覧が無い） */
-export function useLibraryWorkPatchMutations(
-  view: ResolvedLibraryView | null,
-  searchQuery: string,
-) {
+/** 作品のブックマーク。表示中の一覧は画面側で揃え、その一覧の再取得を省く。
+ *  view は一覧が揃うまで null（揃える一覧が無い） */
+export function useLibraryBookmarkMutation(view: ResolvedLibraryView | null, searchQuery: string) {
   const debouncedSearchQuery = useLibraryDebouncedSearchQuery(searchQuery);
-  const editMutation = useEditWorkSourceMutation();
-  const bookmarkMutation = useBookmarkWorkMutation({
+  return useBookmarkWorkMutation({
     activeList: view ? bookmarkActiveListHandler(view, debouncedSearchQuery) : null,
   });
-  const addTagMutation = useAddWorkTagMutation();
-  const removeTagMutation = useRemoveWorkTagMutation();
-
-  return { editMutation, bookmarkMutation, addTagMutation, removeTagMutation };
 }
 
 /** エラー一覧表示中だけ、missing件数を取得する（一括登録解除の導線・確認ダイアログ用） */

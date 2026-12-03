@@ -1,5 +1,5 @@
 /* 音量・グリッドサイズのスライダー（shared/ui/Slider）。色は変数で差し替える。
-   没入モードなど暗い面は親で --slider-* を上書きする。 */
+   集中モードなど暗い面は親で --slider-* を上書きする。 */
 .mle-slider {
   --slider-track: var(--paper-3);
   --slider-fill: var(--acc);

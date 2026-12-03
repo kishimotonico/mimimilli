@@ -161,6 +161,7 @@
   border-radius: 2px;
 }
 .mle-popup__seek-thumb {
+  z-index: 3;
   position: absolute;
   top: 50%;
   width: 11px;
@@ -171,6 +172,10 @@
     0 0 0 1.5px var(--acc),
     var(--shadow-1);
   transform: translate(-50%, -50%);
+}
+.mle-popup__seek .mle-ab-mark {
+  top: -4px;
+  bottom: -4px;
 }
 .mle-popup__time-row {
   flex-shrink: 0;
@@ -187,7 +192,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 16px;
 }
 .mle-popup__play {
   width: 44px;
@@ -213,7 +218,8 @@
   background: var(--paper-2);
   color: var(--ink-0);
 }
-.mle-popup__tbtn.is-on {
+.mle-popup__tbtn.is-on,
+.mle-popup__tbtn[aria-expanded="true"] {
   color: var(--acc);
   background: var(--acc-soft);
 }

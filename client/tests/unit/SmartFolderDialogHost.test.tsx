@@ -10,10 +10,7 @@ import { apiError, mockApi } from "../helpers/api";
 import { pressBackdrop, pressEscape } from "./dialogTestUtils";
 import { buildTagPrefix } from "../helpers/builders";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import {
-  appRouteAtom,
-  openNowPlayingLayerAtom,
-} from "../../src/entities/navigation/model/appRouteStore";
+import { appRouteAtom, openFocusModeAtom } from "../../src/entities/navigation/model/appRouteStore";
 import {
   buildSmartFolder,
   createSmartFolderQueryClient,
@@ -114,7 +111,7 @@ describe("作成の保存中に移った画面", () => {
 
     act(() => store.set(smartFolderDialogAtom, { kind: "save", draft }));
     await user.click(await screen.findByRole("button", { name: "保存" }));
-    act(() => store.set(openNowPlayingLayerAtom));
+    act(() => store.set(openFocusModeAtom));
 
     held.release();
     await act(async () => {

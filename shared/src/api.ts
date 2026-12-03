@@ -208,6 +208,13 @@ export type IdentityConflictReassignResponse = z.infer<
 export const resumeBodySchema = resumeSchema;
 export type ResumeBody = z.infer<typeof resumeBodySchema>;
 
+/** 作品の再生履歴（再開位置と最後に再生した日時）。DELETE /api/works/:id/play-history が消す前の値を返し、PUT で書き戻す */
+export const playHistorySchema = z.object({
+  resume: resumeSchema.nullable(),
+  lastPlayedAt: z.iso.datetime().nullable(),
+});
+export type PlayHistory = z.infer<typeof playHistorySchema>;
+
 // ── カバー画像サムネイル（GET /api/media/cover/:id?w=）───────
 // キャッシュを有界にするため、許可する幅は離散値のみ。未対応の幅はリクエストされても
 // normalizeThumbnailWidth() が最近傍の許可幅へ丸める（同距離は小さい方。

@@ -248,6 +248,17 @@ export async function putParsed<T>(
   return handleParsedResponse("PUT", path, res, schema, options);
 }
 
+/** レスポンスボディを持たない PUT。成功時のステータスも204であることを検証する */
+export async function putVoid(path: string, body?: unknown): Promise<void> {
+  const res = await fetchApi(API_BASE + path, {
+    method: "PUT",
+    headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) return throwApiError("PUT", path, res, await readResponseBody(res));
+  assertNoContent("PUT", path, res);
+}
+
 /** shared契約のスキーマでレスポンスを検証する PATCH */
 export async function patchParsed<T>(
   schema: z.ZodType<T>,

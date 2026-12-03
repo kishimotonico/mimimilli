@@ -4,6 +4,7 @@
 import { hashKey, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import {
   canonicalDlsiteProductCode,
+  type PlayHistory,
   type ScanCandidatesResponse,
   type Work,
   type WorkEditSnapshot,
@@ -79,7 +80,7 @@ function isWorkListQuery(query: Query): boolean {
   return root === WORK_QUERY_KEYS.all()[0] && typeof params === "object" && params !== null;
 }
 
-/** meta 編集（一括保存・タグ追加/削除・インラインタイトル・投影の再試行）の成功後 */
+/** meta 編集（作品ページのその場の編集・タグ追加/削除・インラインタイトル・投影の再試行）の成功後 */
 export function updateCachesAfterSourceEdit(
   queryClient: QueryClient,
   result: WorkSourceMutationResult,
@@ -121,6 +122,30 @@ export async function updateCachesAfterBookmark(
     invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
     invalidateSmartFolderCounts(queryClient),
   ]);
+}
+
+/** 再生履歴の消去・書き戻しの成功後。詳細は値を直接差し替え、一覧・グループ・件数は取り直す */
+export async function updateCachesAfterPlayHistoryChange(
+  queryClient: QueryClient,
+  workId: string,
+  history: PlayHistory,
+): Promise<void> {
+  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
+    prev ? { ...prev, resume: history.resume, lastPlayedAt: history.lastPlayedAt } : prev,
+  );
+  await Promise.all([
+    invalidateFresh(queryClient, { predicate: isWorkListQuery }),
+    invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
+    invalidateSmartFolderCounts(queryClient),
+  ]);
+}
+
+/** 再生履歴を戻せなかった後。どこまで戻ったか分からないので、作品の詳細を読み直す */
+export function updateCachesAfterPlayHistoryRestoreFailure(
+  queryClient: QueryClient,
+  workId: string,
+): Promise<void> {
+  return invalidateWorkDetail(queryClient, workId);
 }
 
 /** 登録（候補一括・Files 単体）の成功後。取り直した候補を返す。取り直せなかったときは null */

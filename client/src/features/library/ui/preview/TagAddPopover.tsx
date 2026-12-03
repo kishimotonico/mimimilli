@@ -1,12 +1,8 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type Ref } from "react";
 import { normalizeTag } from "@mimimilli/shared";
 import { I } from "../../../../shared/ui/Icon";
 import IconButton from "../../../../shared/ui/IconButton";
 import TagCombobox from "../../../../shared/ui/TagCombobox";
-import { cn } from "../../../../shared/lib/cn";
-import { LAYER_HOST_PROPS } from "../../../../shared/ui/layer/layerDom";
-import { layerPanelClass } from "../../../../shared/ui/layer/layerStyles";
-import { useDismissOnOutsideInteraction } from "../../../../shared/ui/layer/useDismissOnOutsideInteraction";
 import {
   MotionPopoverRoot,
   MotionPopoverTrigger,
@@ -14,116 +10,63 @@ import {
   useMotionPopover,
 } from "../../../../shared/ui/popover/MotionPopover";
 
-type OpenMode = "inline" | "popover";
-
 interface TagAddPopoverProps {
   suggestions: string[];
   excludeTags: string[];
   /** 無効。フォーカスを残したまま開けなくし、開いていれば閉じる */
   disabled?: boolean;
-  /** 位置決めの境界 */
-  boundary?: HTMLElement | null;
-  /** 狭い幅では、ポップオーバーではなく親の行の下へ展開する（開く時点の値で決まる） */
-  inlineWhenNarrow?: boolean;
-  /** 開く操作の直前に呼ぶ */
-  onOpen?: () => void;
+  triggerRef?: Ref<HTMLButtonElement>;
   onSelect: (tag: string) => void;
 }
 
-/** 「タグを追加」のボタンと、タグ入力のポップオーバー。親は flex の行で、インライン展開は行の下へ全幅で入る */
+/** タグ列の末尾の ＋ と、タグ入力のポップオーバー。Esc は候補、ポップオーバーの順に1段ずつ閉じる */
 export function TagAddPopover({
   suggestions,
   excludeTags,
   disabled = false,
-  boundary,
-  inlineWhenNarrow = false,
-  onOpen,
+  triggerRef,
   onSelect,
 }: TagAddPopoverProps) {
-  const [mode, setMode] = useState<OpenMode | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
-  const inlineRef = useRef<HTMLDivElement>(null);
 
-  if (disabled && mode !== null) setMode(null);
+  if (disabled && isOpen) setIsOpen(false);
 
   const popover = useMotionPopover({
-    open: mode === "popover",
-    onOpenChange: ({ open }) => {
-      if (!open) {
-        setMode(null);
-        return;
-      }
-      if (mode === "inline") {
-        closeInline();
-        return;
-      }
-      onOpen?.();
-      setMode(inlineWhenNarrow ? "inline" : "popover");
-    },
+    open: isOpen,
+    onOpenChange: ({ open }) => setIsOpen(open),
     disabled,
-    positioning: { placement: "bottom-start", boundary: boundary ?? undefined },
+    positioning: { placement: "bottom-start" },
     initialFocusEl: () => popupRef.current?.querySelector("input") ?? null,
   });
 
-  const closeInline = () => {
-    const active = document.activeElement;
-    if (active && (inlineRef.current?.contains(active) || triggerRef.current === active)) {
-      triggerRef.current?.focus({ preventScroll: true });
-    }
-    setMode(null);
-  };
-
-  useDismissOnOutsideInteraction(
-    mode === "inline",
-    (target) => !!(inlineRef.current?.contains(target) || triggerRef.current?.contains(target)),
-    closeInline,
-  );
-
-  const closeAndReturn = mode === "inline" ? closeInline : popover.closeAndReturn;
-  const combobox = (
-    <TagCombobox
-      width="full"
-      focusOnMount={mode === "inline"}
-      suggestions={suggestions}
-      excludeTags={excludeTags}
-      disabled={disabled}
-      canCreate={(tag) => normalizeTag(tag) !== null}
-      onSelect={(tag) => {
-        closeAndReturn();
-        onSelect(tag);
-      }}
-      onCancel={closeAndReturn}
-    />
-  );
-
   return (
-    <>
-      <MotionPopoverRoot handle={popover}>
-        <MotionPopoverTrigger>
-          <IconButton
-            ref={triggerRef}
-            icon={I.add}
-            label="タグを追加"
-            size="xs"
-            tone="muted"
-            className="bg-paper-2 hover:bg-paper-3"
-            aria-expanded={mode !== null}
-          />
-        </MotionPopoverTrigger>
-        <PopoverPopup ref={popupRef} aria-label="タグを追加" className="w-[260px]">
-          {combobox}
-        </PopoverPopup>
-      </MotionPopoverRoot>
-      {mode === "inline" && (
-        <div
-          ref={inlineRef}
-          {...LAYER_HOST_PROPS}
-          className={cn(layerPanelClass, "mt-1 basis-full")}
-        >
-          {combobox}
-        </div>
-      )}
-    </>
+    <MotionPopoverRoot handle={popover}>
+      <MotionPopoverTrigger>
+        <IconButton
+          ref={triggerRef}
+          icon={I.add}
+          label="タグを追加"
+          size="xs"
+          tone="muted"
+          className="bg-paper-2 hover:bg-paper-3"
+          aria-expanded={isOpen}
+        />
+      </MotionPopoverTrigger>
+      <PopoverPopup ref={popupRef} aria-label="タグを追加" className="w-[260px]">
+        <TagCombobox
+          width="full"
+          suggestions={suggestions}
+          excludeTags={excludeTags}
+          disabled={disabled}
+          canCreate={(tag) => normalizeTag(tag) !== null}
+          onSelect={(tag) => {
+            popover.closeAndReturn();
+            onSelect(tag);
+          }}
+          onCancel={popover.closeAndReturn}
+        />
+      </PopoverPopup>
+    </MotionPopoverRoot>
   );
 }

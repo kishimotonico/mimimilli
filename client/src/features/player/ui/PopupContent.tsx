@@ -1,5 +1,5 @@
-// 右下ポップアップの中身。日常操作（音量・トラック移動・ループ・再生速度）を厳選して置く。
-// channelSwap / abRepeat 等のニッチ機能は置かない（再生中の層側の役割）。
+// 右下ポップアップの中身。日常操作（音量・トラック移動・ループ・再生速度）を並べ、
+// A-B リピートと左右の入れ替えは操作行の左端の「再生オプション」メニューにまとめる。
 
 import { useState } from "react";
 import type { PlayerState } from "../model/usePlayerState";
@@ -7,6 +7,7 @@ import PopupSeek from "./PopupSeek";
 import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import PlaybackArtwork from "./PlaybackArtwork";
 import PlaybackRatePicker from "./PlaybackRatePicker";
+import PlaybackOptionsMenu from "./PlaybackOptionsMenu";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";
@@ -21,13 +22,15 @@ interface PopupContentProps {
   onSeekRelative: (deltaSec: number) => void;
   onSetVolume: (v: number) => void;
   onSetLoop: (l: boolean) => void;
+  onSetChannelSwap: (enabled: boolean) => void;
+  onSetABPoint: (point: "a" | "b") => void;
+  onClearABRepeat: () => void;
   onSetPlaybackRate: (r: number) => void;
   onNext: () => void;
   onPrev: () => void;
   onFold: () => void;
-  onOpenNowPlaying: () => void;
-  onShowPlayingWork: () => void;
-  onStop: () => void;
+  onOpenFocus: () => void;
+  onOpenWorkPage: () => void;
   onRetryError: () => void;
   onDismissError: () => void;
 }
@@ -39,13 +42,15 @@ export default function PopupContent({
   onSeekRelative,
   onSetVolume,
   onSetLoop,
+  onSetChannelSwap,
+  onSetABPoint,
+  onClearABRepeat,
   onSetPlaybackRate,
   onNext,
   onPrev,
   onFold,
-  onOpenNowPlaying,
-  onShowPlayingWork,
-  onStop,
+  onOpenFocus,
+  onOpenWorkPage,
   onRetryError,
   onDismissError,
 }: PopupContentProps) {
@@ -59,7 +64,10 @@ export default function PopupContent({
     loop,
     playbackRate,
     playbackError,
+    abRepeat,
+    channelSwap,
   } = state;
+  const hasWorkPage = !isFilePlayback && currentWork !== null;
   const track = tracks[currentTrackIndex] ?? null;
   const isFirstTrack = currentTrackIndex <= 0;
   const isLastTrack = currentTrackIndex >= tracks.length - 1;
@@ -73,31 +81,19 @@ export default function PopupContent({
   return (
     <>
       <div className="mle-popup__head">
-        {!isFilePlayback && (
-          <IconButton
-            size="sm"
-            icon={I.locate}
-            label="再生中の作品を表示"
-            onClick={onShowPlayingWork}
-          />
+        {hasWorkPage ? (
+          <IconButton size="sm" icon={I.arrowUR} label="作品ページ" onClick={onOpenWorkPage} />
+        ) : (
+          <div />
         )}
-        {isFilePlayback && <div />}
         <div className="mle-popup__head-actions">
-          <IconButton size="sm" icon={I.chevD} label="バーへ戻る" onClick={onFold} />
+          <IconButton size="sm" icon={I.chevD} label="バー" onClick={onFold} />
           <IconButton
             size="sm"
             icon={I.fs}
-            label="再生中を開く"
-            onClick={onOpenNowPlaying}
-            data-np-open
-          />
-          <IconButton
-            size="sm"
-            icon={I.x}
-            label="再生を停止"
-            onClick={onStop}
-            tone="danger"
-            className="ml-1"
+            label="集中モード"
+            onClick={onOpenFocus}
+            data-focus-open
           />
         </div>
       </div>
@@ -158,16 +154,30 @@ export default function PopupContent({
             onRetry={onRetryError}
             onDismiss={onDismissError}
           />
+        ) : hasWorkPage ? (
+          <button
+            type="button"
+            className="mle-popup__work mle-worklink"
+            title={currentWork.title}
+            onClick={onOpenWorkPage}
+          >
+            {currentWork.title}
+          </button>
         ) : (
-          <div className="mle-popup__work" title={isFilePlayback ? "" : (currentWork?.title ?? "")}>
-            {isFilePlayback ? "ファイル" : (currentWork?.title ?? "")}
-          </div>
+          <div className="mle-popup__work">{isFilePlayback ? "ファイル" : ""}</div>
         )}
       </div>
 
-      <PopupSeek onSeek={onSeek} />
+      <PopupSeek onSeek={onSeek} abRepeat={abRepeat} />
 
       <div className="mle-popup__controls">
+        <PlaybackOptionsMenu
+          abRepeat={abRepeat}
+          channelSwap={channelSwap}
+          onSetABPoint={onSetABPoint}
+          onClearABRepeat={onClearABRepeat}
+          onSetChannelSwap={onSetChannelSwap}
+        />
         <WithTooltip content={prev.text}>
           <button
             className="mle-popup__tbtn"

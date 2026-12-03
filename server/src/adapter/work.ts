@@ -4,6 +4,7 @@ import type {
   DataIntegrityWarning,
   IdentityConflictReassignBody,
   NormalizedTag,
+  PlayHistory,
   ResumeBody,
   Work,
   WorkBookmarkPatch,
@@ -54,6 +55,10 @@ export interface WorkAdapter {
   removeWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null>;
   saveResume(id: string, body: ResumeBody): Promise<boolean>;
   touchLastPlayed(id: string): Promise<boolean>;
+  /** 再開位置と lastPlayedAt を消し、消す前の値を返す。存在しなければ null */
+  clearPlayHistory(id: string): Promise<PlayHistory | null>;
+  /** 再生履歴を指定の値へ書き戻す。存在しなければ false */
+  restorePlayHistory(id: string, history: PlayHistory): Promise<boolean>;
   listTags(): Promise<string[]>;
   exportLibrary(): Promise<{ data: string; dataIntegrityWarning?: DataIntegrityWarning }>;
 }

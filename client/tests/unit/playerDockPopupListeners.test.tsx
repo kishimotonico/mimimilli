@@ -9,7 +9,6 @@ import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/m
 import { playerUiModeAtom } from "../../src/features/player/model/playerPresentationAtoms";
 import { buildWorkListItem } from "../helpers/builders";
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
-import { buildPlayerDockProps } from "./fixtures/playerDock";
 
 // PopupContent はモックしない: 退出中に開いていた再生速度メニューが
 // 閉じることを実物のコンポーネントで検証する。
@@ -47,7 +46,7 @@ function renderPlayerDock() {
     <QueryClientProvider client={createSmartFolderQueryClient()}>
       <JotaiProvider store={store}>
         <LibraryNavigationProvider>
-          <PlayerDock {...buildPlayerDockProps()} />
+          <PlayerDock />
         </LibraryNavigationProvider>
       </JotaiProvider>
     </QueryClientProvider>,
@@ -70,7 +69,7 @@ describe("PlayerDock popup: 再生速度メニューの閉じ操作", () => {
     await userEvent.click(screen.getByRole("button", { name: /^再生速度/ }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "バーへ戻る" }));
+    await userEvent.click(screen.getByRole("button", { name: "バー" }));
 
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });

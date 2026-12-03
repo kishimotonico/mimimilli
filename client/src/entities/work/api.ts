@@ -9,6 +9,7 @@ import {
   postParsed,
   postVoid,
   putParsed,
+  putVoid,
   deleteParsed,
   deleteVoid,
 } from "../../shared/api/http";
@@ -40,6 +41,8 @@ import {
   type DlsitePreview,
   type DlsiteApplyBodyInput,
   type DlsiteStateUpdateBody,
+  type PlayHistory,
+  playHistorySchema,
   type ResumeBody,
   type UnregisterMissingWorksResult,
   type WorkspacePath,
@@ -193,6 +196,15 @@ export async function updateLastPlayed(workId: string): Promise<void> {
 
 export async function saveResumePosition(workId: string, resume: ResumeBody): Promise<void> {
   await postVoid(`/works/${encodeURIComponent(workId)}/resume`, resume);
+}
+
+/** 再開位置と最後に再生した日時を消し、消す前の値を返す */
+export async function clearPlayHistory(workId: string): Promise<PlayHistory> {
+  return deleteParsed(playHistorySchema, `/works/${encodeURIComponent(workId)}/play-history`);
+}
+
+export async function restorePlayHistory(workId: string, history: PlayHistory): Promise<void> {
+  await putVoid(`/works/${encodeURIComponent(workId)}/play-history`, history);
 }
 
 /** 結果を待って押す取り直しなので、失敗の記録を無視して取得する */

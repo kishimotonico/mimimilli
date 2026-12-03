@@ -1,6 +1,6 @@
 // 画面下張り付きバーの中身（最小構成）。
-// カバー + トラック名/作品名 + 前/再生/次。シークバーは要素全体の下辺を使う。
-// シークバー・再生操作を除く領域のクリックでポップアップへ切り替わる。
+// カバー + トラック名/作品名（作品ページへのリンク）+ 前/再生/次。シークバーは要素全体の下辺を使う。
+// シークバー・ボタンを除く領域のクリックでポップアップへ切り替わる。
 
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
@@ -19,7 +19,8 @@ interface BarContentProps {
   onPrev: () => void;
   onSeek: (t: number) => void;
   onSwitchToPopup: () => void;
-  onOpenNowPlaying: () => void;
+  onOpenFocus: () => void;
+  onOpenWorkPage: () => void;
   onSetVolume: (volume: number) => void;
   onStop: () => void;
   onRetryError: () => void;
@@ -33,7 +34,8 @@ export default function BarContent({
   onPrev,
   onSeek,
   onSwitchToPopup,
-  onOpenNowPlaying,
+  onOpenFocus,
+  onOpenWorkPage,
   onSetVolume,
   onStop,
   onRetryError,
@@ -47,6 +49,7 @@ export default function BarContent({
     currentTrackIndex,
     playbackError,
     volume,
+    abRepeat,
   } = state;
   const track = tracks[currentTrackIndex] ?? null;
   const playText = togglePlayText(isPlaying);
@@ -79,13 +82,20 @@ export default function BarContent({
               onRetry={onRetryError}
               onDismiss={onDismissError}
             />
+          ) : isFilePlayback || !currentWork ? (
+            <span className="mle-bar1__work">{isFilePlayback ? "ファイル" : ""}</span>
           ) : (
-            <span
-              className="mle-bar1__work"
-              title={isFilePlayback ? "" : (currentWork?.title ?? "")}
+            <button
+              type="button"
+              className="mle-bar1__work mle-worklink"
+              title={currentWork.title}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenWorkPage();
+              }}
             >
-              {isFilePlayback ? "ファイル" : (currentWork?.title ?? "")}
-            </span>
+              {currentWork.title}
+            </button>
           )}
         </div>
 
@@ -134,51 +144,51 @@ export default function BarContent({
           <BarVolumePopover volume={volume} onSetVolume={onSetVolume} />
         </div>
 
-        <WithTooltip content="バーを展開">
+        <WithTooltip content="ポップアップ">
           <button
             type="button"
             className="mle-bar1__expand"
-            aria-label="バーを展開"
+            aria-label="ポップアップ"
             onClick={(e) => {
               e.stopPropagation();
               onSwitchToPopup();
             }}
           >
-            <I.chevD size={13} style={{ transform: "rotate(180deg)" }} />
+            <I.chevU size={16} />
           </button>
         </WithTooltip>
 
-        <WithTooltip content="再生中を開く">
+        <WithTooltip content="集中モード">
           <button
             type="button"
             className="mle-bar1__expand"
-            aria-label="再生中を開く"
-            data-np-open
+            aria-label="集中モード"
+            data-focus-open
             onClick={(e) => {
               e.stopPropagation();
-              onOpenNowPlaying();
+              onOpenFocus();
             }}
           >
-            <I.fs size={13} />
+            <I.fs size={14} />
           </button>
         </WithTooltip>
 
-        <WithTooltip content="再生を停止">
+        <WithTooltip content="再生を終える">
           <button
             type="button"
             className="mle-bar1__stop"
-            aria-label="再生を停止"
+            aria-label="再生を終える"
             onClick={(e) => {
               e.stopPropagation();
               onStop();
             }}
           >
-            <I.x size={13} />
+            <I.x size={16} />
           </button>
         </WithTooltip>
       </div>
 
-      <BarSeekStrip onSeek={onSeek} />
+      <BarSeekStrip onSeek={onSeek} abRepeat={abRepeat} />
     </>
   );
 }

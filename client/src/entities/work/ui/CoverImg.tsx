@@ -12,7 +12,7 @@ interface CoverImgProps {
   radius?: number;
   fit?: "fixed" | "fill";
   /** img の object-fit。既定 cover（クロップして敷き詰め）。contain は縦横比を保って
-   * 余白ありで収める（没入モードの全面カバー表示等、縦横比を可変にしたい場合に使う）。 */
+   * 余白ありで収める（集中モードの全面カバー表示等、縦横比を可変にしたい場合に使う）。 */
   objectFit?: "cover" | "contain";
   requestWidth?: number;
   loading?: "eager" | "lazy";

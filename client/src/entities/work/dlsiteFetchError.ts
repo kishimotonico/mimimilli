@@ -22,7 +22,7 @@ function dlsiteRefetchRequiredMessage(): string {
   return "DLsiteの取得結果が古くなりました。もう一度取得してください。";
 }
 
-/** 適用を取り直さないと進められないエラー。ダイアログを閉じて取得からやり直す */
+/** 取得し直さないと適用できないエラー。差分ダイアログは「取得し直す」に切り替わる */
 export function isDlsiteApplyStale(error: unknown): boolean {
   return (
     error instanceof ApiRequestError &&

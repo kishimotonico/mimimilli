@@ -2,7 +2,7 @@
 
 - ステータス: 承認
 - 日付: 2026-11-22
-- 関連: [ADR-0040](0040-smart-folder-condition-tree.md)（スマートフォルダーのモデルと評価）、[ADR-0031](0031-app-route-navigation.md)（AppRoute と URL 形式を本ADRで改訂）、[ADR-0013](0013-tag-click-replaces-all.md)（タグクリックの行き先・兄弟値ドロップダウンを本ADRで改訂）、[ADR-0012](0012-library-axis-as-value-browse.md)（決定7を本ADRで改訂）、[ADR-0016](0016-view-axis-consolidation.md)（ライブラリ統計の置き場所）、[ADR-0026](0026-value-list-as-global-entry.md)（値一覧でチップと検索語を効かせない前提と、値一覧の Ctrl+クリックを本ADRで廃止）、[ADR-0006](0006-mobile-ui-strategy.md)（ナビゲーション形態の前提を本ADRで改訂）、[ADR-0042](0042-pragmatic-drag-and-drop.md)（サイドバーの並べ替え）、backlog DRAFT-61
+- 関連: [ADR-0040](0040-smart-folder-condition-tree.md)（スマートフォルダーのモデルと評価）、[ADR-0031](0031-app-route-navigation.md)（AppRoute と URL 形式を本ADRで改訂）、[ADR-0013](0013-tag-click-replaces-all.md)（タグクリックの行き先・兄弟値ドロップダウンを本ADRで改訂）、[ADR-0012](0012-library-axis-as-value-browse.md)（決定7を本ADRで改訂）、[ADR-0016](0016-view-axis-consolidation.md)（ライブラリ統計の置き場所）、[ADR-0026](0026-value-list-as-global-entry.md)（値一覧でチップと検索語を効かせない前提と、値一覧の Ctrl+クリックを本ADRで廃止）、[ADR-0006](0006-mobile-ui-strategy.md)（ナビゲーション形態の前提を本ADRで改訂）、[ADR-0042](0042-pragmatic-drag-and-drop.md)（サイドバーの並べ替え）、[ADR-0044](0044-work-page-single-view-inline-edit.md)（再生中の層の通常モードと没入中の Esc を置き換え）、backlog DRAFT-61
 
 ## 文脈
 
@@ -94,6 +94,8 @@ Ctrl+クリックで既定の動作を反転するのは、プレビュー・作
 「＋絞り込み」の候補は、定義済みの prefix 全部・タグ・追加年にする。サイドバーのグループ分けとは連動させない。
 
 ### 再生中の層
+
+通常モード、作品詳細の「再生画面へ」という入口、「Esc は通常・没入のどちらでも層を閉じる」は [ADR-0044](0044-work-page-single-view-inline-edit.md) で置き換えた。層は集中モード（この節の没入）だけになり、Esc は集中モードだけを閉じる。
 
 - 入口は再生バーとポップアップの ⤢、作品詳細の「再生画面へ」。再生バーに ⤢ を新しく足す。何も再生していないときは開けない。再生バーは再生中だけ出す
 - 層は URL に出さず、履歴エントリーの状態にだけ書く。開くと、URL は下の画面のまま、層を持つエントリーを1件積む。`/now-playing` はなくなる

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { openNowPlayingLayerAtom } from "../../src/entities/navigation/model/appRouteStore";
+import { openFocusModeAtom } from "../../src/entities/navigation/model/appRouteStore";
 import { nt, nts } from "../helpers/tag";
 import { clearPendingOps, pendingWrites, seedAppMode, seedLibraryRoute } from "../helpers/route";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
@@ -19,7 +19,6 @@ import {
   removeLibraryTagAtom,
   reshuffleLibrarySeedAtom,
   searchLibraryInAllAtom,
-  showLibraryWorkAtom,
   selectLibraryGroupValueAtom,
   selectLibraryWorkAtom,
   setLibrarySearchQueryAtom,
@@ -463,14 +462,14 @@ describe("履歴の積み方", () => {
   it("await の間に層を開いた・別の画面へ移った・作品詳細の別の作品へ移ったときは、何もせず今の状態を保つ", () => {
     const layered = setup({ folderId: "sf-own", sort: "title-asc", selectedTags: nts(["ASMR"]) });
     const started = layered.get(appRouteAtom);
-    layered.set(openNowPlayingLayerAtom);
+    layered.set(openFocusModeAtom);
     clearPendingOps(layered);
 
     layered.set(settleLibraryFolderAtom, started, "sf-new");
 
     expect(layered.get(appRouteAtom)).toMatchObject({
       mode: "library",
-      layer: { kind: "nowPlaying" },
+      layer: { kind: "focus" },
     });
     expect(lib(layered)).toMatchObject({
       folderId: "sf-own",
@@ -593,18 +592,6 @@ describe("同じ場所への入り直しは履歴を積まない", () => {
 
     expect(ops(store)).toEqual(["replace"]);
     reentered(store, 5);
-  });
-
-  it("開いている作品を再生中から「すべて」で選び直すと置き換える。別の作品なら積む", () => {
-    const store = setup({ folderId: "all", selectedWorkId: "work-1", seed: 5 });
-    clearPendingOps(store);
-
-    store.set(showLibraryWorkAtom, "work-1");
-    expect(ops(store)).toEqual(["replace"]);
-    reentered(store, 5);
-
-    store.set(showLibraryWorkAtom, "work-2");
-    expect(ops(store)).toEqual(["replace", "push"]);
   });
 
   it("作品詳細・ファイルからの入り直しは、同じ library の値でも画面が変わるので積む", () => {

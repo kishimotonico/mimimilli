@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { ResolvedTrack } from "@mimimilli/shared";
 import { I } from "../../../../shared/ui/Icon";
 import { formatTime } from "../../../../shared/lib/format";
@@ -19,6 +19,8 @@ interface WorkTrackListProps {
   resumeTrackId: string | null;
   resumeOffsetSec: number;
   onPlay: (trackIndex: number) => void;
+  /** 一覧の上に置く見出し。右ペインは区切り線つき、作品ページは貼り付く帯を渡す */
+  heading: ReactNode;
 }
 
 export function WorkTrackList({
@@ -30,6 +32,7 @@ export function WorkTrackList({
   resumeTrackId,
   resumeOffsetSec,
   onPlay,
+  heading,
 }: WorkTrackListProps) {
   // roving tabindexの現在位置。トラックに「選択」概念は無いため、初期値は再生中の
   // トラック（無ければ先頭）。フォーカス移動のたびにonFocusで更新する。
@@ -39,11 +42,8 @@ export function WorkTrackList({
   if (tracks.length === 0) return null;
 
   return (
-    <>
-      <div className="mle-sect">
-        <span>トラック</span>
-        <div className="mle-sect__rule" />
-      </div>
+    <section className="mle-prv__tracksec">
+      {heading}
       <div className="mle-prv__tracks">
         {tracks.map((tr, i) => {
           const isNowPlaying = playingTrackIndex === i;
@@ -120,6 +120,6 @@ export function WorkTrackList({
           );
         })}
       </div>
-    </>
+    </section>
   );
 }

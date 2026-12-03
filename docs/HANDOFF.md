@@ -116,14 +116,14 @@ smokeテストの注意:
 
 タグは `shared/src/work.ts` の `normalizeTag` で正規化する。Annotatedタグはprefixをtrimして小文字化し、値をtrimする。フラットタグは全体をtrimする。`shared/src/api.ts` の `workSourcePatchSchema` がPATCH契約の入口で正規化を適用する。
 
-クライアントの追加・削除ロジックは `entities/work/editableTags.ts` の `buildTagsWithAdded` / `buildTagsWithRemoved`、編集フローと保護確認は `features/library/ui/preview/useWorkTagEditor.ts` を参照する。PATCHの `tags` は全置換なので、変更後の全タグを送る。
+作品ページのタグ編集は1タグずつの意図コマンド（`PUT` / `DELETE /api/works/:id/tags/:tag`）で送り、revision を持たない。編集フローと保護確認は `features/library/ui/preview/useWorkPageEditor.ts` を参照する。PATCHの `tags` は全置換で、作品の登録（`RegisterWorkDialog`。追加・削除は `entities/work/editableTags.ts`）のように変更後の全タグを送る場面で使う。
 
 ## クライアントの状態管理
 
 - **Jotai atom**: API由来でない UI 操作状態。ナビゲーション（後述の AppRoute）、library 表示設定（`features/library/model/atoms.ts`: libraryViewMode/libraryTileSize/libraryGridLayoutMode/groupValueSort）、player（後述）
 - **TanStack Query**: サーバー状態。キーは `client/src/entities/<ドメイン>/queryKeys.ts` のファクトリで一元管理する（`WORK_QUERY_KEYS` / `TAG_QUERY_KEYS` / `SMART_FOLDER_QUERY_KEYS` / `SETTINGS_QUERY_KEYS` / `FILE_SYSTEM_QUERY_KEYS`）。広域 invalidate 用のプレフィックスキーも各ファクトリが持つ
-- **ナビゲーションとURL同期**: 画面mode・Libraryのスマートフォルダー/グループの値/チップ/選択作品/検索語・Filesの場所/選択・作品詳細ID・再生中の層（`layer`）は `entities/navigation/model/appRouteStore.ts` の AppRoute 1つが正本で、各entityの `navigationAtoms.ts` はそこからの読み取り専用の派生。書き込みは各操作の write atom（次のrouteとpush/replaceを計算する純粋関数＋`navigate`）と履歴からの適用だけ。URLとの同期は `Providers` 直下の `NavigationHistorySync`（汎用の `shared/model/useRouteHistorySync.ts` に codec を渡す）が常時マウントで受け持つ（[ADR-0031](adr/0031-app-route-navigation.md)）。AddressBar の戻る/進む・パンくずも本物
-- **Libraryの今の並びと seed、層**: 今の並び（`sort`・`groupSort`。null は既定の並び）・ランダムの `seed`・再生中の層は URL に出さず、履歴エントリーの状態（`history.state`）に書く。URL と同じ codec が読み書きし、戻る/進むでも保たれる。seed はクライアントだけが発行し、サイドバーから入り直すたび・並べ直すたびに新しくする。URL と定義の突き合わせは `entities/library/resolveLibraryView.ts` の `resolveLibraryView` が1か所で行い（値一覧・作品一覧のどちらかと、解決済みの並び・既定から外れているかを返す）、画面・クエリ・パンくず・遷移はその結果だけを読む。作品一覧の query key は解決済みの値だけで決まるので、並びや seed の違いは別のキャッシュになる（[ADR-0041](adr/0041-library-sidebar-shell-navigation.md)）
+- **ナビゲーションとURL同期**: 画面mode・Libraryのスマートフォルダー/グループの値/チップ/選択作品/検索語・Filesの場所/選択・作品ページID・集中モードの層は `entities/navigation/model/appRouteStore.ts` の AppRoute 1つが正本で、各entityの `navigationAtoms.ts` はそこからの読み取り専用の派生。書き込みは各操作の write atom（次のrouteとpush/replaceを計算する純粋関数＋`navigate`）と履歴からの適用だけ。URLとの同期は `Providers` 直下の `NavigationHistorySync`（汎用の `shared/model/useRouteHistorySync.ts` に codec を渡す）が常時マウントで受け持つ（[ADR-0031](adr/0031-app-route-navigation.md)）。AddressBar の戻る/進む・パンくずも本物
+- **Libraryの今の並びと seed、層**: 今の並び（`sort`・`groupSort`。null は既定の並び）・ランダムの `seed`・集中モードの層は URL に出さず、履歴エントリーの状態（`history.state`）に書く。URL と同じ codec が読み書きし、戻る/進むでも保たれる。seed はクライアントだけが発行し、サイドバーから入り直すたび・並べ直すたびに新しくする。URL と定義の突き合わせは `entities/library/resolveLibraryView.ts` の `resolveLibraryView` が1か所で行い（値一覧・作品一覧のどちらかと、解決済みの並び・既定から外れているかを返す）、画面・クエリ・パンくず・遷移はその結果だけを読む。作品一覧の query key は解決済みの値だけで決まるので、並びや seed の違いは別のキャッシュになる（[ADR-0041](adr/0041-library-sidebar-shell-navigation.md)）
 - **サイドバー**: ライブラリの行はすべてスマートフォルダー（[ADR-0040](adr/0040-smart-folder-condition-tree.md)）。編集の状態での並べ替えは pragmatic-drag-and-drop を使う（[ADR-0042](adr/0042-pragmatic-drag-and-drop.md)）
 - **scanのジョブ追跡**: スナップショット・SSE接続・世代管理・終端検知は React 外の純 TS ストア（`entities/scan/model/scanJobStore.ts`）が持つ。`getState`/`subscribe`（状態）と `subscribeEvents`（終端などの一回きりの通知）、`start`/`cancel`/`attach`（サーバー上の実行中ジョブへの後乗り）/`reset`（ローカルの追跡だけを捨てる。サーバー側のジョブには触れない）を持つ。ストアは Jotai store ごとに1つ（`scanJobStoreAtom`）で、操作は Runtime のマウントに依存しない。React からは `useScanJob` の `useStoreSelector` 経由の hook で読む。`ScanRuntime` はイベントをトースト・キャッシュ更新へつなぐだけ
 - **DLsite取得ジョブの追跡**: scanと同じ形の純 TS ストア（`entities/dlsite/model/dlsiteJobStore.ts`、`useDlsiteJob`）がSSE接続と現在のジョブ状態を持つ。`DlsiteJobRuntime` がコードの終端を候補一覧・作品キャッシュの更新とエラートーストへつなぐ。未登録タブの行の状態と上のバーの輪は、このストアから読む。候補一覧（`GET /scan/candidates`）はキャッシュ由来の状態（未取得・取得済み・該当なし・失敗）だけを返し、取得中の表示はジョブの状態からだけ出す。サーバー状態は revision が進むものだけ取り込み、行の表示は候補の値とジョブで見た終端の結果のうち revision が大きい方を出す（ジョブの終端で候補一覧は取り直さない）。作品の詳細と一覧の無効化は、終端に達したコードを集め、ジョブの終わりにまとめて行う。終わりを見ないままミラーのジョブが替わったコードは結果不明として、無効化に加えて候補一覧を1回取り直す（[ADR-0038](adr/0038-dlsite-job-state-revision.md)）
@@ -132,7 +132,7 @@ smokeテストの注意:
 
 ## プレイヤーのアーキテクチャ
 
-プレイヤーの UI と audio ランタイムは `client/src/features/player/`、再生状態機械とコマンド層は他 feature からも使うため `client/src/entities/player/model/` に置く。UIは「画面下バー + 右下ポップアップ」（`PlayerDock.tsx` が AnimatePresence で切替）と、バーとポップアップの ⤢ などから開く「再生中の層」（`NowPlayingLayer.tsx`。中身は `NowPlayingView.tsx` で通常モード⇄没入モード）の構成。層の開閉は `AppRoute.layer`（履歴エントリーの状態にだけ持ち、URL は下の画面のまま）が正で、層が開いている間は `PlayerDock` を描画しない（下部バー/ポップアップと層は同時に出さない）。
+プレイヤーの UI と audio ランタイムは `client/src/features/player/`、再生状態機械とコマンド層は他 feature からも使うため `client/src/entities/player/model/` に置く。UIは「画面下バー + 右下ポップアップ」（`PlayerDock.tsx` が AnimatePresence で切替）と、バーとポップアップの ⤢ から開く集中モード（カバー全面の層）の構成。作品のトラック一覧やタグはプレイヤーに持たず、作品ページに置く（[ADR-0044](adr/0044-work-page-single-view-inline-edit.md)）。集中モードの開閉は AppRoute の層（履歴エントリーの状態にだけ持ち、URL は下の画面のまま）が正で、開いている間も `PlayerDock` は描画したまま inert にして集中モードの下に隠す。
 
 状態遷移は `PlayerController` 状態機械に集約している。model 層の分担（特記のないものは `features/player/model/`）:
 
@@ -141,10 +141,9 @@ smokeテストの注意:
 - `entities/player/model/playerRuntime.ts`: controller と React の間で共有する参照型（`PlayerRuntimeRefs` / `PendingResume` 等。engine ハンドルとロードのクリーンアップだけを ref で持つ）
 - `entities/player/model/atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。`toPlayerCoreState` で controller state から導出）
-  - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。timeupdate 毎に更新。`usePlaybackProgress` を介して **BarSeekStrip / PopupSeek / NowPlayingScrub の3 leaf だけが subscribe**する。親コンポーネント（BarContent / PopupContent / NowPlayingView）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
+  - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。timeupdate 毎に更新。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
 - `model/playerPresentationAtoms.ts`: プレイヤーの表示状態（いずれも localStorage 永続）
   - `playerUiModeAtom`（bar⇄popup）
-  - `nowPlayingViewModeAtom`（再生中の層の通常⇄没入）
 - `entities/player/model/audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended コールバック
 - `model/useAudioEngineLifecycle.ts`: エンジンの生成と、engine イベント→controller 入力・`loadTrack` コマンド→実ロード/シークの変換、last-played 送信。遷移判定は持たない。同一アセットを再利用する経路は `<audio>` の `play()` がすでに再生中だとイベントを発火しないため、reducer が再生中の status を loading に戻さない
 - `model/useResumePersistence.ts`: レジューム（playlistId/trackId/offsetSec）の保存・復元ポート
@@ -153,13 +152,14 @@ smokeテストの注意:
 - `entities/player/model/usePlayerActions.ts`: 状態を持たず `PlayerController` へ dispatch するだけの薄いアクション束。`play` / `togglePlay` / `seek` / `seekRelative` / `setVolume` / `setLoop` / `nextTrack` / `prevTrack` / `setTrackIndex` / `playWithResume` / `setPlaybackRate` / `setChannelSwap`（L⇄R入替）/ `setABPoint`・`setABPointAt`・`clearABRepeat`（A-Bリピート。a < b のときだけ成立、B→A の順で設定すると自動で入れ替え）。レジュームの定期保存は `persistTick`（5秒間隔、`status === "playing"` のときだけ実際に保存する）
 - `entities/player/model/usePlayWork.ts` / `workPlaybackRequest.ts`: 作品の再生開始の唯一の入口。`usePlayWork()` の `playWork(work, trackIndex)` / `resumeWork(work)` を各画面が直接呼ぶ。`requestWorkPlayback` が再生準備（`prepareWorkPlayback` → キャッシュ更新）と `PlayerController.playRequests` による鮮度確認（待ち中に後続要求・停止・別の再生開始があれば捨てる）、失敗時のトースト（root 再設定中のエラーは除く）を担い、通常再生と続きから再生の違いは開始処理だけ。root 再設定時は `rootReconfigurationController` が `stop()` を呼び、未完了の要求も無効になる
 - `model/usePlayer.ts`（`usePlayerRuntime`）: controller ⇄ audioEngine ⇄ atoms を橋渡しするランタイム。`<PlayerRuntime />` 内でだけ呼ぶ
-- `model/useNowPlayingImmersiveShell.ts`: 没入モード中、TopBar/AddressBar/サイドバーを inert 化し、フォーカスを切替ボタンへ移す（Esc は層が受けて層ごと閉じる。没入の切り替えはボタンだけ）
-- `ui/PlayerDock.tsx`: バー⇄ポップアップの外枠・層切替。層が開いている間は描画しない
-- `ui/BarContent.tsx`（画面下バー）: カバー / トラック名 / 再生切替 + バー下辺に貼り付くシークバー（時間表示なし）。バークリックでポップアップへ
-- `ui/PopupContent.tsx`（右下ポップアップ）: 大カバー / シーク / 前・次・ループ / ±10秒 / 倍速 / 音量 / 再生中の作品へジャンプ / 再生中の層を開く
-- `ui/NowPlayingLayer.tsx`: 再生中の層。層の開閉（`layerAtom`）・Esc・再生していないのに開いていたときの外し方（閉じるときと同じく履歴を1件戻り、戻り先が無ければ置き換えで層を外す）を持つ。
-- `ui/NowPlayingView.tsx`: 層の中身。通常モード（左カバー / 右トラックリストの横長2カラム + 下部固定バー）と没入モード（`NowPlayingImmersive.tsx`。ビューポート全面カバー）を切り替える
-- `ui/useSeekDrag.ts`: シーク操作の共通フック（バー・ポップアップ・再生中の層で共用）
+- 集中モードの間は `AppShell` が TopBar/AddressBar/サイドバー/本文と、バー・ポップアップ（`PlayerDock`）を inert 化し、フォーカスを ⤡ へ移す。閉じたら開いたボタンへ戻す（Esc は集中モードだけを閉じる）
+- `ui/PlayerDock.tsx`: バー⇄ポップアップの外枠・切替。集中モードの間も描画したまま
+- `ui/BarContent.tsx`（画面下バー）: カバー / トラック名・作品名（作品ページへ）/ 前・再生切替・次 / ポップアップへ / 集中モードへ / 再生を終える + バー下辺に貼り付くシークバー（`BarSeekStrip`。時間表示なし）。バークリックでポップアップへ
+- `ui/PopupContent.tsx`（右下ポップアップ）: 作品ページへ・バーへ・集中モードへ / 大カバー / シーク（`PopupSeek`）/ 前・次・ループ / ±10秒 / 倍速 / 音量 / 再生オプション
+- `ui/PlaybackOptionsMenu.tsx`: 再生オプションのメニュー（A-Bリピートの A・B の設定と解除、左右の入れ替え）。A を設定する前は今の位置を出す `CurrentTime` だけが高頻度 atom を読む
+- `ui/AbRepeatMarks.tsx`: A-B リピートの区間と A・B の印。バーとポップアップのシークで共用
+- `ui/FocusMode.tsx`（集中モードの層）: 開閉・Esc・フォーカスの移し戻し・再生していないのに開いていたときの外し方（閉じるときと同じく履歴を1件戻り、戻り先が無ければ置き換えで層を外す）を持つ。中身はビューポート全面のカバーと、シーク（`ui/FocusSeek.tsx`）・ミニコントロール（`ui/FocusMiniControls.tsx`）。マウスが止まったら操作を隠す判定は `model/useFocusIdle.ts`
+- `ui/useSeekDrag.ts`: シーク操作の共通フック（バー・ポップアップ・集中モードで共用）
 
 ### ⚠ 自動検証の限界（音声）
 

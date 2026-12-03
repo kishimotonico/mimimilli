@@ -9,5 +9,5 @@ export interface TooltipHostValue {
 
 export const TooltipHostContext = createContext<TooltipHostValue | null>(null);
 
-/** 没入面など暗い面の中。ツールチップの地と文字を反転する */
+/** 集中モードなど暗い面の中。ツールチップの地と文字を反転する */
 export const InverseTooltipContext = createContext(false);

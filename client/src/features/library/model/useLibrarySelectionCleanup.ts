@@ -14,7 +14,7 @@ interface UseLibrarySelectionCleanupOptions {
 }
 
 /** 選択中作品の解除が必要になった時（検索・フィルタで0件・削除済み作品を開いた等）に選択を外す。
- *  解除は route の補正なので、再生中の層は閉じない */
+ *  解除は route の補正なので、集中モードは閉じない */
 export function useLibrarySelectionCleanup({
   nav,
   isNoResultsDueToFilter,

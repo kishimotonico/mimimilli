@@ -22,6 +22,8 @@ type TriggerRest = Omit<ComponentProps<"button">, "content" | "children" | "ref"
 interface WithTooltipProps extends TriggerRest {
   /** null のときはツールチップを出さない（子の要素の型は変えない） */
   content: string | null;
+  /** 見出し（content）の下に等幅で添える補足（パスなど） */
+  detail?: string;
   shortcut?: Shortcut;
   children: ReactElement<{ id?: string; ref?: Ref<HTMLButtonElement> }>;
   ref?: Ref<HTMLButtonElement>;
@@ -38,6 +40,7 @@ function setRef<T>(ref: Ref<T> | undefined, node: T | null) {
  */
 export default function WithTooltip({
   content,
+  detail,
   shortcut,
   children,
   ref,
@@ -60,6 +63,7 @@ export default function WithTooltip({
     <HostedTooltip
       host={host}
       content={content}
+      detail={detail}
       shortcut={shortcut}
       triggerProps={rest}
       triggerRef={ref}
@@ -85,6 +89,7 @@ function suppressAlways(e: { preventDefault: () => void }) {
 interface HostedTooltipProps {
   host: TooltipHostValue;
   content: string | null;
+  detail?: string;
   shortcut?: Shortcut;
   triggerProps: TriggerRest;
   triggerRef?: Ref<HTMLButtonElement>;
@@ -94,6 +99,7 @@ interface HostedTooltipProps {
 function HostedTooltip({
   host,
   content,
+  detail,
   shortcut,
   triggerProps,
   triggerRef,
@@ -152,8 +158,16 @@ function HostedTooltip({
                 <Tooltip.Content
                   className="mle-tooltip"
                   data-tone={inverse ? "inverse" : undefined}
+                  data-detail={detail ? "" : undefined}
                 >
-                  <span>{content}</span>
+                  {detail ? (
+                    <span className="mle-tooltip__body">
+                      <span className="mle-tooltip__title">{content}</span>
+                      <span className="mle-tooltip__detail">{detail}</span>
+                    </span>
+                  ) : (
+                    <span>{content}</span>
+                  )}
                   {shortcut && (
                     <span className="mle-tooltip__keys">
                       {shortcut.keys.map((key) => (

@@ -1,9 +1,10 @@
-// 作品関連: GET/PATCH/DELETE /works/:id, /works/:id/resume, /works/:id/last-played,
+// 作品関連: GET/PATCH/DELETE /works/:id, /works/:id/resume, /works/:id/last-played, /works/:id/play-history,
 //          POST /works/:id/playback-preparation,
 //          GET /tags, POST /export, POST /works, GET /works/register-preview
 import { Hono } from "hono";
 import {
   normalizeTag,
+  playHistorySchema,
   resumeBodySchema,
   tagSchema,
   workBookmarkPatchSchema,
@@ -199,6 +200,22 @@ export function worksRoute(adapter: DataAdapter): Hono {
 
   app.post("/works/:id/last-played", async (c) => {
     const ok = await adapter.touchLastPlayed(c.req.param("id"));
+    if (!ok) notFound(`作品が見つかりません: ${c.req.param("id")}`);
+    return c.body(null, 204);
+  });
+
+  app.delete("/works/:id/play-history", async (c) => {
+    const previous = await adapter.clearPlayHistory(c.req.param("id"));
+    if (!previous) notFound(`作品が見つかりません: ${c.req.param("id")}`);
+    return c.json(previous);
+  });
+
+  app.put("/works/:id/play-history", async (c) => {
+    const data = await readJsonBody(c, playHistorySchema, "再生履歴の内容が不正です");
+    const ok = await adapter.restorePlayHistory(c.req.param("id"), data).catch((error) => {
+      if (error instanceof InvalidResumeError) invalidRequest(error.message);
+      throw error;
+    });
     if (!ok) notFound(`作品が見つかりません: ${c.req.param("id")}`);
     return c.body(null, 204);
   });

@@ -60,7 +60,7 @@ describe("層の履歴エントリー", () => {
     act(() =>
       store.set(routeStore.navigateAtom, (route) => ({
         ...route,
-        layer: { kind: "nowPlaying" },
+        layer: { kind: "focus" },
       })),
     );
 
@@ -72,7 +72,7 @@ describe("層の履歴エントリー", () => {
 
     expect(pushState).toHaveBeenCalledTimes(1);
     expect(currentUrl()).toBe(BELOW_URL);
-    expect(history.state.__mimimilliRouteEntry.layer).toEqual({ kind: "nowPlaying" });
+    expect(history.state.__mimimilliRouteEntry.layer).toEqual({ kind: "focus" });
     expect(store.get(routeStore.historyAvailabilityAtom).canBack).toBe(true);
   });
 
@@ -83,13 +83,13 @@ describe("層の履歴エントリー", () => {
         sort: null,
         groupSort: null,
         seed: 1,
-        layer: { kind: "nowPlaying" },
+        layer: { kind: "focus" },
       },
     };
     const { routeStore, store } = setup(layerState);
 
     expect(store.get(routeStore.routeAtom)).toMatchObject({
-      layer: { kind: "nowPlaying" },
+      layer: { kind: "focus" },
       library: { folderId: "sf-own", selectedTags: ["ASMR"], q: "雨" },
     });
     expect(currentUrl()).toBe(BELOW_URL);
@@ -107,7 +107,7 @@ describe("層の履歴エントリー", () => {
       ),
     );
     expect(currentUrl()).toBe("/library/sf-own");
-    expect(history.state.__mimimilliRouteEntry.layer).toEqual({ kind: "nowPlaying" });
+    expect(history.state.__mimimilliRouteEntry.layer).toEqual({ kind: "focus" });
 
     popToBelow(seed);
 

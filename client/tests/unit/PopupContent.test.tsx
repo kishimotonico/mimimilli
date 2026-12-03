@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import PopupContent from "../../src/features/player/ui/PopupContent";
@@ -11,6 +11,9 @@ import {
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { PlayerState } from "../../src/features/player/model/usePlayerState";
 import type { Track } from "../../src/entities/work/model";
+import { buildWorkListItem } from "../helpers/builders";
+
+const work = buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 });
 
 const track: Track = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -56,13 +59,15 @@ function renderPopup(
     onSeekRelative: vi.fn(),
     onSetVolume: vi.fn(),
     onSetLoop: vi.fn(),
+    onSetChannelSwap: vi.fn(),
+    onSetABPoint: vi.fn(),
+    onClearABRepeat: vi.fn(),
     onSetPlaybackRate: vi.fn(),
     onNext: vi.fn(),
     onPrev: vi.fn(),
     onFold: vi.fn(),
-    onOpenNowPlaying: vi.fn(),
-    onShowPlayingWork: vi.fn(),
-    onStop: vi.fn(),
+    onOpenFocus: vi.fn(),
+    onOpenWorkPage: vi.fn(),
     onRetryError: vi.fn(),
     onDismissError: vi.fn(),
   };
@@ -157,19 +162,64 @@ describe("PopupContent", () => {
     await userEvent.click(screen.getByRole("button", { name: /^再生速度/ }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
 
-    const back = screen.getByRole("button", { name: "再生を停止" });
+    const back = screen.getByRole("button", { name: "バー" });
     back.focus();
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(back).toHaveFocus();
   });
 
-  it("停止ボタンでonStopを、バーへ戻るでonFoldを、⤢でonOpenNowPlayingを呼ぶ", () => {
+  it("⌄でonFoldを、⤢でonOpenFocusを呼び、× と「再生中の作品を表示」は無い", () => {
     const handlers = renderPopup();
-    fireEvent.click(screen.getByRole("button", { name: "再生を停止" }));
-    fireEvent.click(screen.getByRole("button", { name: "バーへ戻る" }));
-    fireEvent.click(screen.getByRole("button", { name: "再生中を開く" }));
-    expect(handlers.onStop).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "バー" }));
+    fireEvent.click(screen.getByRole("button", { name: "集中モード" }));
     expect(handlers.onFold).toHaveBeenCalledTimes(1);
-    expect(handlers.onOpenNowPlaying).toHaveBeenCalledTimes(1);
+    expect(handlers.onOpenFocus).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "再生を終える" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "再生中の作品を表示" })).toBeNull();
+  });
+
+  it("作品の再生では ↗ と作品名で onOpenWorkPage を呼ぶ。ファイル再生ではどちらも無い", () => {
+    const handlers = renderPopup({ isFilePlayback: false, currentWork: work });
+    fireEvent.click(screen.getByRole("button", { name: "作品ページ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Work 1" }));
+    expect(handlers.onOpenWorkPage).toHaveBeenCalledTimes(2);
+    cleanup();
+
+    renderPopup();
+    expect(screen.queryByRole("button", { name: "作品ページ" })).toBeNull();
+    expect(screen.getByText("ファイル").tagName).not.toBe("BUTTON");
+  });
+
+  it("再生オプションで A・B の設定と解除、左右の入れ替えができる", async () => {
+    const user = userEvent.setup();
+    const handlers = renderPopup();
+    const trigger = screen.getByRole("button", { name: "再生オプション" });
+    expect(trigger).not.toHaveClass("is-on");
+
+    await user.click(trigger);
+    expect(screen.getByRole("menuitem", { name: "解除" })).toHaveAttribute("data-disabled");
+    await user.click(screen.getByRole("menuitem", { name: /A を設定/ }));
+    expect(handlers.onSetABPoint).toHaveBeenLastCalledWith("a");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: /B を設定/ }));
+    expect(handlers.onSetABPoint).toHaveBeenLastCalledWith("b");
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "左右を入れ替え" }));
+    expect(handlers.onSetChannelSwap).toHaveBeenCalledWith(true);
+  });
+
+  it("A-B か入れ替えが有効なあいだは再生オプションが点灯し、シークに A・B の印が出る", async () => {
+    const user = userEvent.setup();
+    const handlers = renderPopup({ abRepeat: { a: 10, b: 40 } });
+    expect(screen.getByRole("button", { name: "再生オプション" })).toHaveClass("is-on");
+    expect(screen.getByText("A")).toBeInTheDocument();
+    expect(screen.getByText("B")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "再生オプション" }));
+    await user.click(screen.getByRole("menuitem", { name: "解除" }));
+    expect(handlers.onClearABRepeat).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    renderPopup({ channelSwap: true });
+    expect(screen.getByRole("button", { name: "再生オプション" })).toHaveClass("is-on");
   });
 });

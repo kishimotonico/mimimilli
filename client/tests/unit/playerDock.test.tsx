@@ -8,7 +8,6 @@ import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/m
 import { playerUiModeAtom } from "../../src/features/player/model/playerPresentationAtoms";
 import { buildWorkListItem } from "../helpers/builders";
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
-import { buildPlayerDockProps } from "./fixtures/playerDock";
 
 vi.mock("../../src/features/player/ui/BarContent", () => ({
   default: ({ onSwitchToPopup }: { onSwitchToPopup: () => void }) => (
@@ -56,7 +55,7 @@ function renderPlayerDock(uiMode: "bar" | "popup" = "bar") {
     <QueryClientProvider client={createSmartFolderQueryClient()}>
       <JotaiProvider store={store}>
         <LibraryNavigationProvider>
-          <PlayerDock {...buildPlayerDockProps()} />
+          <PlayerDock />
         </LibraryNavigationProvider>
       </JotaiProvider>
     </QueryClientProvider>,

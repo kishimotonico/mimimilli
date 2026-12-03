@@ -17,7 +17,7 @@ interface AppShellProps {
   /** ライブラリ・作品詳細の左のサイドバー。出す・隠すは AppShell が決める */
   sidebar: ReactNode;
   body: ReactNode;
-  /** 今の画面に重なる層（再生中）。開いていなければ何も描画しない */
+  /** どの画面にも重なる層（集中モード）。開いていなければ何も描画しない */
   layer: ReactNode;
   /** 常駐再生UI（PlayerDock。fixed オーバーレイなので自身で表示/非表示を制御する） */
   transportBar: ReactNode;
@@ -35,26 +35,22 @@ export default function AppShell({
   overlays,
 }: AppShellProps) {
   const dockBarVisible = useAtomValue(playerDockBarVisibleAtom);
+  // 層は画面全体を覆うので、その間はシェルと再生バー・ポップアップを操作させない
   const layerOpen = useAtomValue(layerAtom) !== null;
-  // 層が開いている間は PlayerDock 自体を描画しないため、docked bar 用の余白確保も対象外にする。
-  const dockedBarActive = dockBarVisible && !layerOpen;
   const sidebarVisible = useAtomValue(librarySidebarVisibleAtom);
 
   return (
-    <div className={`mle-app ${dockedBarActive ? "has-docked-bar" : ""}`}>
-      <div className={`mle-frame ${sidebarVisible ? "has-sidebar" : ""}`}>
+    <div className={`mle-app ${dockBarVisible ? "has-docked-bar" : ""}`}>
+      <div className={`mle-frame ${sidebarVisible ? "has-sidebar" : ""}`} inert={layerOpen}>
         {topBar}
-        <div className="contents" inert={layerOpen}>
-          {addressBar}
-          {sidebarVisible && sidebar}
-        </div>
-        <main className="mle-body" inert={layerOpen}>
-          {body}
-        </main>
+        {addressBar}
+        {sidebarVisible && sidebar}
+        <main className="mle-body">{body}</main>
+      </div>
+      <div className="contents" inert={layerOpen}>
+        {transportBar}
       </div>
       {layer}
-
-      {transportBar}
       {overlays}
     </div>
   );

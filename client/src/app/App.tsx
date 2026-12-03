@@ -17,7 +17,7 @@ import TopBar from "./ui/TopBar";
 import AddressBar from "./ui/AddressBar";
 import { SETTINGS_QUERY_KEYS } from "../entities/settings/queryKeys";
 import PlayerDock from "../features/player/ui/PlayerDock";
-import NowPlayingLayerHost from "./ui/NowPlayingLayerHost";
+import FocusMode from "../features/player/ui/FocusMode";
 import { resolveAppStartupState } from "./model/resolveAppStartupState";
 import RootConfigurationScreen from "../features/setup/ui/RootConfigurationScreen";
 import StartupErrorScreen from "./ui/StartupErrorScreen";
@@ -38,14 +38,12 @@ import {
   requireRootFolder,
 } from "../entities/settings/useSettingsQuery";
 import { openPathInFilesAtom } from "../entities/file-system/model/navigationAtoms";
-import { showLibraryWorkAtom } from "../entities/library/model/navigationActions";
 import { openWorkDetailAtom } from "../entities/work/model/navigationActions";
 
 export default function App() {
   const player = usePlayerActions();
   const queryClient = useQueryClient();
   const openPathInFiles = useSetAtom(openPathInFilesAtom);
-  const showLibraryWork = useSetAtom(showLibraryWorkAtom);
   const openWorkDetail = useSetAtom(openWorkDetailAtom);
   const setActiveModal = useSetAtom(activeModalAtom);
 
@@ -105,16 +103,6 @@ export default function App() {
   );
 
   const handleExport = useDownloadLibraryExport();
-
-  const handleOpenLibraryWork = useCallback(
-    (workId: string) => showLibraryWork(workId),
-    [showLibraryWork],
-  );
-
-  const handleOpenWorkDetail = useCallback(
-    (workId: string) => openWorkDetail(workId),
-    [openWorkDetail],
-  );
 
   const handleOpenScanProblemInFiles = useCallback(
     (path: WorkspacePath) => {
@@ -191,8 +179,8 @@ export default function App() {
           addressBar={<AddressBar />}
           sidebar={<LibrarySidebar />}
           body={<AppBody />}
-          layer={<NowPlayingLayerHost onOpenWork={handleOpenWorkDetail} />}
-          transportBar={<PlayerDock onShowPlayingWork={handleOpenLibraryWork} />}
+          layer={<FocusMode />}
+          transportBar={<PlayerDock />}
           overlays={
             <>
               <PlayerRuntime />
