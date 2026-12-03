@@ -88,7 +88,7 @@ export interface TestDirectory extends TestResourceScope {
 
 const liveTestDirectories = new Set<string>();
 
-/** cleanup されなかったテスト用ディレクトリを消す。preload が各ファイルの終了時に呼ぶ。 */
+/** cleanup されなかったテスト用ディレクトリを消す。preload の afterAll がプロセス終了時に呼ぶ。 */
 export function removeLeakedTestDirectories(): void {
   for (const path of liveTestDirectories) rmSync(path, { recursive: true, force: true });
   liveTestDirectories.clear();
@@ -96,7 +96,7 @@ export function removeLeakedTestDirectories(): void {
 
 /**
  * os.tmpdir() 配下にテスト専用ディレクトリを作る。
- * cleanup() を呼ばなくてもファイルの終了時に preload が消す。資源を閉じる順序が要るときだけ cleanup() を使う。
+ * cleanup() を呼ばなくてもプロセス終了時に preload が消す。資源を閉じる順序が要るときだけ cleanup() を使う。
  */
 export function makeTestDirectory(name: string): TestDirectory {
   const path = mkdtempSync(join(tmpdir(), `mimimilli-${name}-`));
