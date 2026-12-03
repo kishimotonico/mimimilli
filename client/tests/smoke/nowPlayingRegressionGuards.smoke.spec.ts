@@ -129,6 +129,7 @@ test("バーの音量ポップオーバー: サムを掴んでポップオーバ
   await page.mouse.up();
 
   await expect(thumb).toHaveAttribute("aria-valuenow", "0");
-  await expect(thumb).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(thumb).toHaveAttribute("aria-valuenow", "1");
   assertNoErrors(tracker);
 });

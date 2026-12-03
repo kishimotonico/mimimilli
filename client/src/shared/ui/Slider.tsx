@@ -1,6 +1,7 @@
 import type { KeyboardEvent, PointerEvent, Ref } from "react";
 import { Slider as ArkSlider } from "@ark-ui/react/slider";
 import { cn } from "../lib/cn";
+import { isPrimaryPointerButton } from "../lib/pointerButton";
 
 interface SliderProps {
   value: number;
@@ -53,7 +54,7 @@ export default function Slider({
 
   // zag は document で move/up を見るだけで、サムの pointerdown は伝播も止める。外で離した click が祖先へ届かないよう、capture 段で Root に捕捉させる
   const captureDrag = (e: PointerEvent<HTMLElement>) => {
-    if (disabled || e.button !== 0) return;
+    if (disabled || !isPrimaryPointerButton(e)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
