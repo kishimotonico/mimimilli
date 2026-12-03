@@ -125,7 +125,7 @@ interface WorkTrackBandProps {
 }
 
 /** 「トラック」の見出し。スクロールで画面上端に貼り付き、貼り付いている間は小さなカバーと再生ボタンを出す。
- *  見出しの右は空けておく（将来トラックリストの切り替えが入る席）。 */
+ *  見出しの右は空けておく。 */
 function WorkTrackBand({ work, playback, scrollRoot }: WorkTrackBandProps) {
   const bandRef = useRef<HTMLDivElement>(null);
   const [isStuck, setIsStuck] = useState(false);
@@ -140,8 +140,14 @@ function WorkTrackBand({ work, playback, scrollRoot }: WorkTrackBandProps) {
       );
     };
     update();
+    const resizeObserver = new ResizeObserver(update);
     scrollRoot.addEventListener("scroll", update, { passive: true });
-    return () => scrollRoot.removeEventListener("scroll", update);
+    resizeObserver.observe(scrollRoot);
+    resizeObserver.observe(band);
+    return () => {
+      scrollRoot.removeEventListener("scroll", update);
+      resizeObserver.disconnect();
+    };
   }, [scrollRoot]);
 
   return (

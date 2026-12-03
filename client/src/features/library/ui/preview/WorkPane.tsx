@@ -12,7 +12,7 @@ import { I } from "../../../../shared/ui/Icon";
 import { useWorkPlayback } from "./useWorkPlayback";
 import { useWorkUnregisterConfirm } from "./useWorkUnregisterConfirm";
 import { workTitleScale } from "./workTitleScale";
-import { WorkBookmarkButton } from "./WorkBookmarkButton";
+import { WorkBookmarkButton, WorkBookmarkError } from "./WorkBookmarkButton";
 import { WorkHeroCover } from "./WorkHeroCover";
 import { WorkStatusWarnings } from "./WorkStatusWarnings";
 import { WorkSummaryRow } from "./WorkSummaryRow";
@@ -90,6 +90,7 @@ export function WorkPane({
               </Button>
             )}
           </div>
+          <WorkBookmarkError bookmarkMutation={bookmarkMutation} />
         </div>
       </div>
 

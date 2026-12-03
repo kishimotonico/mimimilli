@@ -11,7 +11,7 @@ import {
   useMotionMenu,
 } from "../../../../shared/ui/menu/MotionMenu";
 import { MENU_LABEL_CLASS, menuItemClass } from "../../../../shared/ui/menu/menuStyles";
-import { WorkBookmarkButton } from "./WorkBookmarkButton";
+import { WorkBookmarkButton, WorkBookmarkError } from "./WorkBookmarkButton";
 
 interface WorkPageActionsProps {
   work: Work;
@@ -36,37 +36,40 @@ export function WorkPageActions({
   });
 
   return (
-    <div className="mle-prv__actions">
-      <WorkBookmarkButton work={work} bookmarkMutation={bookmarkMutation} />
-      <IconButton
-        icon={I.folder}
-        label="ファイルで開く"
-        tooltipDetail={work.physicalPath}
-        size="sm"
-        onClick={onOpenFiles}
-      />
-      <MotionMenuRoot handle={menu}>
-        <MotionMenuTrigger>
-          <IconButton
-            icon={I.more}
-            label="その他"
-            size="sm"
-            active={menu.open}
-            onClick={() => bookmarkMutation.reset()}
-          />
-        </MotionMenuTrigger>
-        <MenuPopup>
-          <MenuLayerItem
-            value="delete"
-            valueText="登録解除"
-            onSelect={onUnregister}
-            className={menuItemClass({ danger: true })}
-          >
-            <span className={MENU_LABEL_CLASS}>登録解除</span>
-          </MenuLayerItem>
-        </MenuPopup>
-      </MotionMenuRoot>
-      {children}
-    </div>
+    <>
+      <div className="mle-prv__actions">
+        <WorkBookmarkButton work={work} bookmarkMutation={bookmarkMutation} />
+        <IconButton
+          icon={I.folder}
+          label="ファイルで開く"
+          tooltipDetail={work.physicalPath}
+          size="sm"
+          onClick={onOpenFiles}
+        />
+        <MotionMenuRoot handle={menu}>
+          <MotionMenuTrigger>
+            <IconButton
+              icon={I.more}
+              label="その他"
+              size="sm"
+              active={menu.open}
+              onClick={() => bookmarkMutation.reset()}
+            />
+          </MotionMenuTrigger>
+          <MenuPopup>
+            <MenuLayerItem
+              value="delete"
+              valueText="登録解除"
+              onSelect={onUnregister}
+              className={menuItemClass({ danger: true })}
+            >
+              <span className={MENU_LABEL_CLASS}>登録解除</span>
+            </MenuLayerItem>
+          </MenuPopup>
+        </MotionMenuRoot>
+        {children}
+      </div>
+      <WorkBookmarkError bookmarkMutation={bookmarkMutation} />
+    </>
   );
 }

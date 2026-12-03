@@ -106,7 +106,7 @@
   padding-bottom: 30px;
 }
 /* カバー画像の直下に再生スプリットボタンだけを置く（.mle-prv__coverwrap）。
-     ハート・鉛筆・その他はmeta列側（タグの下）に残す。 */
+     ハート・その他などの操作はmeta列側（タグの下）に置く。 */
 .mle-prv__hero {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -132,7 +132,7 @@
      は付けずスナップショット値を静的表示する。親.mle-prv__coverのoverflow:hidden
      +border-radiusにより、下端の角だけが自然にカバーの丸みへ沿う。
      fillは実比率が極小でも「聴きかけである」こと自体が見えるよう
-     max(8px, 実割合%)で最小可視幅を確保する（WorkDetail.tsx側で計算）。 */
+     max(8px, 実割合%)で最小可視幅を確保する（WorkHeroCover.tsx側で計算）。 */
 .mle-prv__cover-progress {
   position: absolute;
   left: 0;

@@ -25,6 +25,15 @@ describe("WorkInfoPanel", () => {
     expect(link).toHaveAttribute("href", "https://example.com/circle");
   });
 
+  it("javascript: などの危険なスキームはリンクにせず、ラベルだけを .is-plain で出す", () => {
+    const work = buildWork();
+    render(
+      <WorkInfoPanel work={{ ...work, urls: [{ label: "危険", url: "javascript:alert(1)" }] }} />,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("危険").closest(".mle-prv__link")).toHaveClass("is-plain");
+  });
+
   it("関連URL・DLsite・追加日・最後に再生を値だけで出す", () => {
     render(
       <WorkInfoPanel

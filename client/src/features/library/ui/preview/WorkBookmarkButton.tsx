@@ -15,26 +15,28 @@ export function WorkBookmarkButton({ work, bookmarkMutation }: WorkBookmarkButto
     bookmarkMutation.reset();
     bookmarkMutation.mutate({ workId: work.id, bookmarked: !work.bookmarked });
   };
-  const error = bookmarkMutation.error
-    ? apiErrorMessage(bookmarkMutation.error, "ブックマークを更新できませんでした。")
-    : null;
 
   return (
-    <>
-      <IconButton
-        icon={I.heart}
-        label={work.bookmarked ? "ブックマークを解除" : "ブックマークに追加"}
-        size="sm"
-        active={work.bookmarked}
-        disabled={bookmarkMutation.isPending}
-        className={work.bookmarked ? "[&_svg]:fill-current" : undefined}
-        onClick={toggle}
-      />
-      {error && (
-        <p className="mle-prv__edit-error" role="alert">
-          {error}
-        </p>
-      )}
-    </>
+    <IconButton
+      icon={I.heart}
+      label={work.bookmarked ? "ブックマークを解除" : "ブックマークに追加"}
+      size="sm"
+      active={work.bookmarked}
+      disabled={bookmarkMutation.isPending}
+      className={work.bookmarked ? "[&_svg]:fill-current" : undefined}
+      onClick={toggle}
+    />
+  );
+}
+
+/** ブックマーク更新の失敗。アクション列の外（下）に置く。 */
+export function WorkBookmarkError({
+  bookmarkMutation,
+}: Pick<WorkBookmarkButtonProps, "bookmarkMutation">) {
+  if (!bookmarkMutation.error) return null;
+  return (
+    <p className="mle-prv__edit-error" role="alert">
+      {apiErrorMessage(bookmarkMutation.error, "ブックマークを更新できませんでした。")}
+    </p>
   );
 }
