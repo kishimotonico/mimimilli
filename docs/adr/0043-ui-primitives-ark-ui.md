@@ -122,7 +122,7 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 ### ツールチップ
 
 - Root はアプリに1つ（`TooltipHost`、`main.tsx` で `App` の外側に置く）。全トリガーが `triggerValue` で共有し、値はトリガー要素の DOM id（`ids.trigger` は恒等）。`WithTooltip` が値を `props.id ?? children.props.id ?? useId()` で決める。内容は表示中のトリガー自身の `WithTooltip` が描く（Portal は body、z-index 60）ので、文言の更新（再生⇄一時停止、音量の %）はその場で反映される
-- ホストの外では `WithTooltip` は子をそのまま返し、ツールチップを出さない（`useToast` がホスト無しでも動くのと同じ）。表示中のトリガーがアンマウントされたら閉じる（閉じないと machine が open のまま残り、次のトリガーが遅延なしで開く）
+- ホストの外では `WithTooltip` は子をそのまま返し、ツールチップを出さない（`useToast` がホスト無しでも動くのと同じ）。表示中のトリガーがアンマウントされたら、pointerleave 相当を送ってから閉じる（閉じないと machine が open のまま残り、次のトリガーが遅延なしで開く。pointerleave を送らないと zag の `hasPointerMoveOpened` が残り、押すと自分が消えるボタンの次にホバーしたトリガーが開かない）
 - 共有 Root にした理由: ボタンごとの Root は machine が数だけでき、zag のグローバルストアが開閉のたびに全 machine へ通知する。トリガー300個（happy-dom、React 開発ビルド）で、共有 Root に比べてマウントが約8倍、1往復のホバーが約3倍かかった。領域ごとの Root は、置き忘れた領域のために結局アプリの Root も要る
 - 共有 Root では、開いている間 `data-state` と `aria-describedby` が全トリガーに付く（zag の connect は current かを見ない）。`data-state` はスタイルにもテストにも使わない
 - 層（メニュー・ポップオーバー）のトリガーとは、ツールチップを内側に置く（`MotionMenuTrigger > IconButton > WithTooltip > button`）。asChild の merge は子の props が後勝ちなので、層の `id`・`data-scope` が残り、`MENU_TRIGGER_SELECTOR` と `findLayerTrigger` が壊れない。外側に置くと `data-scope="tooltip"` が層のものを上書きするので禁止。`WithTooltip` は親から渡る props と ref を子へ流す

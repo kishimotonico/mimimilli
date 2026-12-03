@@ -62,7 +62,7 @@ export default function WithTooltip({
       content={content}
       shortcut={shortcut}
       triggerProps={rest}
-      triggerRef={composedRef}
+      triggerRef={ref}
     >
       {children}
     </HostedTooltip>
@@ -87,7 +87,7 @@ interface HostedTooltipProps {
   content: string | null;
   shortcut?: Shortcut;
   triggerProps: TriggerRest;
-  triggerRef: Ref<HTMLButtonElement>;
+  triggerRef?: Ref<HTMLButtonElement>;
   children: ReactElement<{ id?: string }>;
 }
 
@@ -110,7 +110,10 @@ function HostedTooltip({
   useEffect(
     () => () => {
       const current = apiRef.current;
-      if (current.triggerValue === value) current.setOpen(false);
+      if (current.triggerValue !== value) return;
+      // pointerleave を受けずに外れても、zag の hasPointerMoveOpened を残さない
+      (current.getTriggerProps({ value }).onPointerLeave as (() => void) | undefined)?.();
+      current.setOpen(false);
     },
     [apiRef, value],
   );

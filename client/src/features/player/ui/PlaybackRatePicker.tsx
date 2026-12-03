@@ -63,7 +63,7 @@ export default function PlaybackRatePicker({
             <button
               type="button"
               className={cn("mle-ratepill", overlay && "is-overlay", playbackRate !== 1 && "is-on")}
-              aria-label={PLAYER_CONTROL_TEXT.playbackRate.text}
+              aria-label={`${PLAYER_CONTROL_TEXT.playbackRate.text} ${rateLabel}`}
               data-player-control
             >
               {rateLabel}

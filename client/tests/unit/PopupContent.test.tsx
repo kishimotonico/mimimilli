@@ -128,7 +128,7 @@ describe("PopupContent", () => {
 
   it("再生速度ピルでメニューを開き選択できる", async () => {
     const handlers = renderPopup({ playbackRate: 1 });
-    await userEvent.click(screen.getByRole("button", { name: "再生速度" }));
+    await userEvent.click(screen.getByRole("button", { name: /^再生速度/ }));
     await userEvent.click(screen.getByRole("menuitemradio", { name: "1.5×" }));
     expect(handlers.onSetPlaybackRate).toHaveBeenCalledWith(1.5);
   });
@@ -138,7 +138,7 @@ describe("PopupContent", () => {
     expect(screen.getByRole("button", { name: "10秒戻る" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "10秒進む" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "再生速度" }));
+    await userEvent.click(screen.getByRole("button", { name: /^再生速度/ }));
     expect(screen.queryByRole("button", { name: "10秒戻る" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "10秒進む" })).not.toBeInTheDocument();
 
@@ -149,7 +149,7 @@ describe("PopupContent", () => {
 
   it("再生速度メニューは、フォーカスが外へ移っても移動先のフォーカスを保って閉じる", async () => {
     renderPopup({ playbackRate: 1 });
-    await userEvent.click(screen.getByRole("button", { name: "再生速度" }));
+    await userEvent.click(screen.getByRole("button", { name: /^再生速度/ }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
 
     const back = screen.getByRole("button", { name: "再生を停止" });

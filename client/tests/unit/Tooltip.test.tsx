@@ -213,6 +213,35 @@ describe("ツールチップ", () => {
     expect(tip()).toHaveTextContent("B");
   });
 
+  it("ホバーで開いたトリガーを押して外したあとも、別のトリガーのホバーが遅延後に開く", async () => {
+    function Harness() {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          {shown && (
+            <WithTooltip content="A">
+              <button onClick={() => setShown(false)}>a</button>
+            </WithTooltip>
+          )}
+          <WithTooltip content="B">
+            <button>b</button>
+          </WithTooltip>
+        </>
+      );
+    }
+    renderHost(<Harness />);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.hover(screen.getByText("a"));
+    await flush(500);
+    expect(tip()).toHaveTextContent("A");
+    await user.click(screen.getByText("a"));
+    await flush(300);
+    expect(tip()).toBeNull();
+    await user.hover(screen.getByText("b"));
+    await flush(500);
+    expect(tip()).toHaveTextContent("B");
+  });
+
   it("ホストの外では子だけを描き、IconButton は disabledReason と tooltip={null} に従う", async () => {
     const { unmount } = render(
       <WithTooltip content="x">
