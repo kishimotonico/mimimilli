@@ -1,10 +1,10 @@
 ---
 id: TASK-544.4
 title: 作品ページでタイトル・タグ・関連URLをその場で編集し、元に戻せるようにする
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-03 15:47'
-updated_date: '2026-12-03 15:48'
+updated_date: '2026-12-03 17:41'
 labels:
   - ui
 dependencies:
@@ -31,10 +31,20 @@ ordinal: 673000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 タグの ＋ で候補ポップオーバーが開いて選ぶと即時に保存され、チップにホバーで内側に出る × で即時に外せる。保護タグを外すときは確認ダイアログが出る（#tagadd・#toast）
-- [ ] #2 タイトルはホバーで出る ✎ から入力欄になり、Enter・フォーカス外で保存、Esc で取り消し、変更がなければ保存しない。IME 変換中の Enter・Esc では確定も取り消しもしない（#title）
-- [ ] #3 関連URLは行ホバーの ✎・×、見出し横の ＋ でその場で追加・変更・削除でき、Enter で保存、Esc で取り消す（#link）
-- [ ] #4 タグ・タイトル・関連URLの各操作のあとに説明どおりの文言のトーストが「元に戻す」付きで出て、押すと操作前の値に戻って保存される
-- [ ] #5 一括 draft 保存と未保存の3択プロンプトの仕組み（WorkEditTagsField・WorkEditUrlsField・useWorkEditDraft 系・UnsavedChangesPrompt の作品編集での利用）がコードから無くなっている
-- [ ] #6 即時保存・元に戻す・IME 変換中の Enter を unit で押さえ、pnpm test:smoke が通る
+- [x] #1 タグの ＋ で候補ポップオーバーが開いて選ぶと即時に保存され、チップにホバーで内側に出る × で即時に外せる。保護タグを外すときは確認ダイアログが出る（#tagadd・#toast）
+- [x] #2 タイトルはホバーで出る ✎ から入力欄になり、Enter・フォーカス外で保存、Esc で取り消し、変更がなければ保存しない。IME 変換中の Enter・Esc では確定も取り消しもしない（#title）
+- [x] #3 関連URLは行ホバーの ✎・×、見出し横の ＋ でその場で追加・変更・削除でき、Enter で保存、Esc で取り消す（#link）
+- [x] #4 タグ・タイトル・関連URLの各操作のあとに説明どおりの文言のトーストが「元に戻す」付きで出て、押すと操作前の値に戻って保存される
+- [x] #5 一括 draft 保存と未保存の3択プロンプトの仕組み（WorkEditTagsField・WorkEditUrlsField・useWorkEditDraft 系・UnsavedChangesPrompt の作品編集での利用）がコードから無くなっている
+- [x] #6 即時保存・元に戻す・IME 変換中の Enter を unit で押さえ、pnpm test:smoke が通る
 <!-- AC:END -->
+
+
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+TASK-544.3 のレビューからの申し送り（必ず作り直す保証。削除テストの行き先表: /tmp/claude-1000/s/869310673150/scratchpad/TASK-544.3/review-deleted-tests.md）: 保存失敗時の表示と入力の保持、409・projection pending・通信断の扱い、parse_error・conflict のとき編集を無効にする（WorkSourcePatchBlockedNotice と .mle-prv__edit-conflict を使い直すか作り直す）、保護タグを外した後のフォーカス先、候補ポップオーバーの Esc の段階、IME 変換中の Enter で確定しない、タイトルとブックマークの mutation の独立。useLibraryQueries の allTags はタグ候補で使い直す（使わないなら取得をやめる）。WorkPage と WorkPane のヒーロー meta の重複は、タイトル編集を入れる前に共通化してよい。消した部品の旧実装は git show 94278b53:client/src/features/library/ui/preview/<名前> で参照できる。
+
+実装（task-544-4-inline-edit）: 編集の基準と保存は useWorkPageEditor（source snapshot query・PATCH/タグ PUT/DELETE・元に戻すトースト・parse_error/conflict のブロック・projection pending）、表示は WorkTitleEditor・WorkTags(editing)・WorkUrlsField、関連URLの正規化と逆操作は model/workInlineEdit.ts。元に戻すは押した時点の snapshot と revision を基準に逆操作を保存する。useLibraryWorkPatchMutations は useLibraryBookmarkMutation に、useEditWorkSourceMutation は usePatchWorkSourceMutation（tags なし）にした。useLibrarySupportingQueries の allTags は使われていなかったので取得をやめ、作品ページの編集フックで取る。一括 draft 系（useWorkEditDraft・useWorkEditTagsDraft・useWorkTagEditor・WorkEditTagsField・WorkEditUrlsField・workEditDraft・workEditReconcile・workEditSaveResult とそのテスト）は .trash-TASK-544.4/ へ。TagAddPopover の狭い幅のインライン展開は使う場所がなくなったので外した。設計表: scratchpad/TASK-544.4/design.md
+<!-- SECTION:NOTES:END -->

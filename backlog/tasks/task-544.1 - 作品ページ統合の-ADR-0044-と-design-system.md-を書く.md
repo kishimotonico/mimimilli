@@ -1,9 +1,10 @@
 ---
 id: TASK-544.1
 title: 作品ページ統合の ADR-0044 と design-system.md を書く
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-03 15:46'
+updated_date: '2026-12-03 15:55'
 labels:
   - docs
 dependencies: []
@@ -33,9 +34,17 @@ design-system.md:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/adr/0044 が追加され、決定・置き換える決定・採らなかった案（タブ案、ファイル側で作品詳細を成り立たせる案、再生中の層を残す案）と理由が書かれている
-- [ ] #2 ADR-0041・ADR-0025 の置き換えられた箇所に ADR-0044 で置き換えた旨の1行があり、docs/adr/README.md の一覧に ADR-0044 がある
-- [ ] #3 design-system.md にアイコンの語彙（⤢ ⤡ ⌃⌄ × ↗）が1アイコン1意味で書かれている
-- [ ] #4 design-system.md に作品ページの寸法と2列・縦積みの切り替え幅、貼り付く帯、長いタイトルの段階、タグの8個＋「+N」、情報欄の見せ方、チップ内の ×、右ペインの寸法が書かれ、mock.html の値と一致している
-- [ ] #5 作品編集ダイアログなど、統合後の実装に合わなくなる記述が design-system.md と docs/ から無くなり、見送ったUI案が10件以内で更新されている
+- [x] #1 docs/adr/0044 が追加され、決定・置き換える決定・採らなかった案（タブ案、ファイル側で作品詳細を成り立たせる案、再生中の層を残す案）と理由が書かれている
+- [x] #2 ADR-0041・ADR-0025 の置き換えられた箇所に ADR-0044 で置き換えた旨の1行があり、docs/adr/README.md の一覧に ADR-0044 がある
+- [x] #3 design-system.md にアイコンの語彙（⤢ ⤡ ⌃⌄ × ↗）が1アイコン1意味で書かれている
+- [x] #4 design-system.md に作品ページの寸法と2列・縦積みの切り替え幅、貼り付く帯、長いタイトルの段階、タグの8個＋「+N」、情報欄の見せ方、チップ内の ×、右ペインの寸法が書かれ、mock.html の値と一致している
+- [x] #5 作品編集ダイアログなど、統合後の実装に合わなくなる記述が design-system.md と docs/ から無くなり、見送ったUI案が10件以内で更新されている
 <!-- AC:END -->
+
+
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+docs/adr/README.md は一覧を持たない方針（一覧は adr/ ディレクトリ、docs/README.md 12行目）なので索引は足していない。AC#2 のうち ADR-0041・0025 の置き換えの1行は済み
+<!-- SECTION:NOTES:END -->

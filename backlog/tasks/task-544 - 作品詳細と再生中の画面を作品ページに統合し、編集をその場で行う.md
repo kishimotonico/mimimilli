@@ -1,9 +1,10 @@
 ---
 id: TASK-544
 title: 作品詳細と再生中の画面を作品ページに統合し、編集をその場で行う
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-03 15:45'
+updated_date: '2026-12-03 18:24'
 labels:
   - ui
 dependencies: []
@@ -38,8 +39,24 @@ ordinal: 669000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 子タスク6件が完了し、統合ブランチ feat/work-page に集約されている
-- [ ] #2 統合ブランチで pnpm check && pnpm test と pnpm test:smoke が通る
-- [ ] #3 広い幅・狭い幅の作品ページ、右ペイン、バー・ポップアップ・集中モード、編集とDLsiteの各状態を実機で撮り、mock.html の対応する状態と並べて意図しない差がない
-- [ ] #4 統合ブランチ全体の最終レビュー（Fable）を通っている
+- [x] #1 子タスク6件が完了し、統合ブランチ feat/work-page に集約されている
+- [x] #2 統合ブランチで pnpm check && pnpm test と pnpm test:smoke が通る
+- [x] #3 広い幅・狭い幅の作品ページ、右ペイン、バー・ポップアップ・集中モード、編集とDLsiteの各状態を実機で撮り、mock.html の対応する状態と並べて意図しない差がない
+- [x] #4 統合ブランチ全体の最終レビュー（Fable）を通っている
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+最終の docs 突き合わせで見ること（TASK-544.1 の申し送り）: ADR-0044 の集中モードの履歴（URLに出さず開くと1件積み閉じると1件戻る）と TASK-544.2 の実装の一致、HANDOFF.md のプレイヤー節へ新しいファイル名を入れるか、ADR-0028 の作品編集ダイアログ一括保存（useEditWorkSourceMutation）の記述を TASK-544.4 後に直す、dlsite.md の WorkStatusWarnings の記述が TASK-544.3 後も成り立つか。docs/adr/README.md には一覧が無い方針なので TASK-544.1 AC#2 の一覧部分は不要と判断。
+
+統括の決定: 各タスクの .trash-<ID>/ はコミットに入れたまま進め、統合ブランチの最後に git rm -r --cached でまとめて索引から外すコミットを作る（git rm --cached は統括の権限で通ることを確認済み）。
+
+最終の docs 突き合わせ追加: ADR-0044・design-system に「再生中でも再生履歴を消せる」と書いていれば「プレイヤーに読み込まれている作品では無効」に直す（TASK-544.6 の決定）。
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+作品詳細・再生中の層・編集ダイアログを作品ページに統合（ADR-0044）。集中モードを独立した層にし、編集はその場で即時保存＋元に戻す、DLsite はポップオーバーと差分ダイアログ、作品ごとに再生履歴を消せる（プレイヤーに読み込まれている作品では無効）。全体検証（check・test・smoke・モックとの実機比較）、Fable の横断レビュー、Codex レビューを経て修正済み。
+<!-- SECTION:FINAL_SUMMARY:END -->
