@@ -83,6 +83,27 @@ test("DLsite scheduler: 実HTTP開始時刻の間隔、retry、request counter�
   assert.deepEqual(time.sleeps, [1_000, 100]);
 });
 
+test("DLsite scheduler: sleepが予定より早く戻っても、開始間隔は設定値を下回らない", async () => {
+  let current = 0;
+  const starts: number[] = [];
+  const scheduler = new DlsiteScheduler(config, {
+    now: () => current,
+    sleep: async (ms: number) => {
+      current += Math.max(1, ms - 30);
+    },
+    transport: async () => {
+      starts.push(current);
+      return new Response(null, { status: 200 });
+    },
+  });
+
+  await scheduler.fetch("https://www.dlsite.com/a");
+  await scheduler.fetch("https://www.dlsite.com/b");
+  await scheduler.fetch("https://www.dlsite.com/c");
+
+  assert.deepEqual(starts, [0, 100, 200]);
+});
+
 test("DLsite scheduler: Retry-After cooldownは後続リクエストにも適用する", async () => {
   const time = fakeTime();
   const starts: number[] = [];

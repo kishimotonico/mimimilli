@@ -713,24 +713,31 @@ test("DLsite取得はタイトル・タグを自動適用せず、mimimilli.json
   const lib = makeSampleLibrary();
   t.after(lib.cleanup);
   const calls: number[] = [];
+  let clock = 0;
   const adapter = lib.own(
     createTestRealAdapter({
       database: { kind: "memory" },
       dlsiteRequestConfig: { ...FAST_DLSITE_REQUEST_CONFIG, requestIntervalMs: 40 },
-      dlsiteSchedulerDependencies: mockDlsiteTransport({
-        html: (code) => {
-          calls.push(Date.now());
-          return htmlResponse(
-            sampleWorkHtml(code, {
-              title: `DLsite取得タイトル ${code}`,
-              genres: ["削除済み", "新着"],
-              circle: "サークル",
-              cvs: false,
-              cover: false,
-            }),
-          );
+      dlsiteSchedulerDependencies: {
+        now: () => clock,
+        sleep: async (ms: number) => {
+          clock += ms;
         },
-      }),
+        ...mockDlsiteTransport({
+          html: (code) => {
+            calls.push(clock);
+            return htmlResponse(
+              sampleWorkHtml(code, {
+                title: `DLsite取得タイトル ${code}`,
+                genres: ["削除済み", "新着"],
+                circle: "サークル",
+                cvs: false,
+                cover: false,
+              }),
+            );
+          },
+        }),
+      },
     }),
   );
   await configureRoot(adapter, lib.root);
@@ -748,7 +755,7 @@ test("DLsite取得はタイトル・タグを自動適用せず、mimimilli.json
 
   const result = await fetchDlsiteOfWorks(adapter, undefined);
   assert.equal(result.fetched, 2);
-  assert.ok(calls[1]! - calls[0]! >= 35, `request interval: ${calls[1]! - calls[0]!}ms`);
+  assert.ok(calls[1]! - calls[0]! >= 40, `request interval: ${calls[1]! - calls[0]!}ms`);
 
   const existing = await adapter.getWork(lib.existingWorkId);
   assert.equal(existing?.title, beforeExisting?.title);
