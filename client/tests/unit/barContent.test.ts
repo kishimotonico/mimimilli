@@ -143,8 +143,12 @@ describe("BarContent", () => {
     expect(onSetVolume).toHaveBeenLastCalledWith(74);
     await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
     expect(onSetVolume).toHaveBeenLastCalledWith(65);
-    await user.keyboard("{PageDown}");
-    expect(onSetVolume).toHaveBeenLastCalledWith(65);
+    await user.keyboard("{PageUp}");
+    expect(onSetVolume).toHaveBeenLastCalledWith(85);
+    await user.keyboard("{ArrowUp}");
+    expect(onSetVolume).toHaveBeenLastCalledWith(76);
+    await user.keyboard("{ArrowDown}");
+    expect(onSetVolume).toHaveBeenLastCalledWith(74);
     await user.keyboard("{Home}");
     expect(onSetVolume).toHaveBeenLastCalledWith(0);
     await user.keyboard("{End}");

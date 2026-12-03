@@ -55,8 +55,8 @@
 - トラック 4px・`--paper-3`、塗り `--acc`、サムは 11px の白丸に `--acc` のリング。ホバーでサム 13px、ドラッグ中は `--acc-soft` のハロー。フォーカスはサムの `:focus-visible` に `--focus-ring`。掴める領域は高さ 18px
 - 色は `--slider-track`・`--slider-fill`・`--slider-thumb` などの変数で持ち、没入モードは親（`.mle-nowplaying__immersive-minicontrols-group`）が白系に差し替える
 - 無効は `data-disabled` で opacity 0.45、カーソルは not-allowed
-- 数値表示は部品に含めず、バーの音量ポップオーバー・ミニプレイヤーのポップアップ・グリッドサイズの3か所だけ隣に置く。トランスポートと没入は数値も `title` も付けない
-- キーは矢印で `step`（音量1・グリッドサイズ8）、Shift＋矢印・PageUp/PageDown で現在値から `largeStep`（音量10・グリッドサイズ40）、Home/End で最小・最大。大きい刻みは Slider が受けて min/max でクランプし、倍数へは丸めない（Zag の既定は largeStep の倍数へ丸まるため）
+- 数値表示は部品に含めず、バーの音量ポップオーバー・ミニプレイヤーのポップアップ・トランスポート・グリッドサイズの4か所だけ隣に置く。没入は数値も `title` も付けない
+- キーは矢印で `step`（音量1・グリッドサイズ8）、Shift＋矢印・PageUp/PageDown で現在値から `largeStep`（音量10・グリッドサイズ40）、↑↓ は ←→ と同じ `step`、Home/End で最小・最大。大きい刻みと ↑↓ は Slider が受けて min/max でクランプし、倍数へは丸めない（Zag の既定は largeStep の倍数へ丸まるため）
 - サムは `role="slider"` なので、フォーカス中の Space はグローバルの再生・一時停止のまま（`useGlobalShortcuts`）、ミニプレイヤーのポップアップはスライダー上のドラッグで動かない（`usePopupDrag`）
 
 ## グローバルショートカット / Escape

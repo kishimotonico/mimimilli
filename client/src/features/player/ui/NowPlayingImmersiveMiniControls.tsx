@@ -103,7 +103,11 @@ export default function NowPlayingImmersiveMiniControls({
         />
       </div>
 
-      <div className="mle-nowplaying__immersive-minicontrols-group">
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 没入面全体のトグルクリックへの伝播を遮断するだけのラッパー */}
+      <div
+        className="mle-nowplaying__immersive-minicontrols-group"
+        onClick={(e) => e.stopPropagation()}
+      >
         <I.volume
           size={13}
           className="text-white/80 drop-shadow-[0_1px_4px_color-mix(in_oklch,var(--shadow-black)_65%,transparent)]"

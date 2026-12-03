@@ -17,7 +17,7 @@ interface SliderProps {
   thumbRef?: Ref<HTMLDivElement>;
 }
 
-const LARGE_STEP_DIRECTION: Record<string, 1 | -1> = {
+const KEY_DIRECTION: Record<string, 1 | -1> = {
   PageUp: 1,
   PageDown: -1,
   ArrowRight: 1,
@@ -38,13 +38,17 @@ export default function Slider({
   className,
   thumbRef,
 }: SliderProps) {
-  const handleLargeStep = (e: KeyboardEvent<HTMLElement>) => {
-    const direction = LARGE_STEP_DIRECTION[e.key];
+  // zag は横向きの ↑↓ を捨て、Shift/Page は largeStep の倍数へ丸めるので、この2系統は自前で動かす
+  const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const direction = KEY_DIRECTION[e.key];
+    if (!direction || disabled) return;
     const isLarge = e.key.startsWith("Page") || e.shiftKey;
-    if (!direction || !isLarge || disabled) return;
+    const isVerticalArrow = e.key === "ArrowUp" || e.key === "ArrowDown";
+    if (!isLarge && !isVerticalArrow) return;
     e.preventDefault();
     e.stopPropagation();
-    onValueChange(Math.min(max, Math.max(min, value + direction * largeStep)));
+    const delta = isLarge ? largeStep : step;
+    onValueChange(Math.min(max, Math.max(min, value + direction * delta)));
   };
 
   return (
@@ -67,7 +71,7 @@ export default function Slider({
           index={0}
           className="mle-slider__thumb"
           ref={thumbRef}
-          onKeyDown={handleLargeStep}
+          onKeyDown={handleKeyDown}
         />
       </ArkSlider.Control>
     </ArkSlider.Root>

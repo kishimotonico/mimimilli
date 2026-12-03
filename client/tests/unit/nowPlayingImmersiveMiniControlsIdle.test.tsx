@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { buildWork } from "../helpers/builders";
 import { mockApi } from "../helpers/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -74,6 +74,21 @@ function renderNowPlayingImmersive() {
   if (!(miniControls instanceof HTMLElement)) throw new Error("mini controls not found");
   return { store, miniControls };
 }
+
+describe("没入モードの音量スライダー", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it("スライダーのクリックは没入面の再生/一時停止へ伝わらない", () => {
+    const { miniControls } = renderNowPlayingImmersive();
+
+    fireEvent.click(within(miniControls).getByRole("slider", { name: "音量", hidden: true }));
+
+    expect(playerActions.togglePlay).not.toHaveBeenCalled();
+  });
+});
 
 describe("没入モードのミニコントロールのidleフェード", () => {
   afterEach(() => {
