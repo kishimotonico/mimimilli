@@ -22,11 +22,10 @@ import { hasDialogLayer } from "../../shared/ui/layer/layerDom";
 import { useScanEntryStatus } from "../../features/scan/model/useScanEntryStatus";
 import ScanEntryButton from "./ScanEntryButton";
 
-function PulseDot({ status, label }: { status: PlaybackStatus; label: string }) {
+function PulseDot({ status }: { status: PlaybackStatus }) {
   return (
     <span
       className={cn("dot", status === "playing" && "is-playing", status === "error" && "is-error")}
-      aria-label={label}
     />
   );
 }
@@ -104,16 +103,17 @@ export default function TopBar() {
               <button
                 type="button"
                 className="mll-bar__pulse is-link"
+                aria-label={`${pulseLabel}: ${playingTrack}`}
                 onClick={() => openWorkDetail(playingWorkId)}
               >
-                <PulseDot status={playerStatus} label={pulseLabel} />
+                <PulseDot status={playerStatus} />
                 <span className="lbl">{playingTrack}</span>
               </button>
             </WithTooltip>
           ) : (
             <WithTooltip content={pulseLabel}>
               <div className="mll-bar__pulse">
-                <PulseDot status={playerStatus} label={pulseLabel} />
+                <PulseDot status={playerStatus} />
                 <span className="lbl">{playingTrack}</span>
               </div>
             </WithTooltip>

@@ -33,7 +33,6 @@ import {
   LayoutGrid,
   Link2,
   List,
-  Locate,
   Maximize,
   Minimize,
   Music,
@@ -260,8 +259,6 @@ export const I = {
   grip: lucideIcon(GripVertical),
   minimize: lucideIcon(Minimize),
   sliders: lucideIcon(SlidersHorizontal),
-  locate: lucideIcon(Locate),
-  swapLR: (p) => <Svg {...p} d={["M4 8h13", "M14 4l3 4 -3 4", "M20 16H7", "M10 12l-3 4 3 4"]} />,
 } as const satisfies Record<string, IconFC>;
 
 export type IconName = keyof typeof I;
