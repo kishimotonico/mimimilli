@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
+import { volumeText } from "./playerControlText";
 import { I } from "../../../shared/ui/Icon";
 import {
   MotionPopoverRoot,
@@ -28,16 +30,17 @@ export default function BarVolumePopover({ volume, onSetVolume }: BarVolumePopov
     <div className="mle-bar1__vol">
       <MotionPopoverRoot handle={popover}>
         <MotionPopoverTrigger>
-          <button
-            type="button"
-            className={`mle-bar1__track-button ${volume === 0 ? "is-muted" : ""}`}
-            aria-label={`音量 ${volume}%`}
-            title={`音量 ${volume}%`}
-            data-player-control
-            onClick={(e) => e.stopPropagation()}
-          >
-            <I.volume size={16} />
-          </button>
+          <WithTooltip content={volumeText(volume)}>
+            <button
+              type="button"
+              className={`mle-bar1__track-button ${volume === 0 ? "is-muted" : ""}`}
+              aria-label={volumeText(volume)}
+              data-player-control
+              onClick={(e) => e.stopPropagation()}
+            >
+              <I.volume size={16} />
+            </button>
+          </WithTooltip>
         </MotionPopoverTrigger>
         <PopoverPopup className="mle-bar1__volpop" aria-label="音量">
           <input

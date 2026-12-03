@@ -154,7 +154,7 @@ describe("NowPlayingLayer", () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     setup({ playing: true });
 
-    await userEvent.click(screen.getByTitle("再生速度"));
+    await userEvent.click(screen.getByRole("button", { name: "再生速度" }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
 
     await userEvent.keyboard("{Escape}");

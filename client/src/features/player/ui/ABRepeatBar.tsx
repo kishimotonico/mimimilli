@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { formatTime } from "../../../shared/lib/format";
 import { cn } from "../../../shared/lib/cn";
 import { I } from "../../../shared/ui/Icon";
@@ -19,30 +20,32 @@ export default function ABRepeatBar({ abRepeat, onSetABPoint, onClearABRepeat }:
       <span className="font-mono text-label uppercase tracking-[0.08em] text-ink-2">
         A-Bリピート
       </span>
-      <button
-        type="button"
-        aria-label="A地点を設定"
-        title="A地点を設定"
-        onClick={() => onSetABPoint("a")}
-        className={cn(
-          "grid h-[26px] w-[26px] cursor-pointer place-items-center rounded-2 font-mono text-mono font-bold",
-          abRepeat.a !== null ? "bg-acc-soft text-acc" : "text-ink-1 hover:bg-paper-2",
-        )}
-      >
-        A
-      </button>
-      <button
-        type="button"
-        aria-label="B地点を設定"
-        title="B地点を設定"
-        onClick={() => onSetABPoint("b")}
-        className={cn(
-          "grid h-[26px] w-[26px] cursor-pointer place-items-center rounded-2 font-mono text-mono font-bold",
-          abRepeat.b !== null ? "bg-acc-soft text-acc" : "text-ink-1 hover:bg-paper-2",
-        )}
-      >
-        B
-      </button>
+      <WithTooltip content="A地点を設定">
+        <button
+          type="button"
+          aria-label="A地点を設定"
+          onClick={() => onSetABPoint("a")}
+          className={cn(
+            "grid h-[26px] w-[26px] cursor-pointer place-items-center rounded-2 font-mono text-mono font-bold",
+            abRepeat.a !== null ? "bg-acc-soft text-acc" : "text-ink-1 hover:bg-paper-2",
+          )}
+        >
+          A
+        </button>
+      </WithTooltip>
+      <WithTooltip content="B地点を設定">
+        <button
+          type="button"
+          aria-label="B地点を設定"
+          onClick={() => onSetABPoint("b")}
+          className={cn(
+            "grid h-[26px] w-[26px] cursor-pointer place-items-center rounded-2 font-mono text-mono font-bold",
+            abRepeat.b !== null ? "bg-acc-soft text-acc" : "text-ink-1 hover:bg-paper-2",
+          )}
+        >
+          B
+        </button>
+      </WithTooltip>
       {(abRepeat.a !== null || abRepeat.b !== null) && (
         <>
           <span className="font-mono text-mono text-ink-2">

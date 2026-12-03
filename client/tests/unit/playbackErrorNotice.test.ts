@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AudioEngineError } from "../../src/entities/player/model/audioEngine";
@@ -16,14 +17,16 @@ describe("PlaybackErrorNotice", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("error があるときラベルと詳細 title を表示する", () => {
-    render(createElement(PlaybackErrorNotice, { error: playbackError, className: "test-error" }));
+  it("error があるときラベルを表示し、ホバーで詳細を出す", async () => {
+    render(createElement(PlaybackErrorNotice, { error: playbackError, className: "test-error" }), {
+      wrapper: TooltipHostWrapper,
+    });
 
     const label = screen.getByText("ブラウザにより再生がブロックされました");
     const notice = label.closest("output");
     expect(notice).not.toBeNull();
     expect(notice).toHaveClass("test-error");
-    expect(notice).toHaveAttribute("title", "play() failed (NotAllowedError)");
+    await expectTooltip(label, "play() failed (NotAllowedError)");
   });
 
   it("onRetry/onDismissを渡すと再試行・閉じるボタンを表示する", () => {

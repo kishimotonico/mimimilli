@@ -9,6 +9,8 @@ import {
   MotionMenuTrigger,
   useMotionMenu,
 } from "../../../shared/ui/menu/MotionMenu";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
+import { PLAYER_CONTROL_TEXT } from "./playerControlText";
 import { MenuCheckColumn } from "../../../shared/ui/menu/MenuCheckColumn";
 import { MENU_LABEL_CLASS, menuItemClass } from "../../../shared/ui/menu/menuStyles";
 
@@ -57,14 +59,16 @@ export default function PlaybackRatePicker({
     <div className={cn("mle-ratepick", className)}>
       <MotionMenuRoot handle={menu}>
         <MotionMenuTrigger>
-          <button
-            type="button"
-            className={cn("mle-ratepill", overlay && "is-overlay", playbackRate !== 1 && "is-on")}
-            title="再生速度"
-            data-player-control
-          >
-            {rateLabel}
-          </button>
+          <WithTooltip content={PLAYER_CONTROL_TEXT.playbackRate.text}>
+            <button
+              type="button"
+              className={cn("mle-ratepill", overlay && "is-overlay", playbackRate !== 1 && "is-on")}
+              aria-label={PLAYER_CONTROL_TEXT.playbackRate.text}
+              data-player-control
+            >
+              {rateLabel}
+            </button>
+          </WithTooltip>
         </MotionMenuTrigger>
         <MenuPopup narrow>
           <Menu.RadioItemGroup

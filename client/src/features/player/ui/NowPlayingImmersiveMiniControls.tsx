@@ -6,6 +6,8 @@
 //   - NowPlayingImmersive 側の import・JSXでの呼び出し・idle propsの受け渡し
 //   - now-playing-immersive.css の .mle-nowplaying__immersive-minicontrols* 3ルール
 
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
+import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
 import { I } from "../../../shared/ui/Icon";
 import { cn } from "../../../shared/lib/cn";
 import PlaybackRatePicker from "./PlaybackRatePicker";
@@ -40,6 +42,8 @@ export default function NowPlayingImmersiveMiniControls({
   onSetVolume,
   onSetPlaybackRate,
 }: NowPlayingImmersiveMiniControlsProps) {
+  const { prev, next } = PLAYER_CONTROL_TEXT;
+  const playText = togglePlayText(isPlaying);
   return (
     <div
       className={cn("mle-nowplaying__immersive-minicontrols", idle && "is-idle")}
@@ -47,47 +51,50 @@ export default function NowPlayingImmersiveMiniControls({
       inert={idle}
     >
       <div className="mle-nowplaying__immersive-minicontrols-group">
-        <button
-          type="button"
-          aria-label="前のトラック"
-          title="前のトラック"
-          disabled={isFirstTrack}
-          data-player-control
-          onClick={(e) => {
-            e.stopPropagation();
-            onPrev();
-          }}
-          className={cn(GHOST_BTN, "disabled:cursor-not-allowed disabled:text-white/30")}
-        >
-          <I.prev size={15} />
-        </button>
-        <button
-          type="button"
-          aria-label={isPlaying ? "一時停止" : "再生"}
-          title={isPlaying ? "一時停止" : "再生"}
-          data-player-control
-          onClick={(e) => {
-            e.stopPropagation();
-            onTogglePlay();
-          }}
-          className={GHOST_BTN}
-        >
-          {isPlaying ? <I.pause size={17} /> : <I.play size={17} />}
-        </button>
-        <button
-          type="button"
-          aria-label="次のトラック"
-          title="次のトラック"
-          disabled={isLastTrack}
-          data-player-control
-          onClick={(e) => {
-            e.stopPropagation();
-            onNext();
-          }}
-          className={cn(GHOST_BTN, "disabled:cursor-not-allowed disabled:text-white/30")}
-        >
-          <I.next size={15} />
-        </button>
+        <WithTooltip content={prev.text}>
+          <button
+            type="button"
+            aria-label={prev.text}
+            disabled={isFirstTrack}
+            data-player-control
+            onClick={(e) => {
+              e.stopPropagation();
+              onPrev();
+            }}
+            className={cn(GHOST_BTN, "disabled:cursor-not-allowed disabled:text-white/30")}
+          >
+            <I.prev size={15} />
+          </button>
+        </WithTooltip>
+        <WithTooltip content={playText.text} shortcut={playText.shortcut}>
+          <button
+            type="button"
+            aria-label={playText.text}
+            data-player-control
+            onClick={(e) => {
+              e.stopPropagation();
+              onTogglePlay();
+            }}
+            className={GHOST_BTN}
+          >
+            {isPlaying ? <I.pause size={17} /> : <I.play size={17} />}
+          </button>
+        </WithTooltip>
+        <WithTooltip content={next.text}>
+          <button
+            type="button"
+            aria-label={next.text}
+            disabled={isLastTrack}
+            data-player-control
+            onClick={(e) => {
+              e.stopPropagation();
+              onNext();
+            }}
+            className={cn(GHOST_BTN, "disabled:cursor-not-allowed disabled:text-white/30")}
+          >
+            <I.next size={15} />
+          </button>
+        </WithTooltip>
       </div>
 
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 没入面全体のトグルクリックへの伝播を遮断するだけのラッパー */}

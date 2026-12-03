@@ -2,6 +2,8 @@
 // カバー + トラック名/作品名 + 前/再生/次。シークバーは要素全体の下辺を使う。
 // シークバー・再生操作を除く領域のクリックでポップアップへ切り替わる。
 
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
+import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
 import type { PlayerState } from "../model/usePlayerState";
 import BarSeekStrip from "./BarSeekStrip";
 import BarVolumePopover from "./BarVolumePopover";
@@ -47,6 +49,7 @@ export default function BarContent({
     volume,
   } = state;
   const track = tracks[currentTrackIndex] ?? null;
+  const playText = togglePlayText(isPlaying);
 
   return (
     <>
@@ -87,86 +90,92 @@ export default function BarContent({
         </div>
 
         <div className="mle-bar1__controls">
-          <button
-            className="mle-bar1__track-button"
-            aria-label="前のトラック"
-            title="前のトラック"
-            disabled={currentTrackIndex <= 0}
-            data-player-control
-            onClick={(e) => {
-              e.stopPropagation();
-              onPrev();
-            }}
-          >
-            <I.prev size={16} />
-          </button>
-          <button
-            className="mle-bar1__play"
-            aria-label={isPlaying ? "一時停止" : "再生"}
-            title={isPlaying ? "一時停止" : "再生"}
-            data-player-control
-            onClick={(e) => {
-              e.stopPropagation();
-              onTogglePlay();
-            }}
-          >
-            {isPlaying ? <I.pause size={16} /> : <I.play size={16} />}
-          </button>
-          <button
-            className="mle-bar1__track-button"
-            aria-label="次のトラック"
-            title="次のトラック"
-            disabled={currentTrackIndex >= tracks.length - 1}
-            data-player-control
-            onClick={(e) => {
-              e.stopPropagation();
-              onNext();
-            }}
-          >
-            <I.next size={16} />
-          </button>
+          <WithTooltip content={PLAYER_CONTROL_TEXT.prev.text}>
+            <button
+              className="mle-bar1__track-button"
+              aria-label={PLAYER_CONTROL_TEXT.prev.text}
+              disabled={currentTrackIndex <= 0}
+              data-player-control
+              onClick={(e) => {
+                e.stopPropagation();
+                onPrev();
+              }}
+            >
+              <I.prev size={16} />
+            </button>
+          </WithTooltip>
+          <WithTooltip content={playText.text} shortcut={playText.shortcut}>
+            <button
+              className="mle-bar1__play"
+              aria-label={playText.text}
+              data-player-control
+              onClick={(e) => {
+                e.stopPropagation();
+                onTogglePlay();
+              }}
+            >
+              {isPlaying ? <I.pause size={16} /> : <I.play size={16} />}
+            </button>
+          </WithTooltip>
+          <WithTooltip content={PLAYER_CONTROL_TEXT.next.text}>
+            <button
+              className="mle-bar1__track-button"
+              aria-label={PLAYER_CONTROL_TEXT.next.text}
+              disabled={currentTrackIndex >= tracks.length - 1}
+              data-player-control
+              onClick={(e) => {
+                e.stopPropagation();
+                onNext();
+              }}
+            >
+              <I.next size={16} />
+            </button>
+          </WithTooltip>
           <BarVolumePopover volume={volume} onSetVolume={onSetVolume} />
         </div>
 
-        <button
-          type="button"
-          className="mle-bar1__expand"
-          aria-label="バーを展開"
-          title="バーを展開"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSwitchToPopup();
-          }}
-        >
-          <I.chevD size={13} style={{ transform: "rotate(180deg)" }} />
-        </button>
+        <WithTooltip content="バーを展開">
+          <button
+            type="button"
+            className="mle-bar1__expand"
+            aria-label="バーを展開"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSwitchToPopup();
+            }}
+          >
+            <I.chevD size={13} style={{ transform: "rotate(180deg)" }} />
+          </button>
+        </WithTooltip>
 
-        <button
-          type="button"
-          className="mle-bar1__expand"
-          aria-label="再生中を開く"
-          data-np-open
-          title="再生中を開く"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenNowPlaying();
-          }}
-        >
-          <I.fs size={13} />
-        </button>
+        <WithTooltip content="再生中を開く">
+          <button
+            type="button"
+            className="mle-bar1__expand"
+            aria-label="再生中を開く"
+            data-np-open
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenNowPlaying();
+            }}
+          >
+            <I.fs size={13} />
+          </button>
+        </WithTooltip>
 
-        <button
-          type="button"
-          className="mle-bar1__stop"
-          aria-label="再生を停止"
-          title="再生を停止"
-          onClick={(e) => {
-            e.stopPropagation();
-            onStop();
-          }}
-        >
-          <I.x size={13} />
-        </button>
+        <WithTooltip content="再生を停止">
+          <button
+            type="button"
+            className="mle-bar1__stop"
+            aria-label="再生を停止"
+            onClick={(e) => {
+              e.stopPropagation();
+              onStop();
+            }}
+          >
+            <I.x size={13} />
+          </button>
+        </WithTooltip>
       </div>
 
       <BarSeekStrip onSeek={onSeek} />

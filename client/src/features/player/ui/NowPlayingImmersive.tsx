@@ -13,6 +13,8 @@ import { useNowPlayingImmersiveShell } from "../model/useNowPlayingImmersiveShel
 import { getCoverImageUrl } from "../../../entities/work/api";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { useMotionVariants } from "../../../shared/ui/useMotionVariants";
+import InverseTooltips from "../../../shared/ui/tooltip/InverseTooltips";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { I } from "../../../shared/ui/Icon";
 import { cn } from "../../../shared/lib/cn";
 
@@ -133,60 +135,63 @@ export default function NowPlayingImmersive({
       onClick={onTogglePlay}
       {...fade()}
     >
-      <div
-        className="mle-nowplaying__immersive-ambient"
-        aria-hidden
-        style={ambientUrl ? { backgroundImage: `url(${ambientUrl})` } : undefined}
-      />
-      <div className="mle-nowplaying__immersive-scrim" aria-hidden />
-      <div className="mle-nowplaying__immersive-cover">
-        <PlaybackArtwork
-          state={state}
-          size={COVER_PLACEHOLDER_SIZE}
-          radius={0}
-          fit="fixed"
-          objectFit="contain"
-          requestWidth={selectFixedCoverThumbnailWidth(
-            Math.min(window.innerWidth, 1920),
-            window.devicePixelRatio,
-          )}
+      <InverseTooltips>
+        <div
+          className="mle-nowplaying__immersive-ambient"
+          aria-hidden
+          style={ambientUrl ? { backgroundImage: `url(${ambientUrl})` } : undefined}
         />
-      </div>
+        <div className="mle-nowplaying__immersive-scrim" aria-hidden />
+        <div className="mle-nowplaying__immersive-cover">
+          <PlaybackArtwork
+            state={state}
+            size={COVER_PLACEHOLDER_SIZE}
+            radius={0}
+            fit="fixed"
+            objectFit="contain"
+            requestWidth={selectFixedCoverThumbnailWidth(
+              Math.min(window.innerWidth, 1920),
+              window.devicePixelRatio,
+            )}
+          />
+        </div>
 
-      <ImmersivePlaybackBurst isPlaying={isPlaying} active={isPresent} />
+        <ImmersivePlaybackBurst isPlaying={isPlaying} active={isPresent} />
 
-      <button
-        ref={toggleRef}
-        type="button"
-        aria-label="通常表示に戻す"
-        title="通常表示に戻す"
-        className={cn("mle-nowplaying__immersive-toggle", titleIdle && "is-idle")}
-        onClick={(e) => {
-          e.stopPropagation();
-          onExit();
-        }}
-      >
-        <I.minimize size={16} />
-      </button>
+        <WithTooltip content="通常表示に戻す">
+          <button
+            ref={toggleRef}
+            type="button"
+            aria-label="通常表示に戻す"
+            className={cn("mle-nowplaying__immersive-toggle", titleIdle && "is-idle")}
+            onClick={(e) => {
+              e.stopPropagation();
+              onExit();
+            }}
+          >
+            <I.minimize size={16} />
+          </button>
+        </WithTooltip>
 
-      <div className={cn("mle-nowplaying__immersive-title", titleIdle && "is-idle")}>
-        <div className="mle-nowplaying__immersive-eyebrow">{workTitle}</div>
-        <h1 className="mle-nowplaying__immersive-h1">{trackTitle}</h1>
-      </div>
+        <div className={cn("mle-nowplaying__immersive-title", titleIdle && "is-idle")}>
+          <div className="mle-nowplaying__immersive-eyebrow">{workTitle}</div>
+          <h1 className="mle-nowplaying__immersive-h1">{trackTitle}</h1>
+        </div>
 
-      <NowPlayingImmersiveMiniControls
-        idle={idle}
-        isPlaying={isPlaying}
-        volume={volume}
-        playbackRate={playbackRate}
-        isFirstTrack={currentTrackIndex <= 0}
-        isLastTrack={currentTrackIndex >= tracks.length - 1}
-        onTogglePlay={onTogglePlay}
-        onNext={onNext}
-        onPrev={onPrev}
-        onSetVolume={onSetVolume}
-        onSetPlaybackRate={onSetPlaybackRate}
-      />
+        <NowPlayingImmersiveMiniControls
+          idle={idle}
+          isPlaying={isPlaying}
+          volume={volume}
+          playbackRate={playbackRate}
+          isFirstTrack={currentTrackIndex <= 0}
+          isLastTrack={currentTrackIndex >= tracks.length - 1}
+          onTogglePlay={onTogglePlay}
+          onNext={onNext}
+          onPrev={onPrev}
+          onSetVolume={onSetVolume}
+          onSetPlaybackRate={onSetPlaybackRate}
+        />
+      </InverseTooltips>
     </motion.div>
   );
 }

@@ -70,7 +70,7 @@ function renderPlayerDock() {
 describe("PlayerDock popup: 再生速度メニューの閉じ操作", () => {
   it("表示中はEscapeで再生速度メニューが閉じる", async () => {
     renderPlayerDock();
-    await userEvent.click(screen.getByTitle("再生速度"));
+    await userEvent.click(screen.getByRole("button", { name: "再生速度" }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
 
     await userEvent.keyboard("{Escape}");
@@ -80,7 +80,7 @@ describe("PlayerDock popup: 再生速度メニューの閉じ操作", () => {
 
   it("バーへ戻ると、開いていた再生速度メニューも閉じる", async () => {
     renderPlayerDock();
-    await userEvent.click(screen.getByTitle("再生速度"));
+    await userEvent.click(screen.getByRole("button", { name: "再生速度" }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "バーへ戻る" }));
