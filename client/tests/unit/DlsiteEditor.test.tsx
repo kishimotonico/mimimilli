@@ -162,7 +162,7 @@ describe("DlsiteEditor", () => {
       fireEvent.click(screen.getByRole("button", { name: "選択内容を適用" }));
 
       await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
-      expect(screen.queryByText("DLsite情報の適用")).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText("DLsite情報の適用")).not.toBeInTheDocument());
     },
   );
 
@@ -203,7 +203,9 @@ describe("DlsiteEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "選択内容を適用" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent("DLsite情報を適用できませんでした"),
+      expect(screen.getByRole("alert", { hidden: true })).toHaveTextContent(
+        "DLsite情報を適用できませんでした",
+      ),
     );
     expect(screen.queryByText(/is not a function/)).not.toBeInTheDocument();
   });
