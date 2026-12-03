@@ -301,6 +301,37 @@ describe("タグ削除の取り消しトースト", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
   });
 
+  it("別のタグの保存中に押しても取り消しは失われず、トーストが再び出て、保存後に押すと戻る", async () => {
+    const addTagMutateAsync = vi.fn(async () => undefined) as never;
+    const element = (removePending: boolean) => (
+      <WorkTagEditor
+        work={makeWork({ tags: ["asmr"] })}
+        tagSuggestions={[]}
+        addTagMutation={makeTagMutation({ mutateAsync: addTagMutateAsync })}
+        removeTagMutation={makeTagMutation({
+          isPending: removePending,
+          mutateAsync: vi.fn(async () => undefined) as never,
+        })}
+        expanded
+      />
+    );
+    const { rerenderWithToast } = renderWithToast(element(false));
+    const undo = await removeAndGetUndo();
+
+    rerenderWithToast(element(true));
+    fireEvent.click(undo);
+    expect(addTagMutateAsync).not.toHaveBeenCalled();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    const reissued = await screen.findByRole("button", { name: "元に戻す" });
+    expect(reissued).not.toBe(undo);
+
+    rerenderWithToast(element(false));
+    fireEvent.click(reissued);
+    await waitFor(() => expect(addTagMutateAsync).toHaveBeenCalledTimes(1));
+  });
+
   it("再レンダーしてもトーストは作り直されない", async () => {
     const { rerenderWithToast } = renderUndoable(makeTagMutation());
     const undo = await removeAndGetUndo();

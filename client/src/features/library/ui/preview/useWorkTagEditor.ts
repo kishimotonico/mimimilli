@@ -105,15 +105,20 @@ export function useWorkTagEditor({
 
   const undoRemoveTag = async () => {
     const tag = tagUndoToast;
-    if (!tag || isSaving) return;
+    if (!tag) return;
+    // 押した時点でトーストは閉じているので、実行しなかった・失敗したときは再試行できるよう出し直す
+    const reissue = () => setTagUndoToastIssue((issue) => issue + 1);
+    if (isSaving) {
+      reissue();
+      return;
+    }
     addTagMutation.reset();
     removeTagMutation.reset();
     try {
       await addTagMutation.mutateAsync({ workId, tag });
       setTagUndoToast(null);
     } catch {
-      // 押した時点でトーストは閉じているので、再試行できるよう出し直す（失敗はエラーのトーストで伝わる）
-      setTagUndoToastIssue((issue) => issue + 1);
+      reissue();
     }
   };
 

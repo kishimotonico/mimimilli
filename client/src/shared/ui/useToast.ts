@@ -39,7 +39,6 @@ function afterMicrotask(operation: () => void) {
 type Slot = "notice" | "error";
 
 interface SlotState {
-  issued: number;
   dismissOnUnmount: boolean;
 }
 
@@ -60,8 +59,8 @@ export function useToast(): UseToastResult {
     [baseId],
   );
   const slotsRef = useRef<Record<Slot, SlotState>>({
-    notice: { issued: 0, dismissOnUnmount: true },
-    error: { issued: 0, dismissOnUnmount: true },
+    notice: { dismissOnUnmount: true },
+    error: { dismissOnUnmount: true },
   });
 
   const show = useCallback(
@@ -69,8 +68,6 @@ export function useToast(): UseToastResult {
       const slot: Slot = request.variant === "error" ? "error" : "notice";
       const id = ids[slot];
       const state = slotsRef.current[slot];
-      state.issued += 1;
-      const issued = state.issued;
       state.dismissOnUnmount = request.dismissOnUnmount ?? true;
       const hasAction = Boolean(request.actionLabel && request.onAction);
       let acted = false;
@@ -93,7 +90,7 @@ export function useToast(): UseToastResult {
             : undefined,
           onStatusChange: ({ status, src }) => {
             if (status !== "dismissing" || src === "programmatic" || acted) return;
-            if (state.issued === issued) request.onDismiss?.();
+            request.onDismiss?.();
           },
         });
       });

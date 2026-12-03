@@ -204,6 +204,15 @@ describe("onDismiss を呼ぶ契機", () => {
     expect(onDismissAction).not.toHaveBeenCalled();
   });
 
+  it("Esc で閉じたとき", async () => {
+    const onDismiss = vi.fn();
+    await shown({ message: "通知", variant: "error", onDismiss });
+
+    fireEvent.keyDown(screen.getByRole("status"), { key: "Escape" });
+    await flush();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it("dismiss・再発行・アンマウントの取り下げでは呼ばない", async () => {
     const onDismiss = vi.fn();
     await shown({ message: "一回目", variant: "info", onDismiss });
