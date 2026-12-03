@@ -86,11 +86,26 @@ export interface TestDirectory extends TestResourceScope {
   path: string;
 }
 
-/** os.tmpdir() 配下にテスト専用ディレクトリを作る。呼び出し側は t.after(directory.cleanup) を1回登録する。 */
+const liveTestDirectories = new Set<string>();
+
+/** cleanup されなかったテスト用ディレクトリを消す。preload が各ファイルの終了時に呼ぶ。 */
+export function removeLeakedTestDirectories(): void {
+  for (const path of liveTestDirectories) rmSync(path, { recursive: true, force: true });
+  liveTestDirectories.clear();
+}
+
+/**
+ * os.tmpdir() 配下にテスト専用ディレクトリを作る。
+ * cleanup() を呼ばなくてもファイルの終了時に preload が消す。資源を閉じる順序が要るときだけ cleanup() を使う。
+ */
 export function makeTestDirectory(name: string): TestDirectory {
   const path = mkdtempSync(join(tmpdir(), `mimimilli-${name}-`));
+  liveTestDirectories.add(path);
   const scope = makeTestScope();
-  scope.ownFn(path, (target) => rmSync(target, { recursive: true, force: true }));
+  scope.ownFn(path, (target) => {
+    rmSync(target, { recursive: true, force: true });
+    liveTestDirectories.delete(target);
+  });
   return {
     path,
     own: scope.own.bind(scope),

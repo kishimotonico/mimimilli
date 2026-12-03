@@ -1,7 +1,6 @@
 import { DLSITE_PARSER } from "../../src/adapters/real/dlsite.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { InvalidRootFolderError } from "../../src/errors.ts";
@@ -16,7 +15,7 @@ import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan, listCandidates, excludeCandidates } from "../helpers/scanLibrary.ts";
 
 test("resolveRootFolder / beginRootReconfiguration は receiver なしで呼び出せる", async () => {
-  const rootDir = mkdtempSync(join(tmpdir(), "mimimilli-settings-methods-"));
+  const rootDir = makeTestDirectory("settings-methods").path;
   const dlsiteCache = new DlsiteCache({ path: ":memory:" });
   const settings = new Map<string, string>();
   const user = {
@@ -83,7 +82,6 @@ test("resolveRootFolder / beginRootReconfiguration は receiver なしで呼び�
     assert.equal(settings.get("root_folder"), expectedRoot);
   } finally {
     dlsiteCache.close();
-    rmSync(rootDir, { recursive: true, force: true });
   }
 });
 

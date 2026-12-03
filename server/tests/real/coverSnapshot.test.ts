@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { THUMBNAIL_WIDTHS } from "@mimimilli/shared";
@@ -14,6 +12,7 @@ import {
 import { thumbnailCacheNames } from "../../src/adapters/real/thumbnailCache.ts";
 import type { ListSummariesResult } from "../../src/adapters/real/workRowMapping.ts";
 import { folderSummariesResult } from "../helpers/workTestUtils.ts";
+import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
 
 function makeSummary(
   overrides: Partial<WorkSummary> & Pick<WorkSummary, "id" | "physicalPath">,
@@ -94,32 +93,27 @@ test("buildCoverSnapshot: unmeasuredCovers を cover-unmeasured として記録�
 });
 
 test("buildCoverSnapshot: カバーを通常ファイルに解決できない場合を cover-path-unresolved として記録する", async () => {
-  const workDir = mkdtempSync(join(tmpdir(), "mimimilli-cover-snapshot-"));
-  try {
-    const snapshot = await buildCoverSnapshot(
-      emptyResult({
-        summaries: [
-          makeSummary({
-            id: "work-missing",
-            physicalPath: workDir,
-            cover: {
-              image: "missing.jpg",
-              dimensions: { width: 100, height: 100 },
-              version: "missing",
-            },
-          }),
-        ],
-      }),
-    );
-    assert.deepEqual(snapshot.gaps, [{ workId: "work-missing", reason: "cover-path-unresolved" }]);
-  } finally {
-    rmSync(workDir, { recursive: true, force: true });
-  }
+  const workDir = makeTestDirectory("cover-snapshot").path;
+  const snapshot = await buildCoverSnapshot(
+    emptyResult({
+      summaries: [
+        makeSummary({
+          id: "work-missing",
+          physicalPath: workDir,
+          cover: {
+            image: "missing.jpg",
+            dimensions: { width: 100, height: 100 },
+            version: "missing",
+          },
+        }),
+      ],
+    }),
+  );
+  assert.deepEqual(snapshot.gaps, [{ workId: "work-missing", reason: "cover-path-unresolved" }]);
 });
 
-test("buildCoverSnapshot: stat 成功時に validNames が期待どおりになる", async (t) => {
-  const workDir = mkdtempSync(join(tmpdir(), "mimimilli-cover-snapshot-"));
-  t.after(() => rmSync(workDir, { recursive: true, force: true }));
+test("buildCoverSnapshot: stat 成功時に validNames が期待どおりになる", async () => {
+  const workDir = makeTestDirectory("cover-snapshot").path;
   const coverPath = join(workDir, "cover.jpg");
   await sharp({
     create: { width: 100, height: 100, channels: 3, background: { r: 1, g: 2, b: 3 } },
@@ -147,17 +141,13 @@ test("buildCoverSnapshot: stat 成功時に validNames が期待どおりにな�
 });
 
 test("buildCoverSnapshot: カバーなし作品は gap を立てず validNames も増やさない", async () => {
-  const workDir = mkdtempSync(join(tmpdir(), "mimimilli-cover-snapshot-"));
-  try {
-    const snapshot = await buildCoverSnapshot(
-      emptyResult({
-        summaries: [makeSummary({ id: "work-no-cover", physicalPath: workDir, cover: null })],
-      }),
-    );
-    assert.equal(snapshot.gaps.length, 0);
-    assert.equal(snapshot.validNames.size, 0);
-    assert.equal(snapshot.workCount, 1);
-  } finally {
-    rmSync(workDir, { recursive: true, force: true });
-  }
+  const workDir = makeTestDirectory("cover-snapshot").path;
+  const snapshot = await buildCoverSnapshot(
+    emptyResult({
+      summaries: [makeSummary({ id: "work-no-cover", physicalPath: workDir, cover: null })],
+    }),
+  );
+  assert.equal(snapshot.gaps.length, 0);
+  assert.equal(snapshot.validNames.size, 0);
+  assert.equal(snapshot.workCount, 1);
 });

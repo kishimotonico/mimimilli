@@ -1,7 +1,6 @@
 // 実Bun.serveのgraceful shutdownシーケンスを検証する。
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import type { DataAdapter } from "../../src/adapter/index.ts";
@@ -14,6 +13,7 @@ import {
 } from "../../src/serverLifecycle.ts";
 import { serveFixtureTransport } from "./helpers.ts";
 import { scanExecutionOf } from "../helpers/scanLibrary.ts";
+import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
 
 const emptyScanResult = {
   registered: 0,
@@ -87,12 +87,8 @@ async function readJsonlLog(logDir: string): Promise<string> {
 }
 
 async function withLogDir<T>(run: (logDir: string) => Promise<T>): Promise<T> {
-  const logDir = await mkdtemp(join(tmpdir(), "mimimilli-transport-shutdown-"));
-  try {
-    return await run(logDir);
-  } finally {
-    await rm(logDir, { recursive: true, force: true });
-  }
+  const logDir = makeTestDirectory("transport-shutdown").path;
+  return await run(logDir);
 }
 
 test("graceful shutdown: close付きadapterでcloseが呼ばれ、disposeでログがフラッシュされる", async () => {
