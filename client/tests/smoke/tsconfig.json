@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/smoke.tsbuildinfo"
+  },
+  "include": [".", "../../playwright.config.ts"]
+}
