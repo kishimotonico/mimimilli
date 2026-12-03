@@ -3,7 +3,6 @@
 
 import WithTooltip from "../../../../shared/ui/tooltip/WithTooltip";
 import { Menu } from "@ark-ui/react/menu";
-import type { Track } from "@mimimilli/shared";
 import { I, type IconFC } from "../../../../shared/ui/Icon";
 import {
   MenuPopup,
@@ -20,7 +19,6 @@ interface WorkPlayButtonProps {
   isLoaded: boolean;
   /** isLoaded かつ実際に再生中か */
   isPlaying: boolean;
-  resumeTrack: Track | null;
   resumeTime: string;
   /** 先頭（トラック0）から再生を開始する */
   onPlayFromStart: () => void;
@@ -69,24 +67,20 @@ export function WorkPlayButton(props: WorkPlayButtonProps) {
       ? `続きから ${resumeTime}`
       : main.label;
 
-  const button = (
-    <button
-      type="button"
-      className={`mle-prv__playbtn ${showMenuTrigger ? "has-caret" : ""}`}
-      disabled={!isPlayable}
-      aria-label={main.label}
-      onClick={main.onClick}
-    >
-      <MainIcon size={12} />
-      <span>{main.text}</span>
-    </button>
-  );
-  const playButton =
-    tooltip === null ? button : <WithTooltip content={tooltip}>{button}</WithTooltip>;
-
   return (
     <div className="mle-prv__playsplit">
-      {playButton}
+      <WithTooltip content={tooltip}>
+        <button
+          type="button"
+          className={`mle-prv__playbtn ${showMenuTrigger ? "has-caret" : ""}`}
+          disabled={!isPlayable}
+          aria-label={main.label}
+          onClick={main.onClick}
+        >
+          <MainIcon size={12} />
+          <span>{main.text}</span>
+        </button>
+      </WithTooltip>
       {showMenuTrigger && <PlayFromStartMenu onPlayFromStart={onPlayFromStart} />}
     </div>
   );

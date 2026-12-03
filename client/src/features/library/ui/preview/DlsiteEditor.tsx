@@ -117,7 +117,7 @@ function DlsiteDiffRow({ label, view, checked, onCheckedChange }: DlsiteDiffRowP
       </span>
     </label>
   );
-  return reason === undefined ? row : <WithTooltip content={reason}>{row}</WithTooltip>;
+  return <WithTooltip content={reason ?? null}>{row}</WithTooltip>;
 }
 
 interface DlsiteApplyDialogProps {

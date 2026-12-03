@@ -45,7 +45,7 @@ describe("TagPrefixSettings", () => {
     renderSettings();
     const button = await screen.findByRole("button", { name: "prefix「cv」を削除" });
     expect(button).toBeDisabled();
-    await expectTooltip(button, "保護中のため削除できません");
+    await expectTooltip(button, "保護を外すと削除できます");
   });
 
   it("保護されていないprefixは確認ダイアログを経由して削除する", async () => {

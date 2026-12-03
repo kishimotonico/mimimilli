@@ -11,7 +11,7 @@ const TOGGLE_LABEL_CLASS =
   "inline-flex items-center gap-1 font-sans text-secondary text-ink-2 cursor-pointer whitespace-nowrap";
 
 /** 保護中の prefix を削除できない理由。削除ボタンのツールチップに出す */
-const PROTECTED_DELETE_REASON = "保護中のため削除できません";
+const PROTECTED_DELETE_REASON = "保護を外すと削除できます";
 
 interface TagPrefixRowProps {
   prefix: TagPrefix;

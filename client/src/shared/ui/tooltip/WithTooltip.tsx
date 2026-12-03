@@ -20,7 +20,8 @@ import { InverseTooltipContext, TooltipHostContext, type TooltipHostValue } from
 type TriggerRest = Omit<ComponentProps<"button">, "content" | "children" | "ref" | "value">;
 
 interface WithTooltipProps extends TriggerRest {
-  content: string;
+  /** null のときはツールチップを出さない（子の要素の型は変えない） */
+  content: string | null;
   shortcut?: Shortcut;
   children: ReactElement<{ id?: string; ref?: Ref<HTMLButtonElement> }>;
   ref?: Ref<HTMLButtonElement>;
@@ -77,9 +78,13 @@ function suppressWhileExpanded(e: PointerEvent<HTMLElement>) {
   if (isExpanded(e)) e.preventDefault();
 }
 
+function suppressAlways(e: { preventDefault: () => void }) {
+  e.preventDefault();
+}
+
 interface HostedTooltipProps {
   host: TooltipHostValue;
-  content: string;
+  content: string | null;
   shortcut?: Shortcut;
   triggerProps: TriggerRest;
   triggerRef: Ref<HTMLButtonElement>;
@@ -99,6 +104,7 @@ function HostedTooltip({
   const value = triggerProps.id ?? children.props.id ?? autoId;
   const inverse = useContext(InverseTooltipContext);
   const isCurrent = api.open && api.triggerValue === value;
+  const hasContent = content !== null;
 
   const apiRef = useLatest(api);
   useEffect(
@@ -109,8 +115,12 @@ function HostedTooltip({
     [apiRef, value],
   );
 
+  useEffect(() => {
+    if (isCurrent && !hasContent) apiRef.current.setOpen(false);
+  }, [isCurrent, hasContent, apiRef]);
+
   const handleFocus = (e: FocusEvent<HTMLElement>) => {
-    if (isTabNavigation() && !isExpanded(e)) return;
+    if (hasContent && isTabNavigation() && !isExpanded(e)) return;
     e.preventDefault();
     const current = apiRef.current;
     if (current.open && current.triggerValue !== value) current.setOpen(false);
@@ -123,32 +133,36 @@ function HostedTooltip({
         value={value}
         ref={triggerRef}
         {...mergeProps(triggerProps, {
-          onPointerOver: suppressWhileExpanded,
-          onPointerMove: suppressWhileExpanded,
+          onPointerOver: hasContent ? suppressWhileExpanded : suppressAlways,
+          onPointerMove: hasContent ? suppressWhileExpanded : suppressAlways,
           onFocus: handleFocus,
         })}
       >
         {children}
       </Tooltip.Trigger>
-      {isCurrent && (
-        // 層（メニューなど）の中に置かれても、その Presence を拾わないよう自前の Presence を張り直す
-        <Tooltip.RootProvider value={api}>
-          <Portal>
-            <Tooltip.Positioner>
-              <Tooltip.Content className="mle-tooltip" data-tone={inverse ? "inverse" : undefined}>
-                <span>{content}</span>
-                {shortcut && (
-                  <span className="mle-tooltip__keys">
-                    {shortcut.keys.map((key) => (
-                      <kbd key={key}>{key}</kbd>
-                    ))}
-                  </span>
-                )}
-              </Tooltip.Content>
-            </Tooltip.Positioner>
-          </Portal>
-        </Tooltip.RootProvider>
-      )}
+      {isCurrent &&
+        hasContent && (
+          // 層（メニューなど）の中に置かれても、その Presence を拾わないよう自前の Presence を張り直す
+          <Tooltip.RootProvider value={api}>
+            <Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Content
+                  className="mle-tooltip"
+                  data-tone={inverse ? "inverse" : undefined}
+                >
+                  <span>{content}</span>
+                  {shortcut && (
+                    <span className="mle-tooltip__keys">
+                      {shortcut.keys.map((key) => (
+                        <kbd key={key}>{key}</kbd>
+                      ))}
+                    </span>
+                  )}
+                </Tooltip.Content>
+              </Tooltip.Positioner>
+            </Portal>
+          </Tooltip.RootProvider>
+        )}
     </>
   );
 }

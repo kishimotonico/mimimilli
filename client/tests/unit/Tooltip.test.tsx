@@ -224,14 +224,14 @@ describe("ツールチップ", () => {
 
     renderHost(
       <>
-        <IconButton icon={I.x} label="削除" disabled disabledReason="保護中のため削除できません" />
+        <IconButton icon={I.x} label="削除" disabled disabledReason="保護を外すと削除できます" />
         <IconButton icon={I.x} label="閉じる" tooltip={null} />
       </>,
     );
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.hover(screen.getByRole("button", { name: "削除" }));
     await flush(500);
-    expect(tip()).toHaveTextContent("保護中のため削除できません");
+    expect(tip()).toHaveTextContent("保護を外すと削除できます");
     await user.unhover(screen.getByRole("button", { name: "削除" }));
     await flush(300);
     await user.hover(screen.getByRole("button", { name: "閉じる" }));

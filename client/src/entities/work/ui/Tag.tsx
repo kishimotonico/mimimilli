@@ -54,9 +54,7 @@ function RemoveSlot({
       type="button"
       className={cn(REMOVE_BUTTON, failed && "opacity-100 text-[color:var(--r-coral)]")}
       aria-label={
-        failed
-          ? `タグ「${value}」の削除に失敗しました。クリックして再試行`
-          : `タグ「${value}」を削除`
+        failed ? `タグ「${value}」の削除に失敗しました。押すと再試行` : `タグ「${value}」を削除`
       }
       onClick={(e) => {
         e.stopPropagation();
@@ -66,10 +64,8 @@ function RemoveSlot({
       {failed ? <I.refresh size={10} /> : "×"}
     </button>
   );
-  return failed ? (
-    <WithTooltip content="削除に失敗しました。押すと再試行">{button}</WithTooltip>
-  ) : (
-    button
+  return (
+    <WithTooltip content={failed ? "削除に失敗しました。押すと再試行" : null}>{button}</WithTooltip>
   );
 }
 

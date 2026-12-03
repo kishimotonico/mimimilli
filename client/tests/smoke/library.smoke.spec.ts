@@ -670,7 +670,10 @@ test("新規作品タブでパスを押すとFilesが開き、スキャンモー
   await expect(panel.getByText("未連携").first()).toBeVisible();
   await expect(panel.getByText("取得待ち")).toHaveCount(0);
 
-  await panel.locator('button[dir="rtl"]').first().click();
+  await panel
+    .getByRole("button", { name: /^[^/]+\/.+/ })
+    .first()
+    .click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "ファイル", exact: true })).toHaveAttribute(
     "aria-pressed",

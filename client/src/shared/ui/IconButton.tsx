@@ -78,7 +78,8 @@ export default function IconButton({
         ? TONE_CLASS[tone]
         : `${TONE_CLASS[tone]} hover:bg-paper-2 active:bg-paper-3`;
 
-  const tipText = looksDisabled && disabledReason ? disabledReason : (tooltip ?? label);
+  const tipText =
+    tooltip === null ? null : looksDisabled && disabledReason ? disabledReason : (tooltip ?? label);
 
   const button = (
     <button
@@ -100,7 +101,6 @@ export default function IconButton({
     </button>
   );
 
-  if (tooltip === null) return button;
   return (
     <WithTooltip content={tipText} shortcut={looksDisabled ? undefined : shortcut}>
       {button}

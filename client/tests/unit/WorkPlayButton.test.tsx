@@ -1,14 +1,10 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Track } from "@mimimilli/shared";
+import { TooltipHostWrapper } from "../helpers/tooltip";
 import { WorkPlayButton } from "../../src/features/library/ui/preview/WorkPlayButton";
 
 afterEach(cleanup);
-
-function makeTrack(): Track {
-  return { id: "t1", title: "track1", file: "track1.mp3" };
-}
 
 function renderButton(props: Partial<React.ComponentProps<typeof WorkPlayButton>> = {}) {
   return render(
@@ -17,7 +13,6 @@ function renderButton(props: Partial<React.ComponentProps<typeof WorkPlayButton>
       isPlayable={true}
       isLoaded={false}
       isPlaying={false}
-      resumeTrack={null}
       resumeTime="0:00"
       onPlayFromStart={vi.fn()}
       onResume={vi.fn()}
@@ -28,6 +23,28 @@ function renderButton(props: Partial<React.ComponentProps<typeof WorkPlayButton>
 }
 
 describe("WorkPlayButton", () => {
+  it("再生と一時停止を切り替えても、主ボタンは作り直されずフォーカスが残る", () => {
+    const props = {
+      hasResume: false,
+      isPlayable: true,
+      isLoaded: true,
+      resumeTime: "0:00",
+      onPlayFromStart: vi.fn(),
+      onResume: vi.fn(),
+      onTogglePlay: vi.fn(),
+    };
+    const { rerender } = render(<WorkPlayButton {...props} isPlaying={false} />, {
+      wrapper: TooltipHostWrapper,
+    });
+    const main = screen.getByRole("button", { name: "再生を再開" });
+    main.focus();
+
+    rerender(<WorkPlayButton {...props} isPlaying={true} />);
+    const paused = screen.getByRole("button", { name: "一時停止" });
+    expect(paused).toBe(main);
+    expect(paused).toHaveFocus();
+  });
+
   it("履歴なし・非ロード: 「最初から再生」を主ボタンに出し、▾は省略する", async () => {
     const onPlayFromStart = vi.fn();
     const user = userEvent.setup();
@@ -48,7 +65,6 @@ describe("WorkPlayButton", () => {
     renderButton({
       hasResume: true,
       isLoaded: false,
-      resumeTrack: makeTrack(),
       resumeTime: "1:23:45",
       onResume,
       onPlayFromStart,

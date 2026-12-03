@@ -1,9 +1,6 @@
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { TAG_PREFIX_COLOR_KEYS, type TagPrefixColorKey } from "@mimimilli/shared";
-import {
-  TAG_PREFIX_COLOR_LABELS,
-  tagPrefixColorToCss,
-} from "../../../entities/work/tagPrefixColor";
+import { tagPrefixColorLabel, tagPrefixColorToCss } from "../../../entities/work/tagPrefixColor";
 import { I } from "../../../shared/ui/Icon";
 
 export function ColorSwatches({
@@ -30,10 +27,10 @@ export function ColorSwatches({
         </button>
       </WithTooltip>
       {TAG_PREFIX_COLOR_KEYS.map((key) => (
-        <WithTooltip key={key} content={`${TAG_PREFIX_COLOR_LABELS[key]}の色`}>
+        <WithTooltip key={key} content={`${tagPrefixColorLabel(key)}の色`}>
           <button
             type="button"
-            aria-label={`${TAG_PREFIX_COLOR_LABELS[key]}の色`}
+            aria-label={`${tagPrefixColorLabel(key)}の色`}
             aria-pressed={value === key}
             disabled={disabled}
             onClick={() => onChange(key)}
