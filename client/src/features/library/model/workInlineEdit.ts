@@ -77,7 +77,7 @@ export function revertUrlOperation(
       return index < 0 ? null : urls.map((entry, i) => (i === index ? op.before : entry));
     }
     case "remove": {
-      // 同じ名前とURLの重複は残っていてよい。操作の直後より増えていれば他で足された
+      // 同じ名前とURLの重複は残っていてよい。操作の直後と数が違えば他で変わった
       if (countEntry(urls, op.entry) !== countEntry(applied, op.entry)) return null;
       const next = [...urls];
       next.splice(Math.min(op.index, next.length), 0, op.entry);

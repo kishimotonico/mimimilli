@@ -113,6 +113,28 @@ describe("useWorkPlayHistoryClear", () => {
     expect(result.current.canClear).toBe(true);
   });
 
+  it("消している間に画面を離れて失敗したら、エラーは出す", async () => {
+    let fail: (() => void) | undefined;
+    vi.spyOn(workApi, "clearPlayHistory").mockImplementation(
+      () => new Promise((_resolve, reject) => (fail = () => reject(new Error("500")))),
+    );
+    const { result, unmount } = setup();
+
+    let pending: Promise<void> | undefined;
+    act(() => {
+      pending = result.current.clear();
+    });
+    await waitFor(() => expect(fail).toBeDefined());
+    unmount();
+    fail!();
+    await pending;
+    await waitFor(() =>
+      expect(toastRequests()).toContainEqual(
+        expect.objectContaining({ message: "再生履歴を消せませんでした", variant: "error" }),
+      ),
+    );
+  });
+
   it("消している間に画面を離れたら、元に戻すを出さない", async () => {
     let finish: (() => void) | undefined;
     vi.spyOn(workApi, "clearPlayHistory").mockImplementation(

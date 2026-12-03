@@ -62,7 +62,12 @@ export function useWorkPlayHistoryClear(work: Work, isLoaded: boolean): WorkPlay
     try {
       history = await clearMutation.mutateAsync(workId);
     } catch (cause) {
-      if (mountedRef.current) toast.error(apiErrorMessage(cause, "再生履歴を消せませんでした"));
+      // 消せなかったことは、画面を離れていても伝える
+      toast.show({
+        message: apiErrorMessage(cause, "再生履歴を消せませんでした"),
+        variant: "error",
+        dismissOnUnmount: false,
+      });
       return;
     } finally {
       clearingRef.current = false;
