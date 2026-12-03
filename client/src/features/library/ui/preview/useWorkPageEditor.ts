@@ -39,6 +39,7 @@ export const SAVING_BUSY_MESSAGE = "ほかの変更を保存中です。終わ�
 const SOURCE_UNREADABLE_MESSAGE = "作品情報を読み込めないため編集できません。";
 const URL_UNDO_LOST_MESSAGE = "関連URLが他で変更されたため元に戻せませんでした。";
 const TITLE_UNDO_LOST_MESSAGE = "タイトルが他で変更されたため元に戻せませんでした。";
+const TAG_UNDO_LOST_MESSAGE = "タグが他で変更されたため元に戻せませんでした。";
 
 /**
  * 保存の結果。busy は別の保存中で受け付けなかった、blocked は正本が読めず編集を止めた。
@@ -99,7 +100,8 @@ export interface WorkPageEditor {
   projection: WorkProjection | null;
   urls: UrlEntry[];
   tags: WorkTagsEditing;
-  saveTitle: (title: string) => Promise<SaveResult>;
+  /** openedTitle は入力を開いたときのタイトル。今の source と違えば保存せず競合で返す */
+  saveTitle: (title: string, openedTitle: string) => Promise<SaveResult>;
   saveUrl: (op: UrlOperation) => Promise<SaveResult>;
   /** 一覧への反映待ちなら案内を出し、反映済みなら消す */
   noteProjection: (projection: WorkProjection) => void;
@@ -249,33 +251,67 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     if (result.status === "failed") toast.error(result.message);
   }
 
-  const addTagCommand = (tag: NormalizedTag) =>
-    run(() => addTagMutation.mutateAsync({ workId: work.id, tag }), "タグを保存できませんでした。");
-  const removeTagCommand = (tag: NormalizedTag) =>
-    run(() => removeTagMutation.mutateAsync({ workId: work.id, tag }), "タグを外せませんでした。");
+  /**
+   * タグを足す・外す。送る直前に source を読み直し、変化しない（既にある・もう無い）なら送らない。
+   * changed が false のときは何もしていないので、「元に戻す」の対象にしない
+   */
+  async function tagCommand(
+    tag: NormalizedTag,
+    kind: "add" | "remove",
+  ): Promise<{ result: SaveResult; changed: boolean }> {
+    const result = await runCommand(
+      async () => {
+        const base = await reloadSnapshot();
+        const present = base.tags.some((existing) => tagEquals(existing, tag));
+        if (present === (kind === "add")) return null;
+        const mutation = kind === "add" ? addTagMutation : removeTagMutation;
+        return mutation.mutateAsync({ workId: work.id, tag });
+      },
+      {
+        describe: (cause) =>
+          sourceSaveErrorMessage(
+            cause,
+            kind === "add" ? "タグを保存できませんでした。" : "タグを外せませんでした。",
+          ),
+      },
+    );
+    if (result.status !== "done") return { result, changed: false };
+    if (result.value) noteProjection(result.value.projection);
+    return { result: { status: "saved" }, changed: result.value !== null };
+  }
+
+  /** 元に戻す。取り消す相手が他で変わっていて変化しないなら競合 */
+  async function undoTag(tag: NormalizedTag, kind: "add" | "remove"): Promise<SaveResult> {
+    const { result, changed } = await tagCommand(tag, kind);
+    if (result.status === "saved" && !changed) return conflicted(TAG_UNDO_LOST_MESSAGE);
+    return result;
+  }
+
+  const changeTag = async (tag: NormalizedTag, kind: "add" | "remove"): Promise<SaveResult> => {
+    const { result, changed } = await tagCommand(tag, kind);
+    if (changed) {
+      offerUndo(tagOperationMessage(tag, kind), () =>
+        undoTag(tag, kind === "add" ? "remove" : "add"),
+      );
+    }
+    report(result);
+    return result;
+  };
 
   const addTag = async (raw: string): Promise<SaveResult> => {
     const tag = normalizeTag(raw);
-    if (!tag || work.tags.some((existing) => tagEquals(existing, tag))) return { status: "saved" };
-    const result = await addTagCommand(tag);
-    if (result.status === "saved") {
-      offerUndo(tagOperationMessage(tag, "add"), () => removeTagCommand(tag));
-    }
-    report(result);
-    return result;
+    if (!tag) return { status: "saved" };
+    return changeTag(tag, "add");
   };
 
-  const removeTag = async (tag: NormalizedTag): Promise<SaveResult> => {
-    const result = await removeTagCommand(tag);
-    if (result.status === "saved") {
-      offerUndo(tagOperationMessage(tag, "remove"), () => addTagCommand(tag));
-    }
-    report(result);
-    return result;
-  };
+  const removeTag = (tag: NormalizedTag) => changeTag(tag, "remove");
 
-  const saveTitle = async (title: string): Promise<SaveResult> => {
+  const saveTitle = async (title: string, openedTitle: string): Promise<SaveResult> => {
     const before = latestSnapshot()?.title;
+    // 入力を開いてから他でタイトルが変わっていたら、入力の値で上書きしない
+    if (before !== undefined && before !== openedTitle) {
+      return conflicted(SOURCE_CHANGED_MESSAGE);
+    }
     const result = await patchSource({ title }, "タイトルを保存できませんでした。");
     if (result.status === "saved" && before !== undefined) {
       offerUndo(TITLE_CHANGED_MESSAGE, () => {
@@ -290,17 +326,17 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
 
   const saveUrl = async (op: UrlOperation): Promise<SaveResult> => {
     const base = latestSnapshot();
-    const next = base ? applyUrlOperation(base.urls, op) : null;
-    const result: SaveResult = next
-      ? await patchSource({ urls: next }, "関連URLを保存できませんでした。")
+    const applied = base ? applyUrlOperation(base.urls, op) : null;
+    const result: SaveResult = applied
+      ? await patchSource({ urls: applied }, "関連URLを保存できませんでした。")
       : conflicted(SOURCE_CHANGED_MESSAGE);
-    if (!next) refetchSource();
+    if (!applied) refetchSource();
     // 削除は入力欄を持たないので、失敗はトーストで知らせる
     if (op.kind === "remove") report(result);
-    if (result.status === "saved") {
+    if (applied && result.status === "saved") {
       offerUndo(urlOperationMessage(op), () => {
         const current = latestSnapshot();
-        const reverted = current ? revertUrlOperation(current.urls, op) : null;
+        const reverted = current ? revertUrlOperation(current.urls, op, applied) : null;
         if (!reverted) return Promise.resolve(conflicted(URL_UNDO_LOST_MESSAGE));
         return patchSource({ urls: reverted }, "関連URLを元に戻せませんでした。");
       });

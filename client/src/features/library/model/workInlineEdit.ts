@@ -54,8 +54,19 @@ function findEntry(urls: readonly UrlEntry[], entry: UrlEntry, near: number): nu
   return urls.findIndex((candidate) => sameEntry(candidate, entry));
 }
 
-/** 直前の操作を、今の並びに対して取り消した並び。取り消す相手が見つからなければ null */
-export function revertUrlOperation(urls: readonly UrlEntry[], op: UrlOperation): UrlEntry[] | null {
+function countEntry(urls: readonly UrlEntry[], entry: UrlEntry): number {
+  return urls.filter((candidate) => sameEntry(candidate, entry)).length;
+}
+
+/**
+ * 直前の操作を、今の並びに対して取り消した並び。applied は操作を当てた直後の並び。
+ * 取り消す相手が見つからない、削除した項目が他で足されたなら null
+ */
+export function revertUrlOperation(
+  urls: readonly UrlEntry[],
+  op: UrlOperation,
+  applied: readonly UrlEntry[],
+): UrlEntry[] | null {
   switch (op.kind) {
     case "add": {
       const index = findEntry(urls, op.entry, urls.length - 1);
@@ -66,7 +77,8 @@ export function revertUrlOperation(urls: readonly UrlEntry[], op: UrlOperation):
       return index < 0 ? null : urls.map((entry, i) => (i === index ? op.before : entry));
     }
     case "remove": {
-      if (urls.some((entry) => sameEntry(entry, op.entry))) return null;
+      // 同じ名前とURLの重複は残っていてよい。操作の直後より増えていれば他で足された
+      if (countEntry(urls, op.entry) !== countEntry(applied, op.entry)) return null;
       const next = [...urls];
       next.splice(Math.min(op.index, next.length), 0, op.entry);
       return next;

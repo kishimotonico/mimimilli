@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -582,6 +583,17 @@ describe("WorkDlsiteField", () => {
     );
     await openPopover();
     expect(screen.getByLabelText("DLsite RJ/VJコード")).toHaveValue("RJ900001");
+  });
+
+  it("コードの初期値は、一覧への反映を待つ作品ではなく正本から作る", async () => {
+    const work = makeWork();
+    const { queryClient } = renderField(work);
+    const sourceKey = WORK_QUERY_KEYS.source(work.id);
+    await waitFor(() => expect(queryClient.getQueryData(sourceKey)).toBeDefined());
+    sourceWork = makeWork({ dlsite: { ...emptyDlsiteState(), rjCode: "RJ777777" } });
+    await act(() => queryClient.refetchQueries({ queryKey: sourceKey }));
+    await openPopover();
+    expect(screen.getByLabelText("DLsite RJ/VJコード")).toHaveValue("RJ777777");
   });
 
   it("明示の空RJコードではフォルダー名から検出しない", async () => {

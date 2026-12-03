@@ -213,11 +213,46 @@ describe("作品ページのタグ", () => {
     );
   });
 
-  it("元に戻すが失敗したらエラーを出し、元に戻すをもう一度出す", async () => {
+  it("source に既にあるタグの追加は送らず、元に戻すも出さない", async () => {
+    renderPage();
+    await waitFor(() => expect(api.requestsTo("GET /api/works/:id/source")).toHaveLength(1));
+    source = { ...source, tags: [...source.tags, ...nts(["睡眠用"])], sourceRevision: "rev-7" };
+    await userEvent.click(screen.getByRole("button", { name: "タグを追加" }));
+    await userEvent.type(screen.getByRole("combobox"), "睡");
+    await userEvent.click(screen.getByRole("option", { name: /睡眠用/ }));
+
+    await waitFor(() => expect(api.requestsTo("GET /api/works/:id/source")).toHaveLength(2));
+    expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(0);
+    expect(toastRequests().some((t) => t.actionLabel === "元に戻す")).toBe(false);
+  });
+
+  it("外したタグが他で付け直されていたら、元に戻すは送らず競合を伝える", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
     const toast = await undoToast("タグ「癒し」を外しました");
-    installApi({ "PUT /api/works/:id/tags/:tag": () => apiError(500, "internal", "戻せません") });
+    source = { ...source, tags: [...source.tags, ...nts(["癒し"])], sourceRevision: "rev-8" };
+
+    act(() => toast.onAction?.());
+    await waitFor(() =>
+      expect(toastRequests()).toContainEqual(
+        expect.objectContaining({ message: "タグが他で変更されたため元に戻せませんでした。" }),
+      ),
+    );
+    expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(0);
+  });
+
+  it("元に戻すが失敗したらエラーを出し、元に戻すをもう一度出す", async () => {
+    let failPut = false;
+    installApi({
+      "PUT /api/works/:id/tags/:tag": ({ params }) =>
+        failPut
+          ? apiError(500, "internal", "戻せません")
+          : commit({ tags: [...source.tags, ...nts([params.tag!])] }),
+    });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
+    const toast = await undoToast("タグ「癒し」を外しました");
+    failPut = true;
     const create = vi.spyOn(toaster, "create");
     act(() => toast.onAction?.());
     await waitFor(() =>
@@ -319,6 +354,36 @@ describe("作品ページのタイトル", () => {
     expect(api.requestsTo("PATCH /api/works/:id")[1]!.body).toEqual({
       sourceRevision: "rev-2",
       title: "元のタイトル",
+    });
+  });
+
+  it("入力を開いている間に他でタイトルが変わったら、変更なしは閉じるだけ、変更ありは競合を出す", async () => {
+    const queryClient = renderPage();
+    const changeElsewhere = async (title: string) => {
+      source = { ...source, title, sourceRevision: `rev-${(revision += 1)}` };
+      await act(() => queryClient.refetchQueries({ queryKey: WORK_QUERY_KEYS.source("w1") }));
+    };
+
+    let input = await openTitleInput();
+    await changeElsewhere("スキャンで変わった");
+    fireEvent.blur(input);
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "タイトル" })).toBeNull());
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+
+    input = await openTitleInput();
+    await userEvent.clear(input);
+    await userEvent.type(input, "自分のタイトル");
+    await changeElsewhere("DLsiteで変わった");
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(SOURCE_CHANGED_MESSAGE);
+    expect(input).toHaveValue("自分のタイトル");
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+    expect(api.requestsTo("PATCH /api/works/:id")[0]!.body).toEqual({
+      sourceRevision: "rev-3",
+      title: "自分のタイトル",
     });
   });
 

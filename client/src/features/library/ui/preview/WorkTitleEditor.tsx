@@ -19,6 +19,8 @@ export function WorkTitleEditor({ title, editor }: WorkTitleEditorProps) {
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
   const editingRef = useRef(false);
+  /** 入力を開いたときのタイトル。null は競合のあとで、今の source を基準にする */
+  const openedTitleRef = useRef<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const penRef = useRef<HTMLButtonElement>(null);
   const focusPenRef = useRef(false);
@@ -40,6 +42,7 @@ export function WorkTitleEditor({ title, editor }: WorkTitleEditorProps) {
 
   const start = (value: string) => {
     editingRef.current = true;
+    openedTitleRef.current = value;
     setDraft(value);
   };
 
@@ -53,19 +56,22 @@ export function WorkTitleEditor({ title, editor }: WorkTitleEditorProps) {
   const commit = async (via: "enter" | "blur") => {
     if (draft === null || !editingRef.current || savingRef.current) return;
     const next = draft.trim();
-    if (!next || next === editor.snapshot?.title) {
+    // 競合のあとは、読み直した今のタイトルを基準にもう一度保存できる
+    const opened = openedTitleRef.current ?? editor.snapshot?.title;
+    if (!next || opened === undefined || next === opened) {
       close(via === "enter");
       return;
     }
     savingRef.current = true;
     setIsSaving(true);
-    const result = await editor.saveTitle(next);
+    const result = await editor.saveTitle(next, opened);
     savingRef.current = false;
     setIsSaving(false);
     if (result.status === "saved" || result.status === "blocked") {
       close(via === "enter");
       return;
     }
+    if (result.status === "failed" && result.conflict) openedTitleRef.current = null;
     setError(result.status === "failed" ? result.message : SAVING_BUSY_MESSAGE);
     if (result.status === "failed") inputRef.current?.focus();
   };

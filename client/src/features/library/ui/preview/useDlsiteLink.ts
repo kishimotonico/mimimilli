@@ -48,9 +48,14 @@ export type DlsiteLinkEditor = Pick<
   | "reloadSnapshot"
 >;
 
-function initialRjCode(work: Work): string {
-  if (work.dlsite.rjCode !== null) return work.dlsite.rjCode;
-  return detectRjCode([pathBaseName(work.physicalPath), work.title]) ?? "";
+type RjCodeSource = Pick<WorkEditSnapshot, "title" | "physicalPath"> & {
+  dlsite: Pick<WorkEditSnapshot["dlsite"], "rjCode">;
+};
+
+/** 入力の初期値。連携の操作と同じ基準になるよう、読めていれば source snapshot から作る */
+function initialRjCode(source: RjCodeSource): string {
+  if (source.dlsite.rjCode !== null) return source.dlsite.rjCode;
+  return detectRjCode([pathBaseName(source.physicalPath), source.title]) ?? "";
 }
 
 function currentOf(snapshot: WorkEditSnapshot) {
@@ -97,13 +102,13 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
   const applyMutation = useApplyDlsiteInfoMutation();
   const patchMutation = usePatchWorkSourceMutation();
   const toast = useToast();
-  const [rjCode, setRjCode] = useState(() => initialRjCode(work));
+  const [rjCode, setRjCode] = useState(() => initialRjCode(editor.latestSnapshot() ?? work));
   const [fetched, setFetched] = useState<FetchedDlsite | null>(null);
   const [selection, setSelection] = useState<DlsiteApplySelectionInput | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const resetForm = () => {
-    setRjCode(initialRjCode(work));
+    setRjCode(initialRjCode(editor.latestSnapshot() ?? work));
     setError(null);
   };
 

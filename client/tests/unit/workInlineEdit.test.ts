@@ -28,16 +28,24 @@ describe("readUrlDraft", () => {
 
 describe("revertUrlOperation", () => {
   it("後から並びが変わっていても、操作した項目を探して取り消す", () => {
-    expect(revertUrlOperation([c, a, b], { kind: "add", entry: b })).toEqual([c, a]);
+    expect(revertUrlOperation([c, a, b], { kind: "add", entry: b }, [a, b])).toEqual([c, a]);
     expect(
-      revertUrlOperation([c, a, b], { kind: "change", index: 0, before: c, after: a }),
+      revertUrlOperation([c, a, b], { kind: "change", index: 0, before: c, after: a }, [a, b]),
     ).toEqual([c, c, b]);
-    expect(revertUrlOperation([a], { kind: "remove", index: 1, entry: b })).toEqual([a, b]);
+    expect(revertUrlOperation([a], { kind: "remove", index: 1, entry: b }, [a])).toEqual([a, b]);
   });
 
-  it("取り消す相手がもう無い、削除したものがもう戻っていれば null", () => {
-    expect(revertUrlOperation([a], { kind: "add", entry: b })).toBeNull();
-    expect(revertUrlOperation([a, b], { kind: "remove", index: 1, entry: b })).toBeNull();
+  it("同じ名前とURLの重複の片方を消したときは、元の位置へ戻す", () => {
+    const remove = { kind: "remove", index: 0, entry: a } as const;
+    expect(revertUrlOperation([b, a], remove, [b, a])).toEqual([a, b, a]);
+  });
+
+  it("取り消す相手がもう無い、削除したものが他で足されていれば null", () => {
+    expect(revertUrlOperation([a], { kind: "add", entry: b }, [a, b])).toBeNull();
+    expect(revertUrlOperation([a, b], { kind: "remove", index: 1, entry: b }, [a])).toBeNull();
+    expect(
+      revertUrlOperation([a, b, a], { kind: "remove", index: 0, entry: a }, [b, a]),
+    ).toBeNull();
   });
 });
 
