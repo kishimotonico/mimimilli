@@ -215,14 +215,16 @@ test("ダイアログがあるあいだの Esc はダイアログだけを閉じ
   await page.keyboard.press("Space");
   await expect(page.locator('.mle-bar1 [aria-label="一時停止"]')).toHaveCount(1);
 
+  // モーダルのダイアログが外を aria-hidden にするので、ロールでなくクラスで見る
+  const surface = page.locator(".mle-focus");
   await page.evaluate(() => window.history.forward());
-  await expect(focusMode(page)).toBeVisible();
+  await expect(surface).toBeVisible();
   await expect(dialog).toBeVisible();
 
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(focusMode(page)).toBeVisible();
+  await expect(surface).toBeVisible();
 
   await page.keyboard.press("Escape");
   await expect(focusMode(page)).toHaveCount(0);
