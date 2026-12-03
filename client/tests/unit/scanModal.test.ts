@@ -119,7 +119,7 @@ beforeEach(() => {
   vanishedDuringRegister = [];
   excludedCandidates = [];
   api = mockApi({
-    "GET /api/smart-folders/:id/works": ({ url }: ApiRequest) => {
+    "GET /api/smart-folders/:id/works": ({ url }) => {
       if (url.searchParams.get("scanRecord") === "updated") {
         const kind = url.searchParams.get("scanChange");
         const items = updatedFixture
@@ -136,10 +136,10 @@ beforeEach(() => {
       const all = [...worksById.values()];
       return buildWorksPage(all.slice((page - 1) * limit, page * limit), { total: all.length });
     },
-    "GET /api/works/:id": ({ params }: ApiRequest) =>
+    "GET /api/works/:id": ({ params }) =>
       params.id === work.id ? work : apiError(404, "not_found", `work not found: ${params.id}`),
     "GET /api/works/:id/source": () => scanSnapshot(work.title),
-    "PATCH /api/works/:id": (request: ApiRequest) => patchWorkSourceReply(request),
+    "PATCH /api/works/:id": (request) => patchWorkSourceReply(request),
     "POST /api/scan/candidates/register": async () => {
       await registerGate;
       const registered = new Set(
@@ -153,7 +153,7 @@ beforeEach(() => {
       ];
       return registerReply;
     },
-    "POST /api/scan/candidates/rj-code": ({ body }: ApiRequest) => {
+    "POST /api/scan/candidates/rj-code": ({ body }) => {
       const { path, rjCode } = body as { path: string; rjCode: string };
       const base = serverCandidates.find((candidate) => candidate.path === path);
       const candidate = { ...base, rjCode: rjCode === "" ? null : rjCode };
@@ -162,13 +162,13 @@ beforeEach(() => {
       );
       return { candidate };
     },
-    "POST /api/scan/candidates/exclude": ({ body }: ApiRequest) => {
+    "POST /api/scan/candidates/exclude": ({ body }) => {
       const { paths } = body as { paths: string[] };
       excludedCandidates.push(...serverCandidates.filter((entry) => paths.includes(entry.path)));
       serverCandidates = serverCandidates.filter((entry) => !paths.includes(entry.path));
       return apiNoContent();
     },
-    "POST /api/scan/candidates/exclusions/restore": ({ body }: ApiRequest) => {
+    "POST /api/scan/candidates/exclusions/restore": ({ body }) => {
       const { paths } = body as { paths: string[] };
       serverCandidates = [
         ...serverCandidates,

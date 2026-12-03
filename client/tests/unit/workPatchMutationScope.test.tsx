@@ -7,7 +7,7 @@ import { buildNav } from "./fixtures/libraryNav";
 import type { ReadyLibraryViewState } from "../../src/features/library/model/useLibraryNavigation";
 import { WorkDetailPatchScope } from "../../src/features/library/ui/preview/WorkDetailPatchScope";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
-import { apiResponse, mockApi, type ApiRequest } from "../helpers/api";
+import { apiResponse, mockApi } from "../helpers/api";
 import {
   buildResolvedPlaylist,
   buildSettings,
@@ -78,14 +78,14 @@ describe("WorkDetailPatchScope", () => {
         buildWorkSourceMutationResult(buildWorkEditSnapshotOf(makeWork("work-a"), "revision-2")),
       );
     mockApi({
-      "PATCH /api/works/:id/bookmark": ({ params }: ApiRequest) =>
+      "PATCH /api/works/:id/bookmark": ({ params }) =>
         params.id === "work-a"
           ? new Response(JSON.stringify({ error: "server error" }), { status: 500 })
           : { bookmarked: true },
-      "GET /api/works/:id/source": ({ params }: ApiRequest) =>
+      "GET /api/works/:id/source": ({ params }) =>
         buildWorkEditSnapshotOf(makeWork(params.id!), "revision-1"),
-      "PATCH /api/works/:id": ({ body }: ApiRequest) => titlePatchReply(body as { title?: string }),
-      "GET /api/works/:id": ({ params }: ApiRequest) => makeWork(params.id!),
+      "PATCH /api/works/:id": ({ body }) => titlePatchReply(body as { title?: string }),
+      "GET /api/works/:id": ({ params }) => makeWork(params.id!),
       "GET /api/settings": buildSettings({ rootFolder: "/lib" }),
       "GET /api/tag-prefixes": [],
     });

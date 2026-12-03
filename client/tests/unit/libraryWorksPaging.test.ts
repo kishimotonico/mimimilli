@@ -11,7 +11,7 @@ import { createInitialAppRoute } from "../../src/entities/navigation/model/appRo
 import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
 import { resolveLibraryView } from "../../src/entities/library/resolveLibraryView";
 import { useSuspenseLibraryWorks } from "../../src/features/library/model/useLibraryQueries";
-import { mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
+import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { defaultSmartFolders } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
@@ -32,7 +32,7 @@ function makeWork(id: string): WorkListItem {
 function installApi(options: { total?: number } = {}): ApiMock {
   const { total = WORKS_DEFAULT_PAGE_SIZE + 50 } = options;
   return mockApi({
-    [FOLDER_WORKS_ROUTE]: ({ url }: ApiRequest) => {
+    [FOLDER_WORKS_ROUTE]: ({ url }) => {
       const page = Number(url.searchParams.get("page") ?? 1);
       const start = (page - 1) * WORKS_DEFAULT_PAGE_SIZE;
       const count = Math.max(0, Math.min(WORKS_DEFAULT_PAGE_SIZE, total - start));

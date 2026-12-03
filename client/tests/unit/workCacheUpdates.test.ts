@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiError, mockApi, type ApiRequest } from "../helpers/api";
+import { apiError, mockApi } from "../helpers/api";
 import { buildScanCandidate, buildScanDiagnostics } from "../helpers/builders";
 import { SCAN_CANDIDATES_QUERY_KEY } from "../../src/entities/scan/scanCandidatesCache";
 import {
@@ -262,7 +262,7 @@ describe("件数の取得", () => {
   it("最後の購読が外れたら進行中の取得を中断する（古い応答が件数に残らない）", async () => {
     let signal: AbortSignal | undefined;
     mockApi({
-      "GET /api/smart-folders/counts": (request: ApiRequest) => {
+      "GET /api/smart-folders/counts": (request) => {
         signal = request.init?.signal ?? undefined;
         return new Promise(() => {});
       },
@@ -288,7 +288,7 @@ describe("購読が外れたときの取得の中断", () => {
       Object.fromEntries(
         Object.keys(routes).map((key) => [
           key,
-          (request: ApiRequest) => {
+          (request) => {
             signal = request.init?.signal ?? undefined;
             return new Promise(() => {});
           },

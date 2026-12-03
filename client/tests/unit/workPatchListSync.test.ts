@@ -15,7 +15,7 @@ import {
   useSuspenseLibraryWorks,
 } from "../../src/features/library/model/useLibraryQueries";
 import type { ReadyLibraryNavigation } from "../../src/features/library/model/useLibraryNavigation";
-import { mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
+import { mockApi, type ApiMock } from "../helpers/api";
 import { buildNav } from "./fixtures/libraryNav";
 import { nts } from "../helpers/tag";
 import {
@@ -66,7 +66,7 @@ function installApi(total = WORKS_DEFAULT_PAGE_SIZE + 50) {
 
   const api = mockApi({
     "GET /api/scan/diagnostics": buildScanDiagnostics(),
-    [FOLDER_WORKS_ROUTE]: ({ url }: ApiRequest) => {
+    [FOLDER_WORKS_ROUTE]: ({ url }) => {
       const page = Number(url.searchParams.get("page") ?? 1);
       const pageSize = WORKS_DEFAULT_PAGE_SIZE;
       const start = (page - 1) * pageSize;
@@ -78,7 +78,7 @@ function installApi(total = WORKS_DEFAULT_PAGE_SIZE + 50) {
       });
       return buildWorksPage(items, { total });
     },
-    "PATCH /api/works/:id/bookmark": ({ params, body }: ApiRequest) => {
+    "PATCH /api/works/:id/bookmark": ({ params, body }) => {
       const id = params.id!;
       const { bookmarked } = body as { bookmarked: boolean };
       const current = detailsById.get(id) ?? makeWorkDetail(id);
@@ -89,7 +89,7 @@ function installApi(total = WORKS_DEFAULT_PAGE_SIZE + 50) {
       worksById.set(id, listItem);
       return { bookmarked };
     },
-    "PATCH /api/works/:id": ({ params, body }: ApiRequest) => {
+    "PATCH /api/works/:id": ({ params, body }) => {
       const id = params.id!;
       const patch = body as Record<string, unknown>;
       const current = detailsById.get(id) ?? makeWorkDetail(id);
@@ -105,7 +105,7 @@ function installApi(total = WORKS_DEFAULT_PAGE_SIZE + 50) {
       worksById.set(id, listItem);
       return buildWorkSourceMutationResult(buildWorkEditSnapshotOf(updated, "revision-2"));
     },
-    "GET /api/works/:id": ({ params }: ApiRequest) => {
+    "GET /api/works/:id": ({ params }) => {
       const id = params.id!;
       const detail = detailsById.get(id) ?? makeWorkDetail(id);
       if (!detailsById.has(id)) detailsById.set(id, detail);

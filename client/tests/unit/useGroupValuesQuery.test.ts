@@ -11,7 +11,7 @@ import {
   useGroupValuesQuery,
   type GroupValueScope,
 } from "../../src/features/library/model/useGroupValuesQuery";
-import { groupsQueryOf, mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
+import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
 
@@ -125,7 +125,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     api = mockApi({
-      [KEY]: async (request: ApiRequest) => {
+      [KEY]: async (request) => {
         if (groupsQueryOf(request).q === "雨") await gate;
         return [buildGroupValueItem({ value: "藤田茜" })];
       },
@@ -157,7 +157,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     api = mockApi({
-      [KEY]: async (request: ApiRequest) => {
+      [KEY]: async (request) => {
         if (request.params.id === "by-circle" || request.url.searchParams.get("groupBy") === "tag")
           await gate;
         return [buildGroupValueItem({ value: "藤田茜" })];
@@ -223,7 +223,7 @@ describe("購読が外れたとき", () => {
   it("進行中の取得を中断する", async () => {
     let signal: AbortSignal | undefined;
     mockApi({
-      [KEY]: (request: ApiRequest) => {
+      [KEY]: (request) => {
         signal = request.init?.signal ?? undefined;
         return new Promise(() => {});
       },

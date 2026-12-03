@@ -79,8 +79,8 @@ describe("DlsiteEditor", () => {
     updateDlsiteState.mockReset();
     api = mockApi({
       "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
-      "POST /api/dlsite/:id/apply": (request: ApiRequest) => applyDlsiteInfo(request),
-      "PATCH /api/dlsite/:id": (request: ApiRequest) => updateDlsiteState(request),
+      "POST /api/dlsite/:id/apply": (request) => applyDlsiteInfo(request),
+      "PATCH /api/dlsite/:id": (request) => updateDlsiteState(request),
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });
