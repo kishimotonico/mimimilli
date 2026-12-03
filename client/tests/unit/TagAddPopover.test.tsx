@@ -6,13 +6,7 @@ import { TagAddPopover } from "../../src/features/library/ui/preview/TagAddPopov
 describe("TagAddPopover", () => {
   it("候補のクリックで確定する", async () => {
     const onSelect = vi.fn();
-    render(
-      <TagAddPopover
-        suggestions={["ASMR", "睡眠用"]}
-        excludeTags={[]}
-        onSelect={onSelect}
-      />,
-    );
+    render(<TagAddPopover suggestions={["ASMR", "睡眠用"]} excludeTags={[]} onSelect={onSelect} />);
     await userEvent.click(screen.getByRole("button", { name: "タグを追加" }));
     await userEvent.type(screen.getByRole("combobox"), "睡");
 

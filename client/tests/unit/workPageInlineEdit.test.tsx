@@ -1,0 +1,420 @@
+// 作品ページのその場の編集。fetch 境界をモックし、編集フック・mutation・トーストを通して確かめる。
+import { createElement, type ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { UrlEntry, Work, WorkEditSnapshot } from "@mimimilli/shared";
+import { WorkPage } from "../../src/features/library/ui/preview/WorkPage";
+import { SOURCE_CHANGED_MESSAGE } from "../../src/features/library/ui/preview/useWorkPageEditor";
+import { SOURCE_MUTATION_TRANSPORT_MESSAGE } from "../../src/entities/work/sourceMutation";
+import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
+import { apiError, apiResponse, mockApi, type ApiMock, type ApiRoutes } from "../helpers/api";
+import {
+  buildResolvedPlaylist,
+  buildSettings,
+  buildTagPrefix,
+  buildWork,
+  buildWorkEditSnapshotOf,
+  buildWorkSourceMutationResult,
+} from "../helpers/builders";
+import { nts } from "../helpers/tag";
+import { toastRequests } from "../helpers/toasts";
+
+vi.mock("../../src/entities/player/model/usePlayWork", () => ({
+  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+}));
+vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
+  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
+}));
+vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
+  WorkTrackList: () => <div data-testid="track-list" />,
+}));
+vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
+  WorkStatusWarnings: () => null,
+}));
+
+const official: UrlEntry = { label: "公式", url: "https://example.com/official" };
+
+function makeWork(): Work {
+  const playlist = buildResolvedPlaylist(1, ["track"]);
+  return buildWork({
+    id: "w1",
+    title: "元のタイトル",
+    physicalPath: "/lib/w1",
+    tags: nts(["癒し", "cv/天音かなで"]),
+    urls: [official],
+    totalDurationSec: 60,
+    defaultPlaylistId: playlist.id,
+    playlists: [playlist],
+  });
+}
+
+let api: ApiMock;
+let source: WorkEditSnapshot;
+let revision: number;
+
+function commit(next: Partial<WorkEditSnapshot>) {
+  revision += 1;
+  source = { ...source, ...next, sourceRevision: `rev-${revision}` };
+  return apiResponse(buildWorkSourceMutationResult(source));
+}
+
+function installApi(overrides: ApiRoutes = {}) {
+  revision = 1;
+  source = buildWorkEditSnapshotOf(makeWork(), "rev-1");
+  api = mockApi({
+    "GET /api/works/:id/source": () => source,
+    "PATCH /api/works/:id": ({ body }) => {
+      const patch = body as { sourceRevision: string; title?: string; urls?: UrlEntry[] };
+      if (patch.sourceRevision !== source.sourceRevision) {
+        return apiError(409, "source_changed", "changed");
+      }
+      return commit({
+        ...(patch.title !== undefined && { title: patch.title }),
+        ...(patch.urls !== undefined && { urls: patch.urls }),
+      });
+    },
+    "PUT /api/works/:id/tags/:tag": ({ params }) =>
+      commit({ tags: [...source.tags, ...nts([params.tag!])] }),
+    "DELETE /api/works/:id/tags/:tag": ({ params }) =>
+      commit({ tags: source.tags.filter((tag) => tag !== params.tag) }),
+    "GET /api/works/:id": makeWork(),
+    "GET /api/tags": ["癒し", "睡眠用"],
+    "GET /api/tag-prefixes": [buildTagPrefix({ prefix: "cv", protected: true })],
+    "PATCH /api/works/:id/bookmark": { bookmarked: true },
+    "GET /api/settings": buildSettings({ rootFolder: "/lib" }),
+    ...overrides,
+  });
+}
+
+function renderPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+  return render(
+    <WorkPage
+      work={makeWork()}
+      playingTrackIndex={null}
+      bookmarkMutation={
+        {
+          isPending: false,
+          error: null,
+          reset: vi.fn(),
+          mutate: vi.fn(),
+          mutateAsync: vi.fn(),
+        } as unknown as React.ComponentProps<typeof WorkPage>["bookmarkMutation"]
+      }
+      deleteMutation={
+        { isPending: false, mutateAsync: vi.fn() } as unknown as React.ComponentProps<
+          typeof WorkPage
+        >["deleteMutation"]
+      }
+      prepareUnregister={() => () => {}}
+      onTagClick={vi.fn()}
+    />,
+    { wrapper },
+  );
+}
+
+async function undoToast(message: string) {
+  let found: ReturnType<typeof toastRequests>[number] | undefined;
+  await waitFor(() => {
+    found = toastRequests().find((toast) => toast.message === message);
+    expect(found?.actionLabel).toBe("元に戻す");
+  });
+  return found!;
+}
+
+async function openTitleInput() {
+  const pen = screen.getByRole("button", { name: "タイトルを変更" });
+  await waitFor(() => expect(pen).toBeEnabled());
+  await userEvent.click(pen);
+  return screen.getByRole("textbox", { name: "タイトル" });
+}
+
+beforeEach(() => installApi());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("作品ページのタグ", () => {
+  it("＋の候補を選ぶと即時に追加され、元に戻すで外す", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "タグを追加" }));
+    await userEvent.type(screen.getByRole("combobox"), "睡");
+    await userEvent.click(screen.getByRole("option", { name: /睡眠用/ }));
+
+    await waitFor(() => expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(1));
+    const toast = await undoToast("タグ「睡眠用」を追加しました");
+    act(() => toast.onAction?.());
+    await waitFor(() => expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(1));
+    expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")[0]!.params.tag).toBe("睡眠用");
+  });
+
+  it("チップの × で即時に外れ、フォーカスは ＋ へ移り、元に戻すで付け直す", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
+
+    await waitFor(() => expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "タグを追加" })).toHaveFocus());
+    const toast = await undoToast("タグ「癒し」を外しました");
+    act(() => toast.onAction?.());
+    await waitFor(() => expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(1));
+  });
+
+  it("保護タグは確認ダイアログを経て外す。キャンセルなら外さない", async () => {
+    renderPage();
+    const removeButton = await screen.findByRole("button", { name: "タグ「天音かなで」を外す" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^タグ「cv\/天音かなで」/ })).toBeInTheDocument(),
+    );
+    await userEvent.click(removeButton);
+    let dialog = await screen.findByRole("alertdialog", { name: "保護タグの削除" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+    expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "タグ「天音かなで」を外す" }));
+    dialog = await screen.findByRole("alertdialog", { name: "保護タグの削除" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "削除する" }));
+    await waitFor(() => expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(1));
+  });
+
+  it("保存に失敗したらエラーのトーストを出す", async () => {
+    installApi({
+      "DELETE /api/works/:id/tags/:tag": () => apiError(500, "internal", "サーバーで失敗しました"),
+    });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
+    await waitFor(() =>
+      expect(toastRequests()).toContainEqual(
+        expect.objectContaining({ message: "サーバーで失敗しました", variant: "error" }),
+      ),
+    );
+  });
+
+  it("元に戻すが失敗したらエラーを出し、元に戻すをもう一度出す", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
+    const toast = await undoToast("タグ「癒し」を外しました");
+    installApi({ "PUT /api/works/:id/tags/:tag": () => apiError(500, "internal", "戻せません") });
+    act(() => toast.onAction?.());
+    await waitFor(() =>
+      expect(toastRequests()).toContainEqual(expect.objectContaining({ message: "戻せません" })),
+    );
+    await undoToast("タグ「癒し」を外しました");
+  });
+});
+
+describe("作品ページのタイトル", () => {
+  it("Enter で source の revision を基準に保存し、元に戻すで前の値へ戻す", async () => {
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.clear(input);
+    await userEvent.type(input, "新しいタイトル{Enter}");
+
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+    expect(api.requestsTo("PATCH /api/works/:id")[0]!.body).toEqual({
+      sourceRevision: "rev-1",
+      title: "新しいタイトル",
+    });
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "タイトル" })).toBeNull());
+    expect(screen.getByRole("button", { name: "タイトルを変更" })).toHaveFocus();
+
+    const toast = await undoToast("タイトルを変更しました");
+    act(() => toast.onAction?.());
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(2));
+    expect(api.requestsTo("PATCH /api/works/:id")[1]!.body).toEqual({
+      sourceRevision: "rev-2",
+      title: "元のタイトル",
+    });
+  });
+
+  it("フォーカスが外れると保存し、変わっていなければ保存しない", async () => {
+    renderPage();
+    let input = await openTitleInput();
+    fireEvent.blur(input);
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "タイトル" })).toBeNull());
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+
+    input = await openTitleInput();
+    await userEvent.type(input, "!");
+    fireEvent.blur(input);
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+  });
+
+  it("Esc で取り消し、IME 変換中の Enter・Esc では確定も取り消しもしない", async () => {
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "へんかん");
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true, keyCode: 229 });
+    fireEvent.keyDown(input, { key: "Escape", isComposing: true, keyCode: 229 });
+    expect(screen.getByRole("textbox", { name: "タイトル" })).toHaveValue("元のタイトルへんかん");
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "タイトル" })).toBeNull();
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+  });
+
+  it("保存に失敗したら入力を残してエラーを出し、入力へフォーカスを戻す", async () => {
+    installApi({ "PATCH /api/works/:id": () => apiError(500, "internal", "書き込めませんでした") });
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("書き込めませんでした");
+    expect(input).toHaveValue("元のタイトル!");
+    expect(input).toHaveFocus();
+  });
+
+  it("409 では入力を残して最新の source を取り直し、もう一度の保存は新しい revision で通る", async () => {
+    renderPage();
+    const input = await openTitleInput();
+    revision = 5;
+    source = { ...source, sourceRevision: "rev-5" };
+    await userEvent.type(input, "!{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(SOURCE_CHANGED_MESSAGE);
+    await waitFor(() => expect(api.requestsTo("GET /api/works/:id/source")).toHaveLength(2));
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "タイトル" })).toBeNull());
+    expect(api.requestsTo("PATCH /api/works/:id").at(-1)!.body).toMatchObject({
+      sourceRevision: "rev-5",
+    });
+  });
+
+  it("通信が切れたら結果不明の文言を出し、入力を残す", async () => {
+    installApi({
+      "PATCH /api/works/:id": () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(SOURCE_MUTATION_TRANSPORT_MESSAGE);
+    expect(input).toHaveValue("元のタイトル!");
+  });
+
+  it("一覧への反映が保留でも保存は成功として扱い、反映の案内を出す", async () => {
+    installApi({
+      "PATCH /api/works/:id": ({ body }) => {
+        source = { ...source, title: (body as { title: string }).title, sourceRevision: "rev-2" };
+        return apiResponse(
+          buildWorkSourceMutationResult(source, { status: "pending", reason: "error" }),
+        );
+      },
+    });
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    await undoToast("タイトルを変更しました");
+    expect(screen.queryByRole("textbox", { name: "タイトル" })).toBeNull();
+    expect(screen.getByText(/一覧への反映に失敗しました/)).toBeInTheDocument();
+  });
+
+  it("正本が壊れていて保存できないときは編集の入口を止めて理由を出す", async () => {
+    installApi({
+      "PATCH /api/works/:id": () => apiError(422, "parse_error", "mimimilli.json が壊れています"),
+    });
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("mimimilli.json が壊れています");
+    expect(screen.getByRole("button", { name: "タイトルを変更" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "タグを追加" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.queryByRole("button", { name: "タグ「癒し」を外す" })).toBeNull();
+  });
+
+  it("source を読めないときも編集を止める", async () => {
+    installApi({
+      "GET /api/works/:id/source": () => apiError(409, "conflict", "同じ ID の作品があります"),
+    });
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("同じ ID の作品があります");
+    expect(screen.getByRole("button", { name: "関連URLを追加" })).toBeDisabled();
+  });
+
+  it("タイトルの保存が失敗してもブックマークの操作は止まらない", async () => {
+    installApi({ "PATCH /api/works/:id": () => apiError(500, "internal", "書き込めませんでした") });
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "ブックマークに追加" })).toBeEnabled();
+  });
+});
+
+describe("作品ページの関連URL", () => {
+  it("見出し横の ＋ で入力欄が出て、Enter で末尾に追加し、元に戻すで消す", async () => {
+    renderPage();
+    const add = screen.getByRole("button", { name: "関連URLを追加" });
+    await waitFor(() => expect(add).toBeEnabled());
+    await userEvent.click(add);
+    await userEvent.type(screen.getByRole("textbox", { name: "URLの名前" }), "サークル");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "URL" }),
+      "https://example.com/c{Enter}",
+    );
+
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+    expect(api.requestsTo("PATCH /api/works/:id")[0]!.body).toEqual({
+      sourceRevision: "rev-1",
+      urls: [official, { label: "サークル", url: "https://example.com/c" }],
+    });
+    expect(await screen.findByRole("link", { name: "サークル" })).toBeInTheDocument();
+    const toast = await undoToast("関連URLを追加しました");
+    act(() => toast.onAction?.());
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(2));
+    expect(api.requestsTo("PATCH /api/works/:id")[1]!.body).toMatchObject({ urls: [official] });
+  });
+
+  it("http(s) 以外は保存せずに理由を出し、Esc で追加中の行ごと消える", async () => {
+    renderPage();
+    const add = screen.getByRole("button", { name: "関連URLを追加" });
+    await waitFor(() => expect(add).toBeEnabled());
+    await userEvent.click(add);
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "URL" }),
+      "javascript:alert(1){Enter}",
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("httpまたはhttpsのURLだけ");
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "URL" })).toBeNull();
+    expect(add).toHaveFocus();
+  });
+
+  it("行の ✎ で変更し、× で削除して「ラベル」を削除しましたを出す", async () => {
+    renderPage();
+    const edit = screen.getByRole("button", { name: "「公式」を編集" });
+    await waitFor(() => expect(edit).toBeEnabled());
+    await userEvent.click(edit);
+    const label = screen.getByRole("textbox", { name: "URLの名前" });
+    await userEvent.clear(label);
+    await userEvent.type(label, "公式サイト{Enter}");
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+    await undoToast("関連URLを変更しました");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "「公式サイト」を編集" })).toHaveFocus(),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "「公式サイト」を削除" }));
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(2));
+    expect(api.requestsTo("PATCH /api/works/:id")[1]!.body).toMatchObject({ urls: [] });
+    const toast = await undoToast("「公式サイト」を削除しました");
+    act(() => toast.onAction?.());
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(3));
+    expect(api.requestsTo("PATCH /api/works/:id")[2]!.body).toMatchObject({
+      urls: [{ label: "公式サイト", url: official.url }],
+    });
+  });
+});

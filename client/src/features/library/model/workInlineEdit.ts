@@ -43,10 +43,7 @@ function findEntry(urls: readonly UrlEntry[], entry: UrlEntry, near: number): nu
 }
 
 /** 直前の操作を、今の並びに対して取り消した並び。取り消す相手が見つからなければ null */
-export function revertUrlOperation(
-  urls: readonly UrlEntry[],
-  op: UrlOperation,
-): UrlEntry[] | null {
+export function revertUrlOperation(urls: readonly UrlEntry[], op: UrlOperation): UrlEntry[] | null {
   switch (op.kind) {
     case "add": {
       const index = findEntry(urls, op.entry, urls.length - 1);

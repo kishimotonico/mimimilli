@@ -175,10 +175,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   const addTagCommand = (tag: NormalizedTag) =>
     run(() => addTagMutation.mutateAsync({ workId: work.id, tag }), "タグを保存できませんでした。");
   const removeTagCommand = (tag: NormalizedTag) =>
-    run(
-      () => removeTagMutation.mutateAsync({ workId: work.id, tag }),
-      "タグを外せませんでした。",
-    );
+    run(() => removeTagMutation.mutateAsync({ workId: work.id, tag }), "タグを外せませんでした。");
 
   const addTag = async (raw: string): Promise<SaveResult> => {
     const tag = normalizeTag(raw);
