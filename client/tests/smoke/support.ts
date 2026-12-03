@@ -11,11 +11,11 @@ export async function openApp(page: Page) {
     const fixedTime = new Date(fixedNow as string).getTime();
     const RealDate = Date;
     class FixedDate extends RealDate {
-      constructor(...args: ConstructorParameters<DateConstructor>) {
-        if (args.length === 0) {
+      constructor(value?: number | string | Date) {
+        if (value === undefined) {
           super(fixedTime);
         } else {
-          super(...args);
+          super(value);
         }
       }
       static now() {

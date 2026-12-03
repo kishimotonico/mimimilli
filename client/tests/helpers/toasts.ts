@@ -11,7 +11,7 @@ export interface ToastSnapshot {
 export function toastRequests(): ToastSnapshot[] {
   return toaster
     .getVisibleToasts()
-    .filter((toast) => toast.message !== "DISMISS")
+    .filter((toast) => !("message" in toast && toast.message === "DISMISS"))
     .map((toast) => ({
       message: String(toast.title),
       variant: toast.type,

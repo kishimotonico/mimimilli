@@ -41,11 +41,14 @@ import {
   type WorkEditSnapshot,
   type WorkSourceMutationResult,
 } from "@mimimilli/shared";
+import type { z } from "zod";
+
+type Input<S extends z.ZodType> = Partial<z.input<S>>;
 
 // APIレスポンスのテストデータは必ず shared のスキーマを通して作る。
 // 契約に合わない値を置くとテスト側で即座に失敗する。
 
-export function buildWork(overrides: Partial<Work> = {}): Work {
+export function buildWork(overrides: Input<typeof workSchema> = {}): Work {
   return workSchema.parse({
     id: "work-1",
     title: "作品",
@@ -70,7 +73,9 @@ export function buildWork(overrides: Partial<Work> = {}): Work {
   });
 }
 
-export function buildWorkEditSnapshot(overrides: Partial<WorkEditSnapshot> = {}): WorkEditSnapshot {
+export function buildWorkEditSnapshot(
+  overrides: Input<typeof workEditSnapshotSchema> = {},
+): WorkEditSnapshot {
   return workEditSnapshotSchema.parse({
     sourceRevision: "rev-1",
     id: "work-1",
@@ -144,7 +149,7 @@ export function buildDlsitePreview(
   });
 }
 
-export function buildSettings(overrides: Partial<Settings> = {}): Settings {
+export function buildSettings(overrides: Input<typeof settingsSchema> = {}): Settings {
   return settingsSchema.parse({
     rootFolder: "/library",
     lastScanTime: null,
@@ -153,7 +158,9 @@ export function buildSettings(overrides: Partial<Settings> = {}): Settings {
   });
 }
 
-export function buildScanDiagnostics(overrides: Partial<ScanDiagnostics> = {}): ScanDiagnostics {
+export function buildScanDiagnostics(
+  overrides: Input<typeof scanDiagnosticsSchema> = {},
+): ScanDiagnostics {
   return scanDiagnosticsSchema.parse({
     identityConflicts: [],
     invalidMetaFiles: [],
@@ -164,7 +171,7 @@ export function buildScanDiagnostics(overrides: Partial<ScanDiagnostics> = {}): 
   });
 }
 
-export function buildScanRecord(overrides: Partial<ScanRecord> = {}): ScanRecord {
+export function buildScanRecord(overrides: Input<typeof scanRecordSchema> = {}): ScanRecord {
   return scanRecordSchema.parse({
     finishedAt: "2026-01-01T00:00:00.000Z",
     updatedWorks: [],
@@ -172,7 +179,7 @@ export function buildScanRecord(overrides: Partial<ScanRecord> = {}): ScanRecord
   });
 }
 
-export function buildTagPrefix(overrides: Partial<TagPrefix> = {}): TagPrefix {
+export function buildTagPrefix(overrides: Input<typeof tagPrefixSchema> = {}): TagPrefix {
   return tagPrefixSchema.parse({
     prefix: "cv",
     label: "CV",
@@ -184,7 +191,7 @@ export function buildTagPrefix(overrides: Partial<TagPrefix> = {}): TagPrefix {
 }
 
 export function buildWorkListItem(
-  overrides: Partial<WorkListItem> & { id: string } = { id: "work-1" },
+  overrides: Input<typeof workListItemSchema> & { id: string } = { id: "work-1" },
 ): WorkListItem {
   return workListItemSchema.parse({
     title: "作品",
@@ -203,7 +210,7 @@ export function buildWorkListItem(
 
 export function buildWorksPage(
   items: WorkListItem[] = [],
-  overrides: Partial<WorksPage> = {},
+  overrides: Input<typeof worksPageSchema> = {},
 ): WorksPage {
   return worksPageSchema.parse({
     items,
@@ -214,7 +221,7 @@ export function buildWorksPage(
 }
 
 export function buildScanCandidate(
-  overrides: Partial<ScanCandidate> & { path: string },
+  overrides: Input<typeof scanCandidateSchema> & { path: string },
 ): ScanCandidate {
   return scanCandidateSchema.parse({
     inferredTitle: "候補",
@@ -231,7 +238,7 @@ export function buildScanCandidate(
 }
 
 export function buildScanCandidatesRegisterResponse(
-  overrides: Partial<ScanCandidatesRegisterResponse> = {},
+  overrides: Input<typeof scanCandidatesRegisterResponseSchema> = {},
 ): ScanCandidatesRegisterResponse {
   return scanCandidatesRegisterResponseSchema.parse({
     registered: [],
@@ -248,7 +255,7 @@ export function testUuid(n: number): string {
 export function buildResolvedPlaylist(
   n: number,
   trackFiles: string[],
-  overrides: Partial<ResolvedPlaylist> = {},
+  overrides: Input<typeof resolvedPlaylistSchema> = {},
 ): ResolvedPlaylist {
   return resolvedPlaylistSchema.parse({
     id: testUuid(n),
@@ -264,7 +271,7 @@ export function buildResolvedPlaylist(
   });
 }
 
-export function buildFsEntry(overrides: Partial<FsEntry> & { path: string }): FsEntry {
+export function buildFsEntry(overrides: Input<typeof fsEntrySchema> & { path: string }): FsEntry {
   return fsEntrySchema.parse({
     name: overrides.path.split("/").at(-1),
     isDir: false,
@@ -281,12 +288,14 @@ export function buildFsEntry(overrides: Partial<FsEntry> & { path: string }): Fs
 
 export function buildFsListing(
   entries: FsEntry[] = [],
-  overrides: Partial<FsListing> = {},
+  overrides: Input<typeof fsListingSchema> = {},
 ): FsListing {
   return fsListingSchema.parse({ path: null, parent: null, workId: null, entries, ...overrides });
 }
 
-export function buildGroupValueItem(overrides: Partial<GroupValueItem> = {}): GroupValueItem {
+export function buildGroupValueItem(
+  overrides: Input<typeof groupValueItemSchema> = {},
+): GroupValueItem {
   return groupValueItemSchema.parse({
     value: "値",
     sortKey: overrides.value ?? "値",
@@ -299,7 +308,9 @@ export function buildGroupValueItem(overrides: Partial<GroupValueItem> = {}): Gr
   });
 }
 
-export function buildScanJobSnapshot(overrides: Partial<ScanJobSnapshot> = {}): ScanJobSnapshot {
+export function buildScanJobSnapshot(
+  overrides: Input<typeof scanJobSnapshotSchema> = {},
+): ScanJobSnapshot {
   return scanJobSnapshotSchema.parse({
     id: "job-1",
     status: "running",
