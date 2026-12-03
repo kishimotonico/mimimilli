@@ -59,6 +59,14 @@ function sortLabel(sort: SortId): string {
   return label.replace(/（(.*)）/, "・$1");
 }
 
+/** 開いた元が消えたときの戻し先。保存して開いたフォルダーの行、サイドバーを閉じていれば検索入力欄 */
+function focusReturnFallback(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>('.mll-sidebar .mll-sbrow[aria-current="true"]') ??
+    document.querySelector<HTMLElement>(".mll-bar__search input")
+  );
+}
+
 export default function SmartFolderDialog({
   target,
   allSort,
@@ -114,6 +122,7 @@ export default function SmartFolderDialog({
   return (
     <Modal
       onClose={close}
+      fallbackFocus={focusReturnFallback}
       initialFocusEl={() => (isAll ? sortRef.current : nameRef.current)}
       size={620}
       height="short"

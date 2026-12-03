@@ -163,8 +163,7 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
     w.__focusLog = [];
     document.addEventListener("focusout", (event) => {
       const { relatedTarget, target } = event as FocusEvent;
-      const dialog = target instanceof Element ? target.closest("[role=dialog]") : null;
-      if (dialog && !dialog.closest("[inert]") && !dialog.matches("[inert]") && !relatedTarget) {
+      if (target instanceof Element && target.closest("[role=dialog]") && !relatedTarget) {
         w.__focusLog.push("blur-to-none");
       }
     });
@@ -187,22 +186,48 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
     });
   };
 
-  const openers = {
-    複製: async () => {
-      await railRow(page, "ランダム").click();
-      await rail(page).getByRole("button", { name: "追加", exact: true }).click();
-      await page.getByRole("menu").getByRole("menuitem", { name: "「ランダム」を複製" }).click();
-    },
-    新規保存: async () => {
-      await railRow(page, "すべて").click();
-      await search(page).fill("ボイス");
-      await page.getByRole("button", { name: "検索を保存", exact: true }).click();
-    },
+  const sidebarToggle = page.getByRole("button", { name: "サイドバー" });
+  const openSave = async () => {
+    await railRow(page, "すべて").click();
+    await search(page).fill("ボイス");
   };
-  for (const open of Object.values(openers)) {
+  const scenarios = [
+    {
+      name: "複製",
+      open: async () => {
+        await railRow(page, "ランダム").click();
+        await rail(page).getByRole("button", { name: "追加", exact: true }).click();
+        await page.getByRole("menu").getByRole("menuitem", { name: "「ランダム」を複製" }).click();
+      },
+      returned: () => rail(page).getByRole("button", { name: "追加", exact: true }),
+    },
+    {
+      name: "新規保存（サイドバー開）",
+      open: async () => {
+        await openSave();
+        await page.getByRole("button", { name: "検索を保存", exact: true }).click();
+      },
+      returned: () => rail(page).locator('[aria-current="true"]'),
+    },
+    {
+      name: "新規保存（サイドバー閉）",
+      open: async () => {
+        await openSave();
+        await sidebarToggle.click();
+        await expect(rail(page)).toHaveCount(0);
+        await page.getByRole("button", { name: "検索を保存", exact: true }).click();
+      },
+      returned: () => search(page),
+      cleanup: async () => {
+        await sidebarToggle.click();
+        await expect(rail(page)).toBeVisible();
+      },
+    },
+  ];
+  for (const scenario of scenarios) {
     for (let round = 0; round < 3; round += 1) {
       await slowPost(409);
-      await open();
+      await scenario.open();
       await expect(dialog.getByLabel("名前")).toBeFocused();
       await save.click();
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
@@ -219,11 +244,13 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
       await expect(dialog.getByLabel("名前")).toBeFocused();
       await expect(dialog).toHaveCount(0);
+      await expect(scenario.returned(), scenario.name).toBeFocused();
       await page.unroute("**/api/smart-folders");
+      await scenario.cleanup?.();
     }
   }
   expect(await focusLog()).toEqual([]);
-  expect(tracker.pageErrors).toEqual([]);
+  assertNoErrors(tracker, [{ status: 409, url: /\/api\/smart-folders$/ }]);
 });
 
 test("エラーのトーストが出たままでも、上書きの「元に戻す」が並んで出て、押すと条件が戻る", async ({

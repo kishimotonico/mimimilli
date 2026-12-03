@@ -114,10 +114,31 @@ function isReportableFailedRequest(line: string, okUrls: Set<string>): boolean {
   return method === undefined || url === undefined || !okUrls.has(`${method} ${url}`);
 }
 
-/** trackErrors で集めた4種の異常がいずれも空であることを確認する。 */
-export function assertNoErrors(tracker: ErrorTracker) {
-  expect(tracker.consoleErrors).toEqual([]);
-  expect(tracker.failedResponses).toEqual([]);
+/** テストが意図して起こした失敗レスポンス。該当する失敗とそのコンソールエラーだけを除く */
+export interface ExpectedFailure {
+  status: number;
+  url: RegExp;
+}
+
+/** trackErrors で集めた4種の異常がいずれも空であることを確認する。expected に当たる失敗レスポンスだけは除く */
+export function assertNoErrors(tracker: ErrorTracker, expected: ExpectedFailure[] = []) {
+  const isExpected = (line: string) => {
+    const [status, url] = line.split(" ");
+    return expected.some((e) => e.status === Number(status) && e.url.test(url ?? ""));
+  };
+  const failedResponses = tracker.failedResponses.filter((line) => !isExpected(line));
+  const expectedStatuses = tracker.failedResponses
+    .filter(isExpected)
+    .map((line) => line.split(" ")[0]!);
+  const consoleErrors = [...tracker.consoleErrors];
+  for (const status of expectedStatuses) {
+    const index = consoleErrors.findIndex(
+      (text) => text.startsWith("Failed to load resource") && text.includes(`status of ${status} `),
+    );
+    if (index >= 0) consoleErrors.splice(index, 1);
+  }
+  expect(consoleErrors).toEqual([]);
+  expect(failedResponses).toEqual([]);
   expect(tracker.pageErrors).toEqual([]);
   expect(
     tracker.failedRequests.filter((line) => isReportableFailedRequest(line, tracker.okUrls)),
