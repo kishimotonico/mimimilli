@@ -124,6 +124,7 @@ interface DlsiteApplyDialogProps {
   diff: DlsiteWorkDiff;
   hasCover: boolean;
   busy: boolean;
+  error: string | null;
   selection: DlsiteApplySelectionInput;
   onSelectionChange: (selection: DlsiteApplySelectionInput) => void;
   onApply: () => void;
@@ -134,6 +135,7 @@ function DlsiteApplyDialog({
   diff,
   hasCover,
   busy,
+  error,
   selection,
   onSelectionChange,
   onApply,
@@ -217,6 +219,13 @@ function DlsiteApplyDialog({
           </details>
         )}
       </div>
+      {error && (
+        <div className="shrink-0 px-[18px] pb-3">
+          <p className="mle-prv__edit-error" role="alert">
+            {error}
+          </p>
+        </div>
+      )}
       <ModalFooter>
         <Button variant="quiet" disabled={busy} onClick={close}>
           キャンセル
@@ -254,6 +263,7 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
   const [selection, setSelection] = useState<DlsiteApplySelectionInput | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState<string | null>(null);
   const [projection, setProjection] = useState<WorkProjection | null>(null);
   const rootFolder = useRootFolderOrNull();
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- 検出の再計算は作品切替と保存済みコードだけ
@@ -275,9 +285,15 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
     }
   };
 
+  const closeDialog = () => {
+    setFetched(null);
+    setApplyError(null);
+  };
+
   const fetchInfo = async () => {
     setBusy(true);
     setError(null);
+    setApplyError(null);
     try {
       const code = rjCode.trim().toUpperCase();
       let current = snapshot;
@@ -312,6 +328,7 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
     if (!fetched || !selection) return;
     setBusy(true);
     setError(null);
+    setApplyError(null);
     try {
       const result = await applyMutation.mutateAsync({
         workId,
@@ -332,8 +349,13 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
             },
       );
     } catch (cause) {
-      if (isDlsiteApplyStale(cause)) setFetched(null);
-      setError(dlsiteApplyErrorMessage(cause));
+      const message = dlsiteApplyErrorMessage(cause);
+      if (isDlsiteApplyStale(cause)) {
+        setFetched(null);
+        setError(message);
+      } else {
+        setApplyError(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -421,10 +443,11 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
             diff={fetched.diff}
             hasCover={fetched.hasCover}
             busy={busy}
+            error={applyError}
             selection={selection}
             onSelectionChange={setSelection}
             onApply={() => void apply()}
-            onClose={() => setFetched(null)}
+            onClose={closeDialog}
           />
         )}
       </AnimatePresence>
