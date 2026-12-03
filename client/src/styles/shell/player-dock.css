@@ -206,10 +206,58 @@
 .mle-bar1__seek.is-dragging .mle-bar1__seek-track {
   height: 11px;
 }
+.mle-bar1__seek .mle-ab-mark {
+  top: -3px;
+  bottom: -3px;
+}
 .mle-bar1__seek-fill {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   background: var(--acc);
+}
+
+/* 再生中の作品名。押すと作品ページへ移る（バー・ポップアップ） */
+.mle-worklink {
+  max-width: 100%;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.mle-bar1__meta .mle-worklink {
+  align-self: flex-start;
+  text-align: left;
+}
+.mle-worklink:hover {
+  color: var(--ink-0);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A-B リピートの区間と印（バー・ポップアップのシーク）。z は塗りより手前 */
+.mle-ab-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: color-mix(in oklch, var(--acc) 22%, transparent);
+  pointer-events: none;
+}
+.mle-ab-mark {
+  position: absolute;
+  z-index: 2;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--acc-ink);
+  pointer-events: none;
+}
+.mle-ab-mark > b {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--acc-ink);
 }

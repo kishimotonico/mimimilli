@@ -23,8 +23,6 @@ interface PreviewPaneProps {
   onClose: () => void;
   /** 作品ページ（/work/:id）へ遷移する */
   onOpenWorkPage: () => void;
-  /** 表示中の作品が再生中の作品と一致するときだけ渡す */
-  onGoToPlayingScreen?: () => void;
 }
 
 export default function PreviewPane({
@@ -39,7 +37,6 @@ export default function PreviewPane({
   searchQuery,
   onClose,
   onOpenWorkPage,
-  onGoToPlayingScreen,
 }: PreviewPaneProps) {
   return (
     <div className="mle-prv-anchor">
@@ -57,7 +54,6 @@ export default function PreviewPane({
             isPlaybackActive={isPlaybackActive}
             onTagClick={onTagClick}
             onOpenWorkPage={onOpenWorkPage}
-            onGoToPlayingScreen={onGoToPlayingScreen}
           />
         ) : isSelectedWorkLoading ? (
           <CollectionStatus variant="list" kind="loading" />

@@ -5,10 +5,7 @@ import { ApiRequestError } from "../../../shared/api/http";
 import type { NormalizedTag } from "@mimimilli/shared";
 import { workDetailIdAtom } from "../../../entities/work/model/navigationAtoms";
 import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
-import {
-  leaveMissingWorkDetailAtom,
-  openNowPlayingLayerAtom,
-} from "../../../entities/navigation/model/appRouteStore";
+import { leaveMissingWorkDetailAtom } from "../../../entities/navigation/model/appRouteStore";
 import {
   playerIsPlayingOrLoadingAtom,
   playingTrackIndexAtom,
@@ -27,7 +24,6 @@ export default function WorkDetailPage() {
   const playingWorkId = useAtomValue(playingWorkIdAtom);
   const playingTrackIndex = useAtomValue(playingTrackIndexAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
-  const openNowPlaying = useSetAtom(openNowPlayingLayerAtom);
   const leaveMissingWorkDetail = useSetAtom(leaveMissingWorkDetailAtom);
   const queryClient = useQueryClient();
   const setFocusListOnReturn = useSetAtom(focusListOnReturnAtom);
@@ -88,7 +84,6 @@ export default function WorkDetailPage() {
       bookmarkMutation={workPatchMutations.bookmarkMutation}
       deleteMutation={deleteMutation}
       onTagClick={handleTagClick}
-      onGoToPlayingScreen={isCurrentWorkPlaying ? openNowPlaying : undefined}
       prepareUnregister={prepareUnregister}
     />
   );

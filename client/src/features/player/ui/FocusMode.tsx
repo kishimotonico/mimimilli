@@ -1,0 +1,263 @@
+// 集中モード。どの画面にも重なる全面の層で、カバー全面＋環境光の背景と、最小限のオーバーレイ
+// （出るボタン・タイトル・マウスアクティブ時のミニ操作）とシーク行だけを持つ。
+// 開閉は AppRoute.layer が正で、再生していないのに開いていれば閉じるときと同じ規則で外す。
+// 下の画面の inert は AppShell が持つ。
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAtomValue, useSetAtom } from "jotai";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
+import { closeLayerAtom, layerAtom } from "../../../entities/navigation/model/appRouteStore";
+import { selectActiveTrackView } from "../../../entities/player/model/playerCoreState";
+import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
+import { getCoverImageUrl } from "../../../entities/work/api";
+import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
+import { SHORTCUTS } from "../../../shared/lib/shortcuts";
+import { cn } from "../../../shared/lib/cn";
+import { hasDialogLayer } from "../../../shared/ui/layer/layerDom";
+import { useMotionVariants } from "../../../shared/ui/useMotionVariants";
+import InverseTooltips from "../../../shared/ui/tooltip/InverseTooltips";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
+import { I } from "../../../shared/ui/Icon";
+import { FOCUS_IDLE_MS, useFocusIdle } from "../model/useFocusIdle";
+import { usePlayerState } from "../model/usePlayerState";
+import PlaybackArtwork from "./PlaybackArtwork";
+import FocusMiniControls from "./FocusMiniControls";
+import FocusSeek from "./FocusSeek";
+
+/** ファイル再生・カバー欠損時のプレースホルダーの表示サイズ（正方形）。 */
+const COVER_PLACEHOLDER_SIZE = 480;
+/** 環境光風の背景は60pxブラーで潰れるため、小さいサムネイルで十分。 */
+const AMBIENT_DISPLAY_SIZE = 96;
+/** 再生⇄一時停止バーストを画面に留める時間（ms）。退出アニメーション分は別途乗る。 */
+const BURST_HOLD_MS = 380;
+/** 開いた元が消えていたときのフォーカスの戻し先（バー・ポップアップの ⤢） */
+const OPENER_SELECTOR = "[data-focus-open]";
+
+function handleEscape(event: KeyboardEvent, close: () => void) {
+  if (
+    !SHORTCUTS.exitFocusMode.matches(event) ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.repeat
+  )
+    return;
+  if (hasDialogLayer()) return;
+  event.preventDefault();
+  close();
+}
+
+function FocusPlaybackBurst({ isPlaying, active }: { isPlaying: boolean; active: boolean }) {
+  const { playbackBurst } = useMotionVariants();
+  const [burst, setBurst] = useState<{ id: number; playing: boolean } | null>(null);
+  const prevPlayingRef = useRef(isPlaying);
+  const nextIdRef = useRef(0);
+
+  useEffect(() => {
+    if (!active || prevPlayingRef.current === isPlaying) {
+      prevPlayingRef.current = isPlaying;
+      return;
+    }
+    prevPlayingRef.current = isPlaying;
+    nextIdRef.current += 1;
+    const id = nextIdRef.current;
+    setBurst({ id, playing: isPlaying });
+    const timer = setTimeout(() => {
+      setBurst((current) => (current?.id === id ? null : current));
+    }, BURST_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [isPlaying, active]);
+
+  return (
+    <div className="mle-focus__burst-layer" aria-hidden>
+      <AnimatePresence>
+        {burst && (
+          <motion.div key={burst.id} className="mle-focus__burst" {...playbackBurst()}>
+            {burst.playing ? <I.play size={34} /> : <I.pause size={34} />}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function FocusSurface({ onExit }: { onExit: () => void }) {
+  const isPresent = useIsPresent();
+  const { fade } = useMotionVariants();
+  const exitRef = useRef<HTMLButtonElement>(null);
+  const state = usePlayerState();
+  const actions = usePlayerActions();
+  const {
+    currentWork,
+    isFilePlayback,
+    tracks,
+    currentTrackIndex,
+    isPlaying,
+    volume,
+    playbackRate,
+  } = state;
+  // マウス移動・キー操作の監視は1箇所（このidle）に集約し、ミニコントロールへは
+  // 表示用の値だけをpropsで渡す（window listener・timerの二重化を避ける）。
+  const idle = useFocusIdle(isPresent);
+  // タイトル・出るボタンはトラック切替のたびに一定時間だけ再表示する
+  // （ミニコントロールはこの再表示規則の対象外）。
+  const [trackJustChanged, setTrackJustChanged] = useState(false);
+  useEffect(() => {
+    setTrackJustChanged(true);
+    const timer = setTimeout(() => setTrackJustChanged(false), FOCUS_IDLE_MS);
+    return () => clearTimeout(timer);
+  }, [currentTrackIndex]);
+  const titleIdle = idle && !trackJustChanged;
+
+  useEffect(() => {
+    exitRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const { workTitle, trackTitle } = selectActiveTrackView(state);
+  const ambientUrl =
+    !isFilePlayback && currentWork?.cover
+      ? getCoverImageUrl(
+          currentWork.id,
+          currentWork.cover.version,
+          selectFixedCoverThumbnailWidth(AMBIENT_DISPLAY_SIZE, window.devicePixelRatio),
+        )
+      : null;
+
+  return (
+    <motion.section
+      className="mle-focus"
+      aria-label="集中モード"
+      inert={!isPresent}
+      data-idle={titleIdle || undefined}
+      onClick={actions.togglePlay}
+      {...fade()}
+    >
+      <InverseTooltips>
+        <div
+          className="mle-focus__ambient"
+          aria-hidden
+          style={ambientUrl ? { backgroundImage: `url(${ambientUrl})` } : undefined}
+        />
+        <div className="mle-focus__scrim" aria-hidden />
+        <div className="mle-focus__cover">
+          <PlaybackArtwork
+            state={state}
+            size={COVER_PLACEHOLDER_SIZE}
+            radius={0}
+            fit="fixed"
+            objectFit="contain"
+            requestWidth={selectFixedCoverThumbnailWidth(
+              Math.min(window.innerWidth, 1920),
+              window.devicePixelRatio,
+            )}
+          />
+        </div>
+
+        <FocusPlaybackBurst isPlaying={isPlaying} active={isPresent} />
+
+        <WithTooltip content="集中モードを出る" shortcut={SHORTCUTS.exitFocusMode}>
+          <button
+            ref={exitRef}
+            type="button"
+            aria-label="集中モードを出る"
+            className={cn("mle-focus__exit", titleIdle && "is-idle")}
+            onClick={(e) => {
+              e.stopPropagation();
+              onExit();
+            }}
+          >
+            <I.minimize size={16} />
+          </button>
+        </WithTooltip>
+
+        <div className={cn("mle-focus__title", titleIdle && "is-idle")}>
+          <div className="mle-focus__eyebrow">{workTitle}</div>
+          <h1 className="mle-focus__h1">{trackTitle}</h1>
+        </div>
+
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 面全体の再生/停止トグルへの伝播を遮断するだけのラッパー */}
+        <div
+          className="mle-focus__seek"
+          data-testid="focus-seek-row"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <FocusSeek
+            onSeek={actions.seek}
+            abRepeat={state.abRepeat}
+            onSetABPointAt={actions.setABPointAt}
+          />
+        </div>
+
+        <FocusMiniControls
+          idle={idle}
+          isPlaying={isPlaying}
+          volume={volume}
+          playbackRate={playbackRate}
+          isFirstTrack={currentTrackIndex <= 0}
+          isLastTrack={currentTrackIndex >= tracks.length - 1}
+          onTogglePlay={actions.togglePlay}
+          onNext={actions.nextTrack}
+          onPrev={actions.prevTrack}
+          onSetVolume={actions.setVolume}
+          onSetPlaybackRate={actions.setPlaybackRate}
+        />
+      </InverseTooltips>
+    </motion.section>
+  );
+}
+
+export default function FocusMode() {
+  const layerOpen = useAtomValue(layerAtom) !== null;
+  const isActive = useAtomValue(playerIsActiveAtom);
+  const close = useSetAtom(closeLayerAtom);
+  const visible = layerOpen && isActive;
+  const closeRequestedRef = useRef(false);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const wasVisibleRef = useRef(false);
+
+  useEffect(() => {
+    if (!layerOpen) {
+      closeRequestedRef.current = false;
+      return;
+    }
+    if (isActive || closeRequestedRef.current) return;
+    closeRequestedRef.current = true;
+    close();
+  }, [layerOpen, isActive, close]);
+
+  useEffect(() => {
+    if (!visible) return;
+    // 開いているメニュー（document の capture で受ける）に先を譲るため、window の bubble で受ける
+    const onKeyDown = (event: KeyboardEvent) => handleEscape(event, close);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [visible, close]);
+
+  // 開いた元は、下の画面が inert になってフォーカスが外れる前（layout effect）に1回だけ取る。
+  // 閉じたら開いた元へ戻し、消えていれば今のバー・ポップアップの ⤢ へ戻す
+  useLayoutEffect(() => {
+    if (!visible || wasVisibleRef.current) return;
+    wasVisibleRef.current = true;
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+  }, [visible]);
+
+  useEffect(() => {
+    if (visible || !wasVisibleRef.current) return;
+    wasVisibleRef.current = false;
+    const opener = openerRef.current;
+    const timer = setTimeout(() => {
+      const target = opener?.isConnected
+        ? opener
+        : document.querySelector<HTMLElement>(OPENER_SELECTOR);
+      target?.focus({ preventScroll: true });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [visible]);
+
+  return (
+    <AnimatePresence initial={false}>
+      {visible && <FocusSurface key="focus" onExit={() => close()} />}
+    </AnimatePresence>
+  );
+}

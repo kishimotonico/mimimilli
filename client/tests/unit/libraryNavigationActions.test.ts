@@ -19,7 +19,6 @@ import {
   removeLibraryTagAtom,
   reshuffleLibrarySeedAtom,
   searchLibraryInAllAtom,
-  showLibraryWorkAtom,
   selectLibraryGroupValueAtom,
   selectLibraryWorkAtom,
   setLibrarySearchQueryAtom,
@@ -593,18 +592,6 @@ describe("同じ場所への入り直しは履歴を積まない", () => {
 
     expect(ops(store)).toEqual(["replace"]);
     reentered(store, 5);
-  });
-
-  it("開いている作品を再生中から「すべて」で選び直すと置き換える。別の作品なら積む", () => {
-    const store = setup({ folderId: "all", selectedWorkId: "work-1", seed: 5 });
-    clearPendingOps(store);
-
-    store.set(showLibraryWorkAtom, "work-1");
-    expect(ops(store)).toEqual(["replace"]);
-    reentered(store, 5);
-
-    store.set(showLibraryWorkAtom, "work-2");
-    expect(ops(store)).toEqual(["replace", "push"]);
   });
 
   it("作品詳細・ファイルからの入り直しは、同じ library の値でも画面が変わるので積む", () => {

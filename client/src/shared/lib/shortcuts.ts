@@ -17,5 +17,5 @@ export const SHORTCUTS = {
     matches: (e) =>
       e.key.toLowerCase() === "b" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey,
   },
-  closeNowPlaying: { keys: ["Esc"], matches: (e) => e.key === "Escape" },
+  exitFocusMode: { keys: ["Esc"], matches: (e) => e.key === "Escape" },
 } as const satisfies Record<string, Shortcut>;

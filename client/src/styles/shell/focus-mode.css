@@ -1,15 +1,17 @@
-/* 再生中の層の没入モード（.mle-nowplaying__immersive*）。ビューポート全面を覆う fixed 面で z-index 40。
-   シーク行（now-playing.css の .mle-nowplaying__seek、z-index 41）だけが常にこの上に乗る。
+/* 集中モード（.mle-focus*）。ビューポート全面を覆う fixed 面で z-index 34。中身の z-index は面の中で閉じる。
    z-index の割り当ては docs/design-system.md の Overlay/z-index 一覧を参照。 */
 
-.mle-nowplaying__immersive {
+.mle-focus {
+  --focus-w: calc(100vw - 96px);
+  --focus-seek-h: 56px;
+  --focus-controls-h: 112px;
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 34;
   overflow: hidden;
   cursor: pointer;
 }
-.mle-nowplaying__immersive-ambient {
+.mle-focus__ambient {
   position: absolute;
   inset: -5%;
   z-index: 0;
@@ -19,7 +21,7 @@
   filter: blur(24px) saturate(1.3);
   transform: scale(1.15);
 }
-.mle-nowplaying__immersive-scrim {
+.mle-focus__scrim {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -28,22 +30,22 @@
 /* カバーの実画像は object-fit: contain で表示するため、この箱自体は
    縦横比を固定しない大きな矩形にする（縦横比は作品ごとに可変）。
    ファイル再生・カバー欠損時のプレースホルダーは正方形のまま中央に収まる。 */
-.mle-nowplaying__immersive-cover {
+.mle-focus__cover {
   position: absolute;
   inset: 0;
   z-index: 2;
-  padding: 96px 120px calc(var(--now-playing-seek-h) + 96px);
+  padding: 96px 120px calc(var(--focus-seek-h) + 96px);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
 }
-.mle-nowplaying__immersive-cover > * {
+.mle-focus__cover > * {
   max-width: 100%;
   max-height: 100%;
   transform: scale(1.35);
 }
-.mle-nowplaying__immersive-toggle {
+.mle-focus__exit {
   position: absolute;
   top: 24px;
   right: 24px;
@@ -61,16 +63,16 @@
     opacity 0.2s ease,
     background 0.15s ease;
 }
-.mle-nowplaying__immersive-toggle:hover {
+.mle-focus__exit:hover {
   background: color-mix(in oklch, var(--immersive-ink) 55%, transparent);
 }
-.mle-nowplaying__immersive-toggle.is-idle {
+.mle-focus__exit.is-idle {
   opacity: 0;
   pointer-events: none;
 }
 /* 暗幕は敷かず、小さめの文字＋text-shadowだけでカバー柄の上でも読めるようにする。
-   切替アイコン（右上）と対角の左上に置き、シークバー付近は避ける。 */
-.mle-nowplaying__immersive-title {
+   出るボタン（右上）と対角の左上に置き、シークバー付近は避ける。 */
+.mle-focus__title {
   position: absolute;
   top: 24px;
   left: 24px;
@@ -84,10 +86,10 @@
   text-shadow: 0 1px 8px color-mix(in oklch, var(--immersive-text-shadow-ink) 65%, transparent);
   transition: opacity 0.2s ease;
 }
-.mle-nowplaying__immersive-title.is-idle {
+.mle-focus__title.is-idle {
   opacity: 0;
 }
-.mle-nowplaying__immersive-eyebrow {
+.mle-focus__eyebrow {
   font-family: var(--font-sans);
   font-size: var(--fs-label);
   line-height: var(--lh-label);
@@ -96,7 +98,7 @@
   letter-spacing: 0.16em;
   opacity: 0.8;
 }
-.mle-nowplaying__immersive-h1 {
+.mle-focus__h1 {
   margin: 0;
   max-width: 100%;
   font-family: var(--font-jp);
@@ -107,7 +109,7 @@
   text-wrap: balance;
 }
 /* 再生⇄一時停止のバーストフィードバック。画面中央に短時間ポップして消える。 */
-.mle-nowplaying__immersive-burst-layer {
+.mle-focus__burst-layer {
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -115,7 +117,7 @@
   place-items: center;
   pointer-events: none;
 }
-.mle-nowplaying__immersive-burst {
+.mle-focus__burst {
   display: grid;
   place-items: center;
   width: 88px;
@@ -124,18 +126,17 @@
   background: color-mix(in oklch, var(--immersive-ink) 45%, transparent);
   color: var(--paper-0);
 }
-/* マウスアクティブ時のみ現れる最小トランスポート（NowPlayingImmersiveMiniControls）。
-   通常モードの .mle-nowplaying__controls と同じ帯（シーク行の直下）に重ねるが、
-   背景パネルは持たない。シーク行の DOM・寸法には触れない。
-   このコンポーネントを削除するときは、以下のルール（.mle-nowplaying__immersive-minicontrols*）
+/* マウスアクティブ時のみ現れる最小トランスポート（FocusMiniControls）。
+   シーク行の直下の帯に置き、背景パネルは持たない。
+   このコンポーネントを削除するときは、以下のルール（.mle-focus__minicontrols*）
    もあわせて削除する。 */
-.mle-nowplaying__immersive-minicontrols {
+.mle-focus__minicontrols {
   position: absolute;
   left: 50%;
   bottom: 0;
   z-index: 3;
-  width: var(--now-playing-w);
-  height: var(--now-playing-controls-h);
+  width: var(--focus-w);
+  height: var(--focus-controls-h);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -143,19 +144,29 @@
   padding: 0 4px 14px;
   transition: opacity 0.2s ease;
 }
-.mle-nowplaying__immersive-minicontrols.is-idle {
+.mle-focus__minicontrols.is-idle {
   opacity: 0;
   pointer-events: none;
 }
-.mle-nowplaying__immersive-minicontrols-group {
+.mle-focus__minicontrols-group {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.mle-nowplaying__immersive-minicontrols-group .mle-slider {
+.mle-focus__minicontrols-group .mle-slider {
   --slider-track: oklch(100% 0 0 / 0.3);
   --slider-fill: #fff;
   --slider-thumb: #fff;
   --slider-thumb-shadow: 0 1px 4px oklch(0% 0 0 / 0.5);
   --slider-thumb-drag-shadow: 0 0 0 5px oklch(100% 0 0 / 0.25);
+}
+.mle-focus__seek {
+  position: absolute;
+  left: 50%;
+  bottom: var(--focus-controls-h);
+  z-index: 3;
+  width: var(--focus-w);
+  transform: translateX(-50%);
+  padding: 0 4px;
+  cursor: default;
 }

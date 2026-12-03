@@ -1,5 +1,5 @@
-// 再生中の層の scrub（AB区間ハンドル付き）+ 時刻行 leaf。
-// currentTime/duration を自前で購読し、親（NowPlayingView）を再レンダリングさせない
+// 集中モードのシーク（AB区間ハンドル付き）+ 時刻行 leaf。
+// currentTime/duration を自前で購読し、親（FocusMode）を再レンダリングさせない
 // （docs/HANDOFF.md の高頻度atom購読設計）。
 
 import { usePlaybackProgress } from "../model/usePlaybackProgress";
@@ -9,8 +9,7 @@ import { formatTime, formatDuration } from "../../../shared/lib/format";
 import { cn } from "../../../shared/lib/cn";
 import type { PlayerState } from "../model/usePlayerState";
 
-interface NowPlayingScrubProps {
-  mode: "normal" | "immersive";
+interface FocusSeekProps {
   onSeek: (t: number) => void;
   abRepeat: PlayerState["abRepeat"];
   onSetABPointAt: (point: "a" | "b", time: number) => void;
@@ -73,18 +72,12 @@ function ABHandle({ point, pct, trackRef, duration, time, onSetABPointAt }: ABHa
   );
 }
 
-export default function NowPlayingScrub({
-  mode,
-  onSeek,
-  abRepeat,
-  onSetABPointAt,
-}: NowPlayingScrubProps) {
+export default function FocusSeek({ onSeek, abRepeat, onSetABPointAt }: FocusSeekProps) {
   const { currentTime, duration, pct } = usePlaybackProgress();
   const seek = useSeekDrag({ duration, currentTime, onSeek });
   const hasDuration = duration !== null && duration > 0;
   const abStartPct = hasDuration && abRepeat.a !== null ? (abRepeat.a / duration) * 100 : null;
   const abEndPct = hasDuration && abRepeat.b !== null ? (abRepeat.b / duration) * 100 : null;
-  const isImmersive = mode === "immersive";
 
   return (
     <div className="mt-4">
@@ -102,12 +95,7 @@ export default function NowPlayingScrub({
         onLostPointerCapture={seek.onLostPointerCapture}
         onPointerLeave={seek.onPointerLeave}
       >
-        <div
-          className={cn(
-            "relative h-[5px] w-full rounded-[3px]",
-            isImmersive ? "bg-paper-0/30" : "bg-paper-3",
-          )}
-        >
+        <div className="relative h-[5px] w-full rounded-[3px] bg-paper-0/30">
           {abStartPct !== null && (
             <div
               className="absolute bottom-0 top-0 rounded-[3px] bg-acc-soft"
@@ -118,10 +106,7 @@ export default function NowPlayingScrub({
             />
           )}
           <div
-            className={cn(
-              "absolute bottom-0 left-0 top-0 rounded-[3px]",
-              isImmersive ? "bg-acc" : "bg-ink-0",
-            )}
+            className="absolute bottom-0 left-0 top-0 rounded-[3px] bg-acc"
             style={{ width: `${Math.min(100, pct)}%` }}
           />
         </div>
@@ -152,22 +137,13 @@ export default function NowPlayingScrub({
         )}
       </div>
       <div
-        className={cn(
-          "flex items-center gap-2.5 pt-1.5 font-mono text-xs",
-          isImmersive ? "text-paper-0" : "text-ink-2",
-        )}
-        style={
-          isImmersive
-            ? {
-                textShadow:
-                  "0 1px 6px color-mix(in oklch, var(--immersive-text-shadow-ink) 60%, transparent)",
-              }
-            : undefined
-        }
+        className="flex items-center gap-2.5 pt-1.5 font-mono text-xs text-paper-0"
+        style={{
+          textShadow:
+            "0 1px 6px color-mix(in oklch, var(--immersive-text-shadow-ink) 60%, transparent)",
+        }}
       >
-        <span className={isImmersive ? undefined : "text-ink-0"}>
-          {formatTime(currentTime) ?? "0:00"}
-        </span>
+        <span>{formatTime(currentTime) ?? "0:00"}</span>
         <div className="flex-1" />
         <span>{duration !== null ? (formatDuration(duration) ?? "--:--") : "--:--"}</span>
       </div>

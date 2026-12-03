@@ -19,7 +19,6 @@ interface WorkDetailPatchScopeProps {
   isPlaybackActive?: boolean;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
   onOpenWorkPage: () => void;
-  onGoToPlayingScreen?: () => void;
 }
 
 /** 作品単位で PATCH mutation を生成する。親で key={work.id} を付けてマウントし直すこと。 */

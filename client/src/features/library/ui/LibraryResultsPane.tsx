@@ -99,11 +99,6 @@ export default function LibraryResultsPane({
               nav={nav}
               searchQuery={searchQuery}
               onOpenWorkPage={previewActions.handleOpenWorkPage}
-              onGoToPlayingScreen={
-                previewActions.isSelectedWorkPlaying
-                  ? previewActions.handleGoToPlayingScreen
-                  : undefined
-              }
             />
           )}
         </AnimatePresence>

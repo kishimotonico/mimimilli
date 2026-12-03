@@ -26,8 +26,8 @@ export type LibraryRoute = LibraryUrlState & {
   seed: number;
 };
 
-/** 再生中の層。URL には出さず、履歴エントリーの状態にだけ書く */
-export type RouteLayer = { kind: "nowPlaying" } | null;
+/** 集中モード。URL には出さず、履歴エントリーの状態にだけ書く */
+export type RouteLayer = { kind: "focus" } | null;
 
 /** URLは表示中の画面だけを表すが、Library・Filesの状態は他の画面にいる間も保持する */
 export type AppRoute = {
@@ -108,10 +108,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function readLayer(entryState: unknown): RouteLayer {
-  return isRecord(entryState) &&
-    isRecord(entryState.layer) &&
-    entryState.layer.kind === "nowPlaying"
-    ? { kind: "nowPlaying" }
+  return isRecord(entryState) && isRecord(entryState.layer) && entryState.layer.kind === "focus"
+    ? { kind: "focus" }
     : null;
 }
 

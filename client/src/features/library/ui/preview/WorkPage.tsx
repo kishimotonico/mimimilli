@@ -10,7 +10,6 @@ import CoverImg from "../../../../entities/work/ui/CoverImg";
 import { selectFixedCoverThumbnailWidth } from "../../../../entities/work/ui/coverThumbnailWidth";
 import { getWorkStatusLabel } from "../../../../entities/work/workStatusLabel";
 import { cn } from "../../../../shared/lib/cn";
-import Button from "../../../../shared/ui/Button";
 import { I } from "../../../../shared/ui/Icon";
 import { useWorkPlayback, type WorkPlayback } from "./useWorkPlayback";
 import { useWorkPlayHistoryClear } from "./useWorkPlayHistoryClear";
@@ -35,8 +34,6 @@ interface WorkPageProps {
   deleteMutation: UnregisterWorkMutation;
   /** タグチップクリック時のハンドラ（絞り込み遷移。ADR-0013） */
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
-  /** 表示中の作品が再生中の作品と一致するときだけ渡す。「再生画面へ」ボタンを表示する */
-  onGoToPlayingScreen?: () => void;
   /**
    * 解除の確定時に呼び、解除が成功したあとの振る舞いを返す（一覧の選択を外す、フォーカスを移す、など）。
    * 確定時に決めておくこと（移し先など）は呼び出し側が持つ
@@ -52,7 +49,6 @@ export function WorkPage({
   bookmarkMutation,
   deleteMutation,
   onTagClick,
-  onGoToPlayingScreen,
   prepareUnregister,
 }: WorkPageProps) {
   const playback = useWorkPlayback(work, playingTrackIndex, isPlaybackActive);
@@ -90,13 +86,7 @@ export function WorkPage({
               onClearHistory={historyClear.clear}
               canClearHistory={historyClear.canClear}
               onUnregister={unregister.request}
-            >
-              {playback.isLoaded && onGoToPlayingScreen && (
-                <Button variant="ghost" icon={I.audio} onClick={onGoToPlayingScreen}>
-                  再生画面へ
-                </Button>
-              )}
-            </WorkPageActions>
+            />
           </div>
         </div>
 

@@ -5,12 +5,15 @@
 import { usePlaybackProgress } from "../model/usePlaybackProgress";
 import { useSeekDrag } from "./useSeekDrag";
 import { formatTime } from "../../../shared/lib/format";
+import type { PlayerState } from "../model/usePlayerState";
+import AbRepeatMarks from "./AbRepeatMarks";
 
 interface BarSeekStripProps {
   onSeek: (t: number) => void;
+  abRepeat: PlayerState["abRepeat"];
 }
 
-export default function BarSeekStrip({ onSeek }: BarSeekStripProps) {
+export default function BarSeekStrip({ onSeek, abRepeat }: BarSeekStripProps) {
   const { currentTime, duration, pct } = usePlaybackProgress();
   const seek = useSeekDrag({ duration, currentTime, onSeek });
 
@@ -28,6 +31,7 @@ export default function BarSeekStrip({ onSeek }: BarSeekStripProps) {
     >
       <div className="mle-bar1__seek-track">
         <div className="mle-bar1__seek-fill" style={{ width: `${Math.min(100, pct)}%` }} />
+        <AbRepeatMarks abRepeat={abRepeat} duration={duration} />
       </div>
       {seek.hoverRatio !== null && duration !== null && duration > 0 && (
         <div className="mle-bar1__seek-tooltip" style={{ left: `${seek.hoverRatio * 100}%` }}>

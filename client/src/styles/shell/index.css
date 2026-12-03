@@ -44,5 +44,4 @@
 @import "./player-dock.css" layer(components);
 @import "./player-popup.css" layer(components);
 @import "./playback-rate.css" layer(components);
-@import "./now-playing.css" layer(components);
-@import "./now-playing-immersive.css" layer(components);
+@import "./focus-mode.css" layer(components);

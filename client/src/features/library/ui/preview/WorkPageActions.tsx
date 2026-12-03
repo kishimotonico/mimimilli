@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { Work } from "@mimimilli/shared";
 import { I } from "../../../../shared/ui/Icon";
 import IconButton from "../../../../shared/ui/IconButton";
@@ -26,8 +25,6 @@ interface WorkPageActionsProps {
   onClearHistory: () => void;
   canClearHistory: boolean;
   onUnregister: () => void;
-  /** アクション列の末尾に足すもの */
-  children?: ReactNode;
 }
 
 /** 作品ページのアクション列。♡・フォルダー（ファイルで開く）・…（その他）。 */
@@ -38,7 +35,6 @@ export function WorkPageActions({
   onClearHistory,
   canClearHistory,
   onUnregister,
-  children,
 }: WorkPageActionsProps) {
   const menu = useMotionMenu({
     positioning: { placement: "bottom-end" },
@@ -87,7 +83,6 @@ export function WorkPageActions({
             </MenuLayerItem>
           </MenuPopup>
         </MotionMenuRoot>
-        {children}
       </div>
       <WorkBookmarkError bookmarkMutation={bookmarkMutation} />
     </>

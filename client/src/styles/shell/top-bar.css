@@ -122,3 +122,13 @@
   padding: 1px 5px;
   border: 1px solid var(--line-soft);
 }
+.mll-bar__pulse.is-link {
+  cursor: pointer;
+}
+.mll-bar__pulse.is-link:hover {
+  border-color: var(--line-strong);
+  background: var(--paper-2);
+}
+.mll-bar__pulse.is-link:hover .lbl {
+  color: var(--ink-0);
+}

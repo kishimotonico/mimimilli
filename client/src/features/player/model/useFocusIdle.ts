@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** 没入モードで無操作が続いたとき、切替アイコン・タイトルをフェードアウトするまでの時間（ms）。 */
-export const NOW_PLAYING_IMMERSIVE_IDLE_MS = 3000;
+/** 集中モードで無操作が続いたとき、切替アイコン・タイトルをフェードアウトするまでの時間（ms）。 */
+export const FOCUS_IDLE_MS = 3000;
 
 /**
  * active な間、マウス移動・キー操作が timeoutMs 途絶えたら true を返す。
@@ -11,9 +11,9 @@ export const NOW_PLAYING_IMMERSIVE_IDLE_MS = 3000;
  * resetKey が変わるたび（トラック切替など）タイマーを最初から数え直し、idle を
  * 一旦解除する。マウス操作を伴わない契機でも一定時間だけ再表示したい場合に使う。
  */
-export function useImmersiveIdle(
+export function useFocusIdle(
   active: boolean,
-  timeoutMs: number = NOW_PLAYING_IMMERSIVE_IDLE_MS,
+  timeoutMs: number = FOCUS_IDLE_MS,
   resetKey?: unknown,
 ): boolean {
   const [idle, setIdle] = useState(false);

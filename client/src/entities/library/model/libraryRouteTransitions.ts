@@ -44,7 +44,6 @@ function sameTags(a: readonly NormalizedTag[], b: readonly NormalizedTag[]): boo
 function enter(
   route: AppRoute,
   patch: Pick<LibraryRoute, "folderId" | "group" | "selectedTags" | "q">,
-  selectedWorkId: string | null = null,
 ): Transition {
   const { library } = route;
   const sameDestination =
@@ -52,12 +51,12 @@ function enter(
     library.folderId === patch.folderId &&
     library.group === patch.group &&
     library.q === patch.q &&
-    library.selectedWorkId === selectedWorkId &&
+    library.selectedWorkId === null &&
     sameTags(library.selectedTags, patch.selectedTags);
   return {
     route: withLibrary(route, {
       ...patch,
-      selectedWorkId,
+      selectedWorkId: null,
       sort: null,
       groupSort: null,
       seed: createRandomSeed(),
@@ -216,13 +215,4 @@ export function searchLibraryInAll(route: AppRoute): Transition {
 export function backToLibraryValueList(route: AppRoute): Transition | null {
   if (route.library.group === null) return null;
   return { route: withLibrary(route, { group: null, selectedWorkId: null }) };
-}
-
-/** 再生中の作品などを、「すべて」で選択した状態で表示する */
-export function showLibraryWork(route: AppRoute, workId: string): Transition {
-  return enter(
-    route,
-    { folderId: ALL_SMART_FOLDER_ID, group: null, selectedTags: [], q: "" },
-    workId,
-  );
 }

@@ -79,13 +79,13 @@ export const setAppModeAtom = appRouteAction(switchAppMode);
 
 export const layerAtom = atom((get) => get(appRouteAtom).layer);
 
-/** 再生中の層を今の画面に重ねる。履歴を1件積み、閉じるときに1件戻れるようにする */
-function openNowPlayingLayer(route: AppRoute): RouteTransition<AppRoute> | null {
+/** 集中モードを今の画面に重ねる。履歴を1件積み、閉じるときに1件戻れるようにする */
+function openFocusMode(route: AppRoute): RouteTransition<AppRoute> | null {
   if (route.layer !== null) return null;
-  return { route: { ...route, layer: { kind: "nowPlaying" } } };
+  return { route: { ...route, layer: { kind: "focus" } } };
 }
 
-export const openNowPlayingLayerAtom = appRouteStore.action(openNowPlayingLayer);
+export const openFocusModeAtom = appRouteStore.action(openFocusMode);
 
 /** 戻る操作を始めたときの route。popstate で route が変わるまで、続けて閉じても2件戻らない */
 const closingFromAtom = atom<AppRoute | null>(null);

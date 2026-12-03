@@ -1,10 +1,10 @@
-// 没入モードのマウスアクティブ時だけ現れる最小トランスポート（試験導入）。
-// シーク行とは独立した層。idle判定は NowPlayingImmersive 側のuseImmersiveIdle
+// 集中モードのマウスアクティブ時だけ現れる最小トランスポート（試験導入）。
+// シーク行とは独立した層。idle判定は FocusMode 側のuseImmersiveIdle
 // 1箇所に集約されており、ここへは表示用の値だけがpropsで渡ってくる
 // （トラック切替では再表示されない）。削除するときは以下を消すだけでよい:
 //   - このファイル
-//   - NowPlayingImmersive 側の import・JSXでの呼び出し・idle propsの受け渡し
-//   - now-playing-immersive.css の .mle-nowplaying__immersive-minicontrols* のルール
+//   - FocusMode 側の import・JSXでの呼び出し・idle propsの受け渡し
+//   - focus-mode.css の .mle-focus__minicontrols* のルール
 
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
@@ -13,7 +13,7 @@ import Slider from "../../../shared/ui/Slider";
 import { cn } from "../../../shared/lib/cn";
 import PlaybackRatePicker from "./PlaybackRatePicker";
 
-interface NowPlayingImmersiveMiniControlsProps {
+interface FocusMiniControlsProps {
   idle: boolean;
   isPlaying: boolean;
   volume: number;
@@ -30,7 +30,7 @@ interface NowPlayingImmersiveMiniControlsProps {
 const GHOST_BTN =
   "grid h-9 w-9 place-items-center rounded-full cursor-pointer text-white/90 drop-shadow-[0_1px_5px_color-mix(in_oklch,var(--shadow-black)_65%,transparent)] hover:text-white";
 
-export default function NowPlayingImmersiveMiniControls({
+export default function FocusMiniControls({
   idle,
   isPlaying,
   volume,
@@ -42,16 +42,16 @@ export default function NowPlayingImmersiveMiniControls({
   onPrev,
   onSetVolume,
   onSetPlaybackRate,
-}: NowPlayingImmersiveMiniControlsProps) {
+}: FocusMiniControlsProps) {
   const { prev, next } = PLAYER_CONTROL_TEXT;
   const playText = togglePlayText(isPlaying);
   return (
     <div
-      className={cn("mle-nowplaying__immersive-minicontrols", idle && "is-idle")}
+      className={cn("mle-focus__minicontrols", idle && "is-idle")}
       aria-hidden={idle}
       inert={idle}
     >
-      <div className="mle-nowplaying__immersive-minicontrols-group">
+      <div className="mle-focus__minicontrols-group">
         <WithTooltip content={prev.text}>
           <button
             type="button"
@@ -98,11 +98,8 @@ export default function NowPlayingImmersiveMiniControls({
         </WithTooltip>
       </div>
 
-      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 没入面全体のトグルクリックへの伝播を遮断するだけのラッパー */}
-      <div
-        className="mle-nowplaying__immersive-minicontrols-group"
-        onClick={(e) => e.stopPropagation()}
-      >
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 集中モードの面全体のトグルクリックへの伝播を遮断するだけのラッパー */}
+      <div className="mle-focus__minicontrols-group" onClick={(e) => e.stopPropagation()}>
         <PlaybackRatePicker
           playbackRate={playbackRate}
           onSetPlaybackRate={onSetPlaybackRate}
@@ -110,11 +107,8 @@ export default function NowPlayingImmersiveMiniControls({
         />
       </div>
 
-      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 没入面全体のトグルクリックへの伝播を遮断するだけのラッパー */}
-      <div
-        className="mle-nowplaying__immersive-minicontrols-group"
-        onClick={(e) => e.stopPropagation()}
-      >
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 集中モードの面全体のトグルクリックへの伝播を遮断するだけのラッパー */}
+      <div className="mle-focus__minicontrols-group" onClick={(e) => e.stopPropagation()}>
         <I.volume
           size={13}
           className="text-white/80 drop-shadow-[0_1px_4px_color-mix(in_oklch,var(--shadow-black)_65%,transparent)]"
