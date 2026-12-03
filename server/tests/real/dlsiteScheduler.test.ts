@@ -104,6 +104,27 @@ test("DLsite scheduler: sleepが予定より早く戻っても、開始間隔は
   assert.deepEqual(starts, [0, 100, 200]);
 });
 
+test("DLsite scheduler: 期限を過ぎてからスロットを取った要求は、待ち時間が0でも始めずに失敗する", async () => {
+  const time = fakeTime();
+  let started = 0;
+  const scheduler = new DlsiteScheduler(config, {
+    now: time.now,
+    sleep: time.sleep,
+    transport: async () => {
+      started += 1;
+      await time.sleep(config.timeoutMs * 2);
+      return new Response(null, { status: 200 });
+    },
+  });
+
+  const first = scheduler.fetch("https://www.dlsite.com/a");
+  const second = scheduler.fetch("https://www.dlsite.com/b");
+
+  assert.equal((await first).status, 200);
+  await assert.rejects(second, /総期限/);
+  assert.equal(started, 1);
+});
+
 test("DLsite scheduler: Retry-After cooldownは後続リクエストにも適用する", async () => {
   const time = fakeTime();
   const starts: number[] = [];
