@@ -16,7 +16,7 @@ import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import { openDb } from "../../src/adapters/real/db.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 const CATALOG_MIGRATIONS_DIR = join(import.meta.dir, "../../drizzle/catalog");
 

@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "
 import { join } from "node:path";
 import { test } from "node:test";
 import { installBytes } from "../../src/adapters/real/atomicFile.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 test("最終名がディレクトリなら退避せず失敗し、ディレクトリも一時ファイルも残らない", (t) => {
   const dir = makeTestDirectory("atomic-file-directory");

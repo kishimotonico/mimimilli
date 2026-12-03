@@ -12,7 +12,7 @@ import {
   ThumbnailCache,
   thumbnailCacheNames,
 } from "../../src/adapters/real/thumbnailCache.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 function setup(t: TestContext): {
   baseDir: string;

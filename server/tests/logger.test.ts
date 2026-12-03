@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { dispose, formatError, getCategoryLogger, initLogger } from "../src/lib/logger.ts";
-import { makeTestDirectory } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 test("initLogger は logDir 指定時に debug も含めてJSONLへ記録する", async () => {
   const logDir = makeTestDirectory("logger").path;

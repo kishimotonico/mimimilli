@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { createApp } from "./helpers/testApp.ts";
-import { makeTestScope, makeTestDirectory } from "./helpers/sampleLibrary.ts";
+import { makeTestScope, makeTestDirectory } from "./helpers/testDirectory.ts";
 
 async function startReconfiguration(app: ReturnType<typeof createApp>, rootFolder: string) {
   return app.request("/api/root-reconfiguration", {

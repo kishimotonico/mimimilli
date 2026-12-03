@@ -12,7 +12,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { workspacePath } from "@mimimilli/shared";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeSampleLibrary, makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 test("スキャン分類: 初回は新規挿入、変更なし再スキャンはスキップ、メタ更新は再投影", async (t) => {

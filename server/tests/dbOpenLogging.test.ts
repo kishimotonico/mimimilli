@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { openDb } from "../src/adapters/real/db.ts";
 import { captureLogs, categoryRecords, recordMessage } from "./helpers/logCapture.ts";
-import { makeTestDirectory } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 function dbFailureRecords(records: ReturnType<typeof categoryRecords>) {
   return records.filter(

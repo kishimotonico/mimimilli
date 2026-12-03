@@ -12,7 +12,7 @@ import {
 import { thumbnailCacheNames } from "../../src/adapters/real/thumbnailCache.ts";
 import type { ListSummariesResult } from "../../src/adapters/real/workRowMapping.ts";
 import { folderSummariesResult } from "../helpers/workTestUtils.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 function makeSummary(
   overrides: Partial<WorkSummary> & Pick<WorkSummary, "id" | "physicalPath">,

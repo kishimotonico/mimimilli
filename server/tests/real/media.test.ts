@@ -8,7 +8,8 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { WorkQueryRepository } from "../../src/adapters/real/workQueryRepository.ts";
 import { createApp } from "../helpers/testApp.ts";
 import { runScan, scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
-import { makeSampleLibrary, makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 async function setup(t: TestContext, chunkSizeBytes?: number) {

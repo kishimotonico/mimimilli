@@ -36,12 +36,8 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { nts } from "../helpers/tag.ts";
 import { fetchDlsiteForWork } from "../helpers/dlsiteApply.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
-import {
-  makeSampleLibrary,
-  makeTestDirectory,
-  SAMPLE_COVER_JPEG_BASE64,
-  writeWav,
-} from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary, SAMPLE_COVER_JPEG_BASE64, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
 
 const SENTINEL = Buffer.from("sentinel-not-an-image");

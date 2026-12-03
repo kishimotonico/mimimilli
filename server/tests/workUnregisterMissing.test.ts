@@ -10,7 +10,8 @@ import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { openDb } from "../src/adapters/real/db.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
-import { makeTestDirectory, writeWav } from "./helpers/sampleLibrary.ts";
+import { writeWav } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { folderFixtureWork } from "./helpers/workTestUtils.ts";
 

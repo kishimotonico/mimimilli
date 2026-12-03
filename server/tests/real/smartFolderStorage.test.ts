@@ -10,7 +10,7 @@ import { createRealAdapter } from "../../src/adapters/real/index.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { smartFolders } from "../../src/adapters/real/userSchema.ts";
 import { captureLogs, categoryRecords } from "../helpers/logCapture.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 function openAdapter(directory: ReturnType<typeof makeTestDirectory>) {
   return directory.own(

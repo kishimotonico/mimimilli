@@ -13,7 +13,7 @@ import { createWorkRepos, makeWork } from "../helpers/workTestUtils.ts";
 import { createApp, type AppEnv } from "../helpers/testApp.ts";
 import { runScan, scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
 import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
-import { makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestScope } from "../helpers/testDirectory.ts";
 import { upsertTestWork } from "../helpers/workTestUtils.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 

@@ -28,7 +28,8 @@ import {
 } from "./helpers/dlsiteTransport.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
-import { makeTestDirectory, writeWav } from "./helpers/sampleLibrary.ts";
+import { writeWav } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { folderFixtureWork } from "./helpers/workTestUtils.ts";
 import { runScan } from "./helpers/scanLibrary.ts";

@@ -11,7 +11,7 @@ import {
   upsertTestWork,
   resolvedDuration,
 } from "../helpers/workTestUtils.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import type { BusyTimeoutWriteInput } from "./busyTimeoutWriteWorker.ts";
 
 const WORK_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

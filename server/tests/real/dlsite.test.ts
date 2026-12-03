@@ -44,7 +44,8 @@ import {
 } from "../helpers/dlsiteTransport.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { nts } from "../helpers/tag.ts";
-import { makeSampleLibrary, makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { fetchDlsiteOfWorks } from "../helpers/dlsiteFetch.ts";
 import { applyFetchedDlsite, fetchDlsiteForWork } from "../helpers/dlsiteApply.ts";

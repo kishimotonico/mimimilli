@@ -16,7 +16,8 @@ import { ROOT_RECONFIGURATION_INTERRUPTED_MESSAGE } from "../src/rootReconfigura
 import { pollUntil } from "./helpers/poll.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
-import { makeTestDirectory, writeWav } from "./helpers/sampleLibrary.ts";
+import { writeWav } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
 
 interface Harness {

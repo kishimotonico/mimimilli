@@ -27,7 +27,8 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { htmlResponse, mockDlsiteTransport, sampleWorkHtml } from "../helpers/dlsiteTransport.ts";
 import { folderMetaPath } from "../helpers/workTestUtils.ts";
 import { nts } from "../helpers/tag.ts";
-import { makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 interface FileSnapshot {

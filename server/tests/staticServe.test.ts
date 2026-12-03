@@ -7,7 +7,7 @@ import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { createStaticMiddleware, resolveStaticDir } from "../src/staticServe.ts";
 import { serveFixtureTransport } from "./transport/helpers.ts";
-import { makeTestDirectory } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 function createStaticFixture(): string {
   const dir = makeTestDirectory("static").path;

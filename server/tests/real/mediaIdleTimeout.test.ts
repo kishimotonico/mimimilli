@@ -8,7 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { test, type TestContext } from "node:test";
 import type { DataAdapter } from "../../src/adapter/index.ts";
 import { mediaRoute } from "../../src/routes/media.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 const IDLE_TIMEOUT_SECONDS = 2;
 const STALL_MS = (IDLE_TIMEOUT_SECONDS + 2) * 1000;

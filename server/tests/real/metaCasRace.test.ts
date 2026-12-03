@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { emptyDlsiteState } from "@mimimilli/shared";
 import { patchMetaFileCas, sourceRevision } from "../../src/adapters/real/meta.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import type { MetaCasRaceInput, MetaCasRacePatch } from "./metaCasRaceWorker.ts";
 
 type WorkerDone =

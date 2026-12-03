@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { join, relative } from "node:path";
 import { test } from "node:test";
-import { makeTestDirectory, makeTestScope } from "./sampleLibrary.ts";
+import { makeTestDirectory, makeTestScope } from "./testDirectory.ts";
 
 test("makeTestScope cleanup は登録逆順で close する", async () => {
   const scope = makeTestScope();
@@ -96,4 +97,34 @@ test("makeTestDirectory cleanup は Promise を返す close の完了を待っ�
   await directory.cleanup();
   assert.equal(closed, true);
   assert.equal(existsSync(path), false);
+});
+
+test("makeTestDirectory は cleanup を呼ばなくても、どのディレクトリから bun test を流しても終了時に消える", () => {
+  const serverRoot = join(import.meta.dirname, "..", "..");
+  const repoRoot = join(serverRoot, "..");
+  for (const cwd of [serverRoot, repoRoot]) {
+    const probe = relative(cwd, join(import.meta.dirname, "leakProbe.ts"));
+    const result = Bun.spawnSync(["bun", "test", `./${probe}`], {
+      cwd,
+      stderr: "pipe",
+      stdout: "pipe",
+    });
+    const output = result.stdout.toString() + result.stderr.toString();
+    const match = /LEAK_PROBE_PATHS (\[.*\])/.exec(output);
+    assert.ok(match, output);
+    const paths = JSON.parse(match[1]!) as string[];
+    assert.equal(paths.length, 3);
+    for (const path of paths) assert.equal(existsSync(path), false, `${cwd}: ${path}`);
+  }
+});
+
+test("makeTestDirectory の cleanup は2回呼んでも closer を再実行しない", async () => {
+  const directory = makeTestDirectory("scope-cleanup-twice");
+  let closed = 0;
+  directory.ownFn(null, () => {
+    closed += 1;
+  });
+  await directory.cleanup();
+  await directory.cleanup();
+  assert.equal(closed, 1);
 });

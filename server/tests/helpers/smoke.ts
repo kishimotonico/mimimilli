@@ -5,7 +5,7 @@ import { pollUntil } from "./poll.ts";
 import { createTestRealAdapter } from "./realAdapter.ts";
 import { makeSampleLibrary } from "./sampleLibrary.ts";
 
-const { root, cleanup } = makeSampleLibrary();
+const { root, cleanup } = makeSampleLibrary({ manual: true });
 const adapter = createTestRealAdapter({ database: { kind: "memory" } });
 const app = createApp(adapter);
 

@@ -10,7 +10,8 @@ import { CatalogWorkRepository } from "../../src/adapters/real/catalogWorkReposi
 import { DlsiteScheduler } from "../../src/adapters/real/dlsiteScheduler.ts";
 import { ScanUpsertBatch } from "../../src/adapters/real/scanUpsertBatch.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 const OWNER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

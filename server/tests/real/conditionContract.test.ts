@@ -22,7 +22,8 @@ import { createFixtureAdapter } from "../../src/adapters/fixture/index.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeTestDirectory, writeSampleCover } from "../helpers/sampleLibrary.ts";
+import { writeSampleCover } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { and, not, or, tag } from "../helpers/conditionTree.ts";
 import { nts } from "../helpers/tag.ts";
 import {
@@ -220,7 +221,7 @@ function setup(): Promise<Adapters> {
 }
 
 async function createAdapters(): Promise<Adapters> {
-  const directory = makeTestDirectory("condition-contract");
+  const directory = makeTestDirectory("condition-contract", { manual: true });
   cleanupShared = directory.cleanup;
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");

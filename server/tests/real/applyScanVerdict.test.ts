@@ -8,7 +8,7 @@ import {
   makeWork,
   upsertTestWork,
 } from "../helpers/workTestUtils.ts";
-import { makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestScope } from "../helpers/testDirectory.ts";
 
 test("missingIds の作品だけが missing になり、スキャン中に登録された作品は変わらない", async (t) => {
   const scope = makeTestScope();
