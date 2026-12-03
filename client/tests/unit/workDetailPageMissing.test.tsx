@@ -12,7 +12,7 @@ vi.mock("../../src/features/library/model/useLibraryNavigation", () => ({
   useLibraryNavigation: () => ({ foldersStatus: "loading", clickTag: vi.fn() }),
 }));
 vi.mock("../../src/features/library/model/useLibraryQueries", () => ({
-  useLibraryWorkPatchMutations: () => ({}),
+  useLibraryBookmarkMutation: () => ({}),
 }));
 
 const KEY = "GET /api/works/:id";
