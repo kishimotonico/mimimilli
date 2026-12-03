@@ -22,6 +22,7 @@ const fetchDlsiteInfo = vi.fn();
 const applyDlsiteInfo = vi.fn<(request: ApiRequest) => unknown>();
 const patchWork = vi.fn<(request: ApiRequest) => unknown>();
 let api: ReturnType<typeof mockApi>;
+let sourceWork: Work;
 const updateDlsiteState = vi.fn<(request: ApiRequest) => unknown>();
 
 function makeWork(overrides: Parameters<typeof buildWork>[0] = {}): Work {
@@ -37,6 +38,7 @@ const makeSnapshot = buildWorkEditSnapshotOf;
 const DIALOG_TITLE = "DLsite情報の適用";
 
 function renderField(work: Work) {
+  sourceWork = work;
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -92,11 +94,12 @@ describe("WorkDlsiteField", () => {
     updateDlsiteState.mockReset();
     patchWork.mockReset();
     api = mockApi({
-      "GET /api/works/:id/source": () => makeSnapshot(makeWork()),
+      "GET /api/works/:id/source": () => makeSnapshot(sourceWork),
       "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
       "POST /api/dlsite/:id/apply": (request) => applyDlsiteInfo(request),
       "PATCH /api/dlsite/:id": (request) => updateDlsiteState(request),
       "PATCH /api/works/:id": (request) => patchWork(request),
+      "GET /api/tag-prefixes": [],
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });
@@ -124,7 +127,9 @@ describe("WorkDlsiteField", () => {
     fireEvent.keyDown(screen.getByLabelText("DLsite RJ/VJコード"), { key: "Enter" });
 
     await waitFor(() => expect(screen.getByText(DIALOG_TITLE)).toBeInTheDocument());
-    expect(screen.queryByRole("dialog", { name: "DLsite連携" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "DLsite連携" })).not.toBeInTheDocument(),
+    );
   });
 
   it("成功: 適用でダイアログが閉じ、エラーを出さず「元に戻す」付きの成功トーストを出す", async () => {
@@ -205,6 +210,7 @@ describe("WorkDlsiteField", () => {
       "GET /api/works/:id/source": () => makeSnapshot(work),
       "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
       "POST /api/dlsite/:id/apply": (request) => applyDlsiteInfo(request),
+      "GET /api/tag-prefixes": [],
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });
@@ -232,7 +238,7 @@ describe("WorkDlsiteField", () => {
     expect(screen.queryByText("DLsite情報を適用しました")).not.toBeInTheDocument();
   });
 
-  it("節の件数と初期選択を出し、「N 件を選択」が選択に追従して、送る内容は版と選択だけになる", async () => {
+  it("節の件数と初期選択と「N 件を選択」を出し、送る内容は版と選択だけになる", async () => {
     const work = makeWork({ tags: ["サークル/旧サークル", "cv/既存"] });
     fetchDlsiteInfo.mockReturnValue(
       buildDlsitePreview({ title: "取得タイトル", circle: "夜想曲", cvs: ["既存", "新CV"] }),
@@ -254,12 +260,6 @@ describe("WorkDlsiteField", () => {
     expect(within(dialog).getByText("置き換え")).toBeInTheDocument();
     expect(within(dialog).getByText("3 件を選択")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText("サークル/夜想曲"));
-    expect(within(dialog).getByText("4 件を選択")).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("サークル/夜想曲"));
-    fireEvent.click(within(dialog).getByLabelText("カバー"));
-    expect(within(dialog).getByText("2 件を選択")).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByLabelText("カバー"));
     fireEvent.click(screen.getByRole("button", { name: "選択内容を適用" }));
 
     await waitFor(() => expect(applyDlsiteInfo).toHaveBeenCalledTimes(1));
@@ -271,11 +271,18 @@ describe("WorkDlsiteField", () => {
   });
 
   it("0件選択のときは適用を押しても送らない", async () => {
-    fetchDlsiteInfo.mockReturnValue(buildDlsitePreview({ circle: "夜想曲", cvs: [] }));
-    renderField(makeWork());
+    const work = makeWork({
+      urls: [
+        {
+          label: "DLsite",
+          url: "https://www.dlsite.com/maniax/work/=/product_id/RJ501001.html",
+        },
+      ],
+    });
+    fetchDlsiteInfo.mockReturnValue(buildDlsitePreview({ coverUrl: null }));
+
+    renderField(work);
     await openDialog();
-    fireEvent.click(screen.getByLabelText("URL"));
-    fireEvent.click(screen.getByLabelText("カバー"));
     expect(screen.getByText("0 件を選択")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "選択内容を適用" }));
@@ -476,6 +483,7 @@ describe("WorkDlsiteField", () => {
     api = mockApi({
       "GET /api/works/:id/source": () => makeSnapshot(work),
       "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
+      "GET /api/tag-prefixes": [],
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });

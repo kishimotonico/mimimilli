@@ -39,6 +39,9 @@ vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
     </button>
   ),
 }));
+vi.mock("../../src/features/library/ui/preview/WorkInfoPanel", () => ({
+  WorkInfoPanel: () => null,
+}));
 vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
   WorkStatusWarnings: () => null,
 }));

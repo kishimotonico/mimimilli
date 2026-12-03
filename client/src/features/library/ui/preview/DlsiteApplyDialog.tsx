@@ -93,6 +93,7 @@ function ChangeRow({ row, checked, work, dlsiteCover, onCheckedChange }: ChangeR
       <input
         type="checkbox"
         className="mt-[3px] accent-acc"
+        aria-label={row.label}
         checked={checked}
         onChange={(event) => onCheckedChange(event.target.checked)}
       />

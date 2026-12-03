@@ -670,7 +670,13 @@ test("作品ページ: 情報欄のDLsiteからポップオーバーを開き、
   const dialog = page.getByRole("dialog", { name: /DLsite情報の適用/ });
   await expect(dialog).toBeVisible();
   await expect(popover).toBeHidden();
-  await expect(dialog.getByText(/件を選択$/)).toBeVisible();
+  const selected = dialog.getByText(/件を選択$/);
+  await expect(selected).toBeVisible();
+  const before = Number.parseInt((await selected.textContent()) ?? "", 10);
+  const first = dialog.getByRole("checkbox").and(page.locator(":enabled")).first();
+  await first.click();
+  const toggled = (await first.isChecked()) ? before + 1 : before - 1;
+  await expect(selected).toHaveText(`${toggled} 件を選択`);
   await expect(dialog.getByRole("button", { name: "選択内容を適用" })).toBeVisible();
 
   await dialog.getByRole("button", { name: "キャンセル" }).click();
