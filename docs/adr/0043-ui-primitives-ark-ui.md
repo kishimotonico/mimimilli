@@ -29,24 +29,25 @@ UIプリミティブの土台に Ark UI（`@ark-ui/react` 5.40.1。中身は Zag
 - 自作の実装からの載せ替え: メニュー、ポップオーバー、ダイアログ、コンボボックス。置き換えたものから自作の実装を削除する
 - トーストも Ark UI の Toast に載せる（`createToaster` の `toaster` を `useToast` が使い、`GlobalToast` が描画する）。当初は優先順位と即時破棄の規則が toaster のキューと合わず自作の単一ホストを残したが、その規則が、エラーが出ている間の「元に戻す」を破棄する欠点になっていたため、規則ごとやめて載せ替えた（「トースト」を参照）
 - ネイティブ要素からの置き換え: セレクト（`<select>`）、音量とグリッドサイズのスライダー（`<input type="range">`）、タブ（手書きの `role="tab"`）
-- 新設: ツールチップ。省略テキストの全文表示を `title` のまま残すかは、ツールチップの設計で決める
+- 新設: ツールチップ。操作ボタン・アイコンボタン・層のトリガー・状態ラベル・無効の理由・補足は Ark UI の Tooltip で出し、`title` 属性を使わない。省略テキストの全文表示は `title` のまま残す（「ツールチップ」を参照）
 
 再生位置のシークバー3面（`useSeekDrag`）と AB ハンドルは、自作の `role="slider"` を維持する（採らなかったものを参照）。
 
 ### 薄い共通層
 
 - ライブラリの props を全部通す汎用ラッパーは作らない。ADR-0014 原則5（汎用 Presence ラッパーの禁止）と同じ理由で、各所で Ark UI の部品を直接組む
-- 共通にするのは次の役割に限る。置き場所は `client/src/shared/ui/` の `layer/`（メニューとポップオーバーに共通の処理）・`menu/`・`popover/`・`Slider.tsx`
+- 共通にするのは次の役割に限る。置き場所は `client/src/shared/ui/` の `layer/`（メニューとポップオーバーに共通の処理）・`menu/`・`popover/`・`tooltip/`・`Slider.tsx`
   - 退出アニメーションの間 Ark UI の部品の寿命を延ばすフック（後述の motion との組み方）
   - メニュー部品（`useMotionMenu` ほか）とポップオーバー部品（`useMotionPopover` ほか）。上のフックと motion 化したポップアップを持つ。サブメニューを使い始めたら、サブメニューの Esc の置き換え（後述）もメニュー部品に入れる
   - スライダー部品（`Slider`）。音量とグリッドサイズの5か所が同じ見た目と操作になるよう、Ark UI の Slider を1か所で組む。受ける props は値・範囲・刻み（`step`・`largeStep`）・名前・無効・配置のクラス・初期フォーカス用の `thumbRef` に限り、Ark UI の props は通さない。数値表示は含めない（4か所が隣に置く）
   - 見た目のクラス、motion の variant（`useMotionVariants`）。右クリック起点のメニュー（DRAFT-53）は、作るときにボタン起点と同じ項目定義を使う
+  - ツールチップ（`TooltipHost`・`WithTooltip`・`InverseTooltips`）。各所で Ark UI の部品を組まず、`WithTooltip` か `IconButton` を通す例外。Root をアプリに1つに保ち、Esc・遅延・位置・トリガーの規則を1か所に持つため。`@ark-ui/react/tooltip`（と `@ark-ui/react` からの Tooltip 系の import）は `tooltip/` の外では lint で禁止する
 - 画面へ Ark UI の状態（`useMenu` などが返す api や machine）を渡さない。画面が読むのは共通層のハンドル（`open`・`closeAndReturn` など）だけ。ポップオーバーの開閉はアプリの状態で持ち、メニューの開閉は Ark UI に任せる（制御すると閉じるときのフォーカスの規則を失う。帰結を参照）
 
 ### Esc
 
 - ポップアップ系の層（メニュー、ポップオーバー、ダイアログ、コンボボックス、セレクト）の Esc は、Ark UI の dismissable layer に一本化する。自前の document の Esc リスナーで層を閉じない
-- ツールチップは層に数えない。Ark UI のツールチップは dismissable layer のスタックに入らず、表示中の Esc を document の capture 段で `stopPropagation` する（zag の tooltip machine の `trackEscapeKey`）。window の bubble 段で Esc を受ける処理（再生中の層、一覧の選択解除）や React のハンドラに Esc が届かなくなるので、ツールチップは `closeOnEscape: false` にして Esc を消費させない
+- ツールチップは層に数えない。Ark UI のツールチップは dismissable layer のスタックに入らず、表示中の Esc を document の capture 段で `stopPropagation` する（zag の tooltip machine の `trackEscapeKey`）。window の bubble 段で Esc を受ける処理（再生中の層、一覧の選択解除）や React のハンドラに Esc が届かなくなるので、`closeOnEscape: false` にして Esc を消費させない。`closeOnEscape` は `TooltipHost` の1か所でだけ渡す。表示中のツールチップは、`TooltipHost` が window の capture 段で Esc を受けて閉じるだけで、伝播も既定動作も止めない
 - 層の中で Esc を自分で処理する部品（コンボボックスのリスト閉、インライン編集の取り消し）は、Esc を window の capture 段で受け、自分の入力欄からのときだけ `preventDefault` と `stopPropagation` をして、上の層（ダイアログなど）へ渡さない。window の capture は Ark UI の document の capture より先に走る。層の側に Esc の持ち主の印と判定は持たせない
 - 層以外で Esc を受ける処理（一覧の選択解除、再生中の層など）は `defaultPrevented` を見て、層が閉じた Esc には反応しない。試作では、メニューを閉じた Esc で一覧の選択解除は走らなかった
 - Ark UI は Esc を capture 段で先に受ける。自作の Esc 処理を持つ部品と Ark UI の層を入れ子にすると一段にならないので、入れ子になる部品は同じ統合ブランチでまとめて置き換える（「置き換えの順番」を参照）。自作のポップオーバーの中に Ark UI のメニューを置くと、回避なしの状態では、フォーカスがメニューの中にあるとき1回の Esc で両方閉じた
@@ -119,12 +120,27 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 - `onDismiss` は、寿命・閉じるボタン・Esc で閉じたときだけ呼ぶ（`onStatusChange` の `dismissing`、`src` が `programmatic` 以外）。action・`dismiss`・再発行・アンマウントの取り下げでは呼ばない。発行元のアンマウントでの取り下げは `useToast` が `toaster.dismiss` で持つ
 - 見た目は `Toast.tsx` の CSS で現行に合わせ、出入りと積みは Ark UI が付ける CSS 変数（`--y`・`--opacity`・`--height`）を transition で動かす。motion は使わない
 
+### ツールチップ
+
+- Root はアプリに1つ（`TooltipHost`、`main.tsx` で `App` の外側に置く）。全トリガーが `triggerValue` で共有し、値はトリガー要素の DOM id（`ids.trigger` は恒等）。`WithTooltip` が値を `props.id ?? children.props.id ?? useId()` で決める。内容は表示中のトリガー自身の `WithTooltip` が描く（Portal は body、z-index 60）ので、文言の更新（再生⇄一時停止、音量の %）はその場で反映される
+- ホストの外では `WithTooltip` は子をそのまま返し、ツールチップを出さない（`useToast` がホスト無しでも動くのと同じ）。表示中のトリガーがアンマウントされたら、pointerleave 相当を送ってから閉じる（閉じないと machine が open のまま残り、次のトリガーが遅延なしで開く。pointerleave を送らないと zag の `hasPointerMoveOpened` が残り、押すと自分が消えるボタンの次にホバーしたトリガーが開かない）
+- 共有 Root にした理由: ボタンごとの Root は machine が数だけでき、zag のグローバルストアが開閉のたびに全 machine へ通知する。トリガー300個（happy-dom、React 開発ビルド）で、共有 Root に比べてマウントが約8倍、1往復のホバーが約3倍かかった。領域ごとの Root は、置き忘れた領域のために結局アプリの Root も要る
+- 共有 Root では、開いている間 `data-state` と `aria-describedby` が全トリガーに付く（zag の connect は current かを見ない）。`data-state` はスタイルにもテストにも使わない
+- 層（メニュー・ポップオーバー）のトリガーとは、ツールチップを内側に置く（`MotionMenuTrigger > IconButton > WithTooltip > button`）。asChild の merge は子の props が後勝ちなので、層の `id`・`data-scope` が残り、`MENU_TRIGGER_SELECTOR` と `findLayerTrigger` が壊れない。外側に置くと `data-scope="tooltip"` が層のものを上書きするので禁止。`WithTooltip` は親から渡る props と ref を子へ流す
+- 内容は自前の `Tooltip.RootProvider` で包む。層の中に置かれても、最寄りの層の Presence を拾って `hidden` のままにならないため
+- `aria-expanded="true"` のトリガーでは、ポインターでもフォーカスでも開かない。層を開いたままポインターを戻したとき（Chromium で、禁止しないと層の上に出た）と、層を閉じてフォーカスが戻ったときの重なりを防ぐ
+- フォーカスで開くのは Tab（Shift+Tab）で来たときだけ。`TooltipHost` が window の capture 段で直前の操作を記録する（Tab の keydown で true、ほかのキー・pointerdown・window の blur・Tab の keyup で false）。Esc で層を閉じて戻るフォーカス、ダイアログの初期フォーカス、再生中の層を開いたときの `focus()` では開かない。zag の `isFocusVisible` では Esc の keydown が keyboard 扱いになり、層から戻るフォーカスで開いてしまった
+- 無効なボタンは `disabled` のままにして理由を出す（`IconButton` の `disabledReason`）。Chromium 148 で、無効な button に pointerover・pointerenter・pointermove・pointerout・pointerleave が届くことと、React が止めるのは mouse 系だけであること（react-dom 19.2）を確かめた。aria-disabled にすると無効なボタンが Tab で止まり、アプリ全体の Tab 順が変わる。Firefox では確かめていない。キーボードでは無効なボタンへ行けないので、理由は読めない
+- 没入面など暗い面は `InverseTooltips` の context で `data-tone="inverse"` を付け、CSS 変数で地と文字を入れ替える（body へポータルするので、DOM の祖先からは継げない）。z-index は、ダイアログ（40）とメニューなど（50）より上、トースト（Ark UI が最大の値を付ける）未満。トーストの×は `tooltip={null}` で出さない
+- キー表示は `shared/lib/shortcuts.ts` の定義（`keys`・`matches`）から引く。ハンドラは `matches`、ツールチップは `keys` を読み、ずれない。Mac は ⌘、それ以外は Ctrl
+- 遅延は Ark UI の既定（開く 400ms、閉じる 150ms）。ホバーの位置は下、入らなければ反転する
+
 ### 置き換えの順番
 
 1. 完了: ボタン起点のメニューとポップアップの見た目・振る舞いをモックで相談し、メニューとポップオーバーを Ark UI に置き換え、`usePopoverEscape` を削除した。メニューとポップオーバーの共通処理は `layer/` に置く。
 2. 完了: コンボボックスとダイアログを Ark UI に置き換え、`useDialogModal` とネイティブ dialog の仕組みを削除した
 3. DRAFT-53（作品の複数選択と右クリック）
-4. ツールチップ、セレクト、スライダー、タブは順番に縛られず、部品ごとに単発で行う。
+4. 完了: ツールチップとスライダー。セレクトとタブは順番に縛られず、部品ごとに単発で行う。
 
 ダイアログの中のメニューとポップオーバーは body へポータルし、Esc はサブメニュー → メニュー → ダイアログの順に一段ずつ閉じる（`popoverMenu.smoke.spec.ts`）。
 
@@ -140,6 +156,9 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 | ブラウザ標準（popover 属性、CSS anchor positioning） | 不採用。メニューの矢印移動・先頭文字移動・サブメニュー・チェック項目が標準に無く、結局自作になる                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | floating-ui の上で自作を続ける                       | 不採用。サブメニューのホバー判定、先頭文字移動、入れ子の Esc、フォーカス管理を自前で保守し続けることになる                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Ark UI のスライダーでのシークバーの置き換え          | 不採用。Ark UI のスライダーにホバー位置を返す口が無く、時刻表示は自作のまま残る。AB ハンドルも自作のまま重ねる。3面で見た目が違い、再生位置を高頻度で流し込む。置き換えで消えるのは `useSeekDrag` のキー操作と ARIA 程度で、その部分には今もテストがある。汎用のスライダーではなく AB 区間付きのスクラバーで、部品の性格が違う                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ボタンごと・領域ごとのツールチップの Root            | 不採用。ボタンごとは machine の数だけ全体への通知が増える（計測は「ツールチップ」を参照）。領域ごとは置き忘れた領域の受け皿として結局アプリの Root も要り、領域の境界を決める仕事が増える                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 無効なボタンを aria-disabled にする、span で包む     | 不採用。aria-disabled は無効なボタンが Tab で止まりアプリ全体の Tab 順が変わる。span で包むのは「ネイティブ要素をそのまま使う」に反する。ポインターイベントは `disabled` のままで届く                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `closeOnEscape` を Ark UI の既定のまま使う           | 不採用。表示中の Esc が capture 段で止まり、再生中の層・一覧の選択解除・インライン編集の取り消しに届かなくなる                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ## 帰結
 

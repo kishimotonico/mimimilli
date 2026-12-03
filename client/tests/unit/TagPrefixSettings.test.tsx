@@ -7,6 +7,7 @@ import type { TagPrefix } from "@mimimilli/shared";
 import TagPrefixSettings from "../../src/features/settings/ui/TagPrefixSettings";
 import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
 import { buildTagPrefix } from "../helpers/builders";
+import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 
 const PREFIXES: TagPrefix[] = [
   buildTagPrefix({ prefix: "cv", label: "CV", color: "cv", protected: true, order: 0 }),
@@ -21,6 +22,7 @@ function renderSettings() {
   });
   render(
     createElement(QueryClientProvider, { client: queryClient }, createElement(TagPrefixSettings)),
+    { wrapper: TooltipHostWrapper },
   );
 }
 
@@ -39,14 +41,11 @@ describe("TagPrefixSettings", () => {
     });
   });
 
-  it("保護中のprefixは削除ボタンが無効で理由がtitleに出る", async () => {
+  it("保護中のprefixは削除ボタンが無効で理由がツールチップに出る", async () => {
     renderSettings();
     const button = await screen.findByRole("button", { name: "prefix「cv」を削除" });
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute(
-      "title",
-      "保護中のprefixは削除できません。削除するには「保護」のチェックを外してください",
-    );
+    await expectTooltip(button, "保護を外すと削除できます");
   });
 
   it("保護されていないprefixは確認ダイアログを経由して削除する", async () => {
@@ -80,7 +79,7 @@ describe("TagPrefixSettings", () => {
 
   it("ラベル編集はIME変換中のEnterで確定せず、変換後のEnterで確定する", async () => {
     renderSettings();
-    const [labelButton] = await screen.findAllByTitle("クリックしてラベルを編集");
+    const labelButton = await screen.findByRole("button", { name: /^CV\s*cv\// });
     fireEvent.click(labelButton);
     const input = screen.getByLabelText(/のラベル$/);
     fireEvent.change(input, { target: { value: "あたらしい" } });

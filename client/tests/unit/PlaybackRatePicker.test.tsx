@@ -8,7 +8,7 @@ describe("PlaybackRatePicker", () => {
     const onSetPlaybackRate = vi.fn();
     render(<PlaybackRatePicker playbackRate={1.25} onSetPlaybackRate={onSetPlaybackRate} />);
 
-    await userEvent.click(screen.getByTitle("再生速度"));
+    await userEvent.click(screen.getByRole("button", { name: /^再生速度/ }));
     expect(screen.getByRole("menuitemradio", { checked: true })).toHaveTextContent("1.25×");
 
     await userEvent.click(screen.getByRole("menuitemradio", { name: "2.0×" }));

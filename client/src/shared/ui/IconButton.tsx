@@ -1,6 +1,8 @@
 import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "../lib/cn";
+import type { Shortcut } from "../lib/shortcuts";
 import type { IconFC } from "./Icon";
+import WithTooltip from "./tooltip/WithTooltip";
 
 export type IconButtonSize = "xs" | "sm" | "md" | "lg";
 
@@ -35,8 +37,12 @@ export interface IconButtonProps extends Omit<
   icon: IconFC;
   /** 支援技術向けの名前（aria-label） */
   label: string;
-  /** ホバー時のツールチップ。省略時は label と同じ */
-  title?: string;
+  /** ツールチップの文言。省略時は label と同じ。null で出さない */
+  tooltip?: string | null;
+  /** ツールチップに併記するキー */
+  shortcut?: Shortcut;
+  /** 無効のときに tooltip の代わりに出す理由 */
+  disabledReason?: string;
   size?: IconButtonSize;
   /** トグル状態。boolean を渡したときだけ aria-pressed を出す */
   active?: boolean;
@@ -49,7 +55,9 @@ export interface IconButtonProps extends Omit<
 export default function IconButton({
   icon: Icon,
   label,
-  title,
+  tooltip,
+  shortcut,
+  disabledReason,
   size = "md",
   active,
   variant = "default",
@@ -70,12 +78,14 @@ export default function IconButton({
         ? TONE_CLASS[tone]
         : `${TONE_CLASS[tone]} hover:bg-paper-2 active:bg-paper-3`;
 
-  return (
+  const tipText =
+    tooltip === null ? null : looksDisabled && disabledReason ? disabledReason : (tooltip ?? label);
+
+  const button = (
     <button
       ref={ref}
       type={type}
       aria-label={label}
-      title={title ?? label}
       aria-pressed={active === undefined ? undefined : active}
       disabled={disabled}
       className={cn(
@@ -89,5 +99,11 @@ export default function IconButton({
     >
       <Icon size={ICON_PX[size]} />
     </button>
+  );
+
+  return (
+    <WithTooltip content={tipText} shortcut={looksDisabled ? undefined : shortcut}>
+      {button}
+    </WithTooltip>
   );
 }

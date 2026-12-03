@@ -156,3 +156,11 @@ export async function failSmartFolderCreate(page: Page) {
       : route.fallback(),
   );
 }
+
+/** Files の行（`.mle-row` のボタン）を名前で引く */
+export const fileRow = (page: Page, name: string) =>
+  page
+    .getByRole("button", {
+      name: new RegExp(`(?<![\\w.])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+    })
+    .and(page.locator(".mle-row"));

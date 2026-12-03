@@ -121,7 +121,8 @@ test("自作のスマートフォルダーにチップを足して上書きし�
     .getByRole("menu")
     .getByRole("menuitemradio", { name: /^タイトル（Z→A）/ })
     .click();
-  await expect(page.getByTitle("ソート: タイトル（Z→A）")).toBeVisible();
+  await page.getByRole("button", { name: "ソート", exact: true }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("ソート: タイトル（Z→A）");
   await expect.poll(async () => (await workTitles(page)).length).toBeGreaterThan(0);
   const sorted = await workTitles(page);
   await page.getByRole("button", { name: "「ボイス」を上書き" }).click();

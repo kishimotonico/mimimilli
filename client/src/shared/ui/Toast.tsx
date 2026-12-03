@@ -79,6 +79,7 @@ export default function ToastHost({ aboveDock = false }: ToastHostProps) {
                 <IconButton
                   icon={I.x}
                   label="閉じる"
+                  tooltip={null}
                   size="xs"
                   variant="bare"
                   className="text-paper-1/70 hover:bg-paper-1/15 hover:text-paper-1"

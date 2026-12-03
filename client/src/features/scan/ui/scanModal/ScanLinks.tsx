@@ -1,3 +1,4 @@
+import WithTooltip from "../../../../shared/ui/tooltip/WithTooltip";
 import type { WorkspacePath } from "@mimimilli/shared";
 import { cn } from "../../../../shared/lib/cn";
 
@@ -14,15 +15,16 @@ interface PathLinkProps {
 /** 押すとFilesでそのパスを開く。長いパスは先頭側を省略して末尾を残す */
 export function PathLink({ path, onOpen, display = path, className }: PathLinkProps) {
   return (
-    <button
-      type="button"
-      dir="rtl"
-      title={`Filesで開く: ${path}`}
-      onClick={() => onOpen(path)}
-      className={cn(LINK_CLASS, "text-ink-2", className)}
-    >
-      <bdi className="font-mono text-mono leading-4">{display}</bdi>
-    </button>
+    <WithTooltip content={`Filesで開く: ${path}`}>
+      <button
+        type="button"
+        dir="rtl"
+        onClick={() => onOpen(path)}
+        className={cn(LINK_CLASS, "text-ink-2", className)}
+      >
+        <bdi className="font-mono text-mono leading-4">{display}</bdi>
+      </button>
+    </WithTooltip>
   );
 }
 
@@ -36,13 +38,14 @@ interface WorkTitleLinkProps {
 /** 押すと作品詳細ページを開く */
 export function WorkTitleLink({ workId, title, onOpen, className }: WorkTitleLinkProps) {
   return (
-    <button
-      type="button"
-      title="作品詳細を開く"
-      onClick={() => onOpen(workId)}
-      className={cn(LINK_CLASS, "font-jp text-body text-ink-0", className)}
-    >
-      {title}
-    </button>
+    <WithTooltip content="作品詳細を開く">
+      <button
+        type="button"
+        onClick={() => onOpen(workId)}
+        className={cn(LINK_CLASS, "font-jp text-body text-ink-0", className)}
+      >
+        {title}
+      </button>
+    </WithTooltip>
   );
 }

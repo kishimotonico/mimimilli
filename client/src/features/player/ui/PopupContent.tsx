@@ -11,6 +11,8 @@ import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverT
 import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";
 import IconButton from "../../../shared/ui/IconButton";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
+import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
 
 interface PopupContentProps {
   state: PlayerState;
@@ -64,6 +66,10 @@ export default function PopupContent({
   // 速度メニューが開いている間はカバー右側の±10秒ボタンと縦位置が重なるため隠す
   const [rateMenuOpen, setRateMenuOpen] = useState(false);
 
+  const { prev, next, seekBackward, seekForward } = PLAYER_CONTROL_TEXT;
+  const loopText = PLAYER_CONTROL_TEXT.loop;
+  const playText = togglePlayText(isPlaying);
+
   return (
     <>
       <div className="mle-popup__head">
@@ -110,22 +116,26 @@ export default function PopupContent({
           {/* ±10秒: 常時薄く表示し、ホバーで強調する。速度メニューが開くと縦位置が重なるため隠す */}
           {!rateMenuOpen && (
             <>
-              <button
-                className="mle-popup__skip mle-popup__skip--back"
-                title="10秒戻る"
-                data-player-control
-                onClick={() => onSeekRelative(-10)}
-              >
-                <span>−10</span>
-              </button>
-              <button
-                className="mle-popup__skip mle-popup__skip--fwd"
-                title="10秒進む"
-                data-player-control
-                onClick={() => onSeekRelative(10)}
-              >
-                <span>+10</span>
-              </button>
+              <WithTooltip content={seekBackward.text} shortcut={seekBackward.shortcut}>
+                <button
+                  className="mle-popup__skip mle-popup__skip--back"
+                  aria-label={seekBackward.text}
+                  data-player-control
+                  onClick={() => onSeekRelative(-10)}
+                >
+                  <span>−10</span>
+                </button>
+              </WithTooltip>
+              <WithTooltip content={seekForward.text} shortcut={seekForward.shortcut}>
+                <button
+                  className="mle-popup__skip mle-popup__skip--fwd"
+                  aria-label={seekForward.text}
+                  data-player-control
+                  onClick={() => onSeekRelative(10)}
+                >
+                  <span>+10</span>
+                </button>
+              </WithTooltip>
             </>
           )}
           <PlaybackRatePicker
@@ -158,41 +168,49 @@ export default function PopupContent({
       <PopupSeek onSeek={onSeek} />
 
       <div className="mle-popup__controls">
-        <button
-          className="mle-popup__tbtn"
-          title="前のトラック"
-          disabled={isFirstTrack}
-          data-player-control
-          onClick={onPrev}
-        >
-          <I.prev size={16} />
-        </button>
-        <button
-          className="mle-popup__play"
-          title={isPlaying ? "一時停止" : "再生"}
-          data-player-control
-          onClick={onTogglePlay}
-        >
-          {isPlaying ? <I.pause size={18} /> : <I.play size={18} />}
-        </button>
-        <button
-          className="mle-popup__tbtn"
-          title="次のトラック"
-          disabled={isLastTrack}
-          data-player-control
-          onClick={onNext}
-        >
-          <I.next size={16} />
-        </button>
-        <button
-          className={`mle-popup__tbtn ${loop ? "is-on" : ""}`}
-          title="ループ"
-          aria-pressed={loop}
-          data-player-control
-          onClick={() => onSetLoop(!loop)}
-        >
-          <I.loopOne size={15} />
-        </button>
+        <WithTooltip content={prev.text}>
+          <button
+            className="mle-popup__tbtn"
+            aria-label={prev.text}
+            disabled={isFirstTrack}
+            data-player-control
+            onClick={onPrev}
+          >
+            <I.prev size={16} />
+          </button>
+        </WithTooltip>
+        <WithTooltip content={playText.text} shortcut={playText.shortcut}>
+          <button
+            className="mle-popup__play"
+            aria-label={playText.text}
+            data-player-control
+            onClick={onTogglePlay}
+          >
+            {isPlaying ? <I.pause size={18} /> : <I.play size={18} />}
+          </button>
+        </WithTooltip>
+        <WithTooltip content={next.text}>
+          <button
+            className="mle-popup__tbtn"
+            aria-label={next.text}
+            disabled={isLastTrack}
+            data-player-control
+            onClick={onNext}
+          >
+            <I.next size={16} />
+          </button>
+        </WithTooltip>
+        <WithTooltip content={loopText.text}>
+          <button
+            className={`mle-popup__tbtn ${loop ? "is-on" : ""}`}
+            aria-label={loopText.text}
+            aria-pressed={loop}
+            data-player-control
+            onClick={() => onSetLoop(!loop)}
+          >
+            <I.loopOne size={15} />
+          </button>
+        </WithTooltip>
       </div>
 
       <div className="mle-popup__row">

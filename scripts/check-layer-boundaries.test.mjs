@@ -181,6 +181,38 @@ test("oxlint が各レイヤー規則の意図的な違反を検知する", asyn
   );
 });
 
+test("Ark UI の Tooltip は shared/ui/tooltip の外で import できない", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "tooltip-import-"));
+  try {
+    const sources = {
+      "client/src/features/player/__probe_sub__.tsx":
+        'import { Tooltip } from "@ark-ui/react/tooltip";\nexport const x = Tooltip;\n',
+      "client/src/features/library/__probe_root__.tsx":
+        'import { Tooltip } from "@ark-ui/react";\nexport const x = Tooltip;\n',
+      "client/src/shared/__probe_shared__.tsx":
+        'import { useTooltip } from "@ark-ui/react/tooltip";\nexport const x = useTooltip;\n',
+      "client/src/main.tsx":
+        'import { Tooltip } from "@ark-ui/react/tooltip";\nexport const x = Tooltip;\n',
+    };
+    const allowed = "client/src/shared/ui/tooltip/__probe_allowed__.tsx";
+    for (const [file, source] of Object.entries({
+      ...sources,
+      [allowed]: sources["client/src/main.tsx"],
+    })) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), source, "utf8");
+    }
+    const result = runOxlint([root]);
+    const output = `${result.stdout}\n${result.stderr}`;
+    for (const file of Object.keys(sources)) {
+      assert.match(output, new RegExp(`${file.replaceAll(".", "\\.")}:`), file);
+    }
+    assert.doesNotMatch(output, /__probe_allowed__/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("check-layer-boundaries passes on the current repository", () => {
   const result = runBoundaryCheck();
   assert.equal(result.status, 0, result.stderr || result.stdout);

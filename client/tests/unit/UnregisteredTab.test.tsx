@@ -17,6 +17,7 @@ import { scanCandidateSelectionAtom } from "../../src/entities/scan/model/atoms"
 import { dlsiteJobStoreAtom } from "../../src/entities/dlsite/model/dlsiteJobStore";
 import { mockApi } from "../helpers/api";
 import { buildScanCandidate } from "../helpers/builders";
+import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 import { createFakeDlsiteJobStore } from "../helpers/fakeJobStores";
 import { clearResizeObservers } from "./setup";
 import {
@@ -123,7 +124,7 @@ async function renderTab(
         ),
       ),
     );
-  const view = render(tree());
+  const view = render(tree(), { wrapper: TooltipHostWrapper });
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     flushUnregisteredListSize();
@@ -202,26 +203,26 @@ describe("UnregisteredTab 仮想リスト", () => {
 describe("UnregisteredTab RJコード編集", () => {
   it("RJコードが無い候補は「—」を出す", async () => {
     await renderTab([candidateA]);
-    expect(screen.getByTitle("クリックしてRJコードを編集")).toHaveTextContent("—");
+    expect(screen.getByTestId("rj-code-cell")).toHaveTextContent("—");
   });
 
   it("Escapeはモーダルを閉じず編集だけを取り消す", async () => {
     await renderTab([candidateA]);
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "RJ12" } });
     const result = fireEvent.keyDown(input, { key: "Escape" });
 
     expect(result).toBe(false);
     expect(screen.queryByPlaceholderText("RJコード")).toBeNull();
-    expect(screen.getByTitle("クリックしてRJコードを編集")).toHaveTextContent("—");
+    expect(screen.getByTestId("rj-code-cell")).toHaveTextContent("—");
   });
 
   it("不正な値では値・focus・編集状態を保持して理由を表示する", async () => {
     await renderTab([candidateA]);
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     const input = screen.getByPlaceholderText("RJコード") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "abc123" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -233,30 +234,30 @@ describe("UnregisteredTab RJコード編集", () => {
 
   it("不正な値が残った行では、入力欄の下に短い理由が出て、Escで元に戻る", async () => {
     await renderTab([candidateA, candidateB]);
-    fireEvent.click(screen.getAllByTitle("クリックしてRJコードを編集")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "abc123" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(screen.getByText(/RJ\/VJ＋6〜8桁の数字/)).not.toBeNull();
     fireEvent.keyDown(screen.getByPlaceholderText("RJコード"), { key: "Escape" });
     expect(screen.queryByText(/RJ\/VJ＋6〜8桁の数字/)).toBeNull();
-    expect(screen.getAllByTitle("クリックしてRJコードを編集")[0]).toHaveTextContent("—");
+    expect(screen.getAllByTestId("rj-code-cell")[0]).toHaveTextContent("—");
   });
 
   it("別の行の編集を始めても、不正な行の理由は残る", async () => {
     await renderTab([candidateA, candidateB]);
-    fireEvent.click(screen.getAllByTitle("クリックしてRJコードを編集")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "abc123" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     expect(screen.getByText(/RJ\/VJ＋6〜8桁の数字/)).not.toBeNull();
   });
 
   it("IME変換中のEnter・Escapeは確定・取消のどちらも行わない", async () => {
     await renderTab([candidateA]);
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "RJ123456" } });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
@@ -275,7 +276,7 @@ describe("UnregisteredTab RJコード編集", () => {
     });
     await renderTab([candidateA, candidateB]);
 
-    fireEvent.click(screen.getAllByTitle("クリックしてRJコードを編集")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "invalid" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -302,7 +303,7 @@ describe("UnregisteredTab RJコード編集", () => {
       candidates: [candidateA, candidateB],
     });
 
-    fireEvent.click(screen.getAllByTitle("クリックしてRJコードを編集")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: " rj200002 " } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -314,7 +315,7 @@ describe("UnregisteredTab RJコード編集", () => {
 
   it("形式エラーの行は未チェックの無効状態で数に入らず、すべて外すと全部外れてヘッダーも戻る", async () => {
     await renderTab([candidateA, candidateB]);
-    fireEvent.click(screen.getAllByTitle("クリックしてRJコードを編集")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "abc123" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -375,7 +376,7 @@ describe("UnregisteredTab RJコード編集", () => {
       .mockResolvedValue({ ...candidateB, rjCode: null });
     await renderTab([candidateB]);
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -387,7 +388,7 @@ describe("UnregisteredTab RJコード編集", () => {
     const setSpy = vi.spyOn(scanApi, "setScanCandidateRjCode");
     await renderTab([candidateB]);
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     fireEvent.keyDown(screen.getByPlaceholderText("RJコード"), { key: "Enter" });
 
     expect(screen.queryByPlaceholderText("RJコード")).toBeNull();
@@ -403,7 +404,7 @@ describe("UnregisteredTab RJコード編集", () => {
       .mockResolvedValue({ scanCompleted: true, candidates: [] });
     await renderTab([candidateA]);
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "RJ200002" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -415,19 +416,19 @@ describe("UnregisteredTab RJコード編集", () => {
   it("別の行を編集し始めても、不正な行の無効化は残る", async () => {
     await renderTab([candidateA, candidateB]);
 
-    fireEvent.click(screen.getAllByTitle("クリックしてRJコードを編集")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "invalid" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     expect(screen.getByLabelText(`「${candidateA.inferredTitle}」を選択`)).toBeDisabled();
   });
 
   it("同じ不正値のままblurしても、そのたびに入力欄へフォーカスが戻る", async () => {
     await renderTab([candidateA]);
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     const input = screen.getByPlaceholderText("RJコード") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "abc123" } });
     input.focus();
@@ -517,8 +518,8 @@ describe("UnregisteredTab DLsite列と行の操作", () => {
     });
     await renderTab([withMissing, sameTitle]);
     const chip = screen.getByText("行方不明: 元の作品");
-    expect(chip).toHaveAttribute("title", "行方不明の作品: 元の作品\n最後のパス: old/元の作品");
-    expect(screen.getByText("行方不明")).toHaveAttribute("title", "行方不明の作品: 同名");
+    await expectTooltip(chip, "行方不明の作品: 元の作品\n最後のパス: old/元の作品");
+    await expectTooltip(screen.getByText("行方不明"), "行方不明の作品: 同名");
   });
 
   it("行方不明の作品と同じRJコードの行は既定で未選択になり、ほかの行は選択済みになる", async () => {
@@ -1343,7 +1344,7 @@ describe("UnregisteredTab 取り直し中のRJコード修正", () => {
     const refreshing = scanCandidatesCache.refreshScanCandidates(queryClient);
     await waitFor(() => expect(calls).toBe(1));
 
-    fireEvent.click(screen.getByTitle("クリックしてRJコードを編集"));
+    fireEvent.click(screen.getByTestId("rj-code-cell"));
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "RJ200002" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -1369,12 +1370,12 @@ describe("UnregisteredTab RJコード保存中の操作", () => {
     });
     await renderTab([candidateA, candidateB]);
 
-    fireEvent.click(screen.getAllByTitle("クリックしてRJコードを編集")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "RJ200002" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    const other = await screen.findByTitle("クリックしてRJコードを編集");
+    const other = await screen.findByTestId("rj-code-cell");
     expect(other).toBeDisabled();
     expect(screen.getByRole("button", { name: /DLsiteから取得|件を追加/ })).toHaveAttribute(
       "aria-disabled",
@@ -1388,7 +1389,7 @@ describe("UnregisteredTab RJコード保存中の操作", () => {
 
     await act(async () => gate.resolve({ ...candidateA, rjCode: "RJ200002" }));
     await waitFor(() => expect(screen.queryByPlaceholderText("RJコード")).toBeNull());
-    expect(screen.getAllByTitle("クリックしてRJコードを編集")[0]).toBeEnabled();
+    expect(screen.getAllByTestId("rj-code-cell")[0]).toBeEnabled();
   });
 });
 

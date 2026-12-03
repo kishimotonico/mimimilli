@@ -178,7 +178,6 @@ export function WorkDetail({
             isPlayable={isPlayable}
             isLoaded={isLoaded}
             isPlaying={isPlaying}
-            resumeTrack={resumeTrack}
             resumeTime={resumeTime}
             onPlayFromStart={() => onPlay(0)}
             onResume={() => resumeWork(work)}

@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import type { CSSProperties } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { I } from "../../../shared/ui/Icon";
@@ -98,15 +99,16 @@ export default function FilePreview() {
       className="mle-prv-anchor is-files"
       style={{ "--files-prv-w": `${width}px` } as CSSProperties}
     >
-      <button
-        type="button"
-        className="mle-prv__close"
-        aria-label="プレビューを閉じる"
-        title="プレビューを閉じる"
-        onClick={() => setPreviewOpen(false)}
-      >
-        <I.chev size={14} />
-      </button>
+      <WithTooltip content="プレビューを閉じる">
+        <button
+          type="button"
+          className="mle-prv__close"
+          aria-label="プレビューを閉じる"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <I.chev size={14} />
+        </button>
+      </WithTooltip>
       <div
         className="mle-prv__resize"
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- hr は静的な区切り線の意味しか持たない。ここはドラッグでプレビュー幅を変えるsplitter（WAI-ARIA window-splitterパターン）なのでrole="separator"を使う

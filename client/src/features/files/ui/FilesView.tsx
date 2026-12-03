@@ -3,6 +3,7 @@
 // 左の受動スタックへ吸い込まれ（exit アニメ）、子のカラムが右からスライドインする。
 // 階層を遡るのはパンくず（アドレスバー）のみ。再生エンジンは Library と共通・常駐。
 
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { useCallback, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
@@ -33,16 +34,17 @@ function ColstackBackButton({ parentName, depth, onGoUp }: ColstackBackButtonPro
   const isPresent = useIsPresent();
   const v = colstackWidth();
   return (
-    <motion.button
-      type="button"
-      className="mle-colstack"
-      title={`1つ上の階層（${parentName}）へ戻る`}
-      onClick={onGoUp}
-      inert={!isPresent}
-      {...v}
-    >
-      <StackEdge parentName={parentName} depth={depth} />
-    </motion.button>
+    <WithTooltip content={`1つ上の階層（${parentName}）へ戻る`}>
+      <motion.button
+        type="button"
+        className="mle-colstack"
+        onClick={onGoUp}
+        inert={!isPresent}
+        {...v}
+      >
+        <StackEdge parentName={parentName} depth={depth} />
+      </motion.button>
+    </WithTooltip>
   );
 }
 

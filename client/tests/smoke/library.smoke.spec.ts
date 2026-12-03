@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   assertNoErrors,
+  fileRow,
   expectNoHorizontalOverflow,
   openApp,
   toastItems,
@@ -422,10 +423,11 @@ test("詳細パネル: 再開ボタンが正しいアクセシブル名で表示
 
   const panel = page.locator(".mle-prv");
   // 主ボタンのアクセシブル名は状態を表す短い文言（「続きから再生」）で、
-  // 時刻はツールチップ（title）に載る。ボタン名に時刻は含めない設計。
+  // 時刻はツールチップに載る。ボタン名に時刻は含めない設計。
   const resumeButton = panel.getByRole("button", { name: "続きから再生" });
   await expect(resumeButton).toBeVisible();
-  await expect(resumeButton).toHaveAttribute("title", "古い本の読み聞かせ · 3:21 から再開");
+  await resumeButton.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("続きから 3:21");
   await expect(panel.getByText("再開 3:21", { exact: true })).toBeVisible();
 
   await panel.getByRole("button", { name: "再生メニュー" }).click();
@@ -669,7 +671,7 @@ test("新規作品タブでパスを押すとFilesが開き、スキャンモー
   await expect(panel.getByText("取得待ち")).toHaveCount(0);
 
   await panel
-    .getByTitle(/^Filesで開く: /)
+    .getByRole("button", { name: /^[^/]+\/.+/ })
     .first()
     .click();
   await expect(dialog).toBeHidden();
@@ -761,7 +763,7 @@ test("スキャン完了後に候補を選択登録でき、問題をFilesで確
     "true",
   );
   await expect(dialog).toBeHidden();
-  await expect(page.getByTitle("RJ501001_夜更けの図書室で囁き朗読")).toHaveClass(/is-on/);
+  await expect(fileRow(page, "夜更けの図書室で囁き朗読")).toHaveClass(/is-on/);
 
   assertNoErrors(tracker);
 });
@@ -830,15 +832,15 @@ test("Files: Workspace viewerで画像・PDF・text・videoをプレビューで
   await openApp(page);
 
   await page.getByRole("button", { name: "ファイル", exact: true }).click();
-  await page.getByTitle("viewer").dblclick();
+  await fileRow(page, "viewer").dblclick();
   await expect(page.getByText("sample.png", { exact: true })).toBeVisible();
 
-  await page.getByTitle("sample.png").click();
+  await fileRow(page, "sample.png").click();
   const sampleImage = page.locator('img[alt="sample.png"]');
   await expect(sampleImage).toBeVisible();
   await expect.poll(() => sampleImage.evaluate((image) => image.naturalWidth > 0)).toBe(true);
 
-  await page.getByTitle("sample.pdf").click();
+  await fileRow(page, "sample.pdf").click();
   await expect(page.locator("object[aria-label='sample.pdfのPDFプレビュー']")).toBeVisible();
   // ChromiumのPDF viewerはobject.contentDocumentを公開しないため、viewerが受け取るPDF本体を確認する。
   const pdfResponse = await page.request.get("/api/media/workspace?path=viewer%2Fsample.pdf");
@@ -846,20 +848,20 @@ test("Files: Workspace viewerで画像・PDF・text・videoをプレビューで
   expect(pdfResponse.headers()["content-type"]).toContain("application/pdf");
   expect((await pdfResponse.text()).startsWith("%PDF-")).toBe(true);
 
-  await page.getByTitle("sample.txt").click();
+  await fileRow(page, "sample.txt").click();
   await expect(page.locator(".mle-fprev__text")).toContainText("fixture text");
 
-  await page.getByTitle("large.txt").click();
+  await fileRow(page, "large.txt").click();
   await expect(page.getByText("サイズ上限のため先頭のみ表示", { exact: true })).toBeVisible();
 
-  await page.getByTitle("sample.webm").click();
+  await fileRow(page, "sample.webm").click();
   const video = page.locator("video[controls]");
   await expect(video).toBeVisible();
   await expect
     .poll(() => video.evaluate((element) => element.readyState >= 1 && element.duration > 0))
     .toBe(true);
 
-  await page.getByTitle("archive.zip").click();
+  await fileRow(page, "archive.zip").click();
   await expect(page.getByText("ファイル（.zip）のプレビューは利用できません")).toBeVisible();
 
   assertNoErrors(tracker);
@@ -870,9 +872,9 @@ test("Files: 未登録の音声ファイルを作品として登録できる", a
   await openApp(page);
 
   await page.getByRole("button", { name: "ファイル", exact: true }).click();
-  await page.getByTitle("fanza").dblclick();
-  await expect(page.getByTitle("d00001.mp3")).toBeVisible();
-  await page.getByTitle("d00001.mp3").click();
+  await fileRow(page, "fanza").dblclick();
+  await expect(fileRow(page, "d00001.mp3")).toBeVisible();
+  await fileRow(page, "d00001.mp3").click();
 
   const preview = page.locator(".mle-prv.is-files");
   await preview.getByRole("button", { name: "このファイルを作品として登録" }).click();

@@ -1,7 +1,9 @@
 import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";
 import { cn } from "../../../shared/lib/cn";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import PlaybackRatePicker from "./PlaybackRatePicker";
+import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
 
 interface PlayerTransportControlsProps {
   isPlaying: boolean;
@@ -43,75 +45,86 @@ export default function PlayerTransportControls({
   onSetVolume,
   onSetPlaybackRate,
 }: PlayerTransportControlsProps) {
+  const { prev, next, seekBackward, seekForward } = PLAYER_CONTROL_TEXT;
+  const loopText = PLAYER_CONTROL_TEXT.loop;
+  const channelSwapText = PLAYER_CONTROL_TEXT.channelSwap;
+  const playText = togglePlayText(isPlaying);
   return (
     <div className="mle-nowplaying__controls-transport flex items-center gap-3.5 pt-2">
-      <button
-        aria-label="10秒戻る"
-        title="10秒戻る"
-        data-player-control
-        onClick={() => onSeekRelative(-10)}
-        className={cn(ROUND_BTN, "text-ink-1")}
-      >
-        <span className="font-mono text-mono font-bold">−10</span>
-      </button>
-      <button
-        aria-label="前のトラック"
-        title="前のトラック"
-        disabled={isFirstTrack}
-        data-player-control
-        onClick={onPrev}
-        className={cn(ROUND_BTN, "text-ink-1 disabled:cursor-not-allowed disabled:text-ink-4")}
-      >
-        <I.prev size={16} />
-      </button>
-      <button
-        aria-label={isPlaying ? "一時停止" : "再生"}
-        title={isPlaying ? "一時停止" : "再生"}
-        data-player-control
-        onClick={onTogglePlay}
-        className="grid h-[56px] w-[56px] cursor-pointer place-items-center rounded-full bg-ink-0 text-paper-1"
-      >
-        {isPlaying ? <I.pause size={18} /> : <I.play size={18} />}
-      </button>
-      <button
-        aria-label="次のトラック"
-        title="次のトラック"
-        disabled={isLastTrack}
-        data-player-control
-        onClick={onNext}
-        className={cn(ROUND_BTN, "text-ink-1 disabled:cursor-not-allowed disabled:text-ink-4")}
-      >
-        <I.next size={16} />
-      </button>
-      <button
-        aria-label="10秒進む"
-        title="10秒進む"
-        data-player-control
-        onClick={() => onSeekRelative(10)}
-        className={cn(ROUND_BTN, "text-ink-1")}
-      >
-        <span className="font-mono text-mono font-bold">+10</span>
-      </button>
-      <button
-        aria-label="ループ"
-        title="ループ"
-        aria-pressed={loop}
-        data-player-control
-        onClick={() => onSetLoop(!loop)}
-        className={cn(ROUND_BTN, loop ? "bg-acc-soft text-acc" : "text-ink-1")}
-      >
-        <I.loopOne size={16} />
-      </button>
-      <button
-        aria-label="左右チャンネル入替"
-        title="左右チャンネル入替"
-        aria-pressed={channelSwap}
-        data-player-control
-        onClick={() => onSetChannelSwap(!channelSwap)}
-        className={cn(ROUND_BTN, channelSwap ? "bg-acc-soft text-acc" : "text-ink-1")}
-      >
-        <I.swapLR size={16} />
-      </button>
+      <WithTooltip content={seekBackward.text} shortcut={seekBackward.shortcut}>
+        <button
+          aria-label={seekBackward.text}
+          data-player-control
+          onClick={() => onSeekRelative(-10)}
+          className={cn(ROUND_BTN, "text-ink-1")}
+        >
+          <span className="font-mono text-mono font-bold">−10</span>
+        </button>
+      </WithTooltip>
+      <WithTooltip content={prev.text}>
+        <button
+          aria-label={prev.text}
+          disabled={isFirstTrack}
+          data-player-control
+          onClick={onPrev}
+          className={cn(ROUND_BTN, "text-ink-1 disabled:cursor-not-allowed disabled:text-ink-4")}
+        >
+          <I.prev size={16} />
+        </button>
+      </WithTooltip>
+      <WithTooltip content={playText.text} shortcut={playText.shortcut}>
+        <button
+          aria-label={playText.text}
+          data-player-control
+          onClick={onTogglePlay}
+          className="grid h-[56px] w-[56px] cursor-pointer place-items-center rounded-full bg-ink-0 text-paper-1"
+        >
+          {isPlaying ? <I.pause size={18} /> : <I.play size={18} />}
+        </button>
+      </WithTooltip>
+      <WithTooltip content={next.text}>
+        <button
+          aria-label={next.text}
+          disabled={isLastTrack}
+          data-player-control
+          onClick={onNext}
+          className={cn(ROUND_BTN, "text-ink-1 disabled:cursor-not-allowed disabled:text-ink-4")}
+        >
+          <I.next size={16} />
+        </button>
+      </WithTooltip>
+      <WithTooltip content={seekForward.text} shortcut={seekForward.shortcut}>
+        <button
+          aria-label={seekForward.text}
+          data-player-control
+          onClick={() => onSeekRelative(10)}
+          className={cn(ROUND_BTN, "text-ink-1")}
+        >
+          <span className="font-mono text-mono font-bold">+10</span>
+        </button>
+      </WithTooltip>
+      <WithTooltip content={loopText.text}>
+        <button
+          aria-label={loopText.text}
+          aria-pressed={loop}
+          data-player-control
+          onClick={() => onSetLoop(!loop)}
+          className={cn(ROUND_BTN, loop ? "bg-acc-soft text-acc" : "text-ink-1")}
+        >
+          <I.loopOne size={16} />
+        </button>
+      </WithTooltip>
+      <WithTooltip content={channelSwapText.text}>
+        <button
+          aria-label={channelSwapText.text}
+          aria-pressed={channelSwap}
+          data-player-control
+          onClick={() => onSetChannelSwap(!channelSwap)}
+          className={cn(ROUND_BTN, channelSwap ? "bg-acc-soft text-acc" : "text-ink-1")}
+        >
+          <I.swapLR size={16} />
+        </button>
+      </WithTooltip>
       <PlaybackRatePicker playbackRate={playbackRate} onSetPlaybackRate={onSetPlaybackRate} />
 
       <div className="ml-auto flex items-center gap-2">

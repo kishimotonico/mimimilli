@@ -1,3 +1,4 @@
+import WithTooltip from "../../shared/ui/tooltip/WithTooltip";
 import { useEffect, useRef, useState } from "react";
 import { NO_AUTOFILL_PROPS } from "../../shared/ui/noAutofill";
 import { I } from "../../shared/ui/Icon";
@@ -85,17 +86,19 @@ export default function TopBar() {
       {isPlaying && playingTrack && (
         <>
           <div className="mll-bar__divider" />
-          <div className="mll-bar__pulse" title={pulseLabel}>
-            <span
-              className={cn(
-                "dot",
-                isActivelyPlaying && "is-playing",
-                playerStatus === "error" && "is-error",
-              )}
-              aria-label={pulseLabel}
-            />
-            <span className="lbl">{playingTrack}</span>
-          </div>
+          <WithTooltip content={pulseLabel}>
+            <div className="mll-bar__pulse">
+              <span
+                className={cn(
+                  "dot",
+                  isActivelyPlaying && "is-playing",
+                  playerStatus === "error" && "is-error",
+                )}
+                aria-label={pulseLabel}
+              />
+              <span className="lbl">{playingTrack}</span>
+            </div>
+          </WithTooltip>
         </>
       )}
 

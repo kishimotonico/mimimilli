@@ -3,6 +3,7 @@
 import type { AudioEngineError } from "../../../entities/player/model/audioEngine";
 import { formatPlaybackError } from "./formatPlaybackError";
 import { I } from "../../../shared/ui/Icon";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import IconButton from "../../../shared/ui/IconButton";
 import { cn } from "../../../shared/lib/cn";
 
@@ -28,11 +29,13 @@ export default function PlaybackErrorNotice({
   const formatted = formatPlaybackError(error);
 
   return (
-    <output className={cn(className)} title={formatted.details}>
+    <output className={cn(className)}>
       <I.err size={iconSize} />
-      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-        {formatted.label}
-      </span>
+      <WithTooltip content={formatted.details}>
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+          {formatted.label}
+        </span>
+      </WithTooltip>
       {onRetry && (
         <IconButton
           icon={I.refresh}

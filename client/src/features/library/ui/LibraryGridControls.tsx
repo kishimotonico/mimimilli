@@ -31,7 +31,7 @@ export default function LibraryGridControls() {
             size="sm"
             icon={I.ratio11}
             label="カバーを1対1に切り抜き、等幅で並べる"
-            title="1:1タイル：正方形に切り抜いて等幅で並べる"
+            tooltip="正方形で並べる"
             active={gridLayoutMode === "square"}
             onClick={() => setGridLayoutMode("square")}
             disabled={!isWorksGrid}
@@ -40,7 +40,7 @@ export default function LibraryGridControls() {
             size="sm"
             icon={I.gridJustified}
             label="カバーの縦横比を保ち、行の右端を揃えて並べる"
-            title="元の縦横比：比率を保って行の右端を揃える"
+            tooltip="縦横比を保って並べる"
             active={gridLayoutMode === "justified"}
             onClick={() => setGridLayoutMode("justified")}
             disabled={!isWorksGrid}

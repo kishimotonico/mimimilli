@@ -1,6 +1,7 @@
 // 設定モーダル内の「タグ設定」セクション（ADR-0005）。
 // prefix 定義の一覧・ラベル/色/並び順の編集・削除・新規追加と、データ中の未登録 prefix からの
 // ワンクリック登録（candidates）を提供する。データ取得・更新はこのコンポーネントで完結させる。
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -196,25 +197,25 @@ export default function TagPrefixSettings() {
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-caption text-ink-2">データ内の未登録 prefix:</span>
           {candidates.map((c) => (
-            <button
-              key={c.prefix}
-              type="button"
-              disabled={isMutating}
-              onClick={() =>
-                createMutation.mutate({
-                  prefix: c.prefix,
-                  label: c.prefix,
-                  color: null,
-                  protected: false,
-                })
-              }
-              title={`「${c.prefix}/」を prefix 定義に登録`}
-              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-[11px] border border-dashed border-line bg-paper-0 px-2 font-jp text-control text-ink-2 disabled:cursor-not-allowed"
-            >
-              <I.add size={10} />
-              {c.prefix}
-              <span className="font-mono text-ink-2">{c.count}</span>
-            </button>
+            <WithTooltip key={c.prefix} content={`「${c.prefix}/」を登録`}>
+              <button
+                type="button"
+                disabled={isMutating}
+                onClick={() =>
+                  createMutation.mutate({
+                    prefix: c.prefix,
+                    label: c.prefix,
+                    color: null,
+                    protected: false,
+                  })
+                }
+                className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-[11px] border border-dashed border-line bg-paper-0 px-2 font-jp text-control text-ink-2 disabled:cursor-not-allowed"
+              >
+                <I.add size={10} />
+                {c.prefix}
+                <span className="font-mono text-ink-2">{c.count}</span>
+              </button>
+            </WithTooltip>
           ))}
         </div>
       )}

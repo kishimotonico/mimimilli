@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
@@ -176,17 +177,18 @@ export default function GroupValueQuickList({
           placeholder={`${groupByLabel}を検索`}
           aria-label={`${groupByLabel}を検索`}
         />
-        <button
-          type="button"
-          className={`mll-qlist__sorttoggle ${sortMenuOpen ? "is-open" : ""}`}
-          aria-haspopup="true"
-          aria-expanded={sortMenuOpen}
-          aria-label={`ソート: ${currentSortLabel}`}
-          title={`ソート: ${currentSortLabel}`}
-          onClick={() => setSortMenuOpen((open) => !open)}
-        >
-          <I.sort size={12} />
-        </button>
+        <WithTooltip content={`ソート: ${currentSortLabel}`}>
+          <button
+            type="button"
+            className={`mll-qlist__sorttoggle ${sortMenuOpen ? "is-open" : ""}`}
+            aria-haspopup="true"
+            aria-expanded={sortMenuOpen}
+            aria-label={`ソート: ${currentSortLabel}`}
+            onClick={() => setSortMenuOpen((open) => !open)}
+          >
+            <I.sort size={12} />
+          </button>
+        </WithTooltip>
       </div>
       {
         // 入れ子の浮遊レイヤーは作らず、パネル内にインライン展開する

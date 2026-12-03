@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { I } from "../../../shared/ui/Icon";
 import { formatFileSize } from "../../../shared/lib/format";
 import { classifyFile, FILE_KIND_ICON, FILE_KIND_ROW_CLASS, type FsEntry } from "../model/types";
@@ -73,15 +74,16 @@ export default function FileRow({
     >
       <span className="ficon">
         {isPlaying ? (
-          <span
-            className={`barwave ${isPlaybackActive ? "" : "is-paused"}`}
-            aria-label={isPlaybackActive ? "再生中" : "一時停止中"}
-            title={isPlaybackActive ? "再生中" : "一時停止中"}
-          >
-            <span />
-            <span />
-            <span />
-          </span>
+          <WithTooltip content={isPlaybackActive ? "再生中" : "一時停止中"}>
+            <span
+              className={`barwave ${isPlaybackActive ? "" : "is-paused"}`}
+              aria-label={isPlaybackActive ? "再生中" : "一時停止中"}
+            >
+              <span />
+              <span />
+              <span />
+            </span>
+          </WithTooltip>
         ) : (
           <Ic size={15} />
         )}

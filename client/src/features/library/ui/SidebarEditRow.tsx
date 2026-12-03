@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { useEffect, useRef, useState } from "react";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import {
@@ -90,25 +91,22 @@ export default function SidebarEditRow({
       {draggableEnabled && <I.grip size={13} className="grip" />}
       <Icon size={15} />
       <span className="nm">{row.name}</span>
-      <button
-        type="button"
-        className="act"
-        title="編集"
-        aria-label={`「${row.name}」を編集`}
-        onClick={onEdit}
-      >
-        <I.edit size={13} />
-      </button>
-      {canRemove ? (
-        <button
-          type="button"
-          className="act"
-          title="削除"
-          aria-label={`「${row.name}」を削除`}
-          onClick={onRemove}
-        >
-          <I.trash size={13} />
+      <WithTooltip content="編集">
+        <button type="button" className="act" aria-label={`「${row.name}」を編集`} onClick={onEdit}>
+          <I.edit size={13} />
         </button>
+      </WithTooltip>
+      {canRemove ? (
+        <WithTooltip content="削除">
+          <button
+            type="button"
+            className="act"
+            aria-label={`「${row.name}」を削除`}
+            onClick={onRemove}
+          >
+            <I.trash size={13} />
+          </button>
+        </WithTooltip>
       ) : (
         <span className="act is-empty" aria-hidden="true" />
       )}

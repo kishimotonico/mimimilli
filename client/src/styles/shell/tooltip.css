@@ -1,0 +1,48 @@
+/* ツールチップ（shared/ui/tooltip）。body へポータルされるので、没入面の反転は data-tone で切り替える。
+   z-index は ダイアログ（40）・メニューなど（50）より上、トースト未満。 */
+
+.mle-tooltip {
+  --tooltip-bg: var(--ink-0);
+  --tooltip-fg: var(--paper-1);
+  --tooltip-key-bg: color-mix(in oklch, var(--paper-1) 16%, transparent);
+  --tooltip-key-fg: color-mix(in oklch, var(--paper-1) 85%, transparent);
+
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 240px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font-family: var(--font-jp);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-line;
+  box-shadow: 0 6px 16px -8px color-mix(in oklch, var(--shadow-ink) 30%, transparent);
+}
+
+.mle-tooltip[data-tone="inverse"] {
+  --tooltip-bg: var(--paper-1);
+  --tooltip-fg: var(--ink-0);
+  --tooltip-key-bg: var(--paper-3);
+  --tooltip-key-fg: var(--ink-1);
+}
+
+.mle-tooltip__keys {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.mle-tooltip kbd {
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--tooltip-key-bg);
+  color: var(--tooltip-key-fg);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+}
