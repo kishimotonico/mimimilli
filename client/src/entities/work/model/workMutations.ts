@@ -60,7 +60,7 @@ import {
 } from "./workCacheUpdates";
 
 /** 正本の部分更新（ADR-0025）。変えないフィールドはキー自体を含めない */
-export type PatchWorkSourceVariables = {
+type PatchWorkSourceVariables = {
   workId: string;
   sourceRevision: string;
   title?: string;
@@ -71,12 +71,12 @@ export type PatchWorkSourceVariables = {
 export type WorkTagVariables = { workId: string; tag: string };
 export type BookmarkWorkVariables = { workId: string; bookmarked: boolean };
 
-export type PatchWorkSourceMutation = UseMutationResult<
+type PatchWorkSourceMutation = UseMutationResult<
   WorkSourceMutationResult,
   Error,
   PatchWorkSourceVariables
 >;
-export type WorkTagMutation = UseMutationResult<WorkSourceMutationResult, Error, WorkTagVariables>;
+type WorkTagMutation = UseMutationResult<WorkSourceMutationResult, Error, WorkTagVariables>;
 export type BookmarkWorkMutation = UseMutationResult<
   { bookmarked: boolean },
   Error,

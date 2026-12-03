@@ -21,7 +21,7 @@ interface WorkDetailPatchScopeProps {
   onOpenWorkPage: () => void;
 }
 
-/** 作品単位で PATCH mutation を生成する。親で key={work.id} を付けてマウントし直すこと。 */
+/** 作品単位でブックマークと登録解除の mutation を生成する。親で key={work.id} を付けてマウントし直すこと。 */
 export function WorkDetailPatchScope({
   work,
   nav,

@@ -55,7 +55,7 @@ export type CommandResult<T> =
   | { status: "done"; value: T }
   | Exclude<SaveResult, { status: "saved" }>;
 
-export interface CommandErrorOptions {
+interface CommandErrorOptions {
   describe: (cause: unknown) => string;
   /** 基準が古くて通らなかった失敗。既定は 409 source_changed */
   isConflict?: (cause: unknown) => boolean;

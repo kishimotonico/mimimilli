@@ -1,4 +1,4 @@
-// 検索の保存と、再生中の層を挟んだ探索（ADR-0041・構想の2本の流れ）。
+// 検索の保存と、集中モードを挟んだ探索（ADR-0041・構想の2本の流れ）。
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {

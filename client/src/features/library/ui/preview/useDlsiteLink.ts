@@ -48,7 +48,7 @@ export type DlsiteLinkEditor = Pick<
   | "reloadSnapshot"
 >;
 
-export function initialRjCode(work: Work): string {
+function initialRjCode(work: Work): string {
   if (work.dlsite.rjCode !== null) return work.dlsite.rjCode;
   return detectRjCode([pathBaseName(work.physicalPath), work.title]) ?? "";
 }

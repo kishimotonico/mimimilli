@@ -1,10 +1,10 @@
 import { isHttpAbsoluteUrl, parseTag, type UrlEntry } from "@mimimilli/shared";
 
-export const URL_HTTP_ONLY_MESSAGE = "httpまたはhttpsのURLだけを登録できます";
+const URL_HTTP_ONLY_MESSAGE = "httpまたはhttpsのURLだけを登録できます";
 export const URL_REQUIRED_MESSAGE = "URLを入力してください";
 const DEFAULT_URL_LABEL = "リンク";
 
-export type UrlDraftResult =
+type UrlDraftResult =
   | { kind: "cancel" }
   | { kind: "invalid"; message: string }
   | { kind: "entry"; entry: UrlEntry };

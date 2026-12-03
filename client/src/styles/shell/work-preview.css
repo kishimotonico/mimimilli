@@ -250,14 +250,6 @@
   flex-wrap: wrap;
   gap: 4px;
 }
-.mle-prv__tag-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
-.mle-prv__tag-row .mle-prv__tags {
-  min-width: 0;
-}
 .mle-prv__actions {
   display: flex;
   align-items: center;

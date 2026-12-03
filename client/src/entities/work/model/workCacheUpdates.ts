@@ -80,7 +80,7 @@ function isWorkListQuery(query: Query): boolean {
   return root === WORK_QUERY_KEYS.all()[0] && typeof params === "object" && params !== null;
 }
 
-/** meta 編集（一括保存・タグ追加/削除・インラインタイトル・投影の再試行）の成功後 */
+/** meta 編集（作品ページのその場の編集・タグ追加/削除・インラインタイトル・投影の再試行）の成功後 */
 export function updateCachesAfterSourceEdit(
   queryClient: QueryClient,
   result: WorkSourceMutationResult,

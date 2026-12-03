@@ -101,6 +101,9 @@ describe("useWorkPlayHistoryClear", () => {
     act(() => toastRequests().find((t) => t.actionLabel === "元に戻す")!.onAction!());
 
     await waitFor(() => expect(toastRequests().some((t) => t.variant === "error")).toBe(true));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: WORK_QUERY_KEYS.detail("w1"), exact: true });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: WORK_QUERY_KEYS.detail("w1"),
+      exact: true,
+    });
   });
 });

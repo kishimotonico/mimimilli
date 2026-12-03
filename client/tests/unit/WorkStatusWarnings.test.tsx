@@ -30,7 +30,7 @@ function makeWork(overrides: Partial<Work> = {}): Work {
 }
 
 describe("WorkStatusWarnings", () => {
-  it("missing状態では登録解除・Filesで開くボタンを表示し、それぞれonDelete・onOpenFilesを呼ぶ", () => {
+  it("missing状態では登録解除・ファイルで開くボタンを表示し、それぞれonDelete・onOpenFilesを呼ぶ", () => {
     const onDelete = vi.fn();
     const onOpenFiles = vi.fn();
     render(
@@ -43,11 +43,11 @@ describe("WorkStatusWarnings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "登録解除" }));
     expect(onDelete).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Filesで開く" }));
+    fireEvent.click(screen.getByRole("button", { name: "ファイルで開く" }));
     expect(onOpenFiles).toHaveBeenCalledTimes(1);
   });
 
-  it("error状態でも登録解除・Filesで開くボタンを表示する（missingと導線を統一）", () => {
+  it("error状態でも登録解除・ファイルで開くボタンを表示する（missingと導線を統一）", () => {
     const onDelete = vi.fn();
     const onOpenFiles = vi.fn();
     render(
@@ -60,7 +60,7 @@ describe("WorkStatusWarnings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "登録解除" }));
     expect(onDelete).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Filesで開く" }));
+    fireEvent.click(screen.getByRole("button", { name: "ファイルで開く" }));
     expect(onOpenFiles).toHaveBeenCalledTimes(1);
   });
 
@@ -74,7 +74,7 @@ describe("WorkStatusWarnings", () => {
     );
     expect(
       screen.getByText(
-        "フォルダー名から RJ123456 を検出しました。情報欄のDLsiteからコードを保存すると確定します",
+        "フォルダー名から RJ123456 を検出しました。作品ページの情報欄のDLsiteからコードを保存すると確定します",
       ),
     ).toBeInTheDocument();
   });
@@ -83,7 +83,7 @@ describe("WorkStatusWarnings", () => {
     render(<WorkStatusWarnings work={makeWork()} onDelete={vi.fn()} onOpenFiles={vi.fn()} />);
     expect(
       screen.getByText(
-        "フォルダー名からRJコードを自動検出できませんでした。情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。",
+        "フォルダー名からRJコードを自動検出できませんでした。作品ページの情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。",
       ),
     ).toBeInTheDocument();
   });
