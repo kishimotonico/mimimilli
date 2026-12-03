@@ -40,9 +40,9 @@ https://www.dlsite.com/pro/work/=/product_id/VJ000000.html
 
 作品への反映経路は2つある。取得ジョブは反映せず、取得結果とカバーをキャッシュへ記録するだけ（後述）。
 
-**作品詳細の取得→差分確認→適用**: `POST /dlsite/:id/fetch` で作品の正本にあるRJコードを取得し、応答の `info`・`cachedCover`・`infoRevision`（解析結果の取得時刻とパーサー版の組。クライアントは解釈せず、そのまま適用へ送り返す不透明な文字列）・`sourceRevision`（作品の版）から、クライアントが `computeDlsiteWorkDiff`（`shared/src/dlsite.ts`）で差分を作って確認ダイアログに出す。既定の選択（`defaultDlsiteApplySelection`）は未設定の項目だけで、既存の値を置き換えるタグ（サークル・rating）は外れ、置き換えられる既存タグが行に出る。ユーザーが選んだ項目は `POST /dlsite/:id/apply`（`{ sourceRevision, infoRevision, apply: { title, cover, url, tags } }`）で反映する。サーバーは `info` を受け取らず、正本のRJコードでキャッシュを読み直し、`planDlsiteApply`（同じ差分計算を使う）で書く内容を決める。タイトルを使う条件は候補の追加と同じ `dlsiteTitleToApply`。キャッシュが使えない（TTL切れ・失敗・解析失敗）、または `infoRevision` が取得時と違うときは409 `dlsite_refetch_required` で、再取得を促す。`sourceRevision` が違うときは409 `source_changed`。`apply.tags` のうちDLsiteのタグでないものは無視する。カバーは、カバーキャッシュにあって画像として読め、作品フォルダーをルート内に解決できるときだけ、保存の共通手順（`saveWithDlsiteCover`）で作品フォルダーへ反映する。反映しなかったときは、ほかの項目は反映して成功とし、応答の `coverSkipped`（`not_cached`・`unreadable`・`outside_root`。カバーを選んでいない・DLsiteにカバーが無いときは `null`）に理由を返す。クライアントは既存の通知に「カバーは適用できませんでした」を添える（[ADR-0036](adr/0036-dlsite-cover-skipped-reason-and-candidate-refresh.md)）。保存名は作品の配置から決まる。メタ保存に失敗したときは新しいカバーを消して旧カバーへ戻す。適用の処理はDLsiteへHTTPを出さない。
+**作品ページの取得→差分確認→適用**: `POST /dlsite/:id/fetch` で作品の正本にあるRJコードを取得し、応答の `info`・`cachedCover`・`infoRevision`（解析結果の取得時刻とパーサー版の組。クライアントは解釈せず、そのまま適用へ送り返す不透明な文字列）・`sourceRevision`（作品の版）から、クライアントが `computeDlsiteWorkDiff`（`shared/src/dlsite.ts`）で差分を作って確認ダイアログに出す。既定の選択（`defaultDlsiteApplySelection`）は未設定の項目だけで、既存の値を置き換えるタグ（サークル・rating）は外れ、置き換えられる既存タグが行に出る。ユーザーが選んだ項目は `POST /dlsite/:id/apply`（`{ sourceRevision, infoRevision, apply: { title, cover, url, tags } }`）で反映する。サーバーは `info` を受け取らず、正本のRJコードでキャッシュを読み直し、`planDlsiteApply`（同じ差分計算を使う）で書く内容を決める。タイトルを使う条件は候補の追加と同じ `dlsiteTitleToApply`。キャッシュが使えない（TTL切れ・失敗・解析失敗）、または `infoRevision` が取得時と違うときは409 `dlsite_refetch_required` で、再取得を促す。`sourceRevision` が違うときは409 `source_changed`。`apply.tags` のうちDLsiteのタグでないものは無視する。カバーは、カバーキャッシュにあって画像として読め、作品フォルダーをルート内に解決できるときだけ、保存の共通手順（`saveWithDlsiteCover`）で作品フォルダーへ反映する。反映しなかったときは、ほかの項目は反映して成功とし、応答の `coverSkipped`（`not_cached`・`unreadable`・`outside_root`。カバーを選んでいない・DLsiteにカバーが無いときは `null`）に理由を返す。クライアントは既存の通知に「カバーは適用できませんでした」を添える（[ADR-0036](adr/0036-dlsite-cover-skipped-reason-and-candidate-refresh.md)）。保存名は作品の配置から決まる。メタ保存に失敗したときは新しいカバーを消して旧カバーへ戻す。適用の処理はDLsiteへHTTPを出さない。
 
-**追加（候補の追加・Filesの作品登録）**: 未登録の候補は `POST /scan/candidates/register`（候補のパスと反映項目のフラグ。1リクエストの上限は `SCAN_CANDIDATE_REGISTER_MAX_PATHS`、クライアントが分割して送る）、Filesは `POST /works`（rjCode・title・tags・applyCover・applyUrl）で追加する。どちらもクライアントからDLsiteの取得結果は受け取らず、サーバーがRJコード（候補は候補一覧の値、Filesは入力）でキャッシュを引く。使うのはTTL内でoutcomeが `ok` のsnapshotを解析できたときだけで、TTL切れ・キャッシュに無い・該当なし・失敗・`parse_error`・RJコードなしはDLsite情報なしとしてフォルダー名・入力のまま追加する。組み立ては `planDlsiteRegistration`（`shared/src/dlsite.ts`）を2つのアダプタと2入口が共有し、`appliedTags` は「DLsiteのタグ」と「最終的なタグ」の共通部分になる。カバーはカバーキャッシュだけから、保存の共通手順（`saveWithDlsiteCover`）で作品フォルダーへ置く。置かなかったときは作品詳細の適用と同じく、追加を続けて `coverSkipped` に理由を返す（`POST /works` の応答と、`POST /scan/candidates/register` の `registered` の各要素）。追加の処理はDLsiteへHTTPを出さない。
+**追加（候補の追加・Filesの作品登録）**: 未登録の候補は `POST /scan/candidates/register`（候補のパスと反映項目のフラグ。1リクエストの上限は `SCAN_CANDIDATE_REGISTER_MAX_PATHS`、クライアントが分割して送る）、Filesは `POST /works`（rjCode・title・tags・applyCover・applyUrl）で追加する。どちらもクライアントからDLsiteの取得結果は受け取らず、サーバーがRJコード（候補は候補一覧の値、Filesは入力）でキャッシュを引く。使うのはTTL内でoutcomeが `ok` のsnapshotを解析できたときだけで、TTL切れ・キャッシュに無い・該当なし・失敗・`parse_error`・RJコードなしはDLsite情報なしとしてフォルダー名・入力のまま追加する。組み立ては `planDlsiteRegistration`（`shared/src/dlsite.ts`）を2つのアダプタと2入口が共有し、`appliedTags` は「DLsiteのタグ」と「最終的なタグ」の共通部分になる。カバーはカバーキャッシュだけから、保存の共通手順（`saveWithDlsiteCover`）で作品フォルダーへ置く。置かなかったときは作品ページの適用と同じく、追加を続けて `coverSkipped` に理由を返す（`POST /works` の応答と、`POST /scan/candidates/register` の `registered` の各要素）。追加の処理はDLsiteへHTTPを出さない。
 
 **カバーの保存名**: 作品の配置（[ADR-0032](adr/0032-work-placement-from-meta-path.md)）から決まり、`dlsiteCoverBaseName`（`shared/src/workPlacement.ts`）が導く。フォルダー形式は `dlsite_cover.<ext>`、単一ファイル形式はメタ名の `.mimimilli.json` を置き換えた `<stem>.dlsite_cover.<ext>`。同じフォルダーの単一ファイル作品どうしで上書きし合わない（[ADR-0035](adr/0035-dlsite-cover-name-from-placement.md)）。同名の既存カバーは退避してから置き、メタ保存の成否で退避を消すか戻す。
 
@@ -100,7 +100,7 @@ TTLは `DEFAULT_DLSITE_CACHE_TTLS_MS`（`shared/src/dlsite.ts`）の定数で固
 
 HTMLの転送・展開サイズには上限があり（既定2 MiB / 8 MiB、`DEFAULT_DLSITE_CACHE_MAX_TRANSFER_BYTES` / `DEFAULT_DLSITE_CACHE_MAX_EXPANDED_BYTES`）、gzip展開時にも `zlib` の `maxOutputLength` で同じ上限を渡してgzip bombを防ぐ。転送サイズの上限はHTTP応答にだけ課す。CLIのローカルファイルimportは転送を伴わないため、展開後サイズの上限だけで判定する。
 
-取得が失敗した作品は、HTTPレスポンスまたはパース結果を DLsite キャッシュへ記録する。`mimimilli.json`は変更しない。キャッシュ更新後、scan・取得ジョブ・手動fetch はいずれも、`mimimilli.json`の正本とキャッシュを合成して `work_dlsite.state_json` を再投影する（`dlsiteProjection.ts`）。これにより作品詳細の取得失敗・パース失敗の警告が、フルスキャンを待たずに反映される。`offline` 由来の miss はキャッシュにも catalog にも書かない。
+取得が失敗した作品は、HTTPレスポンスまたはパース結果を DLsite キャッシュへ記録する。`mimimilli.json`は変更しない。キャッシュ更新後、scan・取得ジョブ・手動fetch はいずれも、`mimimilli.json`の正本とキャッシュを合成して `work_dlsite.state_json` を再投影する（`dlsiteProjection.ts`）。これにより作品ページの取得失敗・パース失敗の警告が、フルスキャンを待たずに反映される。`offline` 由来の miss はキャッシュにも catalog にも書かない。
 
 キャッシュ hit（HTTPを試みなかった）で、投影済みの `status`・`error`・`errorKind` がキャッシュ内容とすでに一致しているときは、catalog への再投影を省略してよい（実装は経路ごとに投影関数を呼ぶ。副作用は同一状態の upsert にとどまる）。`lastAttemptAt` は実HTTPを試みたときだけキャッシュに記録され、投影時に catalog へ載る。cache hit では更新しない。
 
@@ -198,11 +198,11 @@ importはHTML snapshotを成功記録として書き直すため、取り込ん�
 - 取得失敗記録（`dlsite_fetch_failures`）。404・通信失敗はTTLが3日・1時間と短く、アーカイブしてもすぐ期限切れになる
 - カバー画像（`dlsite_cover_entries`）。ローカルにカバーがない作品は、HTMLがcache hitしてもカバー取得へ進む。適用済み作品のカバーは作品フォルダーへ保存されるため通常は再取得されない
 
-失敗の記録を無視して取り直したい場合は、`POST /dlsite/:id/fetch?force=true` や `POST /dlsite/fetch-by-code?force=true` を使う（TTL内で解析できるokのsnapshotは使うので、オフライン設定でも成功する）。作品詳細の「取得」とFilesの「取得」は、ユーザーが1件の結果を待って押す取り直しなので、クライアントは常にforce付きで呼ぶ（失敗の記録を無視して取り直す）。キャッシュの行自体を消したい場合は、TTLが切れるのを待って `cleanup` する。
+失敗の記録を無視して取り直したい場合は、`POST /dlsite/:id/fetch?force=true` や `POST /dlsite/fetch-by-code?force=true` を使う（TTL内で解析できるokのsnapshotは使うので、オフライン設定でも成功する）。作品ページの「取得結果を確認」とFilesの「取得」は、ユーザーが1件の結果を待って押す取り直しなので、クライアントは常にforce付きで呼ぶ（失敗の記録を無視して取り直す）。キャッシュの行自体を消したい場合は、TTLが切れるのを待って `cleanup` する。
 
 ## 取得失敗・パース失敗の検知
 
-`errorKind` は取得ジョブ・同期取得（`POST /dlsite/:id/fetch`・`POST /dlsite/fetch-by-code`）で失敗を記録したときに更新される。取得のあとは、同じRJコードを持つ全作品の投影が更新される。作品詳細の警告（`WorkStatusWarnings`）は、`shared/src/dlsite.ts` の述語で作品の `work.dlsite` を判定して出す。
+`errorKind` は取得ジョブ・同期取得（`POST /dlsite/:id/fetch`・`POST /dlsite/fetch-by-code`）で失敗を記録したときに更新される。取得のあとは、同じRJコードを持つ全作品の投影が更新される。作品ページの警告（`WorkStatusWarnings`）は、`shared/src/dlsite.ts` の述語で作品の `work.dlsite` を判定して出す。
 
 - `isRjCodeMissing`: `rjCode === null` かつ `status !== skipped`
 - `isDlsiteFetchFailed`: `status` が `not_found`、または `error` かつ `errorKind !== parse_error`
