@@ -132,7 +132,7 @@ smokeテストの注意:
 
 ## プレイヤーのアーキテクチャ
 
-プレイヤーの UI と audio ランタイムは `client/src/features/player/`、再生状態機械とコマンド層は他 feature からも使うため `client/src/entities/player/model/` に置く。UIは「画面下バー + 右下ポップアップ」（`PlayerDock.tsx` が AnimatePresence で切替）と、バーとポップアップの ⤢ から開く集中モード（カバー全面の層）の構成。作品のトラック一覧やタグはプレイヤーに持たず、作品ページに置く（[ADR-0044](adr/0044-work-page-single-view-inline-edit.md)）。集中モードの開閉は AppRoute の層（履歴エントリーの状態にだけ持ち、URL は下の画面のまま）が正で、開いている間は `PlayerDock` を描画しない。
+プレイヤーの UI と audio ランタイムは `client/src/features/player/`、再生状態機械とコマンド層は他 feature からも使うため `client/src/entities/player/model/` に置く。UIは「画面下バー + 右下ポップアップ」（`PlayerDock.tsx` が AnimatePresence で切替）と、バーとポップアップの ⤢ から開く集中モード（カバー全面の層）の構成。作品のトラック一覧やタグはプレイヤーに持たず、作品ページに置く（[ADR-0044](adr/0044-work-page-single-view-inline-edit.md)）。集中モードの開閉は AppRoute の層（履歴エントリーの状態にだけ持ち、URL は下の画面のまま）が正で、開いている間も `PlayerDock` は描画したまま inert にして集中モードの下に隠す。
 
 状態遷移は `PlayerController` 状態機械に集約している。model 層の分担（特記のないものは `features/player/model/`）:
 
@@ -141,7 +141,7 @@ smokeテストの注意:
 - `entities/player/model/playerRuntime.ts`: controller と React の間で共有する参照型（`PlayerRuntimeRefs` / `PendingResume` 等。engine ハンドルとロードのクリーンアップだけを ref で持つ）
 - `entities/player/model/atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。`toPlayerCoreState` で controller state から導出）
-  - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。timeupdate 毎に更新。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf だけが subscribe**する。親コンポーネント（BarContent / PopupContent / 集中モードの外枠）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
+  - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。timeupdate 毎に更新。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
 - `model/playerPresentationAtoms.ts`: プレイヤーの表示状態（いずれも localStorage 永続）
   - `playerUiModeAtom`（bar⇄popup）
 - `entities/player/model/audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended コールバック
@@ -152,11 +152,13 @@ smokeテストの注意:
 - `entities/player/model/usePlayerActions.ts`: 状態を持たず `PlayerController` へ dispatch するだけの薄いアクション束。`play` / `togglePlay` / `seek` / `seekRelative` / `setVolume` / `setLoop` / `nextTrack` / `prevTrack` / `setTrackIndex` / `playWithResume` / `setPlaybackRate` / `setChannelSwap`（L⇄R入替）/ `setABPoint`・`setABPointAt`・`clearABRepeat`（A-Bリピート。a < b のときだけ成立、B→A の順で設定すると自動で入れ替え）。レジュームの定期保存は `persistTick`（5秒間隔、`status === "playing"` のときだけ実際に保存する）
 - `entities/player/model/usePlayWork.ts` / `workPlaybackRequest.ts`: 作品の再生開始の唯一の入口。`usePlayWork()` の `playWork(work, trackIndex)` / `resumeWork(work)` を各画面が直接呼ぶ。`requestWorkPlayback` が再生準備（`prepareWorkPlayback` → キャッシュ更新）と `PlayerController.playRequests` による鮮度確認（待ち中に後続要求・停止・別の再生開始があれば捨てる）、失敗時のトースト（root 再設定中のエラーは除く）を担い、通常再生と続きから再生の違いは開始処理だけ。root 再設定時は `rootReconfigurationController` が `stop()` を呼び、未完了の要求も無効になる
 - `model/usePlayer.ts`（`usePlayerRuntime`）: controller ⇄ audioEngine ⇄ atoms を橋渡しするランタイム。`<PlayerRuntime />` 内でだけ呼ぶ
-- 集中モードの間は TopBar/AddressBar/サイドバーを inert 化し、フォーカスを ⤡ へ移す（Esc は集中モードだけを閉じる）
-- `ui/PlayerDock.tsx`: バー⇄ポップアップの外枠・層切替。層が開いている間は描画しない
-- `ui/BarContent.tsx`（画面下バー）: カバー / トラック名 / 再生切替 + バー下辺に貼り付くシークバー（時間表示なし）。バークリックでポップアップへ
-- `ui/PopupContent.tsx`（右下ポップアップ）: 大カバー / シーク / 前・次・ループ / ±10秒 / 倍速 / 音量 / 再生オプション（A-Bリピート・左右の入れ替え）/ 作品ページへ / 集中モードへ
-- 集中モードの層: 開閉・Esc・再生していないのに開いていたときの外し方（閉じるときと同じく履歴を1件戻り、戻り先が無ければ置き換えで層を外す）を持つ。中身はビューポート全面のカバーとミニコントロール
+- 集中モードの間は `AppShell` が TopBar/AddressBar/サイドバー/本文と、バー・ポップアップ（`PlayerDock`）を inert 化し、フォーカスを ⤡ へ移す。閉じたら開いたボタンへ戻す（Esc は集中モードだけを閉じる）
+- `ui/PlayerDock.tsx`: バー⇄ポップアップの外枠・切替。集中モードの間も描画したまま
+- `ui/BarContent.tsx`（画面下バー）: カバー / トラック名・作品名（作品ページへ）/ 前・再生切替・次 / ポップアップへ / 集中モードへ / 再生を終える + バー下辺に貼り付くシークバー（`BarSeekStrip`。時間表示なし）。バークリックでポップアップへ
+- `ui/PopupContent.tsx`（右下ポップアップ）: 作品ページへ・バーへ・集中モードへ / 大カバー / シーク（`PopupSeek`）/ 前・次・ループ / ±10秒 / 倍速 / 音量 / 再生オプション
+- `ui/PlaybackOptionsMenu.tsx`: 再生オプションのメニュー（A-Bリピートの A・B の設定と解除、左右の入れ替え）。A を設定する前は今の位置を出す `CurrentTime` だけが高頻度 atom を読む
+- `ui/AbRepeatMarks.tsx`: A-B リピートの区間と A・B の印。バーとポップアップのシークで共用
+- `ui/FocusMode.tsx`（集中モードの層）: 開閉・Esc・フォーカスの移し戻し・再生していないのに開いていたときの外し方（閉じるときと同じく履歴を1件戻り、戻り先が無ければ置き換えで層を外す）を持つ。中身はビューポート全面のカバーと、シーク（`ui/FocusSeek.tsx`）・ミニコントロール（`ui/FocusMiniControls.tsx`）。マウスが止まったら操作を隠す判定は `model/useFocusIdle.ts`
 - `ui/useSeekDrag.ts`: シーク操作の共通フック（バー・ポップアップ・集中モードで共用）
 
 ### ⚠ 自動検証の限界（音声）
