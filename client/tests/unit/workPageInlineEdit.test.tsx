@@ -426,8 +426,15 @@ describe("作品ページのタイトル", () => {
   });
 
   it("正本が壊れていて保存できないときは編集の入口を止めて理由を出す", async () => {
+    // 保存の時点で壊れたので、取り直しの読み込みも同じ理由で失敗する
+    let broken = false;
+    const parseError = () => apiError(422, "parse_error", "mimimilli.json が壊れています");
     installApi({
-      "PATCH /api/works/:id": () => apiError(422, "parse_error", "mimimilli.json が壊れています"),
+      "GET /api/works/:id/source": () => (broken ? parseError() : source),
+      "PATCH /api/works/:id": () => {
+        broken = true;
+        return parseError();
+      },
     });
     renderPage();
     const input = await openTitleInput();
@@ -439,6 +446,20 @@ describe("作品ページのタイトル", () => {
       "true",
     );
     expect(screen.queryByRole("button", { name: "タグ「癒し」を外す" })).toBeNull();
+  });
+
+  it("保存で止めた編集は、取り直した source を読めたら解く", async () => {
+    installApi({
+      "PATCH /api/works/:id": () => apiError(409, "conflict", "同じ ID の作品があります"),
+    });
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    await waitFor(() => expect(api.requestsTo("GET /api/works/:id/source")).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "タイトルを変更" })).toBeEnabled(),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("source を読めないときも編集を止める", async () => {

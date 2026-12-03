@@ -93,6 +93,8 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   const sourceQuery = useQuery({
     queryKey: sourceKey,
     queryFn: ({ signal }) => getWorkEditSnapshot(work.id, { signal }),
+    // 同じ値を読み直したときも、保存で止めた編集を解くために描き直す
+    notifyOnChangeProps: ["data", "error", "dataUpdatedAt"],
   });
   const tagsQuery = useQuery(allTagsQueryOptions);
   const { tagPrefixes } = useTagPrefixes();
@@ -102,18 +104,18 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   const toast = useToast();
   const busyRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
-  /** 保存が parse_error・conflict で止まった。at より後に source を読めたら解く */
-  const [saveBlock, setSaveBlock] = useState<{ message: string; at: number } | null>(null);
+  /** 保存が parse_error・conflict で止まった。止めた時点より後に source を読めたら解く */
+  const [saveBlock, setSaveBlock] = useState<{ message: string; readCount: number } | null>(null);
   const [projection, setProjection] = useState<WorkProjection | null>(null);
   const [confirmingRemoveTag, setConfirmingRemoveTag] = useState<NormalizedTag | null>(null);
 
   const snapshot = sourceQuery.data ?? null;
+  const sourceReadCount = () => queryClient.getQueryState(sourceKey)?.dataUpdateCount ?? 0;
   const readBlock = sourceQuery.error
     ? (sourceCommandBlockMessage(sourceQuery.error) ?? SOURCE_UNREADABLE_MESSAGE)
     : null;
   const blockedMessage =
-    readBlock ??
-    (saveBlock && sourceQuery.dataUpdatedAt <= saveBlock.at ? saveBlock.message : null);
+    readBlock ?? (saveBlock && sourceReadCount() <= saveBlock.readCount ? saveBlock.message : null);
   const canEditSource = snapshot !== null && blockedMessage === null;
 
   const latestSnapshot = () => queryClient.getQueryData<WorkEditSnapshot>(sourceKey) ?? null;
@@ -132,7 +134,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
       return { status: "saved" };
     } catch (cause) {
       const block = sourceCommandBlockMessage(cause);
-      if (block) setSaveBlock({ message: block, at: Date.now() });
+      if (block) setSaveBlock({ message: block, readCount: sourceReadCount() });
       refetchSource();
       if (block) return { status: "blocked" };
       if (cause instanceof ApiRequestError && cause.code === "source_changed") {
