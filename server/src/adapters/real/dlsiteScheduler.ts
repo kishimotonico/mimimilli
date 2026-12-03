@@ -197,6 +197,11 @@ export class DlsiteScheduler {
     return Math.min(Number.MAX_SAFE_INTEGER, this.now() + delay);
   }
 
+  private remainingWaitMs(): number {
+    const now = this.now();
+    return Math.max(0, this.nextStartAt - now, this.cooldownUntil - now);
+  }
+
   private async start<T>(
     operation: () => Promise<T>,
     signal?: AbortSignal,
@@ -209,14 +214,16 @@ export class DlsiteScheduler {
     try {
       await waitForQueue(previous, signal);
       if (signal?.aborted) throw abortError();
-      const waitMs = Math.max(0, this.nextStartAt - this.now(), this.cooldownUntil - this.now());
-      if (
-        waitMs > MAX_DLSITE_TIMER_MS ||
-        (deadline !== undefined && this.addDelay(waitMs) > deadline)
-      ) {
-        throw new Error("DLsiteリクエストの総期限を超過しました");
+      // タイマーが早く戻っても間隔を割らないよう、起床のたびに残りを再計算する
+      for (let waitMs = this.remainingWaitMs(); waitMs > 0; waitMs = this.remainingWaitMs()) {
+        if (
+          waitMs > MAX_DLSITE_TIMER_MS ||
+          (deadline !== undefined && this.addDelay(waitMs) > deadline)
+        ) {
+          throw new Error("DLsiteリクエストの総期限を超過しました");
+        }
+        await this.sleep(waitMs, signal);
       }
-      if (waitMs > 0) await this.sleep(waitMs, signal);
       if (signal?.aborted) throw abortError();
       const startedAt = this.now();
       this.nextStartAt = startedAt + this.config.requestIntervalMs;
