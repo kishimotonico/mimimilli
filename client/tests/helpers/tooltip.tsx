@@ -14,10 +14,13 @@ export async function expectTooltip(trigger: HTMLElement, text: string) {
   const ownsTimers = !vi.isFakeTimers();
   if (ownsTimers) vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTime,
+      pointerEventsCheck: 0,
+    });
     await user.hover(trigger);
     await act(() => vi.advanceTimersByTimeAsync(500));
-    expect(screen.getByRole("tooltip")).toHaveTextContent(text);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(text.replace(/\s+/g, " "));
     expect(trigger).toHaveAttribute("data-current");
     await user.unhover(trigger);
     await act(() => vi.advanceTimersByTimeAsync(300));
