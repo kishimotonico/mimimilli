@@ -7,6 +7,7 @@ import { useAtomValue } from "jotai";
 import Modal, { ModalHeader } from "../../../shared/ui/dialog/Modal";
 import { cn } from "../../../shared/lib/cn";
 import { isFocusLost } from "../../../shared/lib/isFocusLost";
+import { useLatest } from "../../../shared/lib/useLatest";
 import { I } from "../../../shared/ui/Icon";
 import { useToast } from "../../../shared/ui/useToast";
 import { useScanJobStore, useScanning } from "../../../entities/scan/useScanJob";
@@ -70,6 +71,7 @@ export default function ScanModal({
     updated: recordQuery.isPending,
   };
   const [activeTab, setActiveTab] = useActiveTab(counts, pending);
+  const activeTabRef = useLatest(activeTab);
   const landingLoading = useDelayedLoading(activeTab === null);
   const tabsRef = useRef<ScanTabsHandle>(null);
   const unregisteredPanelRef = useRef<HTMLDivElement>(null);
@@ -104,7 +106,7 @@ export default function ScanModal({
       variant: coverNote ? "warning" : "success",
       priority: "notice",
     });
-    if (remainingCandidates === 0) {
+    if (remainingCandidates === 0 && activeTabRef.current === "unregistered") {
       // 未登録のパネルが消えるので、フォーカスがそこにあったなら、切り替えの描画のあと選択中のタブへ移す
       const moveFocus =
         unregisteredPanelRef.current?.contains(document.activeElement) || isFocusLost();
