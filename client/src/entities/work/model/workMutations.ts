@@ -54,6 +54,7 @@ import {
   updateCachesAfterPlayHistoryChange,
   updateCachesAfterRegistration,
   updateCachesAfterSourceEdit,
+  updateCachesAfterPlayHistoryRestoreFailure,
   updateCachesAfterSourceEditFailure,
   updateCachesAfterUnregistration,
   updateCachesAfterWorkReload,
@@ -172,7 +173,8 @@ export function useRestorePlayHistoryMutation() {
     mutationFn: ({ workId, history }) => restorePlayHistory(workId, history),
     onSuccess: (_data, { workId, history }) =>
       updateCachesAfterPlayHistoryChange(queryClient, workId, history),
-    onError: (_error, { workId }) => updateCachesAfterSourceEditFailure(queryClient, workId),
+    onError: (_error, { workId }) =>
+      updateCachesAfterPlayHistoryRestoreFailure(queryClient, workId),
   });
 }
 

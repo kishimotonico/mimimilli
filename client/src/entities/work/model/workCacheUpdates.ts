@@ -140,6 +140,14 @@ export async function updateCachesAfterPlayHistoryChange(
   ]);
 }
 
+/** 再生履歴を戻せなかった後。どこまで戻ったか分からないので、作品の詳細を読み直す */
+export function updateCachesAfterPlayHistoryRestoreFailure(
+  queryClient: QueryClient,
+  workId: string,
+): Promise<void> {
+  return invalidateWorkDetail(queryClient, workId);
+}
+
 /** 登録（候補一括・Files 単体）の成功後。取り直した候補を返す。取り直せなかったときは null */
 export async function updateCachesAfterRegistration(
   queryClient: QueryClient,

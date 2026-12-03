@@ -47,18 +47,89 @@ describe("useWorkPlayHistoryClear", () => {
     expect(setup().result.current.blockedByPlayback).toBe(false);
   });
 
-  it("消したあとに作品が読み込まれたら元に戻すを取り下げる", async () => {
+  it("消したあとに作品が読み込まれたら元に戻すを取り下げ、押されても戻さない", async () => {
     vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue({ resume, lastPlayedAt });
+    const restore = vi.spyOn(workApi, "restorePlayHistory").mockResolvedValue();
     const { result, rerender } = setup();
 
     await act(() => result.current.clear());
-    await waitFor(() =>
-      expect(toastRequests().some((t) => t.actionLabel === "元に戻す")).toBe(true),
-    );
+    let undo: (() => void) | undefined;
+    await waitFor(() => {
+      undo = toastRequests().find((t) => t.actionLabel === "元に戻す")?.onAction;
+      expect(undo).toBeDefined();
+    });
     rerender({ loaded: true });
     await waitFor(() =>
       expect(toastRequests().some((t) => t.actionLabel === "元に戻す")).toBe(false),
     );
+    act(() => undo!());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it("消している間に作品が読み込まれたら、元に戻すを出さずに消したことだけ伝える", async () => {
+    let finish: (() => void) | undefined;
+    vi.spyOn(workApi, "clearPlayHistory").mockImplementation(
+      () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+    );
+    const { result, rerender } = setup();
+
+    let pending: Promise<void> | undefined;
+    act(() => {
+      pending = result.current.clear();
+    });
+    await waitFor(() => expect(finish).toBeDefined());
+    rerender({ loaded: true });
+    await act(async () => {
+      finish!();
+      await pending;
+    });
+    const toast = toastRequests().find((t) => t.message === "再生履歴を消しました");
+    expect(toast).toBeDefined();
+    expect(toast!.actionLabel).toBeUndefined();
+  });
+
+  it("消している間は項目を無効にし、続けて押しても1回しか消さない", async () => {
+    let finish: (() => void) | undefined;
+    const clearApi = vi
+      .spyOn(workApi, "clearPlayHistory")
+      .mockImplementation(
+        () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+      );
+    const { result } = setup();
+
+    let pending: Promise<void> | undefined;
+    act(() => {
+      pending = result.current.clear();
+    });
+    expect(result.current.canClear).toBe(false);
+    await act(() => result.current.clear());
+    expect(clearApi).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finish!();
+      await pending;
+    });
+    expect(result.current.canClear).toBe(true);
+  });
+
+  it("消している間に画面を離れたら、元に戻すを出さない", async () => {
+    let finish: (() => void) | undefined;
+    vi.spyOn(workApi, "clearPlayHistory").mockImplementation(
+      () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+    );
+    const { result, unmount } = setup();
+
+    let pending: Promise<void> | undefined;
+    act(() => {
+      pending = result.current.clear();
+    });
+    await waitFor(() => expect(finish).toBeDefined());
+    unmount();
+    finish!();
+    await pending;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(toastRequests().some((t) => t.actionLabel === "元に戻す")).toBe(false);
   });
 
   it("消すと詳細の履歴が消えトーストを出し、元に戻すで消す前の値を書き戻す", async () => {
