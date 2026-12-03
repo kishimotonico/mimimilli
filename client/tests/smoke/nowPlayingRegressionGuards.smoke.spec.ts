@@ -106,3 +106,29 @@ test("ダイアログ表示中は、フォーカスが BODY でも Space で再�
 
   assertNoErrors(tracker);
 });
+
+test("バーの音量ポップオーバー: サムを掴んでポップオーバーの外で離しても閉じない", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  await page.getByText("ツンデレ後輩ちゃんの秘密のお世話ボイス", { exact: false }).click();
+  await page.locator(".mle-prv").getByRole("button", { name: "最初から再生" }).click();
+  await page.getByRole("button", { name: /^音量 \d+%$/ }).click();
+
+  const thumb = page.locator(".mle-bar1__volpop").getByRole("slider", { name: "音量" });
+  await expect(thumb).toBeFocused();
+  const box = (await thumb.boundingBox())!;
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX - 40, startY, { steps: 4 });
+  await page.mouse.move(startX - 400, startY - 300, { steps: 6 });
+  await page.mouse.up();
+
+  await expect(thumb).toHaveAttribute("aria-valuenow", "0");
+  await expect(thumb).toBeVisible();
+  assertNoErrors(tracker);
+});

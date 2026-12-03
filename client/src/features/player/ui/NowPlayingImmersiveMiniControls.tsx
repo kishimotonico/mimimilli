@@ -4,7 +4,7 @@
 // （トラック切替では再表示されない）。削除するときは以下を消すだけでよい:
 //   - このファイル
 //   - NowPlayingImmersive 側の import・JSXでの呼び出し・idle propsの受け渡し
-//   - now-playing-immersive.css の .mle-nowplaying__immersive-minicontrols* 3ルール
+//   - now-playing-immersive.css の .mle-nowplaying__immersive-minicontrols* のルール
 
 import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";

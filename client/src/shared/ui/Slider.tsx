@@ -1,4 +1,4 @@
-import type { KeyboardEvent, Ref } from "react";
+import type { KeyboardEvent, PointerEvent, Ref } from "react";
 import { Slider as ArkSlider } from "@ark-ui/react/slider";
 import { cn } from "../lib/cn";
 
@@ -51,6 +51,12 @@ export default function Slider({
     onValueChange(Math.min(max, Math.max(min, value + direction * delta)));
   };
 
+  // zag は document で move/up を見るだけで、サムの pointerdown は伝播も止める。外で離した click が祖先へ届かないよう、capture 段で Root に捕捉させる
+  const captureDrag = (e: PointerEvent<HTMLElement>) => {
+    if (disabled || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
   return (
     <ArkSlider.Root
       className={cn("mle-slider", className)}
@@ -61,6 +67,7 @@ export default function Slider({
       disabled={disabled}
       thumbAlignment="center"
       aria-label={[label]}
+      onPointerDownCapture={captureDrag}
       onValueChange={({ value: next }) => onValueChange(next[0] ?? value)}
     >
       <ArkSlider.Control className="mle-slider__control">
