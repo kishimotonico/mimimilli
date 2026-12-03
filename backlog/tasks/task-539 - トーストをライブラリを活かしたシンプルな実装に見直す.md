@@ -1,10 +1,10 @@
 ---
 id: TASK-539
 title: トーストを Ark の Toast に載せ替え、エラーと取り消しを並べて出せるようにする
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-27 19:57'
-updated_date: '2026-12-03 02:42'
+updated_date: '2026-12-03 03:01'
 labels:
   - ui
 dependencies: []
@@ -34,22 +34,14 @@ priority: medium
 - [x] #7 docs/design-system.md のトーストの節と ADR-0043 が実装と一致し、pnpm check && pnpm test と pnpm test:smoke が通る
 <!-- AC:END -->
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 調査メモは doc-14。
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+トーストを自作の単一ホスト（優先順位 error > action > notice で1件を選び、負けた要求を即時破棄）から Ark の Toast（max 3）に載せ替え、エラーと取り消しを並べて出せるようにした。エラーを出したまま自作スマートフォルダーを削除・検索の保存を上書きしても取り消しが破棄されない。発行元ごとにエラー用・通常用の id を持ち、再発行は remove→create（zag は閉じ中の id への create を捨て、同じ type の再発行では寿命を取り直さないため）。toaster 操作は queueMicrotask で遅らせる（zag の flushSync の警告回避）。action を押すと閉じ、onDismiss は寿命・閉じるボタン・Esc だけで呼ぶ。toastRequestsAtom・pickToastRequest・DialogLayer のトースト特例などを削除し、ADR-0043 のトーストの逸脱を解消。試作で、ダイアログの上で押せる（zag の dismissable branch）・再生バーの上の位置を保てる・ダイアログ内から Alt+T では FocusTrap に戻されて届かない、を確かめ ADR-0043 に記載。レビューで、タグの取り消しが失敗・保存中のときに再試行できなくなる退行と、WorkTagEditor が再レンダーのたびにトーストを出し直す件を直した。検証: pnpm check && pnpm test（1846件）、smoke 全体（652eb373）と関連 spec（00235d02）、ネットワーク変化で落ちた回は静かな窓で再実行。Opus の副作用レビュー（途中で誤って走らせた prettier の混入が無いことを45ファイル全部で確認）と Fable の最終レビューを通過。調査は doc-14。
+<!-- SECTION:FINAL_SUMMARY:END -->
