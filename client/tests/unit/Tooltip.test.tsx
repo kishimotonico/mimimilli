@@ -161,7 +161,9 @@ describe("ツールチップ", () => {
 
   it("表示中の Esc を消費せず、ツールチップは閉じる", async () => {
     const onInputKey = vi.fn();
-    const onWindowKey = vi.fn();
+    const windowKeys: { key: string; defaultPrevented: boolean }[] = [];
+    const onWindowKey = (e: KeyboardEvent) =>
+      windowKeys.push({ key: e.key, defaultPrevented: e.defaultPrevented });
     window.addEventListener("keydown", onWindowKey);
     renderHost(
       <>
@@ -178,7 +180,7 @@ describe("ツールチップ", () => {
     await flush(200);
     expect(tip()).toBeNull();
     expect(onInputKey).toHaveBeenCalledWith("Escape");
-    expect(onWindowKey.mock.calls.some(([e]) => e.key === "Escape")).toBe(true);
+    expect(windowKeys).toContainEqual({ key: "Escape", defaultPrevented: false });
     window.removeEventListener("keydown", onWindowKey);
   });
 
