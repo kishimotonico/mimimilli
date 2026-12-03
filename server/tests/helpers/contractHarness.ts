@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { emptyMetaDlsiteState, META_FILE_NAME, type MetaFile } from "@mimimilli/shared";
 import type { DataAdapter } from "../../src/adapter/index.ts";
 import { createApp } from "./testApp.ts";
+import { appendSuppressedError } from "../../src/lib/suppressedError.ts";
 import {
   createFixtureAdapter,
   type FixtureAdapterOptions,
@@ -188,7 +189,11 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
       },
     };
   } catch (error) {
-    await directory.cleanup();
+    try {
+      await directory.cleanup();
+    } catch (cleanupError) {
+      appendSuppressedError(error, cleanupError);
+    }
     throw error;
   }
 }
@@ -218,7 +223,11 @@ export function defineContract(library: ContractLibrary, defaults: ContractOptio
         errors.push(error);
       }
     }
-    if (errors.length > 0) throw new AggregateError(errors, "shared harness の dispose に失敗");
+    if (errors.length > 0) {
+      queueMicrotask(() => {
+        throw new AggregateError(errors, "shared harness の dispose に失敗");
+      });
+    }
   });
 
   const sharedHarness = (kind: AdapterKind): Promise<BuiltHarness> => {
@@ -241,12 +250,12 @@ export function defineContract(library: ContractLibrary, defaults: ContractOptio
     };
     for (const kind of kinds) {
       if (shared) {
-        describe(`shared ${kind}`, () => {
+        describe(`${name} (${kind})`, () => {
           let harness: ContractHarness;
           beforeAll(async () => {
             harness = (await sharedHarness(kind)).harness;
           }, SHARED_BUILD_TIMEOUT_MS);
-          test(`${name} (${kind})`, async () => {
+          test("shared", async () => {
             await run(harness);
           });
         });

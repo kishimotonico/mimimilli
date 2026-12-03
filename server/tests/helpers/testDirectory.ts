@@ -59,10 +59,12 @@ export interface TestDirectoryOptions {
 
 /**
  * os.tmpdir() 配下にテスト専用ディレクトリを作る。
- * 呼び出したスコープ（テスト本体ならそのテスト、describe・ファイル直下ならその終了）の終わりに自動で消す。
+ * 呼び出したスコープの終わりに自動で消す。登録する afterAll の順序はスコープで違う。
+ * - テスト本体の中: 後に登録したものが先に走る（t.after と同じスタック）。資源より先にディレクトリを作る
+ * - ファイル直下・describe 直下: 登録順（FIFO）。close より先に削除が走ることがあるので、資源を持つなら cleanup() で閉じる順序を揃える
+ * - beforeAll・beforeEach の中: その直後（beforeEach ならそのテストの後、beforeAll ならテストより前）に走る。フックの中では manual: true にして自分で cleanup() を呼ぶ
  * 後始末の失敗は、同じスコープの残りの afterAll を止めないよう microtask から再送出する（直列でも --parallel でもプロセスが失敗で終わる）。
- * beforeAll・beforeEach の中で呼ぶと、登録した afterAll がその直後（テストより前）に走ってディレクトリが消える。フックの中では manual: true にして自分で cleanup() を呼ぶ。
- * 資源を閉じる順序が要るときも cleanup() を呼べる（2回目以降は何もしない）。
+ * cleanup() は何度呼んでもよい（2回目以降は何もしない）。
  */
 export function makeTestDirectory(name: string, options: TestDirectoryOptions = {}): TestDirectory {
   const path = mkdtempSync(join(tmpdir(), `mimimilli-${name}-`));

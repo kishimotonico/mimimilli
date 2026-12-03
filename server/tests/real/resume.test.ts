@@ -16,9 +16,8 @@ import {
   getTestWork,
   saveTestResume,
 } from "../helpers/workTestUtils.ts";
-import { makeTestScope } from "../helpers/testDirectory.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
-import { makeTestDirectory } from "../helpers/testDirectory.ts";
+import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 
 function sampleWork(id: string): Work {
   const playlistId = crypto.randomUUID();
