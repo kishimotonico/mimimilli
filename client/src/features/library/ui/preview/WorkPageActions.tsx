@@ -41,7 +41,7 @@ export function WorkPageActions({
   onUnregister,
 }: WorkPageActionsProps) {
   const menu = useMotionMenu({
-    positioning: { placement: "bottom-end" },
+    positioning: { placement: "bottom-start" },
     onEscapeKeyDown: () => bookmarkMutation.reset(),
   });
 

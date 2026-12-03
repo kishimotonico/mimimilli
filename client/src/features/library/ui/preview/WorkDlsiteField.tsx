@@ -62,7 +62,7 @@ export function WorkDlsiteField({ work, editor }: WorkDlsiteFieldProps) {
                 aria-label="DLsite連携を開く"
                 aria-expanded={open}
                 className={cn(
-                  "group -mx-1.5 flex min-h-[26px] w-[calc(100%+12px)] cursor-pointer items-center justify-between gap-2 rounded-1 px-1.5 text-left hover:bg-paper-2",
+                  "group -ml-1.5 flex min-h-[26px] w-[calc(100%+2px)] cursor-pointer items-center justify-between gap-2 rounded-1 px-1.5 text-left hover:bg-paper-2",
                   open && "bg-paper-2",
                 )}
               >

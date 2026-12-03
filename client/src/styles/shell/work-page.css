@@ -235,7 +235,7 @@ a.mle-prv__link:hover > span {
 
 /* 関連URL。行のホバーで ✎・×、見出しのホバーで ＋ */
 .mle-prv__fld-add {
-  margin: -4px 0 -4px 2px;
+  margin: -4px 0 -4px 6px;
   vertical-align: middle;
   opacity: 0;
 }

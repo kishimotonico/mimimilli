@@ -50,7 +50,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="mt-3.5 first:mt-0.5">
+    <section className="mt-3.5 first:mt-1">
       <h3 className="mb-0.5 flex items-center gap-2 font-sans text-label font-semibold tracking-[0.08em] text-ink-2">
         <span>{title}</span>
         <span className="font-mono tracking-normal text-ink-3">{count}</span>
