@@ -1,9 +1,10 @@
 ---
 id: TASK-448
 title: master 由来のライブラリ・サーバーの設計負債を返す
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-11 08:19'
+updated_date: '2026-12-03 10:42'
 labels:
   - refactor
   - triage
@@ -20,5 +21,11 @@ feat/ui-ux-intake（TASK-447）の負債横断調査（2026-09-11）で見つか
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 子タスク4件がすべて完了している
+- [x] #1 子タスク4件がすべて完了している
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+子タスク4件（448.1・448.2 は 5571e8b3 の feat/work-management、448.3・448.4 は b2438b8c の feat/scan-dlsite-redesign）で完了済み。親の閉じ忘れを 2026-12-03 に閉じた。
+<!-- SECTION:FINAL_SUMMARY:END -->
