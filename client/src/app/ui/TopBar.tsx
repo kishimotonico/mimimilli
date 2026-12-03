@@ -26,7 +26,6 @@ function PulseDot({ status, label }: { status: PlaybackStatus; label: string }) 
   return (
     <span
       className={cn("dot", status === "playing" && "is-playing", status === "error" && "is-error")}
-      role="img"
       aria-label={label}
     />
   );
