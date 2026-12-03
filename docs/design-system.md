@@ -52,6 +52,8 @@
 
 再生系のグローバルショートカット（`useGlobalShortcuts`、Space=再生/一時停止、←→=±10秒シーク）とEscapeは、フォーカス位置・ダイアログの有無によって有効範囲が変わる。実装からは読み取りにくい規約なので明記する。
 
+キーの定義は `client/src/shared/lib/shortcuts.ts` が正。ハンドラは `matches`、ツールチップのキー表示は `keys` を読む。
+
 - ダイアログがある間は、フォーカス位置に関わらずグローバルショートカットを全キー無効化する（ダイアログ内でSpaceや矢印キーが背後の再生・seekを変えない）。判定は `hasDialogLayer()`（`layer/layerDom.ts`）で、退出中のダイアログも含み、フォーカスが BODY・content にあるときも止める
 - 除外セレクタ（ネイティブ操作を優先する）: `input, textarea, [contenteditable], [role="menu"], [role="listbox"], button, a`。フォーカスがこれらの中にあれば、Web標準どおりその要素自身の操作（テキスト入力・メニュー操作・ボタン活性化等）を優先し、グローバルショートカットは発火しない
 - ただし常設プレイヤーの操作ボタン（再生/一時停止・前後トラック・±10秒・ループ・チャンネル入替・速度トリガー・音量トリガー）には `data-player-control` 属性を付与しており、この属性を持つ要素にフォーカスがあるときだけ、Spaceは通常のbutton除外をバイパスして常にグローバルの再生/一時停止に回る（矢印キーは対象外で、通常のbuttonと同じくネイティブ動作優先のまま）。判定は`data-player-control`属性で行い、クラス名の文字列一致やDOM構造の推測には頼らない。ボタン自身のネイティブSpace活性化とグローバル側の再生トグルが二重発火しないよう、preventDefaultでボタンの既定動作を止める
@@ -102,6 +104,7 @@
 | 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                          | z-index 41 |
 | ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                                         | z-index 40 |
 | メニュー・ポップオーバー・コンボボックスのリスト・セレクト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50 |
+| ツールチップ（`shared/ui/tooltip/`。body へポータル。`.mle-tooltip`）                                                                                                    | z-index 60 |
 | **グローバルトースト**（`Toast` / `GlobalToast`。Ark UI が最大の z-index を付ける）                                                                                      | **最前面** |
 
 ダイアログは Ark UI の Dialog で、body へポータルし、z-index で重ねる（top layer は使わない）。共通部品は `shared/ui/dialog/DialogLayer.tsx`、外枠（サイズ・角丸14px・1pxの `--line`・`--shadow-modal`・暗幕）と見出し（高さ52px以上、タイトル14px・太字、左右の余白は本文と同じ18pxで左端をそろえる、閉じるは30px角）・フッターは `Modal`・`ModalHeader`・`ModalFooter`、確認は `ConfirmDialog`（`alertdialog`）、画像は `Lightbox`。表の「層の中」の値は再生中の層の重なり文脈の中だけで効き、ルートから見ると 34 なので、ダイアログの 40 と衝突しない。
@@ -136,6 +139,16 @@
 action付きは10秒（`TOAST_ACTION_AUTO_DISMISS_MS`）で自動的に閉じる。hover中・内部要素への
 focus中・ページが隠れている間はタイマーを止め、戻ると残り時間から再開する。`variant="error"` だけは自動消滅
 せず、× ボタンでの手動クローズのみとする（エラーは読み落とし厳禁のため）。
+
+## ツールチップ
+
+操作ボタン・アイコンボタン・層のトリガー・状態ラベル・無効の理由・補足は、`title` 属性でなく `shared/ui/tooltip/` のツールチップで出す（Root の持ち方は ADR-0043）。省略テキストの全文表示（作品名・ファイル名など）は `title` のまま。トーストの×は出さない（`tooltip={null}`）。
+
+- 見た目は `styles/shell/tooltip.css`（`.mle-tooltip`）。`--ink-0` の地・`--paper-1` の文字・角 4px・11px・padding 5px 8px・最大幅 240px（超えたら折り返す。改行は保つ）・矢印なし・薄い影。トーストと同じ系統で一回り小さい。トリガーから 6px 離し、下に出して入らなければ反転する
+- 没入面など暗い面は `InverseTooltips` で包み、地と文字を入れ替える（明るい地・`--ink-0` の文字）
+- ショートカットのある操作（Space 再生/一時停止、←→ 10秒戻る/進む、Ctrl+B サイドバー、Esc 再生中の層を閉じる）だけ、文言の右にキー表示（kbd 風）を右寄せで併記する。没入面の「通常表示に戻す」とダイアログの×には出さない。キーは `shared/lib/shortcuts.ts` から引く
+- 遅延は開く 400ms・閉じる 150ms。キーボードは Tab（Shift+Tab）で来たときだけ開く。層（メニュー・ポップオーバー）が開いている間、そのトリガーのツールチップは出ない
+- 文言は短く、内部の語を出さない。並び順は「並び順: 追加日（新しい順）」、再生の続きは「続きから 3:21」、無効の理由は「保護中のため削除できません」程度。見えている文字と同じ文言は出さない（再生ボタンの「一時停止」など）。同じ操作が複数の面にあるプレイヤーの文言は `features/player/ui/playerControlText.ts` から引く
 
 ## スキャン画面
 
@@ -285,6 +298,7 @@ UI 全体は `client/src/styles/shell/index.css` の `@layer base` で `body { u
 - `quiet` は「確定操作の隣に並ぶキャンセル」専用。単独で置かれるフッターの「閉じる」（対になる確定操作が無いモーダルの離脱ボタン）は `quiet` にしない。`quiet` は背景が透明でホバーするまでボタンと分かりにくいため、常時可視の背景が要る単独の離脱操作には `ghost` を使う（`SettingsModal` フッターの「閉じる」が実例）
 - `danger` と `danger-quiet` は重みが異なる。取り消せない操作の最終確定（`ConfirmDialog` の確定ボタン等）はダイアログ内で最も目を引く必要があるため `danger` を使う。進行中の処理をその場で止めるだけの操作（ツールバー・フッターの「中止」）はより控えめな `danger-quiet` を使う
 - モーダルのキャンセルは `quiet`、閉じる（×）は `IconButton` を使う。ヘッダーの×ボタン用に生の`<button>`でアイコンだけを描画しない
+- `IconButton` のツールチップは既定で `label` と同じ文言。違う文言（補足）は `tooltip`、キー表示は `shortcut`、無効のときの理由は `disabledReason` で渡し、`tooltip={null}` で出さない。`title` は受け取らない。ボタン以外の要素や `IconButton` を使えない生の要素は `WithTooltip` で包む（層のトリガーの内側に置く順番は ADR-0043）
 - `motion.button` 等 `<button>` を直接使えない箇所は、`Button` と同じクラスを `buttonClass(variant, size, options)` から取得して適用する（`ScanSidebar` の AnimatePresence 配下の中止ボタンが実例）
 - 破壊的操作の確認ダイアログ `ConfirmDialog` は内部で `Button`（キャンセル=`quiet`、確定=`danger`、いずれも`size="md"`）を使う
 
