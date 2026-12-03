@@ -25,9 +25,10 @@ const contract = defineContract({
   ],
 });
 const emptyLibrary = defineContract({ works: [] });
-const pagedLibrary = defineContract({
-  works: numberedWorks(WORKS_DEFAULT_PAGE_SIZE + 10, ["ASMR"]),
-});
+const pagedLibrary = defineContract(
+  { works: numberedWorks(WORKS_DEFAULT_PAGE_SIZE + 10, ["ASMR"]) },
+  { shared: true },
+);
 
 const SEEDED_IDS = SMART_FOLDER_TEMPLATES.filter((t) => t.seeded).map((t) => t.id);
 const write = (name: string, condition: unknown = EMPTY_CONDITION, extra: object = {}) => ({
