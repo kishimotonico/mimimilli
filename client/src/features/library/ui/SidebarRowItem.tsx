@@ -35,6 +35,7 @@ export default function SidebarRowItem({
     <button
       id={id}
       type="button"
+      data-sidebar-row
       className={`mll-sbrow ${isActive ? "is-on" : ""}`}
       aria-current={isActive ? "true" : undefined}
       aria-expanded={row.hasQuickOverlay ? isOverlayOpen : undefined}

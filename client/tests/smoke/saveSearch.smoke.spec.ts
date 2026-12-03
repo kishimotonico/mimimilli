@@ -217,7 +217,7 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
         await expect(rail(page)).toHaveCount(0);
         await page.getByRole("button", { name: "検索を保存", exact: true }).click();
       },
-      returned: () => search(page),
+      returned: () => page.locator("[data-results-pane]:focus-within"),
       cleanup: async () => {
         await sidebarToggle.click();
         await expect(rail(page)).toBeVisible();
@@ -244,7 +244,8 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
       await expect(dialog.getByLabel("名前")).toBeFocused();
       await expect(dialog).toHaveCount(0);
-      await expect(scenario.returned(), scenario.name).toBeFocused();
+      if (scenario.name.includes("閉")) await expect(scenario.returned()).toHaveCount(1);
+      else await expect(scenario.returned(), scenario.name).toBeFocused();
       await page.unroute("**/api/smart-folders");
       await scenario.cleanup?.();
     }

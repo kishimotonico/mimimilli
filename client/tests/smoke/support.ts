@@ -114,7 +114,7 @@ function isReportableFailedRequest(line: string, okUrls: Set<string>): boolean {
   return method === undefined || url === undefined || !okUrls.has(`${method} ${url}`);
 }
 
-/** テストが意図して起こした失敗レスポンス。該当する失敗とそのコンソールエラーだけを除く */
+/** テストが意図して起こした失敗レスポンス。該当する失敗とそのコンソールエラーだけを除く。1回も起きなければ失敗にする */
 export interface ExpectedFailure {
   status: number;
   url: RegExp;
@@ -127,6 +127,12 @@ export function assertNoErrors(tracker: ErrorTracker, expected: ExpectedFailure[
     return expected.some((e) => e.status === Number(status) && e.url.test(url ?? ""));
   };
   const failedResponses = tracker.failedResponses.filter((line) => !isExpected(line));
+  for (const e of expected) {
+    const occurred = tracker.failedResponses.some(
+      (line) => e.status === Number(line.split(" ")[0]) && e.url.test(line.split(" ")[1] ?? ""),
+    );
+    expect(occurred, `期待した失敗が起きていない: ${e.status} ${e.url}`).toBe(true);
+  }
   const expectedStatuses = tracker.failedResponses
     .filter(isExpected)
     .map((line) => line.split(" ")[0]!);

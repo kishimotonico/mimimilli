@@ -105,7 +105,7 @@ function LibraryViewBody({
 
   return (
     <>
-      <div className="mll-resultspane">
+      <div className="mll-resultspane outline-none" data-results-pane tabIndex={-1}>
         {
           // チップ列は結果面の常設ヘッダーとして .mll-results の外に置く。
           // .mll-results 内側の作品プレビューは絶対配置でスライドインするため、
