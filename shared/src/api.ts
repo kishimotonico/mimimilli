@@ -211,7 +211,7 @@ export type ResumeBody = z.infer<typeof resumeBodySchema>;
 /** 作品の再生履歴（再開位置と最後に再生した日時）。DELETE /api/works/:id/play-history が消す前の値を返し、PUT で書き戻す */
 export const playHistorySchema = z.object({
   resume: resumeSchema.nullable(),
-  lastPlayedAt: z.string().nullable(),
+  lastPlayedAt: z.iso.datetime().nullable(),
 });
 export type PlayHistory = z.infer<typeof playHistorySchema>;
 

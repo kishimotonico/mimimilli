@@ -95,4 +95,7 @@ contract("存在しない作品は404、書き戻しの不正な再開位置は4
   };
   assert.equal((await harness.send("PUT", path, invalid)).status, 400);
   assert.equal((await harness.send("PUT", path, { resume: null })).status, 400);
+  for (const lastPlayedAt of ["foo", "2026-06-01T21:00:00+09:00"]) {
+    assert.equal((await harness.send("PUT", path, { resume: null, lastPlayedAt })).status, 400);
+  }
 });
