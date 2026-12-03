@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, trackErrors } from "./support";
+import { assertNoErrors, openApp, toastItems, trackErrors } from "./support";
 
 test.use({ fixtureScenario: "scan-review", dlsiteFetchDelayMs: 1500 });
 
@@ -155,7 +155,7 @@ test("先頭の行の︙メニューから除外でき、「元に戻す」で�
   await expect(page.getByText(/を除外しました/)).toBeVisible();
   await expect(panel.getByRole("checkbox", { name: firstName })).toBeHidden();
 
-  const undo = page.locator("output").locator("button", { hasText: "元に戻す" });
+  const undo = toastItems(page).locator("button", { hasText: "元に戻す" });
   await undo.click();
   await expect(panel.getByRole("checkbox", { name: firstName })).toBeVisible();
   await expect(undo).toBeHidden();

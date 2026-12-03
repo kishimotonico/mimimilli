@@ -5,6 +5,7 @@ import { sortTagsForDisplay } from "../../../../entities/work/sortTagsForDisplay
 import { tagPrefixDefinition } from "../../../../entities/tag/tagPrefixDefinition";
 import Tag from "../../../../entities/work/ui/Tag";
 import ConfirmDialog from "../../../../shared/ui/dialog/ConfirmDialog";
+import { useLatest } from "../../../../shared/lib/useLatest";
 import { useToast } from "../../../../shared/ui/useToast";
 import { TagAddPopover } from "./TagAddPopover";
 
@@ -43,6 +44,7 @@ export function WorkEditTagsField({
   onDismissUndo,
 }: WorkEditTagsFieldProps) {
   const { show: showToast, dismiss: dismissToast } = useToast();
+  const handlers = useLatest({ onUndoRemoveTag, onDismissUndo });
   useEffect(() => {
     if (!undoableTag) {
       dismissToast();
@@ -52,11 +54,10 @@ export function WorkEditTagsField({
       message: `タグ「${undoableTag}」を削除しました`,
       variant: "success",
       actionLabel: "元に戻す",
-      onAction: onUndoRemoveTag,
-      priority: "action",
-      onDismiss: onDismissUndo,
+      onAction: () => handlers.current.onUndoRemoveTag(),
+      onDismiss: () => handlers.current.onDismissUndo(),
     });
-  }, [undoableTag, onUndoRemoveTag, onDismissUndo, showToast, dismissToast]);
+  }, [undoableTag, handlers, showToast, dismissToast]);
 
   const sortedTags = sortTagsForDisplay(tags, tagPrefixes);
 

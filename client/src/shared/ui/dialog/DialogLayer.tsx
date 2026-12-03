@@ -6,7 +6,6 @@ import { cn } from "../../lib/cn";
 import { resolveFocusReturnTarget } from "../layer/focusReturnTarget";
 import { isComposingKey } from "../layer/keys";
 import { OPEN_LAYER_SELECTOR } from "../layer/layerDom";
-import { getToastElement } from "../Toast";
 import { useMotionVariants } from "../useMotionVariants";
 
 export interface DialogLayerProps {
@@ -91,10 +90,7 @@ export default function DialogLayer({
       if (isComposingKey(event)) event.preventDefault();
     },
     onInteractOutside: (event) => {
-      const toast = getToastElement();
-      const target = event.detail.target;
-      if (toast && target instanceof Node && toast.contains(target)) event.preventDefault();
-      else if (document.querySelector(OPEN_LAYER_SELECTOR)) {
+      if (document.querySelector(OPEN_LAYER_SELECTOR)) {
         event.preventDefault();
         keepFocus();
       } else if (role === "alertdialog" || (canBackdropClose && !canBackdropClose())) {

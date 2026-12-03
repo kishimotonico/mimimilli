@@ -59,10 +59,8 @@ export function useSaveSearch(nav: LibraryViewState & LibraryViewActions): SaveS
       onAction: () => {
         if (undone) return;
         undone = true;
-        toast.dismiss();
         void editor.patch(folder.id, undoChange, { failureMessage: "元に戻せませんでした" });
       },
-      priority: "action",
       dismissOnUnmount: false,
     });
   }, [view, editor, toast]);

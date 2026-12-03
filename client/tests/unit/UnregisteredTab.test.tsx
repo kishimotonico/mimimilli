@@ -76,11 +76,7 @@ async function renderUnmountableTab(candidates: ScanCandidate[]) {
                 onOpenFiles: () => {},
               })
             : null,
-          createElement(GlobalToast, {
-            onOpenScan: () => {},
-            onOpenScanNeedsAttention: () => {},
-            onRetrySkippedTrack: () => {},
-          }),
+          createElement(GlobalToast),
         ),
       ),
     );
@@ -123,11 +119,7 @@ async function renderTab(
             onRegistered,
             onOpenFiles,
           }),
-          createElement(GlobalToast, {
-            onOpenScan: () => {},
-            onOpenScanNeedsAttention: () => {},
-            onRetrySkippedTrack: () => {},
-          }),
+          createElement(GlobalToast),
         ),
       ),
     );

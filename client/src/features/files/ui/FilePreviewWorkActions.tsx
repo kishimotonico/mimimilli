@@ -126,7 +126,6 @@ export default function FilePreviewWorkActions({
         toast.show({
           message,
           variant: "warning",
-          priority: "action",
           dismissOnUnmount: false,
         });
       }
@@ -217,7 +216,6 @@ export default function FilePreviewWorkActions({
                 toast.show({
                   message: "作品を登録しました。カバーは適用できませんでした",
                   variant: "warning",
-                  priority: "action",
                   dismissOnUnmount: false,
                 });
               }

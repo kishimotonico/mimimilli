@@ -5,11 +5,10 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { getDefaultStore } from "jotai";
 import type { Work } from "@mimimilli/shared";
 import { emptyDlsiteState } from "@mimimilli/shared";
 import { WorkDetail } from "../../src/features/library/ui/preview/WorkDetail";
-import { toastRequestsAtom } from "../../src/shared/model/toastRequestsAtom";
+import { toastRequests } from "../helpers/toasts";
 
 const { playWork, resumeWork, togglePlay } = vi.hoisted(() => ({
   playWork: vi.fn(),
@@ -223,16 +222,13 @@ describe("WorkDetail: 登録解除", () => {
     fireEvent.click(screen.getByRole("button", { name: "解除する" }));
     // 失敗がエラーのトーストとして届いた（catch を通った）あとで、呼ばれていないことを見る
     await waitFor(() =>
-      expect([...getDefaultStore().get(toastRequestsAtom).values()]).toContainEqual(
-        expect.objectContaining({ variant: "error" }),
-      ),
+      expect(toastRequests()).toContainEqual(expect.objectContaining({ variant: "error" })),
     );
     expect(failingAfter).not.toHaveBeenCalled();
   });
 
   it("解除に成功するとuseToast経由でsuccessトーストの表示要求を出す", async () => {
     const mutateAsync = vi.fn(async () => {});
-    const store = getDefaultStore();
     renderDetail({
       work: makeWork({ title: "作品X" }),
       deleteMutation: makeDeleteMutationStub({ mutateAsync }),
@@ -243,7 +239,7 @@ describe("WorkDetail: 登録解除", () => {
     fireEvent.click(screen.getByRole("button", { name: "解除する" }));
 
     await waitFor(() =>
-      expect([...store.get(toastRequestsAtom).values()]).toContainEqual(
+      expect(toastRequests()).toContainEqual(
         expect.objectContaining({
           message: "「作品X」を登録解除しました",
           variant: "success",
@@ -260,7 +256,6 @@ describe("WorkDetail: 登録解除", () => {
           resolveDelete = resolve;
         }),
     );
-    const store = getDefaultStore();
     const view = renderDetail({
       work: makeWork({ title: "作品Y" }),
       deleteMutation: makeDeleteMutationStub({ mutateAsync }),
@@ -273,7 +268,7 @@ describe("WorkDetail: 登録解除", () => {
     resolveDelete();
 
     await waitFor(() =>
-      expect([...store.get(toastRequestsAtom).values()]).toContainEqual(
+      expect(toastRequests()).toContainEqual(
         expect.objectContaining({ message: "「作品Y」を登録解除しました" }),
       ),
     );

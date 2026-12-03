@@ -295,7 +295,6 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
         toast.show({
           message: "DLsiteの情報は現在の内容と同じでした",
           variant: "info",
-          priority: "notice",
         });
         return;
       }
@@ -325,11 +324,10 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
       setFetched(null);
       toast.show(
         result.coverSkipped === null
-          ? { message: "DLsite情報を適用しました", variant: "success", priority: "notice" }
+          ? { message: "DLsite情報を適用しました", variant: "success" }
           : {
               message: "DLsite情報を適用しました。カバーは適用できませんでした",
               variant: "warning",
-              priority: "notice",
             },
       );
     } catch (cause) {

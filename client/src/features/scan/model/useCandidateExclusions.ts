@@ -49,7 +49,6 @@ export function useCandidateExclusions({ onExcludeError }: UseCandidateExclusion
         toast.show({
           message: apiErrorMessage(error, "元に戻せませんでした"),
           variant: "error",
-          priority: "notice",
           dismissOnUnmount: false,
         });
         return false;
@@ -67,11 +66,7 @@ export function useCandidateExclusions({ onExcludeError }: UseCandidateExclusion
         message: `${formatWorkNames(titles)}を除外しました`,
         variant: "success",
         actionLabel: "元に戻す",
-        onAction: () =>
-          void restore(paths).then((restored) => {
-            if (restored) toast.dismiss();
-          }),
-        priority: "action",
+        onAction: () => void restore(paths),
         dismissOnUnmount: false,
       });
       await refresh();
@@ -92,7 +87,6 @@ export function useCandidateExclusions({ onExcludeError }: UseCandidateExclusion
       toast.show({
         message: `${formatWorkNames(paths.map(pathBaseName))}を戻しました`,
         variant: "success",
-        priority: "action",
         dismissOnUnmount: false,
       });
     },

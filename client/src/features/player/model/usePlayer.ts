@@ -136,14 +136,8 @@ export function usePlayerRuntime() {
           toast.show({
             message: formatSkippedTrackToast(command.trackTitle),
             variant: "warning",
-            priority: "notice",
             actionLabel: "このトラックを再試行",
-            // onActionはトーストを自動では閉じない契約（design-system.md）。ここは同期的に
-            // 完結する操作なので押した直後に閉じる
-            onAction: () => {
-              setTrackIndex(command.trackIndex);
-              toast.dismiss();
-            },
+            onAction: () => setTrackIndex(command.trackIndex),
           });
           break;
       }

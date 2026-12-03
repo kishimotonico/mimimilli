@@ -3,7 +3,13 @@
 // 4xx/5xxレスポンス・ネットワークリクエスト失敗が出ていないことも併せて確認する。
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { assertNoErrors, expectNoHorizontalOverflow, openApp, trackErrors } from "./support";
+import {
+  assertNoErrors,
+  expectNoHorizontalOverflow,
+  openApp,
+  toastItems,
+  trackErrors,
+} from "./support";
 
 const rail = (page: Page) => page.locator(".mll-sidebar");
 const railRow = (page: Page, name: string | RegExp) =>
@@ -699,7 +705,7 @@ test("未登録タブでRJコードを編集でき、選んだ候補を除外し
   await page.getByRole("menu").getByRole("menuitem", { name: "除外", exact: true }).click();
   await expect(unregistered.getByRole("row", { name: excludeRowName })).toBeHidden();
 
-  const toast = page.locator("output");
+  const toast = toastItems(page);
   await expect(toast.getByText("「候補」を除外しました")).toBeVisible();
   await toast.locator("button", { hasText: "元に戻す" }).click();
   await expect(unregistered.getByRole("row", { name: excludeRowName })).toBeVisible();

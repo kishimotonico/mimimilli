@@ -45,7 +45,6 @@ export default function DlsiteJobRuntime() {
     errorToast.show({
       message: error,
       variant: "error",
-      priority: "notice",
       onDismiss: () => dlsiteJob.clearError(),
     });
   }, [error, errorToast, dlsiteJob]);

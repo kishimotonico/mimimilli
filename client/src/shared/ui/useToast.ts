@@ -1,68 +1,121 @@
 import { useCallback, useEffect, useId, useMemo, useRef } from "react";
-import { useSetAtom } from "jotai";
-import { toastRequestsAtom, type ToastRequest } from "../model/toastRequestsAtom";
+import type { ToastVariant } from "./Toast";
+import { toaster } from "./toaster";
+
+/** 通常通知の既定表示寿命。action付きは操作の検討時間を確保するため長めにする */
+export const TOAST_AUTO_DISMISS_MS = 5000;
+export const TOAST_ACTION_AUTO_DISMISS_MS = 10000;
+
+export interface ToastRequest {
+  message: string;
+  /** error は自動消滅せず手動クローズのみ */
+  variant: ToastVariant;
+  actionLabel?: string;
+  /** 押すとトーストは閉じる */
+  onAction?: () => void;
+  /** 寿命・閉じるボタン・Esc で閉じたときに呼ぶ。action・`dismiss`・再発行による取り下げでは呼ばない */
+  onDismiss?: () => void;
+  /** 既定(true)では発行元のアンマウント時にこの要求を取り下げる。操作の結果を伝えるだけの
+   *  通知（発行元が直後に画面遷移で消えても表示を続けたいもの）はfalseを渡す */
+  dismissOnUnmount?: boolean;
+}
 
 export interface UseToastResult {
   show: (request: ToastRequest) => void;
-  /** variant="error"（自動消滅せず手動クローズのみ）で表示する。priorityは選択に関与しない
-   *  （variant="error"が発行元のpriorityに関わらず最優先されるため）ので呼び出し側では指定しない */
   error: (message: string) => void;
   dismiss: () => void;
 }
 
+function lifetimeMs(request: ToastRequest, hasAction: boolean): number {
+  if (request.variant === "error") return Number.POSITIVE_INFINITY;
+  return hasAction ? TOAST_ACTION_AUTO_DISMISS_MS : TOAST_AUTO_DISMISS_MS;
+}
+
+/** Ark UI の toaster は購読側で flushSync するため、React の描画・commit（effect とその後始末を含む）の中では呼べない。操作は順序を保ったまま、現在の処理が終わってから行う */
+function afterMicrotask(operation: () => void) {
+  queueMicrotask(operation);
+}
+
+type Slot = "notice" | "error";
+
+interface SlotState {
+  dismissOnUnmount: boolean;
+}
+
 /**
- * ローカルなトースト表示要求を単一ホスト（GlobalToast）へ届けるフック。表示位置
- * （dialog内/全体）の判定・複数要求が重なったときの優先順位・寿命管理はホスト側に一任し、
- * 呼び出し側は「何を表示したいか」だけを宣言する（design-system.md「単一ホストの優先順位チェーン」）。
+ * トーストを出す口。発行元（フックの呼び出し）ごとに、通常の通知とエラーの2つの固定 id を持つ。
+ * 同じ id への再発行は前のトーストを取り下げて出し直す（寿命も取り直す）。エラーは通常の通知と
+ * 別の id なので、同じ発行元が出した「元に戻す」をエラーが置き換えない。表示位置・積み方・寿命は
+ * `GlobalToast` と Ark UI の Toast に任せ、呼び出し側は「何を出したいか」だけを渡す。
  *
- * 既定ではアンマウント時に自分の要求を取り下げる（`dismissOnUnmount`未指定=true）。
- * ダイアログ内のUndo通知等、発行元の生存期間だけ意味を持つ要求はこれでよいが、
- * 「操作の結果を伝えるだけの通知」は発行元が直後に画面遷移で消えても表示を続けたい
- * （例: 作品登録解除の成功通知）。そういう要求は`show({ ..., dismissOnUnmount: false })`で
- * 明示的にオプトアウトする。
+ * 既定ではアンマウント時に自分のトーストを取り下げる（`dismissOnUnmount`未指定=true）。
+ * 「操作の結果を伝えるだけの通知」は発行元が直後に画面遷移で消えても表示を続けたいので、
+ * `show({ ..., dismissOnUnmount: false })` で明示的にオプトアウトする。
  */
 export function useToast(): UseToastResult {
-  const id = useId();
-  const setRequests = useSetAtom(toastRequestsAtom);
-  // 同じ呼び出し元から文面が同じ要求が続けて来ても別の要求として扱えるよう、
-  // show() のたびに増える発行カウンタをキーへ含める（Toast.tsx側でReactのkeyとして
-  // 使い、寿命タイマー・onDismissを要求ごとに独立させる）。
-  const issueCountRef = useRef(0);
-  const dismissOnUnmountRef = useRef(true);
+  const baseId = useId();
+  const ids = useMemo<Record<Slot, string>>(
+    () => ({ notice: baseId, error: `${baseId}:error` }),
+    [baseId],
+  );
+  const slotsRef = useRef<Record<Slot, SlotState>>({
+    notice: { dismissOnUnmount: true },
+    error: { dismissOnUnmount: true },
+  });
 
   const show = useCallback(
     (request: ToastRequest) => {
-      issueCountRef.current += 1;
-      const requestKey = `${id}:${issueCountRef.current}`;
-      dismissOnUnmountRef.current = request.dismissOnUnmount ?? true;
-      setRequests((current) => {
-        const next = new Map(current);
-        next.set(id, { ...request, requestKey });
-        return next;
+      const slot: Slot = request.variant === "error" ? "error" : "notice";
+      const id = ids[slot];
+      const state = slotsRef.current[slot];
+      state.dismissOnUnmount = request.dismissOnUnmount ?? true;
+      const hasAction = Boolean(request.actionLabel && request.onAction);
+      let acted = false;
+      afterMicrotask(() => {
+        // 閉じ中の id への create は Ark UI が黙って捨てるため、表示中・閉じ中どちらも先に取り除く
+        if (toaster.isVisible(id)) toaster.remove(id);
+        toaster.create({
+          id,
+          title: request.message,
+          type: request.variant,
+          duration: lifetimeMs(request, hasAction),
+          action: hasAction
+            ? {
+                label: request.actionLabel!,
+                onClick: () => {
+                  acted = true;
+                  request.onAction!();
+                },
+              }
+            : undefined,
+          onStatusChange: ({ status, src }) => {
+            if (status !== "dismissing" || src === "programmatic" || acted) return;
+            request.onDismiss?.();
+          },
+        });
       });
     },
-    [id, setRequests],
+    [ids],
   );
 
-  const error = useCallback(
-    (message: string) => show({ message, variant: "error", priority: "notice" }),
-    [show],
-  );
+  const error = useCallback((message: string) => show({ message, variant: "error" }), [show]);
 
   const dismiss = useCallback(() => {
-    setRequests((current) => {
-      if (!current.has(id)) return current;
-      const next = new Map(current);
-      next.delete(id);
-      return next;
+    afterMicrotask(() => {
+      toaster.dismiss(ids.notice);
+      toaster.dismiss(ids.error);
     });
-  }, [id, setRequests]);
+  }, [ids]);
 
   useEffect(
     () => () => {
-      if (dismissOnUnmountRef.current) dismiss();
+      for (const slot of ["notice", "error"] as const) {
+        if (slotsRef.current[slot].dismissOnUnmount) {
+          afterMicrotask(() => toaster.dismiss(ids[slot]));
+        }
+      }
     },
-    [dismiss],
+    [ids],
   );
 
   return useMemo(() => ({ show, error, dismiss }), [show, error, dismiss]);

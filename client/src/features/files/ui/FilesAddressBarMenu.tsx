@@ -27,7 +27,7 @@ export default function FilesAddressBarMenu() {
     const path = joinPath(rootFolder, relPath);
     try {
       await navigator.clipboard.writeText(path);
-      toast.show({ message: "絶対パスをコピーしました", variant: "success", priority: "notice" });
+      toast.show({ message: "絶対パスをコピーしました", variant: "success" });
     } catch (cause) {
       toast.error(apiErrorMessage(cause, "パスのコピーに失敗しました"));
     }

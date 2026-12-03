@@ -31,17 +31,13 @@ vi.mock("../../src/features/library/ui/preview/DlsiteEditor", () => ({
   DlsiteEditor: () => null,
 }));
 
-// Toastは単一ホスト（GlobalToast）へ集約されているため、WorkEditDialogの表示要求を
+// トーストはGlobalToastが描画するため、WorkEditDialogが出す通知を
 // 目に見える形で検証するにはGlobalToastも一緒に描画する必要がある。
 function withToast(queryClient: QueryClient, ui: ReactElement) {
   return (
     <QueryClientProvider client={queryClient}>
       {ui}
-      <GlobalToast
-        onOpenScan={() => {}}
-        onOpenScanNeedsAttention={() => {}}
-        onRetrySkippedTrack={() => {}}
-      />
+      <GlobalToast />
     </QueryClientProvider>
   );
 }
@@ -243,7 +239,7 @@ describe("WorkEditDialog", () => {
     expect(screen.queryByText("藤田茜")).toBeNull();
     expect(editMutation.mutateAsync).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "元に戻す", hidden: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "元に戻す", hidden: true }));
     expect(screen.getByText("藤田茜")).toBeInTheDocument();
     expect(editMutation.mutateAsync).not.toHaveBeenCalled();
   });
@@ -255,11 +251,12 @@ describe("WorkEditDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /を削除$/ }));
     fireEvent.click(screen.getByRole("button", { name: "削除する" }));
-    expect(screen.getByRole("button", { name: "元に戻す", hidden: true })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "元に戻す", hidden: true }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
-    // 退出アニメーション中はAnimatePresenceがDOMを一瞬保持しうるが（Toast.test.tsx参照）、
     // 送信開始と同時にundo導線は無効化され、最終的に表示から消える。
     await waitFor(() => expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull());
 

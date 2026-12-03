@@ -97,14 +97,12 @@ export default function ScanModal({
             : `${names}を追加しました。${failedCount}件は追加できず、未登録タブに残っています。`) +
           coverNote,
         variant: "warning",
-        priority: "notice",
       });
       return;
     }
     toast.show({
       message: `${names}を追加しました。${coverNote}`,
       variant: coverNote ? "warning" : "success",
-      priority: "notice",
     });
     if (remainingCandidates === 0 && activeTabRef.current === "unregistered") {
       // 未登録のパネルが消えるので、フォーカスがそこにあったなら、切り替えの描画のあと選択中のタブへ移す

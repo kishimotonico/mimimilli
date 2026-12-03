@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom";
+import { toaster } from "../../src/shared/ui/toaster";
 
 // 未モックの fetch はテストを失敗させる。アプリ側が握りつぶしても afterEach で検出する。
 const unmockedFetchCalls: string[] = [];
@@ -20,6 +21,7 @@ const defaultFetch = vi.fn(rejectUnmockedFetch);
 global.fetch = defaultFetch;
 
 afterEach(() => {
+  toaster.remove();
   global.fetch = defaultFetch;
   if (unmockedFetchCalls.length === 0) return;
   const calls = unmockedFetchCalls.splice(0);
