@@ -5,6 +5,7 @@ import { Provider, createStore } from "jotai";
 import LibraryGridControls from "../../src/features/library/ui/LibraryGridControls";
 import {
   libraryGridLayoutModeAtom,
+  libraryTileSizeAtom,
   libraryViewModeAtom,
 } from "../../src/features/library/model/atoms";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -66,5 +67,51 @@ describe("LibraryGridControls", () => {
     renderControls(store);
 
     expect(screen.getByLabelText("カバーを1対1に切り抜き、等幅で並べる")).toBeDisabled();
+  });
+
+  it("サイズのスライダーはキーで8刻みに動く", async () => {
+    const store = createStore();
+    store.set(libraryViewModeAtom, "grid");
+    store.set(libraryTileSizeAtom, 160);
+    seedLibraryRoute(store, { folderId: "all" });
+    renderControls(store);
+
+    screen.getByRole("slider", { name: "グリッドのサイズ" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    expect(store.get(libraryTileSizeAtom)).toBe(168);
+  });
+
+  it("サイズのスライダーは Shift+矢印で現在値から40動き、最小・最大でとまる", async () => {
+    const store = createStore();
+    store.set(libraryViewModeAtom, "grid");
+    store.set(libraryTileSizeAtom, 176);
+    seedLibraryRoute(store, { folderId: "all" });
+    renderControls(store);
+
+    screen.getByRole("slider", { name: "グリッドのサイズ" }).focus();
+    await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    expect(store.get(libraryTileSizeAtom)).toBe(216);
+    await userEvent.keyboard("{PageDown}{PageDown}");
+    expect(store.get(libraryTileSizeAtom)).toBe(136);
+    await userEvent.keyboard(
+      "{Shift>}{ArrowLeft}{/Shift}{Shift>}{ArrowLeft}{/Shift}{Shift>}{ArrowLeft}{/Shift}",
+    );
+    expect(store.get(libraryTileSizeAtom)).toBe(72);
+  });
+
+  it("リスト表示ではサイズのスライダーを操作できない", async () => {
+    const store = createStore();
+    store.set(libraryViewModeAtom, "list");
+    store.set(libraryTileSizeAtom, 160);
+    seedLibraryRoute(store, { folderId: "all" });
+    renderControls(store);
+
+    const slider = screen.getByRole("slider", { name: "グリッドのサイズ", hidden: true });
+    slider.focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    expect(slider).toHaveAttribute("aria-disabled", "true");
+    expect(store.get(libraryTileSizeAtom)).toBe(160);
   });
 });

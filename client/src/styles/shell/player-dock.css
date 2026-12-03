@@ -126,11 +126,6 @@
   display: flex;
   align-items: center;
 }
-.mle-bar1__volpop input[type="range"] {
-  width: 96px;
-  accent-color: var(--acc);
-  cursor: pointer;
-}
 .mle-bar1__volval {
   margin-left: 8px;
   min-width: 3ch;

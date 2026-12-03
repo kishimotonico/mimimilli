@@ -16,7 +16,7 @@ import { useMotionVariants } from "../../../shared/ui/useMotionVariants";
 const SNAP_DISTANCE_PX = 70;
 const RESET_DURATION_S = 0.22;
 /** ドラッグの起点判定から除外する操作系要素。 */
-const DRAG_IGNORE_SELECTOR = "button, input, a, [role='slider']";
+const DRAG_IGNORE_SELECTOR = "button, input, a, [role='slider'], [data-scope='slider']";
 
 interface DragConstraints {
   top: number;

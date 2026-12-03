@@ -229,9 +229,6 @@
 }
 .mle-popup__volrange {
   flex: 1;
-  height: 3px;
-  accent-color: var(--ink-2);
-  cursor: pointer;
 }
 .mle-popup__volval {
   min-width: 3ch;

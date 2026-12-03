@@ -127,7 +127,7 @@
 /* マウスアクティブ時のみ現れる最小トランスポート（NowPlayingImmersiveMiniControls）。
    通常モードの .mle-nowplaying__controls と同じ帯（シーク行の直下）に重ねるが、
    背景パネルは持たない。シーク行の DOM・寸法には触れない。
-   このコンポーネントを削除するときは、以下3ルール（.mle-nowplaying__immersive-minicontrols*）
+   このコンポーネントを削除するときは、以下のルール（.mle-nowplaying__immersive-minicontrols*）
    もあわせて削除する。 */
 .mle-nowplaying__immersive-minicontrols {
   position: absolute;
@@ -151,4 +151,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.mle-nowplaying__immersive-minicontrols-group .mle-slider {
+  --slider-track: oklch(100% 0 0 / 0.3);
+  --slider-fill: #fff;
+  --slider-thumb: #fff;
+  --slider-thumb-shadow: 0 1px 4px oklch(0% 0 0 / 0.5);
+  --slider-thumb-drag-shadow: 0 0 0 5px oklch(100% 0 0 / 0.25);
 }

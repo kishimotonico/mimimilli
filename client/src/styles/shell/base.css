@@ -77,14 +77,7 @@ body ol {
    文字入力（アクティブ編集中を border-acc で示すインライン編集欄、枠線をラッパー側に
    持つコンテナ型検索欄）向けの outline:none の土台。 */
 body :is(button, a, [tabindex]):focus-visible,
-body
-  input:is(
-    [type="checkbox"],
-    [type="radio"],
-    [type="range"],
-    [type="file"],
-    [type="color"]
-  ):focus-visible {
+body input:is([type="checkbox"], [type="radio"], [type="file"], [type="color"]):focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
@@ -92,7 +85,6 @@ body
   :is(input, textarea):not(
     [type="checkbox"],
     [type="radio"],
-    [type="range"],
     [type="file"],
     [type="color"]
   ):focus-visible {

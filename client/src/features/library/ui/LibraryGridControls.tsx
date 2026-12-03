@@ -1,6 +1,7 @@
 import { useAtom, useAtomValue } from "jotai";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
+import Slider from "../../../shared/ui/Slider";
 import {
   libraryGridLayoutModeAtom,
   libraryTileSizeAtom,
@@ -46,20 +47,21 @@ export default function LibraryGridControls() {
           />
         </div>
 
-        <label className="mll-grid-size">
+        <div className="mll-grid-size">
           <span>サイズ</span>
-          <input
-            type="range"
+          <Slider
+            className="mll-grid-size__slider"
             min={MIN_TILE_SIZE}
             max={MAX_TILE_SIZE}
             step={8}
+            largeStep={40}
             value={safeTileSize}
             disabled={!showGrid}
-            aria-label="グリッドのサイズ"
-            onChange={(event) => setTileSize(Number(event.currentTarget.value))}
+            label="グリッドのサイズ"
+            onValueChange={setTileSize}
           />
           <output>{safeTileSize}px</output>
-        </label>
+        </div>
       </div>
     </div>
   );

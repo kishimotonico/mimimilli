@@ -9,6 +9,7 @@ import PlaybackArtwork from "./PlaybackArtwork";
 import PlaybackRatePicker from "./PlaybackRatePicker";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { I } from "../../../shared/ui/Icon";
+import Slider from "../../../shared/ui/Slider";
 import IconButton from "../../../shared/ui/IconButton";
 
 interface PopupContentProps {
@@ -196,14 +197,13 @@ export default function PopupContent({
 
       <div className="mle-popup__row">
         <I.volume size={14} className={volume === 0 ? "text-ink-4" : "text-ink-2"} aria-hidden />
-        <input
-          type="range"
+        <Slider
+          value={volume}
           min={0}
           max={100}
-          value={volume}
-          onChange={(e) => onSetVolume(Number(e.target.value))}
+          label="音量"
+          onValueChange={onSetVolume}
           className="mle-popup__volrange"
-          title={`音量 ${volume}%`}
         />
         <span className="mle-popup__volval">{volume}</span>
       </div>

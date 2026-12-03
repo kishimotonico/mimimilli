@@ -46,7 +46,18 @@
 
 ## フォーカス表示
 
-操作可能な要素のうち、文字入力ではないもの（`button` / `a` / `[tabindex]` / チェックボックス・ラジオ・レンジ等の非テキスト系`input`）は `shell/base.css` の共通規則で一律 `2px solid var(--acc)` のリングを表示する。文字入力（`input[type=text]`相当・`textarea`）はキャレットで位置が分かるためアクセント色のリングを出さず、境界線色の弱い変化（`--line-strong`）だけで示す。この境界線表現は `shared/ui/TextInput` の中で1回だけ定義しているため、`border-line` で枠線を持つ通常の文字入力は TextInput を使う。アクティブ編集中を `border-acc` で示すインライン編集欄や、枠線をラッパー側に持つコンテナ型の検索欄など TextInput の形に合わない文字入力は対象外で、各コンポーネントが自分で表現を決める。それ以外に個別コンポーネントで `focus-visible:outline-*` や `focus:ring-*` 等のTailwindユーティリティを重ねて再定義しない。`overflow: hidden` な一覧スクロール域内の行（`.mll-wrow` / `.mle-row`）だけ、リングが切り抜かれないよう `outline-offset` を `var(--focus-ring-offset-clipped)`（-2px）にする例外を個別に持つ。
+操作可能な要素のうち、文字入力ではないもの（`button` / `a` / `[tabindex]` / チェックボックス・ラジオ等の非テキスト系`input`）は `shell/base.css` の共通規則で一律 `2px solid var(--acc)` のリングを表示する。文字入力（`input[type=text]`相当・`textarea`）はキャレットで位置が分かるためアクセント色のリングを出さず、境界線色の弱い変化（`--line-strong`）だけで示す。この境界線表現は `shared/ui/TextInput` の中で1回だけ定義しているため、`border-line` で枠線を持つ通常の文字入力は TextInput を使う。アクティブ編集中を `border-acc` で示すインライン編集欄や、枠線をラッパー側に持つコンテナ型の検索欄など TextInput の形に合わない文字入力は対象外で、各コンポーネントが自分で表現を決める。それ以外に個別コンポーネントで `focus-visible:outline-*` や `focus:ring-*` 等のTailwindユーティリティを重ねて再定義しない。`overflow: hidden` な一覧スクロール域内の行（`.mll-wrow` / `.mle-row`）だけ、リングが切り抜かれないよう `outline-offset` を `var(--focus-ring-offset-clipped)`（-2px）にする例外を個別に持つ。
+
+## スライダー
+
+音量とグリッドサイズは `shared/ui/Slider`（Ark UI の Slider）から出し、5か所とも同じ見た目にする。スタイルは `shell/slider.css`。
+
+- トラック 4px・`--paper-3`、塗り `--acc`、サムは 11px の白丸に `--acc` のリング。ホバーでサム 13px、ドラッグ中は `--acc-soft` のハロー。フォーカスはサムの `:focus-visible` に `--focus-ring`。掴める領域は高さ 18px
+- 色は `--slider-track`・`--slider-fill`・`--slider-thumb` などの変数で持ち、没入モードは親（`.mle-nowplaying__immersive-minicontrols-group`）が白系に差し替える
+- 無効は `data-disabled` で opacity 0.45、カーソルは not-allowed
+- 数値表示は部品に含めず、バーの音量ポップオーバー・ミニプレイヤーのポップアップ・トランスポート・グリッドサイズの4か所だけ隣に置く。没入は数値も `title` も付けない
+- キーは矢印で `step`（音量1・グリッドサイズ8）、Shift＋矢印・PageUp/PageDown で現在値から `largeStep`（音量10・グリッドサイズ40）、↑↓ は ←→ と同じ `step`、Home/End で最小・最大。大きい刻みと ↑↓ は Slider が受けて min/max でクランプし、倍数へは丸めない（Zag の既定は largeStep の倍数へ丸まるため）
+- サムは `role="slider"` なので、フォーカス中の Space はグローバルの再生・一時停止のまま（`useGlobalShortcuts`）、ミニプレイヤーのポップアップはスライダー上のドラッグで動かない（`usePopupDrag`）
 
 ## グローバルショートカット / Escape
 

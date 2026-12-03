@@ -119,11 +119,14 @@ describe("PopupContent", () => {
     expect(handlers.onSeekRelative).toHaveBeenCalledWith(10);
   });
 
-  it("音量スライダーでonSetVolumeを呼ぶ", () => {
+  it("音量スライダーはキーで1刻み・Shiftで10刻みに動く", async () => {
+    const user = userEvent.setup();
     const handlers = renderPopup({ volume: 50 });
-    const range = document.querySelector(".mle-popup__volrange") as HTMLInputElement;
-    fireEvent.change(range, { target: { value: "80" } });
-    expect(handlers.onSetVolume).toHaveBeenCalledWith(80);
+    screen.getByRole("slider", { name: "音量" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(handlers.onSetVolume).toHaveBeenLastCalledWith(51);
+    await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    expect(handlers.onSetVolume).toHaveBeenLastCalledWith(60);
   });
 
   it("再生速度ピルでメニューを開き選択できる", async () => {

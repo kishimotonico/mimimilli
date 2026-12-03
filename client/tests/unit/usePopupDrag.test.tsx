@@ -27,6 +27,7 @@ function Host() {
     },
     createPortal(createElement("div", { role: "menuitemradio" }, "1.0×"), document.body),
     createElement("button", { type: "button" }, "中のボタン"),
+    createElement("div", { "data-scope": "slider", "data-testid": "slider" }),
   );
 }
 
@@ -52,5 +53,15 @@ describe("usePopupDrag", () => {
     expect(animate).not.toHaveBeenCalled();
     fireEvent.doubleClick(getByTestId("popup"));
     expect(animate).toHaveBeenCalled();
+  });
+
+  it("スライダーの中の pointerdown・ダブルクリックでは、ドラッグも位置のリセットも起きない", () => {
+    start.mockClear();
+    animate.mockClear();
+    const { getByTestId } = render(createElement(Host));
+    fireEvent.pointerDown(getByTestId("slider"), { button: 0 });
+    fireEvent.doubleClick(getByTestId("slider"));
+    expect(start).not.toHaveBeenCalled();
+    expect(animate).not.toHaveBeenCalled();
   });
 });

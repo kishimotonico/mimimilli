@@ -36,9 +36,10 @@ UIプリミティブの土台に Ark UI（`@ark-ui/react` 5.40.1。中身は Zag
 ### 薄い共通層
 
 - ライブラリの props を全部通す汎用ラッパーは作らない。ADR-0014 原則5（汎用 Presence ラッパーの禁止）と同じ理由で、各所で Ark UI の部品を直接組む
-- 共通にするのは次の役割に限る。置き場所は `client/src/shared/ui/` の `layer/`（メニューとポップオーバーに共通の処理）・`menu/`・`popover/`
+- 共通にするのは次の役割に限る。置き場所は `client/src/shared/ui/` の `layer/`（メニューとポップオーバーに共通の処理）・`menu/`・`popover/`・`Slider.tsx`
   - 退出アニメーションの間 Ark UI の部品の寿命を延ばすフック（後述の motion との組み方）
   - メニュー部品（`useMotionMenu` ほか）とポップオーバー部品（`useMotionPopover` ほか）。上のフックと motion 化したポップアップを持つ。サブメニューを使い始めたら、サブメニューの Esc の置き換え（後述）もメニュー部品に入れる
+  - スライダー部品（`Slider`）。音量とグリッドサイズの5か所が同じ見た目と操作になるよう、Ark UI の Slider を1か所で組む。受ける props は値・範囲・刻み（`step`・`largeStep`）・名前・無効・配置のクラス・初期フォーカス用の `thumbRef` に限り、Ark UI の props は通さない。数値表示は含めない（4か所が隣に置く）
   - 見た目のクラス、motion の variant（`useMotionVariants`）。右クリック起点のメニュー（DRAFT-53）は、作るときにボタン起点と同じ項目定義を使う
 - 画面へ Ark UI の状態（`useMenu` などが返す api や machine）を渡さない。画面が読むのは共通層のハンドル（`open`・`closeAndReturn` など）だけ。ポップオーバーの開閉はアプリの状態で持ち、メニューの開閉は Ark UI に任せる（制御すると閉じるときのフォーカスの規則を失う。帰結を参照）
 
