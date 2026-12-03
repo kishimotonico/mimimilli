@@ -35,18 +35,27 @@ import { sourceCommandBlockMessage } from "./WorkSourcePatchBlockedNotice";
 
 export const SOURCE_CHANGED_MESSAGE =
   "作品データが他で更新されました。最新の内容を読み込んだので、もう一度保存してください。";
+export const SAVING_BUSY_MESSAGE = "ほかの変更を保存中です。終わってからもう一度保存してください。";
 const SOURCE_UNREADABLE_MESSAGE = "作品情報を読み込めないため編集できません。";
 const URL_UNDO_LOST_MESSAGE = "関連URLが他で変更されたため元に戻せませんでした。";
+const TITLE_UNDO_LOST_MESSAGE = "タイトルが他で変更されたため元に戻せませんでした。";
 
-/** 保存の結果。busy は別の保存中で受け付けなかった、blocked は正本が読めず編集を止めた */
+/**
+ * 保存の結果。busy は別の保存中で受け付けなかった、blocked は正本が読めず編集を止めた。
+ * failed の conflict は、基準にした値が他で変わっていた（409 や、取り消す相手が見つからない）
+ */
 export type SaveResult =
   | { status: "saved" }
   | { status: "busy" }
   | { status: "blocked" }
-  | { status: "failed"; message: string };
+  | { status: "failed"; message: string; conflict: boolean };
+
+const conflicted = (message: string): SaveResult => ({ status: "failed", message, conflict: true });
 
 export interface WorkTagsEditing {
   canEdit: boolean;
+  /** 保存中。入口は押せない見た目にし、フォーカスは残す */
+  isSaving: boolean;
   suggestions: string[];
   confirmingRemoveTag: NormalizedTag | null;
   addTag: (raw: string) => Promise<SaveResult>;
@@ -62,6 +71,8 @@ export interface WorkPageEditor {
   blockedMessage: string | null;
   /** タイトル・関連URLを編集できる（基準の snapshot があり、止まっていない） */
   canEditSource: boolean;
+  /** 保存中。入口は押せない見た目にし、フォーカスは残す */
+  isSaving: boolean;
   /** 最後の保存が一覧へ反映待ちのとき */
   projection: WorkProjection | null;
   urls: UrlEntry[];
@@ -90,9 +101,9 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   const removeTagMutation = useRemoveWorkTagMutation();
   const toast = useToast();
   const busyRef = useRef(false);
-  const [saveBlock, setSaveBlock] = useState<{ message: string; revision: string | null } | null>(
-    null,
-  );
+  const [isSaving, setIsSaving] = useState(false);
+  /** 保存が parse_error・conflict で止まった。at より後に source を読めたら解く */
+  const [saveBlock, setSaveBlock] = useState<{ message: string; at: number } | null>(null);
   const [projection, setProjection] = useState<WorkProjection | null>(null);
   const [confirmingRemoveTag, setConfirmingRemoveTag] = useState<NormalizedTag | null>(null);
 
@@ -102,12 +113,11 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     : null;
   const blockedMessage =
     readBlock ??
-    (saveBlock && saveBlock.revision === (snapshot?.sourceRevision ?? null)
-      ? saveBlock.message
-      : null);
+    (saveBlock && sourceQuery.dataUpdatedAt <= saveBlock.at ? saveBlock.message : null);
   const canEditSource = snapshot !== null && blockedMessage === null;
 
   const latestSnapshot = () => queryClient.getQueryData<WorkEditSnapshot>(sourceKey) ?? null;
+  const refetchSource = () => void sourceQuery.refetch();
 
   async function run(
     perform: () => Promise<WorkSourceMutationResult>,
@@ -115,24 +125,27 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   ): Promise<SaveResult> {
     if (busyRef.current) return { status: "busy" };
     busyRef.current = true;
+    setIsSaving(true);
     try {
       const result = await perform();
       setProjection(result.projection.status === "pending" ? result.projection : null);
       return { status: "saved" };
     } catch (cause) {
       const block = sourceCommandBlockMessage(cause);
-      const revision = latestSnapshot()?.sourceRevision ?? null;
-      void sourceQuery.refetch();
-      if (block) {
-        setSaveBlock({ message: block, revision });
-        return { status: "blocked" };
-      }
+      if (block) setSaveBlock({ message: block, at: Date.now() });
+      refetchSource();
+      if (block) return { status: "blocked" };
       if (cause instanceof ApiRequestError && cause.code === "source_changed") {
-        return { status: "failed", message: SOURCE_CHANGED_MESSAGE };
+        return conflicted(SOURCE_CHANGED_MESSAGE);
       }
-      return { status: "failed", message: sourceMutationErrorMessage(cause, fallback) };
+      return {
+        status: "failed",
+        message: sourceMutationErrorMessage(cause, fallback),
+        conflict: false,
+      };
     } finally {
       busyRef.current = false;
+      setIsSaving(false);
     }
   }
 
@@ -141,7 +154,13 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     fallback: string,
   ): Promise<SaveResult> {
     const base = latestSnapshot();
-    if (!base) return Promise.resolve({ status: "failed", message: SOURCE_UNREADABLE_MESSAGE });
+    if (!base) {
+      return Promise.resolve({
+        status: "failed",
+        message: SOURCE_UNREADABLE_MESSAGE,
+        conflict: false,
+      });
+    }
     return run(
       () =>
         patchMutation.mutateAsync({
@@ -162,6 +181,8 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
         void undo().then((result) => {
           if (result.status === "saved" || result.status === "blocked") return;
           if (result.status === "failed") toast.error(result.message);
+          // 他で変わっていて戻せないものは、押し直しても戻せないので出し直さない
+          if (result.status === "failed" && result.conflict) return;
           offerUndo(message, undo);
         });
       },
@@ -201,29 +222,30 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     const before = latestSnapshot()?.title;
     const result = await patchSource({ title }, "タイトルを保存できませんでした。");
     if (result.status === "saved" && before !== undefined) {
-      offerUndo(TITLE_CHANGED_MESSAGE, () =>
-        patchSource({ title: before }, "タイトルを元に戻せませんでした。"),
-      );
+      offerUndo(TITLE_CHANGED_MESSAGE, () => {
+        if (latestSnapshot()?.title !== title) {
+          return Promise.resolve(conflicted(TITLE_UNDO_LOST_MESSAGE));
+        }
+        return patchSource({ title: before }, "タイトルを元に戻せませんでした。");
+      });
     }
     return result;
   };
 
   const saveUrl = async (op: UrlOperation): Promise<SaveResult> => {
     const base = latestSnapshot();
-    if (!base) return { status: "failed", message: SOURCE_UNREADABLE_MESSAGE };
-    const result = await patchSource(
-      { urls: applyUrlOperation(base.urls, op) },
-      "関連URLを保存できませんでした。",
-    );
+    const next = base ? applyUrlOperation(base.urls, op) : null;
+    const result: SaveResult = next
+      ? await patchSource({ urls: next }, "関連URLを保存できませんでした。")
+      : conflicted(SOURCE_CHANGED_MESSAGE);
+    if (!next) refetchSource();
     // 削除は入力欄を持たないので、失敗はトーストで知らせる
     if (op.kind === "remove") report(result);
     if (result.status === "saved") {
       offerUndo(urlOperationMessage(op), () => {
         const current = latestSnapshot();
         const reverted = current ? revertUrlOperation(current.urls, op) : null;
-        if (!reverted) {
-          return Promise.resolve<SaveResult>({ status: "failed", message: URL_UNDO_LOST_MESSAGE });
-        }
+        if (!reverted) return Promise.resolve(conflicted(URL_UNDO_LOST_MESSAGE));
         return patchSource({ urls: reverted }, "関連URLを元に戻せませんでした。");
       });
     }
@@ -234,6 +256,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     snapshot,
     blockedMessage,
     canEditSource,
+    isSaving,
     projection,
     urls: snapshot?.urls ?? work.urls,
     saveTitle,
@@ -241,6 +264,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     setProjection,
     tags: {
       canEdit: blockedMessage === null,
+      isSaving,
       suggestions: [...new Set(tagsQuery.data ?? [])],
       confirmingRemoveTag,
       addTag,

@@ -4,12 +4,12 @@ import { I } from "../../../../shared/ui/Icon";
 import IconButton from "../../../../shared/ui/IconButton";
 import { NO_AUTOFILL_PROPS } from "../../../../shared/ui/noAutofill";
 import { useInlineEditKeyDown } from "../../../../shared/ui/useInlineEditKeyDown";
-import type { WorkPageEditor } from "./useWorkPageEditor";
+import { SAVING_BUSY_MESSAGE, type WorkPageEditor } from "./useWorkPageEditor";
 import { workTitleScale } from "./workTitleScale";
 
 interface WorkTitleEditorProps {
   title: string;
-  editor: Pick<WorkPageEditor, "snapshot" | "canEditSource" | "saveTitle">;
+  editor: Pick<WorkPageEditor, "snapshot" | "canEditSource" | "isSaving" | "saveTitle">;
 }
 
 /** 作品ページのタイトル。ホバーで出る ✎ から入力欄にし、Enter・フォーカス外で保存、Esc で取り消す */
@@ -66,10 +66,8 @@ export function WorkTitleEditor({ title, editor }: WorkTitleEditorProps) {
       close(via === "enter");
       return;
     }
-    if (result.status === "failed") {
-      setError(result.message);
-      inputRef.current?.focus();
-    }
+    setError(result.status === "failed" ? result.message : SAVING_BUSY_MESSAGE);
+    if (result.status === "failed") inputRef.current?.focus();
   };
 
   const onKeyDown = useInlineEditKeyDown({
@@ -116,8 +114,9 @@ export function WorkTitleEditor({ title, editor }: WorkTitleEditorProps) {
         tone="muted"
         className="mle-wp__title-pen"
         disabled={!editor.canEditSource}
+        aria-disabled={editor.isSaving}
         onClick={() => {
-          if (editor.snapshot) start(editor.snapshot.title);
+          if (editor.snapshot && !editor.isSaving) start(editor.snapshot.title);
         }}
       />
     </div>

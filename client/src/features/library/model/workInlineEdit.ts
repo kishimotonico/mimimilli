@@ -1,6 +1,7 @@
 import { isHttpAbsoluteUrl, parseTag, type UrlEntry } from "@mimimilli/shared";
 
 export const URL_HTTP_ONLY_MESSAGE = "httpまたはhttpsのURLだけを登録できます";
+export const URL_REQUIRED_MESSAGE = "URLを入力してください";
 const DEFAULT_URL_LABEL = "リンク";
 
 export type UrlDraftResult =
@@ -8,10 +9,14 @@ export type UrlDraftResult =
   | { kind: "invalid"; message: string }
   | { kind: "entry"; entry: UrlEntry };
 
-/** 関連URLの入力を、保存する値・取り消し・検証エラーのどれかにする。URLが空なら取り消し */
+/** 関連URLの入力を、保存する値・取り消し・検証エラーのどれかにする。名前もURLも空なら取り消し */
 export function readUrlDraft(draft: UrlEntry): UrlDraftResult {
   const url = draft.url.trim();
-  if (!url) return { kind: "cancel" };
+  if (!url) {
+    return draft.label.trim()
+      ? { kind: "invalid", message: URL_REQUIRED_MESSAGE }
+      : { kind: "cancel" };
+  }
   if (!isHttpAbsoluteUrl(url)) return { kind: "invalid", message: URL_HTTP_ONLY_MESSAGE };
   return { kind: "entry", entry: { label: draft.label.trim() || DEFAULT_URL_LABEL, url } };
 }
@@ -26,14 +31,21 @@ function sameEntry(a: UrlEntry, b: UrlEntry): boolean {
   return a.label === b.label && a.url === b.url;
 }
 
-export function applyUrlOperation(urls: readonly UrlEntry[], op: UrlOperation): UrlEntry[] {
+/** 操作を当てた並び。変更・削除する位置の項目が操作を始めたときと違えば（他で変わった）null */
+export function applyUrlOperation(urls: readonly UrlEntry[], op: UrlOperation): UrlEntry[] | null {
   switch (op.kind) {
     case "add":
       return [...urls, op.entry];
-    case "change":
+    case "change": {
+      const current = urls[op.index];
+      if (!current || !sameEntry(current, op.before)) return null;
       return urls.map((entry, i) => (i === op.index ? op.after : entry));
-    case "remove":
+    }
+    case "remove": {
+      const current = urls[op.index];
+      if (!current || !sameEntry(current, op.entry)) return null;
       return urls.filter((_, i) => i !== op.index);
+    }
   }
 }
 
@@ -54,6 +66,7 @@ export function revertUrlOperation(urls: readonly UrlEntry[], op: UrlOperation):
       return index < 0 ? null : urls.map((entry, i) => (i === index ? op.before : entry));
     }
     case "remove": {
+      if (urls.some((entry) => sameEntry(entry, op.entry))) return null;
       const next = [...urls];
       next.splice(Math.min(op.index, next.length), 0, op.entry);
       return next;

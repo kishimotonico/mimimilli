@@ -5,19 +5,18 @@ import IconButton from "../../../../shared/ui/IconButton";
 import TextInput from "../../../../shared/ui/TextInput";
 import { useInlineEditKeyDown } from "../../../../shared/ui/useInlineEditKeyDown";
 import { readUrlDraft } from "../../model/workInlineEdit";
-import type { WorkPageEditor } from "./useWorkPageEditor";
+import { SAVING_BUSY_MESSAGE, type WorkPageEditor } from "./useWorkPageEditor";
 
 interface WorkUrlsFieldProps {
   urls: UrlEntry[];
   /** 渡すと行のホバーの ✎・× と見出し横の ＋ でその場で編集できる */
-  editor?: Pick<WorkPageEditor, "canEditSource" | "saveUrl">;
+  editor?: Pick<WorkPageEditor, "canEditSource" | "isSaving" | "saveUrl">;
 }
 
-/** 編集中の行。index が null なら末尾へ追加する行 */
-interface UrlEditing {
-  index: number | null;
-  draft: UrlEntry;
-}
+/** 編集中の行。index が null なら末尾へ追加する行。before は編集を始めたときの値 */
+type UrlEditing =
+  | { index: null; before: null; draft: UrlEntry }
+  | { index: number; before: UrlEntry; draft: UrlEntry };
 
 const ADD_TARGET = "add";
 
@@ -66,9 +65,16 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
   }, [isEditing]);
 
   const start = (index: number | null) => {
+    if (editor?.isSaving) return;
+    const before = index === null ? undefined : urls[index];
+    if (index !== null && !before) return;
     editingRef.current = true;
     setError(null);
-    setEditing({ index, draft: index === null ? { label: "", url: "" } : { ...urls[index]! } });
+    setEditing(
+      index === null || !before
+        ? { index: null, before: null, draft: { label: "", url: "" } }
+        : { index, before, draft: { ...before } },
+    );
   };
 
   const close = (returnFocus: boolean) => {
@@ -93,7 +99,7 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
       if (returnFocus) urlRef.current?.focus();
       return;
     }
-    const before = editing.index === null ? null : urls[editing.index];
+    const { before } = editing;
     if (before && before.label === read.entry.label && before.url === read.entry.url) {
       close(returnFocus);
       return;
@@ -101,9 +107,9 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
     savingRef.current = true;
     setIsSaving(true);
     const result = await editor.saveUrl(
-      before && editing.index !== null
-        ? { kind: "change", index: editing.index, before, after: read.entry }
-        : { kind: "add", entry: read.entry },
+      editing.index === null
+        ? { kind: "add", entry: read.entry }
+        : { kind: "change", index: editing.index, before: editing.before, after: read.entry },
     );
     savingRef.current = false;
     setIsSaving(false);
@@ -111,10 +117,8 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
       close(returnFocus);
       return;
     }
-    if (result.status === "failed") {
-      setError(result.message);
-      labelRef.current?.focus();
-    }
+    setError(result.status === "failed" ? result.message : SAVING_BUSY_MESSAGE);
+    if (result.status === "failed") labelRef.current?.focus();
   };
 
   const cancel = () => {
@@ -129,7 +133,7 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
   const onUrlKeyDown = useInlineEditKeyDown({ inputRef: urlRef, ...keyDownOptions });
 
   const remove = async (index: number) => {
-    if (!editor) return;
+    if (!editor || editor.isSaving) return;
     const entry = urls[index];
     if (!entry) return;
     const result = await editor.saveUrl({ kind: "remove", index, entry });
@@ -197,6 +201,7 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
             className="mle-prv__fld-add h-[18px] w-[18px]"
             data-url-focus={ADD_TARGET}
             disabled={!canEdit}
+            aria-disabled={editor.isSaving}
             onClick={() => start(null)}
           />
         )}
@@ -217,6 +222,7 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
                     tone="muted"
                     data-url-focus={index}
                     disabled={!canEdit}
+                    aria-disabled={editor.isSaving}
                     onClick={() => start(index)}
                   />
                   <IconButton
@@ -225,6 +231,7 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
                     size="xs"
                     tone="muted"
                     disabled={!canEdit}
+                    aria-disabled={editor.isSaving}
                     onClick={() => void remove(index)}
                   />
                 </span>

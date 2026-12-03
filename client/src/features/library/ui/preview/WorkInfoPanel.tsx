@@ -8,7 +8,7 @@ import { formatAddedDate, formatDlsiteSummary, formatLastPlayed } from "./workIn
 interface WorkInfoPanelProps {
   work: Work;
   /** 渡すと関連URLをその場で編集できる */
-  editor?: Pick<WorkPageEditor, "urls" | "canEditSource" | "saveUrl">;
+  editor?: Pick<WorkPageEditor, "urls" | "canEditSource" | "isSaving" | "saveUrl">;
 }
 
 function InfoField({ label, children }: { label: string; children: ReactNode }) {

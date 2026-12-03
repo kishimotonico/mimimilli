@@ -78,6 +78,7 @@ export default function WorkDetailPage() {
 
   return (
     <WorkPage
+      key={work.id}
       work={work}
       playingTrackIndex={isCurrentWorkPlaying ? (playingTrackIndex ?? null) : null}
       isPlaybackActive={isPlaybackActive}

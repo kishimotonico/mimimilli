@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyUrlOperation,
   readUrlDraft,
+  URL_REQUIRED_MESSAGE,
   revertUrlOperation,
   tagOperationMessage,
 } from "../../src/features/library/model/workInlineEdit";
@@ -10,8 +12,12 @@ const b = { label: "B", url: "https://b.example" };
 const c = { label: "C", url: "https://c.example" };
 
 describe("readUrlDraft", () => {
-  it("URL が空なら取り消し、http(s) 以外はエラー、名前が空なら「リンク」", () => {
-    expect(readUrlDraft({ label: "x", url: "  " })).toEqual({ kind: "cancel" });
+  it("両方空なら取り消し、名前だけならURLを求め、http(s) 以外はエラー、名前が空なら「リンク」", () => {
+    expect(readUrlDraft({ label: " ", url: "  " })).toEqual({ kind: "cancel" });
+    expect(readUrlDraft({ label: "x", url: "  " })).toEqual({
+      kind: "invalid",
+      message: URL_REQUIRED_MESSAGE,
+    });
     expect(readUrlDraft({ label: "x", url: "javascript:alert(1)" }).kind).toBe("invalid");
     expect(readUrlDraft({ label: " ", url: " https://a.example " })).toEqual({
       kind: "entry",
@@ -29,8 +35,17 @@ describe("revertUrlOperation", () => {
     expect(revertUrlOperation([a], { kind: "remove", index: 1, entry: b })).toEqual([a, b]);
   });
 
-  it("取り消す相手がもう無ければ null", () => {
+  it("取り消す相手がもう無い、削除したものがもう戻っていれば null", () => {
     expect(revertUrlOperation([a], { kind: "add", entry: b })).toBeNull();
+    expect(revertUrlOperation([a, b], { kind: "remove", index: 1, entry: b })).toBeNull();
+  });
+});
+
+describe("applyUrlOperation", () => {
+  it("変更・削除する位置の項目が始めたときと違えば null", () => {
+    expect(applyUrlOperation([a, b], { kind: "remove", index: 1, entry: b })).toEqual([a]);
+    expect(applyUrlOperation([c, b], { kind: "remove", index: 0, entry: a })).toBeNull();
+    expect(applyUrlOperation([c], { kind: "change", index: 0, before: a, after: b })).toBeNull();
   });
 });
 

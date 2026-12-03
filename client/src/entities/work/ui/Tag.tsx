@@ -18,6 +18,8 @@ interface TagProps {
   ariaLabel?: string;
   /** 削除リクエスト送信中。専用のスピナーに差し替え、クリック不可にする */
   pending?: boolean;
+  /** 重ねた × を押せない見た目にする。フォーカスは外さない */
+  removeDisabled?: boolean;
   /** 直前の削除が失敗した。目立たせて onRemove をリトライ導線として使う */
   failed?: boolean;
 }
@@ -107,6 +109,7 @@ export default function Tag({
   onClick,
   ariaLabel,
   pending,
+  removeDisabled,
   failed,
 }: TagProps) {
   const value = parseTag(tag).value;
@@ -129,10 +132,16 @@ export default function Tag({
         </button>
         <button
           type="button"
-          className={cn(OVERLAY_REMOVE, pending && "opacity-100")}
+          className={cn(
+            OVERLAY_REMOVE,
+            pending && "opacity-100",
+            (pending || removeDisabled) && "cursor-default",
+          )}
           aria-label={`タグ「${value}」を外す`}
-          disabled={pending}
-          onClick={onRemove}
+          aria-disabled={pending || removeDisabled}
+          onClick={() => {
+            if (!pending && !removeDisabled) onRemove();
+          }}
         >
           {pending ? (
             <I.refresh size={10} className="motion-safe:animate-spin motion-reduce:animate-none" />

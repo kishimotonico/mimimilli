@@ -6,7 +6,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UrlEntry, Work, WorkEditSnapshot } from "@mimimilli/shared";
 import { WorkPage } from "../../src/features/library/ui/preview/WorkPage";
-import { SOURCE_CHANGED_MESSAGE } from "../../src/features/library/ui/preview/useWorkPageEditor";
+import {
+  SAVING_BUSY_MESSAGE,
+  SOURCE_CHANGED_MESSAGE,
+} from "../../src/features/library/ui/preview/useWorkPageEditor";
+import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
+import WorkDetailPage from "../../src/features/library/ui/WorkDetailPage";
+import { Provider as JotaiProvider, createStore } from "jotai";
+import { seedAppMode } from "../helpers/route";
+import { toaster } from "../../src/shared/ui/toaster";
+import { workDetailQueryOptions } from "../../src/entities/work/workDetailQueryOptions";
 import { SOURCE_MUTATION_TRANSPORT_MESSAGE } from "../../src/entities/work/sourceMutation";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiError, apiResponse, mockApi, type ApiMock, type ApiRoutes } from "../helpers/api";
@@ -32,6 +41,12 @@ vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
 }));
 vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
   WorkStatusWarnings: () => null,
+}));
+vi.mock("../../src/features/library/model/useLibraryNavigation", () => ({
+  useLibraryNavigation: () => ({ foldersStatus: "loading", clickTag: vi.fn() }),
+}));
+vi.mock("../../src/features/library/model/useLibraryQueries", () => ({
+  useLibraryBookmarkMutation: () => ({ isPending: false, error: null, reset: vi.fn() }),
 }));
 
 const official: UrlEntry = { label: "公式", url: "https://example.com/official" };
@@ -95,7 +110,7 @@ function renderPage() {
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);
-  return render(
+  render(
     <WorkPage
       work={makeWork()}
       playingTrackIndex={null}
@@ -118,6 +133,7 @@ function renderPage() {
     />,
     { wrapper },
   );
+  return queryClient;
 }
 
 async function undoToast(message: string) {
@@ -202,11 +218,83 @@ describe("作品ページのタグ", () => {
     await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
     const toast = await undoToast("タグ「癒し」を外しました");
     installApi({ "PUT /api/works/:id/tags/:tag": () => apiError(500, "internal", "戻せません") });
+    const create = vi.spyOn(toaster, "create");
     act(() => toast.onAction?.());
     await waitFor(() =>
       expect(toastRequests()).toContainEqual(expect.objectContaining({ message: "戻せません" })),
     );
+    await waitFor(() =>
+      expect(create.mock.calls.filter(([options]) => options.action)).toHaveLength(1),
+    );
+    create.mockRestore();
+  });
+
+  it("保存中は入口を押せない見た目にして送らず、タイトルの Enter は入力を残して理由を出す", async () => {
+    let release: (() => void) | undefined;
+    installApi({
+      "PUT /api/works/:id/tags/:tag": ({ params }) =>
+        new Promise((resolve) => {
+          release = () => resolve(commit({ tags: [...source.tags, ...nts([params.tag!])] }));
+        }),
+    });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
+    const toast = await undoToast("タグ「癒し」を外しました");
+    const input = await openTitleInput();
+    await userEvent.type(input, "!");
+    act(() => toast.onAction?.());
+    await waitFor(() => expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(1));
+
+    expect(screen.getByRole("button", { name: "タグを追加" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await userEvent.type(input, "{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(SAVING_BUSY_MESSAGE);
+    expect(input).toHaveValue("元のタイトル!");
+    expect(input).toHaveFocus();
+
+    const protectedRemove = screen.getByRole("button", { name: "タグ「天音かなで」を外す" });
+    expect(protectedRemove).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(protectedRemove);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+
+    act(() => release?.());
+    await waitFor(() => expect(protectedRemove).toHaveAttribute("aria-disabled", "false"));
+  });
+});
+
+describe("作品ページの切り替え", () => {
+  it("別の作品へ移ると、前の作品の元に戻すのトーストを閉じる", async () => {
+    installApi({
+      "GET /api/works/:id": ({ params }) => ({ ...makeWork(), id: params.id!, title: params.id! }),
+    });
+    const store = createStore();
+    seedAppMode(store, { workDetail: "w1" });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
+    // 読み込み中の表示を挟むとそれだけで作品ページが外れるので、移る先は読み込み済みにしておく
+    queryClient.setQueryData(workDetailQueryOptions("w2").queryKey, {
+      ...makeWork(),
+      id: "w2",
+      title: "w2",
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <JotaiProvider store={store}>
+          <WorkDetailPage />
+        </JotaiProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "タグ「癒し」を外す" }));
     await undoToast("タグ「癒し」を外しました");
+
+    act(() => seedAppMode(store, { workDetail: "w2" }));
+    expect(await screen.findByRole("heading", { name: "w2" })).toBeInTheDocument();
+    expect(toastRequests()).toHaveLength(0);
   });
 });
 
@@ -232,6 +320,26 @@ describe("作品ページのタイトル", () => {
       sourceRevision: "rev-2",
       title: "元のタイトル",
     });
+  });
+
+  it("元に戻す前に他でタイトルが変わっていたら上書きせず、元に戻すも出し直さない", async () => {
+    const queryClient = renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    const toast = await undoToast("タイトルを変更しました");
+    source = { ...source, title: "スキャンで変わった", sourceRevision: "rev-9" };
+    await act(() => queryClient.refetchQueries({ queryKey: WORK_QUERY_KEYS.source("w1") }));
+
+    const create = vi.spyOn(toaster, "create");
+    act(() => toast.onAction?.());
+    await waitFor(() =>
+      expect(toastRequests()).toContainEqual(
+        expect.objectContaining({ message: "タイトルが他で変更されたため元に戻せませんでした。" }),
+      ),
+    );
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1);
+    expect(create.mock.calls.filter(([options]) => options.action)).toHaveLength(0);
+    create.mockRestore();
   });
 
   it("フォーカスが外れると保存し、変わっていなければ保存しない", async () => {

@@ -40,7 +40,7 @@ export function WorkTags({ work, onTagClick, editing }: WorkTagsProps) {
   };
 
   const remove = async (tag: NormalizedTag) => {
-    if (!editing) return;
+    if (!editing || editing.isSaving) return;
     setRemovingTag(tag);
     try {
       afterRemove(await editing.requestRemoveTag(tag));
@@ -59,6 +59,7 @@ export function WorkTags({ work, onTagClick, editing }: WorkTagsProps) {
           onClick={(opts) => onTagClick(tag, opts)}
           ariaLabel={`タグ「${tag}」で絞り込む`}
           onRemove={canEdit || removingTag === tag ? () => void remove(tag) : undefined}
+          removeDisabled={editing?.isSaving}
           pending={removingTag === tag}
         />
       ))}
@@ -74,7 +75,7 @@ export function WorkTags({ work, onTagClick, editing }: WorkTagsProps) {
           triggerRef={addButtonRef}
           suggestions={editing.suggestions}
           excludeTags={work.tags}
-          disabled={!canEdit}
+          disabled={!canEdit || editing.isSaving}
           onSelect={(tag) => void editing.addTag(tag)}
         />
       )}
