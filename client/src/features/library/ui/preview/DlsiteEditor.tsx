@@ -124,6 +124,7 @@ interface DlsiteApplyDialogProps {
   diff: DlsiteWorkDiff;
   hasCover: boolean;
   busy: boolean;
+  error: string | null;
   selection: DlsiteApplySelectionInput;
   onSelectionChange: (selection: DlsiteApplySelectionInput) => void;
   onApply: () => void;
@@ -134,6 +135,7 @@ function DlsiteApplyDialog({
   diff,
   hasCover,
   busy,
+  error,
   selection,
   onSelectionChange,
   onApply,
@@ -217,6 +219,13 @@ function DlsiteApplyDialog({
           </details>
         )}
       </div>
+      {error && (
+        <div className="px-[18px] pb-3">
+          <p className="mle-prv__edit-error" role="alert">
+            {error}
+          </p>
+        </div>
+      )}
       <ModalFooter>
         <Button variant="quiet" disabled={busy} onClick={close}>
           キャンセル
@@ -405,7 +414,7 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
           取得結果を確認
         </Button>
       </div>
-      {error && (
+      {error && !fetched && (
         <p className="mle-prv__edit-error" role="alert">
           {error}
         </p>
@@ -421,6 +430,7 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
             diff={fetched.diff}
             hasCover={fetched.hasCover}
             busy={busy}
+            error={error}
             selection={selection}
             onSelectionChange={setSelection}
             onApply={() => void apply()}

@@ -203,7 +203,7 @@ describe("DlsiteEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "選択内容を適用" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("alert", { hidden: true })).toHaveTextContent(
+      expect(within(screen.getByRole("dialog")).getByRole("alert")).toHaveTextContent(
         "DLsite情報を適用できませんでした",
       ),
     );
