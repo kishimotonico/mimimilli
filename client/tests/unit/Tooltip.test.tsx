@@ -34,7 +34,7 @@ function MenuTrigger() {
   return (
     <MotionMenuRoot handle={menu}>
       <MotionMenuTrigger>
-        <IconButton icon={I.sort} label="並び順" tooltip="並び順: 追加日" />
+        <IconButton icon={I.sort} label="ソート" tooltip="ソート: 追加日" />
       </MotionMenuTrigger>
     </MotionMenuRoot>
   );
@@ -111,11 +111,11 @@ describe("ツールチップ", () => {
   it("メニューのトリガーの内側でも見える形で出て、開いている間はホバーで出ない", async () => {
     renderHost(<MenuTrigger />);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const trigger = screen.getByRole("button", { name: "並び順" });
+    const trigger = screen.getByRole("button", { name: "ソート" });
     await user.hover(trigger);
     await flush(500);
     expect(tip()).toBeVisible();
-    expect(tip()).toHaveTextContent("並び順: 追加日");
+    expect(tip()).toHaveTextContent("ソート: 追加日");
     await user.click(trigger);
     await flush(200);
     expect(tip()).toBeNull();

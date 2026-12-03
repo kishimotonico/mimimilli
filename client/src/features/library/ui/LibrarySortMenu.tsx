@@ -80,7 +80,7 @@ function ReadySortMenu({
     setSavingDefault(false);
   };
 
-  const buttonTooltip = currentSortLabel ? `並び順: ${currentSortLabel}` : "並び順";
+  const buttonTooltip = currentSortLabel ? `ソート: ${currentSortLabel}` : "ソート";
 
   const options: { id: string; label: string; select: () => void }[] =
     view.kind === "value-list"

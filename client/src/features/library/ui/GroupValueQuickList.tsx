@@ -177,7 +177,7 @@ export default function GroupValueQuickList({
           placeholder={`${groupByLabel}を検索`}
           aria-label={`${groupByLabel}を検索`}
         />
-        <WithTooltip content={`並び順: ${currentSortLabel}`}>
+        <WithTooltip content={`ソート: ${currentSortLabel}`}>
           <button
             type="button"
             className={`mll-qlist__sorttoggle ${sortMenuOpen ? "is-open" : ""}`}

@@ -37,7 +37,7 @@ test("ツールチップ: 層のトリガーでは、層を開いたあと戻っ
 
   const trigger = page.getByRole("button", { name: "ソート", exact: true });
   await trigger.hover();
-  await expect(tooltip(page)).toHaveText(/^並び順: /);
+  await expect(tooltip(page)).toHaveText(/^ソート: /);
 
   await trigger.click();
   await expect(page.getByRole("menu")).toBeVisible();
