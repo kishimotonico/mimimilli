@@ -8,12 +8,7 @@ import IconButton from "../../../shared/ui/IconButton";
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT" ||
-    target.isContentEditable
-  );
+  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
 }
 
 /** アドレスバー左端のサイドバー開閉ボタン。Ctrl+B（Mac は ⌘B）でも切り替える。入力欄では奪わない */

@@ -10,6 +10,12 @@ const startEditing = (page: Page) =>
   rail(page).getByRole("button", { name: "編集", exact: true }).click();
 const dialog = (page: Page) => page.getByRole("dialog");
 
+async function chooseOption(page: Page, label: string, option: string) {
+  await dialog(page).getByRole("combobox", { name: label }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(0);
+}
+
 async function createFolder(page: Page, body: Record<string, unknown>): Promise<string> {
   const res = await page.request.post("/api/smart-folders", {
     data: { name: "自作", sort: null, groupBy: null, groupSort: null, ...body },
@@ -116,7 +122,7 @@ test("＋メニュー: 既定から追加・グループ分けの追加・複製
   await page.getByRole("menu").getByRole("menuitem", { name: "グループ分けを追加" }).click();
   await expect(dialog(page).getByText("グループ分けを追加", { exact: true })).toBeVisible();
   await dialog(page).getByLabel("名前").fill("作曲者別");
-  await dialog(page).getByLabel("グループ分け").selectOption({ label: "タグ" });
+  await chooseOption(page, "グループ分け", "タグ");
   await dialog(page).getByRole("button", { name: "保存" }).click();
   await expect(page).toHaveURL(/\/library\/sf-[0-9a-f-]+$/);
   await expect(rail(page).getByRole("button", { name: /^作曲者別/ })).toHaveAttribute(
@@ -131,7 +137,7 @@ test("＋メニュー: 既定から追加・グループ分けの追加・複製
   await rail(page).getByRole("button", { name: "追加", exact: true }).click();
   await page.getByRole("menu").getByRole("menuitem", { name: "「ランダム」を複製" }).click();
   await expect(dialog(page).getByLabel("名前")).toHaveValue("ランダム（コピー）");
-  await expect(dialog(page).getByLabel("既定のソート")).toHaveValue("random");
+  await expect(dialog(page).getByRole("combobox", { name: "既定のソート" })).toHaveText("ランダム");
   await dialog(page).getByRole("button", { name: "保存" }).click();
   await expect(rail(page).getByRole("button", { name: /^ランダム（コピー）/ })).toHaveAttribute(
     "aria-current",
@@ -194,7 +200,7 @@ test("既定のスマートフォルダーの条件とグループ分けを変�
     .getByRole("button", { name: /を編集$/ })
     .click();
   await dialog(page).getByRole("button", { name: "この条件を外す" }).click();
-  await dialog(page).getByLabel("グループ分け").selectOption("tag");
+  await chooseOption(page, "グループ分け", "タグ");
   await dialog(page).getByRole("button", { name: "保存" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await rail(page).getByRole("button", { name: "完了" }).click();
@@ -217,7 +223,7 @@ test("「すべて」だけ編集が限られ、既定は自作と同じに編�
   await expect(dialog(page).locator(".mll-condrow")).toHaveCount(1);
   await expect(dialog(page).getByRole("button", { name: "この条件を外す" })).toBeEnabled();
   await expect(dialog(page).getByLabel("名前")).toBeEnabled();
-  await expect(dialog(page).getByLabel("グループ分け")).toBeEnabled();
+  await expect(dialog(page).getByRole("combobox", { name: "グループ分け" })).toBeEnabled();
   await dialog(page).getByRole("button", { name: "キャンセル" }).click();
 
   // 「すべて」: 名前・グループ分けは変えられず、削除もできない。並びは「すべて」と同じを選べない
@@ -225,8 +231,12 @@ test("「すべて」だけ編集が限られ、既定は自作と同じに編�
     .getByRole("button", { name: /を編集$/ })
     .click();
   await expect(dialog(page).getByLabel("名前")).toBeDisabled();
-  await expect(dialog(page).getByLabel("グループ分け")).toBeDisabled();
-  await expect(dialog(page).getByLabel("既定のソート").locator("option[value='']")).toHaveCount(0);
+  await expect(dialog(page).getByRole("combobox", { name: "グループ分け" })).toBeDisabled();
+  await dialog(page).getByRole("combobox", { name: "既定のソート" }).click();
+  await expect(page.getByRole("option", { name: "追加日（新しい順）" })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^「すべて」と同じ/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
   await dialog(page).getByRole("button", { name: "キャンセル" }).click();
   await expect(folderRow(page, "all").getByRole("button", { name: "削除" })).toHaveCount(0);
   assertNoErrors(tracker);

@@ -22,7 +22,7 @@ export function useWorkResultsDismiss(
       if (
         hasDialogLayer() ||
         target?.closest(LAYER_CONTENT_SELECTOR) ||
-        target?.closest('input, textarea, select, [contenteditable="true"], [aria-expanded="true"]')
+        target?.closest('input, textarea, [contenteditable="true"], [aria-expanded="true"]')
       ) {
         return;
       }

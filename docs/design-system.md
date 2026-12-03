@@ -46,19 +46,20 @@
 
 ## フォーカス表示
 
-操作可能な要素のうち、文字入力ではないもの（`button` / `a` / `select` / `[tabindex]` / チェックボックス・ラジオ・レンジ等の非テキスト系`input`）は `shell/base.css` の共通規則で一律 `2px solid var(--acc)` のリングを表示する。文字入力（`input[type=text]`相当・`textarea`）はキャレットで位置が分かるためアクセント色のリングを出さず、境界線色の弱い変化（`--line-strong`）だけで示す。この境界線表現は `shared/ui/TextInput` の中で1回だけ定義しているため、`border-line` で枠線を持つ通常の文字入力は TextInput を使う。アクティブ編集中を `border-acc` で示すインライン編集欄や、枠線をラッパー側に持つコンテナ型の検索欄など TextInput の形に合わない文字入力は対象外で、各コンポーネントが自分で表現を決める。それ以外に個別コンポーネントで `focus-visible:outline-*` や `focus:ring-*` 等のTailwindユーティリティを重ねて再定義しない。`overflow: hidden` な一覧スクロール域内の行（`.mll-wrow` / `.mle-row`）だけ、リングが切り抜かれないよう `outline-offset` を `var(--focus-ring-offset-clipped)`（-2px）にする例外を個別に持つ。
+操作可能な要素のうち、文字入力ではないもの（`button` / `a` / `[tabindex]` / チェックボックス・ラジオ・レンジ等の非テキスト系`input`）は `shell/base.css` の共通規則で一律 `2px solid var(--acc)` のリングを表示する。文字入力（`input[type=text]`相当・`textarea`）はキャレットで位置が分かるためアクセント色のリングを出さず、境界線色の弱い変化（`--line-strong`）だけで示す。この境界線表現は `shared/ui/TextInput` の中で1回だけ定義しているため、`border-line` で枠線を持つ通常の文字入力は TextInput を使う。アクティブ編集中を `border-acc` で示すインライン編集欄や、枠線をラッパー側に持つコンテナ型の検索欄など TextInput の形に合わない文字入力は対象外で、各コンポーネントが自分で表現を決める。それ以外に個別コンポーネントで `focus-visible:outline-*` や `focus:ring-*` 等のTailwindユーティリティを重ねて再定義しない。`overflow: hidden` な一覧スクロール域内の行（`.mll-wrow` / `.mle-row`）だけ、リングが切り抜かれないよう `outline-offset` を `var(--focus-ring-offset-clipped)`（-2px）にする例外を個別に持つ。
 
 ## グローバルショートカット / Escape
 
 再生系のグローバルショートカット（`useGlobalShortcuts`、Space=再生/一時停止、←→=±10秒シーク）とEscapeは、フォーカス位置・ダイアログの有無によって有効範囲が変わる。実装からは読み取りにくい規約なので明記する。
 
 - ダイアログがある間は、フォーカス位置に関わらずグローバルショートカットを全キー無効化する（ダイアログ内でSpaceや矢印キーが背後の再生・seekを変えない）。判定は `hasDialogLayer()`（`layer/layerDom.ts`）で、退出中のダイアログも含み、フォーカスが BODY・content にあるときも止める
-- 除外セレクタ（ネイティブ操作を優先する）: `input, textarea, select, [contenteditable], [role="menu"], [role="listbox"], button, a`。フォーカスがこれらの中にあれば、Web標準どおりその要素自身の操作（テキスト入力・メニュー操作・ボタン活性化等）を優先し、グローバルショートカットは発火しない
+- 除外セレクタ（ネイティブ操作を優先する）: `input, textarea, [contenteditable], [role="menu"], [role="listbox"], button, a`。フォーカスがこれらの中にあれば、Web標準どおりその要素自身の操作（テキスト入力・メニュー操作・ボタン活性化等）を優先し、グローバルショートカットは発火しない
 - ただし常設プレイヤーの操作ボタン（再生/一時停止・前後トラック・±10秒・ループ・チャンネル入替・速度トリガー・音量トリガー）には `data-player-control` 属性を付与しており、この属性を持つ要素にフォーカスがあるときだけ、Spaceは通常のbutton除外をバイパスして常にグローバルの再生/一時停止に回る（矢印キーは対象外で、通常のbuttonと同じくネイティブ動作優先のまま）。判定は`data-player-control`属性で行い、クラス名の文字列一致やDOM構造の推測には頼らない。ボタン自身のネイティブSpace活性化とグローバル側の再生トグルが二重発火しないよう、preventDefaultでボタンの既定動作を止める
   - 付与した対象: `BarContent`（下部バー）・`PlayerTransportControls`（再生中の層）・`PopupContent`（ポップアップ）・`NowPlayingImmersiveMiniControls`（没入モード）の各再生/一時停止・前後トラック・±10秒・ループ・チャンネル入替ボタン、`PopupContent`の速度トリガー（`mle-ratepill`、速度メニュー項目自体は`role="menu"`配下として除外）、`BarVolumePopover`の音量トリガー
   - 意図的に付与しなかった対象: 停止・展開・折りたたみ・「再生中の作品を表示」等のナビゲーション系ボタン（再生状態を切り替える操作ではないため）、`ABRepeatBar`のA/B地点設定ボタン（再生状態を切り替える連続操作ではなく、その場で状態を確定させる一回限りのアクションのため、標準のSpace活性化のままでよい）
 - 再生中の層はEscで閉じる（通常・没入のどちらでも。没入の切り替えはボタンだけ）。開いているポップオーバーとダイアログが先にEscを受け、層は `hasDialogLayer()` が false のときだけ閉じる。
-- Escapeはレイヤーごとに一段だけ閉じる。ダイアログ・メニュー・ポップオーバー・コンボボックスのリストは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。
+- Escapeはレイヤーごとに一段だけ閉じる。ダイアログ・メニュー・ポップオーバー・コンボボックスのリスト・セレクトは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。
+- セレクト（検索の保存ダイアログ）を開いているときの Escape もセレクトだけ閉じ、フォーカスはトリガーへ戻る。
 - `TagCombobox` は、リストが開いているときの Escape を Ark UI の層に任せ（リストだけ閉じ、入力は残る）、リストが閉じているときの Escape だけ、自分の入力欄からのものを window の capture で受けて `onCancel`（必須）を呼ぶ。親の層へは伝えない。親の `onEscapeKeyDown` で Escape を止める例外は持たない。
 - インライン編集の入力欄（`useInlineEditKeyDown`）は、Escape を自分の入力欄からのとき window の capture で受け、編集の取り消しだけにする（ダイアログは閉じない）。編集していないときの Escape はダイアログが閉じる
 - IME変換中のキー（`isComposingKey`、`isComposing` または keyCode 229）は、ダイアログ・メニュー・ポップオーバーでは閉じる・実行に使わない。`TagCombobox` は自分の入力欄からの該当キーをすべて window の capture で `stopPropagation` する（`preventDefault` はしない）。変換の取り消し・確定はIME自身に任せ、リストの開閉・タグ確定・`onCancel`・上の層は動かさない
@@ -71,7 +72,7 @@
 - 矢印キー: 上下（グリッドは左右も）で隣接する行/タイルへ移動する。移動先へは選択も追従させる（`onWorkSelect`）。グリッドの列移動は `gridNavigation.ts` の `getNextGridIndex`（固定列）/`getNextJustifiedIndex`（ジャスティファイド、隣接行で横位置が最も近いタイルを選ぶ）、リスト・トラック一覧は同じ `getNextGridIndex` を列数1で流用する（Up/Downが±1になる）。Home/Endは各関数が先頭・末尾のインデックスを返す
 - 仮想化された一覧（グリッド・リスト）は、移動先が現在描画範囲外にあることがある。`virtualizer.scrollToIndex` でスクロールしてから、対象要素が実際にDOMへ現れるまで `requestAnimationFrame` でフォーカスをリトライする（`shared/lib/focusVirtualItem.ts`）。対象行は `data-flat-index` 属性（`works` 配列でのフラットな位置）で特定する。トラック一覧は仮想化していないため、行のrefへ直接 `.focus()` する
 - Enter: その行の主アクション（作品グリッド・リストは再生、`work.status === "ok"` のときだけ。トラックは常に再生）。ダブルクリックも同じ主アクションを呼ぶ（グリッド・リスト共通）
-- Escape: 作品グリッド・リストは、選択中の作品があるときだけ選択解除する（`useWorkResultsDismiss`、両者で共有）。ダイアログがある場合（`hasDialogLayer()`）、またはフォーカスが `input`/`textarea`/`select`/`[contenteditable="true"]`/`[aria-expanded="true"]` の中にある場合は何もしない（他レイヤーの操作を横取りしない）。一覧の背景クリック（行/タイル以外）でも同じ選択解除を行う
+- Escape: 作品グリッド・リストは、選択中の作品があるときだけ選択解除する（`useWorkResultsDismiss`、両者で共有）。ダイアログがある場合（`hasDialogLayer()`）、またはフォーカスが `input`/`textarea`/`[contenteditable="true"]`/`[aria-expanded="true"]` の中にある場合は何もしない（他レイヤーの操作を横取りしない）。一覧の背景クリック（行/タイル以外）でも同じ選択解除を行う
 
 ## クラス命名
 
@@ -91,25 +92,27 @@
 
 実装調査済みの値（正は実装）。
 
-| 要素                                                                                                                                                           | 層             |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| プレイヤー（バー/ポップアップ）                                                                                                                                | z-index 32     |
-| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                    | z-index 34     |
-| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                  | z-index 32     |
-| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                     | z-index 33     |
-| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                           | z-index 40     |
-| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                | z-index 41     |
-| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                               | z-index 40     |
-| メニュー・ポップオーバー・コンボボックスのリスト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50     |
-| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                                                              | **z-index 60** |
+| 要素                                                                                                                                                                     | 層             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| プレイヤー（バー/ポップアップ）                                                                                                                                          | z-index 32     |
+| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                              | z-index 34     |
+| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                            | z-index 32     |
+| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                               | z-index 33     |
+| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                                     | z-index 40     |
+| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                          | z-index 41     |
+| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                                         | z-index 40     |
+| メニュー・ポップオーバー・コンボボックスのリスト・セレクト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50     |
+| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                                                                        | **z-index 60** |
 
 ダイアログは Ark UI の Dialog で、body へポータルし、z-index で重ねる（top layer は使わない）。共通部品は `shared/ui/dialog/DialogLayer.tsx`、外枠（サイズ・角丸14px・1pxの `--line`・`--shadow-modal`・暗幕）と見出し（高さ52px以上、タイトル14px・太字、左右の余白は本文と同じ18pxで左端をそろえる、閉じるは30px角）・フッターは `Modal`・`ModalHeader`・`ModalFooter`、確認は `ConfirmDialog`（`alertdialog`）、画像は `Lightbox`。表の「層の中」の値は再生中の層の重なり文脈の中だけで効き、ルートから見ると 34 なので、ダイアログの 40 と衝突しない。
 
 - 寿命は呼び出し側の `{open && <XxxDialog />}` を `AnimatePresence` で包んで決め、`DialogLayer` が `useIsPresent()` を Ark の `open` に渡す（退出中は content が `inert`）。入れ子のダイアログは親の children の中に、自分の `AnimatePresence` で描く。`AnimatePresence` が無いと開発時にエラーになる
 - Escape・×・キャンセル・backdrop の閉じ方は `onClose` 1本に集め、編集中は内側だけ閉じる・保存中は閉じない等の条件は各ダイアログが `onClose` の中で判断する。backdrop だけの条件（保存中）は `canBackdropClose`
-- 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと層だけ閉じ、ダイアログは残る。確認ダイアログは backdrop で閉じない
+- 層（メニュー・ポップオーバー・コンボボックスのリスト・セレクト）を開いたまま backdrop を押すと層だけ閉じ、ダイアログは残る。確認ダイアログは backdrop で閉じない
 - 初期フォーカスは `initialFocusEl`（確認はキャンセル、作品編集はタイトル、検索の保存は名前）。指定が無ければ content 自身。閉じたときは開いた元へ戻り、開いた元が消えていれば `fallbackFocus` へ戻る。確認ダイアログ（`alertdialog`）や保存中の backdrop、層を開いたままの backdrop を押しても、BODY に落ちたフォーカスは最後にダイアログの中でフォーカスがあった要素へ戻す
 - modal の間、Ark UI はダイアログの外を外側の操作として扱い、body の `pointer-events` を止める。トースト本体の中の操作は `onInteractOutside` で外側として扱わず、ダイアログは閉じない。ダイアログの表示中にトーストへキーボードでは届かない
+
+セレクトは Ark UI の Select（`SmartFolderSelect`、検索の保存ダイアログのフィールド）。トリガーは高さ26px・枠 `border-line`・`rounded-[5px]`・右に `chevD`、文字は入力欄と同じ。パネルはトリガーと同じ幅の `bottom-start` で、`layerPanelClass`・`layerScale` の出入り、項目はメニューと同じ高さ・ハイライトに、先頭のチェック列で選択中を示す。開いたとき現在値をハイライトする。値が空の選択肢（「なし」「「すべて」と同じ」）は、zag が空文字を値として選べないので、部品の中だけで番兵の値に写し、呼び出し側へは空文字で返す。`disabled` はトリガーに付く。
 
 グローバルトーストは `client/src/shared/ui/Toast.tsx` が z-index 60 の fixed の host を `document.body` へポータルする。ダイアログ（40）・メニュー（50）より上に見え、host は `pointer-events-none` でトースト本体だけが押せる。位置はダイアログの有無で変わらない。
 
@@ -289,7 +292,7 @@ focus中はタイマーを止め、離れると残り時間から再開する。
 
 ## テキスト選択
 
-UI 全体は `client/src/styles/shell/index.css` の `@layer base` で `body { user-select: none }` を既定とする（初回セットアップ画面・`document.body` へポータルするダイアログも含む）。`input` / `textarea` / `select` は同レイヤーで `user-select: text` を明示し、入力・IME・フィールド内選択を維持する。
+UI 全体は `client/src/styles/shell/index.css` の `@layer base` で `body { user-select: none }` を既定とする（初回セットアップ画面・`document.body` へポータルするダイアログも含む）。`input` / `textarea` は同レイヤーで `user-select: text` を明示し、入力・IME・フィールド内選択を維持する。
 
 コピー需要のあるテキスト（物理パス、RJコード、エラーメッセージ、CLI 例文、ルートフォルダーパス、作品情報ダイアログ本文など）は `.mll-selectable` を付与するか、既存のパス・警告・エラー用クラス（`.mle-prv__warn-path` / `.mle-fprev__path` 等、`client/src/styles/shell/` 配下 CSS の `@layer components`）で `user-select: text` に戻す。一覧・グリッド・ファイル行のラベルは操作と競合するため選択可能に戻さない。
 
