@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client", "vitest/globals"],
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/unit.tsbuildinfo"
+  },
+  "include": ["unit", "helpers"]
+}
