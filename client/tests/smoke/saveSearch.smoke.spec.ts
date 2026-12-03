@@ -153,6 +153,79 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   assertNoErrors(tracker);
 });
 
+test("検索の保存・複製の保存中にフォーカスが body を経由せず、失敗してもダイアログ内に残る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __focusLog: string[] };
+    w.__focusLog = [];
+    document.addEventListener("focusout", (event) => {
+      const { relatedTarget, target } = event as FocusEvent;
+      const dialog = target instanceof Element ? target.closest("[role=dialog]") : null;
+      if (dialog && !dialog.closest("[inert]") && !dialog.matches("[inert]") && !relatedTarget) {
+        w.__focusLog.push("blur-to-none");
+      }
+    });
+  });
+  const focusLog = () =>
+    page.evaluate(() => (window as unknown as { __focusLog: string[] }).__focusLog);
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByRole("button", { name: "保存", exact: true });
+  const slowPost = async (status: number) => {
+    await page.route("**/api/smart-folders", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return status === 200
+        ? route.fallback()
+        : route.fulfill({
+            status,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "conflict", message: "すでにあります" } }),
+          });
+    });
+  };
+
+  const openers = {
+    複製: async () => {
+      await railRow(page, "ランダム").click();
+      await rail(page).getByRole("button", { name: "追加", exact: true }).click();
+      await page.getByRole("menu").getByRole("menuitem", { name: "「ランダム」を複製" }).click();
+    },
+    新規保存: async () => {
+      await railRow(page, "すべて").click();
+      await search(page).fill("ボイス");
+      await page.getByRole("button", { name: "検索を保存", exact: true }).click();
+    },
+  };
+  for (const open of Object.values(openers)) {
+    for (let round = 0; round < 3; round += 1) {
+      await slowPost(409);
+      await open();
+      await expect(dialog.getByLabel("名前")).toBeFocused();
+      await save.click();
+      await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
+      await expect(save).toBeFocused();
+      await expect(dialog.getByLabel("名前")).not.toHaveAttribute("readonly");
+      expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      await page.unroute("**/api/smart-folders");
+
+      await slowPost(200);
+      await dialog
+        .getByLabel("名前")
+        .fill(`保存${round}-${Math.random().toString(36).slice(2, 6)}`);
+      await dialog.getByLabel("名前").press("Enter");
+      await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
+      await expect(dialog.getByLabel("名前")).toBeFocused();
+      await expect(dialog).toHaveCount(0);
+      await page.unroute("**/api/smart-folders");
+    }
+  }
+  expect(await focusLog()).toEqual([]);
+  expect(tracker.pageErrors).toEqual([]);
+});
+
 test("エラーのトーストが出たままでも、上書きの「元に戻す」が並んで出て、押すと条件が戻る", async ({
   page,
 }) => {

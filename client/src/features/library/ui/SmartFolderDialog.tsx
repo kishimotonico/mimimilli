@@ -138,7 +138,8 @@ export default function SmartFolderDialog({
             type="text"
             value={draft.name}
             placeholder="名前"
-            disabled={isAll || saving}
+            disabled={isAll}
+            readOnly={saving}
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           />
         </div>
@@ -207,7 +208,13 @@ export default function SmartFolderDialog({
         <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={close}>
           キャンセル
         </Button>
-        <Button type="submit" variant="primary" size="sm" disabled={!canSave}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          disabled={draft.name.trim() === ""}
+          softDisabled={saving}
+        >
           保存
         </Button>
       </div>
