@@ -1,10 +1,7 @@
 import { useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { hasRjCode, type Work } from "@mimimilli/shared";
-import { SourceProjectionNotice } from "../../../../entities/work/ui/SourceProjectionNotice";
+import type { Work } from "@mimimilli/shared";
 import { DLSITE_LINKAGE_STATUS_LABEL } from "../../../../entities/work/workStatusLabel";
-import { projectionWorkspacePath } from "../../../../entities/work/sourceMutation";
-import { useRootFolderOrNull } from "../../../../entities/settings/useSettingsQuery";
 import { cn } from "../../../../shared/lib/cn";
 import Button from "../../../../shared/ui/Button";
 import { I } from "../../../../shared/ui/Icon";
@@ -17,18 +14,26 @@ import {
   useMotionPopover,
 } from "../../../../shared/ui/popover/MotionPopover";
 import { DlsiteApplyDialog } from "./DlsiteApplyDialog";
-import { useDlsiteLink } from "./useDlsiteLink";
+import { useDlsiteLink, type DlsiteLinkEditor } from "./useDlsiteLink";
 import { formatDlsiteSummary } from "./workInfoFormat";
 
+interface WorkDlsiteFieldProps {
+  work: Work;
+  editor: DlsiteLinkEditor;
+}
+
 /** 情報欄の DLsite 行。押すと連携のポップオーバーが開き、取得結果の確認ダイアログへ進める */
-export function WorkDlsiteField({ work }: { work: Work }) {
-  const link = useDlsiteLink(work);
+export function WorkDlsiteField({ work, editor }: WorkDlsiteFieldProps) {
+  const link = useDlsiteLink(work, editor);
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const rootFolder = useRootFolderOrNull();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const summary = formatDlsiteSummary(work.dlsite);
-  const status = work.dlsite.status;
-  const unavailable = link.busy || !link.snapshot;
+  const status = editor.snapshot?.dlsite.status ?? work.dlsite.status;
+  const isSkipped = status === "skipped";
+  const unavailable = editor.isSaving || !editor.canEditSource;
+  const canConfirm = !unavailable && link.rjCode.trim() !== "" && !isSkipped;
+  const error = link.error ?? editor.blockedMessage;
 
   const popover = useMotionPopover({
     open,
@@ -52,6 +57,7 @@ export function WorkDlsiteField({ work }: { work: Work }) {
           <MotionPopoverRoot handle={popover}>
             <MotionPopoverTrigger>
               <button
+                ref={triggerRef}
                 type="button"
                 aria-label="DLsite連携を開く"
                 aria-expanded={open}
@@ -77,9 +83,7 @@ export function WorkDlsiteField({ work }: { work: Work }) {
                       : "bg-paper-3 text-ink-2",
                   )}
                 >
-                  {hasRjCode(work.dlsite) || status !== "none"
-                    ? DLSITE_LINKAGE_STATUS_LABEL[status]
-                    : "未連携"}
+                  {DLSITE_LINKAGE_STATUS_LABEL[status]}
                 </span>
               </div>
               <TextInput
@@ -88,19 +92,19 @@ export function WorkDlsiteField({ work }: { work: Work }) {
                 font="mono"
                 className="h-[26px]"
                 value={link.rjCode}
-                disabled={link.busy}
+                readOnly={editor.isSaving}
                 placeholder="RJ123456 / VJ123456"
                 onChange={(event) => link.setRjCode(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key !== "Enter" || isComposingKey(event)) return;
                   event.preventDefault();
-                  if (!unavailable && link.rjCode.trim() && status !== "skipped") void confirm();
+                  if (canConfirm) void confirm();
                 }}
               />
               <div className="mt-2 flex gap-1.5">
                 <Button
                   className="flex-1"
-                  disabled={unavailable}
+                  softDisabled={unavailable}
                   onClick={() => void link.saveCode()}
                 >
                   コードを保存
@@ -108,7 +112,7 @@ export function WorkDlsiteField({ work }: { work: Work }) {
                 <Button
                   className="flex-1"
                   variant="primary"
-                  disabled={unavailable || !link.rjCode.trim() || status === "skipped"}
+                  softDisabled={!canConfirm}
                   onClick={() => void confirm()}
                 >
                   取得結果を確認
@@ -118,26 +122,20 @@ export function WorkDlsiteField({ work }: { work: Work }) {
                 <input
                   type="checkbox"
                   className="accent-acc"
-                  checked={status === "skipped"}
-                  disabled={unavailable}
-                  onChange={() => void link.toggleSkipped()}
+                  checked={isSkipped}
+                  disabled={!editor.canEditSource}
+                  aria-disabled={editor.isSaving}
+                  onChange={() => {
+                    if (!unavailable) void link.toggleSkipped();
+                  }}
                 />
                 この作品は連携しない
               </label>
-              {link.error && (
+              {error && (
                 <p className="mt-2 text-caption text-[color:var(--r-coral)]" role="alert">
-                  {link.error}
+                  {error}
                 </p>
               )}
-              <SourceProjectionNotice
-                projection={link.projection}
-                path={
-                  link.snapshot && rootFolder
-                    ? projectionWorkspacePath(link.snapshot, rootFolder)
-                    : null
-                }
-                onProjected={(result) => link.setProjection(result.projection)}
-              />
             </PopoverPopup>
           </MotionPopoverRoot>
         </div>
@@ -150,12 +148,14 @@ export function WorkDlsiteField({ work }: { work: Work }) {
             diff={link.fetched.diff}
             dlsiteCover={link.fetched.preview.cachedCover}
             hasCover={link.fetched.hasCover}
-            busy={link.busy}
+            busy={editor.isSaving}
             stale={link.fetched.stale}
             error={link.fetched.applyError}
             selection={link.selection}
+            fallbackFocus={() => triggerRef.current}
             onSelectionChange={link.setSelection}
             onApply={() => void link.apply()}
+            onRefetch={() => void link.refetchInfo()}
             onClose={link.closeDialog}
           />
         )}

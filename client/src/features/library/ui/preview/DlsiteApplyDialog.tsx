@@ -28,12 +28,15 @@ interface DlsiteApplyDialogProps {
   dlsiteCover: DlsiteCachedCover | null;
   hasCover: boolean;
   busy: boolean;
-  /** 取得し直さないと適用できない状態。適用を押せなくする */
+  /** 取得し直さないと適用できない状態。適用の代わりに「取得し直す」を出す */
   stale: boolean;
   error: string | null;
   selection: DlsiteApplySelectionInput;
+  /** 閉じたあと、開いた元（ポップオーバー）が消えているときのフォーカスの戻し先 */
+  fallbackFocus: () => HTMLElement | null;
   onSelectionChange: (selection: DlsiteApplySelectionInput) => void;
   onApply: () => void;
+  onRefetch: () => void;
   onClose: () => void;
 }
 
@@ -159,8 +162,10 @@ export function DlsiteApplyDialog({
   stale,
   error,
   selection,
+  fallbackFocus,
   onSelectionChange,
   onApply,
+  onRefetch,
   onClose,
 }: DlsiteApplyDialogProps) {
   const { tagPrefixes } = useTagPrefixes();
@@ -182,6 +187,7 @@ export function DlsiteApplyDialog({
     <Modal
       onClose={close}
       canBackdropClose={() => !busy}
+      fallbackFocus={fallbackFocus}
       size={680}
       labelledBy="dlsite-apply-title"
     >
@@ -280,14 +286,15 @@ export function DlsiteApplyDialog({
         <Button variant="quiet" size="md" softDisabled={busy} onClick={close}>
           キャンセル
         </Button>
-        <Button
-          variant="primary"
-          size="md"
-          softDisabled={busy || stale || count === 0}
-          onClick={onApply}
-        >
-          選択内容を適用
-        </Button>
+        {stale ? (
+          <Button variant="primary" size="md" softDisabled={busy} onClick={onRefetch}>
+            取得し直す
+          </Button>
+        ) : (
+          <Button variant="primary" size="md" softDisabled={busy || count === 0} onClick={onApply}>
+            選択内容を適用
+          </Button>
+        )}
       </ModalFooter>
     </Modal>
   );

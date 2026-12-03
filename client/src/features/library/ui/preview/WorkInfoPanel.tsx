@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Work } from "@mimimilli/shared";
+import type { DlsiteLinkEditor } from "./useDlsiteLink";
 import type { WorkPageEditor } from "./useWorkPageEditor";
 import { WorkDlsiteField } from "./WorkDlsiteField";
 import { WorkUrlsField } from "./WorkUrlsField";
@@ -7,8 +8,7 @@ import { formatAddedDate, formatLastPlayed } from "./workInfoFormat";
 
 interface WorkInfoPanelProps {
   work: Work;
-  /** 渡すと関連URLをその場で編集できる */
-  editor?: Pick<WorkPageEditor, "urls" | "canEditSource" | "isSaving" | "saveUrl">;
+  editor: Pick<WorkPageEditor, "urls" | "saveUrl"> & DlsiteLinkEditor;
 }
 
 function InfoField({ label, children }: { label: string; children: ReactNode }) {
@@ -29,8 +29,8 @@ export function WorkInfoPanel({ work, editor }: WorkInfoPanelProps) {
         <div className="mle-sect__rule" />
       </div>
       <div className="mle-prv__fields">
-        <WorkUrlsField urls={editor?.urls ?? work.urls} editor={editor} />
-        <WorkDlsiteField work={work} />
+        <WorkUrlsField urls={editor.urls} editor={editor} />
+        <WorkDlsiteField work={work} editor={editor} />
         <InfoField label="追加日">
           <span className="mle-prv__fld-mono">{formatAddedDate(work.addedAt)}</span>
         </InfoField>

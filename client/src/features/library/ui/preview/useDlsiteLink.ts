@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   computeDlsiteWorkDiff,
   defaultDlsiteApplySelection,
@@ -10,9 +9,8 @@ import {
   type DlsiteWorkDiff,
   type Work,
   type WorkEditSnapshot,
-  type WorkProjection,
 } from "@mimimilli/shared";
-import { getWorkEditSnapshot } from "../../../../entities/work/api";
+import { ApiRequestError } from "../../../../shared/api/http";
 import {
   dlsiteApplyErrorMessage,
   dlsiteFetchErrorMessage,
@@ -20,13 +18,35 @@ import {
 } from "../../../../entities/work/dlsiteFetchError";
 import {
   useApplyDlsiteInfoMutation,
-  useEditWorkSourceMutation,
   useFetchDlsitePreviewMutation,
+  usePatchWorkSourceMutation,
   useUpdateDlsiteLinkageMutation,
 } from "../../../../entities/work/model/workMutations";
-import { WORK_QUERY_KEYS } from "../../../../entities/work/queryKeys";
 import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMutation";
 import { useToast } from "../../../../shared/ui/useToast";
+import {
+  SAVING_BUSY_MESSAGE,
+  sourceSaveErrorMessage,
+  type CommandResult,
+  type SaveResult,
+  type WorkPageEditor,
+} from "./useWorkPageEditor";
+
+const DLSITE_UNDO_LOST_MESSAGE =
+  "DLsite情報の適用のあとに作品データが変わったため元に戻せませんでした。";
+
+export type DlsiteLinkEditor = Pick<
+  WorkPageEditor,
+  | "snapshot"
+  | "blockedMessage"
+  | "canEditSource"
+  | "isSaving"
+  | "runCommand"
+  | "noteProjection"
+  | "offerUndo"
+  | "latestSnapshot"
+  | "reloadSnapshot"
+>;
 
 export function initialRjCode(work: Work): string {
   if (work.dlsite.rjCode !== null) return work.dlsite.rjCode;
@@ -62,194 +82,206 @@ function sourceContentChanged(before: WorkEditSnapshot, after: WorkEditSnapshot)
   );
 }
 
-/** 作品ページの DLsite 連携（コード保存・連携しない設定・取得結果の確認と適用・元に戻す）の状態と操作 */
-export function useDlsiteLink(work: Work) {
+function failureMessage(result: Exclude<CommandResult<unknown>, { status: "done" }>): string {
+  return result.status === "busy" ? SAVING_BUSY_MESSAGE : result.message;
+}
+
+/**
+ * 作品ページの DLsite 連携（コード保存・連携しない設定・取得結果の確認と適用・元に戻す）。
+ * 基準の snapshot・保存の直列化・反映待ちの案内・元に戻すは作品ページの編集（useWorkPageEditor）と共有する
+ */
+export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
   const workId = work.id;
-  const sourceQuery = useQuery({
-    queryKey: WORK_QUERY_KEYS.source(workId),
-    queryFn: ({ signal }) => getWorkEditSnapshot(workId, { signal }),
-  });
-  const snapshot = sourceQuery.data ?? null;
   const linkageMutation = useUpdateDlsiteLinkageMutation();
   const fetchPreviewMutation = useFetchDlsitePreviewMutation();
   const applyMutation = useApplyDlsiteInfoMutation();
-  const editMutation = useEditWorkSourceMutation();
+  const patchMutation = usePatchWorkSourceMutation();
   const toast = useToast();
   const [rjCode, setRjCode] = useState(() => initialRjCode(work));
   const [fetched, setFetched] = useState<FetchedDlsite | null>(null);
   const [selection, setSelection] = useState<DlsiteApplySelectionInput | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [projection, setProjection] = useState<WorkProjection | null>(null);
 
   const resetForm = () => {
     setRjCode(initialRjCode(work));
     setError(null);
-    setProjection(null);
   };
 
-  const run = async (operation: () => Promise<void>) => {
-    setBusy(true);
+  const updateLinkage = async (
+    body: { rjCode: string } | { skipped: boolean },
+    fallback: string,
+  ) => {
+    const base = editor.latestSnapshot();
+    if (!base) return;
     setError(null);
-    try {
-      await operation();
-    } finally {
-      setBusy(false);
-    }
+    const result = await editor.runCommand(
+      () =>
+        linkageMutation.mutateAsync({
+          workId,
+          body: { sourceRevision: base.sourceRevision, ...body },
+        }),
+      { describe: (cause) => sourceSaveErrorMessage(cause, fallback) },
+    );
+    if (result.status === "done") editor.noteProjection(result.value.projection);
+    else if (result.status !== "blocked") setError(failureMessage(result));
   };
 
-  const saveCode = () =>
-    run(async () => {
-      if (!snapshot) return;
-      try {
-        const result = await linkageMutation.mutateAsync({
-          workId,
-          body: { sourceRevision: snapshot.sourceRevision, rjCode: rjCode.trim() },
-        });
-        setProjection(result.projection);
-      } catch (cause) {
-        setError(sourceMutationErrorMessage(cause, "コードを保存できませんでした"));
-      }
-    });
+  const saveCode = () => updateLinkage({ rjCode: rjCode.trim() }, "コードを保存できませんでした");
 
-  /** 結果を出せたら true（差分があれば確認ダイアログ、なければトースト）。取得に失敗したら false */
-  const fetchInfo = async (): Promise<boolean> => {
-    let opened = false;
-    await run(async () => {
-      if (!snapshot) return;
-      try {
-        const code = rjCode.trim().toUpperCase();
-        let current = snapshot;
-        if (code !== (snapshot.dlsite.rjCode ?? "")) {
+  const toggleSkipped = () => {
+    const base = editor.latestSnapshot();
+    if (!base) return Promise.resolve();
+    return updateLinkage(
+      { skipped: base.dlsite.status !== "skipped" },
+      "連携設定を変更できませんでした",
+    );
+  };
+
+  /**
+   * 結果を出せたら true（差分があれば確認ダイアログ、なければトースト）。出せなければ false で、
+   * 理由は reportError へ渡す（既定はポップオーバーのエラー）
+   */
+  const fetchInfo = async (reportError: (message: string) => void = setError): Promise<boolean> => {
+    const base = editor.latestSnapshot();
+    if (!base) return false;
+    setError(null);
+    const code = rjCode.trim().toUpperCase();
+    const result = await editor.runCommand(
+      async () => {
+        let current = base;
+        if (code !== (current.dlsite.rjCode ?? "")) {
           const updated = await linkageMutation.mutateAsync({
             workId,
-            body: { sourceRevision: snapshot.sourceRevision, rjCode: code },
+            body: { sourceRevision: current.sourceRevision, rjCode: code },
           });
+          editor.noteProjection(updated.projection);
           current = updated.snapshot;
         }
         const preview = await fetchPreviewMutation.mutateAsync({ workId, rjCode: code });
-        const diff = computeDlsiteWorkDiff(currentOf(current), preview.info, {
-          coverCached: preview.cachedCover !== null,
-        });
-        if (!diff.hasChanges) {
-          toast.show({ message: "DLsiteの情報は現在の内容と同じでした", variant: "info" });
-          opened = true;
-          return;
+        // 取得で正本の版が進んでいたら、差分と元に戻す値をその版から作り直す
+        if (preview.sourceRevision !== current.sourceRevision) {
+          current = await editor.reloadSnapshot();
         }
-        setSelection(defaultDlsiteApplySelection(diff));
-        setFetched({
-          rjCode: code,
-          preview,
-          diff,
-          hasCover: current.coverImage !== null,
-          before: current,
-          applyError: null,
-          stale: false,
-        });
-        opened = true;
-      } catch (cause) {
-        setError(dlsiteFetchErrorMessage(cause));
-      }
+        return { preview, current };
+      },
+      { describe: dlsiteFetchErrorMessage },
+    );
+    if (result.status !== "done") {
+      if (result.status !== "blocked") reportError(failureMessage(result));
+      return false;
+    }
+    const { preview, current } = result.value;
+    const diff = computeDlsiteWorkDiff(currentOf(current), preview.info, {
+      coverCached: preview.cachedCover !== null,
     });
-    return opened;
+    if (!diff.hasChanges) {
+      setFetched(null);
+      toast.show({ message: "DLsiteの情報は現在の内容と同じでした", variant: "info" });
+      return true;
+    }
+    setSelection(defaultDlsiteApplySelection(diff));
+    setFetched({
+      rjCode: code,
+      preview,
+      diff,
+      hasCover: current.coverImage !== null,
+      before: current,
+      applyError: null,
+      stale: false,
+    });
+    return true;
   };
 
   const undoApply = async (
     before: WorkEditSnapshot,
     appliedRevision: string,
     keepsCover: boolean,
-  ) => {
-    try {
-      await editMutation.mutateAsync({
-        workId,
-        sourceRevision: appliedRevision,
-        title: before.title,
-        tags: before.tags,
-        urls: before.urls,
+  ): Promise<SaveResult> => {
+    const result = await editor.runCommand(
+      () =>
+        patchMutation.mutateAsync({
+          workId,
+          sourceRevision: appliedRevision,
+          title: before.title,
+          tags: before.tags,
+          urls: before.urls,
+        }),
+      {
+        describe: (cause) =>
+          cause instanceof ApiRequestError && cause.code === "source_changed"
+            ? DLSITE_UNDO_LOST_MESSAGE
+            : sourceMutationErrorMessage(cause, "DLsite情報の適用を元に戻せませんでした"),
+      },
+    );
+    if (result.status !== "done") return result;
+    editor.noteProjection(result.value.projection);
+    if (keepsCover) {
+      toast.show({
+        message: "タイトル・タグ・関連URLを元に戻しました。カバーは元に戻りません",
+        variant: "info",
       });
-      if (keepsCover) {
-        toast.show({
-          message: "タイトル・タグ・関連URLを元に戻しました。カバーは元に戻りません",
-          variant: "info",
-        });
-      }
-    } catch (cause) {
-      toast.error(
-        sourceMutationErrorMessage(cause, "元に戻せませんでした。作品情報を読み直してください"),
-      );
     }
+    return { status: "saved" };
   };
 
-  const apply = () =>
-    run(async () => {
-      if (!fetched || !selection) return;
-      setFetched({ ...fetched, applyError: null });
-      try {
-        const result = await applyMutation.mutateAsync({
+  const apply = async () => {
+    if (!fetched || !selection) return;
+    setFetched({ ...fetched, applyError: null });
+    const result = await editor.runCommand(
+      () =>
+        applyMutation.mutateAsync({
           workId,
           body: {
             sourceRevision: fetched.preview.sourceRevision,
             infoRevision: fetched.preview.infoRevision,
             apply: selection,
           },
-        });
-        setProjection(result.projection);
-        setFetched(null);
-        const keepsCover = selection.cover && result.coverSkipped === null;
-        const message =
-          result.coverSkipped === null
-            ? "DLsite情報を適用しました"
-            : "DLsite情報を適用しました。カバーは適用できませんでした";
-        const undoable = sourceContentChanged(fetched.before, result.snapshot);
-        toast.show({
-          message,
-          variant: result.coverSkipped === null ? "success" : "warning",
-          ...(undoable && {
-            actionLabel: "元に戻す",
-            onAction: () =>
-              void undoApply(fetched.before, result.snapshot.sourceRevision, keepsCover),
-          }),
-        });
-      } catch (cause) {
-        const stale = isDlsiteApplyStale(cause);
-        const message = dlsiteApplyErrorMessage(cause);
-        setFetched((current) => current && { ...current, applyError: message, stale });
-        if (stale) void sourceQuery.refetch();
-      }
-    });
-
-  const toggleSkipped = () =>
-    run(async () => {
-      if (!snapshot) return;
-      try {
-        const result = await linkageMutation.mutateAsync({
-          workId,
-          body: {
-            sourceRevision: snapshot.sourceRevision,
-            skipped: snapshot.dlsite.status !== "skipped",
-          },
-        });
-        setProjection(result.projection);
-      } catch (cause) {
-        setError(sourceMutationErrorMessage(cause, "連携設定を変更できませんでした"));
-      }
-    });
+        }),
+      { describe: dlsiteApplyErrorMessage, isConflict: isDlsiteApplyStale },
+    );
+    if (result.status !== "done") {
+      const stale = result.status === "failed" && result.conflict;
+      setFetched((current) => current && { ...current, applyError: failureMessage(result), stale });
+      return;
+    }
+    const applied = result.value;
+    editor.noteProjection(applied.projection);
+    setFetched(null);
+    const coverApplied = applied.coverSkipped === null;
+    const message = coverApplied
+      ? "DLsite情報を適用しました"
+      : "DLsite情報を適用しました。カバーは適用できませんでした";
+    const variant = coverApplied ? "success" : "warning";
+    if (!sourceContentChanged(fetched.before, applied.snapshot)) {
+      toast.show({ message, variant });
+      return;
+    }
+    const keepsCover = selection.cover && coverApplied;
+    editor.offerUndo(
+      message,
+      () => undoApply(fetched.before, applied.snapshot.sourceRevision, keepsCover),
+      variant,
+    );
+  };
 
   return {
-    snapshot,
     rjCode,
     setRjCode,
     fetched,
     selection,
     setSelection,
-    busy,
     error,
-    projection,
-    setProjection,
     resetForm,
     closeDialog: () => setFetched(null),
     saveCode,
-    fetchInfo,
+    fetchInfo: () => fetchInfo(),
+    /** 差分ダイアログから取得し直す。失敗はダイアログのエラー欄に出す */
+    refetchInfo: () => {
+      setFetched((current) => current && { ...current, applyError: null });
+      return fetchInfo((message) =>
+        setFetched((current) => current && { ...current, applyError: message }),
+      );
+    },
     apply,
     toggleSkipped,
   };

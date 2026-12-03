@@ -84,27 +84,27 @@ meta 編集、登録、登録解除、DLsite 適用には再取得を省略す�
 
 mutation hook は `UseMutationResult` をそのまま返す。
 
-| hook / 関数                           | API                                           | 用途                                                 |
-| ------------------------------------- | --------------------------------------------- | ---------------------------------------------------- |
-| `usePatchWorkSourceMutation()`        | `patchWorkSource`                             | 作品ページのタイトル・関連URLの保存と取り消し        |
-| `useRenameWorkMutation()`             | `getWorkEditSnapshot` → `patchWorkSource`     | Scan のインラインタイトル編集                        |
-| `useAddWorkTagMutation()`             | `addWorkTag`                                  | 作品ページのタグ追加と、外したタグの取り消し         |
-| `useRemoveWorkTagMutation()`          | `removeWorkTag`                               | 作品ページのタグ削除と、追加したタグの取り消し       |
-| `useProjectWorkSourceMutation()`      | `projectWorkSource`                           | 投影の再試行（`SourceProjectionNotice`）             |
-| `updateCachesAfterPlaybackPrepared()` | （呼び出し側が `prepareWorkPlayback` を実行） | 再生開始時の投影反映。App の再生要求の競合判定と組む |
-| `useBookmarkWorkMutation(options)`    | `patchWorkBookmark`                           | bookmark                                             |
-| `useRegisterWorkMutation()`           | `createWork`                                  | Files の単体登録ダイアログ                           |
-| `useRegisterScanCandidatesMutation()` | `registerScanCandidates`                      | Scan の候補一括登録                                  |
-| `updateCachesAfterLibraryScan()`      | （スキャンジョブの完了通知）                  | スキャン完了                                         |
-| `useUnregisterWorkMutation()`         | `deleteWork`                                  | 単体の登録解除（Library・Files）                     |
-| `useUnregisterMissingWorksMutation()` | `unregisterMissingWorks`                      | missing 作品の一括登録解除                           |
-| `useReassignWorkIdentityMutation()`   | `reassignIdentityConflict`                    | ID 重複の別作品取り込み                              |
-| `useUpdateDlsiteLinkageMutation()`    | `updateDlsiteState`                           | RJ コード保存、連携しない切替                        |
-| `useFetchDlsitePreviewMutation()`     | `fetchDlsiteInfo`                             | DLsite 情報の取得（取得キャッシュが更新される）      |
-| `useApplyDlsiteInfoMutation()`        | `applyDlsiteInfo`                             | DLsite 情報の単体適用                                |
-| `updateCachesAfterWorkReload()`       | `reloadWork`                                  | 作品単位の読み直し（データ不整合の解消）             |
-| `updateCachesAfterDlsiteSyncFetch()`  | `fetchDlsiteInfo`・`fetchDlsiteInfoByCode`    | DLsite の同期取得（作品詳細の取得、Files の取得）    |
-| `updateCachesAfterDlsiteFetch()`      | （取得ジョブの終端通知）                      | DLsite 取得ジョブの終端                              |
+| hook / 関数                           | API                                           | 用途                                                                                                        |
+| ------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `usePatchWorkSourceMutation()`        | `patchWorkSource`                             | 作品ページのタイトル・関連URLの保存と取り消し、DLsite情報の適用の取り消し（タイトル・タグ・関連URLを1回で） |
+| `useRenameWorkMutation()`             | `getWorkEditSnapshot` → `patchWorkSource`     | Scan のインラインタイトル編集                                                                               |
+| `useAddWorkTagMutation()`             | `addWorkTag`                                  | 作品ページのタグ追加と、外したタグの取り消し                                                                |
+| `useRemoveWorkTagMutation()`          | `removeWorkTag`                               | 作品ページのタグ削除と、追加したタグの取り消し                                                              |
+| `useProjectWorkSourceMutation()`      | `projectWorkSource`                           | 投影の再試行（`SourceProjectionNotice`）                                                                    |
+| `updateCachesAfterPlaybackPrepared()` | （呼び出し側が `prepareWorkPlayback` を実行） | 再生開始時の投影反映。App の再生要求の競合判定と組む                                                        |
+| `useBookmarkWorkMutation(options)`    | `patchWorkBookmark`                           | bookmark                                                                                                    |
+| `useRegisterWorkMutation()`           | `createWork`                                  | Files の単体登録ダイアログ                                                                                  |
+| `useRegisterScanCandidatesMutation()` | `registerScanCandidates`                      | Scan の候補一括登録                                                                                         |
+| `updateCachesAfterLibraryScan()`      | （スキャンジョブの完了通知）                  | スキャン完了                                                                                                |
+| `useUnregisterWorkMutation()`         | `deleteWork`                                  | 単体の登録解除（Library・Files）                                                                            |
+| `useUnregisterMissingWorksMutation()` | `unregisterMissingWorks`                      | missing 作品の一括登録解除                                                                                  |
+| `useReassignWorkIdentityMutation()`   | `reassignIdentityConflict`                    | ID 重複の別作品取り込み                                                                                     |
+| `useUpdateDlsiteLinkageMutation()`    | `updateDlsiteState`                           | RJ コード保存、連携しない切替                                                                               |
+| `useFetchDlsitePreviewMutation()`     | `fetchDlsiteInfo`                             | DLsite 情報の取得（取得キャッシュが更新される）                                                             |
+| `useApplyDlsiteInfoMutation()`        | `applyDlsiteInfo`                             | DLsite 情報の単体適用                                                                                       |
+| `updateCachesAfterWorkReload()`       | `reloadWork`                                  | 作品単位の読み直し（データ不整合の解消）                                                                    |
+| `updateCachesAfterDlsiteSyncFetch()`  | `fetchDlsiteInfo`・`fetchDlsiteInfoByCode`    | DLsite の同期取得（作品詳細の取得、Files の取得）                                                           |
+| `updateCachesAfterDlsiteFetch()`      | （取得ジョブの終端通知）                      | DLsite 取得ジョブの終端                                                                                     |
 
 `usePatchWorkSourceMutation`・`useRenameWorkMutation`・タグ追加/削除・`useBookmarkWorkMutation` は、失敗時に詳細（`["work", id]` 完全一致）を無効化する。
 

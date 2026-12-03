@@ -681,6 +681,7 @@ test("作品ページ: 情報欄のDLsiteからポップオーバーを開き、
 
   await dialog.getByRole("button", { name: "キャンセル" }).click();
   await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 
   assertNoErrors(tracker);
 });

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDlsiteState, type Work } from "@mimimilli/shared";
 import { SCAN_CANDIDATES_QUERY_KEY } from "../../src/entities/scan/scanCandidatesCache";
 import { WorkDlsiteField } from "../../src/features/library/ui/preview/WorkDlsiteField";
+import { useWorkPageEditor } from "../../src/features/library/ui/preview/useWorkPageEditor";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import { apiError, mockApi, type ApiRequest } from "../helpers/api";
 import {
@@ -23,6 +24,7 @@ const applyDlsiteInfo = vi.fn<(request: ApiRequest) => unknown>();
 const patchWork = vi.fn<(request: ApiRequest) => unknown>();
 let api: ReturnType<typeof mockApi>;
 let sourceWork: Work;
+let sourceRevision: string;
 const updateDlsiteState = vi.fn<(request: ApiRequest) => unknown>();
 
 function makeWork(overrides: Parameters<typeof buildWork>[0] = {}): Work {
@@ -39,6 +41,7 @@ const DIALOG_TITLE = "DLsite情報の適用";
 
 function renderField(work: Work) {
   sourceWork = work;
+  sourceRevision = "rev-1";
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -51,7 +54,7 @@ function renderField(work: Work) {
     );
   const view = render(
     <>
-      <WorkDlsiteField work={work} />
+      <Field work={work} />
       <GlobalToast />
     </>,
     { wrapper },
@@ -61,12 +64,16 @@ function renderField(work: Work) {
     rerender(next: Work) {
       view.rerender(
         <>
-          <WorkDlsiteField work={next} />
+          <Field work={next} />
           <GlobalToast />
         </>,
       );
     },
   };
+}
+
+function Field({ work }: { work: Work }) {
+  return <WorkDlsiteField work={work} editor={useWorkPageEditor(work)} />;
 }
 
 /** 行を押してポップオーバーを開き、正本の読み込みが済んで操作できるまで待つ */
@@ -94,12 +101,13 @@ describe("WorkDlsiteField", () => {
     updateDlsiteState.mockReset();
     patchWork.mockReset();
     api = mockApi({
-      "GET /api/works/:id/source": () => makeSnapshot(sourceWork),
+      "GET /api/works/:id/source": () => makeSnapshot(sourceWork, sourceRevision),
       "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
       "POST /api/dlsite/:id/apply": (request) => applyDlsiteInfo(request),
       "PATCH /api/dlsite/:id": (request) => updateDlsiteState(request),
       "PATCH /api/works/:id": (request) => patchWork(request),
       "GET /api/tag-prefixes": [],
+      "GET /api/tags": [],
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });
@@ -183,18 +191,25 @@ describe("WorkDlsiteField", () => {
     });
   });
 
-  it("「元に戻す」が失敗したら、エラートーストで理由を伝える", async () => {
+  it("適用のあとに他で変わっていて「元に戻す」が 409 なら、専用の文言を出し、元に戻すは出し直さない", async () => {
     fetchDlsiteInfo.mockReturnValue(buildDlsitePreview());
     applyDlsiteInfo.mockReturnValue(
       buildDlsiteApplyResponse(makeSnapshot(makeWork({ title: "取得タイトル" }), "rev-2")),
     );
-    patchWork.mockReturnValue(apiError(409, "source_changed", "作品データが変更されました"));
+    patchWork.mockReturnValue(apiError(409, "source_changed", "changed"));
 
     renderField(makeWork());
     await applySelected();
     fireEvent.click(await screen.findByRole("button", { name: "元に戻す" }));
 
-    await waitFor(() => expect(screen.getByText("作品データが変更されました")).toBeInTheDocument());
+    expect(
+      await screen.findByText(
+        "DLsite情報の適用のあとに作品データが変わったため元に戻せませんでした。",
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "元に戻す" })).not.toBeInTheDocument(),
+    );
   });
 
   it("カバーだけを適用したときは、戻せるものが無いので「元に戻す」を出さない", async () => {
@@ -211,6 +226,7 @@ describe("WorkDlsiteField", () => {
       "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
       "POST /api/dlsite/:id/apply": (request) => applyDlsiteInfo(request),
       "GET /api/tag-prefixes": [],
+      "GET /api/tags": [],
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });
@@ -291,7 +307,7 @@ describe("WorkDlsiteField", () => {
   });
 
   it.each(["source_changed", "dlsite_refetch_required"])(
-    "適用が %s で失敗したらダイアログを閉じずにメッセージを出し、適用を押せなくする",
+    "適用が %s で失敗したらダイアログを閉じずにメッセージを出し、適用の代わりに「取得し直す」を出す",
     async (code) => {
       fetchDlsiteInfo.mockReturnValue(buildDlsitePreview());
       applyDlsiteInfo.mockReturnValue(apiError(409, code));
@@ -301,13 +317,60 @@ describe("WorkDlsiteField", () => {
 
       const dialog = screen.getByRole("dialog", { name: /DLsite情報の適用/ });
       await waitFor(() => expect(within(dialog).getByRole("alert")).toBeInTheDocument());
-      expect(screen.getByText(DIALOG_TITLE)).toBeInTheDocument();
-      expect(within(dialog).getByRole("button", { name: "選択内容を適用" })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
+      expect(within(dialog).queryByRole("button", { name: "選択内容を適用" })).toBeNull();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "取得し直す" }));
+      await waitFor(() => expect(fetchDlsiteInfo).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(within(dialog).queryByRole("alert")).toBeNull());
+      expect(within(dialog).getByRole("button", { name: "選択内容を適用" })).toBeInTheDocument();
     },
   );
+
+  it("取得で正本の版が進んでいたら読み直し、差分・適用・元に戻すをその版から作る", async () => {
+    const work = makeWork();
+    const advanced = makeWork({ title: "取得で変わったタイトル" });
+    fetchDlsiteInfo.mockImplementation(() => {
+      sourceWork = advanced;
+      sourceRevision = "rev-2";
+      return buildDlsitePreview({}, "rev-2");
+    });
+    applyDlsiteInfo.mockReturnValue(
+      buildDlsiteApplyResponse(makeSnapshot(makeWork({ title: "取得タイトル" }), "rev-3")),
+    );
+
+    renderField(work);
+    await openDialog();
+    const dialog = screen.getByRole("dialog", { name: /DLsite情報の適用/ });
+    expect(within(dialog).getByText("取得で変わったタイトル")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "選択内容を適用" }));
+    await waitFor(() => expect(applyDlsiteInfo).toHaveBeenCalledTimes(1));
+    expect(applyDlsiteInfo.mock.calls[0]![0].body).toMatchObject({ sourceRevision: "rev-2" });
+    fireEvent.click(await screen.findByRole("button", { name: "元に戻す" }));
+    await waitFor(() => expect(patchWork).toHaveBeenCalledTimes(1));
+    expect(patchWork.mock.calls[0]![0].body).toMatchObject({
+      sourceRevision: "rev-3",
+      title: "取得で変わったタイトル",
+    });
+  });
+
+  it("正本を読めないときはポップオーバーに理由を出し、操作を止める", async () => {
+    api = mockApi({
+      "GET /api/works/:id/source": () => apiError(409, "conflict", "同じ ID の作品があります"),
+      "GET /api/tag-prefixes": [],
+      "GET /api/tags": [],
+      "GET /api/settings": buildSettings(),
+    });
+    renderField(makeWork());
+    fireEvent.click(screen.getByRole("button", { name: "DLsite連携を開く" }));
+    const popover = await screen.findByRole("dialog", { name: "DLsite連携" });
+    expect(await within(popover).findByRole("alert")).toHaveTextContent("同じ ID の作品があります");
+    expect(within(popover).getByRole("button", { name: "取得結果を確認" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(within(popover).getByLabelText("この作品は連携しない")).toBeDisabled();
+  });
 
   it("RJコードを空にして保存すると空文字を送り、入力欄は空のまま", async () => {
     const work = makeWork();
@@ -484,6 +547,7 @@ describe("WorkDlsiteField", () => {
       "GET /api/works/:id/source": () => makeSnapshot(work),
       "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
       "GET /api/tag-prefixes": [],
+      "GET /api/tags": [],
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });

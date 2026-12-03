@@ -1,23 +1,37 @@
-import type { ReactElement } from "react";
 import { cleanup, render as baseRender, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
-import { emptyDlsiteState } from "@mimimilli/shared";
+import { emptyDlsiteState, type Work } from "@mimimilli/shared";
 import { WorkInfoPanel } from "../../src/features/library/ui/preview/WorkInfoPanel";
+import { useWorkPageEditor } from "../../src/features/library/ui/preview/useWorkPageEditor";
 import {
   formatAddedDate,
   formatDlsiteSummary,
   formatLastPlayed,
 } from "../../src/features/library/ui/preview/workInfoFormat";
 import { workTitleScale } from "../../src/features/library/ui/preview/workTitleScale";
-import { mockApi } from "../helpers/api";
+import { apiError, mockApi } from "../helpers/api";
 import { buildSettings, buildWork } from "../helpers/builders";
 
-// DLsite の行は連携の操作（正本の読み込み・設定）を持つので、通信を受けるプロバイダーの中で描く
-function render(ui: ReactElement) {
-  mockApi({ "GET /api/works/:id/source": () => ({}), "GET /api/settings": buildSettings() });
+function Panel({ work }: { work: Work }) {
+  return <WorkInfoPanel work={work} editor={useWorkPageEditor(work)} />;
+}
+
+// 編集の基盤（正本の読み込み）を持つので、通信を受けるプロバイダーの中で描く。
+// 正本は読めないままにして、作品の値をそのまま見せる
+function render(work: Work) {
+  mockApi({
+    "GET /api/works/:id/source": () => apiError(500, "internal"),
+    "GET /api/tags": [],
+    "GET /api/tag-prefixes": [],
+    "GET /api/settings": buildSettings(),
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return baseRender(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return baseRender(
+    <QueryClientProvider client={client}>
+      <Panel work={work} />
+    </QueryClientProvider>,
+  );
 }
 
 afterEach(() => cleanup());
@@ -25,11 +39,9 @@ afterEach(() => cleanup());
 describe("WorkInfoPanel", () => {
   it("関連URLはラベルだけのリンクで出す", () => {
     render(
-      <WorkInfoPanel
-        work={buildWork({
-          urls: [{ label: "サークルのサイト", url: "https://example.com/circle" }],
-        })}
-      />,
+      buildWork({
+        urls: [{ label: "サークルのサイト", url: "https://example.com/circle" }],
+      }),
     );
     const link = screen.getByRole("link", { name: "サークルのサイト" });
     expect(link).toHaveAttribute("href", "https://example.com/circle");
@@ -37,22 +49,18 @@ describe("WorkInfoPanel", () => {
 
   it("javascript: などの危険なスキームはリンクにせず、ラベルだけを .is-plain で出す", () => {
     const work = buildWork();
-    render(
-      <WorkInfoPanel work={{ ...work, urls: [{ label: "危険", url: "javascript:alert(1)" }] }} />,
-    );
+    render({ ...work, urls: [{ label: "危険", url: "javascript:alert(1)" }] });
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("危険").closest(".mle-prv__link")).toHaveClass("is-plain");
   });
 
   it("関連URL・DLsite・追加日・最後に再生を値だけで出す", () => {
     render(
-      <WorkInfoPanel
-        work={buildWork({
-          addedAt: "2026-09-14T03:00:00.000Z",
-          lastPlayedAt: null,
-          dlsite: { ...emptyDlsiteState(), rjCode: "RJ600256", status: "applied" },
-        })}
-      />,
+      buildWork({
+        addedAt: "2026-09-14T03:00:00.000Z",
+        lastPlayedAt: null,
+        dlsite: { ...emptyDlsiteState(), rjCode: "RJ600256", status: "applied" },
+      }),
     );
     const info = screen.getByRole("complementary");
     expect(within(info).getByText("関連URL")).toBeInTheDocument();
@@ -65,7 +73,7 @@ describe("WorkInfoPanel", () => {
       within(info)
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label")),
-    ).toEqual(["DLsite連携を開く"]);
+    ).toEqual(["関連URLを追加", "DLsite連携を開く"]);
   });
 });
 

@@ -16,6 +16,7 @@ import type {
   DlsiteStateUpdateBody,
   PlayHistory,
   DlsiteRegistrationApply,
+  NormalizedTag,
   ScanCandidatesResponse,
   UnregisterMissingWorksResult,
   UrlEntry,
@@ -63,6 +64,8 @@ export type PatchWorkSourceVariables = {
   workId: string;
   sourceRevision: string;
   title?: string;
+  /** 全置換。1タグずつの変更は意図コマンド（useAddWorkTagMutation など）で送る */
+  tags?: NormalizedTag[];
   urls?: UrlEntry[];
 };
 export type WorkTagVariables = { workId: string; tag: string };
@@ -108,8 +111,8 @@ function useSourceEditMutation<TVariables extends { workId: string }>(
 
 export function usePatchWorkSourceMutation(): PatchWorkSourceMutation {
   return useSourceEditMutation<PatchWorkSourceVariables>(
-    ({ workId, sourceRevision, title, urls }) =>
-      patchWorkSource(workId, { sourceRevision, title, urls }),
+    ({ workId, sourceRevision, title, tags, urls }) =>
+      patchWorkSource(workId, { sourceRevision, title, tags, urls }),
   );
 }
 
