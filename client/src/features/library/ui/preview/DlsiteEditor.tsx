@@ -124,6 +124,7 @@ interface DlsiteApplyDialogProps {
   diff: DlsiteWorkDiff;
   hasCover: boolean;
   busy: boolean;
+  error: string | null;
   selection: DlsiteApplySelectionInput;
   onSelectionChange: (selection: DlsiteApplySelectionInput) => void;
   onApply: () => void;
@@ -134,6 +135,7 @@ function DlsiteApplyDialog({
   diff,
   hasCover,
   busy,
+  error,
   selection,
   onSelectionChange,
   onApply,
@@ -217,11 +219,18 @@ function DlsiteApplyDialog({
           </details>
         )}
       </div>
+      {error && (
+        <div className="shrink-0 px-[18px] pb-3">
+          <p className="mle-prv__edit-error" role="alert">
+            {error}
+          </p>
+        </div>
+      )}
       <ModalFooter>
-        <Button variant="quiet" disabled={busy} onClick={close}>
+        <Button variant="quiet" softDisabled={busy} onClick={close}>
           キャンセル
         </Button>
-        <Button variant="primary" disabled={busy} onClick={onApply}>
+        <Button variant="primary" softDisabled={busy} onClick={onApply}>
           選択内容を適用
         </Button>
       </ModalFooter>
@@ -242,6 +251,7 @@ interface FetchedDlsite {
   preview: DlsitePreview;
   diff: DlsiteWorkDiff;
   hasCover: boolean;
+  applyError: string | null;
 }
 
 export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: WorkEditSnapshot }) {
@@ -300,7 +310,7 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
         return;
       }
       setSelection(defaultDlsiteApplySelection(diff));
-      setFetched({ preview, diff, hasCover: current.coverImage !== null });
+      setFetched({ preview, diff, hasCover: current.coverImage !== null, applyError: null });
     } catch (cause) {
       setError(dlsiteFetchErrorMessage(cause));
     } finally {
@@ -312,6 +322,7 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
     if (!fetched || !selection) return;
     setBusy(true);
     setError(null);
+    setFetched({ ...fetched, applyError: null });
     try {
       const result = await applyMutation.mutateAsync({
         workId,
@@ -332,8 +343,13 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
             },
       );
     } catch (cause) {
-      if (isDlsiteApplyStale(cause)) setFetched(null);
-      setError(dlsiteApplyErrorMessage(cause));
+      const message = dlsiteApplyErrorMessage(cause);
+      if (isDlsiteApplyStale(cause)) {
+        setFetched(null);
+        setError(message);
+      } else {
+        setFetched((current) => current && { ...current, applyError: message });
+      }
     } finally {
       setBusy(false);
     }
@@ -421,6 +437,7 @@ export function DlsiteEditor({ workId, snapshot }: { workId: string; snapshot: W
             diff={fetched.diff}
             hasCover={fetched.hasCover}
             busy={busy}
+            error={fetched.applyError}
             selection={selection}
             onSelectionChange={setSelection}
             onApply={() => void apply()}

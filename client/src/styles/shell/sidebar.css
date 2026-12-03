@@ -231,7 +231,7 @@
   outline: none;
   border-color: var(--ink-3);
 }
-.mll-fld input:disabled {
+.mll-fld input:read-only {
   background: var(--paper-2);
   color: var(--ink-2);
   cursor: not-allowed;

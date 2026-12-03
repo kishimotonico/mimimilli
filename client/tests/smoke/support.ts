@@ -114,10 +114,40 @@ function isReportableFailedRequest(line: string, okUrls: Set<string>): boolean {
   return method === undefined || url === undefined || !okUrls.has(`${method} ${url}`);
 }
 
-/** trackErrors で集めた4種の異常がいずれも空であることを確認する。 */
-export function assertNoErrors(tracker: ErrorTracker) {
-  expect(tracker.consoleErrors).toEqual([]);
-  expect(tracker.failedResponses).toEqual([]);
+/** テストが意図して起こした失敗レスポンス。該当する失敗とそのコンソールエラーだけを除く。1回も起きなければ失敗にする */
+export interface ExpectedFailure {
+  status: number;
+  url: RegExp;
+  /** 指定すると、その回数ちょうどで起きたことを確かめる。省略時は1回以上 */
+  times?: number;
+}
+
+/** trackErrors で集めた4種の異常がいずれも空であることを確認する。expected に当たる失敗レスポンスだけは除く */
+export function assertNoErrors(tracker: ErrorTracker, expected: ExpectedFailure[] = []) {
+  const matches = (line: string, e: ExpectedFailure) => {
+    const [status, url] = line.split(" ");
+    return e.status === Number(status) && e.url.test(url ?? "");
+  };
+  const isExpected = (line: string) => expected.some((e) => matches(line, e));
+  const failedResponses = tracker.failedResponses.filter((line) => !isExpected(line));
+  for (const e of expected) {
+    const count = tracker.failedResponses.filter((line) => matches(line, e)).length;
+    const label = `期待した失敗の回数: ${e.status} ${e.url}`;
+    if (e.times === undefined) expect(count, label).toBeGreaterThan(0);
+    else expect(count, label).toBe(e.times);
+  }
+  const expectedStatuses = tracker.failedResponses
+    .filter(isExpected)
+    .map((line) => line.split(" ")[0]!);
+  const consoleErrors = [...tracker.consoleErrors];
+  for (const status of expectedStatuses) {
+    const index = consoleErrors.findIndex(
+      (text) => text.startsWith("Failed to load resource") && text.includes(`status of ${status} `),
+    );
+    if (index >= 0) consoleErrors.splice(index, 1);
+  }
+  expect(consoleErrors).toEqual([]);
+  expect(failedResponses).toEqual([]);
   expect(tracker.pageErrors).toEqual([]);
   expect(
     tracker.failedRequests.filter((line) => isReportableFailedRequest(line, tracker.okUrls)),

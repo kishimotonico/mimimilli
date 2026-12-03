@@ -1,5 +1,5 @@
 // TagComboboxのEscape: リスト開は閉じるだけ、リスト閉はonCancel。IME変換中のキーは何も動かさない。
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import TagCombobox from "../../src/shared/ui/TagCombobox";
@@ -77,6 +77,6 @@ describe("TagCombobox Escape", () => {
 
     await userEvent.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledWith("睡眠用");
-    expect(input).toHaveValue("");
+    await waitFor(() => expect(input).toHaveValue(""));
   });
 });

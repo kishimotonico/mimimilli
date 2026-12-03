@@ -59,6 +59,14 @@ function sortLabel(sort: SortId): string {
   return label.replace(/（(.*)）/, "・$1");
 }
 
+/** 開いた元が消えたときの戻し先。保存して開いたフォルダーの行、サイドバーを閉じていれば結果面（一覧は移動先の読み込みで作り直されるので、一覧の行は使わない） */
+function focusReturnFallback(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>('[data-sidebar-row][aria-current="true"]') ??
+    document.querySelector<HTMLElement>("[data-results-pane]")
+  );
+}
+
 export default function SmartFolderDialog({
   target,
   allSort,
@@ -114,6 +122,7 @@ export default function SmartFolderDialog({
   return (
     <Modal
       onClose={close}
+      fallbackFocus={focusReturnFallback}
       initialFocusEl={() => (isAll ? sortRef.current : nameRef.current)}
       size={620}
       height="short"
@@ -138,7 +147,8 @@ export default function SmartFolderDialog({
             type="text"
             value={draft.name}
             placeholder="名前"
-            disabled={isAll || saving}
+            disabled={isAll}
+            readOnly={saving}
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           />
         </div>
@@ -207,7 +217,13 @@ export default function SmartFolderDialog({
         <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={close}>
           キャンセル
         </Button>
-        <Button type="submit" variant="primary" size="sm" disabled={!canSave}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          disabled={draft.name.trim() === ""}
+          softDisabled={saving}
+        >
           保存
         </Button>
       </div>

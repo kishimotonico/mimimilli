@@ -565,6 +565,8 @@ describe("ScanModal", () => {
 
   describe("一覧の状態", () => {
     const tabpanel = () => screen.getByRole("tabpanel");
+    // 初回読み込みが LOADING_DELAY_MS を超えると、読み込み表示のあいだはタブパネルが無い
+    const findTabpanel = () => screen.findByRole("tabpanel");
 
     it("未登録は、起動後にスキャンが完了していなければ、候補が0件でも「スキャン結果はまだありません」を出す", () => {
       renderModal({ candidates: [], newCount: 0, scanNotCompleted: true });
@@ -592,7 +594,7 @@ describe("ScanModal", () => {
       renderModal({ unseeded: ["candidates"], newCount: 0 });
       await openTab("未登録");
 
-      expect(await within(tabpanel()).findByText("読み込み中...")).toBeInTheDocument();
+      expect(await within(await findTabpanel()).findByText("読み込み中...")).toBeInTheDocument();
       expect(within(tabpanel()).queryByText("未登録の候補はありません")).toBeNull();
     });
 
@@ -613,7 +615,9 @@ describe("ScanModal", () => {
         await refreshScanCandidates(queryClient).catch(() => undefined);
       });
 
-      expect(await within(tabpanel()).findByText("読み込みに失敗しました")).toBeInTheDocument();
+      expect(
+        await within(await findTabpanel()).findByText("読み込みに失敗しました"),
+      ).toBeInTheDocument();
       expect(within(tabpanel()).queryByText("未登録の候補はありません")).toBeNull();
 
       fail = false;

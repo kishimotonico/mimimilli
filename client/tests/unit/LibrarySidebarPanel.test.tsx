@@ -170,9 +170,8 @@ describe("LibrarySidebarPanel", () => {
     fireEvent.pointerMove(document);
     fireEvent.pointerEnter(screen.getByRole("button", { name: "CV別" }));
 
-    await waitFor(() => {
-      expect(screen.getByLabelText("CVを検索")).toHaveFocus();
-    });
+    const search = await screen.findByLabelText("CVを検索");
+    await waitFor(() => expect(search).toHaveFocus());
   });
 
   it("クイックオーバーレイはそのフォルダーの保存済みの値の並びで開き、列見出しでの変更は開いている間だけの一時状態", async () => {

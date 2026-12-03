@@ -277,18 +277,62 @@ describe("保存中の入力欄", () => {
     await user.type(name, "新しい名前");
     await user.click(screen.getByRole("button", { name: "保存" }));
 
-    expect(screen.getByLabelText("名前")).toBeDisabled();
+    expect(screen.getByLabelText("名前")).toHaveAttribute("readonly");
     expect(screen.getByRole("button", { name: "この条件を外す" })).toBeDisabled();
     expect(screen.getByLabelText("グループ分け")).toBeDisabled();
     expect(screen.getByLabelText("追加年のソート")).toBeDisabled();
     expect(screen.getByLabelText("作品のソート")).toBeDisabled();
 
     held.release();
-    await waitFor(() => expect(screen.getByLabelText("名前")).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText("名前")).not.toHaveAttribute("readonly"));
     expect(screen.getByLabelText("名前")).toHaveValue("新しい名前");
     expect(screen.getByLabelText("追加年のソート")).toBeEnabled();
     expect(store.get(smartFolderDialogAtom)).not.toBeNull();
   });
+});
+
+describe("保存中の操作", () => {
+  const cases = [
+    { by: "保存ボタンのクリック", start: "button" },
+    { by: "名前での Enter", start: "name" },
+  ] as const;
+
+  it.each(cases)(
+    "$by で保存すると、保存中は編集できず二重に保存されない。失敗してもフォーカスはダイアログ内に残る",
+    async ({ start }) => {
+      const held = gate();
+      const api = mockApi({
+        "GET /api/tag-prefixes": [],
+        "GET /api/smart-folders": [...defaultSmartFolders(), folderA],
+        "PATCH /api/smart-folders/:id": async () => {
+          await held.promise;
+          return apiError(409, "conflict", "競合しました");
+        },
+      });
+      const store = renderHost();
+      const user = userEvent.setup();
+
+      act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
+      const name = await screen.findByRole("textbox", { name: "名前" });
+      await user.type(name, "改");
+      const saveButton = screen.getByRole("button", { name: "保存" });
+      if (start === "button") await user.click(saveButton);
+      else await user.keyboard("{Enter}");
+      expect(name).toHaveAttribute("readonly");
+      expect(saveButton).not.toHaveAttribute("disabled");
+      expect(saveButton).toHaveAttribute("aria-disabled", "true");
+
+      await user.type(name, "x");
+      await user.click(saveButton);
+      await user.keyboard("{Enter}");
+      expect(name).toHaveValue(`${folderA.name}改`);
+
+      held.release();
+      await waitFor(() => expect(name).not.toHaveAttribute("readonly"));
+      expect(api.requestsTo("PATCH /api/smart-folders/:id")).toHaveLength(1);
+      expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    },
+  );
 });
 
 describe("セレクト", () => {
