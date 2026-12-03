@@ -8,7 +8,7 @@ client のエラー所有権・Promise 契約・best-effort 失敗の基準。�
 - **DLsite取得ジョブの失敗**: 所有者は `dlsiteJobStore`（`entities/dlsite`）。失敗は `state.error` に持ち、`DlsiteJobRuntime`（`features/dlsite`）が `useToast().show({ variant: "error", ... })` で表示する。Promise は reject しない
 - **その他の mutation**（再生・エクスポート等）: 呼び出し側が catch し `useToast().error(...)` で表示する
 
-表示は単一ホストの `GlobalToast`（`toastRequestsAtom` の要求を受けて描画）に集約される。variant="error" は発行元の priority に関わらず最優先で表示される。scan / DLsite の SSE 由来の失敗（イベント解析エラー・接続切断等）も、それぞれの runtime が上記と同じ `useToast` 経路で扱う。
+表示は `GlobalToast`（Ark UI の Toast。発行は `useToast` が `toaster` へ行う）に集約される。エラーは通常の通知と並んで出て、手動クローズまで残る。scan / DLsite の SSE 由来の失敗（イベント解析エラー・接続切断等）も、それぞれの runtime が上記と同じ `useToast` 経路で扱う。
 
 初回セットアップ・root再設定（`RootConfigurationScreen`、ADR-0029）だけは例外。`GlobalToast` を使わず、送信（`onSubmit`）が reject したエラーを `formatUserError` で整形して画面内にインライン表示する。
 

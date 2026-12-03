@@ -57,11 +57,7 @@ function renderTab(
       QueryClientProvider,
       { client: queryClient },
       createElement(NeedsAttentionTab, props),
-      createElement(GlobalToast, {
-        onOpenScan: () => {},
-        onOpenScanNeedsAttention: () => {},
-        onRetrySkippedTrack: () => {},
-      }),
+      createElement(GlobalToast),
     ),
   );
   return props;

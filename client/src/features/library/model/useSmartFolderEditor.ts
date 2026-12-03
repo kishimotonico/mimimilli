@@ -147,10 +147,8 @@ export function useSmartFolderEditor(): SmartFolderEditor {
         onAction: () => {
           if (undone) return;
           undone = true;
-          toast.dismiss();
           void restore(folder);
         },
-        priority: "action",
         dismissOnUnmount: false,
       });
     };

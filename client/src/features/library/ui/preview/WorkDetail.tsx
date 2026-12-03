@@ -119,7 +119,6 @@ export function WorkDetail({
     toast.show({
       message: `「${title}」を登録解除しました`,
       variant: "success",
-      priority: "notice",
       // 解除成功でこの作品の詳細が404になりWorkDetailがアンマウントされるため、
       // 通知は発行元の生存に縛らない
       dismissOnUnmount: false,

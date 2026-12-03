@@ -10,7 +10,7 @@ import {
 } from "../../src/entities/navigation/model/appRouteStore";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
-import { toastRequestsAtom } from "../../src/shared/model/toastRequestsAtom";
+import { toastRequests } from "../helpers/toasts";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
 import { nts } from "../helpers/tag";
@@ -47,7 +47,7 @@ function setup() {
   return renderHook(() => useSmartFolderEditor(), { wrapper }).result.current;
 }
 
-const toasts = () => [...store.get(toastRequestsAtom).values()];
+const toasts = () => toastRequests();
 
 describe("作成・既定から追加", () => {
   it("作れたら一覧だけを取り直し、作ったものを返す", async () => {
@@ -641,6 +641,25 @@ describe("削除", () => {
       condition: write.condition,
       position: 0,
     });
+  });
+
+  it("エラーのトーストが出たままでも、削除の取り消しは並んで出て、押すと元に戻る", async () => {
+    let failCreate = true;
+    const mocked = mockApi({
+      "DELETE /api/smart-folders/:id": apiNoContent(),
+      "POST /api/smart-folders": () => {
+        if (failCreate) return apiError(409, "conflict", "すでにあります: fav");
+        return { ...userFolder };
+      },
+    });
+    const editor = setup();
+    await editor.addFromTemplate("fav");
+    failCreate = false;
+    await editor.remove({ ...userFolder, condition: write.condition });
+
+    expect(toastRequests().map((toast) => toast.variant)).toEqual(["success", "error"]);
+    toastRequests()[0]!.onAction!();
+    await vi.waitFor(() => expect(mocked.requestsTo("POST /api/smart-folders")).toHaveLength(2));
   });
 
   it("元に戻せなかったときはトーストを出して一覧を取り直す", async () => {

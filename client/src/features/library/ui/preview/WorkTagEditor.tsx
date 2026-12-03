@@ -140,7 +140,6 @@ export function WorkTagEditor({
       showToast({
         message: patchTagsErrorMessage,
         variant: "error",
-        priority: "action",
         onDismiss: resetPatchTagsError,
       });
     } else if (tagUndoToast) {
@@ -149,7 +148,6 @@ export function WorkTagEditor({
         variant: "success",
         actionLabel: "元に戻す",
         onAction: () => void undoRemoveTag(),
-        priority: "action",
         onDismiss: dismissTagUndoToast,
       });
     } else {

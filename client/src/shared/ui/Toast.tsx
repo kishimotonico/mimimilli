@@ -1,17 +1,12 @@
-import { useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { Portal } from "@ark-ui/react/portal";
+import { Toast, Toaster } from "@ark-ui/react/toast";
 import { cn } from "../lib/cn";
-import { useMotionVariants } from "./useMotionVariants";
+import Button from "./Button";
 import { I, type IconFC } from "./Icon";
 import IconButton from "./IconButton";
-import Button from "./Button";
+import { toaster } from "./toaster";
 
 export type ToastVariant = "info" | "success" | "warning" | "error";
-
-/** 通常通知の既定表示寿命。action付きは操作の検討時間を確保するため長めにする */
-export const TOAST_AUTO_DISMISS_MS = 5000;
-export const TOAST_ACTION_AUTO_DISMISS_MS = 10000;
 
 const VARIANT_ICON: Record<ToastVariant, IconFC> = {
   info: I.info,
@@ -28,214 +23,71 @@ const VARIANT_COLOR: Record<ToastVariant, string> = {
   error: "var(--toast-danger)",
 };
 
-interface ToastProps {
-  /** null/undefined で非表示。表示中に別のメッセージに差し替わっても違和感が出ないよう呼び出し側で管理する */
-  message: string | null | undefined;
-  /** 種別。既定は "info"。error は自動消滅せず手動クローズのみ */
-  variant?: ToastVariant;
-  actionLabel?: string;
-  onAction?: () => void;
-  onDismiss: () => void;
-  /** 要求ごとに一意な値。Reactのkeyとして使い、文面が同じでも別要求なら寿命タイマーを
-   *  独立させる（未指定時はmessageで代用する） */
-  requestKey?: string;
+function toVariant(type: string | undefined): ToastVariant {
+  return type === "success" || type === "warning" || type === "error" ? type : "info";
+}
+
+interface ToastHostProps {
   /** 画面下の再生バーの上に出す */
   aboveDock?: boolean;
 }
 
-let toastElement: HTMLElement | null = null;
-
-/** 表示中のトースト本体。ダイアログの外側操作の判定から除外するために渡す */
-export function getToastElement(): HTMLElement | null {
-  return toastElement?.isConnected ? toastElement : null;
-}
-
-function bindToastElement(el: HTMLElement | null) {
-  if (!el) return;
-  toastElement = el;
-  return () => {
-    if (toastElement === el) toastElement = null;
-  };
-}
-
 /**
- * 表示寿命タイマー。hover/focus中は一時停止し、離れたら残り時間から再開する。
- * durationMs が null（error variant）のときは何もしない＝手動クローズのみ。
- * requestKeyが変われば（文面が同じ再通知でも）別要求として寿命タイマーを取り直す。
- * onDismissは常にrefで最新を持ち、既にスケジュール済みのタイマーが発火しても
- * 古い（既に差し替わった）要求のonDismissを呼ばないようにする。
+ * トーストの描画。積み方・出入り・寿命・hover と focus の一時停止は Ark UI の Toast が持つ。
+ * body へポータルする group が最前面（Ark UI が最大の z-index を付ける）に出て、押せるのは各トースト本体だけ。
+ * ダイアログ表示中も押せるのは、zag が group をダイアログの外側判定から外す（branch 登録）ため。
  */
-function useAutoDismissTimer(
-  durationMs: number | null,
-  requestKey: string,
-  onDismiss: () => void,
-): { onMouseEnter: () => void; onMouseLeave: () => void; onFocus: () => void; onBlur: () => void } {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const remainingRef = useRef(0);
-  const startedAtRef = useRef(0);
-  // hover と focus は独立に外れうる（キーボードでボタンにフォーカスしたままマウスだけ
-  // 動かす等）。両方 false になったときだけ再開する
-  const hoveredRef = useRef(false);
-  const focusedRef = useRef(false);
-  const onDismissRef = useRef(onDismiss);
-  useEffect(() => {
-    onDismissRef.current = onDismiss;
-  }, [onDismiss]);
-
-  const clear = () => {
-    if (timerRef.current == null) return;
-    clearTimeout(timerRef.current);
-    timerRef.current = null;
-  };
-
-  const schedule = (ms: number) => {
-    clear();
-    startedAtRef.current = Date.now();
-    timerRef.current = setTimeout(() => onDismissRef.current(), ms);
-  };
-
-  useEffect(() => {
-    if (durationMs == null) {
-      clear();
-      return;
-    }
-    remainingRef.current = durationMs;
-    // hover/focus中にrequestKeyだけが変わる（同じ文面の再通知）ケースは無い想定
-    // （再通知は新しい要求としてGlobalToast側でhover状態ごと作り直される）
-    if (!hoveredRef.current && !focusedRef.current) schedule(durationMs);
-    return clear;
-  }, [durationMs, requestKey]);
-
-  const pause = () => {
-    if (timerRef.current == null) return;
-    remainingRef.current -= Date.now() - startedAtRef.current;
-    clear();
-  };
-  const resume = () => {
-    if (durationMs == null || timerRef.current != null) return;
-    if (hoveredRef.current || focusedRef.current) return;
-    schedule(Math.max(remainingRef.current, 0));
-  };
-
-  return {
-    onMouseEnter: () => {
-      hoveredRef.current = true;
-      pause();
-    },
-    onMouseLeave: () => {
-      hoveredRef.current = false;
-      resume();
-    },
-    onFocus: () => {
-      focusedRef.current = true;
-      pause();
-    },
-    onBlur: () => {
-      focusedRef.current = false;
-      resume();
-    },
-  };
-}
-
-interface ToastContentProps {
-  message: string;
-  variant: ToastVariant;
-  actionLabel?: string;
-  onAction?: () => void;
-  onDismiss: () => void;
-  requestKey: string;
-}
-
-function ToastContent({
-  message,
-  variant,
-  actionLabel,
-  onAction,
-  onDismiss,
-  requestKey,
-}: ToastContentProps) {
-  const { fadeSlideUp } = useMotionVariants();
-  const isPresent = useIsPresent();
-  const base = fadeSlideUp();
-  // 画面下から上へ出入りする
-  const v = {
-    ...base,
-    initial: { opacity: 0, y: 8 },
-    exit: { ...(base.exit as object), opacity: 0, y: 8 },
-  };
-  const hasAction = Boolean(actionLabel && onAction);
-  const durationMs =
-    variant === "error" ? null : hasAction ? TOAST_ACTION_AUTO_DISMISS_MS : TOAST_AUTO_DISMISS_MS;
-  const timerHandlers = useAutoDismissTimer(durationMs, requestKey, onDismiss);
-  const VariantIcon = VARIANT_ICON[variant];
+export default function ToastHost({ aboveDock = false }: ToastHostProps) {
   return (
-    <motion.output
-      ref={bindToastElement}
-      inert={!isPresent}
-      {...v}
-      {...timerHandlers}
-      className={cn(
-        "pointer-events-auto flex items-center gap-3 rounded-[8px] bg-ink-0 px-[14px] py-2 text-paper-1",
-        "shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--shadow-ink)_16%,transparent)]",
-        variant === "error" && "border-l-[3px] border-l-[var(--state-danger)]",
-      )}
-    >
-      <VariantIcon size={14} style={{ color: VARIANT_COLOR[variant] }} />
-      <span className="font-jp text-[11.5px] leading-[1.5]">{message}</span>
-      {hasAction && (
-        <Button
-          variant="quiet"
-          onClick={onAction}
-          className="h-auto px-1 py-0.5 text-[11.5px] font-semibold text-[var(--r-mustard)] hover:bg-paper-1/15 hover:text-[var(--r-mustard)]"
-        >
-          {actionLabel}
-        </Button>
-      )}
-      <IconButton
-        icon={I.x}
-        label="閉じる"
-        size="xs"
-        variant="bare"
-        className="text-paper-1/70 hover:bg-paper-1/15 hover:text-paper-1"
-        onClick={onDismiss}
-      />
-    </motion.output>
-  );
-}
-
-// 単一トーストの表示専用スロット。GlobalToastだけが唯一の呼び出し元で、表示要求の
-// 優先順位づけ（1件だけを選ぶ）はGlobalToast側が担う（design-system.md「単一ホストの
-// 優先順位チェーン」）。z-60 の fixed の host を body へ出し、ダイアログ（40）・メニュー（50）より前面に置く。
-// ダイアログ表示中に押せるのは、本体の pointer-events-auto と、ダイアログの onInteractOutside が本体の中の操作を外側として扱わないため。
-export default function Toast({
-  message,
-  variant = "info",
-  actionLabel,
-  onAction,
-  onDismiss,
-  requestKey,
-  aboveDock = false,
-}: ToastProps) {
-  return createPortal(
-    <div
-      className={cn(
-        "pointer-events-none fixed inset-x-0 z-[60] flex justify-center",
-        aboveDock ? "bottom-[calc(var(--dock-height)+12px)]" : "bottom-5",
-      )}
-    >
-      <AnimatePresence>
-        {message != null && (
-          <ToastContent
-            message={message}
-            variant={variant}
-            actionLabel={actionLabel}
-            onAction={onAction}
-            onDismiss={onDismiss}
-            requestKey={requestKey ?? message}
-          />
-        )}
-      </AnimatePresence>
-    </div>,
-    document.body,
+    <Portal>
+      <Toaster
+        toaster={toaster}
+        label="通知"
+        style={{
+          bottom: aboveDock ? "calc(var(--dock-height) + 12px)" : "20px",
+        }}
+      >
+        {(item) => {
+          const variant = toVariant(item.type);
+          const VariantIcon = VARIANT_ICON[variant];
+          return (
+            <Toast.Root
+              key={item.id}
+              className={cn(
+                "flex items-center gap-3 rounded-[8px] bg-ink-0 px-[14px] py-2 text-paper-1 outline-none",
+                "shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--shadow-ink)_16%,transparent)]",
+                "z-[var(--z-index)] h-[var(--height)] opacity-[var(--opacity)] [translate:var(--x)_var(--y)]",
+                "transition-[translate,opacity,height] duration-[var(--remove-delay)] ease-out motion-reduce:transition-none",
+                variant === "error" && "border-l-[3px] border-l-[var(--state-danger)]",
+              )}
+            >
+              <VariantIcon size={14} style={{ color: VARIANT_COLOR[variant] }} />
+              <Toast.Title className="font-jp text-[11.5px] leading-[1.5]">
+                {item.title}
+              </Toast.Title>
+              {item.action && (
+                <Toast.ActionTrigger asChild>
+                  <Button
+                    variant="quiet"
+                    className="h-auto px-1 py-0.5 text-[11.5px] font-semibold text-[var(--r-mustard)] hover:bg-paper-1/15 hover:text-[var(--r-mustard)]"
+                  >
+                    {item.action.label}
+                  </Button>
+                </Toast.ActionTrigger>
+              )}
+              <Toast.CloseTrigger asChild aria-label="閉じる">
+                <IconButton
+                  icon={I.x}
+                  label="閉じる"
+                  size="xs"
+                  variant="bare"
+                  className="text-paper-1/70 hover:bg-paper-1/15 hover:text-paper-1"
+                />
+              </Toast.CloseTrigger>
+            </Toast.Root>
+          );
+        }}
+      </Toaster>
+    </Portal>
   );
 }

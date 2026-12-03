@@ -1,7 +1,7 @@
 // サイドバーの編集（並べ替え・追加・編集・削除）。ADR-0041・ADR-0042。
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, trackErrors } from "./support";
+import { assertNoErrors, failSmartFolderCreate, openApp, toastItems, trackErrors } from "./support";
 
 const rail = (page: Page) => page.locator(".mll-sidebar");
 const folderRow = (page: Page, id: string) => rail(page).locator(`[data-folder-id="${id}"]`);
@@ -93,6 +93,32 @@ test("削除してトーストの「元に戻す」で、同じ位置・同じ U
   await page.getByRole("button", { name: "元に戻す" }).click();
   await expect.poll(() => rowNames(page)).toEqual(before);
   assertNoErrors(tracker);
+});
+
+test("エラーのトーストが出たままでも、削除の「元に戻す」が並んで出て、押すと戻る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await failSmartFolderCreate(page);
+
+  await rail(page).getByRole("button", { name: "追加", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "シリーズ別" }).click();
+  await expect(toastItems(page).getByText("「シリーズ別」を追加できませんでした")).toBeVisible();
+
+  await page.unroute("**/api/smart-folders");
+  await startEditing(page);
+  await folderRow(page, "added")
+    .getByRole("button", { name: /を削除$/ })
+    .click();
+  await expect(toastItems(page)).toHaveCount(2);
+  await expect(toastItems(page).getByText("「最近追加」を削除しました")).toBeVisible();
+  await expect(toastItems(page).getByText("「シリーズ別」を追加できませんでした")).toBeVisible();
+
+  await toastItems(page).getByRole("button", { name: "元に戻す" }).click();
+  await expect(folderRow(page, "added")).toBeVisible();
+  await expect(toastItems(page)).toHaveCount(1);
+  expect(tracker.pageErrors).toEqual([]);
 });
 
 test("＋メニュー: 既定から追加・グループ分けの追加・複製", async ({ page }) => {

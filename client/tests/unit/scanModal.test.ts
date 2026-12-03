@@ -327,12 +327,7 @@ function renderModal(
 
   // Toastは単一ホスト（GlobalToast）へ集約されているため、ScanModal・
   // UnregisteredTabの表示要求を目に見える形で検証するにはGlobalToastも一緒に描画する。
-  const globalToast = () =>
-    createElement(GlobalToast, {
-      onOpenScan: () => {},
-      onOpenScanNeedsAttention: () => {},
-      onRetrySkippedTrack: () => {},
-    });
+  const globalToast = () => createElement(GlobalToast);
 
   const view = render(
     createElement(

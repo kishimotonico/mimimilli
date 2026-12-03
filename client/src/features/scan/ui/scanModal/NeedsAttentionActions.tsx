@@ -21,7 +21,7 @@ import { useToast } from "../../../../shared/ui/useToast";
 function useOutcomeToast() {
   const toast = useToast();
   return (message: string, variant: "success" | "warning") =>
-    toast.show({ message, variant, priority: "action", dismissOnUnmount: false });
+    toast.show({ message, variant, dismissOnUnmount: false });
 }
 
 function conflictTargetName(path: string): string {

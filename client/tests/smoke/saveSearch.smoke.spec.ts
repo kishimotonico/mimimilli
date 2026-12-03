@@ -1,7 +1,14 @@
 // 検索の保存と、再生中の層を挟んだ探索（ADR-0041・構想の2本の流れ）。
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, openNowPlayingFromBar, trackErrors } from "./support";
+import {
+  assertNoErrors,
+  failSmartFolderCreate,
+  openApp,
+  openNowPlayingFromBar,
+  toastItems,
+  trackErrors,
+} from "./support";
 
 const rail = (page: Page) => page.locator(".mll-sidebar");
 const railRow = (page: Page, name: string | RegExp) =>
@@ -143,6 +150,45 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   expect(folder?.sort).toBeNull();
 
   assertNoErrors(tracker);
+});
+
+test("エラーのトーストが出たままでも、上書きの「元に戻す」が並んで出て、押すと条件が戻る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  const created = await page.request.post("/api/smart-folders", {
+    data: {
+      name: "ボイス",
+      condition: { type: "and", children: [{ type: "text", q: "ボイス" }] },
+      sort: null,
+      groupBy: null,
+      groupSort: null,
+    },
+  });
+  const { id } = (await created.json()) as { id: string };
+  await page.goto(`/library/${id}`);
+  await expect.poll(async () => (await workTitles(page)).length).toBeGreaterThan(1);
+  const original = await workTitles(page);
+
+  await failSmartFolderCreate(page);
+  await rail(page).getByRole("button", { name: "追加", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "シリーズ別" }).click();
+  await expect(toastItems(page).getByText("「シリーズ別」を追加できませんでした")).toBeVisible();
+  await page.unroute("**/api/smart-folders");
+
+  await page.getByRole("button", { name: "絞り込み", exact: true }).click();
+  await page.getByRole("button", { name: "CV", exact: true }).click();
+  await page.getByRole("button", { name: /^霧島レイ/ }).click();
+  await expect.poll(async () => (await workTitles(page)).length).toBeLessThan(original.length);
+  await page.getByRole("button", { name: "「ボイス」を上書き" }).click();
+  await expect(toastItems(page).getByText("「ボイス」を上書きしました")).toBeVisible();
+  await expect(toastItems(page).getByText("「シリーズ別」を追加できませんでした")).toBeVisible();
+
+  await toastItems(page).getByRole("button", { name: "元に戻す" }).click();
+  await expect.poll(() => workTitles(page)).toEqual(original);
+  expect(tracker.pageErrors).toEqual([]);
 });
 
 test("ライブラリ → 層を開く → 閉じる → 戻る で、元の画面に戻って探索を続けられる", async ({

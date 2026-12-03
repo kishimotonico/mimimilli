@@ -10,7 +10,7 @@ import GlobalToast from "../../src/app/ui/GlobalToast";
 import { scanJobStoreAtom } from "../../src/entities/scan/model/scanJobStore";
 import { scanEntrySeenAtom } from "../../src/features/scan/model/scanEntrySeen";
 import { activeModalAtom } from "../../src/shared/model/activeModalAtom";
-import { toastRequestsAtom } from "../../src/shared/model/toastRequestsAtom";
+import { toastRequests } from "../helpers/toasts";
 import type { ScanJobEvent } from "@mimimilli/shared";
 import { apiError, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
@@ -22,12 +22,8 @@ import {
 } from "../helpers/builders";
 
 /** 現在表示中のerror variantトーストのメッセージ。無ければnull。 */
-function getErrorToastMessage(store: ReturnType<typeof createStore>): string | null {
-  const requests = store.get(toastRequestsAtom);
-  for (const request of requests.values()) {
-    if (request.variant === "error") return request.message;
-  }
-  return null;
+function getErrorToastMessage(): string | null {
+  return toastRequests().find((request) => request.variant === "error")?.message ?? null;
 }
 
 class FakeEventSource extends EventTarget {
@@ -103,13 +99,13 @@ describe("ScanRuntime", () => {
       await store.get(scanJobStoreAtom).start();
     });
 
-    await waitFor(() => expect(getErrorToastMessage(store)).not.toBeNull());
-    const message = getErrorToastMessage(store)!;
+    await waitFor(() => expect(getErrorToastMessage()).not.toBeNull());
+    const message = getErrorToastMessage()!;
     expect(screen.getByText(message)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
 
-    await waitFor(() => expect(getErrorToastMessage(store)).toBeNull());
+    await waitFor(() => expect(getErrorToastMessage()).toBeNull());
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
   });
 
@@ -137,15 +133,15 @@ describe("ScanRuntime", () => {
       await store.get(scanJobStoreAtom).start();
     });
 
-    await waitFor(() => expect(getErrorToastMessage(store)).not.toBeNull());
-    const message = getErrorToastMessage(store)!;
+    await waitFor(() => expect(getErrorToastMessage()).not.toBeNull());
+    const message = getErrorToastMessage()!;
     expect(screen.getByText(message)).toBeInTheDocument();
 
     await act(async () => {
       await store.get(scanJobStoreAtom).start();
     });
 
-    await waitFor(() => expect(getErrorToastMessage(store)).toBeNull());
+    await waitFor(() => expect(getErrorToastMessage()).toBeNull());
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
   });
 
@@ -180,13 +176,13 @@ describe("ScanRuntime", () => {
     await act(async () => {
       await store.get(scanJobStoreAtom).cancel();
     });
-    await waitFor(() => expect(getErrorToastMessage(store)).not.toBeNull());
-    const errorMessage = getErrorToastMessage(store)!;
+    await waitFor(() => expect(getErrorToastMessage()).not.toBeNull());
+    const errorMessage = getErrorToastMessage()!;
     expect(screen.getByText(errorMessage)).toBeInTheDocument();
 
     dispatch(source, { type: "completed", finishedAt: "2026-01-01T00:00:01.000Z" });
 
-    await waitFor(() => expect(getErrorToastMessage(store)).toBeNull());
+    await waitFor(() => expect(getErrorToastMessage()).toBeNull());
     await waitFor(() => expect(screen.queryByText(errorMessage)).toBeNull());
     expect(await screen.findByText(/^スキャン完了/)).toBeInTheDocument();
   });
@@ -250,7 +246,7 @@ describe("ScanRuntime", () => {
     });
 
     it("閉じている間の中止は完了を出さず、通常のトーストで知らせる", async () => {
-      const { store, source } = await startAndGetSource(
+      const { source } = await startAndGetSource(
         {
           "GET /api/scan/:id": buildScanJobSnapshot({
             status: "cancelled",
@@ -264,13 +260,13 @@ describe("ScanRuntime", () => {
 
       expect(await screen.findByText("スキャンを中止しました")).toBeInTheDocument();
       expect(screen.queryByText(/^スキャン完了/)).toBeNull();
-      expect(getErrorToastMessage(store)).toBeNull();
+      expect(getErrorToastMessage()).toBeNull();
     });
 
     it("閉じている間の失敗は理由つきのエラートーストで、時間が経っても消えない", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {
-        const { store, source } = await startAndGetSource(
+        const { source } = await startAndGetSource(
           {
             "GET /api/scan/:id": buildScanJobSnapshot({
               status: "failed",
@@ -284,7 +280,7 @@ describe("ScanRuntime", () => {
         dispatch(source, { type: "failed", error: "フォルダーが見つかりません" });
 
         await waitFor(() =>
-          expect(getErrorToastMessage(store)).toBe(
+          expect(getErrorToastMessage()).toBe(
             "スキャンできませんでした（フォルダーが見つかりません）",
           ),
         );
@@ -292,7 +288,7 @@ describe("ScanRuntime", () => {
         await act(async () => {
           await vi.advanceTimersByTimeAsync(60_000);
         });
-        expect(getErrorToastMessage(store)).not.toBeNull();
+        expect(getErrorToastMessage()).not.toBeNull();
       } finally {
         vi.useRealTimers();
       }
@@ -315,7 +311,7 @@ describe("ScanRuntime", () => {
       await waitFor(() =>
         expect(store.get(scanJobStoreAtom).getState().job?.status).toBe("failed"),
       );
-      expect(store.get(toastRequestsAtom).size).toBe(0);
+      expect(toastRequests().length).toBe(0);
     });
 
     it("中止APIの失敗でstore.errorが立ったあとにジョブが失敗しても、失敗トーストは消えない", async () => {
@@ -333,21 +329,19 @@ describe("ScanRuntime", () => {
       await act(async () => {
         await store.get(scanJobStoreAtom).cancel();
       });
-      await waitFor(() => expect(getErrorToastMessage(store)).toBe("中止できませんでした"));
+      await waitFor(() => expect(getErrorToastMessage()).toBe("中止できませんでした"));
 
       dispatch(source, { type: "failed", error: "フォルダーが見つかりません" });
 
       await waitFor(() =>
-        expect(getErrorToastMessage(store)).toBe(
+        expect(getErrorToastMessage()).toBe(
           "スキャンできませんでした（フォルダーが見つかりません）",
         ),
       );
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });
-      expect(getErrorToastMessage(store)).toBe(
-        "スキャンできませんでした（フォルダーが見つかりません）",
-      );
+      expect(getErrorToastMessage()).toBe("スキャンできませんでした（フォルダーが見つかりません）");
     });
 
     it("完了の確定を待つあいだに新しいスキャンを始めたら、前のジョブの完了トーストは出さない", async () => {
@@ -419,7 +413,7 @@ describe("ScanRuntime", () => {
         expect(store.get(scanEntrySeenAtom).changes).toEqual(["2026-01-01T00:00:00.000Z"]),
       );
       expect(screen.queryByText(/^スキャン完了/)).toBeNull();
-      expect(store.get(toastRequestsAtom).size).toBe(0);
+      expect(toastRequests().length).toBe(0);
     });
 
     it("新しいスキャンを始めると、前の終端のトーストは消える", async () => {
@@ -434,13 +428,13 @@ describe("ScanRuntime", () => {
         { modalOpen: false },
       );
       dispatch(source, { type: "failed", error: "x" });
-      await waitFor(() => expect(getErrorToastMessage(store)).not.toBeNull());
+      await waitFor(() => expect(getErrorToastMessage()).not.toBeNull());
 
       await act(async () => {
         await store.get(scanJobStoreAtom).start();
       });
 
-      await waitFor(() => expect(getErrorToastMessage(store)).toBeNull());
+      await waitFor(() => expect(getErrorToastMessage()).toBeNull());
     });
   });
 
@@ -462,7 +456,7 @@ describe("ScanRuntime", () => {
     });
 
     expect(store.get(scanJobStoreAtom).getState().job).toBeNull();
-    expect(getErrorToastMessage(store)).toBeNull();
+    await waitFor(() => expect(getErrorToastMessage()).toBeNull());
   });
 
   it("root再設定中の409（root_reconfiguring）でSSE再接続が失敗すると、追跡状態が初期化される（リトライしない）", async () => {
@@ -492,7 +486,7 @@ describe("ScanRuntime", () => {
     });
 
     await waitFor(() => expect(store.get(scanJobStoreAtom).getState().job).toBeNull());
-    expect(getErrorToastMessage(store)).toBeNull();
+    expect(getErrorToastMessage()).toBeNull();
     // リトライや待機ループを足していないため、1回のGETで終わっている。
     expect(getJobCallCount).toBe(1);
   });
@@ -511,7 +505,7 @@ describe("ScanRuntime", () => {
     const result = await act(async () => store.get(scanJobStoreAtom).start());
 
     expect(result.ok).toBe(false);
-    expect(getErrorToastMessage(store)).toBeNull();
-    expect(store.get(toastRequestsAtom).size).toBe(0);
+    expect(getErrorToastMessage()).toBeNull();
+    expect(toastRequests().length).toBe(0);
   });
 });

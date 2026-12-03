@@ -48,7 +48,6 @@ export default function ScanRuntime() {
             terminalToast.show({
               message: "スキャンを中止しました",
               variant: "info",
-              priority: "notice",
               actionLabel: "開く",
               onAction: openModal,
             });
@@ -60,7 +59,6 @@ export default function ScanRuntime() {
             failureToast.show({
               message: `スキャンできませんでした（${job.error ?? SCAN_FAILED_FALLBACK_REASON}）`,
               variant: "error",
-              priority: "notice",
               actionLabel: "開く",
               onAction: openModal,
             });
@@ -100,7 +98,6 @@ export default function ScanRuntime() {
           terminalToast.show({
             message: changes ? scanChangesMessage(changes) : "スキャン完了",
             variant: "success",
-            priority: "notice",
             actionLabel: "開く",
             onAction: openModal,
           });
@@ -130,7 +127,6 @@ export default function ScanRuntime() {
     errorToast.show({
       message: error,
       variant: "error",
-      priority: "notice",
       onDismiss: () => scanJob.clearError(),
     });
   }, [error, errorToast, scanJob]);

@@ -19,11 +19,7 @@ function renderWithToast(ui: ReactElement) {
   const wrap = (node: ReactElement) => (
     <QueryClientProvider client={queryClient}>
       {node}
-      <GlobalToast
-        onOpenScan={() => {}}
-        onOpenScanNeedsAttention={() => {}}
-        onRetrySkippedTrack={() => {}}
-      />
+      <GlobalToast />
     </QueryClientProvider>
   );
   const view = render(wrap(ui));
@@ -62,7 +58,7 @@ const BROKEN_SOURCE_MESSAGE =
   "作品情報ファイルが壊れているため編集できません。表示は前回スキャン時点の内容です。";
 
 describe("WorkTagEditor", () => {
-  it("タグ保存に失敗すると共通トースト（error variant・手動クローズ）で案内する", () => {
+  it("タグ保存に失敗すると共通トースト（error variant・手動クローズ）で案内する", async () => {
     renderWithToast(
       <WorkTagEditor
         work={makeWork()}
@@ -73,7 +69,7 @@ describe("WorkTagEditor", () => {
       />,
     );
 
-    expect(screen.getByText("タグを保存できませんでした。")).toBeInTheDocument();
+    expect(await screen.findByText("タグを保存できませんでした。")).toBeInTheDocument();
   });
 
   it("parse_error のあと role=alert を出し追加入力を無効にする", async () => {

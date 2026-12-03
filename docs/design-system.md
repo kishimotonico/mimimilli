@@ -92,17 +92,17 @@
 
 実装調査済みの値（正は実装）。
 
-| 要素                                                                                                                                                                     | 層             |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| プレイヤー（バー/ポップアップ）                                                                                                                                          | z-index 32     |
-| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                              | z-index 34     |
-| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                            | z-index 32     |
-| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                               | z-index 33     |
-| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                                     | z-index 40     |
-| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                          | z-index 41     |
-| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                                         | z-index 40     |
-| メニュー・ポップオーバー・コンボボックスのリスト・セレクト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50     |
-| **グローバルトースト**（`Toast` / `GlobalToast`）                                                                                                                        | **z-index 60** |
+| 要素                                                                                                                                                                     | 層         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| プレイヤー（バー/ポップアップ）                                                                                                                                          | z-index 32 |
+| 再生中の層（`.mle-layer`。中身の z-index は層の中で閉じる）                                                                                                              | z-index 34 |
+| 層の中・下部帯の背景（`.mle-nowplaying__bg`）                                                                                                                            | z-index 32 |
+| 層の中・トランスポート/AB行（`.mle-nowplaying__controls`）                                                                                                               | z-index 33 |
+| 層の中・没入モード面（`.mle-nowplaying__immersive`）                                                                                                                     | z-index 40 |
+| 層の中・シーク行（`.mle-nowplaying__seek`、没入面より常に手前）                                                                                                          | z-index 41 |
+| ダイアログ（`shared/ui/dialog/`。backdrop と positioner。入れ子は DOM 順で後から開いたものが上）                                                                         | z-index 40 |
+| メニュー・ポップオーバー・コンボボックスのリスト・セレクト（`menuPanelClass` / `popoverPanelClass`。body へポータル。ポップオーバーの中から開くものはその content の中） | z-index 50 |
+| **グローバルトースト**（`Toast` / `GlobalToast`。Ark UI が最大の z-index を付ける）                                                                                      | **最前面** |
 
 ダイアログは Ark UI の Dialog で、body へポータルし、z-index で重ねる（top layer は使わない）。共通部品は `shared/ui/dialog/DialogLayer.tsx`、外枠（サイズ・角丸14px・1pxの `--line`・`--shadow-modal`・暗幕）と見出し（高さ52px以上、タイトル14px・太字、左右の余白は本文と同じ18pxで左端をそろえる、閉じるは30px角）・フッターは `Modal`・`ModalHeader`・`ModalFooter`、確認は `ConfirmDialog`（`alertdialog`）、画像は `Lightbox`。表の「層の中」の値は再生中の層の重なり文脈の中だけで効き、ルートから見ると 34 なので、ダイアログの 40 と衝突しない。
 
@@ -114,57 +114,26 @@
 
 セレクトは Ark UI の Select（`SmartFolderSelect`、検索の保存ダイアログのフィールド）。トリガーは高さ26px・枠 `border-line`・`rounded-[5px]`・右に `chevD`、文字は入力欄と同じ。パネルはトリガーと同じ幅の `bottom-start` で、`layerPanelClass`・`layerScale` の出入り、項目はメニューと同じ高さ・ハイライトに、先頭のチェック列で選択中を示す。開いたとき現在値をハイライトする。値が空の選択肢（「なし」「「すべて」と同じ」）は、zag が空文字を値として選べないので、部品の中だけで番兵の値に写し、呼び出し側へは空文字で返す。`disabled` はトリガーに付く。
 
-グローバルトーストは `client/src/shared/ui/Toast.tsx` が z-index 60 の fixed の host を `document.body` へポータルする。ダイアログ（40）・メニュー（50）より上に見え、host は `pointer-events-none` でトースト本体だけが押せる。位置はダイアログの有無で変わらない。
+グローバルトーストは Ark UI の Toast で、`client/src/shared/ui/Toast.tsx` の `ToastHost` が body へポータルした group を最前面（Ark UI が最大の z-index を付ける）に出す。ダイアログ（40）・メニュー（50）より上に見え、group は押せず、トースト本体だけが押せる。モーダルのダイアログの上でも本体の操作でダイアログは閉じない（zag が group を dismissable の branch に登録する）。ダイアログの中から Alt+T でトーストへフォーカスは移せない（FocusTrap が戻すので、ダイアログ内の取り消しはマウスで押す。ADR-0043）。
 
-### Toast は単一ホスト（GlobalToast）に集約する
+### トーストは GlobalToast で描画し、useToast で出す
 
-`Toast`（`shared/ui/Toast.tsx`）を描画する場所は `GlobalToast`（`app/ui/`）1箇所だけに
-限定する。個々の画面が独自に `<Toast>` を宣言することは禁止する（`rg "<Toast\b" client/src`
-で `GlobalToast.tsx` 以外に一致しないことを常に保つ）。表示を出したい側は例外なく
-`useToast`（`shared/ui/useToast.ts`）フックで表示要求を出す。要求は
-`{ message, variant, actionLabel?, onAction?, onDismiss?, priority, dismissOnUnmount? }`
-の形で、`priority` は次の2値のいずれか。
+`ToastHost`（`shared/ui/Toast.tsx`）を描画する場所は `GlobalToast`（`app/ui/`）1箇所だけに限定する。表示を出したい側は例外なく `useToast`（`shared/ui/useToast.ts`）で出す（`toaster` を直接呼ばない）。要求は `{ message, variant, actionLabel?, onAction?, onDismiss?, dismissOnUnmount? }` の形。
 
-- `"action"`: ユーザーが直前に行った操作の直接の結果（元に戻す・完了フィードバック等）
-- `"notice"`: スキャンの完了・中止・失敗（モーダルを閉じているあいだ）、DLsite取得の失敗等、アプリ全体に関わる単発の通知
-
-`dismissOnUnmount`（既定true）は発行元のアンマウントで要求を取り下げるかどうか。
-ダイアログ内のUndo通知のように発行元の生存期間だけ意味を持つ要求は既定のままでよいが、
-操作の結果を伝えるだけの通知（例: 作品登録解除の成功）は発行元が直後の画面遷移で
-アンマウントされても表示を続けたいため `false` を渡す。`onAction` はトーストを自動では
-閉じない。閉じたい場合は呼び出し側が `onAction` 内で明示的に `toast.dismiss()` を呼ぶ
-（非同期操作なら完了後でよい）。
-
-Toast を複数箇所で描画すると、独立した2つのインスタンスが同じ固定位置へ
-同時にポータルされ、一方が他方のボタンを覆って操作できなくなる。単一ホストに集約し、
-`GlobalToast` が「今どの1件を表示するか」を優先度チェーンで決めることでこの衝突を構造的に避ける。
-
-優先度チェーンは次の順（上が勝つ）。
-
-1. `variant === "error"` の要求。発行元が宣言した `priority` に関わらず最優先で選ぶ
-   （読み落とし厳禁のため自動消滅せず手動クローズのみ）
-2. `priority: "action"` の要求
-3. `priority: "notice"` の要求
-
-選ばれなかった要求はキューに積まず**即座に破棄する**（`GlobalToast` が
-`useLayoutEffect` で毎回どの1件が表示対象かを求め、それ以外を `toastRequestsAtom` から
-取り除いて `onDismiss` を呼ぶ）。上位の要求が消えても、既に破棄した要求が後から
-改めて表示されることはない。待機（キュー）にすると「表示される前の待ち時間には寿命が
-無く、上位が消えたタイミングで文脈を失った古い状態のトーストが不意に出る」問題が起きる
-ため採らない。破棄した要求の内容は、必ず別の場所から辿れることを要求元が
-保証する（例: 候補除外のUndoは、スキャンの未登録タブの「除外済み」一覧から後で戻せる）。
-別の場所から辿れない一度きりの操作（例: タグ削除のUndo）は、破棄されても
-致命的ではないと判断できる場合に限り許容する（負ける相手が手動クローズのみのerrorに
-限られ、再実行が1操作で済むなど）。
+- 発行元（`useToast` の呼び出し）ごとに、通常の通知とエラーの固定 id を持つ。同じ発行元の再発行は、前のトーストを取り除いてから出し直し、寿命も取り直す。エラーは別の id なので、同じ発行元の「元に戻す」を置き換えない
+- 優先順位による選択と破棄はしない。同時表示は最大3件で、エラーが出ていても取り消しは並んで出る。あふれた分は破棄せず、先に消えたあとに出る（別々の発行元のエラーが3件たまると、後続は待つ）
+- `dismissOnUnmount`（既定true）は発行元のアンマウントでトーストを取り下げるかどうか。ダイアログ内の取り消しのように発行元の生存期間だけ意味を持つものは既定のままでよいが、操作の結果を伝えるだけの通知（例: 作品登録解除の成功）は、発行元が直後の画面遷移でアンマウントされても表示を続けたいため `false` を渡す
+- `onAction` を押すとトーストは閉じる（呼び出し側で `dismiss` しない）
+- `onDismiss` は、寿命・閉じるボタン・Esc・action で閉じたときに呼ぶ。`dismiss`・再発行・アンマウントの取り下げでは呼ばない（呼び出し側の状態を、ユーザーが閉じたときだけ消すため）
 
 ### Toast の表示寿命・種別・見た目
 
-見た目は構想モック v13 の `.toast` を参照して決めた（正は実装）。画面下の中央に、`--ink-0` の地・`--paper-1` の文字・角丸8px・11.5px・padding 8px 14px・影 `0 10px 24px -10px`（`--shadow-ink` 16%）で出す。操作ボタンは `--r-mustard` の太字（`Button` の `quiet` を上書き）、閉じるは `IconButton`（xs・`bare`）。画面下の再生バー（`playerDockBarVisibleAtom` が真で、再生中の層が開いていないとき）が出ているときは、`GlobalToast` が `aboveDock` を渡して再生バーの高さ（`--dock-height`）＋12px、無いときは20pxの高さに置く。モーダル dialog の中へ出るときは再生バーを避けない。出入りは `fadeSlideUp` を下から上へ向けた形で、reduced-motion のときは動かさない（opacity の値は変えず duration を0にする）。
+見た目は構想モック v13 の `.toast` を参照して決めた（正は実装）。画面下の中央に、`--ink-0` の地・`--paper-1` の文字・角丸8px・11.5px・padding 8px 14px・影 `0 10px 24px -10px`（`--shadow-ink` 16%）で出し、複数のときは8pxあけて縦に積む（新しいものが下）。操作ボタンは `--r-mustard` の太字（`Button` の `quiet` を上書き）、閉じるは `IconButton`（xs・`bare`）。画面下の再生バー（`playerDockBarVisibleAtom` が真で、再生中の層が開いていないとき）が出ているときは、`GlobalToast` が `aboveDock` を渡して再生バーの高さ（`--dock-height`）＋12px、無いときは20pxの高さに置く。モーダル dialog の中へ出るときは再生バーを避けない。出入りは Ark UI の CSS 変数（`--y`・`--opacity`）を 0.2 秒の transition で動かし、下から上へ出入りする。reduced-motion のときは transition を切る（opacity の値は変えず duration を0にする）。
 
 `variant`（`"info" | "success" | "warning" | "error"`）はアイコンの色（`currentColor` / `--toast-success` / `--toast-warning` / `--toast-danger`。暗い地の上で読めるトースト専用のトークン）で成功・警告・失敗を区別する。`error` だけは左に `--state-danger` の3pxの縁も付け、暗い地の中でも区別がつくようにする。
 表示寿命は種別ではなくaction有無で決まる： action無しは5秒（`TOAST_AUTO_DISMISS_MS`）、
 action付きは10秒（`TOAST_ACTION_AUTO_DISMISS_MS`）で自動的に閉じる。hover中・内部要素への
-focus中はタイマーを止め、離れると残り時間から再開する。`variant="error"` だけは自動消滅
+focus中・ページが隠れている間はタイマーを止め、戻ると残り時間から再開する。`variant="error"` だけは自動消滅
 せず、× ボタンでの手動クローズのみとする（エラーは読み落とし厳禁のため）。
 
 ## スキャン画面
@@ -225,7 +194,7 @@ focus中はタイマーを止め、離れると残り時間から再開する。
 - 並べ替え: 行全体がドラッグ元で、行の上半分・下半分で前後を決める（hitbox の list-item）。ドロップ位置は自前の線で示す（前: `.is-drop-before` は上辺、後: `.is-drop-after` は下辺に `--acc` の 2px の `inset box-shadow`）。ドラッグ中の行は `.is-dragging`（opacity .35）。ドロップ後に全件の順序を PUT し、画面には先に反映する（失敗したら一覧を取り直す）。保存中は次のドラッグを受け付けない（グリップは残す）
 - 追加メニュー（`SidebarAddMenu`）: ＋ の下（`bottom-end`）に出す。上から「「〇〇」を複製」（開いているスマートフォルダー名。絞り込みが無いときだけ）、「グループ分けを追加」、区切り線、小見出し「既定から追加」と今ない既定のテンプレート（無ければ「すべて追加済み」）。外側のクリック・Escape で閉じる。選ぶとダイアログを開く（既定から追加は即作成）。作ったらそのスマートフォルダーを開く
 - 編集のダイアログ（`SmartFolderDialog`、`Modal` 620）: 見出し「「〇〇」を編集」「「〇〇」を複製」「グループ分けを追加」と閉じるボタン、名前・条件・グループ分け・（グループ分けがあれば）「〇〇のソート」（〇〇はグループ分けの名前）・作品のソート（なければ既定のソート）、フッターにキャンセル（`Button` の `quiet`）と保存（`primary`）。条件はルート直下の子ごとに `.mll-condrow`（`--paper-2` 地、12px）で、まとまり（or・not(or)）は1行。行の × で外せ、グループ分けも選べる。「すべて」だけは名前・条件・グループ分けを変えられず（× も出さない）、既定のソートに「「すべて」と同じ」を出さない。条件が空のときは「なし（すべての作品）」。保存中は入力欄もすべて無効にし、閉じる・キャンセル・Esc・背景クリックでも閉じられない。保存に失敗したらサーバーの文言をトーストで見せ、同じ下書きのままダイアログを開いておく
-- 削除: 確認なしで削除し、トースト「「〇〇」を削除しました」の「元に戻す」で同じ ID・位置に作り直す（作成日時は作り直した時刻）。トーストは既存の `useToast`（単一ホスト）を使う
+- 削除: 確認なしで削除し、トースト「「〇〇」を削除しました」の「元に戻す」で同じ ID・位置に作り直す（作成日時は作り直した時刻）。トーストは既存の `useToast` を使う
 
 トップバーの道具（`.mle-tool`、`shared/ui/ToolButton`）はアイコン15px＋短いラベルで、高さ 28px（アドレスバー内は 26px）・左右 9px・角丸 6px、Geist 11px・500。点灯は `--acc-soft` 地に `--acc-ink`。ファイルボタンとスキャン（ラベル付き。実行中のリングと新しい項目の点はアイコンに重ねる）はトップバーの検索欄の右に置き、ファイルにいる間はファイルボタンが点灯し、検索欄は無効で出す。ファイルから戻る操作は3つで、ファイルボタンをもう一度押す・「ライブラリへ戻る」・ブラウザの戻る。どれで戻っても、ライブラリの状態は保持したまま戻る。再生バーはファイルでも出す。
 

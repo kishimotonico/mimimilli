@@ -2,7 +2,7 @@
 
 - ステータス: 承認
 - 日付: 2026-11-26
-- 関連: [ADR-0014](0014-motion-reintroduction-presence-removal.md)（motion と AnimatePresence。原則3の「閉じたときの復帰」の担い手を本ADRで改訂）、[ADR-0006](0006-mobile-ui-strategy.md)（モバイル対象外）、[design-system.md](../design-system.md)、backlog TASK-525（試作）、TASK-248（フォーカス復帰の決定を本ADRで読み替える）、doc-8（右クリックの全体方針）、doc-9（候補の評価）、doc-10（試作の比較）
+- 関連: [ADR-0014](0014-motion-reintroduction-presence-removal.md)（motion と AnimatePresence。原則3の「閉じたときの復帰」の担い手を本ADRで改訂）、[ADR-0006](0006-mobile-ui-strategy.md)（モバイル対象外）、[design-system.md](../design-system.md)、backlog TASK-525（試作）、TASK-539（トースト）、TASK-248（フォーカス復帰の決定を本ADRで読み替える）、doc-8（右クリックの全体方針）、doc-9（候補の評価）、doc-10（試作の比較）
 
 ## 文脈
 
@@ -27,7 +27,7 @@ Esc の層の協調はすべてのプリミティブの入れ子に関わり、B
 UIプリミティブの土台に Ark UI（`@ark-ui/react` 5.40.1。中身は Zag.js）を使う。載せるのは次のとおり。
 
 - 自作の実装からの載せ替え: メニュー、ポップオーバー、ダイアログ、コンボボックス。置き換えたものから自作の実装を削除する
-- トーストは Ark UI の Toast に載せず、自作の単一ホスト（`GlobalToast` と `Toast`）を残す。優先順位と破棄の規則（単一スロット、error > action > notice、選ばれなかった要求は即時破棄して `onDismiss`）が toaster のキューの考え方と合わず、載せても選別を前段に残して常に1件だけ流す形になる。Ark UI に任せられる寿命タイマーと hover・focus の一時停止は、今の `useAutoDismissTimer` とテストが持っている。出入りは motion の `fadeSlideUp` で組み、Ark UI の Toast の presence と時計が二重になる。ライブラリを活かしてより簡素にできる形が見えたら見直す（DRAFT-89）
+- トーストも Ark UI の Toast に載せる（`createToaster` の `toaster` を `useToast` が使い、`GlobalToast` が描画する）。当初は優先順位と即時破棄の規則が toaster のキューと合わず自作の単一ホストを残したが、その規則が、エラーが出ている間の「元に戻す」を破棄する欠点になっていたため、規則ごとやめて載せ替えた（「トースト」を参照）
 - ネイティブ要素からの置き換え: セレクト（`<select>`）、音量とグリッドサイズのスライダー（`<input type="range">`）、タブ（手書きの `role="tab"`）
 - 新設: ツールチップ。省略テキストの全文表示を `title` のまま残すかは、ツールチップの設計で決める
 
@@ -100,14 +100,28 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 - Esc・×・キャンセル・backdrop は `onClose` 1本に集め、閉じるかどうかは各ダイアログが決める。IME 変換中の Esc は `onEscapeKeyDown` の `isComposingKey` で止める。確認は `alertdialog` で、backdrop では閉じない
 - 層（メニュー・ポップオーバー・コンボボックスのリスト）を開いたまま backdrop を押すと、`onInteractOutside` で `preventDefault` してダイアログを残す。層は Ark UI の外側クリックでそれぞれ閉じ、2回目の backdrop でダイアログが閉じる。判定は `OPEN_LAYER_SELECTOR`（`:not([inert])`）で document 全体から引く
 - Ark UI の Dialog は top layer を使わず、body へポータルする。重なりの階層はアプリ側（design-system.md の階層表。ダイアログは z-index 40、層は 50）
-- トースト本体の中の操作は、`onInteractOutside` で外側として扱わず、ダイアログを閉じない。zag の `persistentElements` は要素が無いと待ち受けの Promise が未処理の rejection になるため使わない。トーストは z-index 60 の fixed の host を body に出し、top layer は使わない（`popover` 属性・`showPopover` は無い）
+- トースト本体の中の操作でダイアログは閉じない。zag の toast group が自分の region を dismissable の branch に登録するため、ダイアログの外側の操作に数えられない（ダイアログ側の手当ては要らない）
 - 入れ子の子は親の退出を受け取らない。外から親を閉じたとき、子は親の退出の 0.12s のあいだ残り、親と一緒に消える
 - 背後でキーを受ける処理（再生のショートカット、一覧の Esc、再生中の層の Esc、サイドバーの Ctrl+B、検索欄の ⌘K）は、`hasDialogLayer()`（開いている・退出中を問わずダイアログの content があるか）で止める。退出中の2回目の Esc も背後へ渡さない
+
+### トースト
+
+- 試作で確かめた事実（2026-12-03、`@zag-js/toast` 1.49.0）
+  - モーダルのダイアログの上でも、トーストの action・閉じるを押せ、ダイアログは閉じない。対照として backdrop の操作ではダイアログが閉じた。Tab 循環はトーストの有無で変わらない
+  - 再生バーの上の位置は、Toaster の `style.bottom` で上書きできる（`GlobalToast` が `aboveDock` を決める）
+  - ダイアログの中から Alt+T でトーストへフォーカスは移せない。FocusTrap がトーストへのフォーカス移動を戻すため、ダイアログ内の取り消しはマウスで押す。`aria-controls` を付けるとフォーカスは移るが、続く Tab も FocusTrap が奪って action へ届かないので、手当てはしない（ダイアログの外では Alt+T → Tab で action に届く）
+  - 同じ id の `create` は、表示中ならその場で更新するが、`dismiss` 後の閉じ中（約200ms）は黙って捨てられ、type と duration が変わらない再発行は寿命を取り直さない
+  - 同時表示の `max` を超えた分は破棄ではなくキューに積まれ、先に消えたあとに出る
+- `useToast` は発行元ごとに、通常の通知とエラーの2つの固定 id を持つ。同じ発行元の再発行は、前のトーストを取り除いてから `create` する（閉じ中の捨てられる問題と寿命の取り直しを1か所で解く）。エラーは別の id なので、同じ発行元の「元に戻す」を置き換えない
+- 優先順位による選択と破棄はしない。同時表示は最大3件で、あふれた分は待つ。別々の発行元のエラーが3件たまると、後続の通知は待たされる
+- 寿命は action 無し5秒・action 付き10秒、エラーは手動クローズのみ（Ark UI の type 別の既定は使わず、`useToast` が duration を渡す）。hover・focus・ページ非表示の間は止まる。action を押すとトーストは閉じる
+- `onDismiss` は、寿命・閉じるボタン・Esc・action で閉じたときだけ呼ぶ（`onStatusChange` の `dismissing`、`src` が `programmatic` 以外）。`dismiss`・再発行・アンマウントの取り下げでは呼ばない。発行元のアンマウントでの取り下げは `useToast` が `toaster.dismiss` で持つ
+- 見た目は `Toast.tsx` の CSS で現行に合わせ、出入りと積みは Ark UI が付ける CSS 変数（`--y`・`--opacity`・`--height`）を transition で動かす。motion は使わない
 
 ### 置き換えの順番
 
 1. 完了: ボタン起点のメニューとポップアップの見た目・振る舞いをモックで相談し、メニューとポップオーバーを Ark UI に置き換え、`usePopoverEscape` を削除した。メニューとポップオーバーの共通処理は `layer/` に置く。
-2. 完了: コンボボックスとダイアログを Ark UI に置き換え、`useDialogModal` とネイティブ dialog の仕組みを削除した。トーストは載せない（「土台」を参照）
+2. 完了: コンボボックスとダイアログを Ark UI に置き換え、`useDialogModal` とネイティブ dialog の仕組みを削除した
 3. DRAFT-53（作品の複数選択と右クリック）
 4. ツールチップ、セレクト、スライダー、タブは順番に縛られず、部品ごとに単発で行う。
 
@@ -136,7 +150,7 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
   - `restoreFocus: false` の CLOSE を `service.send` で送る（外へのフォーカス移動と `MenuLayerItem`）。メニューの open は制御しない。制御モードで `restoreFocus: false` を効かせるには、zag が `CONTROLLED.CLOSE` へ直前のイベントを `previousEvent` として引き継ぐ内部仕様にも頼ることになり、依存点が増えるため
   - トリガーが `defaultPrevented` と `data-disabled` を見て開かない（無効と `interceptOpen`）
   - 出現の起点を、zag が positioner に出す `--transform-origin` に頼る
-  - トーストが押せるのは、トースト本体の `pointer-events-auto` のクラスによる。ダイアログの `onInteractOutside` は、ポインターとフォーカスの外側のどちらでも、target がトースト本体の中なら `preventDefault` する。zag の `persistentElements` に頼らない
+  - zag の toast group が region を dismissable の branch に登録し、ダイアログの外側の操作から外れること（トーストの操作でダイアログが閉じない）
   - ダイアログの `onInteractOutside` が、層を開いているときの backdrop の判定を層の外側クリックより先に受ける順序に頼る。modal の間に開いている層は最前面のダイアログのものだけという前提（ポップオーバーからダイアログを開かない）
   - zag の dismissable が、`onInteractOutside` の `event.detail.target` に外側クリックの対象を渡す
   - サブメニューの Esc の置き換え（使い始めたとき）

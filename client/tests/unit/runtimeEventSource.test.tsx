@@ -15,12 +15,12 @@ import {
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
 import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
 import { scanJobStoreAtom } from "../../src/entities/scan/model/scanJobStore";
-import { toastRequestsAtom } from "../../src/shared/model/toastRequestsAtom";
+import { toastRequests } from "../helpers/toasts";
 import { activeModalAtom } from "../../src/shared/model/activeModalAtom";
 
 /** ScanRuntimeの終了通知は単一のuseToast()から出るため、要求は高々1件 */
-function latestToastRequest(store: ReturnType<typeof createStore>) {
-  return [...store.get(toastRequestsAtom).values()][0];
+function latestToastRequest() {
+  return toastRequests()[0];
 }
 
 class FakeEventSource extends EventTarget {
@@ -276,7 +276,7 @@ describe("ScanRuntime: 完了・中止トースト", () => {
       expect(store.get(scanJobStoreAtom).getState().job?.status).toBe("completed"),
     );
     await waitFor(() =>
-      expect(latestToastRequest(store)?.message).toBe("スキャン完了・変化はありません"),
+      expect(latestToastRequest()?.message).toBe("スキャン完了・変化はありません"),
     );
   });
 
@@ -295,12 +295,12 @@ describe("ScanRuntime: 完了・中止トースト", () => {
       }),
     );
 
-    const { store } = renderRuntime(createElement(ScanRuntime));
+    renderRuntime(createElement(ScanRuntime));
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
     const source = FakeEventSource.instances[0]!;
 
     dispatchScan(source, { type: "cancelled" });
-    await waitFor(() => expect(latestToastRequest(store)?.message).toBe("スキャンを中止しました"));
+    await waitFor(() => expect(latestToastRequest()?.message).toBe("スキャンを中止しました"));
   });
 
   it("スキャンモーダルが開いていれば完了トーストを出さない（サイドバーの完了表示に任せる）", async () => {
@@ -323,6 +323,6 @@ describe("ScanRuntime: 完了・中止トースト", () => {
     await waitFor(() =>
       expect(store.get(scanJobStoreAtom).getState().job?.status).toBe("completed"),
     );
-    expect(latestToastRequest(store)).toBeUndefined();
+    expect(latestToastRequest()).toBeUndefined();
   });
 });

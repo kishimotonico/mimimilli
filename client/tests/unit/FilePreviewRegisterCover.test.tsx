@@ -59,18 +59,7 @@ function renderPreview(coverSkipped: "not_cached" | null) {
       { client: queryClient },
       createElement(JotaiProvider, { store }, children),
     );
-  render(
-    createElement(
-      wrapper,
-      null,
-      createElement(FilePreview),
-      createElement(GlobalToast, {
-        onOpenScan: () => {},
-        onOpenScanNeedsAttention: () => {},
-        onRetrySkippedTrack: () => {},
-      }),
-    ),
-  );
+  render(createElement(wrapper, null, createElement(FilePreview), createElement(GlobalToast)));
 }
 
 afterEach(cleanup);

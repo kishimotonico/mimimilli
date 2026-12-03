@@ -63,7 +63,6 @@ export default function TagPrefixSettings() {
       toast.show({
         message: `prefix「${created.label}」を追加しました`,
         variant: "info",
-        priority: "action",
       });
       await invalidate();
     },
@@ -103,7 +102,6 @@ export default function TagPrefixSettings() {
       toast.show({
         message: `prefix「${prefix}」を削除しました`,
         variant: "info",
-        priority: "action",
       });
       await invalidate();
     },

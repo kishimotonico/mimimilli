@@ -53,7 +53,6 @@ export function WorkEditTagsField({
       variant: "success",
       actionLabel: "元に戻す",
       onAction: onUndoRemoveTag,
-      priority: "action",
       onDismiss: onDismissUndo,
     });
   }, [undoableTag, onUndoRemoveTag, onDismissUndo, showToast, dismissToast]);

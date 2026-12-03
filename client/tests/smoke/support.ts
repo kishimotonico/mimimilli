@@ -138,3 +138,21 @@ export async function openNowPlayingFromBar(page: Page) {
   await page.locator(".mle-bar1").getByRole("button", { name: "再生中を開く" }).click();
   await expect(page.locator(".mle-layer")).toBeVisible();
 }
+
+/** 表示中のトースト本体（Ark UI の Toast の root） */
+export const toastItems = (page: Page) => page.locator("[data-scope='toast'][data-part='root']");
+
+/** 次の POST /api/smart-folders を 409 で失敗させ、「〇〇を追加できませんでした」のエラートーストを出せるようにする。失敗のレスポンスはブラウザのエラーとして記録されるため、使うテストは assertNoErrors を使わない */
+export async function failSmartFolderCreate(page: Page) {
+  await page.route("**/api/smart-folders", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: { code: "conflict", message: "すでにあります" },
+          }),
+        })
+      : route.fallback(),
+  );
+}
