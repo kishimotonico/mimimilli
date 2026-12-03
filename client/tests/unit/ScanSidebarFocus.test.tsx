@@ -1,3 +1,4 @@
+import { Tabs } from "@ark-ui/react/tabs";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,16 +17,16 @@ function setup() {
   render(
     <JotaiProvider store={store}>
       <button type="button">外</button>
-      <ScanSidebar
-        active={null}
-        onSelect={() => {}}
-        counts={{ unregistered: 0, needsAttention: 0, newWorks: 0, updated: 0 }}
-        lastScanTime={null}
-        scanPending={false}
-        onStart={onStart}
-        onFullScan={() => {}}
-        onCancel={() => {}}
-      />
+      <Tabs.Root value={null} orientation="vertical">
+        <ScanSidebar
+          counts={{ unregistered: 0, needsAttention: 0, newWorks: 0, updated: 0 }}
+          lastScanTime={null}
+          scanPending={false}
+          onStart={onStart}
+          onFullScan={() => {}}
+          onCancel={() => {}}
+        />
+      </Tabs.Root>
     </JotaiProvider>,
   );
   const setStatus = (status: "running" | "cancelling" | "completed" | "cancelled") =>

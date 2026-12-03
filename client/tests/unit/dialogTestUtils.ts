@@ -7,7 +7,7 @@ export function inPresence(ui: ReactElement): ReactElement {
   return createElement(AnimatePresence, null, ui);
 }
 
-// zag は外側クリックの購読を開いた後の setTimeout(0) で始め、外側クリックの処理を押した次のフレームで行う
+// zag は外側クリックの購読を、開いた後の raf のさらに後の setTimeout(0) で始め、外側クリックの処理を押した次のフレームで行う
 export const nextTimer = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 const nextFrame = () =>
   act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
@@ -20,6 +20,7 @@ export async function pressEscape(target: Element = document.activeElement ?? do
 
 /** 最前面のダイアログの backdrop（positioner）を押す */
 export async function pressBackdrop() {
+  await nextFrame();
   await nextTimer();
   const positioners = document.querySelectorAll('[data-scope="dialog"][data-part="positioner"]');
   const target = positioners[positioners.length - 1];

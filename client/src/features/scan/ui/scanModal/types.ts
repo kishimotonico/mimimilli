@@ -11,6 +11,10 @@ export const SCAN_TAB_ORDER: ScanTabKey[] = [
   "updated",
 ];
 
+export function isScanTabKey(value: string): value is ScanTabKey {
+  return (SCAN_TAB_ORDER as string[]).includes(value);
+}
+
 export const SCAN_TAB_LABEL: Record<ScanTabKey, string> = {
   unregistered: "未登録",
   newWorks: "新規作品",

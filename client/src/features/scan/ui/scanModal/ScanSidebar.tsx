@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Menu } from "@ark-ui/react/menu";
+import { Tabs } from "@ark-ui/react/tabs";
 import { useMotionVariants } from "../../../../shared/ui/useMotionVariants";
 import { cn } from "../../../../shared/lib/cn";
 import { formatScanDateTime } from "../../../../shared/lib/format";
@@ -19,8 +20,6 @@ import type { ScanTabCounts } from "./scanTabs";
 import { SCAN_TAB_LABEL, SCAN_TAB_ORDER, type ScanTabKey } from "./types";
 
 interface ScanSidebarProps {
-  active: ScanTabKey | null;
-  onSelect: (tab: ScanTabKey) => void;
   counts: ScanTabCounts;
   lastScanTime: string | null;
   /** 起動後にスキャンが完了していない。スキャンボタンを主ボタンにする */
@@ -34,8 +33,6 @@ const HEADING_CLASS = "h-[18px] font-jp text-secondary font-medium leading-[18px
 const VALUE_CLASS = "h-[18px] font-mono text-secondary leading-[18px] text-ink-1";
 
 export default function ScanSidebar({
-  active,
-  onSelect,
   counts,
   lastScanTime,
   scanPending,
@@ -48,17 +45,11 @@ export default function ScanSidebar({
       aria-label="スキャン結果"
       className="flex w-[180px] shrink-0 flex-col overflow-y-auto border-r border-line-soft py-3 pr-2.5"
     >
-      <div role="tablist" aria-orientation="vertical" className="flex flex-col gap-0.5">
+      <Tabs.List className="flex flex-col gap-0.5">
         {SCAN_TAB_ORDER.map((tab) => (
-          <ScanSidebarTab
-            key={tab}
-            tab={tab}
-            selected={tab === active}
-            count={counts[tab]}
-            onSelect={onSelect}
-          />
+          <ScanSidebarTab key={tab} tab={tab} count={counts[tab]} />
         ))}
-      </div>
+      </Tabs.List>
 
       <ScanSidebarControls
         lastScanTime={lastScanTime}
@@ -142,34 +133,14 @@ function ScanSidebarControls({
   );
 }
 
-function ScanSidebarTab({
-  tab,
-  selected,
-  count,
-  onSelect,
-}: {
-  tab: ScanTabKey;
-  selected: boolean;
-  count: number | null;
-  onSelect: (tab: ScanTabKey) => void;
-}) {
+function ScanSidebarTab({ tab, count }: { tab: ScanTabKey; count: number | null }) {
   const label = SCAN_TAB_LABEL[tab];
   const shownCount = count !== null && count > 0 ? count : null;
   return (
-    <button
-      type="button"
-      role="tab"
-      id={`scan-tab-${tab}`}
-      aria-selected={selected}
-      aria-controls={`scan-tabpanel-${tab}`}
+    <Tabs.Trigger
+      value={tab}
       aria-label={shownCount === null ? label : `${label}（${shownCount}件）`}
-      onClick={() => onSelect(tab)}
-      className={cn(
-        "flex h-[30px] items-center justify-between gap-2 rounded-r-[6px] pr-2 pl-3 text-left font-jp text-body transition-colors",
-        selected
-          ? "bg-paper-2 font-bold text-ink-0 shadow-[inset_2px_0_0_var(--acc)]"
-          : "text-ink-1 hover:bg-paper-2 hover:text-ink-0",
-      )}
+      className="flex h-[30px] items-center justify-between gap-2 rounded-r-[6px] pr-2 pl-3 text-left font-jp text-body text-ink-1 transition-colors hover:bg-paper-2 hover:text-ink-0 data-[selected]:bg-paper-2 data-[selected]:font-bold data-[selected]:text-ink-0 data-[selected]:shadow-[inset_2px_0_0_var(--acc)]"
     >
       <span aria-hidden="true" className="truncate">
         {label}
@@ -188,7 +159,7 @@ function ScanSidebarTab({
           </span>
         )}
       </span>
-    </button>
+    </Tabs.Trigger>
   );
 }
 
