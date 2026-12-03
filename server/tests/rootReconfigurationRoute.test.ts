@@ -63,11 +63,11 @@ test("realアダプタ: 存在しない絶対パスは400 invalid_requestにな�
 });
 
 test("realアダプタ: 存在するがディレクトリでないパスは400 invalid_requestになる", async (t) => {
+  const dir = makeTestDirectory("settings-route").path;
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const adapter = scope.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
-  const dir = makeTestDirectory("settings-route").path;
   const filePath = join(dir, "not-a-directory.txt");
   writeFileSync(filePath, "x");
   const res = await startReconfiguration(app, filePath);
@@ -77,11 +77,11 @@ test("realアダプタ: 存在するがディレクトリでないパスは400 i
 });
 
 test("realアダプタ: 存在するディレクトリは保存できる", async (t) => {
+  const dir = makeTestDirectory("settings-route").path;
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const adapter = scope.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
-  const dir = makeTestDirectory("settings-route").path;
   const res = await startReconfiguration(app, dir);
   assert.equal(res.status, 202);
   assert.equal((await res.json()).rootFolder, realpathSync(dir));
