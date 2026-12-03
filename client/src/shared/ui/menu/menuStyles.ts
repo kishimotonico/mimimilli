@@ -21,6 +21,7 @@ export function menuItemClass(options: { danger?: boolean } = {}): string {
 
 export const MENU_LABEL_CLASS = "min-w-0 flex-1 truncate";
 export const MENU_COUNT_CLASS = "ml-auto shrink-0 pl-4 font-mono text-mono text-ink-3";
+export const MENU_HINT_CLASS = "ml-auto shrink-0 pl-4 text-label text-ink-3";
 export const MENU_CHECK_COLUMN_CLASS =
   "flex size-[14px] shrink-0 items-center justify-center text-acc";
 export const MENU_SEPARATOR_CLASS = "my-1 h-px border-0 bg-line-soft";

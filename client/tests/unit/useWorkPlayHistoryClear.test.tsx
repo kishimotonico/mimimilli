@@ -25,7 +25,10 @@ function setup(workOverrides = {}, isLoaded = false) {
   queryClient.setQueryData(WORK_QUERY_KEYS.detail("w1"), work);
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);
-  const hook = renderHook(() => useWorkPlayHistoryClear(work, isLoaded), { wrapper });
+  const hook = renderHook(
+    ({ loaded }: { loaded: boolean }) => useWorkPlayHistoryClear(work, loaded),
+    { wrapper, initialProps: { loaded: isLoaded } },
+  );
   return { queryClient, ...hook };
 }
 
@@ -36,13 +39,35 @@ describe("useWorkPlayHistoryClear", () => {
     expect(setup({}, true).result.current.canClear).toBe(false);
   });
 
+  it("読み込み中の理由は履歴があるときだけ出す", () => {
+    expect(setup({}, true).result.current.blockedByPlayback).toBe(true);
+    expect(setup({ resume: null, lastPlayedAt: null }, true).result.current.blockedByPlayback).toBe(
+      false,
+    );
+    expect(setup().result.current.blockedByPlayback).toBe(false);
+  });
+
+  it("消したあとに作品が読み込まれたら元に戻すを取り下げる", async () => {
+    vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue({ resume, lastPlayedAt });
+    const { result, rerender } = setup();
+
+    await act(() => result.current.clear());
+    await waitFor(() =>
+      expect(toastRequests().some((t) => t.actionLabel === "元に戻す")).toBe(true),
+    );
+    rerender({ loaded: true });
+    await waitFor(() =>
+      expect(toastRequests().some((t) => t.actionLabel === "元に戻す")).toBe(false),
+    );
+  });
+
   it("消すと詳細の履歴が消えトーストを出し、元に戻すで消す前の値を書き戻す", async () => {
     const history = { resume, lastPlayedAt };
     vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue(history);
     const restore = vi.spyOn(workApi, "restorePlayHistory").mockResolvedValue();
     const { queryClient, result } = setup();
 
-    act(() => result.current.clear());
+    await act(() => result.current.clear());
     await waitFor(() =>
       expect(
         queryClient.getQueryData<{ resume: unknown }>(WORK_QUERY_KEYS.detail("w1"))?.resume,
@@ -69,13 +94,13 @@ describe("useWorkPlayHistoryClear", () => {
     const { queryClient, result } = setup();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
-    act(() => result.current.clear());
+    await act(() => result.current.clear());
     await waitFor(() =>
       expect(toastRequests().some((t) => t.actionLabel === "元に戻す")).toBe(true),
     );
     act(() => toastRequests().find((t) => t.actionLabel === "元に戻す")!.onAction!());
 
     await waitFor(() => expect(toastRequests().some((t) => t.variant === "error")).toBe(true));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: WORK_QUERY_KEYS.detail("w1") });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: WORK_QUERY_KEYS.detail("w1"), exact: true });
   });
 });

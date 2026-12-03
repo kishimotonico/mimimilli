@@ -72,6 +72,14 @@ describe("WorkPageActions", () => {
     expect(onUnregister).toHaveBeenCalledTimes(1);
   });
 
+  it("プレイヤーに読み込まれているときは無効で、理由を項目に添える", async () => {
+    renderActions({ canClearHistory: false, historyBlockedByPlayback: true });
+    await userEvent.click(screen.getByRole("button", { name: "その他" }));
+    const item = screen.getByRole("menuitem", { name: /再生履歴を消す/ });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(item).toHaveTextContent("再生中は消せません");
+  });
+
   it("消せる履歴が無いときは再生履歴を消すが無効で、押しても呼ばない", async () => {
     const { onClearHistory } = renderActions({ canClearHistory: false });
     await userEvent.click(screen.getByRole("button", { name: "その他" }));

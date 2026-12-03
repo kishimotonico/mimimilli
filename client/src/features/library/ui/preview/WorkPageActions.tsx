@@ -11,6 +11,7 @@ import {
   useMotionMenu,
 } from "../../../../shared/ui/menu/MotionMenu";
 import {
+  MENU_HINT_CLASS,
   MENU_LABEL_CLASS,
   MENU_SEPARATOR_CLASS,
   menuItemClass,
@@ -24,6 +25,8 @@ interface WorkPageActionsProps {
   /** 再生履歴を消す。canClearHistory が false の間は項目が無効 */
   onClearHistory: () => void;
   canClearHistory: boolean;
+  /** 履歴はあるがプレイヤーに読み込まれているため消せない。項目に理由を添える */
+  historyBlockedByPlayback?: boolean;
   onUnregister: () => void;
 }
 
@@ -34,6 +37,7 @@ export function WorkPageActions({
   onOpenFiles,
   onClearHistory,
   canClearHistory,
+  historyBlockedByPlayback = false,
   onUnregister,
 }: WorkPageActionsProps) {
   const menu = useMotionMenu({
@@ -71,6 +75,9 @@ export function WorkPageActions({
               className={menuItemClass()}
             >
               <span className={MENU_LABEL_CLASS}>再生履歴を消す</span>
+              {historyBlockedByPlayback && (
+                <span className={MENU_HINT_CLASS}>再生中は消せません</span>
+              )}
             </Menu.Item>
             <Menu.Separator className={MENU_SEPARATOR_CLASS} />
             <MenuLayerItem

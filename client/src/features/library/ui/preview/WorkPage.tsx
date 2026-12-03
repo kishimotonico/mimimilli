@@ -96,8 +96,9 @@ export function WorkPage({
               work={work}
               bookmarkMutation={bookmarkMutation}
               onOpenFiles={openFiles}
-              onClearHistory={historyClear.clear}
+              onClearHistory={() => void historyClear.clear()}
               canClearHistory={historyClear.canClear}
+              historyBlockedByPlayback={historyClear.blockedByPlayback}
               onUnregister={unregister.request}
             />
           </div>

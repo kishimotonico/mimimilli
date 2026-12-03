@@ -93,6 +93,8 @@ mutation hook は `UseMutationResult` をそのまま返す。
 | `useProjectWorkSourceMutation()`      | `projectWorkSource`                           | 投影の再試行（`SourceProjectionNotice`）                                                                    |
 | `updateCachesAfterPlaybackPrepared()` | （呼び出し側が `prepareWorkPlayback` を実行） | 再生開始時の投影反映。App の再生要求の競合判定と組む                                                        |
 | `useBookmarkWorkMutation(options)`    | `patchWorkBookmark`                           | bookmark                                                                                                    |
+| `useClearPlayHistoryMutation()`       | `clearPlayHistory`                            | 作品ページの再生履歴の消去。結果は消す前の値                                                                |
+| `useRestorePlayHistoryMutation()`     | `restorePlayHistory`                          | 消した再生履歴の取り消し（失敗時は詳細(id) を無効化）                                                       |
 | `useRegisterWorkMutation()`           | `createWork`                                  | Files の単体登録ダイアログ                                                                                  |
 | `useRegisterScanCandidatesMutation()` | `registerScanCandidates`                      | Scan の候補一括登録                                                                                         |
 | `updateCachesAfterLibraryScan()`      | （スキャンジョブの完了通知）                  | スキャン完了                                                                                                |
@@ -125,6 +127,7 @@ mutation hook は `UseMutationResult` をそのまま返す。
 | meta 編集（作品ページのその場の編集・タグ追加/削除・インラインタイトル・投影の再試行）                 | source へ応答の snapshot を書き戻す。詳細(id)・一覧系・グループの値・タグ・SF・診断を無効化                                                                                                        |
 | 再生開始時の投影反映                                                                                   | 詳細(id) へ応答の Work を書き戻す。スマートフォルダーの件数だけを無効化し（定義の一覧は取り直さない）、開いている一覧は動かさない（[ADR-0040](0040-smart-folder-condition-tree.md)「件数」で改訂） |
 | bookmark                                                                                               | 詳細(id) の `bookmarked` を応答値へ書き換える。一覧・グループの値・スマートフォルダーの件数を無効化（画面が引き受けた key を除く。お気に入りはグループの値の件数・総時間に効く）                   |
+| 再生履歴の消去・取り消し                                                                               | 詳細(id) の `resume`・`lastPlayedAt` を直接差し替える。一覧系・グループの値・スマートフォルダーの件数を無効化                                                                                      |
 | 登録（候補一括・Files 単体）                                                                           | 登録の集合に加え、全詳細を無効化（再登録で古い詳細・sourceRevision を残さない）                                                                                                                    |
 | スキャン完了                                                                                           | 登録の集合に加え、全詳細を無効化                                                                                                                                                                   |
 | 登録解除（単体）                                                                                       | 登録の集合を無効化。詳細(id)・source(id) は消さず、observer が外れた後の gc に任せる（表示中に消すと同じキーが作り直されて 404 になる）                                                            |
