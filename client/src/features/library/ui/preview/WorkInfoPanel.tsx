@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import type { Work } from "@mimimilli/shared";
-import { cn } from "../../../../shared/lib/cn";
 import type { WorkPageEditor } from "./useWorkPageEditor";
+import { WorkDlsiteField } from "./WorkDlsiteField";
 import { WorkUrlsField } from "./WorkUrlsField";
-import { formatAddedDate, formatDlsiteSummary, formatLastPlayed } from "./workInfoFormat";
+import { formatAddedDate, formatLastPlayed } from "./workInfoFormat";
 
 interface WorkInfoPanelProps {
   work: Work;
@@ -22,7 +22,6 @@ function InfoField({ label, children }: { label: string; children: ReactNode }) 
 
 /** 作品ページの情報欄。関連URL・DLsite・追加日・最後に再生を値だけで静かに見せる。 */
 export function WorkInfoPanel({ work, editor }: WorkInfoPanelProps) {
-  const dlsite = formatDlsiteSummary(work.dlsite);
   return (
     <aside className="mle-prv__info">
       <div className="mle-sect">
@@ -31,11 +30,7 @@ export function WorkInfoPanel({ work, editor }: WorkInfoPanelProps) {
       </div>
       <div className="mle-prv__fields">
         <WorkUrlsField urls={editor?.urls ?? work.urls} editor={editor} />
-        <InfoField label="DLsite">
-          <span className={cn(dlsite.isValue ? "mle-prv__fld-mono" : "mle-prv__fld-none")}>
-            {dlsite.text}
-          </span>
-        </InfoField>
+        <WorkDlsiteField work={work} />
         <InfoField label="追加日">
           <span className="mle-prv__fld-mono">{formatAddedDate(work.addedAt)}</span>
         </InfoField>

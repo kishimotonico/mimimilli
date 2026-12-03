@@ -651,6 +651,34 @@ test("作品ページ: 関連URLを見出し横の ＋ でその場で追加し�
   assertNoErrors(tracker);
 });
 
+test("作品ページ: 情報欄のDLsiteからポップオーバーを開き、取得結果の確認ダイアログを開いて閉じられる", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await openWorkPage(page, "夜更けの図書室で囁き朗読");
+
+  const trigger = page.getByRole("button", { name: "DLsite連携を開く" });
+  await trigger.click();
+  const popover = page.getByRole("dialog", { name: "DLsite連携" });
+  await expect(popover.getByLabel("DLsite RJ/VJコード")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(popover).toBeHidden();
+
+  await trigger.click();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: /DLsite情報の適用/ });
+  await expect(dialog).toBeVisible();
+  await expect(popover).toBeHidden();
+  await expect(dialog.getByText(/件を選択$/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "選択内容を適用" })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "キャンセル" }).click();
+  await expect(dialog).toBeHidden();
+
+  assertNoErrors(tracker);
+});
+
 test("スキャンダイアログが開いて完了し、閉じられる", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);

@@ -84,8 +84,8 @@ export function WorkStatusWarnings({ work, onDelete, onOpenFiles }: WorkStatusWa
             <p className="mle-prv__warn-title">DLsite未連携（RJコード未検出）</p>
             <p className="mle-prv__warn-text">
               {detectedRjCode
-                ? `フォルダー名から ${detectedRjCode} を検出しました。DLsite連携で保存すると確定します`
-                : "フォルダー名からRJコードを自動検出できませんでした。RJコードを入力して取得するか、連携しない設定にできます。"}
+                ? `フォルダー名から ${detectedRjCode} を検出しました。情報欄のDLsiteからコードを保存すると確定します`
+                : "フォルダー名からRJコードを自動検出できませんでした。情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。"}
             </p>
           </div>
         </div>
