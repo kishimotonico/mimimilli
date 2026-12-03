@@ -14,6 +14,7 @@ import type {
   DlsiteApplyResponse,
   DlsitePreview,
   DlsiteStateUpdateBody,
+  PlayHistory,
   NormalizedTag,
   DlsiteRegistrationApply,
   ScanCandidatesResponse,
@@ -27,6 +28,7 @@ import type {
 import {
   addWorkTag,
   applyDlsiteInfo,
+  clearPlayHistory,
   createWork,
   deleteWork,
   fetchDlsiteInfo,
@@ -37,6 +39,7 @@ import {
   reassignIdentityConflict,
   registerScanCandidates,
   reloadWork,
+  restorePlayHistory,
   type ScanCandidatesRegisterOutcome,
   removeWorkTag,
   unregisterMissingWorks,
@@ -48,6 +51,7 @@ import {
   updateCachesAfterDlsiteSyncFetch,
   updateCachesAfterIdentityReassign,
   updateCachesAfterMissingUnregistration,
+  updateCachesAfterPlayHistoryChange,
   updateCachesAfterRegistration,
   updateCachesAfterSourceEdit,
   updateCachesAfterSourceEditFailure,
@@ -148,6 +152,25 @@ export function useBookmarkWorkMutation(options?: {
       await updateCachesAfterBookmark(queryClient, change, activeList?.queryKey ?? null);
     },
     onError: (_error, { workId }) => updateCachesAfterSourceEditFailure(queryClient, workId),
+  });
+}
+
+/** 再開位置と最後に再生した日時を消す。結果は消す前の値で、取り消しは useRestorePlayHistoryMutation に渡す */
+export function useClearPlayHistoryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<PlayHistory, Error, string>({
+    mutationFn: (workId) => clearPlayHistory(workId),
+    onSuccess: (_previous, workId) =>
+      updateCachesAfterPlayHistoryChange(queryClient, workId, { resume: null, lastPlayedAt: null }),
+  });
+}
+
+export function useRestorePlayHistoryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, { workId: string; history: PlayHistory }>({
+    mutationFn: ({ workId, history }) => restorePlayHistory(workId, history),
+    onSuccess: (_data, { workId, history }) =>
+      updateCachesAfterPlayHistoryChange(queryClient, workId, history),
   });
 }
 

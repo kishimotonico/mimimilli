@@ -420,6 +420,34 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return true;
     },
 
+    async clearPlayHistory(id: string) {
+      const work = state.works.find((w) => w.id === id);
+      if (!work) return null;
+      const previous = { resume: state.resumes.get(id) ?? null, lastPlayedAt: work.lastPlayedAt };
+      state.resumes.delete(id);
+      work.lastPlayedAt = null;
+      return previous;
+    },
+
+    async restorePlayHistory(id: string, history: import("@mimimilli/shared").PlayHistory) {
+      const work = state.works.find((w) => w.id === id);
+      if (!work) return false;
+      if (history.resume) {
+        const fullWork = buildFullWorkFromState(state, work);
+        const playlist = fullWork.playlists.find((p) => p.id === history.resume?.playlistId);
+        const track = playlist?.tracks.find((t) => t.id === history.resume?.trackId);
+        validateResumeRequest(
+          track ? { durationSec: track.durationSec } : null,
+          history.resume.offsetSec,
+        );
+        state.resumes.set(id, history.resume);
+      } else {
+        state.resumes.delete(id);
+      }
+      work.lastPlayedAt = history.lastPlayedAt;
+      return true;
+    },
+
     async listTags(): Promise<string[]> {
       return [...new Set(state.works.flatMap((w) => w.tags))].sort();
     },

@@ -11,6 +11,7 @@ import {
   tagPrefixSchema,
 } from "@mimimilli/shared";
 import type {
+  PlayHistory,
   ResumeBody,
   SmartFolder,
   SmartFolderPatch,
@@ -90,6 +91,50 @@ export class UserWorkStateRepository {
     const r = this.db.user
       .update(workStates)
       .set({ lastPlayedAt: new Date().toISOString() })
+      .where(eq(workStates.workId, id))
+      .returning({ id: workStates.workId })
+      .get();
+    return r !== undefined;
+  }
+
+  clearPlayHistory(id: string): PlayHistory | null {
+    return this.db.user.transaction((tx) => {
+      const row = tx.select().from(workStates).where(eq(workStates.workId, id)).get();
+      if (!row) return null;
+      tx.update(workStates)
+        .set({
+          lastPlayedAt: null,
+          resumePlaylistId: null,
+          resumeTrackId: null,
+          resumeOffsetSec: null,
+        })
+        .where(eq(workStates.workId, id))
+        .run();
+      return {
+        resume:
+          row.resumePlaylistId !== null &&
+          row.resumeTrackId !== null &&
+          row.resumeOffsetSec !== null
+            ? {
+                playlistId: row.resumePlaylistId,
+                trackId: row.resumeTrackId,
+                offsetSec: row.resumeOffsetSec,
+              }
+            : null,
+        lastPlayedAt: row.lastPlayedAt,
+      };
+    });
+  }
+
+  restorePlayHistory(id: string, history: PlayHistory): boolean {
+    const r = this.db.user
+      .update(workStates)
+      .set({
+        lastPlayedAt: history.lastPlayedAt,
+        resumePlaylistId: history.resume?.playlistId ?? null,
+        resumeTrackId: history.resume?.trackId ?? null,
+        resumeOffsetSec: history.resume?.offsetSec ?? null,
+      })
       .where(eq(workStates.workId, id))
       .returning({ id: workStates.workId })
       .get();

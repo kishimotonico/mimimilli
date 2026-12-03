@@ -4,6 +4,7 @@
 import { hashKey, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import {
   canonicalDlsiteProductCode,
+  type PlayHistory,
   type ScanCandidatesResponse,
   type Work,
   type WorkEditSnapshot,
@@ -118,6 +119,22 @@ export async function updateCachesAfterBookmark(
     invalidateFresh(queryClient, {
       predicate: (query) => isWorkListQuery(query) && query.queryHash !== excludedHash,
     }),
+    invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
+    invalidateSmartFolderCounts(queryClient),
+  ]);
+}
+
+/** 再生履歴の消去・書き戻しの成功後。詳細は値を直接差し替え、一覧・グループ・件数は取り直す */
+export async function updateCachesAfterPlayHistoryChange(
+  queryClient: QueryClient,
+  workId: string,
+  history: PlayHistory,
+): Promise<void> {
+  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
+    prev ? { ...prev, resume: history.resume, lastPlayedAt: history.lastPlayedAt } : prev,
+  );
+  await Promise.all([
+    invalidateFresh(queryClient, { predicate: isWorkListQuery }),
     invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
     invalidateSmartFolderCounts(queryClient),
   ]);
