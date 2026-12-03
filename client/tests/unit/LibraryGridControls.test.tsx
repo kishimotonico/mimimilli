@@ -82,6 +82,24 @@ describe("LibraryGridControls", () => {
     expect(store.get(libraryTileSizeAtom)).toBe(168);
   });
 
+  it("サイズのスライダーは Shift+矢印で現在値から40動き、最小・最大でとまる", async () => {
+    const store = createStore();
+    store.set(libraryViewModeAtom, "grid");
+    store.set(libraryTileSizeAtom, 176);
+    seedLibraryRoute(store, { folderId: "all" });
+    renderControls(store);
+
+    screen.getByRole("slider", { name: "グリッドのサイズ" }).focus();
+    await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    expect(store.get(libraryTileSizeAtom)).toBe(216);
+    await userEvent.keyboard("{PageDown}{PageDown}");
+    expect(store.get(libraryTileSizeAtom)).toBe(136);
+    await userEvent.keyboard(
+      "{Shift>}{ArrowLeft}{/Shift}{Shift>}{ArrowLeft}{/Shift}{Shift>}{ArrowLeft}{/Shift}",
+    );
+    expect(store.get(libraryTileSizeAtom)).toBe(72);
+  });
+
   it("リスト表示ではサイズのスライダーを操作できない", async () => {
     const store = createStore();
     store.set(libraryViewModeAtom, "list");

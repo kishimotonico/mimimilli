@@ -54,6 +54,7 @@ export default function LibraryGridControls() {
             min={MIN_TILE_SIZE}
             max={MAX_TILE_SIZE}
             step={8}
+            largeStep={40}
             value={safeTileSize}
             disabled={!showGrid}
             label="グリッドのサイズ"
