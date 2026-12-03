@@ -77,6 +77,6 @@ describe("TagCombobox Escape", () => {
 
     await userEvent.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledWith("睡眠用");
-    expect(input).toHaveValue("");
+    await vi.waitFor(() => expect(input).toHaveValue(""));
   });
 });
