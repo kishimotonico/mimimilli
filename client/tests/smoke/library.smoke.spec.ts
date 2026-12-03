@@ -484,6 +484,43 @@ test("詳細パネル: 「作品ページ」で作品ページへ遷移し、戻
   assertNoErrors(tracker);
 });
 
+test("作品ページ: 広い幅はトラックと情報が横並び、狭い幅は縦積みで、フォルダーとメニューが出る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page);
+  await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
+  await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
+  await expect(page).toHaveURL(/\/work\//);
+
+  const tracks = page.locator(".mle-prv__tracksec");
+  const info = page.locator(".mle-prv__info");
+  await expect(info.getByText("追加日")).toBeVisible();
+  const wide = {
+    tracks: (await tracks.boundingBox())!,
+    info: (await info.boundingBox())!,
+  };
+  expect(wide.info.x).toBeGreaterThan(wide.tracks.x + wide.tracks.width);
+  expect(wide.info.width).toBe(280);
+
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect
+    .poll(async () => (await info.boundingBox())!.y)
+    .toBeGreaterThan(wide.tracks.y + wide.tracks.height - 1);
+
+  await page.getByRole("button", { name: "ファイルで開く" }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("RJ501001");
+  await page.getByRole("button", { name: "その他" }).last().click();
+  await expect(page.getByRole("menuitem")).toHaveText(["登録解除"]);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "ファイルで開く" }).click();
+  await expect(page).toHaveURL(/\/files\//);
+
+  assertNoErrors(tracker);
+});
+
 test("スキャンダイアログが開いて完了し、閉じられる", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);
