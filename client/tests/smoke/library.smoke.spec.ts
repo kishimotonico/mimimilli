@@ -337,14 +337,14 @@ async function unregisterTargetOf(
   return { id: target.id, neighborId: target.next };
 }
 
-test("詳細パネルの行方不明の警告から登録解除できる（確認ダイアログ経由、パネルは閉じ一覧から消える）", async ({
+test("詳細パネルのエラーの警告から登録解除できる（確認ダイアログ経由、パネルは閉じ一覧から消える）", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
   await openApp(page);
 
-  await page.getByText("お気に入りだった朗読劇", { exact: false }).click();
-  const { id, neighborId } = await unregisterTargetOf(page, "お気に入りだった朗読劇");
+  await page.getByText("メタデータ生成エラー作品", { exact: false }).click();
+  const { id, neighborId } = await unregisterTargetOf(page, "メタデータ生成エラー作品");
 
   const panel = page.locator(".mle-prv");
   await expect(panel).toBeVisible();
@@ -356,7 +356,7 @@ test("詳細パネルの行方不明の警告から登録解除できる（確�
 
   await expect(panel).toBeHidden();
   await expect(
-    page.locator(".mll-results").getByText("お気に入りだった朗読劇", { exact: false }),
+    page.locator(".mll-results").getByText("メタデータ生成エラー作品", { exact: false }),
   ).toBeHidden();
   await expect(page.getByText("を登録解除しました", { exact: false })).toBeVisible();
   // フォーカスは、繰り上がった隣の行へ移る
