@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -264,5 +264,60 @@ describe("WorkTagEditor", () => {
     expect(input()).toBeInTheDocument();
     await user.pointer({ keys: "[MouseLeft]", target: document.body });
     expect(input()).toBeNull();
+  });
+});
+
+describe("タグ削除の取り消しトースト", () => {
+  function renderUndoable(add: WorkTagMutation) {
+    return renderWithToast(
+      <WorkTagEditor
+        work={makeWork({ tags: ["asmr"] })}
+        tagSuggestions={[]}
+        addTagMutation={add}
+        removeTagMutation={makeTagMutation({ mutateAsync: vi.fn(async () => undefined) as never })}
+        expanded
+      />,
+    );
+  }
+  const removeAndGetUndo = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: /を削除$/ }));
+    return screen.findByRole("button", { name: "元に戻す" });
+  };
+
+  it("取り消しが失敗したら、エラーと並んで「元に戻す」が再び出て、押すと再試行できる", async () => {
+    const mutateAsync = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(undefined);
+    renderUndoable(makeTagMutation({ mutateAsync: mutateAsync as never, error: null }));
+
+    fireEvent.click(await removeAndGetUndo());
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    // 閉じ中の元のトーストが消え、出し直されたトーストだけになるのを待つ
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "元に戻す" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
+  });
+
+  it("再レンダーしてもトーストは作り直されない", async () => {
+    const { rerenderWithToast } = renderUndoable(makeTagMutation());
+    const undo = await removeAndGetUndo();
+
+    rerenderWithToast(
+      <WorkTagEditor
+        work={makeWork({ tags: ["asmr"] })}
+        tagSuggestions={[]}
+        addTagMutation={makeTagMutation()}
+        removeTagMutation={makeTagMutation({ mutateAsync: vi.fn(async () => undefined) as never })}
+        expanded
+      />,
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(screen.getByRole("button", { name: "元に戻す" })).toBe(undo);
   });
 });

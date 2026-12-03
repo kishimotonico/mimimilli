@@ -13,7 +13,7 @@ export interface ToastRequest {
   actionLabel?: string;
   /** 押すとトーストは閉じる */
   onAction?: () => void;
-  /** 寿命・閉じるボタン・Esc・action で閉じたときに呼ぶ。`dismiss` や再発行による取り下げでは呼ばない */
+  /** 寿命・閉じるボタン・Esc で閉じたときに呼ぶ。action・`dismiss`・再発行による取り下げでは呼ばない */
   onDismiss?: () => void;
   /** 既定(true)では発行元のアンマウント時にこの要求を取り下げる。操作の結果を伝えるだけの
    *  通知（発行元が直後に画面遷移で消えても表示を続けたいもの）はfalseを渡す */
@@ -32,7 +32,7 @@ function lifetimeMs(request: ToastRequest, hasAction: boolean): number {
 }
 
 /** Ark UI の toaster は購読側で flushSync するため、React の描画・commit（effect とその後始末を含む）の中では呼べない。操作は順序を保ったまま、現在の処理が終わってから行う */
-function afterCurrentTask(operation: () => void) {
+function afterMicrotask(operation: () => void) {
   queueMicrotask(operation);
 }
 
@@ -73,7 +73,8 @@ export function useToast(): UseToastResult {
       const issued = state.issued;
       state.dismissOnUnmount = request.dismissOnUnmount ?? true;
       const hasAction = Boolean(request.actionLabel && request.onAction);
-      afterCurrentTask(() => {
+      let acted = false;
+      afterMicrotask(() => {
         // 閉じ中の id への create は Ark UI が黙って捨てるため、表示中・閉じ中どちらも先に取り除く
         if (toaster.isVisible(id)) toaster.remove(id);
         toaster.create({
@@ -82,10 +83,16 @@ export function useToast(): UseToastResult {
           type: request.variant,
           duration: lifetimeMs(request, hasAction),
           action: hasAction
-            ? { label: request.actionLabel!, onClick: request.onAction! }
+            ? {
+                label: request.actionLabel!,
+                onClick: () => {
+                  acted = true;
+                  request.onAction!();
+                },
+              }
             : undefined,
           onStatusChange: ({ status, src }) => {
-            if (status !== "dismissing" || src === "programmatic") return;
+            if (status !== "dismissing" || src === "programmatic" || acted) return;
             if (state.issued === issued) request.onDismiss?.();
           },
         });
@@ -97,7 +104,7 @@ export function useToast(): UseToastResult {
   const error = useCallback((message: string) => show({ message, variant: "error" }), [show]);
 
   const dismiss = useCallback(() => {
-    afterCurrentTask(() => {
+    afterMicrotask(() => {
       toaster.dismiss(ids.notice);
       toaster.dismiss(ids.error);
     });
@@ -107,7 +114,7 @@ export function useToast(): UseToastResult {
     () => () => {
       for (const slot of ["notice", "error"] as const) {
         if (slotsRef.current[slot].dismissOnUnmount) {
-          afterCurrentTask(() => toaster.dismiss(ids[slot]));
+          afterMicrotask(() => toaster.dismiss(ids[slot]));
         }
       }
     },

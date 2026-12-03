@@ -24,6 +24,8 @@ export interface UseWorkTagEditorResult {
   /** 保護タグの削除確認待ち。ConfirmDialog の表示トリガー */
   confirmingRemoveTag: NormalizedTag | null;
   tagUndoToast: NormalizedTag | null;
+  /** 取り消しが失敗するたびに増える。押した時点で閉じたトーストを出し直す合図 */
+  tagUndoToastIssue: number;
   addTag: (tag: string) => Promise<void>;
   /** 削除要求。保護タグなら確認待ちにし、それ以外は即削除する */
   requestRemoveTag: (tag: NormalizedTag) => Promise<void>;
@@ -50,6 +52,7 @@ export function useWorkTagEditor({
   const [failedRemoveTag, setFailedRemoveTag] = useState<NormalizedTag | null>(null);
   const [confirmingRemoveTag, setConfirmingRemoveTag] = useState<NormalizedTag | null>(null);
   const [tagUndoToast, setTagUndoToast] = useState<NormalizedTag | null>(null);
+  const [tagUndoToastIssue, setTagUndoToastIssue] = useState(0);
 
   const isSaving = addTagMutation.isPending || removeTagMutation.isPending;
 
@@ -109,7 +112,8 @@ export function useWorkTagEditor({
       await addTagMutation.mutateAsync({ workId, tag });
       setTagUndoToast(null);
     } catch {
-      /* トーストを残して再試行可能にする */
+      // 押した時点でトーストは閉じているので、再試行できるよう出し直す（失敗はエラーのトーストで伝わる）
+      setTagUndoToastIssue((issue) => issue + 1);
     }
   };
 
@@ -124,6 +128,7 @@ export function useWorkTagEditor({
     failedRemoveTag,
     confirmingRemoveTag,
     tagUndoToast,
+    tagUndoToastIssue,
     addTag,
     requestRemoveTag,
     confirmRemoveTag,

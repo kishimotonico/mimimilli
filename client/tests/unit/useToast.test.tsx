@@ -181,7 +181,7 @@ describe("onDismiss を呼ぶ契機", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("閉じるボタンと action で閉じたとき", async () => {
+  it("閉じるボタンで閉じたとき（action では呼ばない）", async () => {
     const onDismiss = vi.fn();
     await shown({ message: "通知", variant: "error", onDismiss });
     fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
@@ -201,7 +201,7 @@ describe("onDismiss を呼ぶ契機", () => {
     await flush();
     fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
     await flush();
-    expect(onDismissAction).toHaveBeenCalledTimes(1);
+    expect(onDismissAction).not.toHaveBeenCalled();
   });
 
   it("dismiss・再発行・アンマウントの取り下げでは呼ばない", async () => {

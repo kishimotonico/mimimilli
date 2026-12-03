@@ -6,6 +6,7 @@ import Tag from "../../../../entities/work/ui/Tag";
 import { I } from "../../../../shared/ui/Icon";
 import ConfirmDialog from "../../../../shared/ui/dialog/ConfirmDialog";
 import IconButton from "../../../../shared/ui/IconButton";
+import { useLatest } from "../../../../shared/lib/useLatest";
 import { useToast } from "../../../../shared/ui/useToast";
 import {
   sourceMutationErrorMessage,
@@ -79,6 +80,7 @@ export function WorkTagEditor({
     failedRemoveTag,
     confirmingRemoveTag,
     tagUndoToast,
+    tagUndoToastIssue,
     addTag,
     requestRemoveTag,
     confirmRemoveTag,
@@ -134,34 +136,34 @@ export function WorkTagEditor({
       ? sourceMutationErrorMessage(patchTagsError, "タグを保存できませんでした。")
       : null;
 
-  const { show: showToast, dismiss: dismissToast } = useToast();
+  const errorToast = useToast();
+  const undoToast = useToast();
+  // 関数は毎レンダー作り直されるため、依存に入れるとレンダーのたびにトーストが出し直される
+  const handlers = useLatest({ undoRemoveTag, dismissTagUndoToast, resetPatchTagsError });
   useEffect(() => {
-    if (patchTagsErrorMessage) {
-      showToast({
-        message: patchTagsErrorMessage,
-        variant: "error",
-        onDismiss: resetPatchTagsError,
-      });
-    } else if (tagUndoToast) {
-      showToast({
-        message: `タグ「${tagUndoToast}」を削除しました`,
-        variant: "success",
-        actionLabel: "元に戻す",
-        onAction: () => void undoRemoveTag(),
-        onDismiss: dismissTagUndoToast,
-      });
-    } else {
-      dismissToast();
+    if (!patchTagsErrorMessage) {
+      errorToast.dismiss();
+      return;
     }
-  }, [
-    patchTagsErrorMessage,
-    tagUndoToast,
-    undoRemoveTag,
-    dismissTagUndoToast,
-    resetPatchTagsError,
-    showToast,
-    dismissToast,
-  ]);
+    errorToast.show({
+      message: patchTagsErrorMessage,
+      variant: "error",
+      onDismiss: () => handlers.current.resetPatchTagsError(),
+    });
+  }, [patchTagsErrorMessage, handlers, errorToast]);
+  useEffect(() => {
+    if (!tagUndoToast) {
+      undoToast.dismiss();
+      return;
+    }
+    undoToast.show({
+      message: `タグ「${tagUndoToast}」を削除しました`,
+      variant: "success",
+      actionLabel: "元に戻す",
+      onAction: () => void handlers.current.undoRemoveTag(),
+      onDismiss: () => handlers.current.dismissTagUndoToast(),
+    });
+  }, [tagUndoToast, tagUndoToastIssue, handlers, undoToast]);
 
   return (
     <>

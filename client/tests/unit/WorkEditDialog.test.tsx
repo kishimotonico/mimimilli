@@ -31,7 +31,7 @@ vi.mock("../../src/features/library/ui/preview/DlsiteEditor", () => ({
   DlsiteEditor: () => null,
 }));
 
-// Toastは単一ホスト（GlobalToast）へ集約されているため、WorkEditDialogの表示要求を
+// トーストはGlobalToastが描画するため、WorkEditDialogが出す通知を
 // 目に見える形で検証するにはGlobalToastも一緒に描画する必要がある。
 function withToast(queryClient: QueryClient, ui: ReactElement) {
   return (

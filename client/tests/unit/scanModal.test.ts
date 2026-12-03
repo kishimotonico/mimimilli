@@ -325,8 +325,8 @@ function renderModal(
     ...rest,
   };
 
-  // Toastは単一ホスト（GlobalToast）へ集約されているため、ScanModal・
-  // UnregisteredTabの表示要求を目に見える形で検証するにはGlobalToastも一緒に描画する。
+  // トーストはGlobalToastが描画するため、ScanModal・UnregisteredTabが出す通知を
+  // 目に見える形で検証するにはGlobalToastも一緒に描画する。
   const globalToast = () => createElement(GlobalToast);
 
   const view = render(

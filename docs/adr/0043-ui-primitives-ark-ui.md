@@ -111,11 +111,11 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
   - 再生バーの上の位置は、Toaster の `style.bottom` で上書きできる（`GlobalToast` が `aboveDock` を決める）
   - ダイアログの中から Alt+T でトーストへフォーカスは移せない。FocusTrap がトーストへのフォーカス移動を戻すため、ダイアログ内の取り消しはマウスで押す。`aria-controls` を付けるとフォーカスは移るが、続く Tab も FocusTrap が奪って action へ届かないので、手当てはしない（ダイアログの外では Alt+T → Tab で action に届く）
   - 同じ id の `create` は、表示中ならその場で更新するが、`dismiss` 後の閉じ中（約200ms）は黙って捨てられ、type と duration が変わらない再発行は寿命を取り直さない
-  - 同時表示の `max` を超えた分は破棄ではなくキューに積まれ、先に消えたあとに出る
+  - 同時表示の `max` を超えた分は破棄ではなくキューに積まれ、先に消えたあとに type 別の優先度順（error、warning、success、info の順で、action 付きが先）で出る。寿命は出た時点から始まる
 - `useToast` は発行元ごとに、通常の通知とエラーの2つの固定 id を持つ。同じ発行元の再発行は、前のトーストを取り除いてから `create` する（閉じ中の捨てられる問題と寿命の取り直しを1か所で解く）。エラーは別の id なので、同じ発行元の「元に戻す」を置き換えない
 - 優先順位による選択と破棄はしない。同時表示は最大3件で、あふれた分は待つ。別々の発行元のエラーが3件たまると、後続の通知は待たされる
 - 寿命は action 無し5秒・action 付き10秒、エラーは手動クローズのみ（Ark UI の type 別の既定は使わず、`useToast` が duration を渡す）。hover・focus・ページ非表示の間は止まる。action を押すとトーストは閉じる
-- `onDismiss` は、寿命・閉じるボタン・Esc・action で閉じたときだけ呼ぶ（`onStatusChange` の `dismissing`、`src` が `programmatic` 以外）。`dismiss`・再発行・アンマウントの取り下げでは呼ばない。発行元のアンマウントでの取り下げは `useToast` が `toaster.dismiss` で持つ
+- `onDismiss` は、寿命・閉じるボタン・Esc で閉じたときだけ呼ぶ（`onStatusChange` の `dismissing`、`src` が `programmatic` 以外）。action・`dismiss`・再発行・アンマウントの取り下げでは呼ばない。発行元のアンマウントでの取り下げは `useToast` が `toaster.dismiss` で持つ
 - 見た目は `Toast.tsx` の CSS で現行に合わせ、出入りと積みは Ark UI が付ける CSS 変数（`--y`・`--opacity`・`--height`）を transition で動かす。motion は使わない
 
 ### 置き換えの順番
