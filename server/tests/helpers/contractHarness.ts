@@ -1,7 +1,8 @@
 // HTTP routeテストを fixture と real の両 adapter で同じ期待値に通すためのハーネス。
 // 同一の論理ライブラリ（作品・タグ・候補フォルダー）を、fixture はシード、real は一時ディレクトリの
 // 実ファイル＋scanで用意し、createApp を通した HTTP レスポンスだけを検証する。
-import { test, after } from "node:test";
+import { test } from "node:test";
+import { afterAll, beforeAll } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emptyMetaDlsiteState, META_FILE_NAME, type MetaFile } from "@mimimilli/shared";
@@ -183,6 +184,9 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
   };
 }
 
+/** shared 構築（DB・マイグレーション・seed）専用の上限。テスト本体のタイムアウトとは別に数える */
+export const SHARED_BUILD_TIMEOUT_MS = 120_000;
+
 export interface ContractOptions {
   kinds?: readonly AdapterKind[];
   /** true なら全ケースで1つのハーネスを共有する。作品を変更せず、ケース間で干渉しない操作（専用スマートフォルダーの作成など）だけを行うケース用。既定はケースごとに作り直す */
@@ -194,9 +198,17 @@ export interface ContractOptions {
  * `contract(name, run)` は `name (fixture)` / `name (real)` の2テストを登録する。
  */
 export function defineContract(library: ContractLibrary, defaults: ContractOptions = {}) {
-  const sharedBuilt = new Map<AdapterKind, Promise<BuiltHarness>>();
-  after(async () => {
-    for (const built of sharedBuilt.values()) await (await built).dispose();
+  const sharedBuilt = new Map<AdapterKind, BuiltHarness>();
+  const sharedKinds = new Set<AdapterKind>();
+
+  const requireShared = (kind: AdapterKind): ContractHarness => {
+    const built = sharedBuilt.get(kind);
+    if (!built) throw new Error(`shared harness (${kind}) の構築に失敗している`);
+    return built.harness;
+  };
+
+  afterAll(async () => {
+    for (const built of sharedBuilt.values()) await built.dispose();
   });
 
   return function contract(
@@ -209,14 +221,15 @@ export function defineContract(library: ContractLibrary, defaults: ContractOptio
       ...options,
     };
     for (const kind of kinds) {
+      if (shared && !sharedKinds.has(kind)) {
+        sharedKinds.add(kind);
+        beforeAll(async () => {
+          sharedBuilt.set(kind, await build(kind, library));
+        }, SHARED_BUILD_TIMEOUT_MS);
+      }
       test(`${name} (${kind})`, async () => {
         if (shared) {
-          let built = sharedBuilt.get(kind);
-          if (!built) {
-            built = build(kind, library);
-            sharedBuilt.set(kind, built);
-          }
-          await run((await built).harness);
+          await run(requireShared(kind));
           return;
         }
         const built = await build(kind, library);

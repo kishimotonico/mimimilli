@@ -1,13 +1,12 @@
 // POST /root-reconfiguration の検証契約。fixture/real 両アダプタで同じ形式チェックを通ることを確認する。
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { createApp } from "./helpers/testApp.ts";
-import { makeTestScope } from "./helpers/sampleLibrary.ts";
+import { makeTestScope, makeTestDirectory } from "./helpers/sampleLibrary.ts";
 
 async function startReconfiguration(app: ReturnType<typeof createApp>, rootFolder: string) {
   return app.request("/api/root-reconfiguration", {
@@ -68,7 +67,7 @@ test("realアダプタ: 存在するがディレクトリでないパスは400 i
   t.after(scope.cleanup);
   const adapter = scope.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
-  const dir = mkdtempSync(join(tmpdir(), "mimimilli-settings-route-"));
+  const dir = makeTestDirectory("settings-route").path;
   const filePath = join(dir, "not-a-directory.txt");
   writeFileSync(filePath, "x");
   const res = await startReconfiguration(app, filePath);
@@ -82,7 +81,7 @@ test("realアダプタ: 存在するディレクトリは保存できる", async
   t.after(scope.cleanup);
   const adapter = scope.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
-  const dir = mkdtempSync(join(tmpdir(), "mimimilli-settings-route-"));
+  const dir = makeTestDirectory("settings-route").path;
   const res = await startReconfiguration(app, dir);
   assert.equal(res.status, 202);
   assert.equal((await res.json()).rootFolder, realpathSync(dir));

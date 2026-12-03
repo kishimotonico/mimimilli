@@ -1,8 +1,7 @@
 // 条件の木の評価（ADR-0040）: 同じ作品データの fixture adapter と real adapter に同じ木を渡し、
 // 順序付きの作品 ID 列・total・stats・グループの値と件数・件数を比べる。固定時刻で回す。
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import {
@@ -40,7 +39,7 @@ const ctx: EvalContext = { now: NOW };
 const DAY = 86_400_000;
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-const libraryRoot = mkdtempSync(join(tmpdir(), "condition-contract-"));
+const libraryRoot = makeTestDirectory("condition-contract").path;
 
 const titles = ["ＡＳＭＲ カタカナ", "asmr かたかな", "École", "Alpha", "耳かき", "ヴォイス", ""];
 const durations = [null, 0, 600, 3599, 3600, 3601, 7200, null];
