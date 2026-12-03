@@ -1,0 +1,81 @@
+import { createElement, type ReactNode } from "react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as workApi from "../../src/entities/work/api";
+import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
+import { useWorkPlayHistoryClear } from "../../src/features/library/ui/preview/useWorkPlayHistoryClear";
+import { buildWork } from "../helpers/builders";
+import { toastRequests } from "../helpers/toasts";
+
+afterEach(() => vi.restoreAllMocks());
+
+const resume = {
+  playlistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  offsetSec: 30,
+};
+const lastPlayedAt = "2026-06-01T21:00:00.000Z";
+
+function setup(workOverrides = {}, isLoaded = false) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const work = buildWork({ id: "w1", resume, lastPlayedAt, ...workOverrides });
+  queryClient.setQueryData(WORK_QUERY_KEYS.detail("w1"), work);
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+  const hook = renderHook(() => useWorkPlayHistoryClear(work, isLoaded), { wrapper });
+  return { queryClient, ...hook };
+}
+
+describe("useWorkPlayHistoryClear", () => {
+  it("履歴があり読み込まれていない作品だけ消せる", () => {
+    expect(setup().result.current.canClear).toBe(true);
+    expect(setup({ resume: null, lastPlayedAt: null }).result.current.canClear).toBe(false);
+    expect(setup({}, true).result.current.canClear).toBe(false);
+  });
+
+  it("消すと詳細の履歴が消えトーストを出し、元に戻すで消す前の値を書き戻す", async () => {
+    const history = { resume, lastPlayedAt };
+    vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue(history);
+    const restore = vi.spyOn(workApi, "restorePlayHistory").mockResolvedValue();
+    const { queryClient, result } = setup();
+
+    act(() => result.current.clear());
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData<{ resume: unknown }>(WORK_QUERY_KEYS.detail("w1"))?.resume,
+      ).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(toastRequests().map((t) => t.message)).toContain("再生履歴を消しました"),
+    );
+    const toast = toastRequests().find((t) => t.message === "再生履歴を消しました")!;
+    expect(toast.actionLabel).toBe("元に戻す");
+
+    act(() => toast.onAction!());
+    await waitFor(() => expect(restore).toHaveBeenCalledWith("w1", history));
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData<{ resume: unknown }>(WORK_QUERY_KEYS.detail("w1"))?.resume,
+      ).toEqual(resume),
+    );
+  });
+
+  it("元に戻せなかったときはエラーのトーストを出し、詳細を取り直す", async () => {
+    vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue({ resume, lastPlayedAt });
+    vi.spyOn(workApi, "restorePlayHistory").mockRejectedValue(new Error("400"));
+    const { queryClient, result } = setup();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    act(() => result.current.clear());
+    await waitFor(() =>
+      expect(toastRequests().some((t) => t.actionLabel === "元に戻す")).toBe(true),
+    );
+    act(() => toastRequests().find((t) => t.actionLabel === "元に戻す")!.onAction!());
+
+    await waitFor(() => expect(toastRequests().some((t) => t.variant === "error")).toBe(true));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: WORK_QUERY_KEYS.detail("w1") });
+  });
+});

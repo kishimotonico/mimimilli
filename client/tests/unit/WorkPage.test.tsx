@@ -22,6 +22,12 @@ vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
   usePlayerActions: () => ({ playFile: vi.fn(), togglePlay }),
 }));
 
+vi.mock("../../src/features/library/ui/preview/useWorkPlayHistoryClear", () => ({
+  useWorkPlayHistoryClear: (_work: Work, isLoaded: boolean) => ({
+    canClear: !isLoaded,
+    clear: vi.fn(),
+  }),
+}));
 vi.mock("../../src/features/library/ui/preview/WorkTags", () => ({
   WorkTags: () => <div data-testid="tags" />,
 }));

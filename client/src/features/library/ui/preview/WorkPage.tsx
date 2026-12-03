@@ -13,6 +13,7 @@ import { cn } from "../../../../shared/lib/cn";
 import Button from "../../../../shared/ui/Button";
 import { I } from "../../../../shared/ui/Icon";
 import { useWorkPlayback, type WorkPlayback } from "./useWorkPlayback";
+import { useWorkPlayHistoryClear } from "./useWorkPlayHistoryClear";
 import { useWorkUnregisterConfirm } from "./useWorkUnregisterConfirm";
 import { workTitleScale } from "./workTitleScale";
 import { WorkHeroCover } from "./WorkHeroCover";
@@ -55,6 +56,7 @@ export function WorkPage({
   prepareUnregister,
 }: WorkPageProps) {
   const playback = useWorkPlayback(work, playingTrackIndex, isPlaybackActive);
+  const historyClear = useWorkPlayHistoryClear(work, playback.isLoaded);
   const openPathInFiles = useSetAtom(openPathInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
@@ -85,6 +87,8 @@ export function WorkPage({
               work={work}
               bookmarkMutation={bookmarkMutation}
               onOpenFiles={openFiles}
+              onClearHistory={historyClear.clear}
+              canClearHistory={historyClear.canClear}
               onUnregister={unregister.request}
             >
               {playback.isLoaded && onGoToPlayingScreen && (

@@ -484,6 +484,48 @@ test("詳細パネル: 「作品ページ」で作品ページへ遷移し、戻
   assertNoErrors(tracker);
 });
 
+test("作品ページ: …メニューから再生履歴を消し、元に戻せる", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  const work = (await (await page.request.get("/api/works/RJ501001")).json()) as {
+    defaultPlaylistId: string;
+    playlists: Array<{ id: string; tracks: Array<{ id: string }> }>;
+  };
+  const playlist = work.playlists.find((candidate) => candidate.id === work.defaultPlaylistId)!;
+  const resumeResponse = await page.request.post("/api/works/RJ501001/resume", {
+    data: { playlistId: playlist.id, trackId: playlist.tracks[2]!.id, offsetSec: 201 },
+  });
+  expect(resumeResponse.ok()).toBe(true);
+
+  await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
+  await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
+  await expect(page).toHaveURL(/\/work\//);
+  await expect(page.getByRole("button", { name: "続きから再生" })).toBeVisible();
+  await expect(page.getByText("再開 3:21", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "その他" }).last().click();
+  await page.getByRole("menuitem", { name: "再生履歴を消す" }).click();
+
+  await expect(page.getByText("再生履歴を消しました")).toBeVisible();
+  await expect(page.getByRole("button", { name: "続きから再生" })).toHaveCount(0);
+  await expect(page.getByText("再開 3:21", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".mle-prv__info").getByText("最後に再生")).toBeVisible();
+  await expect(
+    page.locator(".mle-prv__info .mle-prv__fld", { hasText: "最後に再生" }),
+  ).toContainText("—");
+
+  await page.getByRole("button", { name: "その他" }).last().click();
+  await expect(page.getByRole("menuitem", { name: "再生履歴を消す" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await expect(page.getByRole("button", { name: "続きから再生" })).toBeVisible();
+  await expect(page.getByText("再開 3:21", { exact: true })).toBeVisible();
+
+  assertNoErrors(tracker);
+});
+
 test("作品ページ: 広い幅はトラックと情報が横並び、狭い幅は縦積みで、フォルダーとメニューが出る", async ({
   page,
 }) => {
@@ -512,7 +554,7 @@ test("作品ページ: 広い幅はトラックと情報が横並び、狭い幅
   await page.getByRole("button", { name: "ファイルで開く" }).hover();
   await expect(page.getByRole("tooltip")).toContainText("RJ501001");
   await page.getByRole("button", { name: "その他" }).last().click();
-  await expect(page.getByRole("menuitem")).toHaveText(["登録解除"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["再生履歴を消す", "登録解除"]);
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "ファイルで開く" }).click();
