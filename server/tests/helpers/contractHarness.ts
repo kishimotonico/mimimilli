@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { emptyMetaDlsiteState, META_FILE_NAME, type MetaFile } from "@mimimilli/shared";
 import type { DataAdapter } from "../../src/adapter/index.ts";
 import { createApp } from "./testApp.ts";
-import { appendSuppressedError } from "../../src/lib/suppressedError.ts";
 import {
   createFixtureAdapter,
   type FixtureAdapterOptions,
@@ -181,21 +180,35 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
     return {
       harness: wrap(kind, adapter, app),
       dispose: async () => {
-        try {
-          await app.shutdown();
-        } finally {
-          await directory.cleanup();
+        const errors: unknown[] = [];
+        for (const step of [() => app.shutdown(), () => directory.cleanup()]) {
+          try {
+            await step();
+          } catch (error) {
+            errors.push(error);
+          }
         }
+        if (errors.length > 0) throw collectErrors(errors, "harness の後始末に失敗");
       },
     };
   } catch (error) {
+    const errors: unknown[] = [error];
     try {
       await directory.cleanup();
     } catch (cleanupError) {
-      appendSuppressedError(error, cleanupError);
+      errors.push(cleanupError);
     }
-    throw error;
+    throw collectErrors(errors, "harness の構築と後始末に失敗");
   }
+}
+
+/** bun のテスト失敗出力は AggregateError の子を表示しないため、全エラーの stack をメッセージへ埋め込む。1件ならそのまま投げる */
+function collectErrors(errors: readonly unknown[], summary: string): unknown {
+  if (errors.length === 1) return errors[0];
+  const detail = errors
+    .map((error) => (error instanceof Error ? (error.stack ?? error.message) : String(error)))
+    .join("\n\n");
+  return new AggregateError(errors, `${summary}\n${detail}`);
 }
 
 /** shared 構築（DB・マイグレーション・seed）専用の上限。テスト本体のタイムアウトとは別に数える。構築はそれを使うテストが選ばれたときだけ、最初の beforeAll で走る */
@@ -209,7 +222,7 @@ export interface ContractOptions {
 
 /**
  * ライブラリ定義から、両adapter向けのテスト登録関数を返す。
- * `contract(name, run)` は `name (fixture)` / `name (real)` の2テストを登録する。
+ * `contract(name, run)` は adapter ごとに `name (kind)` のテストを登録する。`shared` のときは `name (kind)` の describe と、その中の `shared` テストになる。
  */
 export function defineContract(library: ContractLibrary, defaults: ContractOptions = {}) {
   const sharedBuilt = new Map<AdapterKind, Promise<BuiltHarness>>();
@@ -224,8 +237,9 @@ export function defineContract(library: ContractLibrary, defaults: ContractOptio
       }
     }
     if (errors.length > 0) {
+      const error = collectErrors(errors, "shared harness の dispose に失敗");
       queueMicrotask(() => {
-        throw new AggregateError(errors, "shared harness の dispose に失敗");
+        throw error;
       });
     }
   });
