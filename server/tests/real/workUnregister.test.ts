@@ -23,7 +23,8 @@ import { metaStagingPath } from "../../src/adapters/real/metaStaging.ts";
 import { workStates } from "../../src/adapters/real/userSchema.ts";
 import { createWorkRepos, folderMetaPath } from "../helpers/workTestUtils.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 const skipOnWindows =

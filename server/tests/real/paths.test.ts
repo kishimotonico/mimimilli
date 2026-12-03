@@ -9,7 +9,7 @@ import {
 } from "../../src/adapters/real/paths.ts";
 import { isPathWithin } from "../../src/lib/path.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
-import { makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestScope } from "../helpers/testDirectory.ts";
 
 test("POSIX パスは名前の前方一致ではなくディレクトリ境界で判定する", () => {
   assert.equal(isPathWithin("/library", "/library", posix), true);

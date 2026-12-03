@@ -15,7 +15,7 @@ import {
   folderMetaPath,
 } from "../helpers/workTestUtils.ts";
 import { eq } from "drizzle-orm";
-import { makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestScope } from "../helpers/testDirectory.ts";
 
 function makePlaylist(trackCount: number, id = crypto.randomUUID()): ResolvedPlaylist {
   return {

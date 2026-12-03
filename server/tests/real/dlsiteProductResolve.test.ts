@@ -19,7 +19,7 @@ import {
   deriveDlsiteProductSummary,
 } from "../../src/adapters/real/scanCandidateDlsite.ts";
 import { sampleWorkHtml } from "../helpers/dlsiteTransport.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 const CODE = "RJ000001";
 const HTML_CONTENT_TYPE = "text/html; charset=utf-8";

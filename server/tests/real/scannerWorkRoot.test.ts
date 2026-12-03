@@ -5,7 +5,8 @@ import { test } from "node:test";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { Scanner } from "../../src/adapters/real/scanner.ts";
 import { createWorkRepos } from "../helpers/workTestUtils.ts";
-import { makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 test("複数のdiscフォルダーを一つの未登録候補へ統合し、mimimilli.jsonを書き込まない", async (t) => {
   const directory = makeTestDirectory("candidate-multidisc");

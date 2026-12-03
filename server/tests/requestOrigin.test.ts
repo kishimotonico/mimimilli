@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { ApiError, SmartFolder } from "@mimimilli/shared";
 import { createApp } from "./helpers/testApp.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
-import { makeTestDirectory } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 const contract = defineContract({ works: [{ key: "a" }] }, { shared: true });
 

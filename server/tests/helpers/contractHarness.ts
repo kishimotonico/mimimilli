@@ -1,7 +1,7 @@
 // HTTP routeテストを fixture と real の両 adapter で同じ期待値に通すためのハーネス。
 // 同一の論理ライブラリ（作品・タグ・候補フォルダー）を、fixture はシード、real は一時ディレクトリの
 // 実ファイル＋scanで用意し、createApp を通した HTTP レスポンスだけを検証する。
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { afterAll, beforeAll } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +18,8 @@ import { writeMetaFile } from "../../src/adapters/real/meta.ts";
 import { configureRoot } from "./rootFolder.ts";
 import { nts } from "./tag.ts";
 import { createTestRealAdapter } from "./realAdapter.ts";
-import { makeTestDirectory, writeWav } from "./sampleLibrary.ts";
+import { writeWav } from "./sampleLibrary.ts";
+import { makeTestDirectory } from "./testDirectory.ts";
 import { runScan } from "./scanLibrary.ts";
 
 export type AdapterKind = "fixture" | "real";
@@ -160,31 +161,39 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
     return { harness: wrap(kind, adapter, app), dispose: () => app.shutdown() };
   }
 
-  const directory = makeTestDirectory("contract");
-  const root = join(directory.path, "library");
-  mkdirSync(root, { recursive: true });
-  for (const work of library.works) writeRealWork(root, work);
-  for (const folder of library.candidateFolders ?? []) {
-    const dir = join(root, folder.path);
-    mkdirSync(dir, { recursive: true });
-    for (const file of folder.audioFiles) writeFileSync(join(dir, file), Buffer.alloc(16));
+  const directory = makeTestDirectory("contract", { manual: true });
+  try {
+    const root = join(directory.path, "library");
+    mkdirSync(root, { recursive: true });
+    for (const work of library.works) writeRealWork(root, work);
+    for (const folder of library.candidateFolders ?? []) {
+      const dir = join(root, folder.path);
+      mkdirSync(dir, { recursive: true });
+      for (const file of folder.audioFiles) writeFileSync(join(dir, file), Buffer.alloc(16));
+    }
+    const adapter = directory.own(
+      createTestRealAdapter({ ...library.real, database: { kind: "memory" } }),
+    );
+    await configureRoot(adapter, root);
+    await runScan(adapter);
+    const app = createApp(adapter);
+    return {
+      harness: wrap(kind, adapter, app),
+      dispose: async () => {
+        try {
+          await app.shutdown();
+        } finally {
+          await directory.cleanup();
+        }
+      },
+    };
+  } catch (error) {
+    await directory.cleanup();
+    throw error;
   }
-  const adapter = directory.own(
-    createTestRealAdapter({ ...library.real, database: { kind: "memory" } }),
-  );
-  await configureRoot(adapter, root);
-  await runScan(adapter);
-  const app = createApp(adapter);
-  return {
-    harness: wrap(kind, adapter, app),
-    dispose: async () => {
-      await app.shutdown();
-      await directory.cleanup();
-    },
-  };
 }
 
-/** shared 構築（DB・マイグレーション・seed）専用の上限。テスト本体のタイムアウトとは別に数える */
+/** shared 構築（DB・マイグレーション・seed）専用の上限。テスト本体のタイムアウトとは別に数える。構築はそれを使うテストが選ばれたときだけ、最初の beforeAll で走る */
 export const SHARED_BUILD_TIMEOUT_MS = 120_000;
 
 export interface ContractOptions {
@@ -198,18 +207,28 @@ export interface ContractOptions {
  * `contract(name, run)` は `name (fixture)` / `name (real)` の2テストを登録する。
  */
 export function defineContract(library: ContractLibrary, defaults: ContractOptions = {}) {
-  const sharedBuilt = new Map<AdapterKind, BuiltHarness>();
-  const sharedKinds = new Set<AdapterKind>();
-
-  const requireShared = (kind: AdapterKind): ContractHarness => {
-    const built = sharedBuilt.get(kind);
-    if (!built) throw new Error(`shared harness (${kind}) の構築に失敗している`);
-    return built.harness;
-  };
+  const sharedBuilt = new Map<AdapterKind, Promise<BuiltHarness>>();
 
   afterAll(async () => {
-    for (const built of sharedBuilt.values()) await built.dispose();
+    const errors: unknown[] = [];
+    for (const built of sharedBuilt.values()) {
+      try {
+        await (await built.catch(() => undefined))?.dispose();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) throw new AggregateError(errors, "shared harness の dispose に失敗");
   });
+
+  const sharedHarness = (kind: AdapterKind): Promise<BuiltHarness> => {
+    let built = sharedBuilt.get(kind);
+    if (!built) {
+      built = build(kind, library);
+      sharedBuilt.set(kind, built);
+    }
+    return built;
+  };
 
   return function contract(
     name: string,
@@ -221,17 +240,19 @@ export function defineContract(library: ContractLibrary, defaults: ContractOptio
       ...options,
     };
     for (const kind of kinds) {
-      if (shared && !sharedKinds.has(kind)) {
-        sharedKinds.add(kind);
-        beforeAll(async () => {
-          sharedBuilt.set(kind, await build(kind, library));
-        }, SHARED_BUILD_TIMEOUT_MS);
+      if (shared) {
+        describe(`shared ${kind}`, () => {
+          let harness: ContractHarness;
+          beforeAll(async () => {
+            harness = (await sharedHarness(kind)).harness;
+          }, SHARED_BUILD_TIMEOUT_MS);
+          test(`${name} (${kind})`, async () => {
+            await run(harness);
+          });
+        });
+        continue;
       }
       test(`${name} (${kind})`, async () => {
-        if (shared) {
-          await run(requireShared(kind));
-          return;
-        }
         const built = await build(kind, library);
         try {
           await run(built.harness);

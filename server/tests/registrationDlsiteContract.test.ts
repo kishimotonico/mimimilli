@@ -34,7 +34,8 @@ import {
 import { buildFixtureAdapterWithCandidates } from "./helpers/fixtureCandidates.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
-import { makeTestDirectory, SAMPLE_COVER_JPEG_BASE64, writeWav } from "./helpers/sampleLibrary.ts";
+import { SAMPLE_COVER_JPEG_BASE64, writeWav } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
 

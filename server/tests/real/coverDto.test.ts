@@ -7,7 +7,8 @@ import { createApp } from "../helpers/testApp.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { createWorkRepos, folderMetaPath, resolvedDuration } from "../helpers/workTestUtils.ts";
-import { makeTestDirectory, writeSampleCover } from "../helpers/sampleLibrary.ts";
+import { writeSampleCover } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 const MISSING_COVER_WORK_ID = "missing-cover-file-work";

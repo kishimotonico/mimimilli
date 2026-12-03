@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { createWorkRepos, makeWork, upsertTestWork } from "../helpers/workTestUtils.ts";
-import { makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestScope } from "../helpers/testDirectory.ts";
 
 test("listDescendantWorkRefs: アンダースコア入りフォルダ名は別パスの作品を子孫と誤判定しない", (t) => {
   const scope = makeTestScope();

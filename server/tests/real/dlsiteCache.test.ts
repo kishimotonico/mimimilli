@@ -23,7 +23,7 @@ import {
   validateDlsiteHtmlInput,
 } from "../../src/adapters/real/dlsiteCache.ts";
 import { runDlsiteCacheCli } from "../../src/dlsiteCacheCli.ts";
-import { makeTestDirectory, makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 
 const VALID_HTML =
   "<h1 id=work_name>T</h1><span class=maker_name><a>A</a></span><table><th>年齢指定</th></table>";

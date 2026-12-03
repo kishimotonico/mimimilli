@@ -15,7 +15,8 @@ import { writeMetaFile } from "../src/adapters/real/meta.ts";
 import { identityConflictMetaPath } from "../src/adapters/real/paths.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
-import { makeTestDirectory, writeWav } from "./helpers/sampleLibrary.ts";
+import { writeWav } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
 
 interface PlacementCase {

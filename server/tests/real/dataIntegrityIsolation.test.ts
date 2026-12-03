@@ -9,7 +9,7 @@ import { createRealAdapter } from "../../src/adapters/real/index.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { tags, works } from "../../src/adapters/real/catalogSchema.ts";
 import { createWorkRepos, makeWork, upsertTestWork } from "../helpers/workTestUtils.ts";
-import { makeTestDirectory, makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 import { nts } from "../helpers/tag.ts";
 
 function seedCorruptedPair(

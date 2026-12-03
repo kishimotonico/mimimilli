@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import type { DataAdapter } from "../src/adapter/index.ts";
 import { mediaRoute } from "../src/routes/media.ts";
-import { makeTestDirectory } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 const BYTES = 1024;
 

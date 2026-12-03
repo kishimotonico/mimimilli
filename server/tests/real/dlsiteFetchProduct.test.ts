@@ -13,7 +13,8 @@ import {
   sampleWorkHtml,
   type MockDlsiteTransportOptions,
 } from "../helpers/dlsiteTransport.ts";
-import { makeSampleLibrary, makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

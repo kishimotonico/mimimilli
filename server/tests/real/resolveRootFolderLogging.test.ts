@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { InvalidRootFolderError } from "../../src/errors.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { captureLogs, categoryRecords, recordMessage } from "../helpers/logCapture.ts";
-import { makeTestDirectory, makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 test("存在しないパスを resolveRootFolder に渡すと server カテゴリの WARN を記録する", async (t) => {

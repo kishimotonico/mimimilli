@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { resolveServerConfig } from "../src/serverConfig.ts";
-import { makeTestDirectory } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 test("resolveServerConfig: MIMIMILLI_ADAPTER 未設定時は real", () => {
   const config = resolveServerConfig({});

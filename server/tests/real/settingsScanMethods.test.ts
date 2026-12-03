@@ -10,7 +10,8 @@ import { openDb } from "../../src/adapters/real/db.ts";
 import { UserWorkStateRepository } from "../../src/adapters/real/userWorkStateRepository.ts";
 import type { Scanner } from "../../src/adapters/real/scanner.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan, listCandidates, excludeCandidates } from "../helpers/scanLibrary.ts";
 
