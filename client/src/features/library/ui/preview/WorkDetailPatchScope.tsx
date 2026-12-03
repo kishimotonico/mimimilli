@@ -9,7 +9,7 @@ import { useUnregisterWorkMutation } from "../../../../entities/work/model/workM
 import { deselectUnregisteredWorkAtom } from "../../../../entities/library/model/navigationActions";
 import { neighborInCachedWorks } from "../../model/neighborInCachedWorks";
 import { focusListAfterRemoval } from "../focusListEntry";
-import { WorkDetail } from "./WorkDetail";
+import { WorkPane } from "./WorkPane";
 
 interface WorkDetailPatchScopeProps {
   work: Work;
@@ -17,10 +17,8 @@ interface WorkDetailPatchScopeProps {
   searchQuery: string;
   playingTrackIndex: number | null;
   isPlaybackActive?: boolean;
-  tagSuggestions: string[];
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
-  layout?: "pane" | "full";
-  onExpand?: () => void;
+  onOpenWorkPage: () => void;
   onGoToPlayingScreen?: () => void;
 }
 
@@ -52,9 +50,9 @@ export function WorkDetailPatchScope({
 
   return (
     <div ref={detailRootRef} className="contents">
-      <WorkDetail
+      <WorkPane
         work={work}
-        workPatchMutations={workPatchMutations}
+        bookmarkMutation={workPatchMutations.bookmarkMutation}
         deleteMutation={deleteMutation}
         prepareUnregister={prepareUnregister}
         {...rest}

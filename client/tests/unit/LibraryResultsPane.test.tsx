@@ -45,7 +45,6 @@ function renderPane(folderId: string) {
           (nav.view as Extract<typeof nav.view, { kind: "works" }>).condition,
         ),
         missingWorksCount: 0,
-        tagSuggestions: [],
         searchQuery: "",
         onClearSearch: vi.fn(),
         selectedWork: null,

@@ -26,6 +26,7 @@ function renderList(overrides: Partial<React.ComponentProps<typeof WorkTrackList
       resumeTrackId={null}
       resumeOffsetSec={0}
       onPlay={onPlay}
+      heading={<h3>トラック</h3>}
       {...overrides}
     />,
   );

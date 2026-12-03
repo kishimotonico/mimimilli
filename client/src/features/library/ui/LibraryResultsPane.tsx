@@ -23,7 +23,6 @@ interface LibraryResultsPaneProps {
   dockedBarActive: boolean;
   isErrorRow: boolean;
   missingWorksCount: number | undefined;
-  tagSuggestions: string[];
   searchQuery: string;
   onClearSearch: () => void;
   selectedWork: Work | null;
@@ -42,7 +41,6 @@ export default function LibraryResultsPane({
   dockedBarActive,
   isErrorRow,
   missingWorksCount,
-  tagSuggestions,
   searchQuery,
   onClearSearch,
   selectedWork,
@@ -98,10 +96,9 @@ export default function LibraryResultsPane({
               playingTrackIndex={previewActions.playingTrackIndexForSelected}
               isPlaybackActive={previewActions.isPlaybackActive}
               onTagClick={onTagClick}
-              tagSuggestions={tagSuggestions}
               nav={nav}
               searchQuery={searchQuery}
-              onExpand={previewActions.handleExpand}
+              onOpenWorkPage={previewActions.handleOpenWorkPage}
               onGoToPlayingScreen={
                 previewActions.isSelectedWorkPlaying
                   ? previewActions.handleGoToPlayingScreen

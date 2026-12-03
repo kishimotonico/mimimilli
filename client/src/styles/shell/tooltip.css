@@ -46,3 +46,23 @@
   font-size: 10px;
   line-height: 1;
 }
+
+/* 見出しの下に等幅の補足（物理パスなど）を添える形。長いパスを折り返せるよう幅を広げる。 */
+.mle-tooltip[data-detail] {
+  max-width: 360px;
+}
+.mle-tooltip__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mle-tooltip__title {
+  font-weight: 600;
+}
+.mle-tooltip__detail {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

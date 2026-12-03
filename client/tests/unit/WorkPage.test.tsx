@@ -1,12 +1,11 @@
-// WorkDetail が playingTrackIndex/isPlaybackActive から isLoaded/isPlaying を
-// 正しく導出し、WorkPlayButton（延いてはWorkMetadataActions）へ伝えていることを
-// 確認する。重いサブコンポーネント（タグ編集・トラック一覧等）はモック化し、
-// 再生ボタンまわりの配線だけを検証する。
+// WorkPage が playingTrackIndex/isPlaybackActive から isLoaded/isPlaying を
+// 正しく導出し、WorkPlayButton へ伝えていることと、登録解除・フォルダーの配線を
+// 確認する。重いサブコンポーネント（タグ・トラック一覧等）はモック化する。
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Work } from "@mimimilli/shared";
-import { WorkDetail } from "../../src/features/library/ui/preview/WorkDetail";
+import { WorkPage } from "../../src/features/library/ui/preview/WorkPage";
 import { buildWork, testUuid } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
 
@@ -23,8 +22,8 @@ vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
   usePlayerActions: () => ({ playFile: vi.fn(), togglePlay }),
 }));
 
-vi.mock("../../src/features/library/ui/preview/WorkTagEditor", () => ({
-  WorkTagEditor: () => <div data-testid="tag-editor" />,
+vi.mock("../../src/features/library/ui/preview/WorkTags", () => ({
+  WorkTags: () => <div data-testid="tags" />,
 }));
 vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
   WorkTrackList: ({ onPlay }: { onPlay: (trackIndex: number) => void }) => (
@@ -70,20 +69,14 @@ function makeWork(overrides: Partial<Work> = {}): Work {
   });
 }
 
-function makeWorkPatchMutationsStub() {
-  const noopMutation = {
+function makeBookmarkMutationStub() {
+  return {
     isPending: false,
     error: null,
     reset: vi.fn(),
     mutate: vi.fn(),
     mutateAsync: vi.fn(),
-  };
-  return {
-    editMutation: noopMutation,
-    bookmarkMutation: noopMutation,
-    addTagMutation: noopMutation,
-    removeTagMutation: noopMutation,
-  } as unknown as React.ComponentProps<typeof WorkDetail>["workPatchMutations"];
+  } as unknown as React.ComponentProps<typeof WorkPage>["bookmarkMutation"];
 }
 
 function makeDeleteMutationStub(
@@ -95,17 +88,16 @@ function makeDeleteMutationStub(
     mutate: vi.fn(),
     mutateAsync: vi.fn(),
     ...overrides,
-  } as unknown as React.ComponentProps<typeof WorkDetail>["deleteMutation"];
+  } as unknown as React.ComponentProps<typeof WorkPage>["deleteMutation"];
 }
 
-function renderDetail(props: Partial<React.ComponentProps<typeof WorkDetail>> = {}) {
+function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}) {
   return render(
-    <WorkDetail
+    <WorkPage
       work={makeWork()}
       playingTrackIndex={null}
       isPlaybackActive={false}
-      tagSuggestions={[]}
-      workPatchMutations={makeWorkPatchMutationsStub()}
+      bookmarkMutation={makeBookmarkMutationStub()}
       deleteMutation={makeDeleteMutationStub()}
       prepareUnregister={() => () => {}}
       onTagClick={vi.fn()}
@@ -114,7 +106,7 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkDetail>> = 
   );
 }
 
-describe("WorkDetail: 再生ボタンの状態導出", () => {
+describe("WorkPage: 再生ボタンの状態導出", () => {
   it("履歴なし・非ロード（playingTrackIndex=null）: 「最初から再生」", () => {
     renderDetail({ work: makeWork({ resume: null }), playingTrackIndex: null });
     expect(screen.getByRole("button", { name: "最初から再生" })).toBeInTheDocument();
@@ -157,7 +149,7 @@ describe("WorkDetail: 再生ボタンの状態導出", () => {
   });
 });
 
-describe("WorkDetail: 登録解除", () => {
+describe("WorkPage: 登録解除", () => {
   it("その他メニューから解除を選び確認ダイアログで解除するとmutation.mutateAsyncを呼ぶ", async () => {
     const mutateAsync = vi.fn(() => new Promise<void>(() => {}));
     renderDetail({ deleteMutation: makeDeleteMutationStub({ mutateAsync }) });
@@ -237,7 +229,7 @@ describe("WorkDetail: 登録解除", () => {
     );
   });
 
-  it("解除に成功すれば、WorkDetailがアンマウント済みでもトーストが届く", async () => {
+  it("解除に成功すれば、WorkPageがアンマウント済みでもトーストが届く", async () => {
     let resolveDelete!: () => void;
     const mutateAsync = vi.fn(
       () =>
@@ -264,7 +256,7 @@ describe("WorkDetail: 登録解除", () => {
   });
 });
 
-describe("WorkDetail: 再生操作の配線", () => {
+describe("WorkPage: 再生操作の配線", () => {
   it("「最初から再生」はplayWork(作品, 0)を呼ぶ", () => {
     renderDetail({ work: makeWork({ resume: null }) });
     fireEvent.click(screen.getByRole("button", { name: "最初から再生" }));

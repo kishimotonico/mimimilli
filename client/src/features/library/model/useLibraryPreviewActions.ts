@@ -24,7 +24,7 @@ export function useLibraryPreviewActions({
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
   const isSelectedWorkPlaying = Boolean(selectedWork) && playingWorkId === selectedWork?.id;
 
-  const handleExpand = useCallback(() => {
+  const handleOpenWorkPage = useCallback(() => {
     if (selectedWork) openWorkDetail(selectedWork.id);
   }, [selectedWork, openWorkDetail]);
 
@@ -34,7 +34,7 @@ export function useLibraryPreviewActions({
     isPlaybackActive,
     isSelectedWorkPlaying,
     playingTrackIndexForSelected: isSelectedWorkPlaying ? (playingTrackIndex ?? null) : null,
-    handleExpand,
+    handleOpenWorkPage,
     handleGoToPlayingScreen,
   };
 }

@@ -11,17 +11,11 @@ import Button from "../../../../shared/ui/Button";
 
 interface WorkStatusWarningsProps {
   work: Work;
-  onEdit: () => void;
   onDelete: () => void;
   onOpenFiles: () => void;
 }
 
-export function WorkStatusWarnings({
-  work,
-  onEdit,
-  onDelete,
-  onOpenFiles,
-}: WorkStatusWarningsProps) {
+export function WorkStatusWarnings({ work, onDelete, onOpenFiles }: WorkStatusWarningsProps) {
   const detectedRjCode = isRjCodeMissing(work.dlsite)
     ? detectRjCode([pathBaseName(work.physicalPath), work.title])
     : null;
@@ -93,9 +87,6 @@ export function WorkStatusWarnings({
                 ? `フォルダー名から ${detectedRjCode} を検出しました。DLsite連携で保存すると確定します`
                 : "フォルダー名からRJコードを自動検出できませんでした。RJコードを入力して取得するか、連携しない設定にできます。"}
             </p>
-            <Button variant="ghost" size="sm" className="mt-1 w-fit" onClick={onEdit}>
-              連携設定を編集
-            </Button>
           </div>
         </div>
       )}
@@ -108,9 +99,6 @@ export function WorkStatusWarnings({
             <p className="mle-prv__warn-text">
               {work.dlsite.error ?? "作品ページのHTMLをパースできませんでした。"}
             </p>
-            <Button variant="ghost" size="sm" className="mt-1 w-fit" onClick={onEdit}>
-              連携設定を編集
-            </Button>
           </div>
         </div>
       )}
@@ -130,9 +118,6 @@ export function WorkStatusWarnings({
                   ? "RJコードを確認してください。"
                   : "時間をおいて再試行してください。")}
             </p>
-            <Button variant="ghost" size="sm" className="mt-1 w-fit" onClick={onEdit}>
-              連携設定を編集
-            </Button>
           </div>
         </div>
       )}

@@ -69,7 +69,6 @@ function LibraryViewBody({
     isGroupValuesError,
     selectedWork,
     workDetailQuery,
-    tagSuggestions,
     tagPrefixes,
     isTagPrefixesError,
     refetchTagPrefixes,
@@ -180,7 +179,6 @@ function LibraryViewBody({
                 dockedBarActive={dockedBarActive}
                 isErrorRow={isErrorRow}
                 missingWorksCount={missingWorksCountQuery.data}
-                tagSuggestions={tagSuggestions}
                 searchQuery={searchQuery}
                 onClearSearch={() => nav.setSearchQuery("")}
                 selectedWork={selectedWork}

@@ -39,6 +39,8 @@ export interface IconButtonProps extends Omit<
   label: string;
   /** ツールチップの文言。省略時は label と同じ。null で出さない */
   tooltip?: string | null;
+  /** ツールチップの見出しの下に等幅で添える補足（パスなど） */
+  tooltipDetail?: string;
   /** ツールチップに併記するキー */
   shortcut?: Shortcut;
   /** 無効のときに tooltip の代わりに出す理由 */
@@ -56,6 +58,7 @@ export default function IconButton({
   icon: Icon,
   label,
   tooltip,
+  tooltipDetail,
   shortcut,
   disabledReason,
   size = "md",
@@ -102,7 +105,11 @@ export default function IconButton({
   );
 
   return (
-    <WithTooltip content={tipText} shortcut={looksDisabled ? undefined : shortcut}>
+    <WithTooltip
+      content={tipText}
+      detail={looksDisabled ? undefined : tooltipDetail}
+      shortcut={looksDisabled ? undefined : shortcut}
+    >
       {button}
     </WithTooltip>
   );

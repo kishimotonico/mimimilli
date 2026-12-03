@@ -30,6 +30,7 @@
 @import "./file-stage.css" layer(components);
 @import "./file-preview.css" layer(components);
 @import "./work-preview.css" layer(components);
+@import "./work-page.css" layer(components);
 @import "./work-play-button.css" layer(components);
 @import "./work-status-warnings.css" layer(components);
 @import "./work-edit-notice.css" layer(components);

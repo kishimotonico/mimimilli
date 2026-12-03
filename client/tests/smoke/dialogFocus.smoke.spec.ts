@@ -39,18 +39,3 @@ test("確認ダイアログの backdrop ではフォーカスを失わず、Esc 
   await expect(opener).toBeFocused();
   assertNoErrors(tracker);
 });
-
-test("保護タグの削除を確定して開いた元のチップが消えても、フォーカスはタグ編集のボタンへ戻る", async ({
-  page,
-}) => {
-  const tracker = trackErrors(page);
-  await openApp(page);
-  await page.getByText("ツンデレ後輩との放課後トレーニング", { exact: false }).first().click();
-  await page.getByRole("button", { name: "タグを編集" }).click();
-  await page.getByRole("button", { name: "タグ「天音かなで」を削除" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "保護タグの削除" });
-  await confirm.getByRole("button", { name: "削除する" }).click();
-  await expect(confirm).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "タグ編集を終了" })).toBeFocused();
-  assertNoErrors(tracker);
-});

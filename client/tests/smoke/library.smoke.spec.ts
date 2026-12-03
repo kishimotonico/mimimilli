@@ -337,19 +337,18 @@ async function unregisterTargetOf(
   return { id: target.id, neighborId: target.next };
 }
 
-test("詳細パネルの「その他」メニューから登録解除できる（確認ダイアログ経由、パネルは閉じ一覧から消える）", async ({
+test("詳細パネルの行方不明の警告から登録解除できる（確認ダイアログ経由、パネルは閉じ一覧から消える）", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
   await openApp(page);
 
-  await page.getByText("添い寝カフェへようこそ", { exact: false }).click();
-  const { id, neighborId } = await unregisterTargetOf(page, "添い寝カフェへようこそ");
+  await page.getByText("お気に入りだった朗読劇", { exact: false }).click();
+  const { id, neighborId } = await unregisterTargetOf(page, "お気に入りだった朗読劇");
 
   const panel = page.locator(".mle-prv");
   await expect(panel).toBeVisible();
-  await panel.getByRole("button", { name: "その他" }).click();
-  await page.getByRole("menu").getByRole("menuitem", { name: "登録解除" }).click();
+  await panel.getByRole("button", { name: "登録解除" }).click();
 
   const dialog = page.getByRole("alertdialog", { name: "登録解除" });
   await expect(dialog).toBeVisible();
@@ -357,7 +356,7 @@ test("詳細パネルの「その他」メニューから登録解除できる�
 
   await expect(panel).toBeHidden();
   await expect(
-    page.locator(".mll-results").getByText("添い寝カフェへようこそ", { exact: false }),
+    page.locator(".mll-results").getByText("お気に入りだった朗読劇", { exact: false }),
   ).toBeHidden();
   await expect(page.getByText("を登録解除しました", { exact: false })).toBeVisible();
   // フォーカスは、繰り上がった隣の行へ移る
@@ -375,7 +374,7 @@ test("作品詳細ページから登録解除すると、ライブラリへ戻�
 
   await page.getByText("添い寝カフェへようこそ", { exact: false }).click();
   const { id, neighborId } = await unregisterTargetOf(page, "添い寝カフェへようこそ");
-  await page.locator(".mle-prv").getByRole("button", { name: "全画面へ展開" }).click();
+  await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
   await expect(page).toHaveURL(/\/work\//);
 
   await page.getByRole("button", { name: "その他" }).last().click();
@@ -427,22 +426,17 @@ test("詳細パネル: 再開ボタンが正しいアクセシブル名で表示
   assertNoErrors(tracker);
 });
 
-test("詳細パネル: 編集モードでのみタグ削除ボタンが現れる", async ({ page }) => {
+test("詳細パネル: 見るだけで、タグの追加・削除や編集の入口が出ない", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);
 
   await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
 
   const panel = page.locator(".mle-prv");
-  const removeButtons = panel.getByRole("button", { name: /^タグ「.+」を削除$/ });
-  await expect(removeButtons.first()).toBeHidden();
-
-  // 誤操作防止のため既定は非表示。「タグを編集」で編集モードに入って初めて現れる。
-  await panel.getByRole("button", { name: "タグを編集" }).click();
-  await expect(removeButtons.first()).toBeVisible();
-
-  await panel.getByRole("button", { name: "タグを追加" }).click();
-  await expect(panel.getByRole("combobox", { name: "追加するタグ" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "タグ「囁き」で絞り込む" })).toBeVisible();
+  for (const name of [/^タグ「.+」を削除$/, "タグを編集", "タグを追加", "作品を編集", "その他"]) {
+    await expect(panel.getByRole("button", { name })).toHaveCount(0);
+  }
 
   assertNoErrors(tracker);
 });
@@ -467,9 +461,7 @@ test("詳細パネル: タグクリックで1クリックそのタグの作品�
   assertNoErrors(tracker);
 });
 
-test("詳細パネル: 「全画面へ展開」で全画面詳細へ遷移し、戻るでパネル状態に戻る", async ({
-  page,
-}) => {
+test("詳細パネル: 「作品ページ」で作品ページへ遷移し、戻るでパネル状態に戻る", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);
 
@@ -477,103 +469,17 @@ test("詳細パネル: 「全画面へ展開」で全画面詳細へ遷移し、
 
   const panel = page.locator(".mle-prv");
   await expect(panel).toBeVisible();
-  await panel.getByRole("button", { name: "全画面へ展開" }).click();
+  await panel.getByRole("button", { name: "作品ページ", exact: true }).click();
 
   await expect(page).toHaveURL(/\/work\//);
   await expect(
     page.getByRole("heading", { name: "夜更けの図書室で囁き朗読", exact: false }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "作品を編集" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ファイルで開く" })).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/library\//);
   await expect(panel).toBeVisible();
-
-  assertNoErrors(tracker);
-});
-
-test("作品編集: 関連URLを追加できる", async ({ page }) => {
-  const tracker = trackErrors(page);
-  await openApp(page);
-
-  await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
-  const panel = page.locator(".mle-prv");
-  await panel.getByRole("button", { name: "作品を編集" }).click();
-
-  const dialog = page.getByRole("dialog", { name: "作品を編集" });
-  await dialog.getByRole("button", { name: "URLを追加" }).click();
-  await dialog.getByLabel("URLラベル").last().fill("公式");
-  await dialog
-    .getByLabel(/^URL \d+$/)
-    .last()
-    .fill("https://example.com/work");
-  await dialog.locator("footer").getByRole("button", { name: "保存" }).click();
-  await dialog.locator("footer").getByRole("button", { name: "閉じる" }).click();
-
-  await panel.getByRole("button", { name: "その他" }).click();
-  await expect(page.getByRole("menu").getByRole("menuitem", { name: "公式を開く" })).toBeVisible();
-
-  assertNoErrors(tracker);
-});
-
-test("作品編集: タグ追加の Esc は候補、ポップオーバー、ダイアログの順に一段ずつ閉じる", async ({
-  page,
-}) => {
-  const tracker = trackErrors(page);
-  await openApp(page);
-
-  await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
-  await page.locator(".mle-prv").getByRole("button", { name: "作品を編集" }).click();
-
-  const dialog = page.getByRole("dialog", { name: "作品を編集" });
-  await dialog.getByRole("button", { name: "タグを追加" }).click();
-  const popover = page.getByRole("dialog", { name: "タグを追加" });
-  const input = popover.getByRole("combobox", { name: "追加するタグ" });
-  await expect(input).toBeFocused();
-  await input.fill("癒");
-  const listbox = popover.getByRole("listbox");
-  await expect(listbox).toBeVisible();
-
-  await page.keyboard.press("Escape");
-  await expect(listbox).toBeHidden();
-  await expect(popover).toBeVisible();
-  await expect(dialog).toBeVisible();
-
-  await page.keyboard.press("Escape");
-  await expect(popover).toBeHidden();
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "タグを追加" })).toBeFocused();
-
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-
-  assertNoErrors(tracker);
-});
-
-test("作品編集: タイトルとタグをまとめて1回の保存で確定できる（一括draft保存）", async ({
-  page,
-}) => {
-  const tracker = trackErrors(page);
-  await openApp(page);
-
-  await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
-  const panel = page.locator(".mle-prv");
-  await panel.getByRole("button", { name: "作品を編集" }).click();
-
-  const dialog = page.getByRole("dialog", { name: "作品を編集" });
-  const titleInput = dialog.getByLabel("タイトル");
-  await expect(titleInput).toBeEnabled();
-  await titleInput.fill("改題した朗読劇");
-
-  // タグのdraft操作（既存タグの削除）もタイトルと一緒に1回の保存でまとめて確定する。
-  await dialog.getByRole("button", { name: "タグ「癒し系」を削除" }).click();
-
-  await dialog.locator("footer").getByRole("button", { name: "保存" }).click();
-  await expect(dialog.locator("footer").getByRole("button", { name: "保存" })).toBeDisabled();
-  await dialog.locator("footer").getByRole("button", { name: "閉じる" }).click();
-
-  await expect(panel.getByText("改題した朗読劇", { exact: false })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "タグ「癒し系」で絞り込む" })).toBeHidden();
 
   assertNoErrors(tracker);
 });
@@ -638,7 +544,7 @@ test("更新済みタブで変更内容を種類別に絞り込め、作品タ�
     .click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/work\//);
-  await expect(page.getByRole("button", { name: "作品を編集" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ファイルで開く" })).toBeVisible();
 
   assertNoErrors(tracker);
 });
@@ -918,7 +824,7 @@ test("サイドバー: アドレスバーのボタンと Ctrl+B で隠す・出�
   await expect(rail(page)).toHaveCount(0);
 
   await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
-  await page.locator(".mle-prv").getByRole("button", { name: "全画面へ展開" }).click();
+  await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
   await expect(page).toHaveURL(/\/work\//);
   await expect(rail(page)).toHaveCount(0);
 
@@ -941,7 +847,7 @@ test("作品詳細: サイドバーの選択中の行は元のスマートフォ
   await railRow(page, /^お気に入り/).click();
   await expect(page).toHaveURL(/\/library\/fav/);
   await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
-  await page.locator(".mle-prv").getByRole("button", { name: "全画面へ展開" }).click();
+  await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
   await expect(page).toHaveURL(/\/work\//);
 
   await expect(railRow(page, /^お気に入り/)).toHaveAttribute("aria-current", "true");
