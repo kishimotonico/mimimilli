@@ -28,7 +28,7 @@ interface SmartFolderSelectProps {
 }
 
 /** zag の select は空文字を値として選べない（閉じたトリガーの ←／Home が捨てる）ので、部品の中だけ番兵に写す */
-const EMPTY_VALUE = "\u0000empty";
+const EMPTY_VALUE = "__empty__";
 const toInner = (value: string) => (value === "" ? EMPTY_VALUE : value);
 const fromInner = (value: string) => (value === EMPTY_VALUE ? "" : value);
 
