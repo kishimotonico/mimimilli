@@ -1,4 +1,5 @@
 import { useEffect, useCallback } from "react";
+import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { hasDialogLayer, LAYER_CONTENT_SELECTOR } from "../../../shared/ui/layer/layerDom";
 
@@ -49,7 +50,7 @@ export function useGlobalShortcuts({
   // プレイヤー操作ボタンの Space は、keydown で開く Ark のトリガーより先に止める必要があるので capture で扱う。
   const handleControlSpace = useCallback(
     (e: KeyboardEvent) => {
-      if (e.code !== "Space" || isShortcutBlocked()) return;
+      if (!SHORTCUTS.togglePlay.matches(e) || isShortcutBlocked()) return;
       if (!(e.target instanceof Element) || e.target.closest(LAYER_CONTENT_SELECTOR)) return;
       if (!e.target.closest(PLAYER_CONTROL_SELECTOR)) return;
       e.preventDefault();
@@ -68,13 +69,13 @@ export function useGlobalShortcuts({
         return;
       if (SLIDER_OWNED_KEYS.has(e.code) && target.closest(SLIDER_SELECTOR)) return;
 
-      if (e.code === "Space") {
+      if (SHORTCUTS.togglePlay.matches(e)) {
         e.preventDefault();
         onTogglePlayRef.current();
-      } else if (e.code === "ArrowLeft") {
+      } else if (SHORTCUTS.seekBackward.matches(e)) {
         e.preventDefault();
         onSeekRelativeRef.current(-10);
-      } else if (e.code === "ArrowRight") {
+      } else if (SHORTCUTS.seekForward.matches(e)) {
         e.preventDefault();
         onSeekRelativeRef.current(10);
       }

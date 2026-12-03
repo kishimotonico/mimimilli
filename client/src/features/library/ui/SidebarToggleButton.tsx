@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { layerAtom } from "../../../entities/navigation/model/appRouteStore";
 import { librarySidebarOpenAtom } from "../model/sidebarAtoms";
+import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 import { I } from "../../../shared/ui/Icon";
 import { hasDialogLayer } from "../../../shared/ui/layer/layerDom";
 import IconButton from "../../../shared/ui/IconButton";
@@ -20,8 +21,7 @@ export default function SidebarToggleButton() {
   useEffect(() => {
     if (layerOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "b" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey)
-        return;
+      if (!SHORTCUTS.toggleSidebar.matches(e)) return;
       if (e.defaultPrevented || hasDialogLayer() || isEditableTarget(e.target)) return;
       e.preventDefault();
       setOpen((current) => !current);
@@ -35,7 +35,7 @@ export default function SidebarToggleButton() {
       size="sm"
       icon={I.panel}
       label="サイドバー"
-      title="サイドバー (Ctrl+B)"
+      shortcut={SHORTCUTS.toggleSidebar}
       active={open}
       className="!h-7 !w-7"
       onClick={() => setOpen((current) => !current)}

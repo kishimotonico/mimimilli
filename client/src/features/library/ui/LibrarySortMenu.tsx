@@ -36,7 +36,7 @@ export default function LibrarySortMenu() {
     // 一覧が無い間は既定の並びが分からないので操作させない
     return (
       <div className="flex items-center">
-        <IconButton size="sm" icon={I.sort} label="ソート" title="ソート" disabled />
+        <IconButton size="sm" icon={I.sort} label="ソート" disabled />
       </div>
     );
   }
@@ -109,7 +109,7 @@ function ReadySortMenu({
             size="sm"
             icon={I.sort}
             label="ソート"
-            title={buttonTitle}
+            tooltip={buttonTitle}
             active={menu.open}
           />
         </MotionMenuTrigger>
@@ -118,7 +118,7 @@ function ReadySortMenu({
             size="sm"
             icon={I.refresh}
             label="並べ直す"
-            title="別の順に並べ直す"
+            tooltip="別の順に並べ直す"
             onClick={() => reshuffle()}
           />
         )}

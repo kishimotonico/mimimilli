@@ -117,7 +117,7 @@ export default function TagPrefixRow({
       <IconButton
         icon={I.x}
         label={`prefix「${p.prefix}」を削除`}
-        title={p.protected ? PROTECTED_DELETE_TITLE : undefined}
+        disabledReason={p.protected ? PROTECTED_DELETE_TITLE : undefined}
         size="xs"
         tone="faint"
         disabled={deleteDisabled}

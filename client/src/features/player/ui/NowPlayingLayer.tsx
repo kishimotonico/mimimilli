@@ -6,6 +6,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef } from "react";
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
 import { closeLayerAtom, layerAtom } from "../../../entities/navigation/model/appRouteStore";
+import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 import { hasDialogLayer } from "../../../shared/ui/layer/layerDom";
 import IconButton from "../../../shared/ui/IconButton";
 import { I } from "../../../shared/ui/Icon";
@@ -19,7 +20,13 @@ interface NowPlayingLayerProps {
 }
 
 function handleEscape(event: KeyboardEvent, close: () => void) {
-  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
+  if (
+    !SHORTCUTS.closeNowPlaying.matches(event) ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.repeat
+  )
+    return;
   if (hasDialogLayer()) return;
   event.preventDefault();
   close();
@@ -92,7 +99,8 @@ export default function NowPlayingLayer({ onOpenWork, onTagClick }: NowPlayingLa
           size="md"
           icon={I.minimize}
           label="再生中を閉じる"
-          title="閉じる (Esc)"
+          tooltip="閉じる"
+          shortcut={SHORTCUTS.closeNowPlaying}
           onClick={() => close()}
           ref={closeButtonRef}
           className="mle-layer__close"

@@ -2,6 +2,8 @@
 // 作品一覧（works）・値一覧（value-list）のどちらも同じ viewMode に従うため、
 // 表示の種類に関わらずボタンの active 状態は viewMode と一致する。
 
+import { expectTooltip } from "../helpers/tooltip";
+import TooltipHost from "../../src/shared/ui/tooltip/TooltipHost";
 import { createElement } from "react";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -49,7 +51,11 @@ function renderAddressBar(options?: {
       createElement(
         JotaiProvider,
         { store },
-        createElement(LibraryNavigationProvider, null, createElement(AddressBar)),
+        createElement(
+          LibraryNavigationProvider,
+          null,
+          createElement(TooltipHost, null, createElement(AddressBar)),
+        ),
       ),
     ),
   );
@@ -77,24 +83,18 @@ describe("AddressBar のビュー切替ボタン", () => {
     expect(screen.getByLabelText("リスト")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("ファイルモードではリスト/グリッドに理由を示す title が付く", () => {
+  it("ファイルモードではリスト/グリッドに理由のツールチップが出る", async () => {
     renderAddressBar({ mode: "files" });
 
-    expect(screen.getByLabelText("リスト")).toHaveAttribute(
-      "title",
-      "ファイルモードはカラム表示のみ",
-    );
-    expect(screen.getByLabelText("グリッド")).toHaveAttribute(
-      "title",
-      "ファイルモードはカラム表示のみ",
-    );
+    await expectTooltip(screen.getByLabelText("リスト"), "ファイルモードはカラム表示のみ");
+    await expectTooltip(screen.getByLabelText("グリッド"), "ファイルモードはカラム表示のみ");
   });
 
-  it("「その他」ボタンは未実装のため disabled で title が付く", () => {
+  it("「その他」ボタンは未実装のため disabled で理由のツールチップが出る", async () => {
     renderAddressBar();
 
     expect(screen.getByLabelText("その他")).toBeDisabled();
-    expect(screen.getByLabelText("その他")).toHaveAttribute("title", "近日実装");
+    await expectTooltip(screen.getByLabelText("その他"), "近日実装");
   });
 
   it("ファイルモードでは「その他」ボタンが有効になり、現在地の絶対パスをコピーできる", async () => {

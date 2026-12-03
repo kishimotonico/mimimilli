@@ -7,6 +7,8 @@ import type { TagPrefix } from "@mimimilli/shared";
 import TagPrefixSettings from "../../src/features/settings/ui/TagPrefixSettings";
 import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
 import { buildTagPrefix } from "../helpers/builders";
+import { expectTooltip } from "../helpers/tooltip";
+import TooltipHost from "../../src/shared/ui/tooltip/TooltipHost";
 
 const PREFIXES: TagPrefix[] = [
   buildTagPrefix({ prefix: "cv", label: "CV", color: "cv", protected: true, order: 0 }),
@@ -20,7 +22,11 @@ function renderSettings() {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
-    createElement(QueryClientProvider, { client: queryClient }, createElement(TagPrefixSettings)),
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(TooltipHost, null, createElement(TagPrefixSettings)),
+    ),
   );
 }
 
@@ -39,12 +45,12 @@ describe("TagPrefixSettings", () => {
     });
   });
 
-  it("保護中のprefixは削除ボタンが無効で理由がtitleに出る", async () => {
+  it("保護中のprefixは削除ボタンが無効で理由がツールチップに出る", async () => {
     renderSettings();
     const button = await screen.findByRole("button", { name: "prefix「cv」を削除" });
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute(
-      "title",
+    await expectTooltip(
+      button,
       "保護中のprefixは削除できません。削除するには「保護」のチェックを外してください",
     );
   });

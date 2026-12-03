@@ -49,6 +49,55 @@
                   "../../../../../app/**"
                 ],
                 "message": "shared から entities/features/app への import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/client/src/shared/ui/tooltip/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/entities/**",
+                  "../entities/**",
+                  "../../entities/**",
+                  "../../../entities/**",
+                  "../../../../entities/**",
+                  "../../../../../entities/**"
+                ],
+                "message": "shared から entities/features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/**",
+                  "../features/**",
+                  "../../features/**",
+                  "../../../features/**",
+                  "../../../../features/**",
+                  "../../../../../features/**"
+                ],
+                "message": "shared から entities/features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "shared から entities/features/app への import は禁止"
               }
             ]
           }
@@ -83,6 +132,10 @@
                   "../../../../../app/**"
                 ],
                 "message": "entities から features/app への import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -183,6 +236,10 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/dlsite から features/setup への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -283,6 +340,10 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/files から features/setup への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -383,6 +444,10 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/library から features/setup への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -483,6 +548,10 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/navigation から features/setup への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -583,6 +652,10 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/player から features/setup への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -683,6 +756,10 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/scan から features/setup への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -783,6 +860,10 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/settings から features/setup への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -883,6 +964,10 @@
                   "../../../../../settings/**"
                 ],
                 "message": "features/setup から features/settings への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -1042,6 +1127,10 @@
               {
                 "group": ["**/features/**/model/**", "!**/features/files/model/types"],
                 "message": "App.tsx は features/*/model 配下を import しない（型モジュールのみ許可）"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               }
             ]
           }
@@ -1054,5 +1143,18 @@
         "jsx-a11y/media-has-caption": "off"
       }
     }
-  ]
+  ],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@ark-ui/react/tooltip"],
+            "message": "@ark-ui/react/tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+          }
+        ]
+      }
+    ]
+  }
 }
