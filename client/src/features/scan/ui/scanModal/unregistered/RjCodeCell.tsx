@@ -1,3 +1,4 @@
+import WithTooltip from "../../../../../shared/ui/tooltip/WithTooltip";
 import { useEffect, useRef, useState } from "react";
 import { NO_AUTOFILL_PROPS } from "../../../../../shared/ui/noAutofill";
 import { cn } from "../../../../../shared/lib/cn";
@@ -80,20 +81,22 @@ function RjCodeButton({
   onStartEdit: () => void;
 }) {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onStartEdit}
-      title="クリックしてRJコードを編集"
-      style={{ height: RJ_CELL_HEIGHT }}
-      className={cn(
-        CELL_BOX,
-        "border border-transparent text-left hover:bg-paper-2",
-        invalid ? "text-[var(--state-danger)]" : shown ? "text-ink-1" : "text-ink-3",
-      )}
-    >
-      {shown ?? "—"}
-    </button>
+    <WithTooltip content="RJコードを編集">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onStartEdit}
+        data-testid="rj-code-cell"
+        style={{ height: RJ_CELL_HEIGHT }}
+        className={cn(
+          CELL_BOX,
+          "border border-transparent text-left hover:bg-paper-2",
+          invalid ? "text-[var(--state-danger)]" : shown ? "text-ink-1" : "text-ink-3",
+        )}
+      >
+        {shown ?? "—"}
+      </button>
+    </WithTooltip>
   );
 }
 

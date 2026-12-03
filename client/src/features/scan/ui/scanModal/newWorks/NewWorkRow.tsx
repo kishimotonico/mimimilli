@@ -1,4 +1,5 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- 仮想リストの行は絶対配置の div で組むため、tr/td ではなく role=row/cell で ARIA table 構造を与える */
+import WithTooltip from "../../../../../shared/ui/tooltip/WithTooltip";
 import { hasRjCode, type WorkListItem, type WorkspacePath } from "@mimimilli/shared";
 import CoverImg from "../../../../../entities/work/ui/CoverImg";
 import { selectFixedCoverThumbnailWidth } from "../../../../../entities/work/ui/coverThumbnailWidth";
@@ -83,14 +84,16 @@ export default function NewWorkRow({ work, edit, onOpenFiles, onOpenWorkDetail }
               >
                 {work.title}
               </button>
-              <button
-                type="button"
-                title="作品詳細を開く"
-                onClick={() => onOpenWorkDetail(work.id)}
-                className="shrink-0 rounded-[4px] p-0.5 text-ink-3 opacity-0 transition-opacity hover:text-ink-0 focus-visible:opacity-100 group-hover:opacity-100"
-              >
-                <I.ext size={12} />
-              </button>
+              <WithTooltip content="作品詳細を開く">
+                <button
+                  type="button"
+                  aria-label="作品詳細を開く"
+                  onClick={() => onOpenWorkDetail(work.id)}
+                  className="shrink-0 rounded-[4px] p-0.5 text-ink-3 opacity-0 transition-opacity hover:text-ink-0 focus-visible:opacity-100 group-hover:opacity-100"
+                >
+                  <I.ext size={12} />
+                </button>
+              </WithTooltip>
             </>
           )}
         </div>

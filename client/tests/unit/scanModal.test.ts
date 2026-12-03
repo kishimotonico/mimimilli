@@ -1597,7 +1597,7 @@ describe("ScanModal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /作品詳細を開く/ }));
     expect(onOpenWorkDetail).toHaveBeenCalledExactlyOnceWith(newWork.id);
-    const pathButton = screen.getByTitle(/^Filesで開く: /);
+    const pathButton = screen.getByRole("button", { name: "work-1" });
     fireEvent.click(pathButton);
     expect(onOpenFiles).toHaveBeenCalledOnce();
   });

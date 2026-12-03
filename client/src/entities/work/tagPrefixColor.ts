@@ -8,6 +8,14 @@ export const TAG_PREFIX_COLOR_CSS_VARS: Record<TagPrefixColorKey, string> = {
   cat: "var(--cat-color)",
 };
 
+/** 色見本など、color key を人に見せるときの名前。既定の prefix 定義の表示名に合わせる */
+export const TAG_PREFIX_COLOR_LABELS: Record<TagPrefixColorKey, string> = {
+  cv: "CV",
+  circle: "サークル",
+  series: "シリーズ",
+  cat: "カテゴリ",
+};
+
 const DEFAULT_TAG_PREFIX_COLOR_KEY: TagPrefixColorKey = "cat";
 
 /** prefix 定義の color key をインライン style 用の CSS 色値へ変換する */

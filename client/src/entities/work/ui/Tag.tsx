@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { resolveTagPrefix, type TagPrefix } from "@mimimilli/shared";
 import { parseTag } from "../model";
 import { tagPrefixColorToCss } from "../tagPrefixColor";
@@ -48,7 +49,7 @@ function RemoveSlot({
     );
   }
   if (!onRemove) return null;
-  return (
+  const button = (
     <button
       type="button"
       className={cn(REMOVE_BUTTON, failed && "opacity-100 text-[color:var(--r-coral)]")}
@@ -57,7 +58,6 @@ function RemoveSlot({
           ? `タグ「${value}」の削除に失敗しました。クリックして再試行`
           : `タグ「${value}」を削除`
       }
-      title={failed ? "削除に失敗しました。クリックして再試行" : undefined}
       onClick={(e) => {
         e.stopPropagation();
         onRemove();
@@ -65,6 +65,11 @@ function RemoveSlot({
     >
       {failed ? <I.refresh size={10} /> : "×"}
     </button>
+  );
+  return failed ? (
+    <WithTooltip content="削除に失敗しました。押すと再試行">{button}</WithTooltip>
+  ) : (
+    button
   );
 }
 

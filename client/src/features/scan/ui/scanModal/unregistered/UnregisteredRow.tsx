@@ -1,4 +1,5 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- 仮想リストの行は絶対配置の div で組むため、tr/td ではなく role=row/cell で ARIA table 構造を与える */
+import WithTooltip from "../../../../../shared/ui/tooltip/WithTooltip";
 import { memo } from "react";
 import type { ScanCandidate } from "@mimimilli/shared";
 import { getDlsiteCoverUrl } from "../../../../../entities/dlsite/dlsiteCoverUrl";
@@ -126,12 +127,11 @@ function UnregisteredRowView({
             {title}
           </span>
           {chip && (
-            <span
-              title={chip.hover}
-              className="inline-flex h-[17px] max-w-[240px] shrink-0 items-center truncate rounded-[4px] bg-[color-mix(in_oklch,var(--state-danger)_11%,transparent)] px-[7px] font-jp text-caption font-medium text-[var(--state-danger)]"
-            >
-              {chip.label}
-            </span>
+            <WithTooltip content={chip.hover}>
+              <span className="inline-flex h-[17px] max-w-[240px] shrink-0 items-center truncate rounded-[4px] bg-[color-mix(in_oklch,var(--state-danger)_11%,transparent)] px-[7px] font-jp text-caption font-medium text-[var(--state-danger)]">
+                {chip.label}
+              </span>
+            </WithTooltip>
           )}
         </span>
         <span className="truncate font-mono text-secondary text-ink-2" title={path}>

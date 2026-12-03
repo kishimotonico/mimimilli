@@ -45,10 +45,7 @@ describe("TagPrefixSettings", () => {
     renderSettings();
     const button = await screen.findByRole("button", { name: "prefix「cv」を削除" });
     expect(button).toBeDisabled();
-    await expectTooltip(
-      button,
-      "保護中のprefixは削除できません。削除するには「保護」のチェックを外してください",
-    );
+    await expectTooltip(button, "保護中のため削除できません");
   });
 
   it("保護されていないprefixは確認ダイアログを経由して削除する", async () => {
@@ -82,7 +79,7 @@ describe("TagPrefixSettings", () => {
 
   it("ラベル編集はIME変換中のEnterで確定せず、変換後のEnterで確定する", async () => {
     renderSettings();
-    const [labelButton] = await screen.findAllByTitle("クリックしてラベルを編集");
+    const labelButton = await screen.findByRole("button", { name: /^CV\s*cv\// });
     fireEvent.click(labelButton);
     const input = screen.getByLabelText(/のラベル$/);
     fireEvent.change(input, { target: { value: "あたらしい" } });

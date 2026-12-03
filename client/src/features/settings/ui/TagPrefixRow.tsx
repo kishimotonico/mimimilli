@@ -1,3 +1,4 @@
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import type { RefObject } from "react";
 import type { TagPrefix, TagPrefixColorKey } from "@mimimilli/shared";
 import IconButton from "../../../shared/ui/IconButton";
@@ -9,9 +10,8 @@ import { ColorSwatches } from "./ColorSwatches";
 const TOGGLE_LABEL_CLASS =
   "inline-flex items-center gap-1 font-sans text-secondary text-ink-2 cursor-pointer whitespace-nowrap";
 
-/** 保護中の prefix を削除できない理由。削除ボタンの title に出す */
-const PROTECTED_DELETE_TITLE =
-  "保護中のprefixは削除できません。削除するには「保護」のチェックを外してください";
+/** 保護中の prefix を削除できない理由。削除ボタンのツールチップに出す */
+const PROTECTED_DELETE_REASON = "保護中のため削除できません";
 
 interface TagPrefixRowProps {
   prefix: TagPrefix;
@@ -92,32 +92,35 @@ export default function TagPrefixRow({
           className="h-[24px] flex-1 rounded-1 px-1.5 text-ink-1"
         />
       ) : (
-        <button
-          type="button"
-          onClick={onStartEditLabel}
-          title="クリックしてラベルを編集"
-          className="min-w-0 flex-1 cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap rounded-1 px-1 py-0.5 text-left text-body text-ink-1 hover:bg-paper-2"
-        >
-          {p.label}
-          <span className="ml-1.5 font-mono text-caption text-ink-2">{p.prefix}/</span>
-        </button>
+        <WithTooltip content="ラベルを編集">
+          <button
+            type="button"
+            onClick={onStartEditLabel}
+            className="min-w-0 flex-1 cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap rounded-1 px-1 py-0.5 text-left text-body text-ink-1 hover:bg-paper-2"
+          >
+            {p.label}
+            <span className="ml-1.5 font-mono text-caption text-ink-2">{p.prefix}/</span>
+          </button>
+        </WithTooltip>
       )}
 
       <ColorSwatches value={p.color} disabled={isMutating} onChange={onColorChange} />
 
-      <label className={TOGGLE_LABEL_CLASS} title="このprefixのタグを削除・編集するとき確認を挟む">
-        <input
-          type="checkbox"
-          checked={p.protected}
-          disabled={isMutating}
-          onChange={(e) => onProtectedChange(e.target.checked)}
-        />
-        保護
-      </label>
+      <WithTooltip content="削除・編集の前に確認する">
+        <label className={TOGGLE_LABEL_CLASS}>
+          <input
+            type="checkbox"
+            checked={p.protected}
+            disabled={isMutating}
+            onChange={(e) => onProtectedChange(e.target.checked)}
+          />
+          保護
+        </label>
+      </WithTooltip>
       <IconButton
         icon={I.x}
         label={`prefix「${p.prefix}」を削除`}
-        disabledReason={p.protected ? PROTECTED_DELETE_TITLE : undefined}
+        disabledReason={p.protected ? PROTECTED_DELETE_REASON : undefined}
         size="xs"
         tone="faint"
         disabled={deleteDisabled}
