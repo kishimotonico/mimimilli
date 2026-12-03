@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { describe, expect, it, vi } from "vitest";
-import NowPlayingScrub from "../../src/features/player/ui/NowPlayingScrub";
+import FocusSeek from "../../src/features/player/ui/FocusSeek";
 import { playerCurrentTimeAtom, playerDurationAtom } from "../../src/entities/player/model/atoms";
 import type { PlayerState } from "../../src/features/player/model/usePlayerState";
 
@@ -15,8 +15,7 @@ function renderScrub(abRepeat: PlayerState["abRepeat"], onSetABPointAt = vi.fn()
     createElement(
       JotaiProvider,
       { store },
-      createElement(NowPlayingScrub, {
-        mode: "normal",
+      createElement(FocusSeek, {
         onSeek: vi.fn(),
         abRepeat,
         onSetABPointAt,
@@ -26,7 +25,7 @@ function renderScrub(abRepeat: PlayerState["abRepeat"], onSetABPointAt = vi.fn()
   return { onSetABPointAt };
 }
 
-describe("NowPlayingScrub", () => {
+describe("FocusSeek", () => {
   it("AB両方が未設定のときはハンドルを表示しない", () => {
     renderScrub({ a: null, b: null });
     expect(screen.queryByRole("slider", { name: "AB区間の開始位置" })).not.toBeInTheDocument();

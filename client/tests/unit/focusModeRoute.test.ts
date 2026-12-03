@@ -6,7 +6,7 @@ import {
   appRouteStore,
   closeLayerAtom,
   leaveMissingWorkDetailAtom,
-  openNowPlayingLayerAtom,
+  openFocusModeAtom,
   setAppModeAtom,
 } from "../../src/entities/navigation/model/appRouteStore";
 import {
@@ -39,26 +39,26 @@ function openedStore(mode: Parameters<typeof seedAppMode>[1]) {
   const store = createStore();
   seedAppMode(store, mode);
   store.set(appRouteStore.sync.historyAvailabilityAtom, { canBack: true, canForward: false });
-  seedRoute(store, (route) => ({ ...route, layer: { kind: "nowPlaying" } }));
+  seedRoute(store, (route) => ({ ...route, layer: { kind: "focus" } }));
   return store;
 }
 
-describe("再生中の層の遷移", () => {
+describe("集中モード（層）の遷移", () => {
   it("開くと履歴を1件積み、URL は下の画面のまま", () => {
     const store = createStore();
     seedAppMode(store, "files");
-    store.set(openNowPlayingLayerAtom);
+    store.set(openFocusModeAtom);
 
     expect(pendingWrites(store)).toEqual(["push"]);
     const route = store.get(appRouteAtom);
     expect(route.mode).toBe("files");
-    expect(route.layer).toEqual({ kind: "nowPlaying" });
+    expect(route.layer).toEqual({ kind: "focus" });
     expect(appRouteCodec.serialize(route).url).toBe("/files");
   });
 
   it("開いている層をもう一度開こうとしても何もしない", () => {
     const store = openedStore("library");
-    store.set(openNowPlayingLayerAtom);
+    store.set(openFocusModeAtom);
     expect(pendingWrites(store)).toEqual([]);
   });
 
@@ -77,7 +77,7 @@ describe("再生中の層の遷移", () => {
     const store = openedStore("library");
     store.set(closeLayerAtom);
     seedRoute(store, (route) => ({ ...route, layer: null }));
-    seedRoute(store, (route) => ({ ...route, layer: { kind: "nowPlaying" } }));
+    seedRoute(store, (route) => ({ ...route, layer: { kind: "focus" } }));
     store.set(closeLayerAtom);
 
     expect(back).toHaveBeenCalledTimes(2);
@@ -110,6 +110,15 @@ describe("再生中の層の遷移", () => {
     seedAppMode(store, "library");
     store.set(openWorkDetailAtom, "RJ01");
     expect(pendingWrites(store)).toEqual(["push"]);
+  });
+
+  it("開いている作品ページへの遷移は何もしない", () => {
+    const store = createStore();
+    seedAppMode(store, { workDetail: "RJ01" });
+    const before = store.get(appRouteAtom);
+    store.set(openWorkDetailAtom, "RJ01");
+    expect(store.get(appRouteAtom)).toBe(before);
+    expect(pendingWrites(store)).toEqual([]);
   });
 
   it("層が開いているあいだの画面切り替えも、層のエントリーを置き換える", () => {
@@ -147,11 +156,11 @@ describe("再生中の層の遷移", () => {
     clearPendingOps(store);
 
     store.set(dropLibraryGroupAtom, "sf-x");
-    expect(store.get(appRouteAtom)).toMatchObject({ layer: { kind: "nowPlaying" } });
+    expect(store.get(appRouteAtom)).toMatchObject({ layer: { kind: "focus" } });
     expect(store.get(appRouteAtom).library.group).toBeNull();
 
     store.set(normalizeLibraryFolderAtom, defaultSmartFolders());
-    expect(store.get(appRouteAtom)).toMatchObject({ layer: { kind: "nowPlaying" } });
+    expect(store.get(appRouteAtom)).toMatchObject({ layer: { kind: "focus" } });
     expect(store.get(appRouteAtom).library.folderId).toBe("all");
     expect(pendingWrites(store)).toEqual(["replace", "replace"]);
   });
@@ -167,7 +176,7 @@ describe("再生中の層の遷移", () => {
     store.set(leaveMissingWorkDetailAtom, "work-a");
     expect(store.get(appRouteAtom)).toMatchObject({
       mode: "library",
-      layer: { kind: "nowPlaying" },
+      layer: { kind: "focus" },
     });
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
@@ -186,7 +195,7 @@ describe("再生中の層の遷移", () => {
 
     store.set(dropFilesSelectionOfAtom, workspacePath("dlsite/a.json"));
     expect(store.get(appRouteAtom).files.selectedRelPath).toBeNull();
-    expect(store.get(appRouteAtom).layer).toEqual({ kind: "nowPlaying" });
+    expect(store.get(appRouteAtom).layer).toEqual({ kind: "focus" });
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
 

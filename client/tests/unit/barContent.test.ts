@@ -34,7 +34,8 @@ function renderBar(currentTrackIndex: number) {
     onPrev: vi.fn(),
     onSeek: vi.fn(),
     onSwitchToPopup: vi.fn(),
-    onOpenNowPlaying: vi.fn(),
+    onOpenFocus: vi.fn(),
+    onOpenWorkPage: vi.fn(),
     onSetVolume: vi.fn(),
     onStop: vi.fn(),
     onRetryError: vi.fn(),
@@ -85,21 +86,24 @@ describe("BarContent", () => {
     expect(onSwitchToPopup).not.toHaveBeenCalled();
   });
 
-  it("展開ボタンはアクセシブル名を持ち、クリックでポップアップへ切り替わる", () => {
+  it("⌃でポップアップへ切り替わる", () => {
     const { onSwitchToPopup } = renderBar(0);
-    const expandButton = screen.getByRole("button", { name: "バーを展開" });
 
-    fireEvent.click(expandButton);
+    fireEvent.click(screen.getByRole("button", { name: "ポップアップ" }));
 
     expect(onSwitchToPopup).toHaveBeenCalledTimes(1);
   });
 
-  it("停止ボタンはポップアップへ切り替えずに onStop を呼ぶ", () => {
-    const { onStop, onSwitchToPopup } = renderBar(0);
+  it("⤢・×・作品名は、ポップアップへ切り替えずにそれぞれの操作を呼ぶ", () => {
+    const { onStop, onOpenFocus, onOpenWorkPage, onSwitchToPopup } = renderBar(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "再生を停止" }));
+    fireEvent.click(screen.getByRole("button", { name: "集中モード" }));
+    fireEvent.click(screen.getByRole("button", { name: "再生を終える" }));
+    fireEvent.click(screen.getByRole("button", { name: "Work 1" }));
 
+    expect(onOpenFocus).toHaveBeenCalledTimes(1);
     expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onOpenWorkPage).toHaveBeenCalledTimes(1);
     expect(onSwitchToPopup).not.toHaveBeenCalled();
   });
 

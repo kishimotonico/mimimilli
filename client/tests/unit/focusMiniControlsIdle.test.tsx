@@ -1,12 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { buildWork, buildWorkListItem } from "../helpers/builders";
-import { mockApi } from "../helpers/api";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { buildWorkListItem } from "../helpers/builders";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import NowPlayingView from "../../src/features/player/ui/NowPlayingView";
+import FocusMode from "../../src/features/player/ui/FocusMode";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";
-import { NOW_PLAYING_IMMERSIVE_IDLE_MS } from "../../src/features/player/model/useImmersiveIdle";
+import { FOCUS_IDLE_MS } from "../../src/features/player/model/useFocusIdle";
+import { seedRoute } from "../helpers/route";
 
 const playerActions = {
   togglePlay: vi.fn(),
@@ -44,36 +43,28 @@ function baseCoreState() {
   };
 }
 
-function renderNowPlayingImmersive() {
-  mockApi({
-    "GET /api/works/:id": buildWork({ id: "work-1", tags: [] }),
-    "GET /api/tag-prefixes": [],
-  });
+function renderFocusMode() {
   const store = createStore();
   store.set(playerCoreAtom, baseCoreState());
+  seedRoute(store, (route) => ({ ...route, layer: { kind: "focus" } }));
   const { container } = render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <JotaiProvider store={store}>
-        <NowPlayingView onOpenWork={vi.fn()} onTagClick={vi.fn()} />
-      </JotaiProvider>
-    </QueryClientProvider>,
+    <JotaiProvider store={store}>
+      <FocusMode />
+    </JotaiProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "没入モードにする" }));
-  const miniControls = container.querySelector(".mle-nowplaying__immersive-minicontrols");
+  const miniControls = container.querySelector(".mle-focus__minicontrols");
   if (!(miniControls instanceof HTMLElement)) throw new Error("mini controls not found");
   return { store, miniControls };
 }
 
-describe("没入モードの音量スライダー", () => {
+describe("集中モードの音量スライダー", () => {
   afterEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
   });
 
-  it("スライダーのクリックは没入面の再生/一時停止へ伝わらない", () => {
-    const { miniControls } = renderNowPlayingImmersive();
+  it("スライダーのクリックは集中モードの面の再生/一時停止へ伝わらない", () => {
+    const { miniControls } = renderFocusMode();
 
     fireEvent.click(within(miniControls).getByRole("slider", { name: "音量", hidden: true }));
 
@@ -81,7 +72,7 @@ describe("没入モードの音量スライダー", () => {
   });
 });
 
-describe("没入モードのミニコントロールのidleフェード", () => {
+describe("集中モードのミニコントロールのidleフェード", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
@@ -90,12 +81,12 @@ describe("没入モードのミニコントロールのidleフェード", () => 
 
   it("無操作が既定時間続くとフェードし、マウス操作で復帰する", () => {
     vi.useFakeTimers();
-    const { miniControls } = renderNowPlayingImmersive();
+    const { miniControls } = renderFocusMode();
 
     expect(miniControls).not.toHaveClass("is-idle");
 
     act(() => {
-      vi.advanceTimersByTime(NOW_PLAYING_IMMERSIVE_IDLE_MS + 100);
+      vi.advanceTimersByTime(FOCUS_IDLE_MS + 100);
     });
     expect(miniControls).toHaveClass("is-idle");
     expect(miniControls).toHaveAttribute("aria-hidden", "true");
@@ -106,13 +97,13 @@ describe("没入モードのミニコントロールのidleフェード", () => 
     expect(miniControls).not.toHaveClass("is-idle");
   });
 
-  it("トラック切替では再表示されない（切替アイコン・タイトルとは異なるreset規則）", () => {
+  it("トラック切替では再表示されない（出るボタン・タイトルとは異なるreset規則）", () => {
     vi.useFakeTimers();
-    const { store, miniControls } = renderNowPlayingImmersive();
-    const toggle = screen.getByRole("button", { name: "通常表示に戻す" });
+    const { store, miniControls } = renderFocusMode();
+    const toggle = screen.getByRole("button", { name: "集中モードを出る" });
 
     act(() => {
-      vi.advanceTimersByTime(NOW_PLAYING_IMMERSIVE_IDLE_MS + 100);
+      vi.advanceTimersByTime(FOCUS_IDLE_MS + 100);
     });
     expect(miniControls).toHaveClass("is-idle");
     expect(toggle).toHaveClass("is-idle");
@@ -121,7 +112,7 @@ describe("没入モードのミニコントロールのidleフェード", () => 
       store.set(playerCoreAtom, { ...baseCoreState(), currentTrackIndex: 1 });
     });
 
-    // 切替アイコン・タイトルはトラック切替で再表示されるが、ミニコントロールは対象外。
+    // 出るボタン・タイトルはトラック切替で再表示されるが、ミニコントロールは対象外。
     expect(toggle).not.toHaveClass("is-idle");
     expect(miniControls).toHaveClass("is-idle");
   });

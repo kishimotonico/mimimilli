@@ -1,42 +1,51 @@
 import { StrictMode, useRef } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { buildWork, buildWorkListItem } from "../helpers/builders";
-import { mockApi } from "../helpers/api";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { buildWorkListItem } from "../helpers/builders";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkResultsDismiss } from "../../src/features/library/ui/useWorkResultsDismiss";
-import NowPlayingLayer from "../../src/features/player/ui/NowPlayingLayer";
+import FocusMode from "../../src/features/player/ui/FocusMode";
+import AppShell from "../../src/app/AppShell";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";
 import { appRouteAtom, appRouteStore } from "../../src/entities/navigation/model/appRouteStore";
-import { nowPlayingViewModeAtom } from "../../src/features/player/model/playerPresentationAtoms";
+import { FOCUS_IDLE_MS } from "../../src/features/player/model/useFocusIdle";
 import { seedAppMode, seedRoute } from "../helpers/route";
 
+const playerActions = {
+  togglePlay: vi.fn(),
+  nextTrack: vi.fn(),
+  prevTrack: vi.fn(),
+  seek: vi.fn(),
+  setVolume: vi.fn(),
+  setPlaybackRate: vi.fn(),
+  setABPointAt: vi.fn(),
+};
+
 vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({
-    togglePlay: vi.fn(),
-    nextTrack: vi.fn(),
-    prevTrack: vi.fn(),
-    seek: vi.fn(),
-    seekRelative: vi.fn(),
-    setVolume: vi.fn(),
-    setLoop: vi.fn(),
-    setChannelSwap: vi.fn(),
-    setPlaybackRate: vi.fn(),
-    setTrackIndex: vi.fn(),
-    setABPoint: vi.fn(),
-    setABPointAt: vi.fn(),
-    clearABRepeat: vi.fn(),
-    retryPlayback: vi.fn(),
-    dismissError: vi.fn(),
-  }),
+  usePlayerActions: () => playerActions,
 }));
 
 function DismissProbe({ onDeselect }: { onDeselect: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useWorkResultsDismiss(true, onDeselect, ref, "button");
   return <div ref={ref} />;
+}
+
+function seedStore({ playing, canBack = true }: { playing: boolean; canBack?: boolean }) {
+  const store = createStore();
+  seedAppMode(store, "library");
+  store.set(appRouteStore.sync.historyAvailabilityAtom, { canBack, canForward: false });
+  seedRoute(store, (route) => ({ ...route, layer: { kind: "focus" } }));
+  if (playing) {
+    store.set(playerCoreAtom, {
+      ...PLAYER_CORE_INITIAL,
+      currentTrackIndex: 0,
+      currentWork: buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 }),
+      tracks: [{ id: "track-1", title: "Track 1", file: "audio/track-1.wav" }],
+    });
+  }
+  return store;
 }
 
 function setup({
@@ -48,53 +57,38 @@ function setup({
   canBack?: boolean;
   onDeselect?: () => void;
 }) {
-  mockApi({
-    "GET /api/works/:id": buildWork({ id: "work-1", tags: [] }),
-    "GET /api/tag-prefixes": [],
-  });
-  const store = createStore();
-  seedAppMode(store, "library");
-  store.set(appRouteStore.sync.historyAvailabilityAtom, { canBack, canForward: false });
-  seedRoute(store, (route) => ({ ...route, layer: { kind: "nowPlaying" } }));
-  if (playing) {
-    store.set(playerCoreAtom, {
-      ...PLAYER_CORE_INITIAL,
-      currentTrackIndex: 0,
-      currentWork: buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 }),
-      tracks: [{ id: "track-1", title: "Track 1", file: "audio/track-1.wav" }],
-    });
-  }
+  const store = seedStore({ playing, canBack });
   render(
     <StrictMode>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <JotaiProvider store={store}>
-          {onDeselect && <DismissProbe onDeselect={onDeselect} />}
-          <NowPlayingLayer onOpenWork={vi.fn()} onTagClick={vi.fn()} />
-        </JotaiProvider>
-      </QueryClientProvider>
+      <JotaiProvider store={store}>
+        {onDeselect && <DismissProbe onDeselect={onDeselect} />}
+        <FocusMode />
+      </JotaiProvider>
     </StrictMode>,
   );
   return store;
 }
 
-describe("NowPlayingLayer", () => {
+const exitButton = () => screen.getByRole("button", { name: "集中モードを出る" });
+
+describe("集中モード", () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.clearAllMocks();
     localStorage.clear();
   });
 
-  it("再生していないのに層が開いていたら、履歴を1件だけ戻る", () => {
+  it("再生していないのに開いていたら、履歴を1件だけ戻る", () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     setup({ playing: false });
 
-    expect(screen.queryByRole("region", { name: "再生中" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "集中モード" })).toBeNull();
     expect(back).toHaveBeenCalledOnce();
   });
 
-  it("再生していないのに層が開いていて戻り先が無ければ、置き換えで層を外す", () => {
+  it("再生していないのに開いていて戻り先が無ければ、置き換えで外す", () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     const store = setup({ playing: false, canBack: false });
 
@@ -102,28 +96,25 @@ describe("NowPlayingLayer", () => {
     expect(store.get(appRouteAtom).layer).toBeNull();
   });
 
-  it("再生中は層を出し、Esc で閉じる（通常表示でも没入でも、没入の設定は変えない）", () => {
+  it("再生中は全面に出し、Esc で閉じる", () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
-    const store = setup({ playing: true });
-    expect(screen.getByRole("region", { name: "再生中" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "没入モードにする" }));
-    expect(store.get(nowPlayingViewModeAtom)).toBe("immersive");
+    setup({ playing: true });
+    expect(screen.getByRole("region", { name: "集中モード" })).toBeInTheDocument();
 
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(back).toHaveBeenCalledOnce();
-    expect(store.get(nowPlayingViewModeAtom)).toBe("immersive");
   });
 
-  it("閉じるボタンで閉じる", () => {
+  it("⤡ で閉じる", () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     setup({ playing: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "再生中を閉じる" }));
+    fireEvent.click(exitButton());
     expect(back).toHaveBeenCalledOnce();
+    expect(playerActions.togglePlay).not.toHaveBeenCalled();
   });
 
-  it("モーダルが開いているあいだの Esc は層を閉じない", () => {
+  it("モーダルが開いているあいだの Esc では閉じない", () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     setup({ playing: true });
     const dialog = document.createElement("div");
@@ -136,7 +127,7 @@ describe("NowPlayingLayer", () => {
     expect(back).not.toHaveBeenCalled();
   });
 
-  it("速度メニューを開いたEscはメニューだけを閉じ、2回目のEscで層が閉じる", async () => {
+  it("速度メニューを開いた Esc はメニューだけを閉じ、2回目の Esc で集中モードが閉じる", async () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     setup({ playing: true });
 
@@ -151,7 +142,7 @@ describe("NowPlayingLayer", () => {
     expect(back).toHaveBeenCalledOnce();
   });
 
-  it("選択中の作品があるライブラリの上で Esc を押しても、層だけが閉じて選択は残る", () => {
+  it("選択中の作品があるライブラリの上で Esc を押しても、集中モードだけが閉じて選択は残る", () => {
     const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
     const onDeselect = vi.fn();
     setup({ playing: true, onDeselect });
@@ -161,7 +152,32 @@ describe("NowPlayingLayer", () => {
     expect(onDeselect).not.toHaveBeenCalled();
   });
 
-  it("開くと閉じるボタンへフォーカスし、閉じると開く前の要素へ戻す（StrictMode でも opener を取り違えない）", () => {
+  it("面のクリックで再生/一時停止し、シーク行のクリックは伝えない", () => {
+    setup({ playing: true });
+
+    fireEvent.click(screen.getByTestId("focus-seek-row"));
+    expect(playerActions.togglePlay).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("region", { name: "集中モード" }));
+    expect(playerActions.togglePlay).toHaveBeenCalledOnce();
+  });
+
+  it("無操作が既定時間続くと ⤡ とタイトルがフェードし、操作で戻る", () => {
+    vi.useFakeTimers();
+    setup({ playing: true });
+    const exit = exitButton();
+    act(() => {
+      vi.advanceTimersByTime(FOCUS_IDLE_MS + 100);
+    });
+    expect(exit).toHaveClass("is-idle");
+
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+    });
+    expect(exit).not.toHaveClass("is-idle");
+  });
+
+  it("開くと ⤡ へフォーカスし、閉じると開く前の要素へ戻す（StrictMode でも取り違えない）", () => {
     vi.useFakeTimers();
     const opener = document.createElement("button");
     document.body.append(opener);
@@ -170,10 +186,10 @@ describe("NowPlayingLayer", () => {
     act(() => {
       vi.runAllTimers();
     });
-    expect(screen.getByRole("button", { name: "再生中を閉じる" })).toHaveFocus();
+    expect(exitButton()).toHaveFocus();
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "再生中を閉じる" }));
+      fireEvent.click(exitButton());
     });
     act(() => {
       vi.runAllTimers();
@@ -181,13 +197,12 @@ describe("NowPlayingLayer", () => {
     expect(store.get(appRouteAtom).layer).toBeNull();
     expect(opener).toHaveFocus();
     opener.remove();
-    vi.useRealTimers();
   });
 
-  it("開く前のフォーカスが body のときは、閉じると ⤢ へ戻す", () => {
+  it("開く前のフォーカスが body のときは、閉じるとバー・ポップアップの ⤢ へ戻す", () => {
     vi.useFakeTimers();
     const entry = document.createElement("button");
-    entry.setAttribute("data-np-open", "");
+    entry.setAttribute("data-focus-open", "");
     document.body.append(entry);
     (document.activeElement as HTMLElement | null)?.blur();
     const store = setup({ playing: true, canBack: false });
@@ -196,7 +211,7 @@ describe("NowPlayingLayer", () => {
     });
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "再生中を閉じる" }));
+      fireEvent.click(exitButton());
     });
     act(() => {
       vi.runAllTimers();
@@ -204,6 +219,30 @@ describe("NowPlayingLayer", () => {
     expect(store.get(appRouteAtom).layer).toBeNull();
     expect(entry).toHaveFocus();
     entry.remove();
-    vi.useRealTimers();
+  });
+
+  it("開いているあいだ、アプリシェルと再生バー・ポップアップを操作できなくする", () => {
+    const store = seedStore({ playing: true });
+    const { container } = render(
+      <JotaiProvider store={store}>
+        <AppShell
+          topBar={<header>top</header>}
+          addressBar={<nav>address</nav>}
+          sidebar={<aside>side</aside>}
+          body={<p>body</p>}
+          layer={null}
+          transportBar={<div data-testid="dock">dock</div>}
+        />
+      </JotaiProvider>,
+    );
+
+    expect(container.querySelector(".mle-frame")).toHaveAttribute("inert");
+    expect(screen.getByTestId("dock").parentElement).toHaveAttribute("inert");
+
+    act(() => {
+      seedRoute(store, (route) => ({ ...route, layer: null }));
+    });
+    expect(container.querySelector(".mle-frame")).not.toHaveAttribute("inert");
+    expect(screen.getByTestId("dock").parentElement).not.toHaveAttribute("inert");
   });
 });

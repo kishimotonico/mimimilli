@@ -163,10 +163,13 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(overflowing, "横方向スクロールが発生している").toBe(false);
 }
 
-/** 再生バーの ⤢ で再生中の層を開く */
-export async function openNowPlayingFromBar(page: Page) {
-  await page.locator(".mle-bar1").getByRole("button", { name: "再生中を開く" }).click();
-  await expect(page.locator(".mle-layer")).toBeVisible();
+/** 集中モードの面 */
+export const focusMode = (page: Page) => page.getByRole("region", { name: "集中モード" });
+
+/** 再生バーの ⤢ で集中モードを開く */
+export async function openFocusFromBar(page: Page) {
+  await page.locator(".mle-bar1").getByRole("button", { name: "集中モード" }).click();
+  await expect(focusMode(page)).toBeVisible();
 }
 
 /** 表示中のトースト本体（Ark UI の Toast の root） */

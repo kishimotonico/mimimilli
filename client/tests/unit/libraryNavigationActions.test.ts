@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { openNowPlayingLayerAtom } from "../../src/entities/navigation/model/appRouteStore";
+import { openFocusModeAtom } from "../../src/entities/navigation/model/appRouteStore";
 import { nt, nts } from "../helpers/tag";
 import { clearPendingOps, pendingWrites, seedAppMode, seedLibraryRoute } from "../helpers/route";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
@@ -462,14 +462,14 @@ describe("履歴の積み方", () => {
   it("await の間に層を開いた・別の画面へ移った・作品詳細の別の作品へ移ったときは、何もせず今の状態を保つ", () => {
     const layered = setup({ folderId: "sf-own", sort: "title-asc", selectedTags: nts(["ASMR"]) });
     const started = layered.get(appRouteAtom);
-    layered.set(openNowPlayingLayerAtom);
+    layered.set(openFocusModeAtom);
     clearPendingOps(layered);
 
     layered.set(settleLibraryFolderAtom, started, "sf-new");
 
     expect(layered.get(appRouteAtom)).toMatchObject({
       mode: "library",
-      layer: { kind: "nowPlaying" },
+      layer: { kind: "focus" },
     });
     expect(lib(layered)).toMatchObject({
       folderId: "sf-own",

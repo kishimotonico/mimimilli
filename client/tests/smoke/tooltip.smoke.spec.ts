@@ -1,7 +1,7 @@
 // ツールチップ（Ark UI の Tooltip を共有 Root で出す）の動作確認。
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, openNowPlayingFromBar, trackErrors } from "./support";
+import { assertNoErrors, focusMode, openApp, openFocusFromBar, trackErrors } from "./support";
 
 const tooltip = (page: Page) => page.getByRole("tooltip");
 
@@ -58,22 +58,20 @@ test("ツールチップ: 層のトリガーでは、層を開いたあと戻っ
   assertNoErrors(tracker);
 });
 
-test("ツールチップ: 没入モードでは反転し、表示中の Esc は層を閉じる", async ({ page }) => {
+test("ツールチップ: 集中モードでは反転し、表示中の Esc は集中モードを閉じる", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);
 
   await page.getByText("ツンデレ後輩ちゃんの秘密のお世話ボイス", { exact: false }).click();
   await page.locator(".mle-prv").getByRole("button", { name: "最初から再生" }).click();
-  await openNowPlayingFromBar(page);
-  await page.getByRole("button", { name: "没入モードにする" }).click();
-  await expect(page.locator(".mle-nowplaying__immersive")).toBeVisible();
+  await openFocusFromBar(page);
 
-  await page.getByRole("button", { name: "通常表示に戻す" }).hover();
+  await page.getByRole("button", { name: "集中モードを出る" }).hover();
   await expect(tooltip(page)).toHaveAttribute("data-tone", "inverse");
-  await expect(tooltip(page).locator("kbd")).toHaveCount(0);
+  await expect(tooltip(page).locator("kbd")).toHaveText("Esc");
 
   await page.keyboard.press("Escape");
-  await expect(page.locator(".mle-layer")).toBeHidden();
+  await expect(focusMode(page)).toHaveCount(0);
   await expect(tooltip(page)).toHaveCount(0);
 
   assertNoErrors(tracker);
