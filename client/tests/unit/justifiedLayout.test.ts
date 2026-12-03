@@ -37,7 +37,7 @@ describe("justified grid layout", () => {
       layout.tiles.reduce((sum, tile) => sum + tile.width, 0) + 10 * (layout.tiles.length - 1);
     expect(totalWidth).toBeCloseTo(300, 5);
     // 正方形なので全タイルの幅は等しい
-    expect(layout.tiles[0].width).toBeCloseTo(layout.tiles[1].width, 5);
+    expect(layout.tiles[0]!.width).toBeCloseTo(layout.tiles[1]!.width, 5);
   });
 
   it("uses targetRowHeight when the only row is incomplete", () => {
@@ -49,7 +49,7 @@ describe("justified grid layout", () => {
     });
 
     expect(layout.rowHeights).toEqual([176]);
-    expect(layout.tiles[0].width).toBeCloseTo(176, 5);
+    expect(layout.tiles[0]!.width).toBeCloseTo(176, 5);
   });
 
   it("matches the trailing row height to the previous row", () => {
@@ -66,12 +66,12 @@ describe("justified grid layout", () => {
     });
 
     expect(layout.rowHeights).toHaveLength(2);
-    expect(layout.rowHeights[1]).toBeCloseTo(layout.rowHeights[0], 5);
+    expect(layout.rowHeights[1]).toBeCloseTo(layout.rowHeights[0]!, 5);
 
     const lastTile = layout.tiles.find((tile) => tile.id === "d");
     expect(lastTile).toBeDefined();
     if (lastTile) {
-      expect(lastTile.width).toBeCloseTo(layout.rowHeights[1], 5);
+      expect(lastTile.width).toBeCloseTo(layout.rowHeights[1]!, 5);
     }
   });
 
@@ -87,7 +87,7 @@ describe("justified grid layout", () => {
     const rowIndexes = layout.tiles.map((t) => t.rowIndex);
     // 単調非減少（行を跨ぐたびに1ずつ増える）
     for (let i = 1; i < rowIndexes.length; i++) {
-      expect(rowIndexes[i]).toBeGreaterThanOrEqual(rowIndexes[i - 1]);
+      expect(rowIndexes[i]!).toBeGreaterThanOrEqual(rowIndexes[i - 1]!);
     }
     expect(layout.rowHeights.length).toBeGreaterThan(1);
   });
@@ -107,7 +107,7 @@ describe("justified grid layout", () => {
     const wideTile = layout.tiles.find((t) => t.id === "wide");
     expect(wideTile).toBeDefined();
     if (wideTile) {
-      expect(wideTile.width / layout.rowHeights[wideTile.rowIndex]).toBeLessThanOrEqual(3 + 1e-6);
+      expect(wideTile.width / layout.rowHeights[wideTile.rowIndex]!).toBeLessThanOrEqual(3 + 1e-6);
     }
   });
 
@@ -141,8 +141,9 @@ describe("justified grid layout", () => {
     });
 
     // 1行のみ・未充足行なので targetRowHeight を採用。2枚とも幅は rowHeight に等しい
-    const rowHeight = layout.rowHeights[0];
-    const [a, b] = layout.tiles;
+    const rowHeight = layout.rowHeights[0]!;
+    const a = layout.tiles[0]!;
+    const b = layout.tiles[1]!;
     expect(a.centerX).toBeCloseTo(rowHeight / 2, 5);
     expect(b.centerX).toBeCloseTo(rowHeight + 10 + rowHeight / 2, 5);
   });

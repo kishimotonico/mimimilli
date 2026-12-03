@@ -22,7 +22,8 @@ import {
   sampleWorkHtml,
 } from "../helpers/dlsiteTransport.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeSampleLibrary, makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { fetchDlsiteOfWorks } from "../helpers/dlsiteFetch.ts";
 import { applyFetchedDlsite, fetchDlsiteForWork } from "../helpers/dlsiteApply.ts";

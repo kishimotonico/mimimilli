@@ -3,8 +3,8 @@ import { PresenceWrapper, pressEscape } from "./dialogTestUtils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Work, WorkEditSnapshot } from "@mimimilli/shared";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import type { Work, WorkEditSnapshot, WorkSourceMutationResult } from "@mimimilli/shared";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import type { EditWorkSourceMutation } from "../../src/entities/work/model/workMutations";
@@ -15,6 +15,7 @@ import { WorkEditDialog } from "../../src/features/library/ui/preview/WorkEditDi
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import { ApiRequestError } from "../../src/shared/api/http";
 import { apiError, mockApi } from "../helpers/api";
+import { nts } from "../helpers/tag";
 import {
   buildSettings,
   buildTagPrefix,
@@ -82,7 +83,9 @@ function renderDialog(ui: ReactElement) {
   };
 }
 
-function makeEditMutation(overrides: Partial<EditWorkSourceMutation> = {}): EditWorkSourceMutation {
+type EditMutationMock = EditWorkSourceMutation & { mutateAsync: Mock };
+
+function makeEditMutation(overrides: Partial<EditMutationMock> = {}): EditMutationMock {
   return {
     isPending: false,
     error: null,
@@ -90,7 +93,7 @@ function makeEditMutation(overrides: Partial<EditWorkSourceMutation> = {}): Edit
     mutate: vi.fn(),
     mutateAsync: vi.fn().mockResolvedValue({ snapshot: makeSnapshot() }),
     ...overrides,
-  } as EditWorkSourceMutation;
+  } as EditMutationMock;
 }
 
 /** 編集snapshotの初回読み込みが完了する（タイトル欄が有効になる）のを待つ。
@@ -203,7 +206,7 @@ describe("WorkEditDialog", () => {
   it("タグだけをdraftで追加・削除しても保存ボタンを押すまでサーバーへ通信しない", async () => {
     const editMutation = makeEditMutation();
     renderEditDialog({
-      work: makeWork({ tags: ["ASMR"] }),
+      work: makeWork({ tags: nts(["ASMR"]) }),
       editMutation,
       tagSuggestions: ["ASMR", "癒し系"],
     });
@@ -229,7 +232,7 @@ describe("WorkEditDialog", () => {
 
   it("保護タグの削除はdraft上で確認を挟み、通信なしで元に戻せる", async () => {
     const editMutation = makeEditMutation();
-    renderEditDialog({ work: makeWork({ tags: ["cv/藤田茜"] }), editMutation });
+    renderEditDialog({ work: makeWork({ tags: nts(["cv/藤田茜"]) }), editMutation });
     await waitForReady();
 
     fireEvent.click(screen.getByRole("button", { name: /を削除$/ }));
@@ -246,7 +249,7 @@ describe("WorkEditDialog", () => {
 
   it("保護タグ削除後に保存すると、undo導線は送信開始と同時に無効化され再表示されない", async () => {
     const editMutation = makeEditMutation();
-    renderEditDialog({ work: makeWork({ tags: ["cv/藤田茜"] }), editMutation });
+    renderEditDialog({ work: makeWork({ tags: nts(["cv/藤田茜"]) }), editMutation });
     await waitForReady();
 
     fireEvent.click(screen.getByRole("button", { name: /を削除$/ }));
@@ -343,13 +346,11 @@ describe("WorkEditDialog", () => {
   });
 
   it("保存処理中はキャンセルを押せない（後から成功した保存が続けていた編集ごと閉じる事故を防ぐ）", async () => {
-    let resolveMutate:
-      | ((result: { snapshot: WorkEditSnapshot; projection: { status: "published" } }) => void)
-      | undefined;
+    let resolveMutate: ((result: WorkSourceMutationResult) => void) | undefined;
     const editMutation = makeEditMutation({
       mutateAsync: vi.fn(
         () =>
-          new Promise((resolve) => {
+          new Promise<WorkSourceMutationResult>((resolve) => {
             resolveMutate = resolve;
           }),
       ),

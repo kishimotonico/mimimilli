@@ -76,9 +76,12 @@ describe("LibraryWorksBoundary", () => {
 
     function Results() {
       const nav = useLibraryNavigation();
+      if (nav.foldersStatus !== "ready" || nav.view.kind !== "works") {
+        throw new Error("作品一覧のビューが必要です");
+      }
       return (
         <LibraryWorksBoundary
-          view={nav.view as typeof baseView}
+          view={nav.view}
           searchQuery=""
           viewMode="list"
           isPending={nav.isPending}

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FsEntry, WorkspacePath } from "@mimimilli/shared";
+import { workspacePath, type FsEntry } from "@mimimilli/shared";
 import FileColumn from "../../src/features/files/ui/FileColumn";
 
 afterEach(cleanup);
@@ -9,7 +9,7 @@ afterEach(cleanup);
 function makeEntry(overrides: Partial<FsEntry> = {}): FsEntry {
   return {
     name: "track01.mp3",
-    path: "/root/track01.mp3",
+    path: workspacePath("root/track01.mp3"),
     isDir: false,
     size: 1000,
     fileType: "mp3",
@@ -91,9 +91,9 @@ describe("FileColumn の矢印キー・roving tabindex", () => {
     const onFocusEntry = vi.fn();
     renderColumn({
       entries: [
-        makeEntry({ name: "a.mp3", path: "root/a.mp3" as WorkspacePath }),
-        makeEntry({ name: "b.mp3", path: "root/b.mp3" as WorkspacePath }),
-        makeEntry({ name: "c.mp3", path: "root/c.mp3" as WorkspacePath }),
+        makeEntry({ name: "a.mp3", path: workspacePath("root/a.mp3") }),
+        makeEntry({ name: "b.mp3", path: workspacePath("root/b.mp3") }),
+        makeEntry({ name: "c.mp3", path: workspacePath("root/c.mp3") }),
       ],
       onFocusEntry,
     });
@@ -120,11 +120,11 @@ describe("FileColumn の矢印キー・roving tabindex", () => {
   it("roving tabindex: 選択中エントリの行だけがtabIndex 0になる（無選択なら先頭）", () => {
     renderColumn({
       entries: [
-        makeEntry({ name: "a.mp3", path: "root/a.mp3" as WorkspacePath }),
-        makeEntry({ name: "b.mp3", path: "root/b.mp3" as WorkspacePath }),
-        makeEntry({ name: "c.mp3", path: "root/c.mp3" as WorkspacePath }),
+        makeEntry({ name: "a.mp3", path: workspacePath("root/a.mp3") }),
+        makeEntry({ name: "b.mp3", path: workspacePath("root/b.mp3") }),
+        makeEntry({ name: "c.mp3", path: workspacePath("root/c.mp3") }),
       ],
-      selectedPath: "root/b.mp3" as WorkspacePath,
+      selectedPath: workspacePath("root/b.mp3"),
     });
 
     const rows = Array.from(document.querySelectorAll<HTMLButtonElement>(".mle-row"));
@@ -136,9 +136,9 @@ describe("FileColumn の矢印キー・roving tabindex", () => {
   it("roving tabindex: 未選択のときは先頭行がtabIndex 0になる", () => {
     renderColumn({
       entries: [
-        makeEntry({ name: "a.mp3", path: "root/a.mp3" as WorkspacePath }),
-        makeEntry({ name: "b.mp3", path: "root/b.mp3" as WorkspacePath }),
-        makeEntry({ name: "c.mp3", path: "root/c.mp3" as WorkspacePath }),
+        makeEntry({ name: "a.mp3", path: workspacePath("root/a.mp3") }),
+        makeEntry({ name: "b.mp3", path: workspacePath("root/b.mp3") }),
+        makeEntry({ name: "c.mp3", path: workspacePath("root/c.mp3") }),
       ],
       selectedPath: null,
     });

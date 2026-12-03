@@ -14,6 +14,7 @@ import { buildScanDiagnostics, buildScanRecord } from "../helpers/builders";
 import { mockApi } from "../helpers/api";
 import { seedAppMode, seedLibraryRoute } from "../helpers/route";
 import { seedSmartFolders } from "../helpers/smartFolders";
+import { nts } from "../helpers/tag";
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 
 const PLACEHOLDER = /ライブラリを検索/;
@@ -301,7 +302,7 @@ describe("値一覧からの検索は同じ値一覧に効く（ADR-0041）", ()
 
   it("値一覧で入力すると同じ値一覧のまま検索語が効き、チップも保たれる", () => {
     const store = renderTopBar("");
-    act(() => seedLibraryRoute(store, { folderId: "by-cv", selectedTags: ["cv/藤田茜"] }));
+    act(() => seedLibraryRoute(store, { folderId: "by-cv", selectedTags: nts(["cv/藤田茜"]) }));
     const input = screen.getByPlaceholderText(PLACEHOLDER);
 
     fireEvent.change(input, { target: { value: "雨" } });
@@ -310,7 +311,7 @@ describe("値一覧からの検索は同じ値一覧に効く（ADR-0041）", ()
       folderId: "by-cv",
       group: null,
       q: "雨",
-      selectedTags: ["cv/藤田茜"],
+      selectedTags: nts(["cv/藤田茜"]),
     });
   });
 

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from "node:zlib";
 import { test } from "node:test";
@@ -8,9 +7,10 @@ import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { createStaticMiddleware, resolveStaticDir } from "../src/staticServe.ts";
 import { serveFixtureTransport } from "./transport/helpers.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 function createStaticFixture(): string {
-  const dir = mkdtempSync(join(tmpdir(), "mimimilli-static-"));
+  const dir = makeTestDirectory("static").path;
   writeFileSync(join(dir, "index.html"), "<!doctype html><html><body>app</body></html>");
   const assetsDir = join(dir, "assets");
   mkdirSync(assetsDir);
@@ -44,7 +44,7 @@ test("resolveStaticDir は存在しないディレクトリで起動エラーに
 });
 
 test("resolveStaticDir は index.html が無いディレクトリで起動エラーにする", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mimimilli-static-no-index-"));
+  const dir = makeTestDirectory("static-no-index").path;
   assert.throws(() => resolveStaticDir(dir), /MIMIMILLI_STATIC_DIR に index.html がありません/);
 });
 
@@ -98,7 +98,7 @@ test(
   },
   async () => {
     const staticDir = createStaticFixture();
-    const outsideDir = mkdtempSync(join(tmpdir(), "mimimilli-static-outside-"));
+    const outsideDir = makeTestDirectory("static-outside").path;
     const secretPath = join(outsideDir, "secret.txt");
     writeFileSync(secretPath, "LEAKED_SECRET");
     symlinkSync(secretPath, join(staticDir, "leak.txt"));

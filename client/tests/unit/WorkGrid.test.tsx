@@ -10,13 +10,10 @@ import {
   libraryTileSizeAtom,
 } from "../../src/features/library/model/atoms";
 import type { GridLayoutMode } from "../../src/entities/library/types";
-import type {
-  LibraryViewActions,
-  LibraryViewState,
-} from "../../src/features/library/model/useLibraryNavigation";
 import { buildNav } from "./fixtures/libraryNav";
 import { setPlayingWork } from "./fixtures/playerCore";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
+import { buildWorkListItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
 
 const playWork = vi.hoisted(() => vi.fn());
@@ -26,21 +23,13 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
 }));
 
 function createWorks(count: number): WorkListItem[] {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `work-${i}`,
-    title: `作品 ${i}`,
-    cover: null,
-    status: "ok",
-    totalDurationSec: 0,
-    trackCount: 0,
-    bookmarked: false,
-    lastPlayedAt: null,
-    circleName: null,
-  }));
+  return Array.from({ length: count }, (_, i) =>
+    buildWorkListItem({ id: `work-${i}`, title: `作品 ${i}`, totalDurationSec: 0, trackCount: 0 }),
+  );
 }
 
 interface WorkGridTestOverrides {
-  nav?: Partial<LibraryViewState & LibraryViewActions>;
+  nav?: Parameters<typeof buildNav>[0];
   works?: WorkListItem[];
   worksQueryKey?: string;
   isPending?: boolean;
@@ -137,7 +126,7 @@ describe("WorkGrid virtual scrolling", () => {
     await act(() => flushAllResizeObservers({ width: 800, height: 600 }));
 
     const tiles = screen.queryAllByRole("button", { name: /を選択、Enterで再生/ });
-    tiles[0].focus();
+    tiles[0]!.focus();
     expect(document.activeElement).toBe(tiles[0]);
 
     await userEvent.keyboard("{ArrowDown}");
@@ -155,7 +144,7 @@ describe("WorkGrid virtual scrolling", () => {
     await act(() => flushAllResizeObservers({ width: 800, height: 600 }));
 
     const tiles = screen.queryAllByRole("button", { name: /を選択、Enterで再生/ });
-    tiles[0].focus();
+    tiles[0]!.focus();
 
     await userEvent.keyboard("{ArrowDown}");
 
@@ -170,7 +159,7 @@ describe("WorkGrid virtual scrolling", () => {
     await act(() => flushAllResizeObservers({ width: 800, height: 600 }));
 
     const tiles = screen.queryAllByRole("button", { name: /を選択、Enterで再生/ });
-    tiles[2].focus();
+    tiles[2]!.focus();
 
     await userEvent.keyboard("{Enter}");
 

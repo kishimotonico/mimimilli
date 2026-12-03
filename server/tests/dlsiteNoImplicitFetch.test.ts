@@ -17,7 +17,8 @@ import {
 import { NO_DLSITE } from "./helpers/scanLibrary.ts";
 import { pollUntil } from "./helpers/poll.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
-import { makeTestDirectory, SAMPLE_COVER_JPEG_BASE64, writeWav } from "./helpers/sampleLibrary.ts";
+import { SAMPLE_COVER_JPEG_BASE64, writeWav } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
 
 const SAMPLE_COVER = new Uint8Array(Buffer.from(SAMPLE_COVER_JPEG_BASE64, "base64"));

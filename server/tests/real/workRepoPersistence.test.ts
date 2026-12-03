@@ -13,7 +13,7 @@ import {
   getTestWork,
 } from "../helpers/workTestUtils.ts";
 import { nts } from "../helpers/tag.ts";
-import { makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestScope } from "../helpers/testDirectory.ts";
 
 function sampleWork(
   id: string,

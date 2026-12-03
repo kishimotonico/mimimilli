@@ -9,6 +9,7 @@ import {
 } from "../../src/entities/player/model/trackTime";
 
 const segment: Track = {
+  id: "track-1",
   title: "区間トラック",
   file: "audio.wav",
   start: 30,
@@ -25,14 +26,14 @@ describe("trackTime", () => {
   });
 
   it("start/end がない場合は従来どおりファイル全体の duration にする", () => {
-    const wholeFile: Track = { title: "全体", file: "audio.wav" };
+    const wholeFile: Track = { id: "track-1", title: "全体", file: "audio.wav" };
     expect(getTrackDurationSec(wholeFile, 120)).toBe(120);
     expect(toTrackRelativeTime(45, wholeFile, 120)).toBe(45);
     expect(toAudioAbsoluteTime(45, wholeFile, 120)).toBe(45);
   });
 
   it("ファイル全体長が未知（null）なら duration も未知にする", () => {
-    const wholeFile: Track = { title: "全体", file: "audio.wav" };
+    const wholeFile: Track = { id: "track-1", title: "全体", file: "audio.wav" };
     expect(getTrackDurationSec(wholeFile, null)).toBeNull();
   });
 

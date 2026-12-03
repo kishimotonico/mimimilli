@@ -9,7 +9,7 @@ export interface ApiRequest {
   init: RequestInit | undefined;
 }
 
-type Reply = Response | unknown;
+type Reply = Response | object | string | number | boolean | null | undefined;
 type Handler = Reply | ((request: ApiRequest) => Reply | Promise<Reply>);
 
 /** キーは `METHOD /api/path`。`:name` はパスセグメント1つに一致し、params に decode 済みで入る */

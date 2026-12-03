@@ -83,6 +83,48 @@ test("DLsite scheduler: 実HTTP開始時刻の間隔、retry、request counter�
   assert.deepEqual(time.sleeps, [1_000, 100]);
 });
 
+test("DLsite scheduler: sleepが予定より早く戻っても、開始間隔は設定値を下回らない", async () => {
+  let current = 0;
+  const starts: number[] = [];
+  const scheduler = new DlsiteScheduler(config, {
+    now: () => current,
+    sleep: async (ms: number) => {
+      current += Math.max(1, ms - 30);
+    },
+    transport: async () => {
+      starts.push(current);
+      return new Response(null, { status: 200 });
+    },
+  });
+
+  await scheduler.fetch("https://www.dlsite.com/a");
+  await scheduler.fetch("https://www.dlsite.com/b");
+  await scheduler.fetch("https://www.dlsite.com/c");
+
+  assert.deepEqual(starts, [0, 100, 200]);
+});
+
+test("DLsite scheduler: 期限を過ぎてからスロットを取った要求は、待ち時間が0でも始めずに失敗する", async () => {
+  const time = fakeTime();
+  let started = 0;
+  const scheduler = new DlsiteScheduler(config, {
+    now: time.now,
+    sleep: time.sleep,
+    transport: async () => {
+      started += 1;
+      await time.sleep(config.timeoutMs * 2);
+      return new Response(null, { status: 200 });
+    },
+  });
+
+  const first = scheduler.fetch("https://www.dlsite.com/a");
+  const second = scheduler.fetch("https://www.dlsite.com/b");
+
+  assert.equal((await first).status, 200);
+  await assert.rejects(second, /総期限/);
+  assert.equal(started, 1);
+});
+
 test("DLsite scheduler: Retry-After cooldownは後続リクエストにも適用する", async () => {
   const time = fakeTime();
   const starts: number[] = [];

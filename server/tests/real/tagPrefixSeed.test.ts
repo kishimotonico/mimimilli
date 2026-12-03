@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_TAG_PREFIXES } from "@mimimilli/shared";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 test("初回起動で DEFAULT_TAG_PREFIXES が seed され、全削除後の再起動で再 seed されない", async (t) => {
   const directory = makeTestDirectory("tagprefix");

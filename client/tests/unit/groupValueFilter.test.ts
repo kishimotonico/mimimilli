@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { GroupValueItem } from "@mimimilli/shared";
 import { filterGroupValueItems } from "../../src/features/library/model/groupValueFilter";
+import { buildGroupValueItem } from "../helpers/builders";
 
 function item(value: string): GroupValueItem {
-  return { value, count: 1, durationSec: 0, covers: [] };
+  return buildGroupValueItem({ value });
 }
 
 describe("filterGroupValueItems（値一覧のコンテキスト検索）", () => {

@@ -12,7 +12,7 @@ import { selectFilesEntryAtom } from "../../src/features/files/model/filesNaviga
 import { mockApi } from "../helpers/api";
 import { buildFsEntry, buildFsListing } from "../helpers/builders";
 
-function entry(overrides: Partial<FsEntry> & { path: string }): FsEntry {
+function entry(overrides: Parameters<typeof buildFsEntry>[0]): FsEntry {
   return buildFsEntry({ size: 0, fileType: "", mediaKind: null, preview: null, ...overrides });
 }
 
@@ -57,7 +57,7 @@ describe("useFilesBrowse", () => {
     await waitFor(() => expect(result.current.entries).toHaveLength(2));
 
     // 矢印キーでの行移動はクリックと違いopenDirを呼ばず選択だけを移す（FileColumnのonFocusEntry）。
-    store.set(selectFilesEntryAtom, "sub");
+    store.set(selectFilesEntryAtom, workspacePath("sub"));
 
     await waitFor(() => expect(result.current.previewEntry?.path).toBe("sub"));
     await waitFor(() => expect(result.current.folderEntries).not.toBeNull());

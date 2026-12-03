@@ -5,7 +5,7 @@ import RootErrorBoundary from "../../src/app/RootErrorBoundary";
 import { useRootFolder } from "../../src/entities/settings/useSettingsQuery";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 
-function ThrowingChild({ message }: { message: string }) {
+function ThrowingChild({ message }: { message: string }): never {
   throw new Error(message);
 }
 

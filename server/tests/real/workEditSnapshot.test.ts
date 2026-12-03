@@ -12,7 +12,8 @@ import {
 } from "../../src/errors.ts";
 import { createApp } from "../helpers/testApp.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeSampleLibrary, makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { nt, nts } from "../helpers/tag.ts";
 import { emptyDlsiteState } from "@mimimilli/shared";
 import { configureRoot } from "../helpers/rootFolder.ts";

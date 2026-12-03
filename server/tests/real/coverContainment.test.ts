@@ -9,11 +9,8 @@ import { createApp } from "../helpers/testApp.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { runScan, scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
-import {
-  makeSampleLibrary,
-  makeTestDirectory,
-  writeSampleCover,
-} from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary, writeSampleCover } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 const FIFO_SUPPORTED = process.platform !== "win32";
 const TEST_TIMEOUT_MS = 10_000;

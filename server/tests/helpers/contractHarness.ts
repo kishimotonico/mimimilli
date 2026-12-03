@@ -1,7 +1,8 @@
 // HTTP routeテストを fixture と real の両 adapter で同じ期待値に通すためのハーネス。
 // 同一の論理ライブラリ（作品・タグ・候補フォルダー）を、fixture はシード、real は一時ディレクトリの
 // 実ファイル＋scanで用意し、createApp を通した HTTP レスポンスだけを検証する。
-import { test, after } from "node:test";
+import { describe, test } from "node:test";
+import { afterAll, beforeAll } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emptyMetaDlsiteState, META_FILE_NAME, type MetaFile } from "@mimimilli/shared";
@@ -17,7 +18,8 @@ import { writeMetaFile } from "../../src/adapters/real/meta.ts";
 import { configureRoot } from "./rootFolder.ts";
 import { nts } from "./tag.ts";
 import { createTestRealAdapter } from "./realAdapter.ts";
-import { makeTestDirectory, writeWav } from "./sampleLibrary.ts";
+import { writeWav } from "./sampleLibrary.ts";
+import { makeTestDirectory } from "./testDirectory.ts";
 import { runScan } from "./scanLibrary.ts";
 
 export type AdapterKind = "fixture" | "real";
@@ -159,29 +161,58 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
     return { harness: wrap(kind, adapter, app), dispose: () => app.shutdown() };
   }
 
-  const directory = makeTestDirectory("contract");
-  const root = join(directory.path, "library");
-  mkdirSync(root, { recursive: true });
-  for (const work of library.works) writeRealWork(root, work);
-  for (const folder of library.candidateFolders ?? []) {
-    const dir = join(root, folder.path);
-    mkdirSync(dir, { recursive: true });
-    for (const file of folder.audioFiles) writeFileSync(join(dir, file), Buffer.alloc(16));
-  }
-  const adapter = directory.own(
-    createTestRealAdapter({ ...library.real, database: { kind: "memory" } }),
-  );
-  await configureRoot(adapter, root);
-  await runScan(adapter);
-  const app = createApp(adapter);
-  return {
-    harness: wrap(kind, adapter, app),
-    dispose: async () => {
-      await app.shutdown();
+  const directory = makeTestDirectory("contract", { manual: true });
+  try {
+    const root = join(directory.path, "library");
+    mkdirSync(root, { recursive: true });
+    for (const work of library.works) writeRealWork(root, work);
+    for (const folder of library.candidateFolders ?? []) {
+      const dir = join(root, folder.path);
+      mkdirSync(dir, { recursive: true });
+      for (const file of folder.audioFiles) writeFileSync(join(dir, file), Buffer.alloc(16));
+    }
+    const adapter = directory.own(
+      createTestRealAdapter({ ...library.real, database: { kind: "memory" } }),
+    );
+    await configureRoot(adapter, root);
+    await runScan(adapter);
+    const app = createApp(adapter);
+    return {
+      harness: wrap(kind, adapter, app),
+      dispose: async () => {
+        const errors: unknown[] = [];
+        for (const step of [() => app.shutdown(), () => directory.cleanup()]) {
+          try {
+            await step();
+          } catch (error) {
+            errors.push(error);
+          }
+        }
+        if (errors.length > 0) throw collectErrors(errors, "harness の後始末に失敗");
+      },
+    };
+  } catch (error) {
+    const errors: unknown[] = [error];
+    try {
       await directory.cleanup();
-    },
-  };
+    } catch (cleanupError) {
+      errors.push(cleanupError);
+    }
+    throw collectErrors(errors, "harness の構築と後始末に失敗");
+  }
 }
+
+/** bun のテスト失敗出力は AggregateError の子を表示しないため、全エラーの stack をメッセージへ埋め込む。1件ならそのまま投げる */
+function collectErrors(errors: readonly unknown[], summary: string): unknown {
+  if (errors.length === 1) return errors[0];
+  const detail = errors
+    .map((error) => (error instanceof Error ? (error.stack ?? error.message) : String(error)))
+    .join("\n\n");
+  return new AggregateError(errors, `${summary}\n${detail}`);
+}
+
+/** shared 構築（DB・マイグレーション・seed）専用の上限。テスト本体のタイムアウトとは別に数える。構築はそれを使うテストが選ばれたときだけ、最初の beforeAll で走る */
+export const SHARED_BUILD_TIMEOUT_MS = 120_000;
 
 export interface ContractOptions {
   kinds?: readonly AdapterKind[];
@@ -191,13 +222,36 @@ export interface ContractOptions {
 
 /**
  * ライブラリ定義から、両adapter向けのテスト登録関数を返す。
- * `contract(name, run)` は `name (fixture)` / `name (real)` の2テストを登録する。
+ * `contract(name, run)` は adapter ごとに `name (kind)` のテストを登録する。`shared` のときは `name (kind)` の describe と、その中の `shared` テストになる。
  */
 export function defineContract(library: ContractLibrary, defaults: ContractOptions = {}) {
   const sharedBuilt = new Map<AdapterKind, Promise<BuiltHarness>>();
-  after(async () => {
-    for (const built of sharedBuilt.values()) await (await built).dispose();
+
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    for (const built of sharedBuilt.values()) {
+      try {
+        await (await built.catch(() => undefined))?.dispose();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) {
+      const error = collectErrors(errors, "shared harness の dispose に失敗");
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
   });
+
+  const sharedHarness = (kind: AdapterKind): Promise<BuiltHarness> => {
+    let built = sharedBuilt.get(kind);
+    if (!built) {
+      built = build(kind, library);
+      sharedBuilt.set(kind, built);
+    }
+    return built;
+  };
 
   return function contract(
     name: string,
@@ -209,16 +263,19 @@ export function defineContract(library: ContractLibrary, defaults: ContractOptio
       ...options,
     };
     for (const kind of kinds) {
+      if (shared) {
+        describe(`${name} (${kind})`, () => {
+          let harness: ContractHarness;
+          beforeAll(async () => {
+            harness = (await sharedHarness(kind)).harness;
+          }, SHARED_BUILD_TIMEOUT_MS);
+          test("shared", async () => {
+            await run(harness);
+          });
+        });
+        continue;
+      }
       test(`${name} (${kind})`, async () => {
-        if (shared) {
-          let built = sharedBuilt.get(kind);
-          if (!built) {
-            built = build(kind, library);
-            sharedBuilt.set(kind, built);
-          }
-          await run((await built).harness);
-          return;
-        }
         const built = await build(kind, library);
         try {
           await run(built.harness);

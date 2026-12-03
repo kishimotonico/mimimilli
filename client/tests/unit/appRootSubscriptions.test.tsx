@@ -3,6 +3,7 @@ import { render, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore, useAtomValue } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Settings } from "@mimimilli/shared";
 import App from "../../src/app/App";
 import DlsiteJobRuntime from "../../src/features/dlsite/ui/DlsiteJobRuntime";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
@@ -15,10 +16,9 @@ import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
-import type { WorkSummary } from "../../src/entities/work/model";
 import { createFakeDlsiteJobStore, createFakeScanJobStore } from "../helpers/fakeJobStores";
 import { mockApi } from "../helpers/api";
-import { buildScanRecord, buildSettings } from "../helpers/builders";
+import { buildScanRecord, buildSettings, buildWorkListItem } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
 import { defaultSmartFolders } from "../helpers/smartFolders";
 
@@ -40,21 +40,12 @@ function JotaiSubscriptionProbe() {
   return null;
 }
 
-const work: WorkSummary = {
+const work = buildWorkListItem({
   id: "work-1",
   title: "Work 1",
-  cover: null,
-  status: "ok",
-  physicalPath: "/audio/work-1",
   totalDurationSec: 120,
-  addedAt: "2026-01-01T00:00:00.000Z",
-  errorMessage: null,
-  urls: [],
-  tags: [],
   trackCount: 2,
-  bookmarked: false,
-  lastPlayedAt: null,
-};
+});
 
 const tracks = [
   {
@@ -183,7 +174,7 @@ describe("App root subscriptions", () => {
       });
 
       await waitFor(() =>
-        expect(queryClient.getQueryData(SETTINGS_QUERY_KEYS.all())?.rootFolder).toBe(
+        expect(queryClient.getQueryData<Settings>(SETTINGS_QUERY_KEYS.all())?.rootFolder).toBe(
           "/changed-root",
         ),
       );
@@ -289,7 +280,7 @@ describe("App root subscriptions", () => {
       const view = (processed: number) => ({
         jobId: "job-1",
         status: "running" as const,
-        codes: new Map([["RJ000001", { state: "fetching" as const }]]),
+        codes: new Map([["RJ000001", { state: "fetching" as const, revision: 1 }]]),
         progress: { processed, total: 10 },
       });
       act(() => {

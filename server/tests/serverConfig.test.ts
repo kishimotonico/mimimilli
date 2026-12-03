@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { resolveServerConfig } from "../src/serverConfig.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 test("resolveServerConfig: MIMIMILLI_ADAPTER 未設定時は real", () => {
   const config = resolveServerConfig({});
@@ -52,7 +52,7 @@ test("resolveServerConfig: staticDir は存在しないディレクトリで失�
 });
 
 test("resolveServerConfig: staticDir は index.html が無いディレクトリで失敗する", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mimimilli-static-no-index-"));
+  const dir = makeTestDirectory("static-no-index").path;
   assert.throws(
     () => resolveServerConfig({ MIMIMILLI_STATIC_DIR: dir }),
     /MIMIMILLI_STATIC_DIR に index.html がありません/,
@@ -60,7 +60,7 @@ test("resolveServerConfig: staticDir は index.html が無いディレクトリ�
 });
 
 test("resolveServerConfig: staticDir は有効なディレクトリを返す", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mimimilli-static-"));
+  const dir = makeTestDirectory("static").path;
   writeFileSync(join(dir, "index.html"), "<!doctype html><html><body>app</body></html>");
   const config = resolveServerConfig({ MIMIMILLI_STATIC_DIR: dir });
   assert.equal(config.staticDir, dir);

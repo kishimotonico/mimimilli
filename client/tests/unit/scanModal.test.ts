@@ -200,13 +200,14 @@ function scanSnapshot(title: string): WorkEditSnapshot {
 
 const scanRecord: ScanRecord = buildScanRecord();
 
+const detectedDlsiteTitle = "検出済みDLsiteタイトル";
 const candidateDetected: ScanCandidate = buildScanCandidate({
   path: "dlsite/検出済み作品",
   inferredTitle: "検出済み作品",
   audioFileCount: 2,
   audioBreakdown: [{ extension: "mp3", count: 2 }],
   rjCode: "RJ100001",
-  dlsite: { state: "fetched", title: "検出済みDLsiteタイトル", cover: null },
+  dlsite: { state: "fetched", title: detectedDlsiteTitle, cover: null },
 });
 const candidateUndetected: ScanCandidate = buildScanCandidate({
   path: "dlsite/未検出作品",
@@ -322,6 +323,8 @@ function renderModal(
   const modalProps = {
     lastScanTime: null,
     onClose: vi.fn(),
+    onOpenFiles: vi.fn(),
+    onOpenWorkDetail: vi.fn(),
     ...rest,
   };
 
@@ -1534,7 +1537,7 @@ describe("ScanModal", () => {
 
     fireEvent.click(
       within(unregistered).getByRole("checkbox", {
-        name: `「${candidateDetected.dlsite.title}」を選択`,
+        name: `「${detectedDlsiteTitle}」を選択`,
       }),
     );
     expect(

@@ -14,9 +14,10 @@ import {
   useLibrarySupportingQueries,
   useSuspenseLibraryWorks,
 } from "../../src/features/library/model/useLibraryQueries";
-import type { LibraryViewState } from "../../src/features/library/model/useLibraryNavigation";
+import type { ReadyLibraryNavigation } from "../../src/features/library/model/useLibraryNavigation";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildNav } from "./fixtures/libraryNav";
+import { nts } from "../helpers/tag";
 import {
   buildResolvedPlaylist,
   buildScanDiagnostics,
@@ -30,7 +31,7 @@ import {
 
 const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
 
-const baseNav: LibraryViewState = buildNav({ library: { selectedWorkId: "p1-w1" } });
+const baseNav: ReadyLibraryNavigation = buildNav({ library: { selectedWorkId: "p1-w1" } });
 
 /** 表示中でない一覧キャッシュのキー。ページ以外の要求は解決済みの値で決まる */
 function folderListKey(folderId: string) {
@@ -95,7 +96,7 @@ function installApi(total = WORKS_DEFAULT_PAGE_SIZE + 50) {
       const updated: Work = {
         ...current,
         ...(patch.title !== undefined ? { title: patch.title as string } : {}),
-        ...(patch.tags !== undefined ? { tags: patch.tags as string[] } : {}),
+        ...(patch.tags !== undefined ? { tags: nts(patch.tags as string[]) } : {}),
         ...(patch.urls !== undefined ? { urls: patch.urls as Work["urls"] } : {}),
       };
       detailsById.set(id, updated);
@@ -123,7 +124,7 @@ function worksCallUrls(api: ApiMock): string[] {
   return api.urlsTo(FOLDER_WORKS_ROUTE).filter((url) => !/[?&]limit=1$/.test(url));
 }
 
-function renderLibraryHooks(nav: LibraryViewState, options?: { queryClient?: QueryClient }) {
+function renderLibraryHooks(nav: ReadyLibraryNavigation, options?: { queryClient?: QueryClient }) {
   const queryClient =
     options?.queryClient ??
     new QueryClient({
@@ -279,7 +280,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
       pageParams: [{ page: 1 }],
     });
 
-    const nav: LibraryViewState = buildNav({
+    const nav: ReadyLibraryNavigation = buildNav({
       library: { folderId: "fav", selectedWorkId: "p1-w1" },
     });
     const { result } = renderLibraryHooks(nav, { queryClient });

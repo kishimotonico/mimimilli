@@ -39,6 +39,7 @@ export function buildNav(
     setSearchQuery: vi.fn(),
     selectWork: vi.fn(),
     setSort: vi.fn(),
+    setGroupSort: vi.fn(),
     backToValueList: vi.fn(),
     ...rest,
   };

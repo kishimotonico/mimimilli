@@ -15,10 +15,10 @@ import {
   playerCoreAtom,
 } from "../../src/entities/player/model/atoms";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
-import type { ResolvedTrack, Track, Work, WorkSummary } from "../../src/entities/work/model";
+import type { ResolvedTrack, Track, Work } from "../../src/entities/work/model";
 import { PLAYER_PLAYBACK_PREFS_KEY } from "../../src/entities/player/model/playerPlaybackPrefs";
 import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
-import { buildSettings } from "../helpers/builders";
+import { buildSettings, buildWork, buildWorkListItem } from "../helpers/builders";
 
 let api: ApiMock;
 
@@ -145,21 +145,12 @@ const track: Track = {
 };
 const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-const work: WorkSummary = {
+const work = buildWorkListItem({
   id: "work-1",
   title: "Work 1",
-  cover: null,
-  status: "ok",
-  physicalPath: "/audio/work-1",
   totalDurationSec: 120,
-  addedAt: "2026-01-01T00:00:00.000Z",
-  errorMessage: null,
-  urls: [],
-  tags: [],
-  trackCount: 1,
-  bookmarked: false,
-  lastPlayedAt: null,
-};
+});
+const resolvedTrack: ResolvedTrack = { ...track, durationSec: 120, durationKind: "resolved" };
 
 beforeEach(() => {
   localStorage.removeItem(PLAYER_PLAYBACK_PREFS_KEY);
@@ -187,20 +178,19 @@ describe("usePlayer adapters", () => {
       wrapper: makeWrapper({ withRuntime: false }),
     });
 
-    expect(() => result.current.playWithResume(work as Work)).toThrow(NOT_REGISTERED_ERROR);
+    expect(() => result.current.playWithResume(buildWork({ id: work.id }))).toThrow(
+      NOT_REGISTERED_ERROR,
+    );
     expect(() => result.current.seek(10)).toThrow(NOT_REGISTERED_ERROR);
   });
 
   it("PlayerRuntime ありで再生対象がないときは playWithResume / seek が no-op する", () => {
-    const workWithoutResume: Work = {
-      ...work,
-      coverKind: "none",
-      coverImage: null,
+    const workWithoutResume = buildWork({
+      id: work.id,
       defaultPlaylistId: playlistId,
-      createdAt: null,
-      playlists: [{ id: playlistId, name: "default", tracks: [track] }],
+      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
       resume: null,
-    };
+    });
     const { result } = renderHook(() => usePlayerActions(), { wrapper: makeWrapper() });
 
     expect(() => result.current.playWithResume(workWithoutResume)).not.toThrow();
@@ -367,7 +357,11 @@ describe("usePlayer adapters", () => {
   it("区間終端とHTMLAudio endedの重複を一度のトラック終了として扱う", async () => {
     const tracks: Track[] = [
       { ...track, start: 30, end: 90 },
-      { title: "Track 2", file: "audio/track-2.wav" },
+      {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        title: "Track 2",
+        file: "audio/track-2.wav",
+      },
     ];
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
     act(() => result.current.player.play(work, tracks));
@@ -424,7 +418,11 @@ describe("usePlayer adapters", () => {
   it("B点が区間終端でもA-Bシーク後に次トラックへ進めない", async () => {
     const tracks: Track[] = [
       { ...track, start: 30, end: 90 },
-      { title: "Track 2", file: "audio/track-2.wav" },
+      {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        title: "Track 2",
+        file: "audio/track-2.wav",
+      },
     ];
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
     act(() => result.current.player.play(work, tracks));
@@ -499,15 +497,12 @@ describe("usePlayer adapters", () => {
   });
 
   it("作品聴了コマンドをレジュームの先頭リセットとQuery cacheへ接続する", async () => {
-    const resumableWork: Work = {
-      ...work,
-      coverKind: "none",
-      coverImage: null,
+    const resumableWork = buildWork({
+      id: work.id,
       defaultPlaylistId: playlistId,
-      createdAt: null,
-      playlists: [{ id: playlistId, name: "default", tracks: [track] }],
+      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
       resume: { playlistId, trackId: track.id, offsetSec: 42 },
-    };
+    });
     const queryClient = new QueryClient();
     queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), resumableWork);
     const { result } = renderHook(() => usePlayerWithClock(), {
@@ -781,15 +776,18 @@ describe("usePlayer adapters", () => {
 
   it("レジュームの区間相対offsetをHTMLAudioの絶対時刻へ復元する", async () => {
     const segment: Track = { ...track, start: 30, end: 90 };
-    const resumableWork: Work = {
-      ...work,
-      coverKind: "none",
-      coverImage: null,
+    const resumableWork = buildWork({
+      id: work.id,
       defaultPlaylistId: playlistId,
-      createdAt: null,
-      playlists: [{ id: playlistId, name: "default", tracks: [segment] }],
+      playlists: [
+        {
+          id: playlistId,
+          name: "default",
+          tracks: [{ ...segment, durationSec: 60, durationKind: "resolved" }],
+        },
+      ],
       resume: { playlistId, trackId: segment.id, offsetSec: 15 },
-    };
+    });
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
     act(() => result.current.player.playWithResume(resumableWork));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());

@@ -7,6 +7,7 @@ import PlayerDock from "../../src/features/player/ui/PlayerDock";
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";
 import { playerUiModeAtom } from "../../src/features/player/model/playerPresentationAtoms";
+import { buildWorkListItem } from "../helpers/builders";
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
 import { buildPlayerDockProps } from "./fixtures/playerDock";
 
@@ -38,21 +39,7 @@ function renderPlayerDock() {
   store.set(playerCoreAtom, {
     ...PLAYER_CORE_INITIAL,
     currentTrackIndex: 0,
-    currentWork: {
-      id: "work-1",
-      title: "Work 1",
-      cover: null,
-      status: "ok",
-      physicalPath: "/audio/work-1",
-      totalDurationSec: 120,
-      addedAt: "2026-01-01T00:00:00.000Z",
-      errorMessage: null,
-      urls: [],
-      tags: [],
-      trackCount: 1,
-      bookmarked: false,
-      lastPlayedAt: null,
-    },
+    currentWork: buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 }),
     tracks: [{ id: "track-1", title: "Track 1", file: "audio/track-1.wav" }],
   });
   store.set(playerUiModeAtom, "popup");

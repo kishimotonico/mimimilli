@@ -16,7 +16,7 @@ import {
   executeSqliteMigrations,
   hasPendingSqliteMigrations,
 } from "../../src/adapters/real/sqliteMigrationExecutor.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 const CATALOG_MIGRATIONS_DIR = join(import.meta.dir, "../../drizzle/catalog");
 const LATEST_MIGRATION_TAG = "0015_rename_tag_value_sort_key";

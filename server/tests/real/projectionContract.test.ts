@@ -10,7 +10,8 @@ import { openDb } from "../../src/adapters/real/db.ts";
 import { Scanner } from "../../src/adapters/real/scanner.ts";
 import { readMetaSource } from "../../src/adapters/real/meta.ts";
 import { createWorkRepos, getTestWork } from "../helpers/workTestUtils.ts";
-import { makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 function metaWithSingleTrack(id: string, title: string, dlsite = emptyDlsiteState()) {

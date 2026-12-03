@@ -16,7 +16,8 @@ import { workspacePath } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
 import { CandidatePoolChangedError } from "../../src/errors.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeTestDirectory, writeWav } from "../helpers/sampleLibrary.ts";
+import { writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 function snapshotTree(root: string): string[] {

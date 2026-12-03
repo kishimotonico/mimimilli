@@ -32,12 +32,8 @@ import { ScanCancelledError } from "../../src/adapters/real/scanWalk.ts";
 import { audioProbeCache } from "../../src/adapters/real/catalogSchema.ts";
 import { readMetaSource } from "../../src/adapters/real/meta.ts";
 import { createWorkRepos, getTestWork, saveTestResume } from "../helpers/workTestUtils.ts";
-import {
-  makeSampleLibrary,
-  makeTestDirectory,
-  makeTestScope,
-  writeWav,
-} from "../helpers/sampleLibrary.ts";
+import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 async function setup(t: TestContext) {

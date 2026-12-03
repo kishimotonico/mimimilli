@@ -1,29 +1,19 @@
-import type { Store } from "jotai";
-import type { WorkListItem } from "@mimimilli/shared";
+import type { createStore } from "jotai";
 import {
   PLAYER_CORE_INITIAL,
   playerCoreAtom,
   type PlayerCoreState,
 } from "../../../src/entities/player/model/atoms";
+import { buildWorkListItem } from "../../helpers/builders";
 
 /** playingWorkId/isPlaybackActiveはplayerCoreAtomからの派生atomのため、
  *  テストで再生中状態を作るにはこのatomごと書き換える。 */
 export function setPlayingWork(
-  store: Store,
+  store: ReturnType<typeof createStore>,
   workId: string,
   overrides: Partial<PlayerCoreState> = {},
 ) {
-  const work: WorkListItem = {
-    id: workId,
-    title: workId,
-    cover: null,
-    status: "ok",
-    totalDurationSec: 0,
-    trackCount: 1,
-    bookmarked: false,
-    lastPlayedAt: null,
-    circleName: null,
-  };
+  const work = buildWorkListItem({ id: workId, title: workId, totalDurationSec: 0 });
   store.set(playerCoreAtom, {
     ...PLAYER_CORE_INITIAL,
     currentWork: work,

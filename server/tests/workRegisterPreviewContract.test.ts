@@ -10,7 +10,8 @@ import { requireConfiguredRoot } from "../src/core/rootFolder.ts";
 import { NotConfiguredError } from "../src/errors.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
-import { makeTestDirectory, writeWav } from "./helpers/sampleLibrary.ts";
+import { writeWav } from "./helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 const FOLDERS = ["RJ123456 サンプル作品", "rj01234567_lower", "plain-folder"];
 const FILES = ["RJ654321 track.wav", "single.take.wav"];

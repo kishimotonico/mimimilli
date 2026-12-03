@@ -52,7 +52,8 @@ function renderSidebar(
           activeGroup={null}
           tagPrefixes={PREFIXES}
           onOpenFolder={vi.fn()}
-          onReplaceFolder={vi.fn()}
+          filtered={false}
+          onSaveSearch={vi.fn()}
           onOpenGroupValue={vi.fn()}
           onAddTag={vi.fn()}
           stats={{ status: "loading" }}

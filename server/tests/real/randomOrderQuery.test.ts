@@ -4,7 +4,7 @@ import { sortByRandomOrder } from "../../src/core/randomOrder.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import type { Condition } from "@mimimilli/shared";
 import { createWorkRepos, makeWork, upsertTestWork } from "../helpers/workTestUtils.ts";
-import { makeTestScope } from "../helpers/sampleLibrary.ts";
+import { makeTestScope } from "../helpers/testDirectory.ts";
 
 const and = (): Condition => ({ type: "and", children: [] });
 const ctx = { now: Date.parse("2026-06-15T12:00:00.000Z") };

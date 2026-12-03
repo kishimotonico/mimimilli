@@ -1,8 +1,7 @@
 // 条件の木の評価（ADR-0040）: 同じ作品データの fixture adapter と real adapter に同じ木を渡し、
 // 順序付きの作品 ID 列・total・stats・グループの値と件数・件数を比べる。固定時刻で回す。
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import {
@@ -23,7 +22,8 @@ import { createFixtureAdapter } from "../../src/adapters/fixture/index.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { makeTestDirectory, writeSampleCover } from "../helpers/sampleLibrary.ts";
+import { writeSampleCover } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory, type TestDirectory } from "../helpers/testDirectory.ts";
 import { and, not, or, tag } from "../helpers/conditionTree.ts";
 import { nts } from "../helpers/tag.ts";
 import {
@@ -40,7 +40,13 @@ const ctx: EvalContext = { now: NOW };
 const DAY = 86_400_000;
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-const libraryRoot = mkdtempSync(join(tmpdir(), "condition-contract-"));
+let sharedDirectory: TestDirectory | null = null;
+/** 絞った実行で何も作らないよう、最初に必要になるまで作らない */
+function getSharedDirectory(): TestDirectory {
+  sharedDirectory ??= makeTestDirectory("condition-contract", { manual: true });
+  return sharedDirectory;
+}
+const libraryRoot = (): string => join(getSharedDirectory().path, "works");
 
 const titles = ["ＡＳＭＲ カタカナ", "asmr かたかな", "École", "Alpha", "耳かき", "ヴォイス", ""];
 const durations = [null, 0, 600, 3599, 3600, 3601, 7200, null];
@@ -75,7 +81,7 @@ const tagSets = [
 
 function coverFor(index: number, id: string): WorkSummary["cover"] {
   if (index % 5 !== 0) return null;
-  const dir = join(libraryRoot, id);
+  const dir = join(libraryRoot(), id);
   mkdirSync(dir, { recursive: true });
   const coverPath = join(dir, "cover.jpg");
   if (!existsSync(coverPath)) writeSampleCover(coverPath);
@@ -95,7 +101,7 @@ function summary(index: number): WorkSummary {
     title: titles[index % titles.length]!,
     cover: coverFor(index, id),
     status,
-    physicalPath: join(libraryRoot, id),
+    physicalPath: join(libraryRoot(), id),
     totalDurationSec: durations[index % durations.length]!,
     addedAt: addedAts[(index * 5 + 1) % addedAts.length]!,
     errorMessage: status === "error" ? "probe error" : null,
@@ -136,7 +142,11 @@ function fullWork(item: WorkSummary): Work {
   };
 }
 
-const dataset = Array.from({ length: 56 }, (_, index) => summary(index));
+let datasetCache: WorkSummary[] | null = null;
+function datasetItems(): WorkSummary[] {
+  datasetCache ??= Array.from({ length: 56 }, (_, index) => summary(index));
+  return datasetCache;
+}
 
 /** 意味表の境界（長さ不明・未再生・基準時刻ちょうど・不明な値）を踏む葉 */
 const leaves: Condition[] = [
@@ -213,16 +223,14 @@ interface Adapters {
 
 /** 全テストが読み取りだけなので、DB の用意（約1秒）はファイルで1回だけ行う */
 let shared: Promise<Adapters> | null = null;
-let cleanupShared: (() => void) | null = null;
-after(() => cleanupShared?.());
+after(() => sharedDirectory?.cleanup());
 function setup(): Promise<Adapters> {
   shared ??= createAdapters();
   return shared;
 }
 
 async function createAdapters(): Promise<Adapters> {
-  const directory = makeTestDirectory("condition-contract");
-  cleanupShared = directory.cleanup;
+  const directory = getSharedDirectory();
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -233,14 +241,14 @@ async function createAdapters(): Promise<Adapters> {
   await configureRoot(real, root);
   const db = openDb({ kind: "files", catalogPath, userPath });
   const { catalog, user } = createWorkRepos(db);
-  for (const item of dataset) upsertTestWork(catalog, user, fullWork(item));
+  for (const item of datasetItems()) upsertTestWork(catalog, user, fullWork(item));
   db.sqlite
     .query(
       "INSERT INTO user.work_states (work_id, added_at, bookmarked, last_played_at) VALUES (?, ?, 1, NULL)",
     )
     .run("orphan-user-work", iso(NOW));
   db.close();
-  const fixture = createFixtureAdapter({ works: dataset.map(folderFixtureWork) });
+  const fixture = createFixtureAdapter({ works: datasetItems().map(folderFixtureWork) });
   return { fixture, real };
 }
 
@@ -285,7 +293,13 @@ test("条件の木の一覧は fixture と real で作品の項目全体・total
       seed: sort === "random" ? next() & 0x7fffffff : undefined,
       page: (next() % 4) + 1,
       limit: (next() % 12) + 1,
-      ...(next() % 5 === 0 ? { ids: dataset.slice(0, 20).map((work) => work.id) } : {}),
+      ...(next() % 5 === 0
+        ? {
+            ids: datasetItems()
+              .slice(0, 20)
+              .map((work) => work.id),
+          }
+        : {}),
     };
     const expected = await fixture.queryWorks(query, ctx);
     const actual = await real.queryWorks(query, ctx);
@@ -341,11 +355,13 @@ test("条件の木の件数は fixture と real で一致し、入力順に返�
   assert.deepEqual(await fixture.countByConditions([], ctx), []);
 });
 
-const ids = (predicate: (work: WorkSummary) => boolean): string[] =>
-  dataset.filter(predicate).map((work) => work.id);
+const ids = (predicate: (work: WorkSummary) => boolean) => (): string[] =>
+  datasetItems()
+    .filter(predicate)
+    .map((work) => work.id);
 
 /** 意味表を core・SQL と独立に書いた期待値。両実装が同じ誤りをしていないことを見る */
-const semanticCases: Array<{ name: string; condition: Condition; expected: string[] }> = [
+const semanticCases: Array<{ name: string; condition: Condition; expected: () => string[] }> = [
   {
     name: "not(duration lte 3600) は長さ不明を含む",
     condition: and(not({ type: "duration", op: "lte", sec: 3600 })),
@@ -454,8 +470,12 @@ const semanticCases: Array<{ name: string; condition: Condition; expected: strin
 
 test("意味表の境界が独立に書いた期待値と fixture・real の両方で一致する", async () => {
   const adapters = await setup();
-  for (const { name, condition, expected } of semanticCases) {
-    assert.ok(expected.length > 0 && expected.length < dataset.length, `${name}: 期待値が自明`);
+  for (const { name, condition, expected: expectedIds } of semanticCases) {
+    const expected = expectedIds();
+    assert.ok(
+      expected.length > 0 && expected.length < datasetItems().length,
+      `${name}: 期待値が自明`,
+    );
     const query = { condition, sort: "id-asc" as const, page: 1, limit: 500 };
     for (const [kind, adapter] of [
       ["fixture", adapters.fixture],
@@ -477,7 +497,7 @@ test("circleName は独立に書いた期待値（サークルタグの値のバ
     const values = work.tags.filter((t) => t.startsWith("サークル/")).map((t) => t.slice(5));
     return values.sort()[0] ?? null;
   };
-  const expected = dataset.map((work) => [work.id, circle(work)]);
+  const expected = datasetItems().map((work) => [work.id, circle(work)]);
   assert.ok(
     expected.some(([, name]) => name === "Alpha"),
     "複数サークルは先頭を採る",
@@ -500,7 +520,7 @@ test("circleName は独立に書いた期待値（サークルタグの値のバ
 test("real の random は同じ seed なら同じ並びで、ページを連結すると全件が重複・欠落なく並ぶ", async () => {
   const { real } = await setup();
   const limit = 10;
-  const pageCount = Math.ceil(dataset.length / limit);
+  const pageCount = Math.ceil(datasetItems().length / limit);
   const collect = async (seed: number): Promise<string[]> => {
     const pages = await Promise.all(
       Array.from({ length: pageCount }, (_, i) =>
@@ -511,7 +531,12 @@ test("real の random は同じ seed なら同じ並びで、ページを連結�
   };
   const first = await collect(12345);
   assert.deepEqual(await collect(12345), first);
-  assert.deepEqual([...first].sort(), dataset.map((work) => work.id).sort());
+  assert.deepEqual(
+    [...first].sort(),
+    datasetItems()
+      .map((work) => work.id)
+      .sort(),
+  );
 });
 
 test("sort=random で seed が無いと fixture も real も拒否する", async () => {

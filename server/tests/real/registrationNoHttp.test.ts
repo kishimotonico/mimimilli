@@ -20,7 +20,8 @@ import {
 } from "../helpers/dlsiteTransport.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
-import { makeTestDirectory, SAMPLE_COVER_JPEG_BASE64, writeWav } from "../helpers/sampleLibrary.ts";
+import { SAMPLE_COVER_JPEG_BASE64, writeWav } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { nts } from "../helpers/tag.ts";
 import { createApp } from "../helpers/testApp.ts";
 import { runScan, listCandidates, registerCandidates } from "../helpers/scanLibrary.ts";

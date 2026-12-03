@@ -827,7 +827,11 @@ test("Files: Workspace viewerで画像・PDF・text・videoをプレビューで
   await fileRow(page, "sample.png").click();
   const sampleImage = page.locator('img[alt="sample.png"]');
   await expect(sampleImage).toBeVisible();
-  await expect.poll(() => sampleImage.evaluate((image) => image.naturalWidth > 0)).toBe(true);
+  await expect
+    .poll(() =>
+      sampleImage.evaluate((image) => image instanceof HTMLImageElement && image.naturalWidth > 0),
+    )
+    .toBe(true);
 
   await fileRow(page, "sample.pdf").click();
   await expect(page.locator("object[aria-label='sample.pdfのPDFプレビュー']")).toBeVisible();
@@ -847,7 +851,12 @@ test("Files: Workspace viewerで画像・PDF・text・videoをプレビューで
   const video = page.locator("video[controls]");
   await expect(video).toBeVisible();
   await expect
-    .poll(() => video.evaluate((element) => element.readyState >= 1 && element.duration > 0))
+    .poll(() =>
+      video.evaluate(
+        (element) =>
+          element instanceof HTMLVideoElement && element.readyState >= 1 && element.duration > 0,
+      ),
+    )
     .toBe(true);
 
   await fileRow(page, "archive.zip").click();

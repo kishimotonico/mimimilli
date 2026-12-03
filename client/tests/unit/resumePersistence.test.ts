@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useResumePersistenceController } from "../../src/features/player/model/useResumePersistence";
 import type { PendingResume } from "../../src/entities/player/model/playerRuntime";
 import { PlayerController } from "../../src/entities/player/model/playerController";
-import type { Track, Work, WorkSummary } from "../../src/entities/work/model";
+import type { ResolvedTrack, Track } from "../../src/entities/work/model";
 import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
+import { buildWork, buildWorkListItem, testUuid } from "../helpers/builders";
 
 const RESUME_ROUTE = "POST /api/works/:id/resume";
 let api: ApiMock;
@@ -16,6 +17,8 @@ const track: Track = {
   file: "track.wav",
 };
 
+const resolvedTrack: ResolvedTrack = { ...track, durationSec: 60, durationKind: "resolved" };
+
 const pendingResumeRef = { current: null as PendingResume | null };
 
 function loadedController() {
@@ -23,7 +26,7 @@ function loadedController() {
   controller.dispatch({
     type: "startRequested",
     item: {
-      source: { kind: "work", work: { id: "work-1" } as WorkSummary },
+      source: { kind: "work", work: buildWorkListItem({ id: "work-1" }) },
       playlistId,
       tracks: [track],
       trackIndex: 0,
@@ -43,34 +46,34 @@ beforeEach(() => {
 
 describe("resume persistence port", () => {
   it("レジュームをController向けのtrack indexと相対位置へ解決する", () => {
-    const work = {
+    const work = buildWork({
       id: "work-1",
       defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [track] }],
+      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
       resume: { playlistId, trackId: track.id, offsetSec: 15 },
-    } as Work;
+    });
     const { result } = renderHook(() => useResumePersistenceController(options()));
 
     expect(result.current.loadResume(work)).toEqual({
       playlistId,
-      tracks: [track],
+      tracks: [resolvedTrack],
       trackIndex: 0,
       positionSec: 15,
     });
   });
 
   it("resumeのtrackを解決できない場合はdefault playlistの先頭を返す", () => {
-    const work = {
+    const work = buildWork({
       id: "work-1",
       defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [track] }],
-      resume: { playlistId, trackId: "missing-track", offsetSec: 15 },
-    } as Work;
+      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
+      resume: { playlistId, trackId: testUuid(9), offsetSec: 15 },
+    });
     const { result } = renderHook(() => useResumePersistenceController(options()));
 
     expect(result.current.loadResume(work)).toEqual({
       playlistId,
-      tracks: [track],
+      tracks: [resolvedTrack],
       trackIndex: 0,
       positionSec: 0,
     });

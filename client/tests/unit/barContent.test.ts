@@ -3,30 +3,22 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { describe, expect, it, vi } from "vitest";
-import type { Track, WorkSummary } from "../../src/entities/work/model";
+import type { Track } from "../../src/entities/work/model";
 import { PLAYER_CORE_INITIAL, type PlayerCoreState } from "../../src/entities/player/model/atoms";
 import BarContent from "../../src/features/player/ui/BarContent";
+import { buildWorkListItem } from "../helpers/builders";
 
 const tracks: Track[] = [
-  { title: "Track 1", file: "audio/track-1.wav" },
-  { title: "Track 2", file: "audio/track-2.wav" },
+  { id: "track-1", title: "Track 1", file: "audio/track-1.wav" },
+  { id: "track-2", title: "Track 2", file: "audio/track-2.wav" },
 ];
 
-const work: WorkSummary = {
+const work = buildWorkListItem({
   id: "work-1",
   title: "Work 1",
-  cover: null,
-  status: "ok",
-  physicalPath: "/audio/work-1",
   totalDurationSec: 120,
-  addedAt: "2026-01-01T00:00:00.000Z",
-  errorMessage: null,
-  urls: [],
-  tags: [],
   trackCount: tracks.length,
-  bookmarked: false,
-  lastPlayedAt: null,
-};
+});
 
 function renderBar(currentTrackIndex: number) {
   const state: PlayerCoreState = {
@@ -42,8 +34,11 @@ function renderBar(currentTrackIndex: number) {
     onPrev: vi.fn(),
     onSeek: vi.fn(),
     onSwitchToPopup: vi.fn(),
+    onOpenNowPlaying: vi.fn(),
     onSetVolume: vi.fn(),
     onStop: vi.fn(),
+    onRetryError: vi.fn(),
+    onDismissError: vi.fn(),
   };
 
   render(

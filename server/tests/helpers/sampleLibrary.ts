@@ -1,10 +1,13 @@
 // テスト・スモーク用のサンプルライブラリ生成。
 // 有効な PCM WAV（既知の再生時間）を生成するため、duration プローブの検証にも使える。
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emptyMetaDlsiteState } from "@mimimilli/shared";
-import { appendSuppressedError } from "../../src/lib/suppressedError.ts";
+import {
+  makeTestDirectory,
+  type TestDirectory,
+  type TestDirectoryOptions,
+} from "./testDirectory.ts";
 
 /** 指定秒数の有効な 8kHz mono PCM WAV を生成する */
 export function writeWav(path: string, seconds: number): void {
@@ -38,67 +41,6 @@ export function writeSampleCover(path: string): void {
   writeFileSync(path, Buffer.from(SAMPLE_COVER_JPEG_BASE64, "base64"));
 }
 
-export interface TestResourceScope {
-  own<T extends { close(): void | Promise<void> }>(resource: T): T;
-  ownFn<T>(resource: T, close: (resource: T) => void | Promise<void>): T;
-  cleanup(): Promise<void>;
-}
-
-async function runClosersSafely(
-  closers: Array<() => void | Promise<void>>,
-): Promise<unknown | undefined> {
-  let primaryError: unknown;
-  for (let index = closers.length - 1; index >= 0; index -= 1) {
-    try {
-      await closers[index]!();
-    } catch (error) {
-      if (primaryError === undefined) {
-        primaryError = error;
-      } else {
-        appendSuppressedError(primaryError, error);
-      }
-    }
-  }
-  return primaryError;
-}
-
-export function makeTestScope(): TestResourceScope {
-  const closers: Array<() => void | Promise<void>> = [];
-  return {
-    own<T extends { close(): void | Promise<void> }>(resource: T): T {
-      closers.push(() => resource.close());
-      return resource;
-    },
-    ownFn<T>(resource: T, close: (resource: T) => void | Promise<void>): T {
-      closers.push(() => close(resource));
-      return resource;
-    },
-    async cleanup(): Promise<void> {
-      const primaryError = await runClosersSafely(closers);
-      if (primaryError !== undefined) {
-        throw primaryError;
-      }
-    },
-  };
-}
-
-export interface TestDirectory extends TestResourceScope {
-  path: string;
-}
-
-/** os.tmpdir() 配下にテスト専用ディレクトリを作る。呼び出し側は t.after(directory.cleanup) を1回登録する。 */
-export function makeTestDirectory(name: string): TestDirectory {
-  const path = mkdtempSync(join(tmpdir(), `mimimilli-${name}-`));
-  const scope = makeTestScope();
-  scope.ownFn(path, (target) => rmSync(target, { recursive: true, force: true }));
-  return {
-    path,
-    own: scope.own.bind(scope),
-    ownFn: scope.ownFn.bind(scope),
-    cleanup: scope.cleanup.bind(scope),
-  };
-}
-
 export interface SampleLibrary extends TestDirectory {
   baseDir: string;
   root: string;
@@ -111,8 +53,8 @@ export interface SampleLibrary extends TestDirectory {
  * - dlsite/RJ900001_テスト作品/  … メタなし（自動生成対象）。mp3/ サブフォルダー + cover.jpg
  * - dlsite/RJ900002_既存メタ/    … mimimilli.json あり。トラック1本欠損（status: error になる）
  */
-export function makeSampleLibrary(): SampleLibrary {
-  const directory = makeTestDirectory("sample-library");
+export function makeSampleLibrary(options: TestDirectoryOptions = {}): SampleLibrary {
+  const directory = makeTestDirectory("sample-library", options);
   const baseDir = directory.path;
   const root = join(baseDir, "lib");
 

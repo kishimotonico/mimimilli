@@ -1,11 +1,11 @@
 // APIへのリクエストの出所検証（Host・Origin・Sec-Fetch-Site・JSON本文のContent-Type）を fixture / real の両方で検証。
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiError, SmartFolder } from "@mimimilli/shared";
 import { createApp } from "./helpers/testApp.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
+import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 const contract = defineContract({ works: [{ key: "a" }] }, { shared: true });
 
@@ -236,7 +236,7 @@ contract("本文なしの任意ボディrouteは通る", async (harness) => {
 });
 
 contract("静的配信にもHost検証が効く", async (harness) => {
-  const dir = mkdtempSync(join(tmpdir(), "mimimilli-origin-"));
+  const dir = makeTestDirectory("origin").path;
   writeFileSync(join(dir, "index.html"), "<!doctype html><body>app</body>");
   const app = createApp(harness.adapter, { staticDir: dir });
   try {

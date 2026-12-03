@@ -24,7 +24,7 @@ import {
   executeSqliteMigrations,
   hasPendingSqliteMigrations,
 } from "../../src/adapters/real/sqliteMigrationExecutor.ts";
-import { makeTestDirectory } from "../helpers/sampleLibrary.ts";
+import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { captureLogs, categoryRecords, recordMessage } from "../helpers/logCapture.ts";
 
 const USER_MIGRATIONS_DIR = join(import.meta.dir, "../../drizzle/user");
