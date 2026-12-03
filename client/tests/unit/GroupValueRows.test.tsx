@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { GroupValueItem } from "@mimimilli/shared";
 import GroupValueRows from "../../src/features/library/ui/GroupValueRows";
 import { flattenGroupValueRows } from "../../src/features/library/model/groupValueHierarchy";
+import { buildGroupValueItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
 afterEach(() => {
@@ -12,12 +13,9 @@ afterEach(() => {
 });
 
 function makeItems(count: number): GroupValueItem[] {
-  return Array.from({ length: count }, (_, i) => ({
-    value: `値${String(i).padStart(4, "0")}`,
-    count: i,
-    durationSec: 0,
-    covers: [],
-  }));
+  return Array.from({ length: count }, (_, i) =>
+    buildGroupValueItem({ value: `値${String(i).padStart(4, "0")}`, count: i }),
+  );
 }
 
 async function flush(size = { width: 400, height: 400 }) {
@@ -109,8 +107,8 @@ describe("GroupValueRows のキーボード移動", () => {
     const sizeMock = mockElementSize(400, 400);
     const user = userEvent.setup();
     renderRows([
-      { value: "シチュ/学園/図書室", count: 1, durationSec: 0, covers: [] },
-      { value: "癒し系", count: 2, durationSec: 0, covers: [] },
+      buildGroupValueItem({ value: "シチュ/学園/図書室", count: 1 }),
+      buildGroupValueItem({ value: "癒し系", count: 2 }),
     ]);
     await flush();
 

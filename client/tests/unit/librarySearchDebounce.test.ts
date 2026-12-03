@@ -15,8 +15,9 @@ import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorksPage } from "../helpers/builders";
 
 const FOLDER_WORKS = "GET /api/smart-folders/:id/works";
-const { view } = buildNav();
-if (view.kind !== "works") throw new Error("作品一覧のビューが必要です");
+const { view: resolvedView } = buildNav();
+if (resolvedView.kind !== "works") throw new Error("作品一覧のビューが必要です");
+const view = resolvedView;
 
 function renderWorks(initialQuery: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

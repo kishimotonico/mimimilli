@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { GroupBy, GroupSortId, GroupValueItem } from "@mimimilli/shared";
 import GroupValueQuickList from "../../src/features/library/ui/GroupValueQuickList";
+import { buildGroupValueItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
 const CV: GroupBy = { kind: "prefix", prefix: "cv" };
@@ -16,12 +17,9 @@ afterEach(() => {
 
 /** サーバーが件数の多い順（既定の並び）で返した形 */
 function makeItems(count: number): GroupValueItem[] {
-  return Array.from({ length: count }, (_, i) => ({
-    value: `値${String(i).padStart(4, "0")}`,
-    count: i,
-    durationSec: 0,
-    covers: [],
-  })).reverse();
+  return Array.from({ length: count }, (_, i) =>
+    buildGroupValueItem({ value: `値${String(i).padStart(4, "0")}`, count: i }),
+  ).reverse();
 }
 
 async function flushVirtualizer(size = { width: 260, height: 260 }) {
@@ -138,8 +136,8 @@ describe("GroupValueQuickList のキーボード移動", () => {
     const user = userEvent.setup();
     renderQuickList({
       items: [
-        { value: "シチュ/学園/図書室", count: 1, durationSec: 0, covers: [] },
-        { value: "癒し系", count: 2, durationSec: 0, covers: [] },
+        buildGroupValueItem({ value: "シチュ/学園/図書室", count: 1 }),
+        buildGroupValueItem({ value: "癒し系", count: 2 }),
       ],
     });
     await flushVirtualizer();
@@ -299,7 +297,7 @@ describe("GroupValueQuickList のキーボード移動", () => {
     const store = createStore();
     const { rerender } = render(
       <JotaiProvider store={store}>
-        <GroupValueQuickList
+        <QuickListHarness
           groupBy={CV}
           groupByLabel="CV"
           items={makeItems(3)}
@@ -324,7 +322,7 @@ describe("GroupValueQuickList のキーボード移動", () => {
     // 先頭へ戻してはならない）。
     rerender(
       <JotaiProvider store={store}>
-        <GroupValueQuickList
+        <QuickListHarness
           groupBy={CV}
           groupByLabel="CV"
           items={makeItems(3).map((item) => ({ ...item, value: `別${item.value}` }))}
@@ -441,7 +439,7 @@ describe("GroupValueQuickList の選択", () => {
     await user.click(first!);
 
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect.mock.calls[0][0]).toMatchObject({ value: expect.stringMatching(/^値/) });
+    expect(onSelect.mock.calls[0]![0]).toMatchObject({ value: expect.stringMatching(/^値/) });
     sizeMock.restore();
   });
 

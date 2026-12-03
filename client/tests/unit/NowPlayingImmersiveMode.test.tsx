@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { buildWork } from "../helpers/builders";
+import { buildWork, buildWorkListItem } from "../helpers/builders";
 import { mockApi } from "../helpers/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
@@ -36,21 +36,7 @@ function renderNowPlaying() {
   store.set(playerCoreAtom, {
     ...PLAYER_CORE_INITIAL,
     currentTrackIndex: 0,
-    currentWork: {
-      id: "work-1",
-      title: "Work 1",
-      cover: null,
-      status: "ok",
-      physicalPath: "/audio/work-1",
-      totalDurationSec: 120,
-      addedAt: "2026-01-01T00:00:00.000Z",
-      errorMessage: null,
-      urls: [],
-      tags: [],
-      trackCount: 1,
-      bookmarked: false,
-      lastPlayedAt: null,
-    },
+    currentWork: buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 }),
     tracks: [{ id: "track-1", title: "Track 1", file: "audio/track-1.wav" }],
   });
   render(

@@ -46,6 +46,7 @@ describe("SmartFolderDialogHost", () => {
           condition: { type: "and", children: [{ type: "text", q: "雨" }] },
           sort: null,
           groupBy: null,
+          groupSort: null,
         },
       });
     });
@@ -61,6 +62,7 @@ const draft = {
   condition: { type: "and" as const, children: [] },
   sort: "title-asc" as const,
   groupBy: null,
+  groupSort: null,
 };
 
 function renderHost(folders: SmartFolder[] = [...defaultSmartFolders(), folderA, folderB]) {

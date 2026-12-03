@@ -63,6 +63,8 @@ function renderPopup(
     onOpenNowPlaying: vi.fn(),
     onShowPlayingWork: vi.fn(),
     onStop: vi.fn(),
+    onRetryError: vi.fn(),
+    onDismissError: vi.fn(),
   };
 
   render(

@@ -11,7 +11,6 @@ import {
   overwriteUndoChange,
   saveOffer,
   saveSearchDraft,
-  type OverwritableFolder,
 } from "../../src/features/library/model/saveSearch";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
@@ -179,7 +178,7 @@ describe("overwriteChange", () => {
       sort: "added-desc",
     });
     expect(isOverwritable(v)).toBe(true);
-    const change = overwriteChange({ ...v, folder: v.folder as OverwritableFolder });
+    const change = overwriteChange(v);
     expect(change).toEqual({
       condition: {
         type: "and",
@@ -195,22 +194,17 @@ describe("overwriteChange", () => {
 
   it("並びを変えていなければ既定の並びは送らない", () => {
     const v = works({ folderId: "sf-own", selectedTags: nts(["x"]) });
-    expect(overwriteChange({ ...v, folder: v.folder as OverwritableFolder })).not.toHaveProperty(
-      "sort",
-    );
+    expect(overwriteChange(v)).not.toHaveProperty("sort");
   });
 
   it("取り消しは、上書きが更新した項目だけを上書き前の値にする", () => {
     const changed = works({ folderId: "sf-own", selectedTags: nts(["x"]), sort: "added-desc" });
     const kept = works({ folderId: "sf-own", selectedTags: nts(["x"]) });
-    const folder = changed.folder as OverwritableFolder;
 
-    expect(overwriteUndoChange({ ...changed, folder })).toEqual({
-      condition: folder.condition,
+    expect(overwriteUndoChange(changed)).toEqual({
+      condition: changed.folder.condition,
       sort: "title-asc",
     });
-    expect(
-      overwriteUndoChange({ ...kept, folder: kept.folder as OverwritableFolder }),
-    ).not.toHaveProperty("sort");
+    expect(overwriteUndoChange(kept)).not.toHaveProperty("sort");
   });
 });

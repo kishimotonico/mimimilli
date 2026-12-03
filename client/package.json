@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "cross-env PORTLESS_HTTPS=0 PORTLESS_PORT=1355 portless run node ../scripts/dev-client.mjs",
-    "check": "tsc",
-    "build": "tsc && vite build",
+    "check": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && tsc",
+    "build": "tsc -p tsconfig.app.json && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:smoke": "playwright test"

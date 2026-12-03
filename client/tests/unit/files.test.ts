@@ -8,34 +8,26 @@ import {
   rootLabel,
   type FsEntry,
 } from "../../src/features/files/model/types";
+import { buildFsEntry } from "../helpers/builders";
 
 function file(name: string, fileType = "file", size = 100): FsEntry {
-  return {
-    name,
-    path: `/root/${name}`,
-    isDir: false,
+  return buildFsEntry({
+    path: `root/${name}`,
     size,
     fileType,
-    childCount: 0,
-    workId: null,
-    workRelPath: null,
     mediaKind: fileType === "file" ? "other" : (fileType as FsEntry["mediaKind"]),
-    preview: { kind: "available" },
-  };
+  });
 }
 function dir(name: string, childCount = 0): FsEntry {
-  return {
-    name,
-    path: `/root/${name}`,
+  return buildFsEntry({
+    path: `root/${name}`,
     isDir: true,
     size: 0,
     fileType: "dir",
     childCount,
-    workId: null,
-    workRelPath: null,
     mediaKind: null,
     preview: null,
-  };
+  });
 }
 
 describe("classifyFile", () => {

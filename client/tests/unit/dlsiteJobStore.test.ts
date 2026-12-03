@@ -35,6 +35,7 @@ function code(productCode: string, state: DlsiteJobCodeState, revision: number):
     case "fetched":
       return { ...base, state, dlsite: { state: "fetched", title: TITLE, cover: null } };
     case "not_found":
+      return { ...base, state, dlsite: { state } };
     case "failed":
       return { ...base, state, dlsite: { state } };
   }

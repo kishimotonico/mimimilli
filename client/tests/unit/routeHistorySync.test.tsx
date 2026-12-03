@@ -73,14 +73,17 @@ interface Scenario<R extends PageRoute> {
   initial: R;
 }
 
-const scenarios: [Scenario<PageRoute>, Scenario<PageRouteWithLang>] = [
-  { name: "page・q の route", codec: pageCodec, initial: { page: "home", q: "" } },
-  {
-    name: "lang を足した route",
-    codec: pageWithLangCodec,
-    initial: { page: "home", q: "", lang: "ja" },
-  },
-];
+const pageScenario: Scenario<PageRoute> = {
+  name: "page・q の route",
+  codec: pageCodec,
+  initial: { page: "home", q: "" },
+};
+
+const pageWithLangScenario: Scenario<PageRouteWithLang> = {
+  name: "lang を足した route",
+  codec: pageWithLangCodec,
+  initial: { page: "home", q: "", lang: "ja" },
+};
 
 const initialUrl = `${window.location.pathname}${window.location.search}`;
 
@@ -123,137 +126,146 @@ afterEach(() => {
   history.replaceState(null, "", initialUrl);
 });
 
-describe.each(scenarios)("useRouteHistorySync（$name）", ({ codec, initial }) => {
-  function setup(url: string) {
-    history.replaceState(null, "", url);
-    replaceState.mockClear();
-    const routeStore = createRouteStore(() => codec.parse(window.location.href).apply(initial));
-    const store = mount(routeStore, codec);
-    return { routeStore, store };
-  }
+function describeRouteSync<R extends PageRoute>({ name, codec, initial }: Scenario<R>) {
+  describe(`useRouteHistorySync（${name}）`, () => {
+    function setup(url: string) {
+      history.replaceState(null, "", url);
+      replaceState.mockClear();
+      const routeStore = createRouteStore(() =>
+        codec.parse(window.location.href, undefined).apply(initial),
+      );
+      const store = mount(routeStore, codec);
+      return { routeStore, store };
+    }
 
-  it("初回ロードは正規形へ replace 1回だけで、履歴を積まない", () => {
-    setup("/search?unknown=1&q=abc");
+    it("初回ロードは正規形へ replace 1回だけで、履歴を積まない", () => {
+      setup("/search?unknown=1&q=abc");
 
-    expect(currentUrl()).toBe("/search?q=abc");
-    expect(replaceState).toHaveBeenCalledTimes(1);
-    expect(pushState).not.toHaveBeenCalled();
-  });
-
-  it("navigate は既定で push、replace 指定で置き換える", () => {
-    const { routeStore, store } = setup("/home");
-
-    act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "list" })));
-    expect(currentUrl()).toBe("/list");
-    expect(pushState).toHaveBeenCalledTimes(1);
-
-    replaceState.mockClear();
-    act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, q: "x" }), { replace: true }));
-    expect(currentUrl()).toBe("/list?q=x");
-    expect(pushState).toHaveBeenCalledTimes(1);
-    expect(replaceState).toHaveBeenCalledTimes(1);
-    expect(store.get(routeStore.historyAvailabilityAtom)).toEqual({
-      canBack: true,
-      canForward: false,
-    });
-  });
-
-  it("同じ描画の前に続けた push → push → replace は、呼ばれた順に push 2回と replace 1回で書く", () => {
-    const { routeStore, store } = setup("/home");
-    replaceState.mockClear();
-
-    act(() => {
-      store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "a" }));
-      store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "b" }));
-      store.set(routeStore.navigateAtom, (r) => ({ ...r, q: "x" }), { replace: true });
+      expect(currentUrl()).toBe("/search?q=abc");
+      expect(replaceState).toHaveBeenCalledTimes(1);
+      expect(pushState).not.toHaveBeenCalled();
     });
 
-    expect(currentUrl()).toBe("/b?q=x");
-    expect(pushState).toHaveBeenCalledTimes(2);
-    expect(replaceState).toHaveBeenCalledTimes(1);
-  });
+    it("navigate は既定で push、replace 指定で置き換える", () => {
+      const { routeStore, store } = setup("/home");
 
-  it("元の route へ戻す navigate も、呼ばれた順に別の操作として書く", () => {
-    const { routeStore, store } = setup("/home");
-    const original = store.get(routeStore.routeAtom);
+      act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "list" })));
+      expect(currentUrl()).toBe("/list");
+      expect(pushState).toHaveBeenCalledTimes(1);
 
-    act(() => {
-      store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "other" }));
-      store.set(routeStore.navigateAtom, original);
+      replaceState.mockClear();
+      act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, q: "x" }), { replace: true }));
+      expect(currentUrl()).toBe("/list?q=x");
+      expect(pushState).toHaveBeenCalledTimes(1);
+      expect(replaceState).toHaveBeenCalledTimes(1);
+      expect(store.get(routeStore.historyAvailabilityAtom)).toEqual({
+        canBack: true,
+        canForward: false,
+      });
     });
 
-    expect(currentUrl()).toBe("/home");
-    expect(pushState).toHaveBeenCalledTimes(2);
-  });
+    it("同じ描画の前に続けた push → push → replace は、呼ばれた順に push 2回と replace 1回で書く", () => {
+      const { routeStore, store } = setup("/home");
+      replaceState.mockClear();
 
-  it("URLが変わらない route の変更は履歴へ書かない", () => {
-    const { routeStore, store } = setup("/home");
-    replaceState.mockClear();
+      act(() => {
+        store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "a" }));
+        store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "b" }));
+        store.set(routeStore.navigateAtom, (r) => ({ ...r, q: "x" }), { replace: true });
+      });
 
-    act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r })));
-
-    expect(pushState).not.toHaveBeenCalled();
-    expect(replaceState).not.toHaveBeenCalled();
-  });
-
-  it("popstate は route へ適用するだけで履歴へ書かない", () => {
-    const { routeStore, store } = setup("/home");
-    act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "list", q: "x" })));
-
-    popTo("/home", 0);
-
-    expect(store.get(routeStore.routeAtom)).toMatchObject({ page: "home", q: "" });
-    expect(currentUrl()).toBe("/home");
-    expect(pushState).not.toHaveBeenCalled();
-    expect(replaceState).not.toHaveBeenCalled();
-  });
-
-  it("非正規形のURLへ戻ったら正規形へ replace 1回だけ", () => {
-    const { routeStore, store } = setup("/home");
-
-    popTo("/list?junk=1&q=x", 0);
-
-    expect(replaceState).toHaveBeenCalledTimes(1);
-    expect(currentUrl()).toBe("/list?q=x");
-    expect(store.get(routeStore.routeAtom)).toMatchObject({ page: "list", q: "x" });
-    expect(pushState).not.toHaveBeenCalled();
-  });
-
-  it("popstate の履歴 index から遷移の向きと戻る/進むの可否を決める", () => {
-    const { routeStore, store } = setup("/home");
-    act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "a" })));
-    act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "b" })));
-    expect(store.get(routeStore.directionAtom)).toBe("forward");
-
-    popTo("/a", 1);
-    expect(store.get(routeStore.directionAtom)).toBe("back");
-    expect(store.get(routeStore.historyAvailabilityAtom)).toEqual({
-      canBack: true,
-      canForward: true,
+      expect(currentUrl()).toBe("/b?q=x");
+      expect(pushState).toHaveBeenCalledTimes(2);
+      expect(replaceState).toHaveBeenCalledTimes(1);
     });
 
-    popTo("/b", 2);
-    expect(store.get(routeStore.directionAtom)).toBe("forward");
+    it("元の route へ戻す navigate も、呼ばれた順に別の操作として書く", () => {
+      const { routeStore, store } = setup("/home");
+      const original = store.get(routeStore.routeAtom);
+
+      act(() => {
+        store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "other" }));
+        store.set(routeStore.navigateAtom, original);
+      });
+
+      expect(currentUrl()).toBe("/home");
+      expect(pushState).toHaveBeenCalledTimes(2);
+    });
+
+    it("URLが変わらない route の変更は履歴へ書かない", () => {
+      const { routeStore, store } = setup("/home");
+      replaceState.mockClear();
+
+      act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r })));
+
+      expect(pushState).not.toHaveBeenCalled();
+      expect(replaceState).not.toHaveBeenCalled();
+    });
+
+    it("popstate は route へ適用するだけで履歴へ書かない", () => {
+      const { routeStore, store } = setup("/home");
+      act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "list", q: "x" })));
+
+      popTo("/home", 0);
+
+      expect(store.get(routeStore.routeAtom)).toMatchObject({ page: "home", q: "" });
+      expect(currentUrl()).toBe("/home");
+      expect(pushState).not.toHaveBeenCalled();
+      expect(replaceState).not.toHaveBeenCalled();
+    });
+
+    it("非正規形のURLへ戻ったら正規形へ replace 1回だけ", () => {
+      const { routeStore, store } = setup("/home");
+
+      popTo("/list?junk=1&q=x", 0);
+
+      expect(replaceState).toHaveBeenCalledTimes(1);
+      expect(currentUrl()).toBe("/list?q=x");
+      expect(store.get(routeStore.routeAtom)).toMatchObject({ page: "list", q: "x" });
+      expect(pushState).not.toHaveBeenCalled();
+    });
+
+    it("popstate の履歴 index から遷移の向きと戻る/進むの可否を決める", () => {
+      const { routeStore, store } = setup("/home");
+      act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "a" })));
+      act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "b" })));
+      expect(store.get(routeStore.directionAtom)).toBe("forward");
+
+      popTo("/a", 1);
+      expect(store.get(routeStore.directionAtom)).toBe("back");
+      expect(store.get(routeStore.historyAvailabilityAtom)).toEqual({
+        canBack: true,
+        canForward: true,
+      });
+
+      popTo("/b", 2);
+      expect(store.get(routeStore.directionAtom)).toBe("forward");
+    });
+
+    it("navigate の direction を遷移の向きとして公開し、省略時は forward に戻る", () => {
+      const { routeStore, store } = setup("/home");
+
+      act(() =>
+        store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "up" }), { direction: "back" }),
+      );
+      expect(store.get(routeStore.directionAtom)).toBe("back");
+
+      act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "down" })));
+      expect(store.get(routeStore.directionAtom)).toBe("forward");
+    });
   });
+}
 
-  it("navigate の direction を遷移の向きとして公開し、省略時は forward に戻る", () => {
-    const { routeStore, store } = setup("/home");
-
-    act(() =>
-      store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "up" }), { direction: "back" }),
-    );
-    expect(store.get(routeStore.directionAtom)).toBe("back");
-
-    act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, page: "down" })));
-    expect(store.get(routeStore.directionAtom)).toBe("forward");
-  });
-});
+describeRouteSync(pageScenario);
+describeRouteSync(pageWithLangScenario);
 
 describe("useRouteHistorySync の項目追加", () => {
   it("足した項目も codec の serialize どおりにURLへ出る", () => {
     history.replaceState(null, "", "/home?lang=en");
     const routeStore = createRouteStore(() =>
-      pageWithLangCodec.parse(window.location.href).apply({ page: "home", q: "", lang: "ja" }),
+      pageWithLangCodec
+        .parse(window.location.href, undefined)
+        .apply({ page: "home", q: "", lang: "ja" }),
     );
     const store = mount(routeStore, pageWithLangCodec);
     expect(store.get(routeStore.routeAtom).lang).toBe("en");

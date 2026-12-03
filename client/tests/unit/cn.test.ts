@@ -25,11 +25,10 @@ describe("cn", () => {
       "utf8",
     );
     const cssTokens = new Set(
-      [...tailwindCss.matchAll(/--text-([a-z][a-z0-9-]*):/g)]
-        .map((match) => match[1])
+      [...tailwindCss.matchAll(/--text-([a-z][a-z0-9-]*):/g)].flatMap(([, name]) =>
         // --text-body--line-height 等の付随定義（二重ハイフン区切り）を除外する
-        .filter((name) => !name.includes("--"))
-        .map((name) => `text-${name}`),
+        name && !name.includes("--") ? [`text-${name}`] : [],
+      ),
     );
     expect(new Set(FONT_SIZE_TOKENS)).toEqual(cssTokens);
   });

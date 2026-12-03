@@ -1,7 +1,13 @@
 // noContentAsNull の型保護をコンパイル時に確認する。実行はしない（tsc の型検査のみ）。
 import { expectTypeOf } from "vitest";
 import { z } from "zod";
-import { deleteParsed, getParsed, patchParsed, postParsed, putParsed } from "./http";
+import {
+  deleteParsed,
+  getParsed,
+  patchParsed,
+  postParsed,
+  putParsed,
+} from "../../src/shared/api/http";
 
 const schema = z.object({ ok: z.boolean() });
 

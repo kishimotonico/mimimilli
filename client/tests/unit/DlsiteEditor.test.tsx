@@ -24,7 +24,7 @@ const applyDlsiteInfo = vi.fn<(request: ApiRequest) => unknown>();
 let api: ReturnType<typeof mockApi>;
 const updateDlsiteState = vi.fn<(request: ApiRequest) => unknown>();
 
-function makeWork(overrides: Partial<Work> = {}): Work {
+function makeWork(overrides: Parameters<typeof buildWork>[0] = {}): Work {
   return buildWork({
     title: "現在タイトル",
     tags: ["サークル/夜想曲"],

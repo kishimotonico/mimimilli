@@ -28,7 +28,8 @@ import {
   seedLibraryRoute,
   seedRoute,
 } from "../helpers/route";
-import { nts } from "../helpers/tag";
+import { nt, nts } from "../helpers/tag";
+import { workspacePath } from "@mimimilli/shared";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -96,7 +97,7 @@ describe("再生中の層の遷移", () => {
 
   it("層からタグへ進むと、層のエントリーを置き換えて「すべて」＋タグへ移る", () => {
     const store = openedStore("files");
-    store.set(openLibraryTagAtom, nts(["cv/藤田茜"])[0], defaultSmartFolders());
+    store.set(openLibraryTagAtom, nt("cv/藤田茜"));
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     const route = store.get(appRouteAtom);
@@ -120,7 +121,7 @@ describe("再生中の層の遷移", () => {
 
   it("層からタグを Ctrl+クリックすると、層のエントリーを置き換えてチップを足す", () => {
     const store = openedStore("library");
-    store.set(addLibraryTagAtom, nts(["cv/藤田茜"])[0], defaultSmartFolders());
+    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     const route = store.get(appRouteAtom);
@@ -132,7 +133,7 @@ describe("再生中の層の遷移", () => {
     const store = openedStore("library");
     seedLibraryRoute(store, { selectedTags: nts(["cv/藤田茜"]) });
     clearPendingOps(store);
-    store.set(addLibraryTagAtom, nts(["cv/藤田茜"])[0], defaultSmartFolders());
+    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     const route = store.get(appRouteAtom);
@@ -179,11 +180,11 @@ describe("再生中の層の遷移", () => {
     }));
     clearPendingOps(store);
 
-    store.set(dropFilesSelectionOfAtom, "dlsite/b.json");
+    store.set(dropFilesSelectionOfAtom, workspacePath("dlsite/b.json"));
     expect(store.get(appRouteAtom).files.selectedRelPath).toEqual(["dlsite", "a.json"]);
     expect(pendingWrites(store)).toEqual([]);
 
-    store.set(dropFilesSelectionOfAtom, "dlsite/a.json");
+    store.set(dropFilesSelectionOfAtom, workspacePath("dlsite/a.json"));
     expect(store.get(appRouteAtom).files.selectedRelPath).toBeNull();
     expect(store.get(appRouteAtom).layer).toEqual({ kind: "nowPlaying" });
     expect(pendingWrites(store)).toEqual(["replace"]);
@@ -191,7 +192,7 @@ describe("再生中の層の遷移", () => {
 
   it("画面へ進む操作は、遷移の中身によらず層を落として置き換える（ファイル内の操作を含む）", () => {
     const store = openedStore("files");
-    store.set(openFilesDirAtom, "dlsite");
+    store.set(openFilesDirAtom, workspacePath("dlsite"));
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     expect(store.get(appRouteAtom).layer).toBeNull();

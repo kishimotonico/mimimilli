@@ -1,15 +1,17 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { errorMessage, type TagPrefix } from "@mimimilli/shared";
+import { errorMessage, type NormalizedTag, type TagPrefix } from "@mimimilli/shared";
+import { buildTagPrefix } from "../helpers/builders";
+import { nt, nts } from "../helpers/tag";
 import type { WorkTagMutation } from "../../src/entities/work/model/workMutations";
 import { useWorkTagEditor } from "../../src/features/library/ui/preview/useWorkTagEditor";
 
 const PREFIXES: TagPrefix[] = [
-  { prefix: "cv", label: "CV", color: null, protected: true },
-  { prefix: "カテゴリ", label: "カテゴリ", color: null, protected: false },
+  buildTagPrefix({ prefix: "cv", label: "CV", protected: true }),
+  buildTagPrefix({ prefix: "カテゴリ", label: "カテゴリ", order: 1 }),
 ];
 
-function createIntentMutation(onIntent: (tag: string) => Promise<void>): WorkTagMutation {
+function createIntentMutation(onIntent: (tag: NormalizedTag) => Promise<void>): WorkTagMutation {
   const state = { isPending: false, error: null as Error | null };
   return {
     get isPending() {
@@ -21,7 +23,7 @@ function createIntentMutation(onIntent: (tag: string) => Promise<void>): WorkTag
     reset: vi.fn(() => {
       state.error = null;
     }),
-    mutateAsync: vi.fn(async ({ tag }: { workId: string; tag: string }) => {
+    mutateAsync: vi.fn(async ({ tag }: { workId: string; tag: NormalizedTag }) => {
       state.isPending = true;
       state.error = null;
       try {
@@ -38,14 +40,14 @@ function createIntentMutation(onIntent: (tag: string) => Promise<void>): WorkTag
 }
 
 function renderTagEditor(
-  tags: string[],
-  onAdd: (tag: string) => Promise<void>,
-  onRemove: (tag: string) => Promise<void>,
+  tags: NormalizedTag[],
+  onAdd: (tag: NormalizedTag) => Promise<void>,
+  onRemove: (tag: NormalizedTag) => Promise<void>,
 ) {
   const addTagMutation = createIntentMutation(onAdd);
   const removeTagMutation = createIntentMutation(onRemove);
   const rendered = renderHook(
-    (props: { tags: string[] }) =>
+    (props: { tags: NormalizedTag[] }) =>
       useWorkTagEditor({
         workId: "work-1",
         tags: props.tags,
@@ -61,18 +63,18 @@ function renderTagEditor(
 
 describe("useWorkTagEditor", () => {
   it("削除に成功するとundoトーストが出て、undoで元のタグ集合へ戻す", async () => {
-    let currentTags = ["cv/水瀬なずな", "ASMR", "癒し系"];
-    const onAdd = vi.fn(async (tag: string) => {
+    let currentTags = nts(["cv/水瀬なずな", "ASMR", "癒し系"]);
+    const onAdd = vi.fn(async (tag: NormalizedTag) => {
       currentTags = [...currentTags, tag];
     });
-    const onRemove = vi.fn(async (tag: string) => {
+    const onRemove = vi.fn(async (tag: NormalizedTag) => {
       currentTags = currentTags.filter((item) => item !== tag);
     });
 
     const { result, rerender } = renderTagEditor(currentTags, onAdd, onRemove);
 
     await act(async () => {
-      await result.current.requestRemoveTag("ASMR");
+      await result.current.requestRemoveTag(nt("ASMR"));
     });
     rerender({ tags: currentTags });
 
@@ -90,16 +92,16 @@ describe("useWorkTagEditor", () => {
   });
 
   it("保護prefixのタグは即削除せず確認待ちになり、confirmで削除される", async () => {
-    let currentTags = ["cv/水瀬なずな", "ASMR"];
+    let currentTags = nts(["cv/水瀬なずな", "ASMR"]);
     const onAdd = vi.fn(async () => {});
-    const onRemove = vi.fn(async (tag: string) => {
+    const onRemove = vi.fn(async (tag: NormalizedTag) => {
       currentTags = currentTags.filter((item) => item !== tag);
     });
 
     const { result, rerender } = renderTagEditor(currentTags, onAdd, onRemove);
 
     await act(async () => {
-      await result.current.requestRemoveTag("cv/水瀬なずな");
+      await result.current.requestRemoveTag(nt("cv/水瀬なずな"));
     });
     expect(onRemove).not.toHaveBeenCalled();
     expect(result.current.confirmingRemoveTag).toBe("cv/水瀬なずな");
@@ -117,10 +119,10 @@ describe("useWorkTagEditor", () => {
   it("保護prefixのタグ削除確認はキャンセルできる", async () => {
     const onAdd = vi.fn();
     const onRemove = vi.fn();
-    const { result } = renderTagEditor(["cv/水瀬なずな"], onAdd, onRemove);
+    const { result } = renderTagEditor(nts(["cv/水瀬なずな"]), onAdd, onRemove);
 
     await act(async () => {
-      await result.current.requestRemoveTag("cv/水瀬なずな");
+      await result.current.requestRemoveTag(nt("cv/水瀬なずな"));
     });
     act(() => {
       result.current.cancelRemoveTag();
@@ -131,8 +133,8 @@ describe("useWorkTagEditor", () => {
   });
 
   it("非保護prefixの構造化タグは確認なしで削除される", async () => {
-    let currentTags = ["カテゴリ/音声作品", "ASMR"];
-    const onRemove = vi.fn(async (tag: string) => {
+    let currentTags = nts(["カテゴリ/音声作品", "ASMR"]);
+    const onRemove = vi.fn(async (tag: NormalizedTag) => {
       currentTags = currentTags.filter((item) => item !== tag);
     });
     const { result } = renderTagEditor(
@@ -142,7 +144,7 @@ describe("useWorkTagEditor", () => {
     );
 
     await act(async () => {
-      await result.current.requestRemoveTag("カテゴリ/音声作品");
+      await result.current.requestRemoveTag(nt("カテゴリ/音声作品"));
     });
 
     expect(result.current.confirmingRemoveTag).toBeNull();
@@ -150,8 +152,8 @@ describe("useWorkTagEditor", () => {
   });
 
   it("構造化タグを追加できる（正規化・重複チェックあり）", async () => {
-    let currentTags = ["ASMR"];
-    const onAdd = vi.fn(async (tag: string) => {
+    let currentTags = nts(["ASMR"]);
+    const onAdd = vi.fn(async (tag: NormalizedTag) => {
       currentTags = [...currentTags, tag];
     });
     const { result, rerender } = renderTagEditor(
@@ -175,13 +177,13 @@ describe("useWorkTagEditor", () => {
   it("削除に失敗するとfailedRemoveTagが立ち、undoトーストは出ない", async () => {
     const onRemove = vi.fn(() => Promise.reject(new Error("network error")));
     const { result } = renderTagEditor(
-      ["ASMR", "癒し系"],
+      nts(["ASMR", "癒し系"]),
       vi.fn(async () => {}),
       onRemove,
     );
 
     await act(async () => {
-      await result.current.requestRemoveTag("ASMR");
+      await result.current.requestRemoveTag(nt("ASMR"));
     });
 
     expect(result.current.failedRemoveTag).toBe("ASMR");
@@ -191,17 +193,17 @@ describe("useWorkTagEditor", () => {
   });
 
   it("undo待ちの間に別のタグを追加していても、undoはundo対象のタグだけを戻す", async () => {
-    let currentTags = ["ASMR", "癒し系"];
-    const onAdd = vi.fn(async (tag: string) => {
+    let currentTags = nts(["ASMR", "癒し系"]);
+    const onAdd = vi.fn(async (tag: NormalizedTag) => {
       currentTags = [...currentTags, tag];
     });
-    const onRemove = vi.fn(async (tag: string) => {
+    const onRemove = vi.fn(async (tag: NormalizedTag) => {
       currentTags = currentTags.filter((item) => item !== tag);
     });
     const { result, rerender } = renderTagEditor(currentTags, onAdd, onRemove);
 
     await act(async () => {
-      await result.current.requestRemoveTag("ASMR");
+      await result.current.requestRemoveTag(nt("ASMR"));
     });
     expect(result.current.tagUndoToast).toBe("ASMR");
 
@@ -220,7 +222,7 @@ describe("useWorkTagEditor", () => {
   });
 
   it("保存中はundo要求を無視し、トーストを残す", async () => {
-    const workTags = ["ASMR"];
+    const workTags = nts(["ASMR"]);
     let resolveRemove: (() => void) | null = null;
     const state = { isPending: false, error: null as Error | null };
     const removeTagMutation = {
@@ -257,7 +259,7 @@ describe("useWorkTagEditor", () => {
 
     let removePromise: Promise<void>;
     act(() => {
-      removePromise = result.current.requestRemoveTag("ASMR");
+      removePromise = result.current.requestRemoveTag(nt("ASMR"));
     });
     expect(result.current.isTagSaving).toBe(true);
 

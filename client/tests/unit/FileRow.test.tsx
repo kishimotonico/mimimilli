@@ -1,24 +1,18 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { FsEntry } from "@mimimilli/shared";
+import { buildFsEntry } from "../helpers/builders";
 import FileRow from "../../src/features/files/ui/FileRow";
 
 afterEach(cleanup);
 
-function makeEntry(overrides: Partial<FsEntry> = {}): FsEntry {
-  return {
-    name: "track01.mp3",
-    path: "/root/track01.mp3",
-    isDir: false,
+function makeEntry(overrides: Partial<Parameters<typeof buildFsEntry>[0]> = {}): FsEntry {
+  return buildFsEntry({
+    path: "track01.mp3",
     size: 1000,
     fileType: "mp3",
-    childCount: 0,
-    workId: null,
-    workRelPath: null,
-    mediaKind: "audio",
-    preview: { kind: "available" },
     ...overrides,
-  };
+  });
 }
 
 function renderRow(entry: FsEntry, overrides: Partial<React.ComponentProps<typeof FileRow>> = {}) {
@@ -26,10 +20,13 @@ function renderRow(entry: FsEntry, overrides: Partial<React.ComponentProps<typeo
     <FileRow
       entry={entry}
       identityConflict={null}
+      flatIndex={0}
+      tabIndex={0}
       isFocused={false}
       isPlaying={false}
       onClick={vi.fn()}
       onActivate={vi.fn()}
+      onArrowKey={vi.fn()}
       {...overrides}
     />,
   );

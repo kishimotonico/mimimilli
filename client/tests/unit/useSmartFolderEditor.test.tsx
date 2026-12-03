@@ -23,6 +23,7 @@ const write = {
   condition: { type: "and" as const, children: [] },
   sort: "added-desc" as const,
   groupBy: null,
+  groupSort: null,
 };
 
 let store: ReturnType<typeof createStore>;

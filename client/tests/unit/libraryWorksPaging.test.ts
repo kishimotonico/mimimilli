@@ -14,6 +14,7 @@ import { useSuspenseLibraryWorks } from "../../src/features/library/model/useLib
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { defaultSmartFolders } from "../helpers/smartFolders";
+import { nts } from "../helpers/tag";
 
 const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
 
@@ -182,7 +183,7 @@ describe("作品一覧への条件の渡し方", () => {
   });
 
   it("選択中のチップを tags として渡し、チップのつなぎ方は送らない", async () => {
-    const { result } = renderWorks(worksView({ selectedTags: ["cv/藤田茜"] }));
+    const { result } = renderWorks(worksView({ selectedTags: nts(["cv/藤田茜"]) }));
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
 
     const url = api.urlsTo(FOLDER_WORKS_ROUTE)[0]!;
@@ -191,7 +192,7 @@ describe("作品一覧への条件の渡し方", () => {
   });
 
   it("year 擬似タグも tags として渡す（サーバー側で解釈する）", async () => {
-    const { result } = renderWorks(worksView({ selectedTags: ["@year/2024"] }));
+    const { result } = renderWorks(worksView({ selectedTags: nts(["@year/2024"]) }));
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
     expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("tags=%40year%2F2024");
   });
@@ -232,7 +233,7 @@ describe("作品一覧への条件の渡し方", () => {
 
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     api.clear();
-    rerender({ view: worksView({ selectedTags: ["cv/藤田茜"] }), q: "藤田茜" });
+    rerender({ view: worksView({ selectedTags: nts(["cv/藤田茜"]) }), q: "藤田茜" });
     await waitFor(() => expect(api.urlsTo(FOLDER_WORKS_ROUTE)).toHaveLength(1));
     expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("tags=cv%2F");
   });

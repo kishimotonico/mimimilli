@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
-import type { Track, WorkSummary } from "../../src/entities/work/model";
+import type { Track, Work } from "../../src/entities/work/model";
+import { buildWork } from "../helpers/builders";
 import { useMediaSession } from "../../src/features/player/model/useMediaSession";
 
 type ActionHandler = ((details: MediaSessionActionDetails) => void) | null;
@@ -15,26 +16,22 @@ class MediaMetadataMock {
   }
 }
 
-function makeWork(): WorkSummary {
-  return {
+function makeWork(): Work {
+  return buildWork({
     id: "work-1",
     title: "作品タイトル",
     cover: { image: "cover.jpg", dimensions: { width: 800, height: 600 }, version: "v1" },
-    status: "ok",
+    coverKind: "measured",
+    coverImage: "cover.jpg",
     physicalPath: "/works/work-1",
     totalDurationSec: 120,
     addedAt: "2026-07-19T00:00:00.000Z",
-    errorMessage: null,
-    urls: [],
     tags: ["サークル/星月夜"],
-    trackCount: 2,
-    bookmarked: false,
-    lastPlayedAt: null,
-    dlsite: { productId: null, lastFetchedAt: null, needsFetch: false },
-  };
+  });
 }
 
 const track: Track = {
+  id: "track-1",
   title: "区間トラック",
   file: "voice.mp3",
   start: 60,

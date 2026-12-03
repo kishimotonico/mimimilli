@@ -5,7 +5,7 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiRequestError } from "../../src/shared/api/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ScanCandidate } from "@mimimilli/shared";
+import { workspacePath, type ScanCandidate } from "@mimimilli/shared";
 import type { ScanCandidatesRegisterOutcome } from "../../src/entities/work/api";
 import UnregisteredTab from "../../src/features/scan/ui/scanModal/unregistered/UnregisteredTab";
 import GlobalToast from "../../src/app/ui/GlobalToast";
@@ -45,12 +45,13 @@ const candidateA = buildScanCandidate({
   path: "dlsite/未検出作品",
   inferredTitle: "未検出作品",
 });
+const FETCHED_TITLE = "検出済みのDLsiteタイトル";
 const candidateB = buildScanCandidate({
   path: "dlsite/検出済み作品",
   inferredTitle: "検出済み作品",
   audioFileCount: 2,
   rjCode: "RJ100001",
-  dlsite: { state: "fetched", title: "検出済みのDLsiteタイトル", cover: null },
+  dlsite: { state: "fetched", title: FETCHED_TITLE, cover: null },
 });
 
 async function renderUnmountableTab(candidates: ScanCandidate[]) {
@@ -151,7 +152,7 @@ describe("UnregisteredTab ツールバー", () => {
     expect(screen.queryByRole("button", { name: /除外済み/ })).toBeNull();
     expect(screen.queryByTestId("unregistered-toolbar")).toBeNull();
     view.unmount();
-    spy.mockResolvedValue([{ path: "dlsite/除外した作品", rjCode: null }]);
+    spy.mockResolvedValue([{ path: workspacePath("dlsite/除外した作品"), rjCode: null }]);
     await renderTab([], {}, { status: "notScanned" });
     expect(await screen.findByRole("button", { name: /除外済み/ })).toBeInTheDocument();
     expect(screen.getByTestId("unregistered-toolbar")).toBeInTheDocument();
@@ -180,7 +181,7 @@ describe("UnregisteredTab ツールバー", () => {
 
   it("除外済みだけがあるときも帯を出す", async () => {
     vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([
-      { path: "dlsite/除外", rjCode: null },
+      { path: workspacePath("dlsite/除外"), rjCode: null },
     ]);
     await renderTab([candidateA, candidateB]);
     expect(await screen.findByRole("button", { name: /除外済み/ })).toBeInTheDocument();
@@ -234,19 +235,19 @@ describe("UnregisteredTab RJコード編集", () => {
 
   it("不正な値が残った行では、入力欄の下に短い理由が出て、Escで元に戻る", async () => {
     await renderTab([candidateA, candidateB]);
-    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "abc123" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(screen.getByText(/RJ\/VJ＋6〜8桁の数字/)).not.toBeNull();
     fireEvent.keyDown(screen.getByPlaceholderText("RJコード"), { key: "Escape" });
     expect(screen.queryByText(/RJ\/VJ＋6〜8桁の数字/)).toBeNull();
-    expect(screen.getAllByTestId("rj-code-cell")[0]).toHaveTextContent("—");
+    expect(screen.getAllByTestId("rj-code-cell")[0]!).toHaveTextContent("—");
   });
 
   it("別の行の編集を始めても、不正な行の理由は残る", async () => {
     await renderTab([candidateA, candidateB]);
-    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "abc123" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -276,7 +277,7 @@ describe("UnregisteredTab RJコード編集", () => {
     });
     await renderTab([candidateA, candidateB]);
 
-    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "invalid" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -303,7 +304,7 @@ describe("UnregisteredTab RJコード編集", () => {
       candidates: [candidateA, candidateB],
     });
 
-    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: " rj200002 " } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -315,7 +316,7 @@ describe("UnregisteredTab RJコード編集", () => {
 
   it("形式エラーの行は未チェックの無効状態で数に入らず、すべて外すと全部外れてヘッダーも戻る", async () => {
     await renderTab([candidateA, candidateB]);
-    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "abc123" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -330,7 +331,7 @@ describe("UnregisteredTab RJコード編集", () => {
     const header = screen.getByLabelText("すべて選択") as HTMLInputElement;
     expect(header.checked).toBe(true);
     fireEvent.click(header);
-    expect(screen.getByLabelText(`「${candidateB.dlsite.title}」を選択`)).not.toBeChecked();
+    expect(screen.getByLabelText(`「${FETCHED_TITLE}」を選択`)).not.toBeChecked();
     expect(header.checked).toBe(false);
     expect(header.indeterminate).toBe(false);
     expect(screen.getByText("件を選択").textContent).toBe("0件を選択");
@@ -416,7 +417,7 @@ describe("UnregisteredTab RJコード編集", () => {
   it("別の行を編集し始めても、不正な行の無効化は残る", async () => {
     await renderTab([candidateA, candidateB]);
 
-    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "invalid" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -640,8 +641,8 @@ describe("UnregisteredTab 取得と進捗", () => {
           jobId: "j",
           status: "running",
           codes: new Map([
-            ["RJ000001", { state: "fetching" }],
-            ["RJ000002", { state: "queued" }],
+            ["RJ000001", { state: "fetching" as const, revision: 1 }],
+            ["RJ000002", { state: "queued" as const, revision: 1 }],
           ]),
           progress: { processed: 0, total: 2 },
         },
@@ -664,7 +665,7 @@ describe("UnregisteredTab 取得と進捗", () => {
         job: {
           jobId: "j",
           status: "running",
-          codes: new Map([["RJ000001", { state: "queued" }]]),
+          codes: new Map([["RJ000001", { state: "queued" as const, revision: 1 }]]),
           progress: { processed: 0, total: 1 },
         },
       }));
@@ -684,6 +685,7 @@ describe("UnregisteredTab 取得と進捗", () => {
           { store },
           createElement(UnregisteredTab, {
             onRegistered: vi.fn(),
+            onOpenFiles: vi.fn(),
           }),
         ),
       ),
@@ -728,7 +730,7 @@ describe("UnregisteredTab 除外", () => {
     let remaining: ScanCandidate[] = [candidateB];
     const { queryClient } = await renderTab([candidateA, candidateB]);
     vi.spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly").mockImplementation(async () => {
-      const response = { scanCompleted: true, candidates: remaining };
+      const response = { scanCompleted: true as const, candidates: remaining };
       queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, response);
       return response;
     });
@@ -786,8 +788,8 @@ describe("UnregisteredTab 除外", () => {
       "GET /api/scan/candidates/exclusions": { exclusions: [] },
     });
     const getSpy = vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([
-      { path: "dlsite/除外した作品", rjCode: "RJ123456" },
-      { path: "dlsite/もう一つ", rjCode: null },
+      { path: workspacePath("dlsite/除外した作品"), rjCode: "RJ123456" },
+      { path: workspacePath("dlsite/もう一つ"), rjCode: null },
     ]);
 
     const restoreSpy = vi
@@ -798,7 +800,7 @@ describe("UnregisteredTab 除外", () => {
     fireEvent.click(await screen.findByRole("button", { name: /除外済み/ }));
     expect(screen.getByRole("list", { name: "除外済みの候補" })).not.toBeNull();
     expect(screen.getByText("RJ123456")).not.toBeNull();
-    getSpy.mockResolvedValue([{ path: "dlsite/もう一つ", rjCode: null }]);
+    getSpy.mockResolvedValue([{ path: workspacePath("dlsite/もう一つ"), rjCode: null }]);
     fireEvent.click(screen.getByRole("button", { name: "「除外した作品」を未登録に戻す" }));
     await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(["dlsite/除外した作品"]));
     await waitFor(() => expect(screen.queryByText("除外した作品")).toBeNull());
@@ -817,7 +819,7 @@ describe("UnregisteredTab 除外", () => {
 
   it("除外済みの一覧を開くと「未登録」へフォーカスが移り、元の画面は操作できない。閉じると「除外済み N」へ戻る", async () => {
     vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([
-      { path: "dlsite/除外した作品", rjCode: null },
+      { path: workspacePath("dlsite/除外した作品"), rjCode: null },
     ]);
     await renderTab([candidateA]);
     const trigger = await screen.findByRole("button", { name: /除外済み/ });
@@ -833,7 +835,7 @@ describe("UnregisteredTab 除外", () => {
   it("最後の1件を戻したら、フォーカスは「未登録」ボタンへ移る", async () => {
     const getSpy = vi
       .spyOn(scanEntityApi, "getScanCandidateExclusions")
-      .mockResolvedValue([{ path: "dlsite/除外した作品", rjCode: null }]);
+      .mockResolvedValue([{ path: workspacePath("dlsite/除外した作品"), rjCode: null }]);
     vi.spyOn(scanEntityApi, "restoreScanCandidateExclusions").mockResolvedValue(undefined);
     await renderTab([candidateA]);
     fireEvent.click(await screen.findByRole("button", { name: /除外済み/ }));
@@ -906,7 +908,7 @@ describe("UnregisteredTab 除外", () => {
 
   it("候補が0件でも、除外済みがあれば「除外済み N」を出す", async () => {
     vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([
-      { path: "dlsite/除外した作品", rjCode: null },
+      { path: workspacePath("dlsite/除外した作品"), rjCode: null },
     ]);
     await renderTab([]);
     expect(await screen.findByRole("button", { name: /除外済み/ })).not.toBeNull();
@@ -967,7 +969,7 @@ describe("UnregisteredTab 追加", () => {
         job: {
           jobId: "j",
           status: "running",
-          codes: new Map([["RJ000001", { state: "fetching" }]]),
+          codes: new Map([["RJ000001", { state: "fetching" as const, revision: 1 }]]),
           progress: { processed: 0, total: 1 },
         },
       }));
@@ -1005,7 +1007,7 @@ describe("UnregisteredTab 追加", () => {
   it("▾の「選択を除外」は選択中の行を除外する", async () => {
     const spy = vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
     await renderTab([candidateA, candidateB]);
-    fireEvent.click(screen.getByLabelText(`「${candidateB.dlsite.title}」を選択`));
+    fireEvent.click(screen.getByLabelText(`「${FETCHED_TITLE}」を選択`));
     await userEvent.click(screen.getByRole("button", { name: "その他の操作" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "選択を除外" }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith([candidateA.path]));
@@ -1328,6 +1330,7 @@ describe("UnregisteredTab 取り直し中のRJコード修正", () => {
     function Connected() {
       return createElement(UnregisteredTab, {
         onRegistered: () => {},
+        onOpenFiles: () => {},
       });
     }
     render(
@@ -1370,7 +1373,7 @@ describe("UnregisteredTab RJコード保存中の操作", () => {
     });
     await renderTab([candidateA, candidateB]);
 
-    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]);
+    fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "RJ200002" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -1389,7 +1392,7 @@ describe("UnregisteredTab RJコード保存中の操作", () => {
 
     await act(async () => gate.resolve({ ...candidateA, rjCode: "RJ200002" }));
     await waitFor(() => expect(screen.queryByPlaceholderText("RJコード")).toBeNull());
-    expect(screen.getAllByTestId("rj-code-cell")[0]).toBeEnabled();
+    expect(screen.getAllByTestId("rj-code-cell")[0]!).toBeEnabled();
   });
 });
 
@@ -1403,7 +1406,7 @@ describe("UnregisteredTab 除外済みの取得失敗", () => {
     fireEvent.click(await screen.findByRole("button", { name: /除外済み/ }));
     expect(screen.getByText("読み込みに失敗しました")).toBeInTheDocument();
 
-    spy.mockResolvedValue([{ path: "dlsite/除外した作品", rjCode: null }]);
+    spy.mockResolvedValue([{ path: workspacePath("dlsite/除外した作品"), rjCode: null }]);
     fireEvent.click(screen.getByRole("button", { name: "再試行" }));
     expect(await screen.findByRole("list", { name: "除外済みの候補" })).toBeInTheDocument();
   });

@@ -1,28 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type { Track, WorkSummary } from "../../src/entities/work/model";
+import type { Track } from "../../src/entities/work/model";
 import {
   PLAYER_CONTROLLER_INITIAL,
   PlayerController,
   reducePlayer,
   type PlaybackItem,
   type PlayerControllerInput,
+  type PlayerTransition,
 } from "../../src/entities/player/model/playerController";
+import { buildWorkListItem } from "../helpers/builders";
 
-const work: WorkSummary = {
+const work = buildWorkListItem({
   id: "work-1",
   title: "Work 1",
-  cover: null,
-  status: "ok",
-  physicalPath: "/audio/work-1",
   totalDurationSec: 120,
-  addedAt: "2026-01-01T00:00:00.000Z",
-  errorMessage: null,
-  urls: [],
-  tags: [],
   trackCount: 2,
-  bookmarked: false,
-  lastPlayedAt: null,
-};
+});
 
 const tracks: Track[] = [
   { id: "track-1", title: "Track 1", file: "audio.wav", start: 0, end: 30 },
@@ -40,10 +33,8 @@ function item(completionScope: PlaybackItem["completionScope"] = "work"): Playba
 }
 
 function scenario(inputs: PlayerControllerInput[]) {
-  return inputs.reduce((transition, input) => reducePlayer(transition.state, input), {
-    state: PLAYER_CONTROLLER_INITIAL,
-    commands: [],
-  });
+  const initial: PlayerTransition = { state: PLAYER_CONTROLLER_INITIAL, commands: [] };
+  return inputs.reduce((transition, input) => reducePlayer(transition.state, input), initial);
 }
 
 describe("PlayerController scenarios", () => {

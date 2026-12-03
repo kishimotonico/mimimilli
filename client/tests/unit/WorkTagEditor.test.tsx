@@ -29,7 +29,7 @@ function renderWithToast(ui: ReactElement) {
   };
 }
 
-function makeWork(overrides: Partial<Work> = {}): Work {
+function makeWork(overrides: Parameters<typeof buildWork>[0] = {}): Work {
   return buildWork({
     id: "w1",
     physicalPath: "/lib/w1",

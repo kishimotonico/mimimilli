@@ -14,7 +14,7 @@ import {
 } from "../../src/entities/file-system/model/navigationAtoms";
 import { seedFilesRoute } from "../helpers/route";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
-import { apiError, mockApi } from "../helpers/api";
+import { apiError, mockApi, type ApiRoutes } from "../helpers/api";
 import { buildFsListing, buildScanDiagnostics, buildSettings } from "../helpers/builders";
 import { workspacePath } from "@mimimilli/shared";
 
@@ -24,7 +24,7 @@ vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
 
 const MISSING_PATH = workspacePath("dlsite/夜想曲スタジオ/nonexistent");
 
-function renderPreview(selectedPath: string | null, fsReply: unknown = buildFsListing()) {
+function renderPreview(selectedPath: string | null, fsReply: ApiRoutes[string] = buildFsListing()) {
   const settings = buildSettings({ rootFolder: "dlsite/夜想曲スタジオ" });
   mockApi({
     "GET /api/fs": fsReply,

@@ -163,6 +163,7 @@ describe("LibraryBreadcrumbs", () => {
     for (const foldersStatus of ["pending", "error"] as const) {
       const { unmount } = renderBreadcrumbs({
         foldersStatus,
+        foldersError: null,
         refetchFolders: vi.fn(),
         selectedWorkId: null,
         isPending: false,
