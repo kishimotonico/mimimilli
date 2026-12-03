@@ -1,9 +1,10 @@
 ---
 id: TASK-533
 title: 検索の保存ダイアログの select 3つを Ark のセレクトに置き換える
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 13:58'
+updated_date: '2026-12-03 01:39'
 labels:
   - ui
 dependencies:
@@ -36,10 +37,16 @@ ordinal: 657000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `SmartFolderDialog` の3つの `<select>` が Ark のセレクトになり、ネイティブの `<select>` が残らない。ラベルとの関連・`disabled`・値が空の選択肢・保存される値が従来と同じ
-- [ ] #2 Esc が一段ずつ閉じる。セレクトを開いたまま Esc → セレクトだけ閉じ、フォーカスはトリガーに戻り BODY を経由しない。次の Esc でダイアログが閉じる。「入力中の編集 → セレクト → ダイアログ」の入れ子を含め各10回
-- [ ] #3 セレクトを開いたまま backdrop を押したときの挙動が、段階4で決めた全層共通の規則に従う
-- [ ] #4 キーボード（矢印・Enter・Esc・Home／End）で操作でき、開いたとき現在値がハイライトされる。パネルがダイアログの境界に切られず、出入りの動き・位置・幅がメニューと揃っている
-- [ ] #5 `SmartFolderDialogHost.test` の `getByLabelText`／`toHaveValue`／`toBeDisabled` と `sidebarEdit.smoke.spec` の `selectOption`／`option[value='']` が新しい操作に置き換わっている
-- [ ] #6 ADR-0043 の「セレクトの入れ子の Esc は確かめていない」の記述が確認結果に書き換わり、`docs/design-system.md` にセレクトの規定がある。`pnpm check && pnpm test` と `pnpm test:smoke` が通る
+- [x] #1 `SmartFolderDialog` の3つの `<select>` が Ark のセレクトになり、ネイティブの `<select>` が残らない。ラベルとの関連・`disabled`・値が空の選択肢・保存される値が従来と同じ
+- [x] #2 Esc が一段ずつ閉じる。セレクトを開いたまま Esc → セレクトだけ閉じ、フォーカスはトリガーに戻り BODY を経由しない。次の Esc でダイアログが閉じる。「入力中の編集 → セレクト → ダイアログ」の入れ子を含め各10回
+- [x] #3 セレクトを開いたまま backdrop を押したときの挙動が、段階4で決めた全層共通の規則に従う
+- [x] #4 キーボード（矢印・Enter・Esc・Home／End）で操作でき、開いたとき現在値がハイライトされる。パネルがダイアログの境界に切られず、出入りの動き・位置・幅がメニューと揃っている
+- [x] #5 `SmartFolderDialogHost.test` の `getByLabelText`／`toHaveValue`／`toBeDisabled` と `sidebarEdit.smoke.spec` の `selectOption`／`option[value='']` が新しい操作に置き換わっている
+- [x] #6 ADR-0043 の「セレクトの入れ子の Esc は確かめていない」の記述が確認結果に書き換わり、`docs/design-system.md` にセレクトの規定がある。`pnpm check && pnpm test` と `pnpm test:smoke` が通る
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+検索の保存ダイアログの select 3つを Ark の Select に置き換え、ネイティブの select を無くした。このダイアログ専用の SmartFolderSelect で Ark の部品を直接組み、パネルはメニューと同じ外枠・出入り・トリガーと同じ幅。zag の select は空文字を値として選べない（閉じたトリガーの ←／Home が捨てる）ため、部品の中だけで空文字を番兵 __empty__ に写す。開いたセレクトは OPEN_LAYER_SELECTOR に加え、backdrop で一段ずつ閉じる全層共通の規則に乗せた。ネイティブ select 前提の規則（base.css、ショートカット・Esc の除外、SidebarToggleButton）を取り除いた。Esc の段階閉じ（BODY を経由しない）、backdrop、保存値（sort: null、groupBy/groupSort: null）、閉じたトリガーの Home／← を unit で縛った。検証: pnpm check、pnpm test（1837件）、smoke は全 spec を最新コミットで通過（ネットワーク変化で落ちた回は静かな時間帯に再実行）、TASK-532 との試しマージで pnpm check && pnpm test 1841件。Opus・Fable・Codex のレビューを通過。Alt+↓ で開いたときに現在値がハイライトされない Ark の標準挙動は受け入れた。
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -1,11 +1,11 @@
 ---
 id: TASK-478
 title: CIに失敗時の証跡保存・タイムアウト・ビルド・Windowsジョブを加える
-status: In Progress
+status: To Do
 assignee:
   - '@mimi2'
 created_date: '2026-10-02 11:40'
-updated_date: '2026-10-08 04:12'
+updated_date: '2026-12-03 01:39'
 labels:
   - ci
   - test
@@ -37,6 +37,8 @@ ordinal: 536000
 2026-10-02構造点検（doc-6・doc-7）より: Windowsジョブ（AC#4）では、POSIX前提のテスト（rootReconfigurationContract・scannerUnreadable・workUnregisterのchmodSync(0o000)、staticServeのsymlinkSync）はプラットフォーム条件付きのskipに理由を添えて整理する。smokeのWindows対応（fixtures.tsの spawn("pnpm") や負PIDのkillGroup）は効果に比べて範囲が大きいので対象外とし、smokeはLinuxのCIのみでよい（doc-7 tool-1）。本番ビルド（AC#3）は点検でも確認済み（doc-7 tool-2）。
 
 2026-10-08 Windowsジョブ（check-and-test-windows）を追加し、POSIX前提のテスト（chmod 000・symlink）にwin32 skipを理由付きで入れた。AC#4・#7はpush後のCIで確認が必要なため未チェック。初回が落ちたら scripts/*.test.mjs のパス区切り依存をまず疑う。
+
+2026-12-03 保留にして To Do へ戻した。10/8 に Windows ジョブを入れたあと、AC#4・#7 は push 後の CI 待ちのまま止まっていた。その後の CI は 10/7 を最後に失敗が続いている（check-and-test-windows の pnpm check && pnpm test と、smoke の Install Playwright Chromium）。普段はローカルの pnpm check && pnpm test と smoke で確認しているので、急がない。再開するときは、まずこの2つの失敗の原因を確かめる。
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
