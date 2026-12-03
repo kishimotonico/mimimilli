@@ -563,6 +563,94 @@ test("作品ページ: 広い幅はトラックと情報が横並び、狭い幅
   assertNoErrors(tracker);
 });
 
+async function openWorkPage(page: Page, title: string) {
+  await page.getByText(title, { exact: false }).first().click();
+  await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
+  await expect(page).toHaveURL(/\/work\//);
+}
+
+test("作品ページ: タイトルを ✎ からその場で変え、トーストの「元に戻す」で戻せる", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await openWorkPage(page, "夜更けの図書室で囁き朗読");
+  const heading = page.getByRole("heading", { level: 1 });
+
+  await page.getByRole("button", { name: "タイトルを変更" }).click();
+  const input = page.getByRole("textbox", { name: "タイトル" });
+  await input.fill("改題した朗読劇");
+  await input.press("Enter");
+  await expect(heading).toHaveText("改題した朗読劇");
+  await expect(page.getByRole("button", { name: "タイトルを変更" })).toBeFocused();
+
+  const toast = toastItems(page).filter({ hasText: "タイトルを変更しました" });
+  await toast.getByRole("button", { name: "元に戻す" }).click();
+  await expect(heading).toContainText("夜更けの図書室で囁き朗読");
+
+  assertNoErrors(tracker);
+});
+
+test("作品ページ: タグはチップの × で外して「元に戻す」で戻り、＋ の Esc は候補、ポップオーバーの順に閉じる", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await openWorkPage(page, "夜更けの図書室で囁き朗読");
+  const chip = page.getByRole("button", { name: "タグ「癒し系」で絞り込む" });
+
+  await chip.hover();
+  await page.getByRole("button", { name: "タグ「癒し系」を外す" }).click();
+  await expect(chip).toBeHidden();
+  await expect(page.getByRole("button", { name: "タグを追加" })).toBeFocused();
+  await toastItems(page)
+    .filter({ hasText: "タグ「癒し系」を外しました" })
+    .getByRole("button", { name: "元に戻す" })
+    .click();
+  await expect(chip).toBeVisible();
+
+  await page.getByRole("button", { name: "タグを追加" }).click();
+  const popover = page.getByRole("dialog", { name: "タグを追加" });
+  const input = popover.getByRole("combobox", { name: "追加するタグ" });
+  await expect(input).toBeFocused();
+  await input.fill("癒");
+  const listbox = popover.getByRole("listbox");
+  await expect(listbox).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(listbox).toBeHidden();
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover).toBeHidden();
+  await expect(page.getByRole("button", { name: "タグを追加" })).toBeFocused();
+
+  assertNoErrors(tracker);
+});
+
+test("作品ページ: 関連URLを見出し横の ＋ でその場で追加し、行の × で削除できる", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await openWorkPage(page, "夜更けの図書室で囁き朗読");
+  const info = page.locator(".mle-prv__info");
+
+  await info.getByText("関連URL").hover();
+  await info.getByRole("button", { name: "関連URLを追加" }).click();
+  await info.getByRole("textbox", { name: "URLの名前" }).fill("公式");
+  await info.getByRole("textbox", { name: "URL" }).fill("https://example.com/work");
+  await page.keyboard.press("Enter");
+  const link = info.getByRole("link", { name: "公式" });
+  await expect(link).toHaveAttribute("href", "https://example.com/work");
+  await expect(toastItems(page).filter({ hasText: "関連URLを追加しました" })).toBeVisible();
+
+  await link.hover();
+  await info.getByRole("button", { name: "「公式」を削除" }).click();
+  await expect(link).toBeHidden();
+  await expect(toastItems(page).filter({ hasText: "「公式」を削除しました" })).toBeVisible();
+
+  assertNoErrors(tracker);
+});
+
 test("スキャンダイアログが開いて完了し、閉じられる", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);

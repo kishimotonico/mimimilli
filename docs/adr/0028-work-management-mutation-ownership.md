@@ -86,10 +86,10 @@ mutation hook は `UseMutationResult` をそのまま返す。
 
 | hook / 関数                           | API                                           | 用途                                                 |
 | ------------------------------------- | --------------------------------------------- | ---------------------------------------------------- |
-| `useEditWorkSourceMutation()`         | `patchWorkSource`                             | 作品編集ダイアログの一括保存                         |
+| `usePatchWorkSourceMutation()`        | `patchWorkSource`                             | 作品ページのタイトル・関連URLの保存と取り消し        |
 | `useRenameWorkMutation()`             | `getWorkEditSnapshot` → `patchWorkSource`     | Scan のインラインタイトル編集                        |
-| `useAddWorkTagMutation()`             | `addWorkTag`                                  | 詳細ペインのタグ追加                                 |
-| `useRemoveWorkTagMutation()`          | `removeWorkTag`                               | 詳細ペインのタグ削除                                 |
+| `useAddWorkTagMutation()`             | `addWorkTag`                                  | 作品ページのタグ追加と、外したタグの取り消し         |
+| `useRemoveWorkTagMutation()`          | `removeWorkTag`                               | 作品ページのタグ削除と、追加したタグの取り消し       |
 | `useProjectWorkSourceMutation()`      | `projectWorkSource`                           | 投影の再試行（`SourceProjectionNotice`）             |
 | `updateCachesAfterPlaybackPrepared()` | （呼び出し側が `prepareWorkPlayback` を実行） | 再生開始時の投影反映。App の再生要求の競合判定と組む |
 | `useBookmarkWorkMutation(options)`    | `patchWorkBookmark`                           | bookmark                                             |
@@ -106,7 +106,7 @@ mutation hook は `UseMutationResult` をそのまま返す。
 | `updateCachesAfterDlsiteSyncFetch()`  | `fetchDlsiteInfo`・`fetchDlsiteInfoByCode`    | DLsite の同期取得（作品詳細の取得、Files の取得）    |
 | `updateCachesAfterDlsiteFetch()`      | （取得ジョブの終端通知）                      | DLsite 取得ジョブの終端                              |
 
-`useEditWorkSourceMutation`・`useRenameWorkMutation`・タグ追加/削除・`useBookmarkWorkMutation` は、失敗時に詳細（`["work", id]` 完全一致）を無効化する。
+`usePatchWorkSourceMutation`・`useRenameWorkMutation`・タグ追加/削除・`useBookmarkWorkMutation` は、失敗時に詳細（`["work", id]` 完全一致）を無効化する。
 
 ### 操作ごとの必須更新
 
@@ -122,7 +122,7 @@ mutation hook は `UseMutationResult` をそのまま返す。
 
 | 操作                                                                                                   | 必須更新                                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| meta 編集（一括保存・タグ追加/削除・インラインタイトル・投影の再試行）                                 | source へ応答の snapshot を書き戻す。詳細(id)・一覧系・グループの値・タグ・SF・診断を無効化                                                                                                        |
+| meta 編集（作品ページのその場の編集・タグ追加/削除・インラインタイトル・投影の再試行）                 | source へ応答の snapshot を書き戻す。詳細(id)・一覧系・グループの値・タグ・SF・診断を無効化                                                                                                        |
 | 再生開始時の投影反映                                                                                   | 詳細(id) へ応答の Work を書き戻す。スマートフォルダーの件数だけを無効化し（定義の一覧は取り直さない）、開いている一覧は動かさない（[ADR-0040](0040-smart-folder-condition-tree.md)「件数」で改訂） |
 | bookmark                                                                                               | 詳細(id) の `bookmarked` を応答値へ書き換える。一覧・グループの値・スマートフォルダーの件数を無効化（画面が引き受けた key を除く。お気に入りはグループの値の件数・総時間に効く）                   |
 | 登録（候補一括・Files 単体）                                                                           | 登録の集合に加え、全詳細を無効化（再登録で古い詳細・sourceRevision を残さない）                                                                                                                    |
