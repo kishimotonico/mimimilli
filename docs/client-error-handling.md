@@ -35,7 +35,8 @@ client のエラー所有権・Promise 契約・best-effort 失敗の基準。�
 
 **ローカル UI で扱う箇所**
 
-- `useWorkTagEditor` のタグ追加・削除 / `RegisterWorkDialog` の登録 — 失敗は mutation の `error` からフォーム内に表示する。`catch` は再 throw を止めるだけ
+- `useWorkPageEditor` の作品ページの編集（タイトル・関連URLの PATCH、タグの PUT / DELETE）— 失敗は結果として返し、入力欄を持つタイトル・関連URLの編集は入力欄の下に、タグと関連URLの削除・「元に戻す」はエラートーストで出す。parse_error・conflict は source を取り直すまで編集を止め、作品ページに理由を出す
+- `RegisterWorkDialog` の登録 — 失敗は mutation の `error` からフォーム内に表示する。`catch` は再 throw を止めるだけ
 - `ScanModal` の「新規作品」「更新済み」タブの作品取得（`useScanRecordWorks`）— タブ内の表に「新規作品の読み込みに失敗しました」「更新済みの作品の読み込みに失敗しました」を表示
 
 client にはサーバー側の logtape 相当のロガーはない。best-effort は debug ログを出さず完全無視とする。将来ロガーを導入する場合は、「完全に無視」箇所だけ `debug` レベルでの記録を検討する。

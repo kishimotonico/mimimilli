@@ -116,7 +116,7 @@ smokeテストの注意:
 
 タグは `shared/src/work.ts` の `normalizeTag` で正規化する。Annotatedタグはprefixをtrimして小文字化し、値をtrimする。フラットタグは全体をtrimする。`shared/src/api.ts` の `workSourcePatchSchema` がPATCH契約の入口で正規化を適用する。
 
-クライアントの追加・削除ロジックは `entities/work/editableTags.ts` の `buildTagsWithAdded` / `buildTagsWithRemoved`、編集フローと保護確認は `features/library/ui/preview/useWorkTagEditor.ts` を参照する。PATCHの `tags` は全置換なので、変更後の全タグを送る。
+作品ページのタグ編集は1タグずつの意図コマンド（`PUT` / `DELETE /api/works/:id/tags/:tag`）で送り、revision を持たない。編集フローと保護確認は `features/library/ui/preview/useWorkPageEditor.ts` を参照する。PATCHの `tags` は全置換で、作品の登録（`RegisterWorkDialog`。追加・削除は `entities/work/editableTags.ts`）のように変更後の全タグを送る場面で使う。
 
 ## クライアントの状態管理
 
