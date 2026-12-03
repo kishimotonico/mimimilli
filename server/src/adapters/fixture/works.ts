@@ -13,6 +13,7 @@ import {
 import type {
   DataIntegrityWarning,
   IdentityConflictReassignBody,
+  PlayHistory,
   Work,
   WorkBookmarkPatch,
   WorkBookmarkResult,
@@ -429,7 +430,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return previous;
     },
 
-    async restorePlayHistory(id: string, history: import("@mimimilli/shared").PlayHistory) {
+    async restorePlayHistory(id: string, history: PlayHistory) {
       const work = state.works.find((w) => w.id === id);
       if (!work) return false;
       if (history.resume) {

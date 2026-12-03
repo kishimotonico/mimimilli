@@ -90,7 +90,7 @@ export function WorkPage({
                   ? projectionWorkspacePath(editor.snapshot, rootFolder)
                   : null
               }
-              onProjected={(result) => editor.setProjection(result.projection)}
+              onProjected={(result) => editor.noteProjection(result.projection)}
             />
             <WorkPageActions
               work={work}

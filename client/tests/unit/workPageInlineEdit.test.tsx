@@ -505,6 +505,20 @@ describe("作品ページの関連URL", () => {
     expect(api.requestsTo("PATCH /api/works/:id")[1]!.body).toMatchObject({ urls: [official] });
   });
 
+  it("名前欄の Enter は URL 欄へ進むだけで、URL 欄で空のまま確定したときだけ理由を出す", async () => {
+    renderPage();
+    const add = screen.getByRole("button", { name: "関連URLを追加" });
+    await waitFor(() => expect(add).toBeEnabled());
+    await userEvent.click(add);
+    await userEvent.type(screen.getByRole("textbox", { name: "URLの名前" }), "サークル{Enter}");
+    expect(screen.getByRole("textbox", { name: "URL" })).toHaveFocus();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("URLを入力してください");
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+  });
+
   it("http(s) 以外は保存せずに理由を出し、Esc で追加中の行ごと消える", async () => {
     renderPage();
     const add = screen.getByRole("button", { name: "関連URLを追加" });

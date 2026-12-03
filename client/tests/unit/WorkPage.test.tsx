@@ -59,7 +59,6 @@ vi.mock("../../src/features/library/ui/preview/useWorkPageEditor", () => ({
     tags: {},
     saveTitle: vi.fn(),
     saveUrl: vi.fn(),
-    setProjection: vi.fn(),
   }),
 }));
 

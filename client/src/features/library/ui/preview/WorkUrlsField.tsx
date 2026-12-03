@@ -9,8 +9,8 @@ import { SAVING_BUSY_MESSAGE, type WorkPageEditor } from "./useWorkPageEditor";
 
 interface WorkUrlsFieldProps {
   urls: UrlEntry[];
-  /** 渡すと行のホバーの ✎・× と見出し横の ＋ でその場で編集できる */
-  editor?: Pick<WorkPageEditor, "canEditSource" | "isSaving" | "saveUrl">;
+  /** 行のホバーの ✎・× と見出し横の ＋ でその場で編集する */
+  editor: Pick<WorkPageEditor, "canEditSource" | "isSaving" | "saveUrl">;
 }
 
 /** 編集中の行。index が null なら末尾へ追加する行。before は編集を始めたときの値 */
@@ -48,7 +48,7 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
   const labelRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
   const focusTargetRef = useRef<string | null>(null);
-  const canEdit = editor?.canEditSource === true;
+  const canEdit = editor.canEditSource;
   const isEditing = editing !== null;
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
   }, [isEditing]);
 
   const start = (index: number | null) => {
-    if (editor?.isSaving) return;
+    if (editor.isSaving) return;
     const before = index === null ? undefined : urls[index];
     if (index !== null && !before) return;
     editingRef.current = true;
@@ -87,7 +87,7 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
   };
 
   const commit = async (via: "enter" | "blur") => {
-    if (!editor || !editing || !editingRef.current || savingRef.current) return;
+    if (!editing || !editingRef.current || savingRef.current) return;
     const returnFocus = via === "enter";
     const read = readUrlDraft(editing.draft);
     if (read.kind === "cancel") {
@@ -129,11 +129,22 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
     onCommit: () => void commit("enter"),
     onCancel: cancel,
   };
-  const onLabelKeyDown = useInlineEditKeyDown({ inputRef: labelRef, ...keyDownOptions });
+  const onLabelKeyDown = useInlineEditKeyDown({
+    inputRef: labelRef,
+    ...keyDownOptions,
+    onCommit: () => {
+      // 名前だけ入れた段階の Enter は URL 欄へ進むだけで、検証エラーにしない
+      if (editing && editing.draft.label.trim() && !editing.draft.url.trim()) {
+        urlRef.current?.focus();
+        return;
+      }
+      void commit("enter");
+    },
+  });
   const onUrlKeyDown = useInlineEditKeyDown({ inputRef: urlRef, ...keyDownOptions });
 
   const remove = async (index: number) => {
-    if (!editor || editor.isSaving) return;
+    if (editor.isSaving) return;
     const entry = urls[index];
     if (!entry) return;
     const result = await editor.saveUrl({ kind: "remove", index, entry });
@@ -192,19 +203,17 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
     <div ref={rootRef} className="mle-prv__fld">
       <div className="mle-prv__fld-label">
         関連URL
-        {editor && (
-          <IconButton
-            icon={I.add}
-            label="関連URLを追加"
-            size="xs"
-            tone="faint"
-            className="mle-prv__fld-add h-[18px] w-[18px]"
-            data-url-focus={ADD_TARGET}
-            disabled={!canEdit}
-            aria-disabled={editor.isSaving}
-            onClick={() => start(null)}
-          />
-        )}
+        <IconButton
+          icon={I.add}
+          label="関連URLを追加"
+          size="xs"
+          tone="faint"
+          className="mle-prv__fld-add h-[18px] w-[18px]"
+          data-url-focus={ADD_TARGET}
+          disabled={!canEdit}
+          aria-disabled={editor.isSaving}
+          onClick={() => start(null)}
+        />
       </div>
       <div className="mle-prv__fld-value">
         {urls.map((entry, index) =>
@@ -213,29 +222,27 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
           ) : (
             <div key={index} className="mle-prv__lnkrow">
               <UrlLink entry={entry} />
-              {editor && (
-                <span className="mle-prv__lnkrow-ops">
-                  <IconButton
-                    icon={I.edit}
-                    label={`「${entry.label}」を編集`}
-                    size="xs"
-                    tone="muted"
-                    data-url-focus={index}
-                    disabled={!canEdit}
-                    aria-disabled={editor.isSaving}
-                    onClick={() => start(index)}
-                  />
-                  <IconButton
-                    icon={I.x}
-                    label={`「${entry.label}」を削除`}
-                    size="xs"
-                    tone="muted"
-                    disabled={!canEdit}
-                    aria-disabled={editor.isSaving}
-                    onClick={() => void remove(index)}
-                  />
-                </span>
-              )}
+              <span className="mle-prv__lnkrow-ops">
+                <IconButton
+                  icon={I.edit}
+                  label={`「${entry.label}」を編集`}
+                  size="xs"
+                  tone="muted"
+                  data-url-focus={index}
+                  disabled={!canEdit}
+                  aria-disabled={editor.isSaving}
+                  onClick={() => start(index)}
+                />
+                <IconButton
+                  icon={I.x}
+                  label={`「${entry.label}」を削除`}
+                  size="xs"
+                  tone="muted"
+                  disabled={!canEdit}
+                  aria-disabled={editor.isSaving}
+                  onClick={() => void remove(index)}
+                />
+              </span>
             </div>
           ),
         )}

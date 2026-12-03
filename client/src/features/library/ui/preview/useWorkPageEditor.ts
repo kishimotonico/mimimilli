@@ -101,7 +101,6 @@ export interface WorkPageEditor {
   tags: WorkTagsEditing;
   saveTitle: (title: string) => Promise<SaveResult>;
   saveUrl: (op: UrlOperation) => Promise<SaveResult>;
-  setProjection: (projection: WorkProjection | null) => void;
   /** 一覧への反映待ちなら案内を出し、反映済みなら消す */
   noteProjection: (projection: WorkProjection) => void;
   /**
@@ -237,6 +236,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
         void undo().then((result) => {
           if (result.status === "saved" || result.status === "blocked") return;
           if (result.status === "failed") toast.error(result.message);
+          if (result.status === "busy") toast.error(SAVING_BUSY_MESSAGE);
           // 他で変わっていて戻せないものは、押し直しても戻せないので出し直さない
           if (result.status === "failed" && result.conflict) return;
           offerUndo(message, undo, variant);
@@ -317,7 +317,6 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     urls: snapshot?.urls ?? work.urls,
     saveTitle,
     saveUrl,
-    setProjection,
     noteProjection,
     runCommand,
     offerUndo,
