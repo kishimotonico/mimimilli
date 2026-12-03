@@ -1,5 +1,4 @@
-// 再生速度ピル＋メニュー。PopupContent・PlayerTransportControls・
-// NowPlayingImmersiveMiniControlsで共用する。
+// 再生速度ピル＋メニュー。PopupContent・FocusMiniControlsで共用する。
 
 import { Menu } from "@ark-ui/react/menu";
 import { cn } from "../../../shared/lib/cn";
@@ -31,7 +30,7 @@ function isRateSelected(a: number, b: number): boolean {
 interface PlaybackRatePickerProps {
   playbackRate: number;
   onSetPlaybackRate: (rate: number) => void;
-  /** カバー画像等の暗い背景に重ねる表示（ポップアップ・没入ミニコントロール）。既定は素のピル */
+  /** カバー画像等の暗い背景に重ねる表示（ポップアップ・集中モードのミニコントロール）。既定は素のピル */
   overlay?: boolean;
   className?: string;
   /** メニューの開閉状態が変わるたびに呼ぶ。呼び出し側で周辺要素との重なりを避けたいときに使う */

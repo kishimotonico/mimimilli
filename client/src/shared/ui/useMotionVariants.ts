@@ -108,7 +108,7 @@ export function collapseVariant(reduced: boolean): MotionVariant {
   };
 }
 
-/** 没入モードの再生⇄一時停止バーストフィードバック。中央にポップして少し拡大しながら消える。 */
+/** 集中モードの再生⇄一時停止バーストフィードバック。中央にポップして少し拡大しながら消える。 */
 export function playbackBurstVariant(reduced: boolean): MotionVariant {
   const enterT = timing(reduced, 0.18, EASE_OVERSHOOT);
   const exitT = timing(reduced, 0.25, EASE_STANDARD);

@@ -1,4 +1,4 @@
-/* ツールチップ（shared/ui/tooltip）。body へポータルされるので、没入面の反転は data-tone で切り替える。
+/* ツールチップ（shared/ui/tooltip）。body へポータルされるので、集中モードの反転は data-tone で切り替える。
    z-index は ダイアログ（40）・メニューなど（50）より上、トースト未満。 */
 
 .mle-tooltip {
