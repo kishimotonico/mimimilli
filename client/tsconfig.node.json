@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "composite": true,
+    "incremental": true,
     "noEmit": true,
     "tsBuildInfoFile": "./node_modules/.cache/tsc/node.tsbuildinfo",
     "target": "ES2020",
