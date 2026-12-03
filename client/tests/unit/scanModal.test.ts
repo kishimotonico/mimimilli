@@ -1234,6 +1234,41 @@ describe("ScanModal", () => {
     expect(input).toHaveFocus();
   });
 
+  it("追加の途中で別のタブへ移ったなら、全件追加が終わってもそのタブのままでフォーカスも動かない", async () => {
+    let release!: () => void;
+    registerGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    onTestFinished(() => {
+      registerGate = null;
+    });
+    registerReply = buildScanCandidatesRegisterResponse({
+      registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
+    });
+    renderModal({ candidates: [candidateDetected] });
+    await showUnregisteredList();
+    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
+    fireEvent.click(within(unregistered).getByRole("button", { name: "1件を追加" }));
+    await waitFor(() =>
+      expect(api.requestsTo("POST /api/scan/candidates/register")).toHaveLength(1),
+    );
+    await openTab("要対応");
+    const attention = screen.getByRole("tab", { name: /^要対応/ });
+    attention.focus();
+
+    await act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await waitFor(() => expect(screen.getByText(/を追加しました/)).toBeInTheDocument());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+
+    expect(attention).toHaveAttribute("aria-selected", "true");
+    expect(attention).toHaveFocus();
+  });
+
   it("全件追加に成功したときは警告トーストを出さない", async () => {
     registerReply = buildScanCandidatesRegisterResponse({
       registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
