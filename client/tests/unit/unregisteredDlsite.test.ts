@@ -8,25 +8,24 @@ import {
   candidateDlsiteDisplay,
   dlsiteResultRevision,
 } from "../../src/features/scan/model/unregisteredDlsite";
+import { buildScanCandidate } from "../helpers/builders";
 import { dlsiteFetchFrame } from "../../src/entities/dlsite/model/dlsiteFetchFrame";
 
-const cover = { key: "k", version: "v" } as never;
+const cover = { key: "a".repeat(64), version: 1 };
 
 function candidate(
   rjCode: string | null,
   dlsite: ScanCandidate["dlsite"],
   dlsiteRevision = 0,
 ): ScanCandidate {
-  return {
+  return buildScanCandidate({
     path: "a/b",
     inferredTitle: "t",
-    audioFileCount: 1,
     audioBreakdown: [{ extension: "wav", count: 1 }],
     rjCode,
     dlsite,
     dlsiteRevision,
-    missingWorks: [],
-  } as ScanCandidate;
+  });
 }
 
 type CodeInput = { state: DlsiteJobCodeState; revision?: number };
@@ -40,8 +39,9 @@ function view(input: CodeInput): DlsiteJobCodeView {
     case "fetched":
       return { ...base, state: "fetched", dlsite: { state: "fetched", title: "題", cover: null } };
     case "not_found":
+      return { ...base, state: "not_found", dlsite: { state: "not_found" } };
     case "failed":
-      return { ...base, state: input.state, dlsite: { state: input.state } };
+      return { ...base, state: "failed", dlsite: { state: "failed" } };
   }
 }
 

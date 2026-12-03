@@ -6,7 +6,7 @@ import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRun
 import LibraryView from "../../src/features/library/ui/LibraryView";
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { mockApi } from "../helpers/api";
+import { mockApi, type ApiRequest } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { buildWork, buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
@@ -19,7 +19,7 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
     });
     mockApi(
       appShellRoutes({
-        "GET /api/smart-folders/:id/works": async ({ url }) => {
+        "GET /api/smart-folders/:id/works": async ({ url }: ApiRequest) => {
           if (url.searchParams.get("q") === "zzz") return buildWorksPage();
           await held;
           return buildWorksPage([buildWorkListItem({ id: "w1" })]);

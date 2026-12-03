@@ -3,7 +3,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import AppBody from "../../src/app/AppBody";
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
@@ -53,7 +53,7 @@ async function renderLibraryListHeight(store: ReturnType<typeof createStore>): P
       <JotaiProvider store={store}>
         <PlayerRuntimeProvider>
           <LibraryNavigationProvider>
-            <AppBody onOpenWorkDetail={vi.fn()} />
+            <AppBody />
           </LibraryNavigationProvider>
         </PlayerRuntimeProvider>
       </JotaiProvider>

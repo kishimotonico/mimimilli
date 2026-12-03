@@ -5,11 +5,8 @@ import userEvent from "@testing-library/user-event";
 import type { WorkListItem } from "@mimimilli/shared";
 import WorkListPane from "../../src/features/library/ui/WorkListPane";
 import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
-import type {
-  LibraryViewActions,
-  LibraryViewState,
-} from "../../src/features/library/model/useLibraryNavigation";
 import { buildNav } from "./fixtures/libraryNav";
+import { buildWorkListItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
@@ -18,21 +15,18 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
 }));
 
 function createWorks(count: number): WorkListItem[] {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `work-${i}`,
-    title: `作品 ${i}`,
-    cover: null,
-    status: "ok",
-    totalDurationSec: 0,
-    trackCount: 0,
-    bookmarked: false,
-    lastPlayedAt: null,
-    circleName: null,
-  }));
+  return Array.from({ length: count }, (_, i) =>
+    buildWorkListItem({
+      id: `work-${i}`,
+      title: `作品 ${i}`,
+      totalDurationSec: 0,
+      trackCount: 0,
+    }),
+  );
 }
 
 interface WorkListPaneTestOverrides {
-  nav?: Partial<LibraryViewState & LibraryViewActions>;
+  nav?: Parameters<typeof buildNav>[0];
   works?: WorkListItem[];
   worksQueryKey?: string;
   isPending?: boolean;

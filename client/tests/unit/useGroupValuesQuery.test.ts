@@ -11,8 +11,9 @@ import {
   useGroupValuesQuery,
   type GroupValueScope,
 } from "../../src/features/library/model/useGroupValuesQuery";
-import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
+import { groupsQueryOf, mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
+import { nts } from "../helpers/tag";
 
 const KEY = "GET /api/smart-folders/:id/groups";
 
@@ -56,7 +57,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
       {
         folderId: "by-circle",
         group: "月白製作所",
-        tags: ["cv/藤田茜", "サークル/月白製作所"],
+        tags: nts(["cv/藤田茜", "サークル/月白製作所"]),
         q: "雨",
       },
     );
@@ -124,7 +125,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     api = mockApi({
-      [KEY]: async (request) => {
+      [KEY]: async (request: ApiRequest) => {
         if (groupsQueryOf(request).q === "雨") await gate;
         return [buildGroupValueItem({ value: "藤田茜" })];
       },
@@ -156,7 +157,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     api = mockApi({
-      [KEY]: async (request) => {
+      [KEY]: async (request: ApiRequest) => {
         if (request.params.id === "by-circle" || request.url.searchParams.get("groupBy") === "tag")
           await gate;
         return [buildGroupValueItem({ value: "藤田茜" })];
@@ -207,7 +208,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     api.clear();
 
-    rerender({ scope: { folderId: "all", tags: ["サークル/月白製作所"] } });
+    rerender({ scope: { folderId: "all", tags: nts(["サークル/月白製作所"]) } });
 
     await waitFor(() => expect(api.requestsTo(KEY)).toHaveLength(1));
     expect(groupsQueryOf(api.requestsTo(KEY)[0]!)).toEqual({
@@ -222,7 +223,7 @@ describe("購読が外れたとき", () => {
   it("進行中の取得を中断する", async () => {
     let signal: AbortSignal | undefined;
     mockApi({
-      [KEY]: (request) => {
+      [KEY]: (request: ApiRequest) => {
         signal = request.init?.signal ?? undefined;
         return new Promise(() => {});
       },

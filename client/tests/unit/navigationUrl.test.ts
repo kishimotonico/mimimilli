@@ -5,6 +5,7 @@ import {
   serializeNavigationUrl,
   type NavigationUrlState,
 } from "../../src/entities/navigation/model/navigationUrl";
+import { nts } from "../helpers/tag";
 
 describe("navigation URL codec", () => {
   it("round-trips a Japanese library group with a tag filter and work", () => {
@@ -13,7 +14,7 @@ describe("navigation URL codec", () => {
       library: {
         ...DEFAULT_LIBRARY_URL_STATE,
         folderId: "all",
-        selectedTags: ["cv/水瀬なずな"],
+        selectedTags: nts(["cv/水瀬なずな"]),
         selectedWorkId: "RJ01234567",
       },
     };
@@ -31,7 +32,7 @@ describe("navigation URL codec", () => {
       library: {
         ...DEFAULT_LIBRARY_URL_STATE,
         folderId: "all",
-        selectedTags: ["ASMR", "癒し系"],
+        selectedTags: nts(["ASMR", "癒し系"]),
       },
     };
 
@@ -43,7 +44,7 @@ describe("navigation URL codec", () => {
   it("keeps a tag filter on the all folder", () => {
     const state: NavigationUrlState = {
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: ["ASMR"] },
+      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["ASMR"]) },
     };
 
     const url = serializeNavigationUrl(state);
@@ -54,7 +55,7 @@ describe("navigation URL codec", () => {
   it("round-trips a year pseudo-tag filter as the reserved @ form (ADR-0012 §2)", () => {
     const state: NavigationUrlState = {
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: ["@year/2024"] },
+      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["@year/2024"]) },
     };
 
     const url = serializeNavigationUrl(state);
@@ -65,7 +66,7 @@ describe("navigation URL codec", () => {
   it("round-trips a real tag literally named year/2025 distinctly from the pseudo-tag form", () => {
     const state: NavigationUrlState = {
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: ["year/2025"] },
+      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["year/2025"]) },
     };
 
     const url = serializeNavigationUrl(state);
@@ -100,7 +101,7 @@ describe("navigation URL codec", () => {
     const result = parseNavigationUrl("/library/by-cv?tags=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C&q=foo");
     expect(result.state).toMatchObject({
       mode: "library",
-      library: { folderId: "by-cv", group: null, selectedTags: ["cv/藤田茜"], q: "foo" },
+      library: { folderId: "by-cv", group: null, selectedTags: nts(["cv/藤田茜"]), q: "foo" },
     });
     expect(result.canonicalUrl).toBe("/library/by-cv?tags=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C&q=foo");
   });
@@ -109,7 +110,7 @@ describe("navigation URL codec", () => {
     const result = parseNavigationUrl("/library/sf-1?tags=ASMR&q=foo");
     expect(result.state).toMatchObject({
       mode: "library",
-      library: { folderId: "sf-1", selectedTags: ["ASMR"], q: "foo" },
+      library: { folderId: "sf-1", selectedTags: nts(["ASMR"]), q: "foo" },
     });
   });
 
@@ -120,7 +121,7 @@ describe("navigation URL codec", () => {
         ...DEFAULT_LIBRARY_URL_STATE,
         folderId: "by-cv",
         group: "水瀬なずな",
-        selectedTags: ["ASMR"],
+        selectedTags: nts(["ASMR"]),
       },
     };
     const url = serializeNavigationUrl(state);
@@ -228,7 +229,7 @@ describe("navigation URL codec", () => {
 
     expect(result.state).toEqual({
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: ["cv/藤田茜"] },
+      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["cv/藤田茜"]) },
     });
     expect(result.warnings[0]).toContain("選択タグを検証しました");
     expect(result.warnings[0]).toContain("@unknown/2024");
@@ -239,7 +240,7 @@ describe("navigation URL codec", () => {
 
     expect(result.state).toEqual({
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: ["@year/2023"] },
+      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["@year/2023"]) },
     });
     expect(result.warnings[0]).toContain("選択タグを検証しました");
     expect(result.warnings[0]).toContain("@year/2024");

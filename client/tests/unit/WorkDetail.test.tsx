@@ -6,8 +6,8 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Work } from "@mimimilli/shared";
-import { emptyDlsiteState } from "@mimimilli/shared";
 import { WorkDetail } from "../../src/features/library/ui/preview/WorkDetail";
+import { buildWork, testUuid } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
 
 const { playWork, resumeWork, togglePlay } = vi.hoisted(() => ({
@@ -46,39 +46,28 @@ afterEach(() => {
 });
 
 const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const trackId1 = testUuid(1);
+const trackId2 = testUuid(2);
 
 function makeWork(overrides: Partial<Work> = {}): Work {
-  return {
+  return buildWork({
     id: "w1",
-    title: "作品",
-    cover: null,
-    coverKind: "none",
-    coverImage: null,
-    status: "ok",
     physicalPath: "/lib/w1",
     totalDurationSec: 200,
     addedAt: "2025-01-01T00:00:00.000Z",
-    errorMessage: null,
-    urls: [],
-    tags: [],
-    bookmarked: false,
-    lastPlayedAt: null,
-    dlsite: emptyDlsiteState(),
     defaultPlaylistId: playlistId,
-    createdAt: null,
     playlists: [
       {
         id: playlistId,
         name: "default",
         tracks: [
-          { id: "t1", title: "1", file: "1.mp3", durationSec: 100, durationKind: "resolved" },
-          { id: "t2", title: "2", file: "2.mp3", durationSec: 100, durationKind: "resolved" },
+          { id: trackId1, title: "1", file: "1.mp3", durationSec: 100, durationKind: "resolved" },
+          { id: trackId2, title: "2", file: "2.mp3", durationSec: 100, durationKind: "resolved" },
         ],
       },
     ],
-    resume: null,
     ...overrides,
-  };
+  });
 }
 
 function makeWorkPatchMutationsStub() {
@@ -94,7 +83,7 @@ function makeWorkPatchMutationsStub() {
     bookmarkMutation: noopMutation,
     addTagMutation: noopMutation,
     removeTagMutation: noopMutation,
-  };
+  } as unknown as React.ComponentProps<typeof WorkDetail>["workPatchMutations"];
 }
 
 function makeDeleteMutationStub(
@@ -132,7 +121,7 @@ describe("WorkDetail: 再生ボタンの状態導出", () => {
   });
 
   it("履歴あり・非ロード: 「続きから再生」", () => {
-    const work = makeWork({ resume: { playlistId, trackId: "t1", offsetSec: 30 } });
+    const work = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 30 } });
     renderDetail({ work, playingTrackIndex: null });
     expect(screen.getByRole("button", { name: "続きから再生" })).toBeInTheDocument();
   });
@@ -148,7 +137,7 @@ describe("WorkDetail: 再生ボタンの状態導出", () => {
   });
 
   it("履歴があるときだけカバーに進捗バーを表示する（role=progressbar）", () => {
-    const withResume = makeWork({ resume: { playlistId, trackId: "t1", offsetSec: 50 } });
+    const withResume = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 50 } });
     renderDetail({ work: withResume, playingTrackIndex: null });
     expect(screen.getByRole("progressbar", { name: "再開位置" })).toBeInTheDocument();
 
@@ -161,7 +150,7 @@ describe("WorkDetail: 再生ボタンの状態導出", () => {
     // offsetSec=1 / totalDurationSec相当=200 → 実割合は0.5%。表示上の最小幅保証
     // （resumeProgressBarWidth）はaria値に影響しないことをここで確認する。
     // 実際の最小幅ロジック自体はresumeProgress.test.tsで検証する。
-    const work = makeWork({ resume: { playlistId, trackId: "t1", offsetSec: 1 } });
+    const work = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 1 } });
     renderDetail({ work, playingTrackIndex: null });
     const bar = screen.getByRole("progressbar", { name: "再開位置" });
     expect(bar.getAttribute("aria-valuenow")).toBe("1");
@@ -289,7 +278,7 @@ describe("WorkDetail: 再生操作の配線", () => {
   });
 
   it("「続きから再生」はresumeWork(work)を呼ぶ", () => {
-    const work = makeWork({ resume: { playlistId, trackId: "t1", offsetSec: 30 } });
+    const work = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 30 } });
     renderDetail({ work });
     fireEvent.click(screen.getByRole("button", { name: "続きから再生" }));
     expect(resumeWork).toHaveBeenCalledWith(work);

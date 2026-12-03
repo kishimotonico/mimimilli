@@ -5,7 +5,7 @@ import { PresenceWrapper, pressBackdrop, pressEscape } from "./dialogTestUtils";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import SettingsModal from "../../src/features/settings/ui/SettingsModal";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { ApiRequestError } from "../../src/shared/api/http";
@@ -22,13 +22,13 @@ beforeEach(() => {
 });
 
 interface RenderModalOptions {
-  onClose?: ReturnType<typeof vi.fn>;
-  onChangeFolder?: ReturnType<typeof vi.fn>;
+  onClose?: Mock<() => void>;
+  onChangeFolder?: Mock<(path: string) => Promise<unknown>>;
 }
 
 function renderModal(options: RenderModalOptions = {}) {
-  const onClose = options.onClose ?? vi.fn();
-  const onChangeFolder = options.onChangeFolder ?? vi.fn();
+  const onClose = options.onClose ?? vi.fn<() => void>();
+  const onChangeFolder = options.onChangeFolder ?? vi.fn<(path: string) => Promise<unknown>>();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });

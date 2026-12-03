@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeTags } from "@mimimilli/shared";
 import { reconcileWorkEditSnapshot } from "../../src/features/library/model/workEditReconcile";
 
 const base = { title: "元タイトル", tags: [], urls: [] };
@@ -29,7 +30,7 @@ describe("reconcileWorkEditSnapshot", () => {
   it("非dirtyなフィールドが変わったら衝突にせず自動追従の対象にする", () => {
     const result = reconcileWorkEditSnapshot(
       base,
-      { ...base, tags: ["新タグ"] },
+      { ...base, tags: normalizeTags(["新タグ"]) },
       { title: false, tags: false, urls: false },
       base,
     );

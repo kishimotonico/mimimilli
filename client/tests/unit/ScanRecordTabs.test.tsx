@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NewWorksTab from "../../src/features/scan/ui/scanModal/newWorks/NewWorksTab";
 import UpdatedWorksTab from "../../src/features/scan/ui/scanModal/updated/UpdatedWorksTab";
 import { workspacePath } from "@mimimilli/shared";
-import { apiError, apiResponse, mockApi } from "../helpers/api";
+import { apiError, apiResponse, mockApi, type ApiRequest } from "../helpers/api";
 import {
   buildScanRecord,
   buildSettings,
@@ -147,7 +147,7 @@ describe("更新済みタブの種類の切り替え", () => {
           { workId: "w2", changes: [{ kind: "meta" }] },
         ],
       }),
-      "GET /api/smart-folders/:id/works": (request) =>
+      "GET /api/smart-folders/:id/works": (request: ApiRequest) =>
         request.url.searchParams.get("scanChange") === "moved"
           ? pending.promise
           : buildWorksPage([

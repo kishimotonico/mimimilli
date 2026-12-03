@@ -12,7 +12,7 @@ import LibrarySortMenu from "../../src/features/library/ui/LibrarySortMenu";
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 import { LibraryNavigationContext } from "../../src/features/library/model/libraryNavigationContext";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { apiError, mockApi } from "../helpers/api";
+import { apiError, mockApi, type ApiRequest } from "../helpers/api";
 import { buildSmartFolder, defaultSmartFolders, seedSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
 import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
@@ -28,11 +28,13 @@ function renderSortMenu(options?: {
   let folders = options?.folders ?? defaultSmartFolders();
   const api = mockApi({
     "GET /api/smart-folders": () => folders,
-    "PATCH /api/smart-folders/:id": ({ params, body }) => {
-      if (options?.put) return options.put(params.id);
+    "PATCH /api/smart-folders/:id": ({ params, body }: ApiRequest) => {
+      const id = params.id;
+      if (id === undefined) throw new Error("id パラメーターがありません");
+      if (options?.put) return options.put(id);
       const saved = {
-        ...(folders.find((folder) => folder.id === params.id) ??
-          buildSmartFolder({ id: params.id, name: "保存済み" })),
+        ...(folders.find((folder) => folder.id === id) ??
+          buildSmartFolder({ id, name: "保存済み" })),
         ...(body as object),
       };
       folders = folders.map((folder) => (folder.id === saved.id ? saved : folder));

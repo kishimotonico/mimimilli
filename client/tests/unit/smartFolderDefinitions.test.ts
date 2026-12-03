@@ -6,10 +6,11 @@ import {
   getGroupByLabel,
   getSmartFolderIcon,
 } from "../../src/entities/library/smartFolderDefinitions";
+import { buildTagPrefix } from "../helpers/builders";
 
 const PREFIXES: TagPrefix[] = [
-  { prefix: "cv", label: "CV", color: null, protected: true },
-  { prefix: "サークル", label: "サークル", color: null, protected: true },
+  buildTagPrefix({ prefix: "cv", label: "CV", protected: true }),
+  buildTagPrefix({ prefix: "サークル", label: "サークル", protected: true, order: 1 }),
 ];
 
 describe("smartFolderDefinitions", () => {

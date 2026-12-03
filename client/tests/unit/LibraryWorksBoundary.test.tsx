@@ -6,7 +6,7 @@ import { useLibraryNavigation } from "../../src/features/library/model/useLibrar
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 import { buildNav } from "./fixtures/libraryNav";
 import { seedSmartFolders } from "../helpers/smartFolders";
-import { mockApi } from "../helpers/api";
+import { mockApi, type ApiRequest } from "../helpers/api";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import LibraryWorksBoundary from "../../src/features/library/ui/LibraryWorksBoundary";
 
@@ -55,7 +55,7 @@ describe("LibraryWorksBoundary", () => {
   it("並び替えactionのtransition中は旧一覧を薄表示で保持し、解決後に解除する", async () => {
     let resolveRandom: ((value: unknown) => void) | undefined;
     mockApi({
-      "GET /api/smart-folders/:id/works": ({ url }) => {
+      "GET /api/smart-folders/:id/works": ({ url }: ApiRequest) => {
         if (url.searchParams.get("sort") === "random") {
           return new Promise<unknown>((resolve) => {
             resolveRandom = resolve;
@@ -76,9 +76,12 @@ describe("LibraryWorksBoundary", () => {
 
     function Results() {
       const nav = useLibraryNavigation();
+      if (nav.foldersStatus !== "ready" || nav.view.kind !== "works") {
+        throw new Error("作品一覧のビューが必要です");
+      }
       return (
         <LibraryWorksBoundary
-          view={nav.view as typeof baseView}
+          view={nav.view}
           searchQuery=""
           viewMode="list"
           isPending={nav.isPending}

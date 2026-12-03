@@ -1,10 +1,11 @@
 import { createElement } from "react";
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { WorkSummary } from "../../src/entities/work/model";
+import type { WorkListItem } from "@mimimilli/shared";
 import { selectFixedCoverThumbnailWidth } from "../../src/entities/work/ui/coverThumbnailWidth";
 import { selectCoverThumbnailWidth } from "../../src/features/library/model/gridSizing";
 import WorkRow from "../../src/features/library/ui/WorkRow";
+import { buildWorkListItem } from "../helpers/builders";
 
 describe("library cover thumbnail width", () => {
   it("selects the closest allowed thumbnail width for the rendered density", () => {
@@ -55,24 +56,26 @@ describe("selectFixedCoverThumbnailWidth", () => {
 });
 
 describe("WorkRow のカバー画像", () => {
-  const workWithCover: WorkSummary = {
+  const workWithCover = buildWorkListItem({
     id: "work-1",
     title: "Work 1",
     cover: { image: "cover.jpg", dimensions: { width: 800, height: 600 }, version: "v1" },
-    status: "ok",
-    physicalPath: "/audio/work-1",
     totalDurationSec: 120,
-    addedAt: "2026-01-01T00:00:00.000Z",
-    errorMessage: null,
-    urls: [],
-    tags: [],
     trackCount: 2,
-    bookmarked: false,
-    lastPlayedAt: null,
-  };
+  });
 
-  function renderRow(work: WorkSummary) {
-    return render(createElement(WorkRow, { work, isSelected: false, onSelect: vi.fn() }));
+  function renderRow(work: WorkListItem) {
+    return render(
+      createElement(WorkRow, {
+        work,
+        flatIndex: 0,
+        tabIndex: 0,
+        isSelected: false,
+        onSelect: vi.fn(),
+        onPlay: vi.fn(),
+        onArrowKey: vi.fn(),
+      }),
+    );
   }
 
   it("サムネイルURL（許可幅の?w=指定）をloading=lazyで要求する", () => {

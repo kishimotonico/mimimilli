@@ -7,9 +7,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLibrarySupportingQueries } from "../../src/features/library/model/useLibraryQueries";
-import type { LibraryViewState } from "../../src/features/library/model/useLibraryNavigation";
+import type { ReadyLibraryViewState } from "../../src/features/library/model/useLibraryNavigation";
 import { buildNav } from "./fixtures/libraryNav";
-import { mockApi } from "../helpers/api";
+import { mockApi, type ApiRequest } from "../helpers/api";
 import { buildGroupValueItem, buildScanDiagnostics, buildWorksPage } from "../helpers/builders";
 
 const baseNav = buildNav({ library: { folderId: "by-cv" } });
@@ -17,7 +17,7 @@ const baseNav = buildNav({ library: { folderId: "by-cv" } });
 describe("グループ分け切替時の groupValueItems 系列（R2 機序調査）", () => {
   beforeEach(() => {
     mockApi({
-      "GET /api/smart-folders/:id/groups": ({ params }) =>
+      "GET /api/smart-folders/:id/groups": ({ params }: ApiRequest) =>
         params.id === "by-cv"
           ? Array.from({ length: 8 }, (_, i) => buildGroupValueItem({ value: `cv${i}` }))
           : [],
@@ -37,7 +37,7 @@ describe("グループ分け切替時の groupValueItems 系列（R2 機序調�
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const history: Array<{ folderId: string; groupValueItemsLength: number }> = [];
 
-    function Probe({ nav }: { nav: LibraryViewState }) {
+    function Probe({ nav }: { nav: ReadyLibraryViewState }) {
       const { groupValueItems } = useLibrarySupportingQueries(nav, "");
       history.push({ folderId: nav.view.folder.id, groupValueItemsLength: groupValueItems.length });
       return null;

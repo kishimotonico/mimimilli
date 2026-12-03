@@ -10,7 +10,7 @@ describe("RootConfigurationScreen", () => {
         state: {
           status: "running",
           rootFolder: "/audio/library",
-          progress: { phase: "walking", processed: 3, total: 10 },
+          progress: { type: "progress", phase: "walking", processed: 3, total: 10 },
         },
         onSubmit: vi.fn(),
       }),

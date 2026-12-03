@@ -14,9 +14,9 @@ import {
   toSelectedRelPath,
 } from "../../src/entities/file-system/model/navigationAtoms";
 import { seedFilesRoute } from "../helpers/route";
-import type { FsEntry, IdentityConflict } from "@mimimilli/shared";
+import { workspacePath, type FsEntry, type IdentityConflictDiagnostic } from "@mimimilli/shared";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
-import { mockApi, type ApiMock } from "../helpers/api";
+import { mockApi, type ApiMock, type ApiRoutes } from "../helpers/api";
 import {
   buildFsEntry,
   buildFsListing,
@@ -41,8 +41,8 @@ let api: ApiMock;
 function renderPreview(
   selectedPath: string | null,
   entries: FsEntry[],
-  diagnostics: IdentityConflict[] = [],
-  routeOverrides: Parameters<typeof mockApi>[0] = {},
+  diagnostics: IdentityConflictDiagnostic[] = [],
+  routeOverrides: ApiRoutes = {},
   extra: ReactNode = null,
 ) {
   playFile.mockClear();
@@ -79,7 +79,7 @@ describe("FilePreview 再生キュー", () => {
     await userEvent.click(await screen.findByRole("button", { name: "このファイルを再生" }));
 
     expect(playFile).toHaveBeenCalledTimes(1);
-    const [tracks, trackIndex] = playFile.mock.calls[0];
+    const [tracks, trackIndex] = playFile.mock.calls[0] ?? [];
     expect(tracks).toHaveLength(2);
     expect(trackIndex).toBe(1);
   });
@@ -91,7 +91,7 @@ describe("FilePreview 再生キュー", () => {
     await userEvent.click(await screen.findByRole("button", { name: "先頭の音声を再生" }));
 
     expect(playFile).toHaveBeenCalledTimes(1);
-    const [tracks, trackIndex] = playFile.mock.calls[0];
+    const [tracks, trackIndex] = playFile.mock.calls[0] ?? [];
     expect(tracks).toHaveLength(2);
     expect(trackIndex).toBe(0);
   });
@@ -116,7 +116,7 @@ describe("FilePreview ID重複（単一ファイル形式）", () => {
           registeredTitle: null,
           registeredPath: null,
           workId: "w1",
-          paths: ["a/single.mimimilli.json", metaPath],
+          paths: [workspacePath("a/single.mimimilli.json"), workspacePath(metaPath)],
         },
       ],
     );
@@ -138,7 +138,7 @@ describe("FilePreview ID重複（単一ファイル形式）", () => {
           registeredTitle: null,
           registeredPath: null,
           workId: "w1",
-          paths: ["a/single.mimimilli.json", metaPath],
+          paths: [workspacePath("a/single.mimimilli.json"), workspacePath(metaPath)],
         },
       ],
     );
@@ -153,12 +153,12 @@ describe("FilePreview ID重複（単一ファイル形式）", () => {
   });
 
   it("再採番後の再取得でプレビューがアンマウントされても、選択は外れる", async () => {
-    const conflict: IdentityConflict = {
+    const conflict: IdentityConflictDiagnostic = {
       kind: "identity_conflict",
       registeredTitle: null,
       registeredPath: null,
       workId: "w1",
-      paths: ["a/single.mimimilli.json", metaPath],
+      paths: [workspacePath("a/single.mimimilli.json"), workspacePath(metaPath)],
     };
     let reassigned = false;
     // 再取得に時間のかかる購読者を置き、フック側の onSuccess の待ちを延ばす

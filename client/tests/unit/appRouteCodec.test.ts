@@ -4,6 +4,7 @@ import {
   appRouteCodec,
   type AppRoute,
 } from "../../src/entities/navigation/model/appRoute";
+import { nts } from "../helpers/tag";
 
 const BASE_ROUTE = createInitialAppRoute();
 
@@ -17,7 +18,7 @@ const libraryRoute: AppRoute = {
   mode: "library",
   library: {
     ...BASE_ROUTE.library,
-    selectedTags: ["cv/水瀬なずな"],
+    selectedTags: nts(["cv/水瀬なずな"]),
     selectedWorkId: "RJ01234567",
     sort: "title-asc",
     groupSort: "name-desc",

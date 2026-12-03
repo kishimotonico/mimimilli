@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiError, mockApi } from "../helpers/api";
+import { apiError, mockApi, type ApiRequest } from "../helpers/api";
 import { buildScanCandidate, buildScanDiagnostics } from "../helpers/builders";
 import { SCAN_CANDIDATES_QUERY_KEY } from "../../src/entities/scan/scanCandidatesCache";
-import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryObserver,
+  type QueryKey,
+  type QueryObserverOptions,
+} from "@tanstack/react-query";
 import {
   emptyDlsiteState,
   type Work,
@@ -257,7 +262,7 @@ describe("件数の取得", () => {
   it("最後の購読が外れたら進行中の取得を中断する（古い応答が件数に残らない）", async () => {
     let signal: AbortSignal | undefined;
     mockApi({
-      "GET /api/smart-folders/counts": (request) => {
+      "GET /api/smart-folders/counts": (request: ApiRequest) => {
         signal = request.init?.signal ?? undefined;
         return new Promise(() => {});
       },
@@ -274,16 +279,16 @@ describe("件数の取得", () => {
 });
 
 describe("購読が外れたときの取得の中断", () => {
-  async function abortedAfterUnsubscribe(
+  async function abortedAfterUnsubscribe<TQueryFnData, TData, TQueryKey extends QueryKey>(
     routes: Record<string, unknown>,
-    options: ConstructorParameters<typeof QueryObserver>[1],
+    options: QueryObserverOptions<TQueryFnData, Error, TData, TQueryFnData, TQueryKey>,
   ) {
     let signal: AbortSignal | undefined;
     mockApi(
       Object.fromEntries(
         Object.keys(routes).map((key) => [
           key,
-          (request: { init?: RequestInit }) => {
+          (request: ApiRequest) => {
             signal = request.init?.signal ?? undefined;
             return new Promise(() => {});
           },

@@ -4,9 +4,13 @@ import {
   buildGroupValueHierarchy,
   flattenGroupValueRows,
 } from "../../src/features/library/model/groupValueHierarchy";
+import { buildGroupValueItem } from "../helpers/builders";
 
-function makeItem(value: string, overrides: Partial<GroupValueItem> = {}): GroupValueItem {
-  return { value, count: 1, durationSec: 0, covers: [], ...overrides };
+function makeItem(
+  value: string,
+  overrides: Parameters<typeof buildGroupValueItem>[0] = {},
+): GroupValueItem {
+  return buildGroupValueItem({ value, ...overrides });
 }
 
 describe("buildGroupValueHierarchy", () => {

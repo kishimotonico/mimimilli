@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { TagPrefix } from "@mimimilli/shared";
 import TagPrefixSettings from "../../src/features/settings/ui/TagPrefixSettings";
-import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
+import { apiNoContent, mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
 import { buildTagPrefix } from "../helpers/builders";
 import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 
@@ -31,9 +31,9 @@ describe("TagPrefixSettings", () => {
     api = mockApi({
       "GET /api/tag-prefixes": PREFIXES,
       "GET /api/tag-prefixes/candidates": [],
-      "PATCH /api/tag-prefixes/:prefix": ({ params }) =>
+      "PATCH /api/tag-prefixes/:prefix": ({ params }: ApiRequest) =>
         PREFIXES.find((prefix) => prefix.prefix === params.prefix),
-      "PUT /api/tag-prefixes/order": ({ body }) => {
+      "PUT /api/tag-prefixes/order": ({ body }: ApiRequest) => {
         const { prefixes } = body as { prefixes: string[] };
         return prefixes.map((name) => PREFIXES.find((prefix) => prefix.prefix === name));
       },

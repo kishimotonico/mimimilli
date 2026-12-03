@@ -2,34 +2,17 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
-import { emptyDlsiteState } from "@mimimilli/shared";
 import type { BookmarkWorkMutation } from "../../src/entities/work/model/workMutations";
+import { buildWork } from "../helpers/builders";
 import { WorkMetadataActions } from "../../src/features/library/ui/preview/WorkMetadataActions";
 
-function makeWork(overrides: Partial<Work> = {}): Work {
-  return {
+function makeWork(overrides: Parameters<typeof buildWork>[0] = {}): Work {
+  return buildWork({
     id: "w1",
-    title: "作品",
-    cover: null,
-    coverKind: "none",
-    coverImage: null,
-    status: "ok",
     physicalPath: "/lib/w1",
     totalDurationSec: 120,
-    addedAt: "2025-01-01T00:00:00.000Z",
-    errorMessage: null,
-    urls: [],
-    tags: [],
-    bookmarked: false,
-    lastPlayedAt: null,
-    dlsite: emptyDlsiteState(),
-    defaultPlaylistId: null,
-    createdAt: null,
-    playlists: [],
-    resume: null,
-    sourceRevision: "revision-1",
     ...overrides,
-  };
+  });
 }
 
 function makeBookmarkMutation(overrides: Partial<BookmarkWorkMutation> = {}): BookmarkWorkMutation {
@@ -117,9 +100,7 @@ describe("WorkMetadataActions", () => {
   it("危険スキームの外部リンクはメニューでリンク化しない", async () => {
     render(
       <WorkMetadataActions
-        work={makeWork({
-          urls: [{ label: "Evil", url: "javascript:alert(1)" }],
-        })}
+        work={{ ...makeWork(), urls: [{ label: "Evil", url: "javascript:alert(1)" }] }}
         bookmarkMutation={makeBookmarkMutation()}
         onEdit={vi.fn()}
         onShowInfo={vi.fn()}

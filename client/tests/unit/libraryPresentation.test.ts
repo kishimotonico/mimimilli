@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GroupValueItem, NormalizedTag } from "@mimimilli/shared";
 import { ApiRequestError } from "../../src/shared/api/http";
 import { nt } from "../helpers/tag";
+import { buildGroupValueItem } from "../helpers/builders";
 import {
   buildFilterTag,
   computeCollectionStatsDisplay,
@@ -12,7 +13,7 @@ import {
 } from "../../src/features/library/model/libraryPresentation";
 
 function groupValueItem(value: string): GroupValueItem {
-  return { value, count: 1, durationSec: 0, covers: [] };
+  return buildGroupValueItem({ value });
 }
 
 describe("buildFilterTag", () => {

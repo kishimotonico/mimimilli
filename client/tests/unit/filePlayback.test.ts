@@ -1,21 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { FsEntry } from "@mimimilli/shared";
+import { workspacePath, type FsEntry } from "@mimimilli/shared";
 import { buildFolderAudioQueue } from "../../src/features/files/model/filePlayback";
+import { buildFsEntry } from "../helpers/builders";
 
 function entry(name: string, overrides: Partial<FsEntry> = {}): FsEntry {
-  return {
+  return buildFsEntry({
     name,
-    path: `/root/${name}`,
-    isDir: false,
-    size: 1000,
+    path: `root/${name}`,
     fileType: name.split(".").pop() ?? "",
-    childCount: 0,
-    workId: null,
-    workRelPath: null,
-    mediaKind: "audio",
-    preview: { kind: "available" },
+    size: 1000,
     ...overrides,
-  };
+  });
 }
 
 describe("buildFolderAudioQueue", () => {
@@ -24,7 +19,7 @@ describe("buildFolderAudioQueue", () => {
     entry("folder", {
       isDir: true,
       fileType: "dir",
-      path: "/root/folder",
+      path: workspacePath("root/folder"),
       mediaKind: null,
       preview: null,
     }),

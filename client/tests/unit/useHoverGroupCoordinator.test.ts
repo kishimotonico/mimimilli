@@ -41,10 +41,9 @@ describe("useHoverGroupCoordinator", () => {
 
   it("ページ内で本物のpointermoveを観測するまではホバーで開かない", () => {
     const { result } = renderHook(() => useHoverGroupCoordinator());
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
 
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     expect(result.current.openKey).toBeNull();
@@ -53,7 +52,7 @@ describe("useHoverGroupCoordinator", () => {
       fireEvent.pointerMove(document, { clientX: 10, clientY: 10 });
     });
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     expect(result.current.openKey).toBe("a");
@@ -61,10 +60,9 @@ describe("useHoverGroupCoordinator", () => {
 
   it("トリガーを200msホバーすると開く", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
 
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
     });
     expect(result.current.openKey).toBeNull();
 
@@ -76,10 +74,9 @@ describe("useHoverGroupCoordinator", () => {
 
   it("パネル未登録のままトリガーを離れると150msで閉じる", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
 
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     expect(result.current.openKey).toBe("a");
@@ -95,11 +92,10 @@ describe("useHoverGroupCoordinator", () => {
 
   it("トリガーからパネルへ直接移動すると閉じない（トリガー⇄パネル間のタイマー共有）", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
     const panelEl = elAt({ left: 200, top: 50, bottom: 150 });
 
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     const token = result.current.ownerToken!;
@@ -119,12 +115,10 @@ describe("useHoverGroupCoordinator", () => {
 
   it("斜め移動が他のトリガー行の上を通過しても、セーフトライアングル内なら開閉が横取りされない（AC1）", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
-    const elB = elAt({ left: 0, top: 130, bottom: 150 });
     const panelEl = elAt({ left: 200, top: 50, bottom: 150 });
 
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     result.current.registerPanelEl(result.current.ownerToken!, panelEl);
@@ -141,7 +135,7 @@ describe("useHoverGroupCoordinator", () => {
     });
     act(() => {
       // 経路上でb行にポインタが乗る（三角形内での一時的なホバー）
-      result.current.getTriggerHandlers("b").onPointerEnter({ currentTarget: elB } as never);
+      result.current.getTriggerHandlers("b").onPointerEnter();
     });
     act(() => {
       vi.advanceTimersByTime(200); // b行のopen遅延を超えても抑止されたまま
@@ -152,12 +146,10 @@ describe("useHoverGroupCoordinator", () => {
 
   it("セーフトライアングル内でもポインタが約300ms静止すると、その行への切り替えが行われる（AC2）", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
-    const elB = elAt({ left: 0, top: 130, bottom: 150 });
     const panelEl = elAt({ left: 200, top: 50, bottom: 150 });
 
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     result.current.registerPanelEl(result.current.ownerToken!, panelEl);
@@ -169,7 +161,7 @@ describe("useHoverGroupCoordinator", () => {
       fireEvent.pointerMove(document, { clientX: 100, clientY: 100 });
     });
     act(() => {
-      result.current.getTriggerHandlers("b").onPointerEnter({ currentTarget: elB } as never);
+      result.current.getTriggerHandlers("b").onPointerEnter();
     });
     expect(result.current.openKey).toBe("a");
 
@@ -185,7 +177,6 @@ describe("useHoverGroupCoordinator", () => {
 
   it("セーフトライアングル解除時にポインターが元の行へ戻っていれば閉じない", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
     const panelEl = elAt({ left: 200, top: 50, bottom: 150 });
 
     act(() => result.current.openImmediately("a"));
@@ -194,7 +185,7 @@ describe("useHoverGroupCoordinator", () => {
     act(() => {
       const trigger = result.current.getTriggerHandlers("a");
       trigger.onPointerLeave({ clientX: 0, clientY: 100 } as never);
-      trigger.onPointerEnter({ currentTarget: elA } as never);
+      trigger.onPointerEnter();
       fireEvent.pointerMove(document, { clientX: 0, clientY: 80 });
       vi.advanceTimersByTime(200);
     });
@@ -204,11 +195,10 @@ describe("useHoverGroupCoordinator", () => {
 
   it("トリガーが pointerenter を受けなくても、閉じた後の pointermove だけで遅延のあと開く", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
     const handlers = result.current.getTriggerHandlers("a");
 
     act(() => {
-      handlers.onPointerEnter({ currentTarget: elA } as never);
+      handlers.onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     act(() => {
@@ -218,7 +208,7 @@ describe("useHoverGroupCoordinator", () => {
     expect(result.current.openKey).toBeNull();
 
     act(() => {
-      handlers.onPointerMove({ currentTarget: elA } as never);
+      handlers.onPointerMove();
       vi.advanceTimersByTime(199);
     });
     expect(result.current.openKey).toBeNull();
@@ -230,15 +220,14 @@ describe("useHoverGroupCoordinator", () => {
 
   it("ホバー中に pointermove が続いても open のタイマーを延ばさない", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
     const handlers = result.current.getTriggerHandlers("a");
 
     act(() => {
-      handlers.onPointerMove({ currentTarget: elA } as never);
+      handlers.onPointerMove();
       vi.advanceTimersByTime(100);
     });
     act(() => {
-      handlers.onPointerMove({ currentTarget: elA } as never);
+      handlers.onPointerMove();
       vi.advanceTimersByTime(100);
     });
     expect(result.current.openKey).toBe("a");
@@ -246,11 +235,10 @@ describe("useHoverGroupCoordinator", () => {
 
   it("close() は遅延・セーフトライアングルを打ち切って即座に閉じる", () => {
     const { result } = renderCoordinator();
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
     const panelEl = elAt({ left: 200, top: 50, bottom: 150 });
 
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     result.current.registerPanelEl(result.current.ownerToken!, panelEl);
@@ -269,11 +257,10 @@ describe("useHoverGroupCoordinator", () => {
     const { result, rerender, unmount } = renderCoordinator();
     const addSpy = vi.spyOn(document, "addEventListener");
     const removeSpy = vi.spyOn(document, "removeEventListener");
-    const elA = elAt({ left: 0, top: 90, bottom: 110 });
     const panelEl = elAt({ left: 200, top: 50, bottom: 150 });
 
     act(() => {
-      result.current.getTriggerHandlers("a").onPointerEnter({ currentTarget: elA } as never);
+      result.current.getTriggerHandlers("a").onPointerEnter();
       vi.advanceTimersByTime(200);
     });
     result.current.registerPanelEl(result.current.ownerToken!, panelEl);

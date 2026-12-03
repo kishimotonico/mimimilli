@@ -24,7 +24,7 @@ const applyDlsiteInfo = vi.fn<(request: ApiRequest) => unknown>();
 let api: ReturnType<typeof mockApi>;
 const updateDlsiteState = vi.fn<(request: ApiRequest) => unknown>();
 
-function makeWork(overrides: Partial<Work> = {}): Work {
+function makeWork(overrides: Parameters<typeof buildWork>[0] = {}): Work {
   return buildWork({
     title: "現在タイトル",
     tags: ["サークル/夜想曲"],
@@ -79,8 +79,8 @@ describe("DlsiteEditor", () => {
     updateDlsiteState.mockReset();
     api = mockApi({
       "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
-      "POST /api/dlsite/:id/apply": (request) => applyDlsiteInfo(request),
-      "PATCH /api/dlsite/:id": (request) => updateDlsiteState(request),
+      "POST /api/dlsite/:id/apply": (request: ApiRequest) => applyDlsiteInfo(request),
+      "PATCH /api/dlsite/:id": (request: ApiRequest) => updateDlsiteState(request),
       "GET /api/settings": buildSettings(),
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     });

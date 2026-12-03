@@ -5,6 +5,7 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import type { GroupBy, GroupValueItem } from "@mimimilli/shared";
 import GroupValueList from "../../src/features/library/ui/GroupValueList";
 import { libraryTileSizeAtom, libraryViewModeAtom } from "../../src/features/library/model/atoms";
+import { buildGroupValueItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
 const CV: GroupBy = { kind: "prefix", prefix: "cv" };
@@ -15,8 +16,8 @@ afterEach(() => {
   clearResizeObservers();
 });
 
-function makeItem(overrides: Partial<GroupValueItem> = {}): GroupValueItem {
-  return { value: "藤田茜", count: 5, durationSec: 0, covers: [], ...overrides };
+function makeItem(overrides: Parameters<typeof buildGroupValueItem>[0] = {}): GroupValueItem {
+  return buildGroupValueItem({ value: "藤田茜", count: 5, ...overrides });
 }
 
 function renderGroupValueList(
@@ -366,6 +367,8 @@ describe("GroupValueList grid 表示", () => {
       <JotaiProvider store={store}>
         <GroupValueList
           groupBy={CV}
+          sort="count-desc"
+          onSortChange={vi.fn()}
           groupValueItems={[makeItem()]}
           tagPrefixes={[]}
           onSelectValue={vi.fn()}

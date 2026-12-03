@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
 import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
+import { nt, nts } from "../helpers/tag";
 
 let api: ApiMock;
 
@@ -22,8 +23,8 @@ function renderFilterChipBand(
     <QueryClientProvider client={queryClient}>
       <FilterChipBand
         tagPrefixes={[]}
-        selectedTags={["cv/藤田茜", "サークル/月白製作所"]}
-        groupValueScope={{ folderId: "fav", group: null, tags: ["cv/藤田茜"], q: "雨" }}
+        selectedTags={nts(["cv/藤田茜", "サークル/月白製作所"])}
+        groupValueScope={{ folderId: "fav", group: null, tags: nts(["cv/藤田茜"]), q: "雨" }}
         onAddTag={() => {}}
         onRemoveTag={() => {}}
         worksTotal={worksTotal}
@@ -48,7 +49,7 @@ describe("FilterChipBand のチップ", () => {
     renderFilterChipBand(undefined, { onRemoveTag });
 
     await userEvent.click(screen.getByRole("button", { name: "cv/藤田茜を解除" }));
-    expect(onRemoveTag).toHaveBeenCalledWith("cv/藤田茜");
+    expect(onRemoveTag).toHaveBeenCalledWith(nt("cv/藤田茜"));
 
     expect(screen.queryByRole("button", { name: "すべてクリア" })).toBeNull();
     expect(screen.queryByText("AND")).toBeNull();

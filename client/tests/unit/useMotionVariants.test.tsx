@@ -95,7 +95,7 @@ describe("useMotionVariants", () => {
     expect(result.current.reduced).toBe(true);
     const variant = result.current.dockBarSwitch({ waitEnter: true });
     const animateTransition = (
-      variant.animate as { transition: Record<string, { duration: number; delay?: number }> }
+      variant.animate as { transition: { y: { duration: number; delay?: number } } }
     ).transition;
     expect(animateTransition.y.duration).toBe(0);
     expect(animateTransition.y.delay ?? 0).toBe(0);
@@ -107,9 +107,8 @@ describe("useMotionVariants", () => {
 
     expect(result.current.reduced).toBe(false);
     const variant = result.current.fade();
-    const animateTransition = (
-      variant.animate as { transition: Record<string, { duration: number }> }
-    ).transition;
+    const animateTransition = (variant.animate as { transition: { opacity: { duration: number } } })
+      .transition;
     expect(animateTransition.opacity.duration).toBeGreaterThan(0);
   });
 });

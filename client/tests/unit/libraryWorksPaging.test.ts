@@ -11,9 +11,10 @@ import { createInitialAppRoute } from "../../src/entities/navigation/model/appRo
 import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
 import { resolveLibraryView } from "../../src/entities/library/resolveLibraryView";
 import { useSuspenseLibraryWorks } from "../../src/features/library/model/useLibraryQueries";
-import { mockApi, type ApiMock } from "../helpers/api";
+import { mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { defaultSmartFolders } from "../helpers/smartFolders";
+import { nts } from "../helpers/tag";
 
 const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
 
@@ -31,7 +32,7 @@ function makeWork(id: string): WorkListItem {
 function installApi(options: { total?: number } = {}): ApiMock {
   const { total = WORKS_DEFAULT_PAGE_SIZE + 50 } = options;
   return mockApi({
-    [FOLDER_WORKS_ROUTE]: ({ url }) => {
+    [FOLDER_WORKS_ROUTE]: ({ url }: ApiRequest) => {
       const page = Number(url.searchParams.get("page") ?? 1);
       const start = (page - 1) * WORKS_DEFAULT_PAGE_SIZE;
       const count = Math.max(0, Math.min(WORKS_DEFAULT_PAGE_SIZE, total - start));
@@ -182,7 +183,7 @@ describe("作品一覧への条件の渡し方", () => {
   });
 
   it("選択中のチップを tags として渡し、チップのつなぎ方は送らない", async () => {
-    const { result } = renderWorks(worksView({ selectedTags: ["cv/藤田茜"] }));
+    const { result } = renderWorks(worksView({ selectedTags: nts(["cv/藤田茜"]) }));
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
 
     const url = api.urlsTo(FOLDER_WORKS_ROUTE)[0]!;
@@ -191,7 +192,7 @@ describe("作品一覧への条件の渡し方", () => {
   });
 
   it("year 擬似タグも tags として渡す（サーバー側で解釈する）", async () => {
-    const { result } = renderWorks(worksView({ selectedTags: ["@year/2024"] }));
+    const { result } = renderWorks(worksView({ selectedTags: nts(["@year/2024"]) }));
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
     expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("tags=%40year%2F2024");
   });
@@ -232,7 +233,7 @@ describe("作品一覧への条件の渡し方", () => {
 
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     api.clear();
-    rerender({ view: worksView({ selectedTags: ["cv/藤田茜"] }), q: "藤田茜" });
+    rerender({ view: worksView({ selectedTags: nts(["cv/藤田茜"]) }), q: "藤田茜" });
     await waitFor(() => expect(api.urlsTo(FOLDER_WORKS_ROUTE)).toHaveLength(1));
     expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("tags=cv%2F");
   });

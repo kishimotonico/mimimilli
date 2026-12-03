@@ -119,7 +119,7 @@ beforeEach(() => {
   vanishedDuringRegister = [];
   excludedCandidates = [];
   api = mockApi({
-    "GET /api/smart-folders/:id/works": ({ url }) => {
+    "GET /api/smart-folders/:id/works": ({ url }: ApiRequest) => {
       if (url.searchParams.get("scanRecord") === "updated") {
         const kind = url.searchParams.get("scanChange");
         const items = updatedFixture
@@ -136,10 +136,10 @@ beforeEach(() => {
       const all = [...worksById.values()];
       return buildWorksPage(all.slice((page - 1) * limit, page * limit), { total: all.length });
     },
-    "GET /api/works/:id": ({ params }) =>
+    "GET /api/works/:id": ({ params }: ApiRequest) =>
       params.id === work.id ? work : apiError(404, "not_found", `work not found: ${params.id}`),
     "GET /api/works/:id/source": () => scanSnapshot(work.title),
-    "PATCH /api/works/:id": (request) => patchWorkSourceReply(request),
+    "PATCH /api/works/:id": (request: ApiRequest) => patchWorkSourceReply(request),
     "POST /api/scan/candidates/register": async () => {
       await registerGate;
       const registered = new Set(
@@ -153,7 +153,7 @@ beforeEach(() => {
       ];
       return registerReply;
     },
-    "POST /api/scan/candidates/rj-code": ({ body }) => {
+    "POST /api/scan/candidates/rj-code": ({ body }: ApiRequest) => {
       const { path, rjCode } = body as { path: string; rjCode: string };
       const base = serverCandidates.find((candidate) => candidate.path === path);
       const candidate = { ...base, rjCode: rjCode === "" ? null : rjCode };
@@ -162,13 +162,13 @@ beforeEach(() => {
       );
       return { candidate };
     },
-    "POST /api/scan/candidates/exclude": ({ body }) => {
+    "POST /api/scan/candidates/exclude": ({ body }: ApiRequest) => {
       const { paths } = body as { paths: string[] };
       excludedCandidates.push(...serverCandidates.filter((entry) => paths.includes(entry.path)));
       serverCandidates = serverCandidates.filter((entry) => !paths.includes(entry.path));
       return apiNoContent();
     },
-    "POST /api/scan/candidates/exclusions/restore": ({ body }) => {
+    "POST /api/scan/candidates/exclusions/restore": ({ body }: ApiRequest) => {
       const { paths } = body as { paths: string[] };
       serverCandidates = [
         ...serverCandidates,
@@ -200,13 +200,14 @@ function scanSnapshot(title: string): WorkEditSnapshot {
 
 const scanRecord: ScanRecord = buildScanRecord();
 
+const detectedDlsiteTitle = "検出済みDLsiteタイトル";
 const candidateDetected: ScanCandidate = buildScanCandidate({
   path: "dlsite/検出済み作品",
   inferredTitle: "検出済み作品",
   audioFileCount: 2,
   audioBreakdown: [{ extension: "mp3", count: 2 }],
   rjCode: "RJ100001",
-  dlsite: { state: "fetched", title: "検出済みDLsiteタイトル", cover: null },
+  dlsite: { state: "fetched", title: detectedDlsiteTitle, cover: null },
 });
 const candidateUndetected: ScanCandidate = buildScanCandidate({
   path: "dlsite/未検出作品",
@@ -322,6 +323,8 @@ function renderModal(
   const modalProps = {
     lastScanTime: null,
     onClose: vi.fn(),
+    onOpenFiles: vi.fn(),
+    onOpenWorkDetail: vi.fn(),
     ...rest,
   };
 
@@ -1534,7 +1537,7 @@ describe("ScanModal", () => {
 
     fireEvent.click(
       within(unregistered).getByRole("checkbox", {
-        name: `「${candidateDetected.dlsite.title}」を選択`,
+        name: `「${detectedDlsiteTitle}」を選択`,
       }),
     );
     expect(

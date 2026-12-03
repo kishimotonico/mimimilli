@@ -9,10 +9,10 @@ import { describe, expect, it } from "vitest";
 import { workspacePath, type FsEntry } from "@mimimilli/shared";
 import { useFilesBrowse } from "../../src/features/files/model/useFilesBrowse";
 import { selectFilesEntryAtom } from "../../src/features/files/model/filesNavigationActions";
-import { mockApi } from "../helpers/api";
+import { mockApi, type ApiRequest } from "../helpers/api";
 import { buildFsEntry, buildFsListing } from "../helpers/builders";
 
-function entry(overrides: Partial<FsEntry> & { path: string }): FsEntry {
+function entry(overrides: Parameters<typeof buildFsEntry>[0]): FsEntry {
   return buildFsEntry({ size: 0, fileType: "", mediaKind: null, preview: null, ...overrides });
 }
 
@@ -46,7 +46,7 @@ function renderBrowse() {
 describe("useFilesBrowse", () => {
   it("矢印キーで選択した子フォルダーの件数・再生対象は子自身の中身を見る", async () => {
     mockApi({
-      "GET /api/fs": ({ url }) =>
+      "GET /api/fs": ({ url }: ApiRequest) =>
         url.searchParams.get("path") === "sub"
           ? buildFsListing([childAudio], { path: workspacePath("sub"), parent: workspacePath("") })
           : buildFsListing([subDir, parentAudio], { path: workspacePath("") }),
@@ -57,7 +57,7 @@ describe("useFilesBrowse", () => {
     await waitFor(() => expect(result.current.entries).toHaveLength(2));
 
     // 矢印キーでの行移動はクリックと違いopenDirを呼ばず選択だけを移す（FileColumnのonFocusEntry）。
-    store.set(selectFilesEntryAtom, "sub");
+    store.set(selectFilesEntryAtom, workspacePath("sub"));
 
     await waitFor(() => expect(result.current.previewEntry?.path).toBe("sub"));
     await waitFor(() => expect(result.current.folderEntries).not.toBeNull());

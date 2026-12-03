@@ -26,7 +26,7 @@ function deferred<T = void>() {
 function setup() {
   const controller = new PlayerController();
   const prepares = new Map<string, ReturnType<typeof deferred<Work>>>();
-  const cacheUpdates: ReturnType<typeof deferred>[] = [];
+  const cacheUpdates: ReturnType<typeof deferred<void>>[] = [];
   const onError = vi.fn();
   const deps: WorkPlaybackRequestDeps = {
     guard: controller.playRequests,
@@ -36,7 +36,7 @@ function setup() {
       return d.promise;
     },
     updateCaches: () => {
-      const d = deferred();
+      const d = deferred<void>();
       cacheUpdates.push(d);
       return d.promise;
     },
