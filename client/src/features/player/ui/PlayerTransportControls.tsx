@@ -1,4 +1,5 @@
 import { I } from "../../../shared/ui/Icon";
+import Slider from "../../../shared/ui/Slider";
 import { cn } from "../../../shared/lib/cn";
 import PlaybackRatePicker from "./PlaybackRatePicker";
 
@@ -115,15 +116,13 @@ export default function PlayerTransportControls({
 
       <div className="ml-auto flex items-center gap-2">
         <I.volume size={13} className="text-ink-3" />
-        <input
-          type="range"
-          aria-label="音量"
-          title={`音量 ${volume}%`}
+        <Slider
+          value={volume}
           min={0}
           max={100}
-          value={volume}
-          onChange={(e) => onSetVolume(Number(e.target.value))}
-          className="w-20 cursor-pointer accent-[var(--ink-2)]"
+          label="音量"
+          onValueChange={onSetVolume}
+          className="w-20"
         />
         <span className="w-[3ch] text-right font-mono text-mono tabular-nums text-ink-2">
           {volume}

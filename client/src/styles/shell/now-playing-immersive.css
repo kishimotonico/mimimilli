@@ -152,3 +152,10 @@
   align-items: center;
   gap: 10px;
 }
+.mle-nowplaying__immersive-minicontrols-group .mle-slider {
+  --slider-track: oklch(100% 0 0 / 0.3);
+  --slider-fill: #fff;
+  --slider-thumb: #fff;
+  --slider-thumb-shadow: 0 1px 4px oklch(0% 0 0 / 0.5);
+  --slider-thumb-drag-shadow: 0 0 0 5px oklch(100% 0 0 / 0.25);
+}

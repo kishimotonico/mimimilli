@@ -7,6 +7,7 @@
 //   - now-playing-immersive.css の .mle-nowplaying__immersive-minicontrols* 3ルール
 
 import { I } from "../../../shared/ui/Icon";
+import Slider from "../../../shared/ui/Slider";
 import { cn } from "../../../shared/lib/cn";
 import PlaybackRatePicker from "./PlaybackRatePicker";
 
@@ -107,16 +108,13 @@ export default function NowPlayingImmersiveMiniControls({
           size={13}
           className="text-white/80 drop-shadow-[0_1px_4px_color-mix(in_oklch,var(--shadow-black)_65%,transparent)]"
         />
-        <input
-          type="range"
-          aria-label="音量"
-          title={`音量 ${volume}%`}
+        <Slider
+          value={volume}
           min={0}
           max={100}
-          value={volume}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => onSetVolume(Number(e.target.value))}
-          className="w-20 cursor-pointer accent-white"
+          label="音量"
+          onValueChange={onSetVolume}
+          className="w-20"
         />
       </div>
     </div>

@@ -126,15 +126,29 @@ describe("BarContent", () => {
     expect(screen.getByRole("slider", { name: "音量" })).toBeInTheDocument();
   });
 
-  it("音量スライダーを操作すると onSetVolume が呼ばれる", async () => {
+  it("音量ポップオーバーを開くとサムにフォーカスが入る", async () => {
+    renderBar(0);
+    await userEvent.click(screen.getByRole("button", { name: "音量 75%" }));
+
+    await waitFor(() => expect(screen.getByRole("slider", { name: "音量" })).toHaveFocus());
+  });
+
+  it("音量スライダーはキーで操作でき onSetVolume が呼ばれる", async () => {
+    const user = userEvent.setup();
     const { onSetVolume } = renderBar(0);
-    const volumeButton = screen.getByRole("button", { name: "音量 75%" });
-    await userEvent.click(volumeButton);
+    await user.click(screen.getByRole("button", { name: "音量 75%" }));
+    await waitFor(() => expect(screen.getByRole("slider", { name: "音量" })).toHaveFocus());
 
-    const slider = screen.getByRole("slider", { name: "音量" });
-    fireEvent.change(slider, { target: { value: "40" } });
-
-    expect(onSetVolume).toHaveBeenCalledWith(40);
+    await user.keyboard("{ArrowLeft}");
+    expect(onSetVolume).toHaveBeenLastCalledWith(74);
+    await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    expect(onSetVolume).toHaveBeenLastCalledWith(70);
+    await user.keyboard("{PageDown}");
+    expect(onSetVolume).toHaveBeenLastCalledWith(70);
+    await user.keyboard("{Home}");
+    expect(onSetVolume).toHaveBeenLastCalledWith(0);
+    await user.keyboard("{End}");
+    expect(onSetVolume).toHaveBeenLastCalledWith(100);
   });
 
   it("Escapeキーで音量ポップオーバーを閉じる", async () => {

@@ -11,7 +11,7 @@ const SHORTCUT_EXEMPT_SELECTOR =
  *  （Web標準のボタン活性化に任せると、ボタンごとに別々の意味でSpaceが反応してしまうため）。 */
 const PLAYER_CONTROL_SELECTOR = "[data-player-control]";
 
-/** カスタムスライダー（シーク行・ABハンドル）が自前で処理するキー。Spaceにはスライダー
+/** スライダー（シーク行・ABハンドル・Ark UI の音量／サイズ）が自前で処理するキー。Spaceにはスライダー
  *  側のネイティブ動作がないため対象外にせず、グローバル側で処理する。 */
 const SLIDER_SELECTOR = '[role="slider"]';
 const SLIDER_OWNED_KEYS = new Set([
@@ -19,6 +19,8 @@ const SLIDER_OWNED_KEYS = new Set([
   "ArrowRight",
   "ArrowUp",
   "ArrowDown",
+  "PageUp",
+  "PageDown",
   "Home",
   "End",
 ]);

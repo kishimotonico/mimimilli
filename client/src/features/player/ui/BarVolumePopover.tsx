@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { I } from "../../../shared/ui/Icon";
+import Slider from "../../../shared/ui/Slider";
 import {
   MotionPopoverRoot,
   MotionPopoverTrigger,
@@ -14,7 +15,7 @@ interface BarVolumePopoverProps {
 
 export default function BarVolumePopover({ volume, onSetVolume }: BarVolumePopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const sliderRef = useRef<HTMLInputElement>(null);
+  const sliderRef = useRef<HTMLDivElement>(null);
 
   const popover = useMotionPopover({
     open: isOpen,
@@ -40,14 +41,13 @@ export default function BarVolumePopover({ volume, onSetVolume }: BarVolumePopov
           </button>
         </MotionPopoverTrigger>
         <PopoverPopup className="mle-bar1__volpop" aria-label="音量">
-          <input
-            ref={sliderRef}
-            type="range"
+          <Slider
+            thumbRef={sliderRef}
+            value={volume}
             min={0}
             max={100}
-            value={volume}
-            aria-label="音量"
-            onChange={(e) => onSetVolume(Number(e.target.value))}
+            label="音量"
+            onValueChange={onSetVolume}
           />
           <span className="mle-bar1__volval">{volume}</span>
         </PopoverPopup>

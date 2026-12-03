@@ -1,0 +1,71 @@
+/* 音量・グリッドサイズのスライダー（shared/ui/Slider）。色は変数で差し替える。
+   没入モードなど暗い面は親で --slider-* を上書きする。 */
+.mle-slider {
+  --slider-track: var(--paper-3);
+  --slider-fill: var(--acc);
+  --slider-thumb: var(--paper-1);
+  --slider-thumb-shadow: 0 0 0 1.5px var(--acc), var(--shadow-1);
+  --slider-thumb-drag-shadow: 0 0 0 2px var(--acc), 0 0 0 6px var(--acc-soft);
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 96px;
+  height: 18px;
+  touch-action: none;
+  user-select: none;
+}
+.mle-slider__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.mle-slider__track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--slider-track);
+}
+.mle-slider__range {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--slider-fill);
+}
+.mle-slider__thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--slider-thumb);
+  box-shadow: var(--slider-thumb-shadow);
+  outline: none;
+  transition:
+    width 0.1s ease,
+    height 0.1s ease;
+}
+.mle-slider__control:hover .mle-slider__thumb,
+.mle-slider__thumb[data-dragging] {
+  width: 13px;
+  height: 13px;
+}
+.mle-slider__thumb[data-dragging] {
+  box-shadow: var(--slider-thumb-drag-shadow);
+}
+.mle-slider__thumb:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+.mle-slider[data-disabled] {
+  opacity: 0.45;
+}
+.mle-slider[data-disabled] .mle-slider__control {
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mle-slider__thumb {
+    transition: none;
+  }
+}

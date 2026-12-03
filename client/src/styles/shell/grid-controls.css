@@ -41,10 +41,8 @@
   line-height: var(--lh-caption);
   white-space: nowrap;
 }
-.mll-grid-size input[type="range"] {
+.mll-grid-size .mll-grid-size__slider {
   width: 112px;
-  accent-color: var(--acc);
-  cursor: ew-resize;
 }
 .mll-grid-size output {
   width: 34px;
