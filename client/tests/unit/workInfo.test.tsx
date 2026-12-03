@@ -1,4 +1,6 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { cleanup, render as baseRender, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyDlsiteState } from "@mimimilli/shared";
 import { WorkInfoPanel } from "../../src/features/library/ui/preview/WorkInfoPanel";
@@ -8,7 +10,15 @@ import {
   formatLastPlayed,
 } from "../../src/features/library/ui/preview/workInfoFormat";
 import { workTitleScale } from "../../src/features/library/ui/preview/workTitleScale";
-import { buildWork } from "../helpers/builders";
+import { mockApi } from "../helpers/api";
+import { buildSettings, buildWork } from "../helpers/builders";
+
+// DLsite の行は連携の操作（正本の読み込み・設定）を持つので、通信を受けるプロバイダーの中で描く
+function render(ui: ReactElement) {
+  mockApi({ "GET /api/works/:id/source": () => ({}), "GET /api/settings": buildSettings() });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return baseRender(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 afterEach(() => cleanup());
 
@@ -51,7 +61,11 @@ describe("WorkInfoPanel", () => {
     expect(within(info).getByText("追加日")).toBeInTheDocument();
     expect(within(info).getByText("最後に再生")).toBeInTheDocument();
     expect(within(info).getByText("—")).toBeInTheDocument();
-    expect(within(info).queryByRole("button")).toBeNull();
+    expect(
+      within(info)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["DLsite連携を開く"]);
   });
 });
 
