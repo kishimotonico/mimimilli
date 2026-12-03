@@ -578,7 +578,7 @@ test("作品ページ: タイトルを ✎ からその場で変え、トース�
   const heading = page.getByRole("heading", { level: 1 });
 
   await page.getByRole("button", { name: "タイトルを変更" }).click();
-  const input = page.getByRole("textbox", { name: "タイトル" });
+  const input = page.getByRole("textbox", { name: "タイトル", exact: true });
   await input.fill("改題した朗読劇");
   await input.press("Enter");
   await expect(heading).toHaveText("改題した朗読劇");
@@ -637,7 +637,7 @@ test("作品ページ: 関連URLを見出し横の ＋ でその場で追加し�
   await info.getByText("関連URL").hover();
   await info.getByRole("button", { name: "関連URLを追加" }).click();
   await info.getByRole("textbox", { name: "URLの名前" }).fill("公式");
-  await info.getByRole("textbox", { name: "URL" }).fill("https://example.com/work");
+  await info.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/work");
   await page.keyboard.press("Enter");
   const link = info.getByRole("link", { name: "公式" });
   await expect(link).toHaveAttribute("href", "https://example.com/work");
