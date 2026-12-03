@@ -27,8 +27,9 @@ export function WorkTitleEditor({ title, editor }: WorkTitleEditorProps) {
 
   useEffect(() => {
     if (isEditing) {
-      inputRef.current?.focus();
-      inputRef.current?.select();
+      const input = inputRef.current;
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
       return;
     }
     if (focusPenRef.current) {
