@@ -118,6 +118,8 @@ function isReportableFailedRequest(line: string, okUrls: Set<string>): boolean {
 export interface ExpectedFailure {
   status: number;
   url: RegExp;
+  /** 指定すると、その回数ちょうどで起きたことを確かめる。省略時は1回以上 */
+  times?: number;
 }
 
 /** trackErrors で集めた4種の異常がいずれも空であることを確認する。expected に当たる失敗レスポンスだけは除く */
@@ -129,8 +131,10 @@ export function assertNoErrors(tracker: ErrorTracker, expected: ExpectedFailure[
   const isExpected = (line: string) => expected.some((e) => matches(line, e));
   const failedResponses = tracker.failedResponses.filter((line) => !isExpected(line));
   for (const e of expected) {
-    const occurred = tracker.failedResponses.some((line) => matches(line, e));
-    expect(occurred, `期待した失敗が起きていない: ${e.status} ${e.url}`).toBe(true);
+    const count = tracker.failedResponses.filter((line) => matches(line, e)).length;
+    const label = `期待した失敗の回数: ${e.status} ${e.url}`;
+    if (e.times === undefined) expect(count, label).toBeGreaterThan(0);
+    else expect(count, label).toBe(e.times);
   }
   const expectedStatuses = tracker.failedResponses
     .filter(isExpected)

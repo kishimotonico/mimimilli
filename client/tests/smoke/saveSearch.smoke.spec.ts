@@ -176,10 +176,15 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
     page.evaluate(() => (window as unknown as { __bodyFrames: number }).__bodyFrames);
   const dialog = page.getByRole("dialog");
   const save = dialog.getByRole("button", { name: "保存", exact: true });
-  const slowPost = async (status: number) => {
+  /** 保存のレスポンスを release まで止める。断言が済んでから返すので、負荷で遅れても落ちない */
+  const holdPost = async (status: number) => {
+    let release: () => void = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     await page.route("**/api/smart-folders", async (route) => {
       if (route.request().method() !== "POST") return route.fallback();
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await released;
       return status === 200
         ? route.fallback()
         : route.fulfill({
@@ -188,6 +193,7 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
             body: JSON.stringify({ error: { code: "conflict", message: "すでにあります" } }),
           });
     });
+    return release;
   };
 
   const sidebarToggle = page.getByRole("button", { name: "サイドバー" });
@@ -230,24 +236,26 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
   ];
   for (const scenario of scenarios) {
     for (let round = 0; round < 3; round += 1) {
-      await slowPost(409);
+      const releaseFailure = await holdPost(409);
       await scenario.open();
       await expect(dialog.getByLabel("名前")).toBeFocused();
       await setWatch(true);
       await save.click();
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
       await expect(save).toBeFocused();
+      releaseFailure();
       await expect(dialog.getByLabel("名前")).not.toHaveAttribute("readonly");
       expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
       await page.unroute("**/api/smart-folders");
 
-      await slowPost(200);
+      const releaseSuccess = await holdPost(200);
       await dialog
         .getByLabel("名前")
         .fill(`保存${round}-${Math.random().toString(36).slice(2, 6)}`);
       await dialog.getByLabel("名前").press("Enter");
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
       await expect(dialog.getByLabel("名前")).toBeFocused();
+      releaseSuccess();
       await expect(dialog).toHaveCount(0);
       await expect(scenario.returned(), scenario.name).toBeFocused();
       await setWatch(false);
@@ -257,6 +265,16 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
   }
   expect(await bodyFrames()).toBe(0);
   assertNoErrors(tracker, [{ status: 409, url: /\/api\/smart-folders$/ }]);
+});
+
+test("結果面は、マウスでクリックしたときはフォーカスリングを出さず、フォーカスは受ける", async ({
+  page,
+}) => {
+  await openApp(page);
+  const pane = page.locator("[data-results-pane]");
+  await pane.click({ position: { x: 1, y: 1 } });
+  await expect(pane).toBeFocused();
+  expect(await pane.evaluate((el) => el.matches(":focus-visible"))).toBe(false);
 });
 
 test("エラーのトーストが出たままでも、上書きの「元に戻す」が並んで出て、押すと条件が戻る", async ({

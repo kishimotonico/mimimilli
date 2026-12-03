@@ -344,7 +344,7 @@ test("詳細パネルの「その他」メニューから登録解除できる�
   await openApp(page);
 
   await page.getByText("添い寝カフェへようこそ", { exact: false }).click();
-  const { neighborId } = await unregisterTargetOf(page, "添い寝カフェへようこそ");
+  const { id, neighborId } = await unregisterTargetOf(page, "添い寝カフェへようこそ");
 
   const panel = page.locator(".mle-prv");
   await expect(panel).toBeVisible();
@@ -364,7 +364,7 @@ test("詳細パネルの「その他」メニューから登録解除できる�
   await expect(page.locator(`[data-work-id="${neighborId}"]`)).toBeFocused();
 
   // 解除した作品の詳細の取り直しが404になることが、選択解除の合図
-  assertNoErrors(tracker, [{ status: 404, url: /\/api\/works\// }]);
+  assertNoErrors(tracker, [{ status: 404, url: new RegExp(`/api/works/${id}$`), times: 1 }]);
 });
 
 test("作品詳細ページから登録解除すると、ライブラリへ戻って隣の行にフォーカスが移る", async ({
