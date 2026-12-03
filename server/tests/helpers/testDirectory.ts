@@ -59,7 +59,10 @@ export interface TestDirectoryOptions {
 
 /**
  * os.tmpdir() 配下にテスト専用ディレクトリを作る。
- * 呼び出したスコープ（テスト本体ならそのテスト、describe・ファイル直下ならその終了）の終わりに自動で消す。後始末に失敗しても、同じスコープの残りの後始末を止めないよう例外は stderr に出すだけにする。資源を閉じる順序が要るときだけ cleanup() を呼ぶ（2回目以降は何もしない）。
+ * 呼び出したスコープ（テスト本体ならそのテスト、describe・ファイル直下ならその終了）の終わりに自動で消す。
+ * 後始末の失敗は、同じスコープの残りの afterAll を止めないよう microtask から再送出する（直列でも --parallel でもプロセスが失敗で終わる）。
+ * beforeAll・beforeEach の中で呼ぶと、登録した afterAll がその直後（テストより前）に走ってディレクトリが消える。フックの中では manual: true にして自分で cleanup() を呼ぶ。
+ * 資源を閉じる順序が要るときも cleanup() を呼べる（2回目以降は何もしない）。
  */
 export function makeTestDirectory(name: string, options: TestDirectoryOptions = {}): TestDirectory {
   const path = mkdtempSync(join(tmpdir(), `mimimilli-${name}-`));
@@ -76,7 +79,9 @@ export function makeTestDirectory(name: string, options: TestDirectoryOptions = 
       try {
         await directory.cleanup();
       } catch (error) {
-        console.error(`テスト用ディレクトリの後始末に失敗: ${path}`, error);
+        queueMicrotask(() => {
+          throw error;
+        });
       }
     });
   }

@@ -102,9 +102,12 @@ test("makeTestDirectory cleanup は Promise を返す close の完了を待っ�
 test("makeTestDirectory は cleanup を呼ばなくても、どのディレクトリから bun test を流しても終了時に消える", () => {
   const serverRoot = join(import.meta.dirname, "..", "..");
   const repoRoot = join(serverRoot, "..");
-  for (const cwd of [serverRoot, repoRoot]) {
+  const cases = [serverRoot, repoRoot].flatMap((cwd) =>
+    [[], ["--parallel"]].map((flags) => ({ cwd, flags })),
+  );
+  for (const { cwd, flags } of cases) {
     const probe = relative(cwd, join(import.meta.dirname, "leakProbe.ts"));
-    const result = Bun.spawnSync(["bun", "test", `./${probe}`], {
+    const result = Bun.spawnSync([process.execPath, "test", ...flags, `./${probe}`], {
       cwd,
       stderr: "pipe",
       stdout: "pipe",
@@ -112,9 +115,12 @@ test("makeTestDirectory は cleanup を呼ばなくても、どのディレク�
     const output = result.stdout.toString() + result.stderr.toString();
     const match = /LEAK_PROBE_PATHS (\[.*\])/.exec(output);
     assert.ok(match, output);
+    assert.notEqual(result.exitCode, 0, "後始末の失敗が子プロセスの終了コードに出ること");
+    assert.match(output, /close failed/);
     const paths = JSON.parse(match[1]!) as string[];
     assert.equal(paths.length, 3);
-    for (const path of paths) assert.equal(existsSync(path), false, `${cwd}: ${path}`);
+    for (const path of paths)
+      assert.equal(existsSync(path), false, `${cwd} ${flags.join(" ")}: ${path}`);
   }
 });
 

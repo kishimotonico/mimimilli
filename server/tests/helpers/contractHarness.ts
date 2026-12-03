@@ -180,8 +180,11 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
     return {
       harness: wrap(kind, adapter, app),
       dispose: async () => {
-        await app.shutdown();
-        await directory.cleanup();
+        try {
+          await app.shutdown();
+        } finally {
+          await directory.cleanup();
+        }
       },
     };
   } catch (error) {
@@ -207,12 +210,15 @@ export function defineContract(library: ContractLibrary, defaults: ContractOptio
   const sharedBuilt = new Map<AdapterKind, Promise<BuiltHarness>>();
 
   afterAll(async () => {
+    const errors: unknown[] = [];
     for (const built of sharedBuilt.values()) {
-      await built.then(
-        (b) => b.dispose(),
-        () => undefined,
-      );
+      try {
+        await (await built.catch(() => undefined))?.dispose();
+      } catch (error) {
+        errors.push(error);
+      }
     }
+    if (errors.length > 0) throw new AggregateError(errors, "shared harness の dispose に失敗");
   });
 
   const sharedHarness = (kind: AdapterKind): Promise<BuiltHarness> => {
