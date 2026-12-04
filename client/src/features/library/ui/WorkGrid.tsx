@@ -103,8 +103,16 @@ export default function WorkGrid({
 
   useWorkGridWheelZoom(paneRef, safeTileSize, setTileSize);
   useFocusListOnReturn(isPending, works.length, virtualItems.length);
-  useWorkResultsDismiss(count > 0, clear, scrollRef, ".mll-grid-tile");
-  useListKeyDownListener(scrollRef, onListKeyDown);
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  const setScrollContainer = useCallback(
+    (el: HTMLDivElement | null) => {
+      scrollRef.current = el;
+      setScrollEl(el);
+    },
+    [scrollRef],
+  );
+  useWorkResultsDismiss(count > 0, clear, scrollEl, ".mll-grid-tile");
+  useListKeyDownListener(scrollEl, onListKeyDown);
   const moveTileFocus = useListKeyboardNav({
     containerEl: gridEl,
     justifiedTiles: isJustified ? (justifiedLayout?.tiles ?? null) : null,
@@ -165,7 +173,7 @@ export default function WorkGrid({
           onSelectAll={() => selectAllWorks(null)}
         >
           <div
-            ref={scrollRef}
+            ref={setScrollContainer}
             data-work-list
             tabIndex={works.length === 0 ? -1 : undefined}
             className="mll-grid-scroll outline-none"

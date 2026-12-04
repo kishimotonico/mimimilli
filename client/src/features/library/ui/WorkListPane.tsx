@@ -74,10 +74,9 @@ export default function WorkListPane({
   });
 
   useFocusListOnReturn(isPending, works.length, virtualItems.length);
-  useWorkResultsDismiss(count > 0, clear, scrollRef, ".mll-wrow");
-  useListKeyDownListener(scrollRef, onListKeyDown);
-
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null);
+  useWorkResultsDismiss(count > 0, clear, listEl, ".mll-wrow");
+  useListKeyDownListener(listEl, onListKeyDown);
   const setListContainer = useCallback(
     (el: HTMLDivElement | null) => {
       scrollRef.current = el;

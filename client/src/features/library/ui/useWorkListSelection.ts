@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { CancelledError } from "@tanstack/react-query";
 import type { WorkListItem } from "@mimimilli/shared";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
@@ -45,6 +45,15 @@ export function useWorkListSelection({
     onUnregister: isMobile ? null : onUnregister,
   });
 
+  // 全件の取得中に一覧を離れたら、結果で選択を作らない
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const onItemSelect = useCallback(
     (id: string, { ctrlKey, metaKey, shiftKey }: WorkSelectModifiers) => {
       if (shiftKey) extendTo(orderRef.current, id);
@@ -69,14 +78,16 @@ export function useWorkListSelection({
       const startedKey = latest.current.scopeKey;
       latest.current.workIds.fetchAll().then(
         ({ ids }) => {
-          if (latest.current.scopeKey === startedKey) selectAll(ids, focusedId);
+          if (mountedRef.current && latest.current.scopeKey === startedKey) {
+            selectAll(ids, focusedId);
+          }
         },
         (error: unknown) => {
           if (!(error instanceof CancelledError)) toast.error("全件を選べませんでした");
         },
       );
     },
-    [latest, selectAll, toast],
+    [latest, mountedRef, selectAll, toast],
   );
 
   /** 一覧のスクロール要素に付ける。フォーカスが一覧の中にあるときの Ctrl/Cmd+A で全件を選び、
@@ -109,13 +120,12 @@ export function useWorkListSelection({
 
 /** 一覧のスクロール要素の keydown を受ける。フォーカスが一覧の中にあるときだけ届く */
 export function useListKeyDownListener(
-  ref: RefObject<HTMLElement | null>,
+  el: HTMLElement | null,
   handler: (event: KeyboardEvent) => void,
 ): void {
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     el.addEventListener("keydown", handler);
     return () => el.removeEventListener("keydown", handler);
-  }, [ref, handler]);
+  }, [el, handler]);
 }

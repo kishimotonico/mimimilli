@@ -1,4 +1,4 @@
-import { StrictMode, useRef } from "react";
+import { StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildWorkListItem } from "../helpers/builders";
@@ -29,9 +29,9 @@ vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
 }));
 
 function DismissProbe({ onDeselect }: { onDeselect: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useWorkResultsDismiss(true, onDeselect, ref, "button");
-  return <div ref={ref} />;
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useWorkResultsDismiss(true, onDeselect, el, "button");
+  return <div ref={setEl} />;
 }
 
 function seedStore({ playing, canBack = true }: { playing: boolean; canBack?: boolean }) {

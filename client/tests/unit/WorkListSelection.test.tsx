@@ -14,6 +14,7 @@ import {
   folderWorksParams,
 } from "../../src/features/library/model/folderWorksRequest";
 import type { WorkIdsSource } from "../../src/features/library/model/useLibraryQueries";
+import { workSelectionAtom } from "../../src/features/library/model/workSelectionAtoms";
 import {
   useReconcileWorkSelection,
   useWorkSelectionLifecycle,
@@ -102,6 +103,7 @@ async function renderList(workIds: WorkIdsSource = idleSource()) {
       store.set(appRouteStore.sync.takePendingOpsAtom).map((op: { write: string }) => op.write),
     rerender: (source: WorkIdsSource, nav?: ReadyLibraryNavigation) =>
       view.rerender(tree(source, nav)),
+    unmount: view.unmount,
     container: view.container,
   };
 }
@@ -287,6 +289,38 @@ describe("全件のID一覧", () => {
     rerender(source, buildNav({ library: { sort: "title-asc" } }));
     await act(async () => resolve({ ids: allIds, bookmarkedIds: [] }));
     expect(selectedIds()).toHaveLength(10);
+  });
+
+  it("取得を待つ間に一覧が外れたら、結果で選択を作らない", async () => {
+    type Ids = { ids: string[]; bookmarkedIds: string[] };
+    let resolve: (value: Ids) => void = () => {};
+    const fetchAll = vi.fn(() => new Promise<Ids>((r) => (resolve = r)));
+    const { store, unmount } = await renderList({ data: undefined, fetchAll });
+    const user = userEvent.setup();
+
+    await user.click(row(2));
+    await user.keyboard("{Control>}a{/Control}");
+    unmount();
+    await act(async () => resolve({ ids: allIds, bookmarkedIds: [] }));
+    expect(store.get(workSelectionAtom).ids.size).toBeLessThan(2);
+  });
+
+  it("幅をまたいでスクロール要素が作り直されても、Ctrl+A と Delete が効く", async () => {
+    const fetchAll = vi.fn().mockResolvedValue({ ids: allIds, bookmarkedIds: [] });
+    const source: WorkIdsSource = { data: undefined, fetchAll };
+    const { rerender } = await renderList(source);
+    const user = userEvent.setup();
+
+    mobile.value = true;
+    rerender(source);
+    mobile.value = false;
+    rerender(source);
+
+    await user.click(row(1));
+    await user.keyboard("{Control>}a{/Control}");
+    await vi.waitFor(() => expect(selectedIds()).toHaveLength(10));
+    await user.keyboard("{Delete}");
+    expect(onUnregister).toHaveBeenCalledTimes(1);
   });
 
   it("取得が取り消されたときは、トーストを出さず黙って捨てる", async () => {
