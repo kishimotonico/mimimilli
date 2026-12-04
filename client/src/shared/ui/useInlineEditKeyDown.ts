@@ -8,7 +8,7 @@ import { useLatest } from "../lib/useLatest";
 import { isComposingKey } from "./layer/keys";
 
 interface InlineEditKeyDownOptions {
-  inputRef: RefObject<HTMLInputElement | null>;
+  inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
   /** 編集中の間だけ Escape の購読を持つ。入力欄を描く行が複数あっても、購読は編集中の1つだけになる */
   active: boolean;
   onCommit: () => void;
@@ -40,7 +40,7 @@ export function useInlineEditKeyDown({
   }, [active, inputRef, latest]);
 
   return useCallback(
-    (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if (isComposingKey(event)) return;
       if (event.key === "Enter") latest.current.onCommit();
     },
