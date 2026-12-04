@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import userEvent from "@testing-library/user-event";
+import { CancelledError } from "@tanstack/react-query";
 import WorkListPane from "../../src/features/library/ui/WorkListPane";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
 import type { WorksView } from "../../src/entities/library/resolveLibraryView";
@@ -256,6 +257,19 @@ describe("全件のID一覧", () => {
     await user.keyboard("{Control>}a{/Control}");
     rerender(source, "other");
     await act(async () => resolve({ ids: allIds, bookmarkedIds: [] }));
+    expect(selectedIds()).toEqual(["w2"]);
+  });
+
+  it("取得が取り消されたときは、トーストを出さず黙って捨てる", async () => {
+    const fetchAll = vi.fn().mockRejectedValue(new CancelledError());
+    await renderList({ data: undefined, fetchAll });
+    const user = userEvent.setup();
+
+    await user.click(row(2));
+    await user.keyboard("{Control>}a{/Control}");
+    await vi.waitFor(() => expect(fetchAll).toHaveBeenCalled());
+    await act(async () => {});
+    expect(toastError).not.toHaveBeenCalled();
     expect(selectedIds()).toEqual(["w2"]);
   });
 

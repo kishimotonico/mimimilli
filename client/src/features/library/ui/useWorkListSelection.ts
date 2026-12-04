@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, type RefObject } from "react";
+import { CancelledError } from "@tanstack/react-query";
 import type { WorkListItem } from "@mimimilli/shared";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { useToast } from "../../../shared/ui/useToast";
@@ -63,7 +64,9 @@ export function useWorkListSelection(
         ({ ids }) => {
           if (latest.current.listKey === startedKey) selectAll(ids, focusedId);
         },
-        () => toast.error("全件を選べませんでした"),
+        (error: unknown) => {
+          if (!(error instanceof CancelledError)) toast.error("全件を選べませんでした");
+        },
       );
     },
     [latest, selectAll, toast],

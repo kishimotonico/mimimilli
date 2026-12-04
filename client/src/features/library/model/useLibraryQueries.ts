@@ -25,7 +25,7 @@ import type { ReadyLibraryViewState } from "./useLibraryNavigation";
 
 /** 表示中の一覧の全件の作品IDと、そのうちお気に入りの作品ID */
 export interface WorkIdsSource {
-  /** 取得済みの結果。取得していない間・取得中は undefined */
+  /** 取り直しが済んだ結果。無効の間・取得中（無効化のあとの古い結果を含む）は undefined */
   data: WorkIdsResponse | undefined;
   /** 呼んだ時点の全件を取り直して返す */
   fetchAll: () => Promise<WorkIdsResponse>;
@@ -88,7 +88,7 @@ export function useLibraryWorkIds(
   const queryClient = useQueryClient();
   const folderId = view.folder.id;
   const params = view.kind === "works" ? folderWorksParams(view, searchQuery) : null;
-  const { data } = useQuery({
+  const { data, isFetching } = useQuery({
     queryKey: SMART_FOLDER_QUERY_KEYS.workIds(folderId, params ?? {}),
     queryFn:
       enabled && params
@@ -96,7 +96,7 @@ export function useLibraryWorkIds(
         : skipToken,
   });
   return {
-    data: params ? data : undefined,
+    data: params && enabled && !isFetching ? data : undefined,
     fetchAll: async () => {
       if (!params) throw new Error("作品一覧でないときは全件のIDを取れません");
       return queryClient.fetchQuery({
