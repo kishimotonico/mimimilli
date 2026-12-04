@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { nts } from "../helpers/tag";
 import {
   applyUrlOperation,
   readUrlDraft,
+  reinsertTag,
   URL_REQUIRED_MESSAGE,
   revertUrlOperation,
   tagOperationMessage,
@@ -54,6 +56,22 @@ describe("applyUrlOperation", () => {
     expect(applyUrlOperation([a, b], { kind: "remove", index: 1, entry: b })).toEqual([a]);
     expect(applyUrlOperation([c, b], { kind: "remove", index: 0, entry: a })).toBeNull();
     expect(applyUrlOperation([c], { kind: "change", index: 0, before: a, after: b })).toBeNull();
+  });
+});
+
+describe("reinsertTag", () => {
+  const [x, y, z, w] = nts(["x", "y", "z", "w"]);
+
+  it("ほかの並びが同じなら元の位置へ、先頭・末尾・途中のどこでも戻す", () => {
+    expect(reinsertTag([y!, z!], x!, [x!, y!, z!])).toEqual([x, y, z]);
+    expect(reinsertTag([x!, z!], y!, [x!, y!, z!])).toEqual([x, y, z]);
+    expect(reinsertTag([x!, y!], z!, [x!, y!, z!])).toEqual([x, y, z]);
+  });
+
+  it("ほかのタグが増減していたら、前のタグの直後、無ければ後ろのタグの直前、手がかりが無ければ末尾", () => {
+    expect(reinsertTag([x!, w!, z!], y!, [x!, y!, z!])).toEqual([x, y, w, z]);
+    expect(reinsertTag([w!, z!], y!, [x!, y!, z!])).toEqual([w, y, z]);
+    expect(reinsertTag([w!], y!, [x!, y!, z!])).toEqual([w, y]);
   });
 });
 

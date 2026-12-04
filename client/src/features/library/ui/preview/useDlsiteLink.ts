@@ -25,6 +25,7 @@ import {
 import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMutation";
 import { useToast } from "../../../../shared/ui/useToast";
 import {
+  BACKGROUND_VIEWS,
   SAVING_BUSY_MESSAGE,
   sourceSaveErrorMessage,
   type CommandResult,
@@ -44,6 +45,8 @@ export type DlsiteLinkEditor = Pick<
   | "runCommand"
   | "noteProjection"
   | "offerUndo"
+  | "isMounted"
+  | "showError"
   | "latestSnapshot"
   | "reloadSnapshot"
 >;
@@ -97,15 +100,19 @@ function failureMessage(result: Exclude<CommandResult<unknown>, { status: "done"
  */
 export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
   const workId = work.id;
-  const linkageMutation = useUpdateDlsiteLinkageMutation();
+  const linkageMutation = useUpdateDlsiteLinkageMutation(BACKGROUND_VIEWS);
   const fetchPreviewMutation = useFetchDlsitePreviewMutation();
-  const applyMutation = useApplyDlsiteInfoMutation();
-  const patchMutation = usePatchWorkSourceMutation();
+  const applyMutation = useApplyDlsiteInfoMutation(BACKGROUND_VIEWS);
+  const patchMutation = usePatchWorkSourceMutation(BACKGROUND_VIEWS);
   const toast = useToast();
   const [rjCode, setRjCode] = useState(() => initialRjCode(editor.latestSnapshot() ?? work));
   const [fetched, setFetched] = useState<FetchedDlsite | null>(null);
   const [selection, setSelection] = useState<DlsiteApplySelectionInput | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  /** 画面を離れたあとの失敗は、入力欄ではなくトーストで伝える */
+  const fail = (message: string, show: (message: string) => void = setError) =>
+    editor.isMounted() ? show(message) : editor.showError(message);
 
   const resetForm = () => {
     setRjCode(initialRjCode(editor.latestSnapshot() ?? work));
@@ -128,7 +135,7 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
       { describe: (cause) => sourceSaveErrorMessage(cause, fallback) },
     );
     if (result.status === "done") editor.noteProjection(result.value.projection);
-    else if (result.status !== "blocked") setError(failureMessage(result));
+    else if (result.status !== "blocked" || !editor.isMounted()) fail(failureMessage(result));
   };
 
   const saveCode = () => updateLinkage({ rjCode: rjCode.trim() }, "コードを保存できませんでした");
@@ -172,9 +179,12 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
       { describe: dlsiteFetchErrorMessage },
     );
     if (result.status !== "done") {
-      if (result.status !== "blocked") reportError(failureMessage(result));
+      if (result.status !== "blocked" || !editor.isMounted()) {
+        fail(failureMessage(result), reportError);
+      }
       return false;
     }
+    if (!editor.isMounted()) return false;
     const { preview, current } = result.value;
     const diff = computeDlsiteWorkDiff(currentOf(current), preview.info, {
       coverCached: preview.cachedCover !== null,
@@ -220,7 +230,7 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
     );
     if (result.status !== "done") return result;
     editor.noteProjection(result.value.projection);
-    if (keepsCover) {
+    if (keepsCover && editor.isMounted()) {
       toast.show({
         message: "タイトル・タグ・関連URLを元に戻しました。カバーは元に戻りません",
         variant: "info",
@@ -246,12 +256,15 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
     );
     if (result.status !== "done") {
       const stale = result.status === "failed" && result.conflict;
-      setFetched((current) => current && { ...current, applyError: failureMessage(result), stale });
+      fail(failureMessage(result), (message) =>
+        setFetched((current) => current && { ...current, applyError: message, stale }),
+      );
       return;
     }
     const applied = result.value;
     editor.noteProjection(applied.projection);
     setFetched(null);
+    if (!editor.isMounted()) return;
     const coverApplied = applied.coverSkipped === null;
     const message = coverApplied
       ? "DLsite情報を適用しました"

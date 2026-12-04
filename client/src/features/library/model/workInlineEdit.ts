@@ -1,4 +1,10 @@
-import { isHttpAbsoluteUrl, parseTag, type UrlEntry } from "@mimimilli/shared";
+import {
+  isHttpAbsoluteUrl,
+  parseTag,
+  tagEquals,
+  type NormalizedTag,
+  type UrlEntry,
+} from "@mimimilli/shared";
 
 const URL_HTTP_ONLY_MESSAGE = "httpまたはhttpsのURLだけを登録できます";
 export const URL_REQUIRED_MESSAGE = "URLを入力してください";
@@ -84,6 +90,31 @@ export function revertUrlOperation(
       return next;
     }
   }
+}
+
+/**
+ * 外したタグを元の位置へ戻した並び。original は外す直前の並び。
+ * 今の並びに残る前のタグの直後、無ければ後ろのタグの直前に入れ、手がかりが無ければ末尾に付ける
+ */
+export function reinsertTag(
+  current: readonly NormalizedTag[],
+  tag: NormalizedTag,
+  original: readonly NormalizedTag[],
+): NormalizedTag[] {
+  const at = original.findIndex((candidate) => tagEquals(candidate, tag));
+  const positionOf = (neighbor: NormalizedTag) =>
+    current.findIndex((candidate) => tagEquals(candidate, neighbor));
+  const insertAt = (index: number) => [...current.slice(0, index), tag, ...current.slice(index)];
+  if (at < 0) return [...current, tag];
+  for (let i = at - 1; i >= 0; i--) {
+    const index = positionOf(original[i]!);
+    if (index >= 0) return insertAt(index + 1);
+  }
+  for (let i = at + 1; i < original.length; i++) {
+    const index = positionOf(original[i]!);
+    if (index >= 0) return insertAt(index);
+  }
+  return [...current, tag];
 }
 
 export function urlOperationMessage(op: UrlOperation): string {

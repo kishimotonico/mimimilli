@@ -99,21 +99,33 @@ export interface ActiveListCacheHandler {
   ) => void | Promise<void>;
 }
 
+export interface SourceEditMutationOptions {
+  /** false なら、編集基準の更新（正本の書き込み）が済んだ時点で解決し、一覧などの取り直しの完了は待たない */
+  awaitViews?: boolean;
+}
+
 function useSourceEditMutation<TVariables extends { workId: string }>(
   mutationFn: (variables: TVariables) => Promise<WorkSourceMutationResult>,
+  { awaitViews = true }: SourceEditMutationOptions = {},
 ): UseMutationResult<WorkSourceMutationResult, Error, TVariables> {
   const queryClient = useQueryClient();
   return useMutation<WorkSourceMutationResult, Error, TVariables>({
     mutationFn,
-    onSuccess: (result) => updateCachesAfterSourceEdit(queryClient, result),
+    onSuccess: (result) => {
+      const views = updateCachesAfterSourceEdit(queryClient, result);
+      return awaitViews ? views : undefined;
+    },
     onError: (_error, { workId }) => updateCachesAfterSourceEditFailure(queryClient, workId),
   });
 }
 
-export function usePatchWorkSourceMutation(): PatchWorkSourceMutation {
+export function usePatchWorkSourceMutation(
+  options?: SourceEditMutationOptions,
+): PatchWorkSourceMutation {
   return useSourceEditMutation<PatchWorkSourceVariables>(
     ({ workId, sourceRevision, title, tags, urls }) =>
       patchWorkSource(workId, { sourceRevision, title, tags, urls }),
+    options,
   );
 }
 
@@ -125,12 +137,18 @@ export function useRenameWorkMutation() {
   });
 }
 
-export function useAddWorkTagMutation(): WorkTagMutation {
-  return useSourceEditMutation<WorkTagVariables>(({ workId, tag }) => addWorkTag(workId, tag));
+export function useAddWorkTagMutation(options?: SourceEditMutationOptions): WorkTagMutation {
+  return useSourceEditMutation<WorkTagVariables>(
+    ({ workId, tag }) => addWorkTag(workId, tag),
+    options,
+  );
 }
 
-export function useRemoveWorkTagMutation(): WorkTagMutation {
-  return useSourceEditMutation<WorkTagVariables>(({ workId, tag }) => removeWorkTag(workId, tag));
+export function useRemoveWorkTagMutation(options?: SourceEditMutationOptions): WorkTagMutation {
+  return useSourceEditMutation<WorkTagVariables>(
+    ({ workId, tag }) => removeWorkTag(workId, tag),
+    options,
+  );
 }
 
 export function useProjectWorkSourceMutation() {
@@ -240,7 +258,9 @@ export function useReassignWorkIdentityMutation() {
   });
 }
 
-export function useUpdateDlsiteLinkageMutation() {
+export function useUpdateDlsiteLinkageMutation({
+  awaitViews = true,
+}: SourceEditMutationOptions = {}) {
   const queryClient = useQueryClient();
   return useMutation<
     WorkSourceMutationResult,
@@ -248,7 +268,10 @@ export function useUpdateDlsiteLinkageMutation() {
     { workId: string; body: DlsiteStateUpdateBody }
   >({
     mutationFn: ({ workId, body }) => updateDlsiteState(workId, body),
-    onSuccess: (result) => updateCachesAfterDlsiteLinkageChange(queryClient, result),
+    onSuccess: (result) => {
+      const views = updateCachesAfterDlsiteLinkageChange(queryClient, result);
+      return awaitViews ? views : undefined;
+    },
   });
 }
 
@@ -260,10 +283,13 @@ export function useFetchDlsitePreviewMutation() {
   });
 }
 
-export function useApplyDlsiteInfoMutation() {
+export function useApplyDlsiteInfoMutation({ awaitViews = true }: SourceEditMutationOptions = {}) {
   const queryClient = useQueryClient();
   return useMutation<DlsiteApplyResponse, Error, { workId: string; body: DlsiteApplyBodyInput }>({
     mutationFn: ({ workId, body }) => applyDlsiteInfo(workId, body),
-    onSuccess: (result) => updateCachesAfterDlsiteLinkageChange(queryClient, result),
+    onSuccess: (result) => {
+      const views = updateCachesAfterDlsiteLinkageChange(queryClient, result);
+      return awaitViews ? views : undefined;
+    },
   });
 }

@@ -62,11 +62,20 @@ function rememberSource(queryClient: QueryClient, snapshot: WorkEditSnapshot): v
   queryClient.setQueryData(WORK_QUERY_KEYS.source(snapshot.id), snapshot);
 }
 
+/** 詳細に載っている正本の値（タイトル・タグ・関連URL）を書き戻す。派生する値は無効化後の取り直しに任せる。
+ *  投影が済んでいない（保留の）ときは詳細が古い値のままなので、呼ばない */
+function applySourceToDetail(queryClient: QueryClient, snapshot: WorkEditSnapshot): void {
+  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(snapshot.id), (prev) =>
+    prev ? { ...prev, title: snapshot.title, tags: snapshot.tags, urls: snapshot.urls } : prev,
+  );
+}
+
 async function updateCachesAfterSourceMutation(
   queryClient: QueryClient,
   result: WorkSourceMutationResult,
 ): Promise<void> {
   rememberSource(queryClient, result.snapshot);
+  if (result.projection.status === "published") applySourceToDetail(queryClient, result.snapshot);
   await Promise.all([
     invalidateWorkDetail(queryClient, result.snapshot.id),
     invalidateLibraryViews(queryClient),
