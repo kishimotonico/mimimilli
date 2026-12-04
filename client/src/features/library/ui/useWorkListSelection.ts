@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type KeyboardEvent } from "react";
 import type { WorkListItem } from "@mimimilli/shared";
 import { useLatest } from "../../../shared/lib/useLatest";
+import type { WorkIdsSource } from "../model/useLibraryQueries";
 import {
   useReconcileWorkSelection,
   useWorkSelection,
@@ -14,13 +15,21 @@ export interface WorkSelectModifiers {
   shiftKey: boolean;
 }
 
-/** 作品グリッド・作品リスト共通の、クリックと矢印キーによる選択の操作。 */
-export function useWorkListSelection(nav: WorkSelectionNav, works: readonly WorkListItem[]) {
-  const { selection, count, selectOnly, toggle, extendTo, clear, replace } = useWorkSelection(nav);
+/** 作品グリッド・作品リスト共通の、クリックと矢印キーによる選択の操作。
+ *  workIds は未読み込みの分を含む全件で、Ctrl/Cmd+A と、選択と一覧の積に使う */
+export function useWorkListSelection(
+  nav: WorkSelectionNav,
+  works: readonly WorkListItem[],
+  workIds?: WorkIdsSource,
+) {
+  const { selection, count, selectOnly, toggle, extendTo, selectAll, clear, replace } =
+    useWorkSelection(nav);
   const order = useMemo(() => works.map((work) => work.id), [works]);
-  const knownIds = useMemo(() => new Set(order), [order]);
   const orderRef = useLatest(order);
+  const allIds = workIds?.ids;
+  const knownIds = useMemo(() => (allIds ? new Set(allIds) : undefined), [allIds]);
   useReconcileWorkSelection({ selection, replace }, knownIds);
+  const workIdsRef = useLatest(workIds);
 
   const onItemSelect = useCallback(
     (id: string, { ctrlKey, metaKey, shiftKey }: WorkSelectModifiers) => {
@@ -40,5 +49,18 @@ export function useWorkListSelection(nav: WorkSelectionNav, works: readonly Work
     [extendTo, selectOnly, orderRef],
   );
 
-  return { selection, count, clear, onItemSelect, onCursorMove };
+  /** 一覧のスクロール要素に付ける。フォーカスが一覧の中にあるときの Ctrl/Cmd+A で全件を選ぶ */
+  const onListKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "a" || !(event.ctrlKey || event.metaKey)) return;
+      if (event.shiftKey || event.altKey || event.defaultPrevented) return;
+      const source = workIdsRef.current;
+      if (!source) return;
+      event.preventDefault();
+      void source.fetchAll().then(selectAll);
+    },
+    [workIdsRef, selectAll],
+  );
+
+  return { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown };
 }

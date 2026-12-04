@@ -126,3 +126,25 @@ test("グリッド: Shift+矢印で範囲が伸び、先端のタイルが見え
 
   assertNoErrors(tracker);
 });
+
+test("Ctrl/Cmd+A でフォーカスが一覧にあるとき全件を選び、検索ボックスでは効かない", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  await works(page).nth(1).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(count(page)).toHaveText(/^(\d+) \/ \1 件を選択$/);
+  await expect(page.locator(".mle-prv")).toHaveCount(0);
+  await expect(works(page).nth(1)).toHaveClass(/is-focused/);
+
+  await page.keyboard.press("Escape");
+  await expect(count(page)).toHaveCount(0);
+
+  await page.getByPlaceholder(/ライブラリを検索/).focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(count(page)).toHaveCount(0);
+
+  assertNoErrors(tracker);
+});

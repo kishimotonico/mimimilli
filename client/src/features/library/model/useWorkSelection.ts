@@ -81,11 +81,11 @@ export function useWorkSelection(nav: WorkSelectionNav): WorkSelectionApi {
 /** 選択を、今も存在する作品との積にする。2件以上の選択だけが対象で、単一選択は URL が正のまま */
 export function useReconcileWorkSelection(
   api: Pick<WorkSelectionApi, "selection" | "replace">,
-  knownIds: ReadonlySet<string>,
+  knownIds: ReadonlySet<string> | undefined,
 ): void {
   const { selection, replace } = api;
   useEffect(() => {
-    if (selection.ids.size < 2) return;
+    if (knownIds === undefined || selection.ids.size < 2) return;
     const next = intersectWorkSelection(selection, knownIds);
     if (next !== selection) replace(next);
   }, [selection, knownIds, replace]);

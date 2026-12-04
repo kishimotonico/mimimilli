@@ -1,5 +1,6 @@
 import type { WorkListItem } from "@mimimilli/shared";
 import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
+import type { WorkIdsSource } from "../model/useLibraryQueries";
 
 /** 次ページ読み込み関連 */
 export interface WorkResultsPagination {
@@ -28,4 +29,6 @@ export interface WorkResultsProps {
   dockedBarActive?: boolean;
   pagination: WorkResultsPagination;
   emptyState: WorkResultsEmptyState;
+  /** 未読み込みの分を含む全件の作品ID。全選択と、選択と一覧の積に使う */
+  workIds?: WorkIdsSource;
 }

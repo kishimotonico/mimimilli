@@ -37,8 +37,10 @@ export default function WorkGrid({
   dockedBarActive = false,
   pagination: { hasNextPage = false, worksTotal, isFetchingNextPage = false, onLoadMore },
   emptyState: { searchQuery, onClearSearch },
+  workIds,
 }: WorkResultsProps) {
-  const { selection, count, clear, onItemSelect, onCursorMove } = useWorkListSelection(nav, works);
+  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown } =
+    useWorkListSelection(nav, works, workIds);
   const cursorId = selection.cursorId;
   const playingWorkId = useAtomValue(playingWorkIdAtom) ?? null;
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
@@ -152,6 +154,7 @@ export default function WorkGrid({
         <div
           ref={scrollRef}
           data-work-list
+          onKeyDown={onListKeyDown}
           tabIndex={works.length === 0 ? -1 : undefined}
           className="mll-grid-scroll outline-none"
         >

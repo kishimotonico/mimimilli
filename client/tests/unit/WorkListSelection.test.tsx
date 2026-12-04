@@ -5,6 +5,13 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import userEvent from "@testing-library/user-event";
 import WorkListPane from "../../src/features/library/ui/WorkListPane";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
+import type { WorksView } from "../../src/entities/library/resolveLibraryView";
+import { smartFolderWorkIdsQueryOptions } from "../../src/entities/smart-folder/queryOptions";
+import {
+  folderWorksKey,
+  folderWorksParams,
+} from "../../src/features/library/model/folderWorksRequest";
+import type { WorkIdsSource } from "../../src/features/library/model/useLibraryQueries";
 import { buildNav } from "./fixtures/libraryNav";
 import { buildWorkListItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
@@ -30,7 +37,13 @@ afterEach(() => {
 });
 
 // `?work=` の代わりに state で単一選択を持つ nav
-function Harness({ selectWork }: { selectWork: (id: string | null) => void }) {
+function Harness({
+  selectWork,
+  workIds,
+}: {
+  selectWork: (id: string | null) => void;
+  workIds?: WorkIdsSource;
+}) {
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
   const nav = buildNav({
     selectedWorkId,
@@ -46,22 +59,29 @@ function Harness({ selectWork }: { selectWork: (id: string | null) => void }) {
       worksQueryKey="k"
       pagination={{ hasNextPage: false }}
       emptyState={{ searchQuery: "", onClearSearch: vi.fn() }}
+      workIds={workIds}
     />
   );
 }
 
-async function renderList() {
+async function renderList(workIds?: WorkIdsSource) {
   const selectWork = vi.fn();
-  const view = render(
-    <JotaiProvider store={createStore()}>
-      <Harness selectWork={selectWork} />
-    </JotaiProvider>,
+  const store = createStore();
+  const tree = (ids?: WorkIdsSource) => (
+    <JotaiProvider store={store}>
+      <Harness selectWork={selectWork} workIds={ids} />
+    </JotaiProvider>
   );
+  const view = render(tree(workIds));
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
     flushAllResizeObservers({ width: 300, height: 600 });
   });
-  return { nav: { selectWork }, ...view };
+  return {
+    nav: { selectWork },
+    ...view,
+    rerender: (ids: WorkIdsSource) => view.rerender(tree(ids)),
+  };
 }
 
 const row = (i: number) => screen.getByRole("button", { name: new RegExp(`作品 ${i}を選択`) });
@@ -161,5 +181,43 @@ describe("FilterChipBand の選択件数", () => {
     renderBand(1);
     expect(screen.getByText("248 件")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "選択を解除" })).toBeNull();
+  });
+});
+
+describe("全件のID一覧", () => {
+  it("ID一覧の取得キーは、作品一覧のキーの末尾に ids を足した形で、同じ無効化の対象になる", () => {
+    const view = buildNav().view as WorksView;
+    const key = smartFolderWorkIdsQueryOptions(
+      view.folder.id,
+      folderWorksParams(view, "雨"),
+    ).queryKey;
+    expect(key).toEqual([...folderWorksKey(view, "雨"), "ids"]);
+  });
+
+  it("Ctrl+A は押した時点の全件（未読み込みの分を含む）を選ぶ", async () => {
+    const fetchAll = vi.fn().mockResolvedValue([...works.map((w) => w.id), "unloaded-1"]);
+    await renderList({ ids: works.map((w) => w.id), fetchAll });
+    const user = userEvent.setup();
+
+    await user.click(row(2));
+    await user.keyboard("{Control>}a{/Control}");
+    await vi.waitFor(() => expect(selectedTitles()).toHaveLength(10));
+    expect(fetchAll).toHaveBeenCalledTimes(1);
+    expect(row(2)).toHaveClass("is-focused");
+  });
+
+  it("選択は ID一覧との積になり、一覧から消えた作品は外れる", async () => {
+    const source = { ids: works.map((w) => w.id), fetchAll: vi.fn() };
+    const { rerender } = await renderList(source);
+    const user = userEvent.setup();
+
+    await user.click(row(1));
+    await user.keyboard("{Shift>}");
+    await user.click(row(3));
+    await user.keyboard("{/Shift}");
+    expect(selectedTitles()).toEqual(["w1", "w2", "w3"]);
+
+    rerender({ ...source, ids: source.ids.filter((id) => id !== "w2") });
+    await vi.waitFor(() => expect(selectedTitles()).toEqual(["w1", "w3"]));
   });
 });

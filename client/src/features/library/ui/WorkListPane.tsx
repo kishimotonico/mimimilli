@@ -35,8 +35,10 @@ export default function WorkListPane({
   dockedBarActive = false,
   pagination: { hasNextPage = false, worksTotal, isFetchingNextPage = false, onLoadMore },
   emptyState: { searchQuery, onClearSearch },
+  workIds,
 }: WorkResultsProps) {
-  const { selection, count, clear, onItemSelect, onCursorMove } = useWorkListSelection(nav, works);
+  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown } =
+    useWorkListSelection(nav, works, workIds);
   const cursorId = selection.cursorId;
   const { playWork } = usePlayWork();
   const playingWorkId = useAtomValue(playingWorkIdAtom);
@@ -144,6 +146,7 @@ export default function WorkListPane({
       <div
         ref={setListContainer}
         data-work-list
+        onKeyDown={onListKeyDown}
         tabIndex={works.length === 0 ? -1 : undefined}
         className="mle-col__list outline-none"
       >

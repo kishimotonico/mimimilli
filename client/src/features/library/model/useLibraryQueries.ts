@@ -1,9 +1,10 @@
 // LibraryView が使う query 群・mutation 群の集約。
 // コンポーネント側は返された view model を配線するだけにする。
 
-import { useQuery, useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { WORKS_DEFAULT_PAGE_SIZE, type WorksPage } from "@mimimilli/shared";
 import { getSmartFolderWorks } from "../../../entities/smart-folder/api";
+import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
 import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { useDebouncedValue } from "../../../shared/lib/useDebouncedValue";
@@ -15,6 +16,13 @@ import { folderWorksKey, folderWorksParams } from "./folderWorksRequest";
 import { bookmarkActiveListHandler } from "./workPatchInvalidation";
 import { useGroupValuesQuery } from "./useGroupValuesQuery";
 import type { ReadyLibraryViewState } from "./useLibraryNavigation";
+
+/** 表示中の一覧の全件の作品ID */
+export interface WorkIdsSource {
+  /** 取得済みの全件。取得中は undefined */
+  ids: readonly string[] | undefined;
+  fetchAll: () => Promise<readonly string[]>;
+}
 
 /** 検索クエリのデバウンス時間。1文字ごとの全件検索発行を間引く */
 const SEARCH_DEBOUNCE_MS = 250;
@@ -59,6 +67,21 @@ export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: query.fetchNextPage,
     refetchWorks: query.refetch,
+  };
+}
+
+/** 作品一覧と同じ条件・並びの作品ID一覧（未読み込みの分を含む全件）。作品一覧と同じ無効化で取り直される。
+ *  fetchAll は呼んだ時点の全件を取り直して返す（Ctrl/Cmd+A の選択はこの時点のIDで決まる） */
+export function useLibraryWorkIds(view: WorksView, searchQuery: string): WorkIdsSource {
+  const queryClient = useQueryClient();
+  const options = smartFolderWorkIdsQueryOptions(
+    view.folder.id,
+    folderWorksParams(view, searchQuery),
+  );
+  const { data } = useQuery(options);
+  return {
+    ids: data?.ids,
+    fetchAll: async () => (await queryClient.fetchQuery({ ...options, staleTime: 0 })).ids,
   };
 }
 
