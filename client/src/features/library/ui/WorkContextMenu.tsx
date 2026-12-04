@@ -66,13 +66,13 @@ function DesktopWorkContextMenu({
   children,
 }: WorkContextMenuProps) {
   const selectionApi = useWorkSelection();
-  const latest = useLatest({ selectionApi });
+  const [unregisterIds, setUnregisterIds] = useState<readonly string[] | null>(null);
+  const latest = useLatest({ selectionApi, unregisterBusy: unregisterIds !== null });
   const bulk = useLibraryBulkActions();
   const { playWork } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const [target, setTarget] = useState<MenuTarget>({ kind: "background" });
   const [tagIds, setTagIds] = useState<readonly string[] | null>(null);
-  const [unregisterIds, setUnregisterIds] = useState<readonly string[] | null>(null);
 
   const menu = useMotionMenu({ positioning: { placement: "bottom-start", gutter: 2 } });
 
@@ -100,6 +100,7 @@ function DesktopWorkContextMenu({
     const ids = [...latest.current.selectionApi.selection.ids];
     if (ids.length === 0) return;
     event.preventDefault();
+    if (latest.current.unregisterBusy) return;
     setUnregisterIds(ids);
   };
 
@@ -181,6 +182,7 @@ function DesktopWorkContextMenu({
               <MenuLayerItem
                 value="unregister"
                 valueText="登録解除"
+                disabled={unregisterIds !== null}
                 onSelect={() => setUnregisterIds(targetIds)}
                 className={menuItemClass({ danger: true })}
               >

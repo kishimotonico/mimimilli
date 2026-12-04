@@ -153,8 +153,38 @@ test("1件選択を Delete で登録解除すると、右ペインと ?work= が
   expect(new URL(page.url()).searchParams.has("work")).toBe(false);
   await expect(page.locator(`[data-work-id="${nextId}"]`)).toBeFocused();
 
-  // 解除した作品の詳細の取り直しが404になることが、選択解除の合図
+  // 後始末が先に選択を外すので、その間に右ペインの詳細の取得が解除済みの作品へ飛んで404になる
   assertNoErrors(tracker, [{ status: 404, url: new RegExp(`/api/works/${id}$`) }]);
+});
+
+test("登録解除の処理中は、Delete を受けず、メニューの「登録解除…」が無効になる", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await page.route("**/api/works/bulk/unregister", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+
+  await selectRange(page, 1);
+  await page.keyboard.press("Delete");
+  await page.getByRole("alertdialog").getByRole("button", { name: "登録解除" }).click();
+
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await works(page).nth(0).click({ button: "right" });
+  await expect(menu(page).getByRole("menuitem", { name: /登録解除/ })).toHaveAttribute(
+    "data-disabled",
+    "",
+  );
+  await page.keyboard.press("Escape");
+
+  await expect(toast(page)).toContainText("2件を登録解除しました");
+  await page.unroute("**/api/works/bulk/unregister");
+  await expect(works(page)).not.toHaveCount(0);
+
+  assertNoErrors(tracker);
 });
 
 test("一覧の背景の右クリック: すべて選択と表示の切り替え。選択は変わらない", async ({ page }) => {

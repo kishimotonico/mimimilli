@@ -11,7 +11,6 @@ const TEXT_INPUT_TYPES = new Set([
 
 function isEditableTarget(target: Element): boolean {
   if (target instanceof HTMLElement && target.isContentEditable) return true;
-  if (target.closest('[contenteditable=""], [contenteditable="true"]')) return true;
   const field = target.closest("input, textarea");
   if (field instanceof HTMLTextAreaElement) return true;
   return field instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(field.type);

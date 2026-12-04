@@ -18,7 +18,7 @@ export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQ
   return useCallback(
     (workIds: readonly string[], getRemovedRoot: () => Element | null = () => null) => {
       const neighborId = neighborInCachedWorks(queryClient, view, searchQuery, workIds);
-      return (removedIds: readonly string[] = workIds) => {
+      return (removedIds: readonly string[] = workIds, failedIds: readonly string[] = []) => {
         // 描き直すと詳細は外れるので、フォーカスが中にあったかは描き直す前に求める
         const active = document.activeElement;
         const root = getRemovedRoot();
@@ -26,7 +26,7 @@ export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQ
         flushSync(() => {
           for (const id of removedIds) deselectUnregisteredWork(id);
         });
-        focusListAfterRemoval(neighborId, wasInRemovedRoot);
+        focusListAfterRemoval(failedIds[0] ?? neighborId, wasInRemovedRoot);
       };
     },
     [queryClient, view, searchQuery, deselectUnregisteredWork],

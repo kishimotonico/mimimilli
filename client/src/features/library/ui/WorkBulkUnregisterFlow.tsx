@@ -59,8 +59,12 @@ export default function WorkBulkUnregisterFlow({
     const { failedIds } = await bulk.unregister(ids);
     running.current = false;
     if (mounted.current && listKey(latest.current.nav.view) === startedKey) {
-      commit(ids.filter((id) => !failedIds.includes(id)));
-      if (failedIds.length > 0) selectAll(failedIds);
+      const failed = ids.filter((id) => failedIds.includes(id));
+      commit(
+        ids.filter((id) => !failedIds.includes(id)),
+        failed,
+      );
+      if (failed.length > 0) selectAll(failed, failed[0]);
     }
     onDone();
   };

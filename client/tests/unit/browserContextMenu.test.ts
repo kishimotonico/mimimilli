@@ -40,6 +40,12 @@ describe("installBrowserContextMenuGuard", () => {
   });
 
   it("入力欄・テキストエリア・編集可能領域の上ではブラウザに任せ、アプリには届けない", () => {
+    // jsdom は isContentEditable を持たないので、編集可能な祖先を持つ要素を true にする
+    vi.spyOn(HTMLElement.prototype, "isContentEditable", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.closest('[contenteditable="true"]') !== null;
+      },
+    );
     document.body.innerHTML = `
       <input id="text" type="text">
       <input id="search" type="search">
