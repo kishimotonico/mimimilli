@@ -1,9 +1,10 @@
 ---
 id: TASK-547
 title: 作品の複数選択・右クリックメニュー・ドラッグ＆ドロップを入れる
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-04 10:48'
+updated_date: '2026-12-04 17:57'
 labels:
   - library
   - ui

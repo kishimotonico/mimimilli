@@ -1,10 +1,10 @@
 ---
 id: TASK-547.6
 title: 作品をサイドバーのお気に入り・タグ1つのフォルダーへドラッグ＆ドロップで付ける
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-04 10:49'
-updated_date: '2026-12-04 12:22'
+updated_date: '2026-12-04 16:10'
 labels:
   - library
   - ui
@@ -25,5 +25,5 @@ ADR-0042 の基盤（Pragmatic drag and drop）と ADR-0045 の決定に従う�
 - [x] #2 それ以外のフォルダーの上ではドロップ先として光らず、落としても何も起きない
 - [x] #3 選択中の作品を掴むと選択全体が運ばれ、ドラッグ中の見た目に件数が出る
 - [x] #4 仮想化された作品一覧をスクロールしながらドラッグでき、サイドバーの並べ替えと干渉しない
-- [ ] #5 ドロップの smoke があり、Windows の Chrome・Edge でドラッグイメージを実機で確かめている
+- [x] #5 ドロップの smoke があり、Windows の Chrome・Edge でドラッグイメージを実機で確かめている
 <!-- AC:END -->
