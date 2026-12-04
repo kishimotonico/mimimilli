@@ -161,7 +161,12 @@ test("＋メニュー: 既定から追加・グループ分けの追加・複製
     .getByRole("button", { name: /^ランダム/ })
     .click();
   await rail(page).getByRole("button", { name: "追加", exact: true }).click();
-  await page.getByRole("menu").getByRole("menuitem", { name: "「ランダム」を複製" }).click();
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: /を複製$/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await rail(page)
+    .getByRole("button", { name: /^ランダム/ })
+    .click({ button: "right" });
+  await page.getByRole("menu").getByRole("menuitem", { name: "複製…" }).click();
   await expect(dialog(page).getByLabel("名前")).toHaveValue("ランダム（コピー）");
   await expect(dialog(page).getByRole("combobox", { name: "既定のソート" })).toHaveText("ランダム");
   await dialog(page).getByRole("button", { name: "保存" }).click();

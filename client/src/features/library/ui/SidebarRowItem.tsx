@@ -70,7 +70,7 @@ export default function SidebarRowItem({
       ref={ref}
       id={id}
       type="button"
-      data-sidebar-row
+      data-sidebar-row={row.id}
       className={cn(
         "mll-sbrow",
         isActive && "is-on",

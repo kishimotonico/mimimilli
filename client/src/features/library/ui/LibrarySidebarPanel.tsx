@@ -27,6 +27,7 @@ import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import GroupValuePopover from "./GroupValuePopover";
 import SidebarAddMenu from "./SidebarAddMenu";
 import SidebarEditRow from "./SidebarEditRow";
+import SidebarRowContextMenu from "./SidebarRowContextMenu";
 import SidebarRowItem from "./SidebarRowItem";
 
 export type SidebarFolders =
@@ -41,7 +42,7 @@ interface LibrarySidebarPanelProps {
   activeGroup: string | null;
   tagPrefixes: TagPrefix[];
   stats: CollectionStatsDisplay;
-  /** 値・チップ・検索語のどれかで絞り込んでいるか。絞り込みがあれば「今の検索を保存」、無ければ「複製」を出す */
+  /** 値・チップ・検索語のどれかで絞り込んでいるか。絞り込みがあれば＋メニューに「今の検索を保存」を出す */
   filtered: boolean;
   /** 「今の検索を保存」。保存のダイアログを開く */
   onSaveSearch: () => void;
@@ -103,9 +104,6 @@ export default function LibrarySidebarPanel({
     onDragStart: closeOverlay,
   });
 
-  const activeFolder = readyFolders.find((folder) => folder.id === activeFolderId) ?? null;
-  const duplicateSource = activeFolder && !filtered ? activeFolder : null;
-
   const startEditing = () => {
     closeOverlay();
     setEditing(true);
@@ -124,12 +122,8 @@ export default function LibrarySidebarPanel({
             folders.status === "ready" && (
               <>
                 <SidebarAddMenu
-                  duplicateName={duplicateSource?.name ?? null}
                   canSaveSearch={filtered}
                   templates={missingTemplates(readyFolders)}
-                  onDuplicate={() => {
-                    if (duplicateSource) setDialog({ kind: "duplicate", folder: duplicateSource });
-                  }}
                   onSaveSearch={onSaveSearch}
                   onAddGroup={() => setDialog({ kind: "group" })}
                   onAddTemplate={(templateId) => void editor.addFromTemplate(templateId)}
@@ -145,75 +139,86 @@ export default function LibrarySidebarPanel({
             )
           )}
         </div>
-        {rows.map((row, index) => {
-          const folder = readyFolders[index]!;
-          const grouping = folderGrouping(folder);
-          const triggerId = `${triggerIdPrefix}-${row.id}`;
-          const ownsOverlay = overlayFolderId === row.id;
-          const open = ownsOverlay && !editing;
-          const token = ownsOverlay ? ownerToken : null;
-          return (
-            <Fragment key={row.id}>
-              {editing ? (
-                <SidebarEditRow
-                  row={row}
-                  canRemove={folder.id !== ALL_SMART_FOLDER_ID}
-                  draggableEnabled={!isMobile}
-                  dragLocked={reordering}
-                  onEdit={() => setDialog({ kind: "edit", folder })}
-                  onRemove={() => void editor.remove(folder)}
-                />
-              ) : (
-                <SidebarRowItem
-                  row={row}
-                  id={triggerId}
-                  isActive={activeFolderId === row.id}
-                  isOverlayOpen={open}
-                  workDropEnabled={workDropEnabled}
-                  workDragging={workDragging}
-                  onSelect={() => {
-                    closeOverlay();
-                    onOpenFolder(row.id);
-                  }}
-                  getTriggerHandlers={getTriggerHandlers}
-                  openImmediately={openImmediately}
-                />
-              )}
-              {grouping && (
-                <GroupValuePopover
-                  placement="right"
-                  open={open}
-                  triggerId={triggerId}
-                  restoreFocus={overlayFolderId === null || ownsOverlay}
-                  list={{
-                    // 値へ進むとチップと検索語が消えるので、絞り込み無しで数える。
-                    scope: { folderId: row.id },
-                    groupBy: grouping.groupBy,
-                    groupSort: grouping.groupSort,
-                    groupByLabel: getGroupByLabel(grouping.groupBy, tagPrefixes),
-                    selectedValue: row.id === activeFolderId ? activeGroup : null,
-                    onSelectValue: (value) => onOpenGroupValue(row.id, value),
-                    onAddValue: (value) => onAddTag(buildFilterTag(grouping.groupBy, value)),
-                  }}
-                  onClose={() => {
-                    if (ownsOverlay) closeOverlay();
-                  }}
-                  panelHandlers={token ? getPanelHandlers(token) : undefined}
-                  onPanelElChange={token ? (el) => registerPanelEl(token, el) : undefined}
-                />
-              )}
-            </Fragment>
-          );
-        })}
-        {folders.status === "error" && (
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> はフォーム計算結果向けの意味を持つため、読み込み失敗通知には role="status" を使う
-          <div className="mll-sidebar__error" role="status" aria-live="polite">
-            <span>一覧の取得に失敗しました</span>
-            <Button variant="ghost" icon={I.refresh} onClick={folders.onRetry}>
-              再試行
-            </Button>
+        <SidebarRowContextMenu
+          folders={readyFolders}
+          enabled={!editing && !isMobile}
+          onBeforeOpen={closeOverlay}
+          onDuplicate={(folder) => setDialog({ kind: "duplicate", folder })}
+          onEdit={(folder) => setDialog({ kind: "edit", folder })}
+          onRemove={(folder) => void editor.remove(folder)}
+        >
+          <div className="contents">
+            {rows.map((row, index) => {
+              const folder = readyFolders[index]!;
+              const grouping = folderGrouping(folder);
+              const triggerId = `${triggerIdPrefix}-${row.id}`;
+              const ownsOverlay = overlayFolderId === row.id;
+              const open = ownsOverlay && !editing;
+              const token = ownsOverlay ? ownerToken : null;
+              return (
+                <Fragment key={row.id}>
+                  {editing ? (
+                    <SidebarEditRow
+                      row={row}
+                      canRemove={folder.id !== ALL_SMART_FOLDER_ID}
+                      draggableEnabled={!isMobile}
+                      dragLocked={reordering}
+                      onEdit={() => setDialog({ kind: "edit", folder })}
+                      onRemove={() => void editor.remove(folder)}
+                    />
+                  ) : (
+                    <SidebarRowItem
+                      row={row}
+                      id={triggerId}
+                      isActive={activeFolderId === row.id}
+                      isOverlayOpen={open}
+                      workDropEnabled={workDropEnabled}
+                      workDragging={workDragging}
+                      onSelect={() => {
+                        closeOverlay();
+                        onOpenFolder(row.id);
+                      }}
+                      getTriggerHandlers={getTriggerHandlers}
+                      openImmediately={openImmediately}
+                    />
+                  )}
+                  {grouping && (
+                    <GroupValuePopover
+                      placement="right"
+                      open={open}
+                      triggerId={triggerId}
+                      restoreFocus={overlayFolderId === null || ownsOverlay}
+                      list={{
+                        // 値へ進むとチップと検索語が消えるので、絞り込み無しで数える。
+                        scope: { folderId: row.id },
+                        groupBy: grouping.groupBy,
+                        groupSort: grouping.groupSort,
+                        groupByLabel: getGroupByLabel(grouping.groupBy, tagPrefixes),
+                        selectedValue: row.id === activeFolderId ? activeGroup : null,
+                        onSelectValue: (value) => onOpenGroupValue(row.id, value),
+                        onAddValue: (value) => onAddTag(buildFilterTag(grouping.groupBy, value)),
+                      }}
+                      onClose={() => {
+                        if (ownsOverlay) closeOverlay();
+                      }}
+                      panelHandlers={token ? getPanelHandlers(token) : undefined}
+                      onPanelElChange={token ? (el) => registerPanelEl(token, el) : undefined}
+                    />
+                  )}
+                </Fragment>
+              );
+            })}
+            {folders.status === "error" && (
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> はフォーム計算結果向けの意味を持つため、読み込み失敗通知には role="status" を使う
+              <div className="mll-sidebar__error" role="status" aria-live="polite">
+                <span>一覧の取得に失敗しました</span>
+                <Button variant="ghost" icon={I.refresh} onClick={folders.onRetry}>
+                  再試行
+                </Button>
+              </div>
+            )}
           </div>
-        )}
+        </SidebarRowContextMenu>
       </div>
 
       {stats.status === "ready" && (
