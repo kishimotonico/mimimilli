@@ -19,7 +19,7 @@ import {
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 const CATALOG_MIGRATIONS_DIR = join(import.meta.dir, "../../drizzle/catalog");
-const LATEST_MIGRATION_TAG = "0015_rename_tag_value_sort_key";
+const TAG_RENAME_MIGRATION = "0015_rename_tag_value_sort_key";
 
 function tableExists(sqlite: Database, name: string): boolean {
   const row = sqlite
@@ -28,15 +28,20 @@ function tableExists(sqlite: Database, name: string): boolean {
   return row.count > 0;
 }
 
-function buildMigrationsDirWithout(destDir: string, tag: string): void {
+/** fromTag とそれ以降のmigrationを取り除き、fromTagの直前まで適用済みのDBを作れるようにする。 */
+function buildMigrationsDirBefore(destDir: string, fromTag: string): void {
   cpSync(CATALOG_MIGRATIONS_DIR, destDir, { recursive: true });
-  rmSync(join(destDir, `${tag}.sql`));
-  rmSync(join(destDir, "meta", `${tag.slice(0, 4)}_snapshot.json`));
   const journalPath = join(destDir, "meta", "_journal.json");
   const journal = JSON.parse(readFileSync(journalPath, "utf-8")) as {
     entries: Array<{ tag: string }>;
   };
-  journal.entries = journal.entries.filter((entry) => entry.tag !== tag);
+  const start = journal.entries.findIndex((entry) => entry.tag === fromTag);
+  assert.ok(start >= 0, `migration ${fromTag} がjournalにありません`);
+  for (const { tag } of journal.entries.slice(start)) {
+    rmSync(join(destDir, `${tag}.sql`));
+    rmSync(join(destDir, "meta", `${tag.slice(0, 4)}_snapshot.json`));
+  }
+  journal.entries = journal.entries.slice(0, start);
   writeFileSync(journalPath, JSON.stringify(journal, null, 2));
 }
 
@@ -59,7 +64,7 @@ test("tags: 0014まで適用済みの既存DBはpendingと判定され、openDb�
   const directory = makeTestDirectory("catalog-migration-existing");
   t.after(directory.cleanup);
   const previousDir = join(directory.path, "previous-migrations");
-  buildMigrationsDirWithout(previousDir, LATEST_MIGRATION_TAG);
+  buildMigrationsDirBefore(previousDir, TAG_RENAME_MIGRATION);
 
   const dbDir = join(directory.path, "db");
   mkdirSync(dbDir, { recursive: true });

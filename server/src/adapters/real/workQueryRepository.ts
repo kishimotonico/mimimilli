@@ -112,13 +112,14 @@ export class WorkQueryRepository {
       FROM main.work_tags AS work_tags
       INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
     `;
+    const orderSql = "ORDER BY work_tags.work_id, work_tags.position, tags.id";
     const rows = (
       workIds === undefined
-        ? this.db.sqlite.query(baseSql).all()
+        ? this.db.sqlite.query(`${baseSql} ${orderSql}`).all()
         : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap((idsChunk) =>
             this.db.sqlite
               .query(
-                `${baseSql} WHERE work_tags.work_id IN (${inClausePlaceholders(idsChunk.length)})`,
+                `${baseSql} WHERE work_tags.work_id IN (${inClausePlaceholders(idsChunk.length)}) ${orderSql}`,
               )
               .all(...idsChunk),
           )

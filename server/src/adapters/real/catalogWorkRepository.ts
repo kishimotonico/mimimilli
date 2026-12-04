@@ -48,7 +48,7 @@ export class CatalogWorkRepository {
 
   private replaceWorkTags(workId: string, tagNames: NormalizedTag[]): void {
     this.db.catalog.delete(workTags).where(eq(workTags.workId, workId)).run();
-    for (const name of tagNames) {
+    for (const [position, name] of tagNames.entries()) {
       const parsed = parseTag(name);
       this.db.catalog
         .insert(tags)
@@ -63,7 +63,7 @@ export class CatalogWorkRepository {
       if (tag) {
         this.db.catalog
           .insert(workTags)
-          .values({ workId, tagId: tag.id })
+          .values({ workId, tagId: tag.id, position })
           .onConflictDoNothing()
           .run();
       }

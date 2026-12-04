@@ -1,0 +1,1 @@
+ALTER TABLE `work_tags` ADD `position` integer DEFAULT 0 NOT NULL;
