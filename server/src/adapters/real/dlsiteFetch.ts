@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { errorMessage } from "@mimimilli/shared";
 import type { DlsiteFetchResult } from "@mimimilli/shared";
 import { DlsiteOfflineError } from "../../errors.ts";
@@ -13,7 +12,7 @@ import {
 import {
   DEFAULT_DLSITE_CACHE_MAX_EXPANDED_BYTES,
   DEFAULT_DLSITE_CACHE_MAX_TRANSFER_BYTES,
-  type DlsiteCache,
+  DlsiteCache,
   type DlsiteCacheOptions,
 } from "./dlsiteCache.ts";
 import { type DlsiteRequestConfig } from "./dlsiteConfig.ts";
@@ -279,7 +278,7 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
   ): Promise<{ body: Uint8Array; normalizedUrl: string }> {
     throwIfAborted(signal, "DLsite取得は中止されました");
     const normalizedUrl = normalizeDlsiteCoverUrl(coverUrl);
-    const key = `cover:${createHash("sha256").update(normalizedUrl).digest("hex")}`;
+    const key = `cover:${DlsiteCache.coverKey(normalizedUrl)}`;
     const cached = dlsiteCache.getCover(normalizedUrl);
     if (cached) {
       logDlsiteEvent({
@@ -324,14 +323,27 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
   }
 
   /**
-   * 取得時にカバーをキャッシュへ先取りする。失敗は握り潰してログに出し、HTMLの取得結果には影響させない。
-   * 再送出するのは呼び出し元のsignalがabort済みのときだけ。deadlineMsを過ぎたらカバーなしで戻る。
+   * 取得時にカバーをキャッシュへ先取りする。失敗は握り潰してログに出し、TTL付きで記録する。HTMLの取得結果には影響させない。
+   * 失敗の記録がTTL内のときは、force でなければ取りに行かない。許可外のホストのURLは記録できず、取りに行かない。
+   * 呼び出し元の中止は再送出し、deadlineMsの超過とアダプタの終了は記録せずカバーなしで戻る。オフライン設定で止めた取得も記録しない。
+   * スケジューラ自身の時間切れは今回の取得失敗として記録する。
    */
   async function prefetchCover(
     coverUrl: string | null,
-    options: { signal?: AbortSignal; deadlineMs?: number } = {},
+    options: { signal?: AbortSignal; deadlineMs?: number; force?: boolean } = {},
   ): Promise<void> {
     if (!coverUrl) return;
+    let normalizedUrl: string;
+    try {
+      normalizedUrl = normalizeDlsiteCoverUrl(coverUrl);
+    } catch (error) {
+      dlsiteLogger.warn("DLsiteカバーのURLが許可されていません", {
+        coverUrl,
+        message: errorMessage(error),
+      });
+      return;
+    }
+    if (!options.force && dlsiteCache.hasCoverFailure(normalizedUrl)) return;
     const timeout =
       options.deadlineMs === undefined
         ? undefined
@@ -341,9 +353,12 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
     );
     const signal = signals.length > 0 ? AbortSignal.any(signals) : undefined;
     try {
-      await fetchCoverImage(coverUrl, signal);
+      await fetchCoverImage(normalizedUrl, signal);
     } catch (error) {
       if (options.signal?.aborted) throw error;
+      if (timeout?.aborted || shutdown.signal.aborted) return;
+      if (error instanceof DlsiteOfflineError) return;
+      dlsiteCache.recordCoverFailure(normalizedUrl);
       dlsiteLogger.warn("DLsiteカバーの先取りに失敗しました", {
         coverUrl,
         message: errorMessage(error),

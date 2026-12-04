@@ -1,6 +1,6 @@
 import {
   canonicalDlsiteProductCode,
-  type DlsiteCachedCover,
+  type DlsiteCoverStatus,
   type DlsiteProductSummary,
   type ScanCandidate,
 } from "@mimimilli/shared";
@@ -9,7 +9,7 @@ import type { DlsiteJobState } from "../../../entities/dlsite/model/dlsiteJobSto
 export type CandidateDlsiteDisplay =
   | { state: "none" }
   | { state: "fetching" }
-  | { state: "fetched"; title: string | null; cover: DlsiteCachedCover | null }
+  | { state: "fetched"; title: string | null; cover: DlsiteCoverStatus }
   | { state: "not_found" }
   | { state: "failed" };
 

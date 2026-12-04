@@ -37,10 +37,10 @@ export const FIXTURE_DLSITE_FETCH_FAILURE_RJ_CODE = "RJ000404";
 /** このRJコードは取得すると該当なし（not_found）になる */
 export const FIXTURE_DLSITE_NOT_FOUND_RJ_CODE = "RJ000403";
 
-/** このRJコードは取得済みになるが、カバーはキャッシュに置かれない（カバーの先取り失敗相当） */
-export const FIXTURE_DLSITE_NO_COVER_RJ_CODE = "RJ000402";
+/** このRJコードは取得済みになるが、カバーの取得に失敗する（カバーはキャッシュに置かれず、失敗が記録される） */
+export const FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE = "RJ000402";
 
-/** このRJコードはDLsite側にカバーが無い（coverUrl が null） */
+/** このRJコードはDLsite側にカバー画像が無い（coverUrl が null） */
 export const FIXTURE_DLSITE_COVERLESS_RJ_CODE = "RJ000400";
 
 /** このRJコードは取得済みになり、カバーキャッシュには画像として読めないバイト列が置かれる */
@@ -79,8 +79,38 @@ export function createDlsiteMethods(
 ): DlsiteAdapter {
   const fetchDelayMs = options.fetchDelayMs ?? 0;
 
-  /** realのDlsiteCacheと同じく、失敗の記録→取得済み→通信の順に判断する。forceは失敗の記録を無視して取り直す */
   async function fetchProduct(
+    rjCode: string,
+    force: boolean,
+    signal?: AbortSignal,
+  ): Promise<DlsiteFetchResult> {
+    const result = await fetchInfo(rjCode, force, signal);
+    if (result.ok) prefetchCover(normalizeDlsiteCacheKey(rjCode), result.info, force);
+    return result;
+  }
+
+  /** realのprefetchCoverと同じ規則。キャッシュ済み・失敗の記録がTTL内（forceなら無視）なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
+  function prefetchCover(key: string, info: DlsiteWorkInfo, force: boolean): void {
+    if (info.coverUrl === null) return;
+    const coverKey = fixtureDlsiteCoverKey(info.coverUrl);
+    const now = Date.now();
+    if (state.dlsiteCovers.has(coverKey)) return;
+    if (!force && (state.dlsiteCoverFailures.get(coverKey) ?? 0) > now) return;
+    if (key === FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE) {
+      state.dlsiteCoverFailures.set(coverKey, now + DEFAULT_DLSITE_CACHE_TTLS_MS.error);
+      return;
+    }
+    state.dlsiteCoverFailures.delete(coverKey);
+    const unreadable = key === FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE;
+    state.dlsiteCovers.set(coverKey, {
+      body: unreadable ? new TextEncoder().encode("not an image") : fixtureCoverImage(key),
+      contentType: unreadable ? "application/octet-stream" : "image/svg+xml",
+      fetchedAt: now,
+    });
+  }
+
+  /** realのDlsiteCacheと同じく、失敗の記録→取得済み→通信の順に判断する。forceは失敗の記録を無視して取り直す */
+  async function fetchInfo(
     rjCode: string,
     force: boolean,
     signal?: AbortSignal,
@@ -140,14 +170,6 @@ export function createDlsiteMethods(
       fetchedAt: now,
       expiresAt: now + DEFAULT_DLSITE_CACHE_TTLS_MS.ok,
     });
-    if (info.coverUrl !== null && key !== FIXTURE_DLSITE_NO_COVER_RJ_CODE) {
-      const unreadable = key === FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE;
-      state.dlsiteCovers.set(fixtureDlsiteCoverKey(info.coverUrl), {
-        body: unreadable ? new TextEncoder().encode("not an image") : fixtureCoverImage(key),
-        contentType: unreadable ? "application/octet-stream" : "image/svg+xml",
-        fetchedAt: now,
-      });
-    }
     return { ok: true, info };
   }
 

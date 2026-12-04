@@ -15,6 +15,7 @@ import { scanResultsRefreshedAtom } from "../../../entities/scan/model/atoms";
 import { scanRecordQueryOptions } from "../../../entities/scan/queryOptions";
 import { scanNewCountQueryOptions } from "../../../entities/work/scanNewCountQueryOptions";
 import { useScanCandidatesState } from "../model/useScanCandidatesCache";
+import { coverSkipSummary } from "../../../entities/dlsite/coverSkip";
 import { formatWorkNames } from "../model/formatWorkNames";
 import ScanSidebar from "./scanModal/ScanSidebar";
 import ScanTabsRoot, { type ScanTabsHandle } from "./scanModal/ScanTabsRoot";
@@ -78,17 +79,14 @@ export default function ScanModal({
 
   const handleUnregisteredRegistered = ({
     registeredTitles,
-    coverSkippedTitles,
+    coverSkipped,
     failedCount,
     remainingCandidates,
     interrupted,
   }: CandidatesRegisteredResult) => {
     if (registeredTitles.length === 0) return;
     const names = formatWorkNames(registeredTitles);
-    const coverNote =
-      coverSkippedTitles.length > 0
-        ? `${formatWorkNames(coverSkippedTitles)}はカバーを適用できませんでした。`
-        : "";
+    const coverNote = coverSkipSummary(coverSkipped, formatWorkNames);
     if (failedCount > 0 || interrupted) {
       toast.show({
         message:

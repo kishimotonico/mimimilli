@@ -24,6 +24,7 @@ import {
 } from "../../../../entities/work/model/workMutations";
 import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMutation";
 import { useToast } from "../../../../shared/ui/useToast";
+import { coverSkipMessage } from "../../../../entities/dlsite/coverSkip";
 import {
   BACKGROUND_VIEWS,
   SAVING_BUSY_MESSAGE,
@@ -253,10 +254,12 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
     const applied = result.value;
     editor.noteProjection(applied.projection);
     setFetched(null);
-    const coverApplied = applied.coverSkipped === null;
-    const message = coverApplied
-      ? "DLsite情報を適用しました"
-      : "DLsite情報を適用しました。カバーは適用できませんでした";
+    const { coverSkipped } = applied;
+    const coverApplied = coverSkipped === null;
+    const message =
+      coverSkipped === null
+        ? "DLsite情報を適用しました"
+        : `DLsite情報を適用しました。${coverSkipMessage(coverSkipped)}`;
     const variant = coverApplied ? "success" : "warning";
     if (!sourceContentChanged(fetched.before, applied.snapshot)) {
       toast.show({ message, variant });

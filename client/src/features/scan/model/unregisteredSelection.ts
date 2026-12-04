@@ -73,7 +73,7 @@ export function selectionOverride(
   };
 }
 
-/** 取得の対象。選択中でRJコードの形式に合い、未取得・該当なし・失敗のものを、コードで重複なく数える。
+/** 取得の対象。選択中でRJコードの形式に合い、未取得・該当なし・失敗のもの、取得済みでカバーを取りに行っていないものを、コードで重複なく数える。
  *  該当なし・失敗の行を含むときは force で取り直す（ADR-0033）。 */
 export function fetchTarget(selectedRows: readonly CandidateRowModel[]): {
   codes: string[];
@@ -83,7 +83,11 @@ export function fetchTarget(selectedRows: readonly CandidateRowModel[]): {
   let force = false;
   for (const { candidate, display } of selectedRows) {
     if (candidate.rjCode === null) continue;
-    if (display.state === "none") codes.add(canonicalDlsiteProductCode(candidate.rjCode));
+    if (
+      display.state === "none" ||
+      (display.state === "fetched" && display.cover.state === "missing")
+    )
+      codes.add(canonicalDlsiteProductCode(candidate.rjCode));
     else if (isProblemDisplay(display)) {
       codes.add(canonicalDlsiteProductCode(candidate.rjCode));
       force = true;
