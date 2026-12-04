@@ -3,7 +3,10 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { spyOn } from "bun:test";
 import { META_FILE_NAME } from "@mimimilli/shared";
+import { CatalogWorkRepository } from "../src/adapters/real/catalogWorkRepository.ts";
+import { nts } from "./helpers/tag.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 
 const contract = defineContract({
@@ -148,5 +151,32 @@ contract(
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { changedIds: [a, c], failedIds: [b] });
     assert.deepEqual(await tagsOf(harness, "a"), ["x", "y", "z"]);
+  },
+);
+
+contract(
+  "タグの一括付与が全体の失敗で止まっても、書けた作品は一覧へ反映してから例外を返す",
+  async (harness) => {
+    if (harness.kind !== "real") return;
+    const [a, b, c] = ids(harness);
+    const original = CatalogWorkRepository.prototype.getWorkSourceLocation;
+    let calls = 0;
+    const spy = spyOn(CatalogWorkRepository.prototype, "getWorkSourceLocation").mockImplementation(
+      function (this: CatalogWorkRepository, id: string) {
+        calls += 1;
+        if (calls === 2) throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+        return original.call(this, id);
+      },
+    );
+    try {
+      await assert.rejects(harness.adapter.bulkAddWorkTag([a, b, c], nts(["z"])[0]!), /disk full/);
+    } finally {
+      spy.mockRestore();
+    }
+
+    assert.deepEqual(await tagsOf(harness, "a"), ["x", "y", "z"]);
+    assert.deepEqual(await tagsOf(harness, "b"), ["x"]);
+    const source = await harness.json(`/api/works/${a}/source`);
+    assert.deepEqual(source.body.tags, ["x", "y", "z"]);
   },
 );

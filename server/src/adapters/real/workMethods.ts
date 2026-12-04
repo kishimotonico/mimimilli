@@ -55,6 +55,7 @@ import type { WorkQueryRepository } from "./workQueryRepository.ts";
 import { getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
 import { naturalCompare } from "./naturalCompare.ts";
 import {
+  isPerFileFsError,
   isWorkSourceError,
   mapMetaReadError,
   mutateVerifiedMetaSource,
@@ -192,24 +193,33 @@ export function createWorkMethods(deps: {
     const changedIds: string[] = [];
     const failedIds: string[] = [];
     const written: VerifiedMetaSource[] = [];
-    for (const id of ids) {
-      try {
-        const { verified, changed } = writeWorkTag(id, tag, mode);
-        if (!verified) failedIds.push(id);
-        else if (changed) {
-          changedIds.push(id);
-          written.push(verified);
+    try {
+      for (const id of ids) {
+        try {
+          const { verified, changed } = writeWorkTag(id, tag, mode);
+          if (!verified) failedIds.push(id);
+          else if (changed) {
+            changedIds.push(id);
+            written.push(verified);
+          }
+        } catch (error) {
+          if (!isWorkSourceError(error) && !isPerFileFsError(error)) throw error;
+          scanLogger.warn("タグの一括操作で作品を処理できませんでした", {
+            workId: id,
+            error: errorMessage(error),
+          });
+          failedIds.push(id);
         }
-      } catch (error) {
-        if (!isWorkSourceError(error)) throw error;
-        scanLogger.warn("タグの一括操作で作品を処理できませんでした", {
-          workId: id,
-          error: errorMessage(error),
-        });
-        failedIds.push(id);
       }
+    } finally {
+      // 全体の失敗で止まるときも、書けた source は一覧へ反映してから例外を返す
+      await projectWritten(written);
     }
-    for (const part of chunk(written, BULK_PROJECTION_CHUNK_SIZE)) {
+    return { changedIds, failedIds };
+  }
+
+  async function projectWritten(written: readonly VerifiedMetaSource[]): Promise<void> {
+    for (const part of chunk([...written], BULK_PROJECTION_CHUNK_SIZE)) {
       const outcomes = await scanner.projectPreparedBatch(
         part.map((verified) => prepareSingleMeta(verified.metaPath, verified.source)),
         [],
@@ -223,7 +233,6 @@ export function createWorkMethods(deps: {
         });
       });
     }
-    return { changedIds, failedIds };
   }
 
   function unregisterEach(ids: readonly string[]): WorkBulkUnregisterResult {
