@@ -309,8 +309,8 @@ export function MotionContextMenu({
       point: { x: rect.left + Math.min(rect.width / 2, 48), y: rect.top + rect.height / 2 },
     });
   };
-  // タッチ・ペンの長押しではブラウザが contextmenu を出すので、zag 独自の長押し（pointerdown で始まるタイマー）は
-  // 使わない。対象の確定を通らずに開くのを防ぐため。LONG_PRESS_HANDLERS は @zag-js/menu 1.49.0 の
+  // zag 独自の長押し（pointerdown で始まるタイマー）は対象の確定を通らずに開くので使わず、タッチ・ペンは
+  // ブラウザの contextmenu だけで開く（iPadOS の Safari は出さない。ADR-0045）。LONG_PRESS_HANDLERS は @zag-js/menu 1.49.0 の
   // getContextTriggerProps の内部仕様（Ark UI の版固定に依存）
   const triggerProps: ChildProps = { ...menu.api.getContextTriggerProps() };
   for (const key of LONG_PRESS_HANDLERS) delete triggerProps[key];
