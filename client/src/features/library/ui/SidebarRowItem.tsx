@@ -42,7 +42,7 @@ export default function SidebarRowItem({
   useEffect(() => {
     const element = ref.current;
     if (!element || !acceptsWork) return;
-    return dropTargetForElements({
+    const cleanup = dropTargetForElements({
       element,
       canDrop: ({ source }) => workDragIds(source.data) !== null && workDropRef.current !== null,
       getData: () => (workDropRef.current ? workDropTargetData(workDropRef.current) : {}),
@@ -50,6 +50,10 @@ export default function SidebarRowItem({
       onDragLeave: () => setWorkOver(false),
       onDrop: () => setWorkOver(false),
     });
+    return () => {
+      cleanup();
+      setWorkOver(false);
+    };
   }, [acceptsWork, workDropRef]);
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
