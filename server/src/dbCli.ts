@@ -37,6 +37,13 @@ function formatCell(value: unknown): string {
   return String(value).replaceAll("\n", "\\n");
 }
 
+/** bun:sqliteのcolumnNamesは重複名を畳むため、列数が合わないときは位置の番号を見出しにする。 */
+function resolveColumnLabels(statement: Statement): string[] {
+  const count = statement.columnTypes.length;
+  if (statement.columnNames.length === count) return statement.columnNames;
+  return Array.from({ length: count }, (_, index) => `#${index + 1}`);
+}
+
 function formatTable(columns: string[], rows: unknown[][]): string[] {
   const cells = rows.map((row) => columns.map((_, index) => formatCell(row[index])));
   const widths = columns.map((column, index) =>
@@ -121,7 +128,7 @@ export function runDbCli(argv: string[], env: NodeJS.ProcessEnv = process.env): 
       const rows = statement.values() as unknown[][];
       return {
         exitCode: 0,
-        stdout: [header, ...formatTable(statement.columnNames, rows)],
+        stdout: [header, ...formatTable(resolveColumnLabels(statement), rows)],
         stderr: [],
       };
     }
