@@ -1602,7 +1602,7 @@ describe("ScanModal", () => {
     await openTab("新規作品");
     await waitForListed(newWork.title);
 
-    fireEvent.click(screen.getByRole("button", { name: /作品詳細を開く/ }));
+    fireEvent.click(screen.getByRole("button", { name: /作品ページを開く/ }));
     expect(onOpenWorkDetail).toHaveBeenCalledExactlyOnceWith(newWork.id);
     const pathButton = screen.getByRole("button", { name: "work-1" });
     fireEvent.click(pathButton);

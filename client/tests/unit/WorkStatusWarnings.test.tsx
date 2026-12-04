@@ -74,7 +74,7 @@ describe("WorkStatusWarnings", () => {
     );
     expect(
       screen.getByText(
-        "フォルダー名から RJ123456 を検出しました。作品ページの情報欄のDLsiteからコードを保存すると確定します",
+        "フォルダー名から RJ123456 を検出しました。情報欄のDLsiteからコードを保存すると確定します",
       ),
     ).toBeInTheDocument();
   });
@@ -83,7 +83,7 @@ describe("WorkStatusWarnings", () => {
     render(<WorkStatusWarnings work={makeWork()} onDelete={vi.fn()} onOpenFiles={vi.fn()} />);
     expect(
       screen.getByText(
-        "フォルダー名からRJコードを自動検出できませんでした。作品ページの情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。",
+        "フォルダー名からRJコードを自動検出できませんでした。情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。",
       ),
     ).toBeInTheDocument();
   });

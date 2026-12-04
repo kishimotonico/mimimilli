@@ -107,7 +107,7 @@ describe("NewWorkRow の表示と操作", () => {
     const { onOpenFiles, onOpenWorkDetail } = renderRow();
     fireEvent.click(screen.getByRole("button", { name: "a/b" }));
     expect(onOpenFiles).toHaveBeenCalledExactlyOnceWith("a/b");
-    fireEvent.click(screen.getByRole("button", { name: /作品詳細を開く/ }));
+    fireEvent.click(screen.getByRole("button", { name: /作品ページを開く/ }));
     expect(onOpenWorkDetail).toHaveBeenCalledExactlyOnceWith("w1");
   });
 

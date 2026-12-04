@@ -32,7 +32,7 @@ export function WorkStatusWarnings({ work, onDelete, onOpenFiles }: WorkStatusWa
             </p>
             <p className="mle-prv__warn-path">{work.physicalPath}</p>
             <div className="mt-1 flex w-fit gap-1.5">
-              <Button variant="ghost" size="sm" icon={I.folderO} onClick={onOpenFiles}>
+              <Button variant="ghost" size="sm" icon={I.folder} onClick={onOpenFiles}>
                 ファイルで開く
               </Button>
               <Button
@@ -61,7 +61,7 @@ export function WorkStatusWarnings({ work, onDelete, onOpenFiles }: WorkStatusWa
             </p>
             <p className="mle-prv__warn-path">{work.physicalPath}</p>
             <div className="mt-1 flex w-fit gap-1.5">
-              <Button variant="ghost" size="sm" icon={I.folderO} onClick={onOpenFiles}>
+              <Button variant="ghost" size="sm" icon={I.folder} onClick={onOpenFiles}>
                 ファイルで開く
               </Button>
               <Button
@@ -84,8 +84,8 @@ export function WorkStatusWarnings({ work, onDelete, onOpenFiles }: WorkStatusWa
             <p className="mle-prv__warn-title">DLsite未連携（RJコード未検出）</p>
             <p className="mle-prv__warn-text">
               {detectedRjCode
-                ? `フォルダー名から ${detectedRjCode} を検出しました。作品ページの情報欄のDLsiteからコードを保存すると確定します`
-                : "フォルダー名からRJコードを自動検出できませんでした。作品ページの情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。"}
+                ? `フォルダー名から ${detectedRjCode} を検出しました。情報欄のDLsiteからコードを保存すると確定します`
+                : "フォルダー名からRJコードを自動検出できませんでした。情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。"}
             </p>
           </div>
         </div>
