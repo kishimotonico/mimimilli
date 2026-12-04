@@ -1,9 +1,10 @@
 ---
 id: TASK-550
 title: 再生時間の計測で一時的に読めなかったファイルを、非対応としてキャッシュに焼き付けない
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-04 20:22'
+updated_date: '2026-12-04 21:07'
 labels:
   - scan
   - bug
@@ -20,9 +21,9 @@ server/src/adapters/real/probe.ts は、EMFILE/ENFILE 以外の例外（EACCES�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 OS のエラーコードを持つ読み込みの失敗は audio_probe_cache に書かれず、その回の再生時間は不明として扱われる
-- [ ] #2 形式として解析できなかったファイルは、これまでどおり非対応としてキャッシュされ、次からは計り直さない
-- [ ] #3 一時的に読めなかったファイルは、次の再生準備か次の増分スキャンで計り直され、読めれば再生時間が入る
-- [ ] #4 上の3点を server のテストで押さえる
-- [ ] #5 pnpm check && pnpm test が通る
+- [x] #1 OS のエラーコードを持つ読み込みの失敗は audio_probe_cache に書かれず、その回の再生時間は不明として扱われる
+- [x] #2 形式として解析できなかったファイルは、これまでどおり非対応としてキャッシュされ、次からは計り直さない
+- [x] #3 一時的に読めなかったファイルは、次の再生準備か次の増分スキャンで計り直され、読めれば再生時間が入る
+- [x] #4 上の3点を server のテストで押さえる
+- [x] #5 pnpm check && pnpm test が通る
 <!-- AC:END -->
