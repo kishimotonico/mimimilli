@@ -13,6 +13,8 @@ import type {
   Work,
   WorkBookmarkPatch,
   WorkBookmarkResult,
+  WorkBulkChangeResult,
+  WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkCreateResponse,
   WorkEditSnapshot,
@@ -24,6 +26,7 @@ import type {
 } from "@mimimilli/shared";
 import type {
   ConditionGroupQuery,
+  ConditionWorkIdsQuery,
   ConditionWorksQuery,
   EvalContext,
 } from "../../adapter/condition.ts";
@@ -134,6 +137,64 @@ export function createWorkMethods(deps: {
   ): Promise<WorkSourceMutationResult | null> {
     if (!verified) return null;
     return projectVerifiedSource(scanner, verified);
+  }
+
+  /** 単体・一括のタグ操作の共通処理。値が変わったときだけ書き、changed で知らせる */
+  async function changeWorkTag(
+    id: string,
+    tag: NormalizedTag,
+    mode: "add" | "remove",
+  ): Promise<{ result: WorkSourceMutationResult | null; changed: boolean }> {
+    let changed = false;
+    const result = await persistSourceMutation(
+      mutateVerifiedMetaSource(catalog, id, (source) => {
+        const has = source.meta.tags.some((existing) => tagEquals(existing, tag));
+        if (has === (mode === "add")) return source.bytes;
+        changed = true;
+        const raw = JSON.parse(source.bytes.toString("utf-8")) as Record<string, unknown>;
+        raw.tags =
+          mode === "add"
+            ? [...source.meta.tags, tag]
+            : source.meta.tags.filter((existing) => !tagEquals(existing, tag));
+        return encodeMetaRaw(raw);
+      }),
+    );
+    return { result, changed };
+  }
+
+  /** 作品ごとに source を読んでその revision で書く。失敗した作品があっても残りを続ける */
+  async function bulkChangeWorkTag(
+    ids: readonly string[],
+    tag: NormalizedTag,
+    mode: "add" | "remove",
+  ): Promise<WorkBulkChangeResult> {
+    const changedIds: string[] = [];
+    const failedIds: string[] = [];
+    for (const id of ids) {
+      try {
+        const { result, changed } = await changeWorkTag(id, tag, mode);
+        if (!result) failedIds.push(id);
+        else if (changed) changedIds.push(id);
+      } catch {
+        failedIds.push(id);
+      }
+    }
+    return { changedIds, failedIds };
+  }
+
+  function unregisterEach(ids: readonly string[]): WorkBulkUnregisterResult {
+    const root = requireRoot();
+    const deletedIds: string[] = [];
+    const failedIds: string[] = [];
+    for (const id of ids) {
+      try {
+        if (unregisterWork(catalog, user, root, id)) deletedIds.push(id);
+        else failedIds.push(id);
+      } catch {
+        failedIds.push(id);
+      }
+    }
+    return { deletedIds, failedIds };
   }
 
   return {
@@ -304,19 +365,8 @@ export function createWorkMethods(deps: {
     },
 
     async unregisterMissingWorks(): Promise<UnregisterMissingWorksResult> {
-      const ids = query.listWorkIdsByStatus("missing");
-      const root = requireRoot();
-      const deletedWorkIds: string[] = [];
-      let failedCount = 0;
-      for (const id of ids) {
-        try {
-          if (unregisterWork(catalog, user, root, id)) deletedWorkIds.push(id);
-          else failedCount++;
-        } catch {
-          failedCount++;
-        }
-      }
-      return { deletedCount: deletedWorkIds.length, failedCount };
+      const { deletedIds, failedIds } = unregisterEach(query.listWorkIdsByStatus("missing"));
+      return { deletedCount: deletedIds.length, failedCount: failedIds.length };
     },
 
     async patchWorkSource(
@@ -347,29 +397,42 @@ export function createWorkMethods(deps: {
     },
 
     async addWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null> {
-      return persistSourceMutation(
-        mutateVerifiedMetaSource(catalog, id, (source) => {
-          if (source.meta.tags.some((existing) => tagEquals(existing, tag))) {
-            return source.bytes;
-          }
-          const raw = JSON.parse(source.bytes.toString("utf-8")) as Record<string, unknown>;
-          raw.tags = [...source.meta.tags, tag];
-          return encodeMetaRaw(raw);
-        }),
-      );
+      return (await changeWorkTag(id, tag, "add")).result;
     },
 
     async removeWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null> {
-      return persistSourceMutation(
-        mutateVerifiedMetaSource(catalog, id, (source) => {
-          if (!source.meta.tags.some((existing) => tagEquals(existing, tag))) {
-            return source.bytes;
-          }
-          const raw = JSON.parse(source.bytes.toString("utf-8")) as Record<string, unknown>;
-          raw.tags = source.meta.tags.filter((existing) => !tagEquals(existing, tag));
-          return encodeMetaRaw(raw);
-        }),
-      );
+      return (await changeWorkTag(id, tag, "remove")).result;
+    },
+
+    async bulkAddWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkChangeResult> {
+      return bulkChangeWorkTag(ids, tag, "add");
+    },
+
+    async bulkRemoveWorkTag(
+      ids: readonly string[],
+      tag: NormalizedTag,
+    ): Promise<WorkBulkChangeResult> {
+      return bulkChangeWorkTag(ids, tag, "remove");
+    },
+
+    async bulkPatchBookmark(
+      ids: readonly string[],
+      bookmarked: boolean,
+    ): Promise<WorkBulkChangeResult> {
+      const { changedIds, missingIds } = user.setBookmarkedBulk(ids, bookmarked);
+      return { changedIds, failedIds: missingIds };
+    },
+
+    async bulkUnregisterWorks(ids: readonly string[]): Promise<WorkBulkUnregisterResult> {
+      return unregisterEach(ids);
+    },
+
+    async countWorkTags(ids: readonly string[]): Promise<Record<string, number>> {
+      return query.countTagsOfWorks([...ids]);
+    },
+
+    async listWorkIds(idsQuery: ConditionWorkIdsQuery, ctx: EvalContext) {
+      return query.queryWorkIdsByCondition(idsQuery, ctx);
     },
 
     async saveResume(id: string, body: ResumeBody): Promise<boolean> {

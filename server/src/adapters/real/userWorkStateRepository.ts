@@ -1,4 +1,4 @@
-import { asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
   conditionSchema,
@@ -23,6 +23,7 @@ import type {
 import { UnreadableSmartFolderError, type UnreadableSmartFolderRow } from "../../errors.ts";
 import type { SmartFolderInsert, SmartFolderUpdateResult } from "../../adapter/smartFolder.ts";
 import type { Db } from "./db.ts";
+import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 import {
   appSettings,
   scanCandidateExclusions,
@@ -62,6 +63,38 @@ export class UserWorkStateRepository {
       .returning({ id: workStates.workId })
       .get();
     return r !== undefined;
+  }
+
+  /** 指定した作品のお気に入りをまとめて設定する。存在しない作品は missingIds、値が変わった作品は changedIds */
+  setBookmarkedBulk(
+    ids: readonly string[],
+    bookmarked: boolean,
+  ): { changedIds: string[]; missingIds: string[] } {
+    return this.db.userTransaction(() => {
+      const existing = new Set<string>();
+      const changed = new Set<string>();
+      for (const idsChunk of chunk([...ids], SQLITE_IN_CHUNK_SIZE)) {
+        for (const row of this.db.user
+          .select({ id: workStates.workId })
+          .from(workStates)
+          .where(inArray(workStates.workId, idsChunk))
+          .all()) {
+          existing.add(row.id);
+        }
+        for (const row of this.db.user
+          .update(workStates)
+          .set({ bookmarked })
+          .where(and(inArray(workStates.workId, idsChunk), ne(workStates.bookmarked, bookmarked)))
+          .returning({ id: workStates.workId })
+          .all()) {
+          changed.add(row.id);
+        }
+      }
+      return {
+        changedIds: ids.filter((id) => changed.has(id)),
+        missingIds: ids.filter((id) => !existing.has(id)),
+      };
+    });
   }
 
   deleteWorkUserState(id: string): boolean {

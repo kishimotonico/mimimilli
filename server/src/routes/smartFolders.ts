@@ -6,6 +6,7 @@
 //   PATCH  /smart-folders/:id              部分更新（送った列だけ）
 //   DELETE /smart-folders/:id              削除
 //   GET    /smart-folders/:id/works        作品一覧（scanRecord でスキャン記録の作品に絞れる）
+//   GET    /smart-folders/:id/work-ids     作品一覧と同じ条件・並びの作品ID（ページングなし）
 //   GET    /smart-folders/:id/groups       値一覧・「＋絞り込み」候補
 import { Hono } from "hono";
 import type { ZodError } from "zod";
@@ -24,8 +25,10 @@ import { readJsonBody } from "../lib/jsonBody.ts";
 import type { ScanRecordStore } from "../scanRecord.ts";
 import {
   parseSmartFolderGroupsRequest,
+  parseSmartFolderWorkIdsRequest,
   parseSmartFolderWorksRequest,
   queryFolderGroups,
+  queryFolderWorkIds,
   queryFolderWorks,
 } from "./smartFolderQuery.ts";
 
@@ -120,6 +123,15 @@ export function smartFoldersRoute(adapter: DataAdapter, scanRecord: ScanRecordSt
     }
     const ids = recordKind ? scanRecord.workIds(recordKind, scanChange) : undefined;
     return c.json(await queryFolderWorks(adapter, folder, request, ids));
+  });
+
+  app.get("/smart-folders/:id/work-ids", async (c) => {
+    const folder = await requireFolder(adapter, c.req.param("id"));
+    const request = parseSmartFolderWorkIdsRequest({
+      ...c.req.query(),
+      tags: c.req.queries("tags"),
+    });
+    return c.json(await queryFolderWorkIds(adapter, folder, request));
   });
 
   app.get("/smart-folders/:id/groups", async (c) => {

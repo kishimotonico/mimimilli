@@ -31,25 +31,39 @@ export type SmartFolderOrder = z.infer<typeof smartFolderOrderSchema>;
 
 // ── 作品一覧・値一覧の要求 ────────────────────────────────────
 
+/** 作品一覧と作品ID一覧が共有する、結果の集合と並びを決める項目 */
+const worksSelectionShape = {
+  q: z.string().default(""),
+  tags: tagFiltersQuerySchema,
+  /** グループ分けの選択中の値 */
+  group: z.string().min(1).optional(),
+  sort: sortIdSchema,
+  seed: z.coerce.number().int().min(0).max(MAX_RANDOM_SEED).optional(),
+};
+
+const randomNeedsSeed = {
+  check: (query: { sort: string; seed?: number | undefined }) =>
+    query.sort !== "random" || query.seed !== undefined,
+  params: { message: "sort=random には seed が必要です", path: ["seed"] },
+};
+
 /** GET /:id/works。チップは常に AND（契約にないキーは受け付けない）。sort は必須で、random には seed が要る */
 export const smartFolderWorksRequestSchema = z
   .strictObject({
-    q: z.string().default(""),
-    tags: tagFiltersQuerySchema,
-    /** グループ分けの選択中の値 */
-    group: z.string().min(1).optional(),
-    sort: sortIdSchema,
-    seed: z.coerce.number().int().min(0).max(MAX_RANDOM_SEED).optional(),
+    ...worksSelectionShape,
     page: z.coerce.number().int().min(1).optional(),
     limit: z.coerce.number().int().min(1).max(500).optional(),
     scanRecord: scanRecordKindSchema.optional(),
     scanChange: workChangeKindSchema.optional(),
   })
-  .refine((query) => query.sort !== "random" || query.seed !== undefined, {
-    message: "sort=random には seed が必要です",
-    path: ["seed"],
-  });
+  .refine(randomNeedsSeed.check, randomNeedsSeed.params);
 export type SmartFolderWorksRequest = z.infer<typeof smartFolderWorksRequestSchema>;
+
+/** GET /:id/work-ids。作品一覧と同じ条件・並びで、ページングとスキャン記録の絞り込みを持たない */
+export const smartFolderWorkIdsRequestSchema = z
+  .strictObject(worksSelectionShape)
+  .refine(randomNeedsSeed.check, randomNeedsSeed.params);
+export type SmartFolderWorkIdsRequest = z.infer<typeof smartFolderWorkIdsRequestSchema>;
 
 const groupByQuerySchema = z.string().transform((key, ctx) => {
   const groupBy = parseGroupByKey(key);

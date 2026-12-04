@@ -15,12 +15,14 @@ import type {
   MissingWork,
   Work,
   WorkPlacement,
+  WorkIdsResponse,
   WorkspacePath,
   WorksPage,
 } from "@mimimilli/shared";
 import { isPathWithin } from "../../lib/path.ts";
 import type {
   ConditionGroupQuery,
+  ConditionWorkIdsQuery,
   ConditionWorksQuery,
   EvalContext,
 } from "../../adapter/condition.ts";
@@ -345,6 +347,21 @@ export class WorkQueryRepository {
 
   /** 条件の木に一致する作品の一覧（ADR-0040）。seed は呼び出し側が渡し、ここでは発行しない */
   queryWorksByCondition(query: ConditionWorksQuery, root: string, ctx: EvalContext): WorksPage {
+    return this.runWorksQuery(
+      {
+        ...this.worksWhere(query, ctx),
+        order: worksOrderOf(query.sort, query.seed),
+        page: query.page,
+        limit: query.limit,
+      },
+      root,
+    );
+  }
+
+  private worksWhere(
+    query: ConditionWorkIdsQuery,
+    ctx: EvalContext,
+  ): { whereSql: string; bindings: Array<string | number> } {
     const compiled = compileCondition(query.condition, ctx);
     const conditions = [compiled.sql];
     const bindings: Array<string | number> = [...compiled.bindings];
@@ -352,16 +369,44 @@ export class WorkQueryRepository {
       conditions.push("works.id IN (SELECT value FROM json_each(?))");
       bindings.push(JSON.stringify(query.ids));
     }
-    return this.runWorksQuery(
-      {
-        whereSql: `WHERE ${conditions.join(" AND ")}`,
-        bindings,
-        order: worksOrderOf(query.sort, query.seed),
-        page: query.page,
-        limit: query.limit,
-      },
-      root,
-    );
+    return { whereSql: `WHERE ${conditions.join(" AND ")}`, bindings };
+  }
+
+  /** 作品一覧と同じ条件・並びの作品IDと、そのうちお気に入りの作品ID。保存値を読めない作品も、一覧の total と同じく数える */
+  queryWorkIdsByCondition(query: ConditionWorkIdsQuery, ctx: EvalContext): WorkIdsResponse {
+    const { whereSql, bindings } = this.worksWhere(query, ctx);
+    const order = worksOrderOf(query.sort, query.seed);
+    const rows = this.db.sqlite
+      .query(
+        `SELECT works.id AS id, work_states.bookmarked AS bookmarked ${WORKS_QUERY_FROM} ${whereSql}${
+          order.sort === "random" ? "" : ` ORDER BY ${worksOrderSql(order.sort)}`
+        }`,
+      )
+      .all(...bindings) as Array<{ id: string; bookmarked: number }>;
+    const ordered =
+      order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows;
+    return {
+      ids: ordered.map((row) => row.id),
+      bookmarkedIds: ordered.filter((row) => row.bookmarked !== 0).map((row) => row.id),
+    };
+  }
+
+  /** 対象の作品のうち、タグごとに付いている作品数 */
+  countTagsOfWorks(workIds: string[]): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const idsChunk of chunk(workIds, SQLITE_IN_CHUNK_SIZE)) {
+      const rows = this.db.sqlite
+        .query(
+          `SELECT tags.name AS name, COUNT(*) AS count
+           FROM main.work_tags AS work_tags
+           INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
+           WHERE work_tags.work_id IN (${inClausePlaceholders(idsChunk.length)})
+           GROUP BY tags.id`,
+        )
+        .all(...idsChunk) as Array<{ name: string; count: number }>;
+      for (const row of rows) counts[row.name] = (counts[row.name] ?? 0) + row.count;
+    }
+    return counts;
   }
 
   private runWorksQuery(

@@ -23,3 +23,6 @@ export interface ConditionGroupQuery {
   /** 返す値の並び。同順位は読み・値の UTF-8 バイト順（降順の並びは両方を逆順） */
   groupSort: GroupSortId;
 }
+
+/** 作品一覧と同じ条件・並びで、ページングなしに作品IDだけを求める入力 */
+export type ConditionWorkIdsQuery = Omit<ConditionWorksQuery, "page" | "limit">;
