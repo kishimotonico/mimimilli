@@ -15,7 +15,7 @@ import { useFocusListOnReturn } from "./useFocusListOnReturn";
 import { useListKeyboardNav } from "../../../shared/ui/useListKeyboardNav";
 import { useRovingIndex } from "./useRovingIndex";
 import { useRevealSelectedWork } from "./useRevealSelectedWork";
-import { useWorkListSelection } from "./useWorkListSelection";
+import { useListKeyDownListener, useWorkListSelection } from "./useWorkListSelection";
 
 // 作品一覧のリスト表示（list/grid のうち list）。ADR-0012 §3 によりレイアウトを固定し、
 // 常に結果面全幅で表示する。
@@ -71,6 +71,7 @@ export default function WorkListPane({
 
   useFocusListOnReturn(isPending, works.length, virtualItems.length);
   useWorkResultsDismiss(count > 0, clear, scrollRef, ".mll-wrow");
+  useListKeyDownListener(scrollRef, onListKeyDown);
 
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null);
   const setListContainer = useCallback(
@@ -146,7 +147,6 @@ export default function WorkListPane({
       <div
         ref={setListContainer}
         data-work-list
-        onKeyDown={onListKeyDown}
         tabIndex={works.length === 0 ? -1 : undefined}
         className="mle-col__list outline-none"
       >

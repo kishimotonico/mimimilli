@@ -29,6 +29,7 @@ beforeEach(() => {
   sizeMock = mockElementSize(300, 600);
   mockApi({
     "GET /api/smart-folders/:id/works": buildWorksPage([WORK]),
+    "GET /api/smart-folders/:id/work-ids": { ids: [WORK.id], bookmarkedIds: [] },
     "GET /api/settings": buildSettings({ rootFolder: "/root" }),
     "GET /api/tag-prefixes": [],
     "GET /api/smart-folders": defaultSmartFolders(),

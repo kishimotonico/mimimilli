@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, type RefObject } from "react";
 import type { WorkListItem } from "@mimimilli/shared";
 import { useLatest } from "../../../shared/lib/useLatest";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
@@ -63,4 +63,17 @@ export function useWorkListSelection(
   );
 
   return { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown };
+}
+
+/** 一覧のスクロール要素の keydown を受ける。フォーカスが一覧の中にあるときだけ届く */
+export function useListKeyDownListener(
+  ref: RefObject<HTMLElement | null>,
+  handler: (event: KeyboardEvent) => void,
+): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.addEventListener("keydown", handler);
+    return () => el.removeEventListener("keydown", handler);
+  }, [ref, handler]);
 }

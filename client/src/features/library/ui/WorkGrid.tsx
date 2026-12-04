@@ -25,7 +25,7 @@ import { useFocusListOnReturn } from "./useFocusListOnReturn";
 import { useListKeyboardNav } from "../../../shared/ui/useListKeyboardNav";
 import { useRovingIndex } from "./useRovingIndex";
 import { useRevealSelectedWork } from "./useRevealSelectedWork";
-import { useWorkListSelection } from "./useWorkListSelection";
+import { useListKeyDownListener, useWorkListSelection } from "./useWorkListSelection";
 import { firstFlatIndexOfRow, rowIndexOfFlatIndex } from "../../../shared/lib/gridNavigation";
 import WorkGridVirtualContent from "./workGrid/WorkGridVirtualContent";
 
@@ -100,6 +100,7 @@ export default function WorkGrid({
   useWorkGridWheelZoom(paneRef, safeTileSize, setTileSize);
   useFocusListOnReturn(isPending, works.length, virtualItems.length);
   useWorkResultsDismiss(count > 0, clear, scrollRef, ".mll-grid-tile");
+  useListKeyDownListener(scrollRef, onListKeyDown);
   const moveTileFocus = useListKeyboardNav({
     containerEl: gridEl,
     justifiedTiles: isJustified ? (justifiedLayout?.tiles ?? null) : null,
@@ -154,7 +155,6 @@ export default function WorkGrid({
         <div
           ref={scrollRef}
           data-work-list
-          onKeyDown={onListKeyDown}
           tabIndex={works.length === 0 ? -1 : undefined}
           className="mll-grid-scroll outline-none"
         >
