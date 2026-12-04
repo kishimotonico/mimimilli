@@ -53,7 +53,7 @@ describe("登録解除後のフォーカス", () => {
     expect(deselectLibraryWorkIfSelected(route, "b")).toBeNull();
   });
 
-  it("詳細ページから戻った一覧は、取得中は待ち、描画されたら一度だけ移して要求を消す", () => {
+  it("作品ページから戻った一覧は、取得中は待ち、描画されたら一度だけ移して要求を消す", () => {
     function Host({ pending }: { pending: boolean }) {
       useFocusListOnReturn(pending, 2, 2);
       return null;

@@ -204,7 +204,7 @@ describe("TopBar の検索入力", () => {
   it("作品ページでEnterを確定するとライブラリへ移り、直前の選択作品はプレビューに残す（意図した挙動）", () => {
     const store = createStore();
     seedAppMode(store, { workPage: "RJ501012" });
-    // 全画面詳細を開く前にライブラリ側で選択していた作品。検索確定はプレビュー文脈を
+    // 作品ページを開く前にライブラリ側で選択していた作品。検索確定はプレビュー文脈を
     // 壊さない設計とし、クリアしない（クリアしてもプレビューが空になるだけで得るものがない）。
     seedLibraryRoute(store, { selectedWorkId: "RJ501011" });
     const queryClient = new QueryClient({

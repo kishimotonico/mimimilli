@@ -152,7 +152,7 @@ test("音量スライダーを掴んでスライダーの外で離しても、�
   const minis = page.locator(".mle-focus__minicontrols");
   const viewport = page.viewportSize()!;
   await page.mouse.move(viewport.width / 2, viewport.height / 2);
-  await expect(minis.getByRole("button", { name: "一時停止" })).toBeVisible();
+  await expect(minis.getByRole("button", { name: "一時停止", exact: true })).toBeVisible();
 
   const thumb = minis.getByRole("slider", { name: "音量" });
   const box = (await thumb.boundingBox())!;
@@ -165,7 +165,7 @@ test("音量スライダーを掴んでスライダーの外で離しても、�
   await page.mouse.up();
 
   await expect(thumb).toHaveAttribute("aria-valuenow", "100");
-  await expect(minis.getByRole("button", { name: "一時停止" })).toBeVisible();
+  await expect(minis.getByRole("button", { name: "一時停止", exact: true })).toBeVisible();
   assertNoErrors(tracker);
 });
 
@@ -181,10 +181,10 @@ test("バーの ⤢ で開いた直後に Space で再生と一時停止が切�
   const viewport = page.viewportSize()!;
   await page.mouse.move(viewport.width / 2, viewport.height / 2);
   const minis = page.locator(".mle-focus__minicontrols");
-  await expect(minis.getByRole("button", { name: "一時停止" })).toBeVisible();
+  await expect(minis.getByRole("button", { name: "一時停止", exact: true })).toBeVisible();
 
   await page.keyboard.press("Space");
-  await expect(minis.getByRole("button", { name: "再生" })).toBeVisible();
+  await expect(minis.getByRole("button", { name: "再生", exact: true })).toBeVisible();
   await expect(focusMode(page)).toBeVisible();
 
   const seek = page.getByTestId("focus-seek-row").getByRole("slider").first();

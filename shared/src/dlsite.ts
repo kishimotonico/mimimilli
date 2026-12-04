@@ -192,7 +192,7 @@ export function hasRjCode<T extends Pick<DlsiteState, "rjCode">>(
 
 /** RJコードが未検出のまま放置されている作品か（ユーザーが明示的にスキップした作品は除く）。
  *  `rjCode === ""` はユーザーが明示的にRJコードなしとした状態であり、未検出には含めない。
- *  作品詳細の警告で判定基準を一致させるための正典 */
+ *  作品ページの警告で判定基準を一致させるための正典 */
 export function isRjCodeMissing(state: Pick<DlsiteState, "rjCode" | "status">): boolean {
   return state.rjCode === null && state.status !== "skipped";
 }
@@ -338,7 +338,7 @@ export function mergeAppliedDlsiteTags(
   return dedupeTags([...kept, ...added]);
 }
 
-/** 作品詳細の適用で、作品側の現在値 */
+/** 作品ページの適用で、作品側の現在値 */
 export interface DlsiteWorkCurrent {
   title: string;
   tags: readonly NormalizedTag[];
@@ -381,7 +381,7 @@ function currentDlsiteUrl(urls: readonly { url: string }[]): string | null {
   return urls.find((entry) => isDlsiteUrl(entry.url))?.url ?? null;
 }
 
-/** 作品詳細の適用の差分。クライアントの確認ダイアログとサーバーの適用が同じ関数を使う */
+/** 作品ページの適用の差分。クライアントの確認ダイアログとサーバーの適用が同じ関数を使う */
 export function computeDlsiteWorkDiff(
   current: DlsiteWorkCurrent,
   info: DlsiteWorkInfo,
@@ -475,7 +475,7 @@ export interface DlsiteApplyPlan {
   dlsite: MetaDlsiteState;
 }
 
-/** 作品詳細の適用でメタに書く内容を決める。選ばれていて差分のある項目だけを書く。real/fixture が共有する */
+/** 作品ページの適用でメタに書く内容を決める。選ばれていて差分のある項目だけを書く。real/fixture が共有する */
 export function planDlsiteApply(
   current: DlsiteWorkCurrent & { dlsite: MetaDlsiteState },
   info: DlsiteWorkInfo,
@@ -593,7 +593,7 @@ export function planDlsiteRegistration(input: {
   };
 }
 
-/** 作品詳細で入力できるRJコード。空文字はコードなしの明示 */
+/** 作品ページで入力できるRJコード。空文字はコードなしの明示 */
 const dlsiteRjCodeInputSchema = z.union([z.literal(""), rjCodeFormatSchema]);
 
 /** PATCH /api/dlsite/:id。状態変更は正本 CAS のため sourceRevision 必須。 */

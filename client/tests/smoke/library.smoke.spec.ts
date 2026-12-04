@@ -387,7 +387,7 @@ test("作品ページから登録解除すると、ライブラリへ戻って�
   await expect(page).toHaveURL(/\/library\//);
   await expect(page.locator(`[data-work-id="${neighborId}"]`)).toBeFocused();
 
-  // 解除した作品の詳細の取り直しが404になることが、ライブラリへ戻る合図（詳細ページでは複数回起きうる）
+  // 解除した作品の詳細の取り直しが404になることが、ライブラリへ戻る合図（作品ページでは複数回起きうる）
   assertNoErrors(tracker, [{ status: 404, url: new RegExp(`/api/works/${id}$`) }]);
 });
 
