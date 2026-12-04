@@ -67,6 +67,7 @@ export default function PlaybackOptionsMenu({
             type="button"
             className={cn("mle-popup__tbtn", (hasPoint || channelSwap) && "is-on")}
             aria-label={text}
+            data-player-control
           >
             <I.sliders size={16} />
           </button>
