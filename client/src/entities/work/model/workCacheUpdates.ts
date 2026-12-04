@@ -163,7 +163,10 @@ export async function updateCachesAfterBulkBookmarkFailure(
   queryClient: QueryClient,
   workIds: readonly string[],
 ): Promise<void> {
-  await Promise.all([invalidateWorksOf(queryClient, workIds), invalidateWorkStateViews(queryClient)]);
+  await Promise.all([
+    invalidateWorksOf(queryClient, workIds),
+    invalidateWorkStateViews(queryClient),
+  ]);
 }
 
 /** タグの一括付与・解除の後（成功・失敗とも）。正本が変わった作品の詳細・編集基準と、一覧・グループ・タグ・件数を取り直す */

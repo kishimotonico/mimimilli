@@ -429,7 +429,10 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return changeWorkTag(id, tag, "remove").result;
     },
 
-    async bulkAddWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkChangeResult> {
+    async bulkAddWorkTag(
+      ids: readonly string[],
+      tag: NormalizedTag,
+    ): Promise<WorkBulkChangeResult> {
       return bulkChangeWorkTag(ids, tag, "add");
     },
 

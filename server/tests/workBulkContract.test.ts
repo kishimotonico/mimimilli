@@ -31,7 +31,10 @@ contract("work-ids は作品一覧と同じ条件・並びで、件数が total 
   const res = await harness.json("/api/smart-folders/all/work-ids?sort=title-desc");
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { ids: [c, b, a], bookmarkedIds: [b] });
-  assert.equal(res.body.ids.length, (await harness.json("/api/smart-folders/all/works?sort=title-desc")).body.total);
+  assert.equal(
+    res.body.ids.length,
+    (await harness.json("/api/smart-folders/all/works?sort=title-desc")).body.total,
+  );
 
   const filtered = await harness.json("/api/smart-folders/all/work-ids?sort=title-asc&tags=y");
   assert.deepEqual(filtered.body, { ids: [a], bookmarkedIds: [] });
@@ -108,7 +111,8 @@ contract("一括の登録解除は解除できた作品と失敗した作品を�
   assert.deepEqual(res.body, { deletedIds: [a, b], failedIds: [MISSING] });
   assert.equal((await harness.json(`/api/works/${a}`)).status, 404);
   assert.equal((await harness.json(`/api/works/${c}`)).status, 200);
-  assert.deepEqual((await harness.json("/api/smart-folders/all/work-ids?sort=title-asc")).body.ids, [
-    c,
-  ]);
+  assert.deepEqual(
+    (await harness.json("/api/smart-folders/all/work-ids?sort=title-asc")).body.ids,
+    [c],
+  );
 });

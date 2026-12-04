@@ -268,7 +268,9 @@ export function useBulkBookmarkWorksMutation() {
   });
 }
 
-function useBulkTagMutation(mutationFn: (variables: BulkWorkTagVariables) => Promise<WorkBulkChangeResult>) {
+function useBulkTagMutation(
+  mutationFn: (variables: BulkWorkTagVariables) => Promise<WorkBulkChangeResult>,
+) {
   const queryClient = useQueryClient();
   return useMutation<WorkBulkChangeResult, Error, BulkWorkTagVariables>({
     mutationFn,
