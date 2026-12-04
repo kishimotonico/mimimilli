@@ -442,19 +442,32 @@ test("読み直して結果が変わると、snapshotのoutcomeと有効期限�
   assert.equal(cache.cleanupExpired(), 0);
 });
 
-test("okだったsnapshotが新しい版で解析失敗になると、parse_errorの有効期限になる", (t) => {
-  const { open } = setup(t);
+test("okだったsnapshotが新しい版で解析失敗になっても期限は縮まず、次の版で読めれば通信なしでokに戻る", (t) => {
+  const { open, setClock } = setup(t);
   const cache = open();
   cache.recordSuccess({
     productCode: CODE,
     contentType: HTML_CONTENT_TYPE,
-    html: "<html><body>タイトルなし</body></html>",
+    html: sampleWorkHtml(CODE, { cover: false }),
     parse: { parserVersion: DLSITE_PARSER_VERSION - 1, info: SAMPLE_INFO },
   });
-  const resolution = createDlsiteProductResolver(cache, DLSITE_PARSER)(CODE);
-  assert.ok(resolution.kind === "html" && !resolution.result.ok);
-  assert.equal(resolution.outcome, "parse_error");
-  assert.equal(resolution.expiresAt, 1_000 + TTL.parse_error);
+  setClock(1_000 + TTL.parse_error + 10);
+
+  const regressed = createDlsiteProductResolver(cache, {
+    version: DLSITE_PARSER_VERSION,
+    parse: (_html, code) => ({ ok: false, kind: "parse_error", message: `退行（${code}）` }),
+  })(CODE);
+  assert.ok(regressed.kind === "html" && !regressed.result.ok);
+  assert.equal(regressed.outcome, "parse_error");
+  assert.equal(regressed.expiresAt, 1_000 + TTL.ok);
+
+  const fixed = createDlsiteProductResolver(cache, {
+    version: DLSITE_PARSER_VERSION + 1,
+    parse: parseDlsiteHtml,
+  })(CODE);
+  assert.ok(fixed.kind === "html" && fixed.result.ok);
+  assert.equal(fixed.outcome, "ok");
+  assert.equal(fixed.expiresAt, 1_000 + TTL.ok);
 });
 
 test("parse_errorのsnapshotは、記録したパーサー版が違えば通信せず読み直し、読めれば成功になる", (t) => {

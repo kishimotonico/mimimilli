@@ -354,7 +354,8 @@ export class DlsiteCache {
 
   /**
    * 読み直して得た解析結果を、対応するsnapshot（取得時刻が一致するもの）へ保存する。
-   * snapshotのoutcomeと有効期限も、解析結果から導いて同じトランザクションで更新する。
+   * snapshotのoutcomeも解析結果から導いて同じトランザクションで更新する。有効期限は
+   * 取得時刻 + 新しいoutcomeのTTLまで延ばすだけで、縮めない（パーサーの退行でHTMLを失効させないため）。
    */
   writeParsed(keyInput: DlsiteCacheKey, contentFetchedAt: number, parsed: DlsiteParseRecord): void {
     const key = normalizeKey(keyInput);
@@ -364,7 +365,8 @@ export class DlsiteCache {
     this.sqlite.transaction(() => {
       const updated = this.sqlite
         .query(
-          `UPDATE dlsite_html_snapshots SET outcome = ?, content_expires_at = ?
+          `UPDATE dlsite_html_snapshots
+           SET outcome = ?, content_expires_at = MAX(content_expires_at, ?)
            WHERE store = ? AND product_code = ? AND representation = ? AND content_fetched_at = ?`,
         )
         .run(outcome, expiresAt, key.store, key.productCode, key.representation, contentFetchedAt);

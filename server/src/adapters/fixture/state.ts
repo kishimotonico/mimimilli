@@ -217,15 +217,13 @@ export function fixtureDlsiteCoverKey(coverUrl: string): string {
   return createHash("sha256").update(coverUrl).digest("hex");
 }
 
-/** 選んだカバーを適用できない理由。適用できる・カバーが無いときは null。画像として読めないものは contentType が image/ でないキャッシュ */
+/** 選んだカバーを適用できない理由。適用できる・カバーが無いときは null。fixtureのカバーは常に画像として読める */
 export function fixtureCoverSkipReason(
   state: FixtureState,
   coverUrl: string | null,
 ): DlsiteCoverSkipReason | null {
   if (coverUrl === null) return null;
-  const cached = state.dlsiteCovers.get(fixtureDlsiteCoverKey(coverUrl));
-  if (!cached) return "not_cached";
-  return cached.contentType.startsWith("image/") ? null : "unreadable";
+  return state.dlsiteCovers.has(fixtureDlsiteCoverKey(coverUrl)) ? null : "not_cached";
 }
 
 /** 適用できるカバーがキャッシュにあるか。DLsiteへは取りに行かない */

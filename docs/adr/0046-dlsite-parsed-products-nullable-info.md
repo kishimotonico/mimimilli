@@ -12,17 +12,21 @@
 
 - `dlsite_parsed_products.info_json` を NULL 可にし、NULL を解析失敗とする。行は snapshot の `content_fetched_at` とパーサー版で照合し、1行で成功か失敗かが決まる
 - 失敗用の別テーブルは作らない
-- snapshot の `outcome` は解析結果から導き、呼び出し側からは渡さない。読み直して結果が変わったときは、`outcome` と `content_expires_at` を解析結果の行と同じトランザクションで更新する。`parse_error` が読めれば `ok` の TTL に、`ok` が読めなくなれば `parse_error` の TTL になる
+- snapshot の `outcome` は解析結果から導き、呼び出し側からは渡さない。読み直して結果が変わったときは、`outcome` を解析結果の行と同じトランザクションで更新する
+- `content_expires_at` は、現在の期限と「取得時刻 + 新しい `outcome` の TTL」の大きいほうにし、延ばすだけで縮めない。パーサーが退行して `ok` の snapshot が読めなくなっても、HTML を失効させない。次の版で読めれば通信せずに `ok` へ戻る
 
 ## 帰結
 
 - 解析失敗も、記録した版が現行と違えば通信せずに読み直される
 - 既存のキャッシュDBの `dlsite_parsed_products` は `info_json TEXT NOT NULL` のままで、`CREATE TABLE IF NOT EXISTS` では制約が変わらない。移行処理は持たず、次の手動手順でテーブルを作り直す。解析結果はHTML snapshotから再構築されるので、失われるものはない（HTML・カバーのキャッシュは消えない）
 
+サーバーを止めてから実行する。次は既定のパスでの例で、`MIMIMILLI_DLSITE_CACHE_DB` を指定している場合はそのファイルを指す。
+
 ```sh
-# サーバーを止めてから実行する。既定のDBはデータルート配下の db/dlsite-cache.sqlite
-# （MIMIMILLI_DLSITE_CACHE_DB を指定している場合はそのファイル）
-sqlite3 <データルート>/db/dlsite-cache.sqlite 'DROP TABLE dlsite_parsed_products;'
+# Linux
+sqlite3 "${XDG_DATA_HOME:-$HOME/.local/share}/mimimilli/db/dlsite-cache.sqlite" "DROP TABLE dlsite_parsed_products;"
+# Windows、cmd
+sqlite3 "%LOCALAPPDATA%\mimimilli\db\dlsite-cache.sqlite" "DROP TABLE dlsite_parsed_products;"
 ```
 
-サーバーを起動し直すと、新しい定義でテーブルが作られる。解析結果は次に読まれたときにHTMLから1回だけ解析して書き戻される。
+サーバーを起動し直すと、新しい定義でテーブルが作られる。解析結果は次に読まれたときにHTMLから1回だけ解析して書き戻される。DROP する前に起動すると、解析失敗を保存する経路が NOT NULL 制約のエラーになる（成功の保存は動く）。

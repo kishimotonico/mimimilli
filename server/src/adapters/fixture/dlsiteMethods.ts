@@ -86,12 +86,12 @@ export function createDlsiteMethods(
     return result;
   }
 
-  /** realのprefetchCoverと同じ規則。forceでなければキャッシュ済み・失敗の記録がTTL内なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
+  /** realのprefetchCoverと同じ規則。キャッシュ済み・失敗の記録がTTL内（forceなら無視）なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
   function prefetchCover(key: string, info: DlsiteWorkInfo, force: boolean): void {
     if (info.coverUrl === null) return;
     const coverKey = fixtureDlsiteCoverKey(info.coverUrl);
     const now = Date.now();
-    if (!force && state.dlsiteCovers.has(coverKey)) return;
+    if (state.dlsiteCovers.has(coverKey)) return;
     if (!force && (state.dlsiteCoverFailures.get(coverKey) ?? 0) > now) return;
     if (key === FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE) {
       state.dlsiteCoverFailures.set(coverKey, now + DEFAULT_DLSITE_CACHE_TTLS_MS.error);
