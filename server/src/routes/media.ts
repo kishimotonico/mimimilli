@@ -7,7 +7,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { Hono, type Context } from "hono";
-import { getBunServer } from "hono/bun";
+import { disableIdleTimeout } from "../lib/idleTimeout.ts";
 import {
   DLSITE_COVER_KEY_PATTERN,
   coverQuerySchema,
@@ -16,15 +16,6 @@ import {
 } from "@mimimilli/shared";
 import type { CoverDescriptor, DataAdapter, MediaLocation } from "../adapter/index.ts";
 import { invalidRequest, notFound } from "../lib/httpError.ts";
-
-/** Bunのidle timeoutは配信中のストリーミング接続にも適用されるため、リクエスト単位で無効化する。 */
-function disableIdleTimeout(c: Context): void {
-  if (!c.env) return;
-  const server = getBunServer(c) as { timeout?: (req: Request, seconds: number) => void };
-  if (server.timeout) {
-    server.timeout(c.req.raw, 0);
-  }
-}
 
 /** Range判定で416等になりうる経路は、ストリーミング応答（200/206）が確定した場合にだけ idle timeout を無効化する。 */
 function disableIdleTimeoutForStream(c: Context, response: Response): Response {

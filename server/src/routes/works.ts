@@ -23,6 +23,7 @@ import {
 } from "@mimimilli/shared";
 import { InvalidResumeError, WorkRegisterError } from "../errors.ts";
 import type { DataAdapter } from "../adapter/index.ts";
+import { disableIdleTimeout } from "../lib/idleTimeout.ts";
 import { conflict, invalidRequest, notFound, throwSourceCommandError } from "../lib/httpError.ts";
 import { readJsonBody } from "../lib/jsonBody.ts";
 
@@ -116,6 +117,7 @@ export function worksRoute(adapter: DataAdapter): Hono {
   });
 
   app.post("/works/bulk/tags/add", async (c) => {
+    disableIdleTimeout(c);
     const { ids, tag } = await readJsonBody(
       c,
       workBulkTagBodySchema,
@@ -125,6 +127,7 @@ export function worksRoute(adapter: DataAdapter): Hono {
   });
 
   app.post("/works/bulk/tags/remove", async (c) => {
+    disableIdleTimeout(c);
     const { ids, tag } = await readJsonBody(
       c,
       workBulkTagBodySchema,
@@ -139,6 +142,7 @@ export function worksRoute(adapter: DataAdapter): Hono {
   });
 
   app.post("/works/bulk/unregister", async (c) => {
+    disableIdleTimeout(c);
     const { ids } = await readJsonBody(c, workBulkIdsBodySchema, "作品IDの一覧が不正です");
     return c.json(await adapter.bulkUnregisterWorks(ids));
   });
@@ -150,6 +154,7 @@ export function worksRoute(adapter: DataAdapter): Hono {
   });
 
   app.post("/works/unregister-missing", async (c) => {
+    disableIdleTimeout(c);
     return c.json(await adapter.unregisterMissingWorks());
   });
 

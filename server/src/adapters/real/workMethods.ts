@@ -14,6 +14,7 @@ import type {
   WorkBookmarkPatch,
   WorkBookmarkResult,
   WorkBulkChangeResult,
+  WorkBulkTagResult,
   WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkCreateResponse,
@@ -49,6 +50,7 @@ import { identityConflictMetaPath, identityConflictPathOf, resolveWithin } from 
 import { Scanner } from "./scanner.ts";
 import { logDataIntegritySkips, toDataIntegrityWarning } from "./dataIntegrity.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
+import { createEventLoopYielder } from "../../lib/eventLoopYield.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
@@ -189,12 +191,15 @@ export function createWorkMethods(deps: {
     ids: readonly string[],
     tag: NormalizedTag,
     mode: "add" | "remove",
-  ): Promise<WorkBulkChangeResult> {
+  ): Promise<WorkBulkTagResult> {
     const changedIds: string[] = [];
     const failedIds: string[] = [];
     const written: VerifiedMetaSource[] = [];
+    const yieldToEventLoop = createEventLoopYielder();
+    let pendingIds: string[] = [];
     try {
       for (const id of ids) {
+        await yieldToEventLoop();
         try {
           const { verified, changed } = writeWorkTag(id, tag, mode);
           if (!verified) failedIds.push(id);
@@ -213,12 +218,14 @@ export function createWorkMethods(deps: {
       }
     } finally {
       // 全体の失敗で止まるときも、書けた source は一覧へ反映してから例外を返す
-      await projectWritten(written);
+      pendingIds = await projectWritten(written);
     }
-    return { changedIds, failedIds };
+    return { changedIds, failedIds, pendingIds };
   }
 
-  async function projectWritten(written: readonly VerifiedMetaSource[]): Promise<void> {
+  /** 一覧へ反映できなかった（published にならなかった）作品のIDを返す */
+  async function projectWritten(written: readonly VerifiedMetaSource[]): Promise<string[]> {
+    const pendingIds: string[] = [];
     for (const part of chunk([...written], BULK_PROJECTION_CHUNK_SIZE)) {
       const outcomes = await scanner.projectPreparedBatch(
         part.map((verified) => prepareSingleMeta(verified.metaPath, verified.source)),
@@ -227,19 +234,24 @@ export function createWorkMethods(deps: {
       );
       outcomes.forEach((outcome, index) => {
         if (outcome.status === "published") return;
+        const workId = part[index]!.source.meta.id;
+        pendingIds.push(workId);
         scanLogger.warn("タグの一括操作の一覧への反映が保留になりました", {
-          workId: part[index]!.source.meta.id,
+          workId,
           reason: outcome.reason,
         });
       });
     }
+    return pendingIds;
   }
 
-  function unregisterEach(ids: readonly string[]): WorkBulkUnregisterResult {
+  async function unregisterEach(ids: readonly string[]): Promise<WorkBulkUnregisterResult> {
     const root = requireRoot();
     const deletedIds: string[] = [];
     const failedIds: string[] = [];
+    const yieldToEventLoop = createEventLoopYielder();
     for (const id of ids) {
+      await yieldToEventLoop();
       try {
         if (unregisterWork(catalog, user, root, id)) deletedIds.push(id);
         else failedIds.push(id);
@@ -420,7 +432,7 @@ export function createWorkMethods(deps: {
     },
 
     async unregisterMissingWorks(): Promise<UnregisterMissingWorksResult> {
-      const { deletedIds, failedIds } = unregisterEach(query.listWorkIdsByStatus("missing"));
+      const { deletedIds, failedIds } = await unregisterEach(query.listWorkIdsByStatus("missing"));
       return { deletedCount: deletedIds.length, failedCount: failedIds.length };
     },
 
@@ -459,17 +471,14 @@ export function createWorkMethods(deps: {
       return changeWorkTag(id, tag, "remove");
     },
 
-    async bulkAddWorkTag(
-      ids: readonly string[],
-      tag: NormalizedTag,
-    ): Promise<WorkBulkChangeResult> {
+    async bulkAddWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkTagResult> {
       return bulkChangeWorkTag(ids, tag, "add");
     },
 
     async bulkRemoveWorkTag(
       ids: readonly string[],
       tag: NormalizedTag,
-    ): Promise<WorkBulkChangeResult> {
+    ): Promise<WorkBulkTagResult> {
       return bulkChangeWorkTag(ids, tag, "remove");
     },
 

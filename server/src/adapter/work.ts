@@ -10,6 +10,7 @@ import type {
   WorkBookmarkPatch,
   WorkBookmarkResult,
   WorkBulkChangeResult,
+  WorkBulkTagResult,
   WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkCreateResponse,
@@ -66,9 +67,9 @@ export interface WorkAdapter {
   /** お気に入りの一括設定。値が変わった作品と、存在しない作品を返す */
   bulkPatchBookmark(ids: readonly string[], bookmarked: boolean): Promise<WorkBulkChangeResult>;
   /** 作品ごとに正本を読んで書く。付いている作品は changedIds に入れない。失敗しても残りを続ける */
-  bulkAddWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkChangeResult>;
+  bulkAddWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkTagResult>;
   /** bulkAddWorkTag の逆。付いていない作品は changedIds に入れない */
-  bulkRemoveWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkChangeResult>;
+  bulkRemoveWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkTagResult>;
   /** 登録解除。失敗しても残りを続け、存在しない作品は failedIds に入れる */
   bulkUnregisterWorks(ids: readonly string[]): Promise<WorkBulkUnregisterResult>;
   /** 対象の作品のうち、タグごとに付いている作品数 */

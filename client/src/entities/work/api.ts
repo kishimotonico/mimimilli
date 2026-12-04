@@ -34,11 +34,13 @@ import {
   workEditSnapshotSchema,
   workSourceMutationResultSchema,
   workBulkChangeResultSchema,
+  workBulkTagResultSchema,
   workBulkTagCountsSchema,
   workBulkUnregisterResultSchema,
   type WorkBookmarkPatch,
   type WorkBookmarkResult,
   type WorkBulkChangeResult,
+  type WorkBulkTagResult,
   type WorkBulkUnregisterResult,
   type WorkEditSnapshot,
   type WorkSourceMutationResult,
@@ -124,16 +126,16 @@ export async function bulkSetWorkBookmark(
 export async function bulkAddWorkTag(
   ids: readonly string[],
   tag: string,
-): Promise<WorkBulkChangeResult> {
-  return postParsed(workBulkChangeResultSchema, "/works/bulk/tags/add", { ids, tag });
+): Promise<WorkBulkTagResult> {
+  return postParsed(workBulkTagResultSchema, "/works/bulk/tags/add", { ids, tag });
 }
 
 /** 作品からまとめてタグを外す（元に戻す用）。付いていない作品は changedIds に入らない */
 export async function bulkRemoveWorkTag(
   ids: readonly string[],
   tag: string,
-): Promise<WorkBulkChangeResult> {
-  return postParsed(workBulkChangeResultSchema, "/works/bulk/tags/remove", { ids, tag });
+): Promise<WorkBulkTagResult> {
+  return postParsed(workBulkTagResultSchema, "/works/bulk/tags/remove", { ids, tag });
 }
 
 /** 対象の作品のうち、タグごとに付いている作品数（付いていないタグは含まれない） */
