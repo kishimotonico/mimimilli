@@ -62,6 +62,7 @@ test("POST /api/works/unregister-missing: fixtureアダプタでmissingのみを
   const baseWork: Omit<WorkSummary, "id" | "status"> = {
     title: "テスト作品",
     cover: null,
+    placementKind: "folder",
     physicalPath: "/library/test",
     totalDurationSec: 0,
     addedAt: "2025-01-01T00:00:00.000Z",

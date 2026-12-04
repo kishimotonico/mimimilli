@@ -14,6 +14,7 @@ function makeWork(id: string, overrides: Partial<WorkSummary> = {}): FixtureSeed
     title: `作品 ${id}`,
     cover: null,
     status: "ok",
+    placementKind: "folder",
     physicalPath: `/library/${id}`,
     totalDurationSec: 0,
     addedAt: "2026-01-01T00:00:00.000Z",

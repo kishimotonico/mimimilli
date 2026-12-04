@@ -65,6 +65,7 @@ function missingFixtureWork(
     title,
     cover: null,
     status: "missing",
+    placementKind: "folder",
     physicalPath: overrides.physicalPath ?? `/library/${rjCode}_${title}`,
     totalDurationSec: 0,
     addedAt: "2025-01-01T00:00:00.000Z",

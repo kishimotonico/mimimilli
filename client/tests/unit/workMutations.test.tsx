@@ -31,6 +31,7 @@ function makeWork(id: string): Work {
     coverKind: "none",
     coverImage: null,
     status: "ok",
+    placementKind: "folder",
     physicalPath: `/lib/${id}`,
     totalDurationSec: 0,
     addedAt: "2025-01-01T00:00:00.000Z",

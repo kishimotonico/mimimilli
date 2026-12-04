@@ -21,6 +21,7 @@ function makeSummary(
     title: overrides.title ?? `作品 ${overrides.id}`,
     cover: overrides.cover ?? null,
     status: overrides.status ?? "ok",
+    placementKind: overrides.placementKind ?? "folder",
     totalDurationSec: overrides.totalDurationSec ?? 60,
     addedAt: overrides.addedAt ?? "2026-07-19T00:00:00.000Z",
     errorMessage: overrides.errorMessage ?? null,
