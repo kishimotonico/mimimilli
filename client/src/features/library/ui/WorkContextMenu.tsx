@@ -11,7 +11,6 @@ import { AnimatePresence } from "motion/react";
 import { useSetAtom } from "jotai";
 import type { WorkListItem } from "@mimimilli/shared";
 import { openWorkInFilesAtom } from "../../../entities/file-system/model/navigationAtoms";
-import { I } from "../../../shared/ui/Icon";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
@@ -174,7 +173,6 @@ function DesktopWorkContextMenu({
                     }
                     className={menuItemClass()}
                   >
-                    <I.folder size={14} />
                     <span className={MENU_LABEL_CLASS}>ファイルで開く</span>
                   </Menu.Item>
                 )}
