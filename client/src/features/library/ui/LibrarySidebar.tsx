@@ -7,11 +7,13 @@ import { computeCollectionStatsDisplay } from "../model/libraryPresentation";
 import { isRefined } from "../model/saveSearch";
 import { useOpenSaveDialog } from "../model/useSaveSearch";
 import { useLibraryNavigation } from "../model/useLibraryNavigation";
+import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
 import LibrarySidebarPanel, { type SidebarFolders } from "./LibrarySidebarPanel";
 
 /** ライブラリ・作品ページの左に出るサイドバー1本（ADR-0041）。シェルのスロットへ渡す */
 export default function LibrarySidebar() {
   const nav = useLibraryNavigation();
+  const bulk = useLibraryBulkActions();
   const openSaveDialog = useOpenSaveDialog(nav.foldersStatus === "ready" ? nav.view : null);
   const mode = useAtomValue(appModeAtom);
   const setAppMode = useSetAtom(setAppModeAtom);
@@ -49,6 +51,10 @@ export default function LibrarySidebar() {
       }}
       onOpenGroupValue={nav.openGroupValue}
       onAddTag={nav.addTag}
+      onDropWorks={(action, ids) => {
+        if (action.kind === "bookmark") void bulk.setBookmark(ids, true);
+        else void bulk.addTag(ids, action.tag);
+      }}
     />
   );
 }

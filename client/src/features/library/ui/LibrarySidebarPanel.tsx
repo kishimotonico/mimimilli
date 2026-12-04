@@ -19,6 +19,7 @@ import { formatDuration } from "../../../shared/lib/format";
 import { smartFolderDialogAtom } from "../model/atoms";
 import { buildFilterTag, type CollectionStatsDisplay } from "../model/libraryPresentation";
 import { buildSidebarRows } from "../model/sidebarRows";
+import type { WorkDropAction } from "../model/workDrag";
 import { missingTemplates } from "../model/smartFolderEditing";
 import { useSidebarReorder } from "./useSidebarReorder";
 import { useSidebarWorkDrop } from "./useSidebarWorkDrop";
@@ -49,6 +50,8 @@ interface LibrarySidebarPanelProps {
   onOpenGroupValue: (folderId: string, group: string) => void;
   /** クイックオーバーレイの追加ボタン */
   onAddTag: (tag: NormalizedTag) => void;
+  /** 作品が行へ落ちた。お気に入りにする／タグを付ける */
+  onDropWorks: (action: WorkDropAction, ids: readonly string[]) => void;
 }
 
 /** props は開いているライブラリの状態とその操作（LibrarySidebar が view・route から渡す）。
@@ -64,6 +67,7 @@ export default function LibrarySidebarPanel({
   onOpenFolder,
   onOpenGroupValue,
   onAddTag,
+  onDropWorks,
 }: LibrarySidebarPanelProps) {
   const editor = useSmartFolderEditor();
   const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
@@ -89,6 +93,7 @@ export default function LibrarySidebarPanel({
     enabled: workDropEnabled,
     scrollRef,
     onDragStart: closeOverlay,
+    onDrop: onDropWorks,
   });
 
   const { saving: reordering } = useSidebarReorder({

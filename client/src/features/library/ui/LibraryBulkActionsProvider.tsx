@@ -86,10 +86,12 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
       }
       const changed = result.changedIds.length;
       if (changed === 0) {
-        toast.show({
-          message: bookmarked ? "すでにお気に入りです" : "お気に入りに入っていません",
-          variant: "success",
-        });
+        if (hasUnchanged(ids, result)) {
+          toast.show({
+            message: bookmarked ? "すでにお気に入りです" : "お気に入りに入っていません",
+            variant: "success",
+          });
+        }
       } else {
         let undone = false;
         toast.show({
@@ -137,7 +139,9 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
       }
       const changed = result.changedIds.length;
       if (changed === 0) {
-        toast.show({ message: `すでに「${tag}」が付いています`, variant: "success" });
+        if (hasUnchanged(ids, result)) {
+          toast.show({ message: `すでに「${tag}」が付いています`, variant: "success" });
+        }
       } else {
         let undone = false;
         toast.show({
@@ -198,6 +202,14 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
       {children}
     </LibraryBulkActionsContext.Provider>
   );
+}
+
+/** 変わらず、失敗もしなかった作品（すでにその値だった作品）があるか */
+function hasUnchanged(
+  ids: readonly string[],
+  result: { changedIds: readonly string[]; failedIds: readonly string[] },
+): boolean {
+  return ids.length > result.changedIds.length + result.failedIds.length;
 }
 
 function failedMessage(count: number): string {

@@ -56,6 +56,7 @@ function renderSidebar(
           onSaveSearch={vi.fn()}
           onOpenGroupValue={vi.fn()}
           onAddTag={vi.fn()}
+          onDropWorks={vi.fn()}
           stats={{ status: "loading" }}
           {...panelProps}
         />

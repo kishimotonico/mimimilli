@@ -77,6 +77,14 @@ describe("お気に入りの一括操作", () => {
     });
   });
 
+  it("全件が失敗したら「すでに」を出さず、失敗だけ伝える", async () => {
+    setup();
+    mocks.bookmark.mockResolvedValueOnce({ changedIds: [], failedIds: ["a", "b"] });
+    await act(() => actions.setBookmark(["a", "b"], true));
+    expect(mocks.toast.show).not.toHaveBeenCalled();
+    expect(mocks.toast.error).toHaveBeenCalledWith("2件は変更できませんでした");
+  });
+
   it("元に戻すの一部失敗と全体の失敗をエラーのトーストで伝える", async () => {
     setup();
     mocks.bookmark.mockResolvedValueOnce({ changedIds: ["a", "b", "c"], failedIds: [] });
