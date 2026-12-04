@@ -11,7 +11,7 @@ import {
 import { buildScanCandidate } from "../helpers/builders";
 import { dlsiteFetchFrame } from "../../src/entities/dlsite/model/dlsiteFetchFrame";
 
-const cover = { key: "a".repeat(64), version: 1 };
+const cover = { state: "cached" as const, key: "a".repeat(64), version: 1 };
 
 function candidate(
   rjCode: string | null,
@@ -37,7 +37,11 @@ function view(input: CodeInput): DlsiteJobCodeView {
     case "fetching":
       return { ...base, state: input.state };
     case "fetched":
-      return { ...base, state: "fetched", dlsite: { state: "fetched", title: "題", cover: null } };
+      return {
+        ...base,
+        state: "fetched",
+        dlsite: { state: "fetched", title: "題", cover: { state: "none" } },
+      };
     case "not_found":
       return { ...base, state: "not_found", dlsite: { state: "not_found" } };
     case "failed":
@@ -132,10 +136,10 @@ describe("candidateDlsiteDisplay", () => {
     });
     expect(
       candidateDlsiteDisplay(
-        candidate("RJ000009", { state: "fetched", title: "題", cover: null }),
+        candidate("RJ000009", { state: "fetched", title: "題", cover: { state: "none" } }),
         empty,
       ),
-    ).toEqual({ state: "fetched", title: "題", cover: null });
+    ).toEqual({ state: "fetched", title: "題", cover: { state: "none" } });
   });
 
   it("終端後に同じコードが再キューされると fetching に戻る", () => {

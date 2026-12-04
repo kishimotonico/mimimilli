@@ -7,6 +7,7 @@ import { useToast } from "../../../shared/ui/useToast";
 import { I } from "../../../shared/ui/Icon";
 import Button from "../../../shared/ui/Button";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
+import { coverSkipMessage } from "../../../entities/dlsite/coverSkip";
 import { updateCachesAfterRegistration } from "../../../entities/work/model/workCacheUpdates";
 import {
   useReassignWorkIdentityMutation,
@@ -214,7 +215,7 @@ export default function FilePreviewWorkActions({
               setPendingProjection(result);
               if (result.coverSkipped !== null) {
                 toast.show({
-                  message: "作品を登録しました。カバーは適用できませんでした",
+                  message: `作品を登録しました。${coverSkipMessage(result.coverSkipped)}`,
                   variant: "warning",
                   dismissOnUnmount: false,
                 });
