@@ -97,7 +97,8 @@ export class UserWorkStateRepository {
     return r !== undefined;
   }
 
-  clearPlayHistory(id: string): PlayHistory | null {
+  /** 消す前の `lastPlayedAt` を返す。行が無ければ null */
+  clearPlayHistory(id: string): { lastPlayedAt: PlayHistory["lastPlayedAt"] } | null {
     return this.db.user.transaction((tx) => {
       const row = tx.select().from(workStates).where(eq(workStates.workId, id)).get();
       if (!row) return null;
@@ -110,19 +111,7 @@ export class UserWorkStateRepository {
         })
         .where(eq(workStates.workId, id))
         .run();
-      return {
-        resume:
-          row.resumePlaylistId !== null &&
-          row.resumeTrackId !== null &&
-          row.resumeOffsetSec !== null
-            ? {
-                playlistId: row.resumePlaylistId,
-                trackId: row.resumeTrackId,
-                offsetSec: row.resumeOffsetSec,
-              }
-            : null,
-        lastPlayedAt: row.lastPlayedAt,
-      };
+      return { lastPlayedAt: row.lastPlayedAt };
     });
   }
 

@@ -146,3 +146,39 @@ test("PATCH /api/works/:id は title/tags を mimimilli.json へ書き戻す", a
   assert.equal(meta.myNote, "ユーザーの手書きメモ");
   assert.equal(meta.id, existingWorkId);
 });
+
+test("トラックIDが変わって指す先のない再開位置でも、履歴を消して戻すと最後に再生した日時が戻る", async (t) => {
+  const { app, existingWorkId, metaPath } = await setup(t);
+  const resume = {
+    playlistId: EXISTING_PLAYLIST_ID,
+    trackId: EXISTING_TRACK_ID,
+    offsetSec: 0.5,
+  };
+  const url = `/api/works/${existingWorkId}`;
+  assert.equal(
+    (await jsonRequest(app, `${url}/resume`, { method: "POST", body: resume })).status,
+    204,
+  );
+  assert.equal((await jsonRequest(app, `${url}/last-played`, { method: "POST" })).status, 204);
+
+  const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
+  raw.playlists[0].tracks[0].id = crypto.randomUUID();
+  writeFileSync(metaPath, JSON.stringify(raw, null, 2));
+  assert.equal((await jsonRequest(app, `${url}/reload`, { method: "POST" })).status, 204);
+
+  const before = (await (await app.request(url)).json()) as Work;
+  assert.equal(before.resume, null);
+  assert.ok(before.lastPlayedAt);
+
+  const cleared = await jsonRequest(app, `${url}/play-history`, { method: "DELETE" });
+  assert.equal(cleared.status, 200);
+  const previous = await cleared.json();
+  assert.equal(previous.resume, null);
+  assert.equal(previous.lastPlayedAt, before.lastPlayedAt);
+
+  const restored = await jsonRequest(app, `${url}/play-history`, { method: "PUT", body: previous });
+  assert.equal(restored.status, 204);
+  const after = (await (await app.request(url)).json()) as Work;
+  assert.equal(after.lastPlayedAt, before.lastPlayedAt);
+  assert.equal(after.resume, null);
+});
