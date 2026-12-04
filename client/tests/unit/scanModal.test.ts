@@ -324,7 +324,7 @@ function renderModal(
     lastScanTime: null,
     onClose: vi.fn(),
     onOpenFiles: vi.fn(),
-    onOpenWorkDetail: vi.fn(),
+    onOpenWorkPage: vi.fn(),
     ...rest,
   };
 
@@ -1595,15 +1595,15 @@ describe("ScanModal", () => {
     );
   });
 
-  it("新規作品のパスでFilesを、詳細アイコンで作品詳細を開く", async () => {
+  it("新規作品のパスでFilesを、詳細アイコンで作品ページを開く", async () => {
     const onOpenFiles = vi.fn();
-    const onOpenWorkDetail = vi.fn();
-    renderModal({ onOpenFiles, onOpenWorkDetail });
+    const onOpenWorkPage = vi.fn();
+    renderModal({ onOpenFiles, onOpenWorkPage });
     await openTab("新規作品");
     await waitForListed(newWork.title);
 
     fireEvent.click(screen.getByRole("button", { name: /作品ページを開く/ }));
-    expect(onOpenWorkDetail).toHaveBeenCalledExactlyOnceWith(newWork.id);
+    expect(onOpenWorkPage).toHaveBeenCalledExactlyOnceWith(newWork.id);
     const pathButton = screen.getByRole("button", { name: "work-1" });
     fireEvent.click(pathButton);
     expect(onOpenFiles).toHaveBeenCalledOnce();
@@ -1672,14 +1672,14 @@ describe("ScanModal", () => {
       expect(screen.getByRole("button", { name: /^移動/ })).toBeInTheDocument();
     });
 
-    it("作品タイトルを押すと作品詳細を開く", async () => {
-      const onOpenWorkDetail = vi.fn();
-      renderModal({ record: updatedRecord(), onOpenWorkDetail });
+    it("作品タイトルを押すと作品ページを開く", async () => {
+      const onOpenWorkPage = vi.fn();
+      renderModal({ record: updatedRecord(), onOpenWorkPage });
       await openTab("更新済み");
       await waitForListed("更新u1");
 
       fireEvent.click(screen.getByRole("button", { name: "更新u1" }));
-      expect(onOpenWorkDetail).toHaveBeenCalledExactlyOnceWith("u1");
+      expect(onOpenWorkPage).toHaveBeenCalledExactlyOnceWith("u1");
     });
   });
 });

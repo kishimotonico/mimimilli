@@ -38,13 +38,13 @@ import {
   requireRootFolder,
 } from "../entities/settings/useSettingsQuery";
 import { openPathInFilesAtom } from "../entities/file-system/model/navigationAtoms";
-import { openWorkDetailAtom } from "../entities/work/model/navigationActions";
+import { openWorkPageAtom } from "../entities/work/model/navigationActions";
 
 export default function App() {
   const player = usePlayerActions();
   const queryClient = useQueryClient();
   const openPathInFiles = useSetAtom(openPathInFilesAtom);
-  const openWorkDetail = useSetAtom(openWorkDetailAtom);
+  const openWorkPage = useSetAtom(openWorkPageAtom);
   const setActiveModal = useSetAtom(activeModalAtom);
 
   // ── Settings ─────────────────────────────────────────────
@@ -112,12 +112,12 @@ export default function App() {
     [openPathInFiles, rootFolderOrNull, setActiveModal],
   );
 
-  const handleOpenScanWorkDetail = useCallback(
+  const handleOpenScanWorkPage = useCallback(
     (workId: string) => {
-      openWorkDetail(workId);
+      openWorkPage(workId);
       setActiveModal(null);
     },
-    [openWorkDetail, setActiveModal],
+    [openWorkPage, setActiveModal],
   );
 
   if (startupState === "loading") {
@@ -190,7 +190,7 @@ export default function App() {
                 onChangeFolder={handleChangeFolder}
                 onExport={handleExport}
                 onOpenFiles={handleOpenScanProblemInFiles}
-                onOpenWorkDetail={handleOpenScanWorkDetail}
+                onOpenWorkPage={handleOpenScanWorkPage}
               />
               <SmartFolderDialogHost />
               <GlobalToast />

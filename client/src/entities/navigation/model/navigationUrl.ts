@@ -24,7 +24,7 @@ export interface FilesUrlState {
 export type NavigationUrlState =
   | { mode: "library"; library: LibraryUrlState }
   | { mode: "files"; files: FilesUrlState }
-  | { mode: "workDetail"; workId: string };
+  | { mode: "workPage"; workId: string };
 
 export interface NavigationParseResult {
   state: NavigationUrlState;
@@ -138,10 +138,10 @@ export function parseNavigationUrl(input: string | URL): NavigationParseResult {
   if (segments[0] === "work") {
     const workId = segments[1];
     if (segments.length !== 2 || !workId) {
-      warnings.push(`作品詳細の階層として不正な URL を拒否しました: ${url.pathname}`);
+      warnings.push(`作品ページの階層として不正な URL を拒否しました: ${url.pathname}`);
       return defaultResult(warnings);
     }
-    const state: NavigationUrlState = { mode: "workDetail", workId };
+    const state: NavigationUrlState = { mode: "workPage", workId };
     return { state, canonicalUrl: serializeNavigationUrl(state), warnings };
   }
 
@@ -170,7 +170,7 @@ export function serializeNavigationUrl(state: NavigationUrlState): string {
   const params = new URLSearchParams();
   let pathname: string;
 
-  if (state.mode === "workDetail") {
+  if (state.mode === "workPage") {
     pathname = `/work/${encodeURIComponent(state.workId)}`;
   } else if (state.mode === "library") {
     const { folderId, group, selectedTags, selectedWorkId, q } = state.library;

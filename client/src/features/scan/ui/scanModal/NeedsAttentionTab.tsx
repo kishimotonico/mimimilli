@@ -16,7 +16,7 @@ import { PathLink, WorkTitleLink } from "./ScanLinks";
 
 export interface NeedsAttentionTabProps {
   onOpenFiles: (path: WorkspacePath) => void;
-  onOpenWorkDetail: (workId: string) => void;
+  onOpenWorkPage: (workId: string) => void;
 }
 
 const KIND_LABEL: Record<NeedsAttentionRow["kind"], string> = {
@@ -35,10 +35,7 @@ const LINE_CLASS = "flex h-[26px] min-w-0 items-center gap-2";
 const LINES_CLASS = "flex min-w-0 flex-col gap-[3px]";
 const ID_CLASS = "mll-selectable truncate font-mono text-secondary text-ink-2";
 
-export default function NeedsAttentionTab({
-  onOpenFiles,
-  onOpenWorkDetail,
-}: NeedsAttentionTabProps) {
+export default function NeedsAttentionTab({ onOpenFiles, onOpenWorkPage }: NeedsAttentionTabProps) {
   const { rows = NO_ROWS, loading, error, retry } = useNeedsAttentionRows();
   const status = useDisplayedScanListStatus(
     deriveScanListStatus({ loading, error, count: rows.length }),
@@ -83,7 +80,7 @@ export default function NeedsAttentionTab({
               {KIND_LABEL[row.kind]}
             </span>
             <div role="cell" className="min-w-0">
-              <TargetCell row={row} onOpenFiles={onOpenFiles} onOpenWorkDetail={onOpenWorkDetail} />
+              <TargetCell row={row} onOpenFiles={onOpenFiles} onOpenWorkPage={onOpenWorkPage} />
             </div>
             <span role="cell" className="min-w-0 break-words pt-1 leading-normal text-ink-0">
               {whatHappened(row)}
@@ -102,11 +99,11 @@ export default function NeedsAttentionTab({
 function TargetCell({
   row,
   onOpenFiles,
-  onOpenWorkDetail,
+  onOpenWorkPage,
 }: {
   row: NeedsAttentionRow;
   onOpenFiles: (path: WorkspacePath) => void;
-  onOpenWorkDetail: (workId: string) => void;
+  onOpenWorkPage: (workId: string) => void;
 }) {
   switch (row.kind) {
     case "identityConflict":
@@ -122,7 +119,7 @@ function TargetCell({
                   <WorkTitleLink
                     workId={row.workId}
                     title={row.registered.title}
-                    onOpen={onOpenWorkDetail}
+                    onOpen={onOpenWorkPage}
                   />
                 )
               )}
@@ -160,7 +157,7 @@ function TargetCell({
       return (
         <div className={LINES_CLASS}>
           <div className={LINE_CLASS}>
-            <WorkTitleLink workId={row.workId} title={row.title} onOpen={onOpenWorkDetail} />
+            <WorkTitleLink workId={row.workId} title={row.title} onOpen={onOpenWorkPage} />
           </div>
           {row.previousPath !== null && (
             <div className={LINE_CLASS}>

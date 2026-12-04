@@ -49,7 +49,7 @@ function renderTab(
   if (seeded) queryClient.setQueryData(SCAN_QUERY_KEYS.diagnostics(), seeded);
   const props: NeedsAttentionTabProps = {
     onOpenFiles: vi.fn(),
-    onOpenWorkDetail: vi.fn(),
+    onOpenWorkPage: vi.fn(),
     ...tabOverrides,
   };
   render(
@@ -179,7 +179,7 @@ describe("NeedsAttentionTab", () => {
     expect(await screen.findByText(/「copy\/b」の作品IDを新しくして/)).toBeInTheDocument();
   });
 
-  it("登録済みのパスが診断にないID重複は、作品名で作品詳細を開く", async () => {
+  it("登録済みのパスが診断にないID重複は、作品名で作品ページを開く", async () => {
     const user = userEvent.setup();
     const props = renderTab({
       diagnostics: buildScanDiagnostics({
@@ -195,7 +195,7 @@ describe("NeedsAttentionTab", () => {
       }),
     });
     await user.click(screen.getByRole("button", { name: "登録済みの作品" }));
-    expect(props.onOpenWorkDetail).toHaveBeenCalledWith("w");
+    expect(props.onOpenWorkPage).toHaveBeenCalledWith("w");
   });
 
   it("登録済みの作品名が読めないID重複は、登録済みのパスを出す", () => {
@@ -281,11 +281,11 @@ describe("NeedsAttentionTab", () => {
     expect(await screen.findByText("「b」を別の作品として取り込みました")).toBeInTheDocument();
   });
 
-  it("行方不明のタイトルで作品詳細を開き、旧パスと作品IDはボタンにしない", async () => {
+  it("行方不明のタイトルで作品ページを開き、旧パスと作品IDはボタンにしない", async () => {
     const user = userEvent.setup();
     const props = renderTab();
     await user.click(screen.getByRole("button", { name: "消えた作品" }));
-    expect(props.onOpenWorkDetail).toHaveBeenCalledWith("work-miss");
+    expect(props.onOpenWorkPage).toHaveBeenCalledWith("work-miss");
     expect(screen.getByText("old/place")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "old/place" })).toBeNull();
     expect(screen.getByText("work-int")).toBeInTheDocument();

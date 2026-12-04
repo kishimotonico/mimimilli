@@ -14,7 +14,7 @@ import { librarySidebarVisibleAtom } from "../features/library/model/sidebarAtom
 interface AppShellProps {
   topBar: ReactNode;
   addressBar: ReactNode;
-  /** ライブラリ・作品詳細の左のサイドバー。出す・隠すは AppShell が決める */
+  /** ライブラリ・作品ページの左のサイドバー。出す・隠すは AppShell が決める */
   sidebar: ReactNode;
   body: ReactNode;
   /** どの画面にも重なる層（集中モード）。開いていなければ何も描画しない */

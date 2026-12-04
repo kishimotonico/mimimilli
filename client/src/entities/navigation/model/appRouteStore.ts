@@ -51,19 +51,19 @@ export function appRouteCorrection<A extends unknown[]>(
   });
 }
 
-/** 補正: 作品詳細の作品が存在しない（登録解除済み・404）とき、保持しているライブラリへ置き換えで戻る。層は変えない */
-export function leaveMissingWorkDetail(
+/** 補正: 作品ページの作品が存在しない（登録解除済み・404）とき、保持しているライブラリへ置き換えで戻る。層は変えない */
+export function leaveMissingWorkPage(
   route: AppRoute,
   workId: string,
 ): RouteTransition<AppRoute> | null {
-  if (route.mode !== "workDetail" || route.workId !== workId) return null;
+  if (route.mode !== "workPage" || route.workId !== workId) return null;
   return {
     route: { mode: "library", library: route.library, files: route.files, layer: route.layer },
     replace: true,
   };
 }
 
-export const leaveMissingWorkDetailAtom = appRouteStore.action(leaveMissingWorkDetail);
+export const leaveMissingWorkPageAtom = appRouteStore.action(leaveMissingWorkPage);
 
 export const appModeAtom = atom<AppMode>((get) => get(appRouteAtom).mode);
 

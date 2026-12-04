@@ -175,7 +175,7 @@ export async function updateCachesAfterLibraryScan(queryClient: QueryClient): Pr
   ]);
 }
 
-/** 解除した作品の詳細も無効化し、開いている詳細が404になって補正（選択解除・作品詳細からの退避）が走るようにする */
+/** 解除した作品の詳細も無効化し、開いている詳細が404になって補正（選択解除・作品ページからの退避）が走るようにする */
 export async function updateCachesAfterUnregistration(
   queryClient: QueryClient,
   workId: string,
@@ -251,7 +251,7 @@ export async function updateCachesAfterDlsiteFetch(
   ]);
 }
 
-/** DLsiteの同期取得（作品詳細の取得・Filesの取得）の終了後。成否にかかわらず、同じRJコードの作品を無効化し、
+/** DLsiteの同期取得（作品ページの取得・Filesの取得）の終了後。成否にかかわらず、同じRJコードの作品を無効化し、
  *  キャッシュ済みの候補一覧にそのRJコードの候補があるときだけ候補一覧を取り直す */
 export async function updateCachesAfterDlsiteSyncFetch(
   queryClient: QueryClient,

@@ -625,7 +625,7 @@ test("updateDlsiteState: 同じRJコードの再送信ではcache由来の取得
   assert.equal(before?.dlsite.status, "not_found");
   assert.ok(before?.dlsite.error);
 
-  // 同じRJコードを再送信するだけの操作（DlsiteEditorの「コードを保存」相当）。
+  // 同じRJコードを再送信するだけの操作（情報欄の DLsite の「コードを保存」相当）。
   const snapshot = await adapter.getWorkEditSnapshot(lib.existingWorkId);
   const rjCode = snapshot!.dlsite.rjCode;
   assert.equal(rjCode, "RJ900002");

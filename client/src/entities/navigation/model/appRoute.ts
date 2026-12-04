@@ -34,11 +34,11 @@ export type AppRoute = {
   library: LibraryRoute;
   files: FilesUrlState;
   layer: RouteLayer;
-} & ({ mode: "library" } | { mode: "files" } | { mode: "workDetail"; workId: string });
+} & ({ mode: "library" } | { mode: "files" } | { mode: "workPage"; workId: string });
 
 export type AppMode = AppRoute["mode"];
 /** 対象の指定なしで切り替えられる画面 */
-export type SwitchableAppMode = Exclude<AppMode, "workDetail">;
+export type SwitchableAppMode = Exclude<AppMode, "workPage">;
 
 /** 起動時と初期化時のroute。seed はクライアントが作る */
 export function createInitialAppRoute(): AppRoute {
@@ -69,8 +69,8 @@ export function toNavigationUrlState(route: AppRoute): NavigationUrlState {
     }
     case "files":
       return { mode: "files", files: route.files };
-    case "workDetail":
-      return { mode: "workDetail", workId: route.workId };
+    case "workPage":
+      return { mode: "workPage", workId: route.workId };
   }
 }
 
@@ -98,8 +98,8 @@ function applyNavigationUrlState(route: AppRoute, state: NavigationUrlState): Ap
       };
     case "files":
       return { mode: "files", library, files: state.files, layer: null };
-    case "workDetail":
-      return { mode: "workDetail", workId: state.workId, library, files, layer: null };
+    case "workPage":
+      return { mode: "workPage", workId: state.workId, library, files, layer: null };
   }
 }
 

@@ -5,7 +5,7 @@ import { focusListEntry } from "./focusListEntry";
 import { focusListOnReturnAtom } from "../model/focusListOnReturnAtom";
 
 /**
- * 作品詳細ページで登録解除してライブラリへ戻ったとき、一覧が描画されたら一度だけ、
+ * 作品ページで登録解除してライブラリへ戻ったとき、一覧が描画されたら一度だけ、
  * フォーカスが失われていれば決めておいた行（描画外なら roving の行、空ならコンテナ）へ移す。
  */
 export function useFocusListOnReturn(isPending: boolean, workCount: number, renderedCount: number) {

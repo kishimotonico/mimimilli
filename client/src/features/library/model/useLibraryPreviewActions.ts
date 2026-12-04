@@ -9,13 +9,13 @@ import {
 
 interface UseLibraryPreviewActionsOptions {
   selectedWork: Work | null;
-  openWorkDetail: (workId: string) => void;
+  openWorkPage: (workId: string) => void;
 }
 
 /** 選択中作品プレビューの操作ハンドラーと、その作品が再生中かどうかの判定をまとめる。 */
 export function useLibraryPreviewActions({
   selectedWork,
-  openWorkDetail,
+  openWorkPage,
 }: UseLibraryPreviewActionsOptions) {
   const playingWorkId = useAtomValue(playingWorkIdAtom);
   const playingTrackIndex = useAtomValue(playingTrackIndexAtom);
@@ -23,8 +23,8 @@ export function useLibraryPreviewActions({
   const isSelectedWorkPlaying = Boolean(selectedWork) && playingWorkId === selectedWork?.id;
 
   const handleOpenWorkPage = useCallback(() => {
-    if (selectedWork) openWorkDetail(selectedWork.id);
-  }, [selectedWork, openWorkDetail]);
+    if (selectedWork) openWorkPage(selectedWork.id);
+  }, [selectedWork, openWorkPage]);
 
   return {
     isPlaybackActive,

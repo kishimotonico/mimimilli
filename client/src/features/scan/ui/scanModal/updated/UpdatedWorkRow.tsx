@@ -9,14 +9,14 @@ interface UpdatedWorkRowProps {
   work: WorkListItem;
   changes: readonly WorkChange[];
   onOpenFiles: (path: WorkspacePath) => void;
-  onOpenWorkDetail: (workId: string) => void;
+  onOpenWorkPage: (workId: string) => void;
 }
 
 export default function UpdatedWorkRow({
   work,
   changes,
   onOpenFiles,
-  onOpenWorkDetail,
+  onOpenWorkPage,
 }: UpdatedWorkRowProps) {
   return (
     <div
@@ -24,7 +24,7 @@ export default function UpdatedWorkRow({
       className={cn(UPDATED_GRID_CLASS, "items-start border-b border-line-soft py-[9px]")}
     >
       <div role="cell" className="flex min-w-0 flex-col gap-px leading-[1.45]">
-        <WorkTitleLink workId={work.id} title={work.title} onOpen={onOpenWorkDetail} />
+        <WorkTitleLink workId={work.id} title={work.title} onOpen={onOpenWorkPage} />
         <PathLink path={work.relativePath} onOpen={onOpenFiles} />
       </div>
       <div role="cell" className="flex min-w-0 flex-col gap-[3px]">

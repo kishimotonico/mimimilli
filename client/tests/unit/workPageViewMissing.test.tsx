@@ -1,10 +1,10 @@
-// 作品詳細の作品が404なら置き換えでライブラリへ戻り、5xx では留まる。
+// 作品ページの作品が404なら置き換えでライブラリへ戻り、5xx では留まる。
 import { render, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRouteAtom } from "../../src/entities/navigation/model/appRouteStore";
-import WorkDetailPage from "../../src/features/library/ui/WorkDetailPage";
+import WorkPageView from "../../src/features/library/ui/WorkPageView";
 import { apiError, mockApi } from "../helpers/api";
 import { seedAppMode } from "../helpers/route";
 
@@ -20,12 +20,12 @@ const KEY = "GET /api/works/:id";
 function renderPage(reply: Response) {
   mockApi({ [KEY]: () => reply, "GET /api/tags": [] });
   const store = createStore();
-  seedAppMode(store, { workDetail: "work-a" });
+  seedAppMode(store, { workPage: "work-a" });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <JotaiProvider store={store}>
-        <WorkDetailPage />
+        <WorkPageView />
       </JotaiProvider>
     </QueryClientProvider>,
   );
@@ -43,10 +43,10 @@ describe("存在しない作品の詳細", () => {
     await waitFor(() => expect(store.get(appRouteAtom).mode).toBe("library"));
   });
 
-  it("5xx では作品詳細に留まる", async () => {
+  it("5xx では作品ページに留まる", async () => {
     const store = renderPage(apiError(500, "internal"));
 
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(store.get(appRouteAtom)).toMatchObject({ mode: "workDetail", workId: "work-a" });
+    expect(store.get(appRouteAtom)).toMatchObject({ mode: "workPage", workId: "work-a" });
   });
 });

@@ -176,9 +176,9 @@ describe("TopBar の検索入力", () => {
     expect(store.get(libraryRouteAtom).q).toBe("asmr");
   });
 
-  it("作品詳細でも検索欄が使える", () => {
+  it("作品ページでも検索欄が使える", () => {
     const store = createStore();
-    seedAppMode(store, { workDetail: "RJ501012" });
+    seedAppMode(store, { workPage: "RJ501012" });
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
@@ -201,9 +201,9 @@ describe("TopBar の検索入力", () => {
     expect(screen.getByPlaceholderText(PLACEHOLDER)).toBeInTheDocument();
   });
 
-  it("作品詳細でEnterを確定するとライブラリへ移り、直前の選択作品はプレビューに残す（意図した挙動）", () => {
+  it("作品ページでEnterを確定するとライブラリへ移り、直前の選択作品はプレビューに残す（意図した挙動）", () => {
     const store = createStore();
-    seedAppMode(store, { workDetail: "RJ501012" });
+    seedAppMode(store, { workPage: "RJ501012" });
     // 全画面詳細を開く前にライブラリ側で選択していた作品。検索確定はプレビュー文脈を
     // 壊さない設計とし、クリアしない（クリアしてもプレビューが空になるだけで得るものがない）。
     seedLibraryRoute(store, { selectedWorkId: "RJ501011" });

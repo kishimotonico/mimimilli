@@ -14,7 +14,7 @@ import {
   playingTrackTitleAtom,
   playingWorkIdAtom,
 } from "../../entities/player/model/atoms";
-import { openWorkDetailAtom } from "../../entities/work/model/navigationActions";
+import { openWorkPageAtom } from "../../entities/work/model/navigationActions";
 import type { PlaybackStatus } from "../../entities/player/model/playerCoreState";
 import { cn } from "../../shared/lib/cn";
 import { resolveFocusReturnTarget } from "../../shared/ui/layer/focusReturnTarget";
@@ -44,7 +44,7 @@ export default function TopBar() {
   const playingTrack = useAtomValue(playingTrackTitleAtom);
   const playerStatus = useAtomValue(playerStatusAtom);
   const playingWorkId = useAtomValue(playingWorkIdAtom);
-  const openWorkDetail = useSetAtom(openWorkDetailAtom);
+  const openWorkPage = useSetAtom(openWorkPageAtom);
   const pulseLabel =
     playerStatus === "error" ? "再生エラー" : playerStatus === "playing" ? "再生中" : "一時停止中";
 
@@ -67,7 +67,7 @@ export default function TopBar() {
 
   // ⌘K / Ctrl+K で検索ボックスへ移す。グループ値の検索欄以外ではテキスト入力を横取りしない。
   useEffect(() => {
-    if (mode !== "library" && mode !== "workDetail") return;
+    if (mode !== "library" && mode !== "workPage") return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey)) return;
       if (hasDialogLayer()) return;
@@ -104,7 +104,7 @@ export default function TopBar() {
                 type="button"
                 className="mll-bar__pulse is-link"
                 aria-label={`${pulseLabel}: ${playingTrack}`}
-                onClick={() => openWorkDetail(playingWorkId)}
+                onClick={() => openWorkPage(playingWorkId)}
               >
                 <PulseDot status={playerStatus} />
                 <span className="lbl">{playingTrack}</span>
@@ -123,7 +123,7 @@ export default function TopBar() {
 
       <div className="mll-bar__spacer" />
 
-      {(mode === "library" || mode === "workDetail" || mode === "files") && (
+      {(mode === "library" || mode === "workPage" || mode === "files") && (
         <div className="mll-bar__search">
           <I.search size={13} />
           <input
@@ -148,8 +148,8 @@ export default function TopBar() {
               if (e.nativeEvent.isComposing) return;
 
               if (e.key === "Enter") {
-                // 作品詳細から確定したら検索結果（ライブラリ）へ移る
-                if (mode === "workDetail") {
+                // 作品ページから確定したら検索結果（ライブラリ）へ移る
+                if (mode === "workPage") {
                   e.preventDefault();
                   setAppMode("library");
                 }

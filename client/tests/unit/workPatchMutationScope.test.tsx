@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
 import { buildNav } from "./fixtures/libraryNav";
 import type { ReadyLibraryViewState } from "../../src/features/library/model/useLibraryNavigation";
-import { WorkDetailPatchScope } from "../../src/features/library/ui/preview/WorkDetailPatchScope";
+import { WorkPanePatchScope } from "../../src/features/library/ui/preview/WorkPanePatchScope";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiResponse, mockApi } from "../helpers/api";
 import {
@@ -53,7 +53,7 @@ function renderScopedDetail(workId: string) {
     createElement(QueryClientProvider, { client: queryClient }, children);
 
   return render(
-    <WorkDetailPatchScope
+    <WorkPanePatchScope
       key={workId}
       work={makeWork(workId)}
       nav={{ ...baseNav, selectedWorkId: workId }}
@@ -66,7 +66,7 @@ function renderScopedDetail(workId: string) {
   );
 }
 
-describe("WorkDetailPatchScope", () => {
+describe("WorkPanePatchScope", () => {
   let titlePatchReply: (body: { title?: string }) => Promise<Response> | Response;
 
   beforeEach(() => {
@@ -98,7 +98,7 @@ describe("WorkDetailPatchScope", () => {
     });
 
     rerender(
-      <WorkDetailPatchScope
+      <WorkPanePatchScope
         key="work-b"
         work={makeWork("work-b")}
         nav={{ ...baseNav, selectedWorkId: "work-b" }}

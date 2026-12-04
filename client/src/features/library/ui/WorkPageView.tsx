@@ -3,9 +3,9 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError } from "../../../shared/api/http";
 import type { NormalizedTag } from "@mimimilli/shared";
-import { workDetailIdAtom } from "../../../entities/work/model/navigationAtoms";
+import { workPageIdAtom } from "../../../entities/work/model/navigationAtoms";
 import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
-import { leaveMissingWorkDetailAtom } from "../../../entities/navigation/model/appRouteStore";
+import { leaveMissingWorkPageAtom } from "../../../entities/navigation/model/appRouteStore";
 import {
   playerIsPlayingOrLoadingAtom,
   playingTrackIndexAtom,
@@ -19,12 +19,12 @@ import { WorkPage } from "./preview/WorkPage";
 import { neighborInCachedWorks } from "../model/neighborInCachedWorks";
 import { focusListOnReturnAtom } from "../model/focusListOnReturnAtom";
 
-export default function WorkDetailPage() {
-  const workId = useAtomValue(workDetailIdAtom);
+export default function WorkPageView() {
+  const workId = useAtomValue(workPageIdAtom);
   const playingWorkId = useAtomValue(playingWorkIdAtom);
   const playingTrackIndex = useAtomValue(playingTrackIndexAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
-  const leaveMissingWorkDetail = useSetAtom(leaveMissingWorkDetailAtom);
+  const leaveMissingWorkPage = useSetAtom(leaveMissingWorkPageAtom);
   const queryClient = useQueryClient();
   const setFocusListOnReturn = useSetAtom(focusListOnReturnAtom);
   const nav = useLibraryNavigation();
@@ -44,9 +44,9 @@ export default function WorkDetailPage() {
       workQuery.error instanceof ApiRequestError &&
       workQuery.error.status === 404
     ) {
-      leaveMissingWorkDetail(workId);
+      leaveMissingWorkPage(workId);
     }
-  }, [workId, workQuery.error, leaveMissingWorkDetail]);
+  }, [workId, workQuery.error, leaveMissingWorkPage]);
 
   const work = workQuery.data ?? null;
   const isCurrentWorkPlaying = work !== null && playingWorkId === work.id;

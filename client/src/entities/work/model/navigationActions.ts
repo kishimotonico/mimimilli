@@ -3,11 +3,11 @@ import type { AppRoute } from "../../navigation/model/appRoute";
 import { appRouteAction } from "../../navigation/model/appRouteStore";
 
 /** 作品ページ（/work/:id）へ遷移する。すでにその作品ページにいれば何もしない */
-export function openWorkDetail(route: AppRoute, workId: string): RouteTransition<AppRoute> | null {
-  if (route.mode === "workDetail" && route.workId === workId) return null;
+export function openWorkPage(route: AppRoute, workId: string): RouteTransition<AppRoute> | null {
+  if (route.mode === "workPage" && route.workId === workId) return null;
   return {
     route: {
-      mode: "workDetail",
+      mode: "workPage",
       workId,
       library: route.library,
       files: route.files,
@@ -16,4 +16,4 @@ export function openWorkDetail(route: AppRoute, workId: string): RouteTransition
   };
 }
 
-export const openWorkDetailAtom = appRouteAction(openWorkDetail);
+export const openWorkPageAtom = appRouteAction(openWorkPage);

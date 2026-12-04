@@ -39,14 +39,14 @@ interface ScanModalProps {
   lastScanTime: string | null;
   onClose: () => void;
   onOpenFiles: (path: WorkspacePath) => void;
-  onOpenWorkDetail: (workId: string) => void;
+  onOpenWorkPage: (workId: string) => void;
 }
 
 export default function ScanModal({
   lastScanTime,
   onClose,
   onOpenFiles,
-  onOpenWorkDetail,
+  onOpenWorkPage,
 }: ScanModalProps) {
   const scanning = useScanning();
   const { start, cancel } = useScanJobStore();
@@ -146,13 +146,13 @@ export default function ScanModal({
                 />
               </Tabs.Content>
               <Tabs.Content value="needsAttention" className={PANEL_CLASS}>
-                <NeedsAttentionTab onOpenFiles={onOpenFiles} onOpenWorkDetail={onOpenWorkDetail} />
+                <NeedsAttentionTab onOpenFiles={onOpenFiles} onOpenWorkPage={onOpenWorkPage} />
               </Tabs.Content>
               <Tabs.Content value="newWorks" className={PANEL_CLASS}>
-                <NewWorksTab onOpenFiles={onOpenFiles} onOpenWorkDetail={onOpenWorkDetail} />
+                <NewWorksTab onOpenFiles={onOpenFiles} onOpenWorkPage={onOpenWorkPage} />
               </Tabs.Content>
               <Tabs.Content value="updated" className={PANEL_CLASS}>
-                <UpdatedWorksTab onOpenFiles={onOpenFiles} onOpenWorkDetail={onOpenWorkDetail} />
+                <UpdatedWorksTab onOpenFiles={onOpenFiles} onOpenWorkPage={onOpenWorkPage} />
               </Tabs.Content>
             </>
           )}

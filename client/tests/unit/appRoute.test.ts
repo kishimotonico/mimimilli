@@ -12,7 +12,7 @@ import {
   filesRelPathAtom,
   openPathInFilesAtom,
 } from "../../src/entities/file-system/model/navigationAtoms";
-import { workDetailIdAtom } from "../../src/entities/work/model/navigationAtoms";
+import { workPageIdAtom } from "../../src/entities/work/model/navigationAtoms";
 import { nts } from "../helpers/tag";
 
 const BASE_ROUTE = createInitialAppRoute();
@@ -50,9 +50,9 @@ describe("appRouteCodec", () => {
     expect(next.library).toBe(filteredLibrary.library);
   });
 
-  it("作品詳細IDは作品詳細の画面だけが持つ", () => {
+  it("作品ページIDは作品ページの画面だけが持つ", () => {
     const detail = appRouteCodec.parse("/work/RJ01", undefined).apply(BASE_ROUTE);
-    expect(detail).toMatchObject({ mode: "workDetail", workId: "RJ01" });
+    expect(detail).toMatchObject({ mode: "workPage", workId: "RJ01" });
 
     const back = appRouteCodec.parse("/library/all", undefined).apply(detail);
     expect("workId" in back).toBe(false);
@@ -66,7 +66,7 @@ describe("appRouteAtom と派生atom", () => {
 
     expect(store.get(libraryRouteAtom).selectedTags).toEqual(["cv/藤田茜"]);
     expect(store.get(libraryRouteAtom).q).toBe("abc");
-    expect(store.get(workDetailIdAtom)).toBeNull();
+    expect(store.get(workPageIdAtom)).toBeNull();
   });
 
   it("画面を切り替えてもLibraryとFilesの状態を保つ", () => {

@@ -34,7 +34,7 @@ export type SidebarFolders =
 
 interface LibrarySidebarPanelProps {
   folders: SidebarFolders;
-  /** 開いているスマートフォルダー。作品詳細でも元のスマートフォルダーを指す */
+  /** 開いているスマートフォルダー。作品ページでも元のスマートフォルダーを指す */
   activeFolderId: string | null;
   activeGroup: string | null;
   tagPrefixes: TagPrefix[];

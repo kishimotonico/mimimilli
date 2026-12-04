@@ -1,4 +1,4 @@
-/* 作品詳細プレビュー（.mle-prv*）。LibraryとFilesで共有する詳細面の骨格。 */
+/* 作品の表示面の骨格（.mle-prv*）。右ペイン（Library・Files）と作品ページで共有する。 */
 
 /* Library側の詳細プレビュー(.mle-prv)と閉じるボタン(.mle-prv__close)の位置合わせ用アンカー。
    .mle-prvがoverflow: hiddenを持つため、ボタンをその外へ出すにはこの一段外の

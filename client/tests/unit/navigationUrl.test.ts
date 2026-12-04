@@ -247,7 +247,7 @@ describe("navigation URL codec", () => {
   });
 
   it("round-trips the full-screen work detail route", () => {
-    const state: NavigationUrlState = { mode: "workDetail", workId: "RJ01234567" };
+    const state: NavigationUrlState = { mode: "workPage", workId: "RJ01234567" };
 
     const url = serializeNavigationUrl(state);
     expect(url).toBe("/work/RJ01234567");
@@ -261,7 +261,7 @@ describe("navigation URL codec", () => {
       mode: "library",
       library: DEFAULT_LIBRARY_URL_STATE,
     });
-    expect(result.warnings[0]).toContain("作品詳細の階層として不正な URL");
+    expect(result.warnings[0]).toContain("作品ページの階層として不正な URL");
   });
 
   it("/now-playing は存在しない画面として扱い、ライブラリへ戻す", () => {

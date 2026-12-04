@@ -41,13 +41,13 @@ describe("appRouteCodec", () => {
     });
   });
 
-  it("作品詳細・ファイルのエントリーには sort・seed を書かない", () => {
+  it("作品ページ・ファイルのエントリーには sort・seed を書かない", () => {
     const layer = libraryRoute.layer;
     expect(appRouteCodec.serialize({ ...libraryRoute, mode: "files" }).entryState).toEqual({
       layer,
     });
     expect(
-      appRouteCodec.serialize({ ...libraryRoute, mode: "workDetail", workId: "RJ01234567" })
+      appRouteCodec.serialize({ ...libraryRoute, mode: "workPage", workId: "RJ01234567" })
         .entryState,
     ).toEqual({ layer });
   });
@@ -56,7 +56,7 @@ describe("appRouteCodec", () => {
     expect(roundTrip(libraryRoute)).toEqual(libraryRoute);
   });
 
-  it("作品詳細・ファイルのエントリーでは sort・seed を読み戻さず現在値を保ち、層は履歴エントリーの状態から読む", () => {
+  it("作品ページ・ファイルのエントリーでは sort・seed を読み戻さず現在値を保ち、層は履歴エントリーの状態から読む", () => {
     const current: AppRoute = {
       ...libraryRoute,
       library: { ...libraryRoute.library, sort: "added-asc", groupSort: "count-asc", seed: 7 },
@@ -109,7 +109,7 @@ describe("appRouteCodec", () => {
     expect(opened({ layer: { kind: "other" } })).toBeNull();
   });
 
-  it("ライブラリ(X) → 作品詳細 → 戻る → 並びをYへ変更 → 進む → 戻る、でYが保たれる", () => {
+  it("ライブラリ(X) → 作品ページ → 戻る → 並びをYへ変更 → 進む → 戻る、でYが保たれる", () => {
     const staleDetailEntry = { sort: "title-asc", seed: 4242, layer: null };
     const changed: AppRoute = {
       ...libraryRoute,
@@ -118,7 +118,7 @@ describe("appRouteCodec", () => {
     };
 
     const detail = appRouteCodec.parse("/work/RJ01", staleDetailEntry).apply(changed);
-    expect(detail.mode).toBe("workDetail");
+    expect(detail.mode).toBe("workPage");
     expect(detail.library.sort).toBe("added-asc");
 
     const { url, entryState } = appRouteCodec.serialize(changed);

@@ -11,7 +11,7 @@ import {
   SOURCE_CHANGED_MESSAGE,
 } from "../../src/features/library/ui/preview/useWorkPageEditor";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
-import WorkDetailPage from "../../src/features/library/ui/WorkDetailPage";
+import WorkPageView from "../../src/features/library/ui/WorkPageView";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { seedAppMode } from "../helpers/route";
 import { toaster } from "../../src/shared/ui/toaster";
@@ -324,7 +324,7 @@ describe("作品ページの切り替え", () => {
       "GET /api/works/:id": ({ params }) => ({ ...makeWork(), id: params.id!, title: params.id! }),
     });
     const store = createStore();
-    seedAppMode(store, { workDetail: "w1" });
+    seedAppMode(store, { workPage: "w1" });
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -338,14 +338,14 @@ describe("作品ページの切り替え", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <WorkDetailPage />
+          <WorkPageView />
         </JotaiProvider>
       </QueryClientProvider>,
     );
     await userEvent.click(await screen.findByRole("button", { name: "タグ「癒し」を外す" }));
     await undoToast("タグ「癒し」を外しました");
 
-    act(() => seedAppMode(store, { workDetail: "w2" }));
+    act(() => seedAppMode(store, { workPage: "w2" }));
     expect(await screen.findByRole("heading", { name: "w2" })).toBeInTheDocument();
     expect(toastRequests()).toHaveLength(0);
   });
@@ -358,7 +358,7 @@ describe("作品ページの保存の完了", () => {
       "GET /api/works/:id": () => (hangDetail ? new Promise(() => {}) : makeWork()),
     });
     const store = createStore();
-    seedAppMode(store, { workDetail: "w1" });
+    seedAppMode(store, { workPage: "w1" });
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -366,7 +366,7 @@ describe("作品ページの保存の完了", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <WorkDetailPage />
+          <WorkPageView />
         </JotaiProvider>
       </QueryClientProvider>,
     );

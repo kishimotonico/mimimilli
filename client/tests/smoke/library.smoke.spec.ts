@@ -366,7 +366,7 @@ test("詳細パネルのエラーの警告から登録解除できる（確認�
   assertNoErrors(tracker, [{ status: 404, url: new RegExp(`/api/works/${id}$`), times: 1 }]);
 });
 
-test("作品詳細ページから登録解除すると、ライブラリへ戻って隣の行にフォーカスが移る", async ({
+test("作品ページから登録解除すると、ライブラリへ戻って隣の行にフォーカスが移る", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
@@ -711,7 +711,7 @@ test("スキャンダイアログが開いて完了し、閉じられる", async
   assertNoErrors(tracker);
 });
 
-test("更新済みタブで変更内容を種類別に絞り込め、作品タイトルから作品詳細を開ける", async ({
+test("更新済みタブで変更内容を種類別に絞り込め、作品タイトルから作品ページを開ける", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
@@ -997,7 +997,7 @@ test("Files: 未登録の音声ファイルを作品として登録できる", a
   assertNoErrors(tracker);
 });
 
-test("サイドバー: アドレスバーのボタンと Ctrl+B で隠す・出せて、再読み込み後と作品詳細でも保たれる", async ({
+test("サイドバー: アドレスバーのボタンと Ctrl+B で隠す・出せて、再読み込み後と作品ページでも保たれる", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
@@ -1040,7 +1040,7 @@ test("サイドバー: アドレスバーのボタンと Ctrl+B で隠す・出�
   assertNoErrors(tracker);
 });
 
-test("作品詳細: サイドバーの選択中の行は元のスマートフォルダーで、押すと一覧の状態のまま戻る", async ({
+test("作品ページ: サイドバーの選択中の行は元のスマートフォルダーで、押すと一覧の状態のまま戻る", async ({
   page,
 }) => {
   const tracker = trackErrors(page);

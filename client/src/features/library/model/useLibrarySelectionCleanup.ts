@@ -23,7 +23,7 @@ export function useLibrarySelectionCleanup({
   const { selectedWorkId } = nav;
   const deselect = useSetAtom(deselectLibraryWorkAtom);
   // 検索・タグフィルタの絞り込みで作品一覧が0件になったら、含まれなくなった選択中の
-  // 作品詳細が残らないよう選択を解除する。
+  // 作品ページが残らないよう選択を解除する。
   useEffect(() => {
     if (shouldClearSelectionOnFilterMiss(isNoResultsDueToFilter, selectedWorkId)) deselect();
   }, [isNoResultsDueToFilter, selectedWorkId, deselect]);
