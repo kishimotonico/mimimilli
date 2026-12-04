@@ -4,6 +4,7 @@ title: プレビュー本文の末尾が有効高さ不足時に恒常的に閲�
 status: To Do
 assignee: []
 created_date: '2026-09-09 15:43'
+updated_date: '2026-12-04 05:29'
 labels:
   - ui
   - bug
@@ -41,3 +42,9 @@ popup ドック時に限らず、ウィンドウ高さが狭い状況全般で�
 - [ ] #2 プレイヤーpopupをドックした状態と、ウィンドウ高さが狭い状態の両方で確認されている
 - [ ] #3 clientHeight と scrollHeight の実測値を修正前後で比較し記録している
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-04 TASK-544 後に再確認し、再現しないため閉じる。右ペインは WorkPane に作り直され、.mle-prv__body は overflow: hidden auto（work-preview.css）。fixture large で高さ300（バーなし）・560（バーあり）・560（バーとポップアップあり）を実測し、どの場合も .mle-prv の高さと本文の clientHeight が一致し、scrollTop は最大値まで届いた（末尾まで読める）。
+<!-- SECTION:NOTES:END -->
