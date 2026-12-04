@@ -53,7 +53,7 @@ pnpm dev:real          # API サーバー + client を並行起動
 pnpm dev:real:server   # API サーバーのみ => http://api.mimi.localhost:1355（Bun。データルートはMIMIMILLI_DATA_DIRで上書き可）
 pnpm dev:real:client   # client のみ。同じworktreeのapi.mimiへ向けて起動
 pnpm smoke:real        # 固定のサンプル音声で real 経路を手動スモーク
-pnpm db <catalog|user|dlsite-cache> [--write] "<SQL>"   # 実データのDBへ1文のSQL。既定は読み取り専用、--write はサーバーを止めてから。パスは MIMIMILLI_DATA_DIR / MIMIMILLI_DLSITE_CACHE_DB に従い、worktree では dev:real と同じ worktree 専用のDB
+pnpm db <catalog|user|dlsite-cache> [sqlite3 の引数...]   # 対象DBで sqlite3 を起動。SQL を省くと対話シェル。読み取り専用は -readonly。MIMIMILLI_DATA_DIR / MIMIMILLI_DLSITE_CACHE_DB に従い、worktree では dev:real と同じ worktree 専用のDB
 
 # dev:real:server は scripts/dev-real.mjs 経由で起動する。git worktree add で作った
 # linked worktree から起動した場合は、本番データディレクトリを共有しないよう
