@@ -94,10 +94,9 @@ function importOne(
   const parsed = DLSITE_PARSER.parse(bytes.toString("utf8"), productCode);
   cache.recordSuccess({
     productCode,
-    outcome: parsed.ok ? "ok" : "parse_error",
     contentType: "text/html; charset=utf-8",
     html: bytes,
-    parsed: parsed.ok ? { parserVersion: DLSITE_PARSER.version, info: parsed.info } : undefined,
+    parse: { parserVersion: DLSITE_PARSER.version, info: parsed.ok ? parsed.info : null },
   });
   return { outcome: parsed.ok ? "ok" : "parse_error" };
 }

@@ -75,17 +75,25 @@ type SnapshotBodyRow = {
   html_size: number;
 };
 
-/** snapshotの取得時にパーサーが読んだ結果。content_fetched_at と版が一致する間だけ有効 */
-export interface DlsiteParsedEntry {
-  contentFetchedAt: number;
+/** パーサーが読んだ結果。infoがnullなら解析に失敗している */
+export interface DlsiteParseRecord {
   parserVersion: number;
-  info: DlsiteWorkInfo;
+  info: DlsiteWorkInfo | null;
+}
+
+/** snapshotの取得時にパーサーが読んだ結果。content_fetched_at と版が一致する間だけ有効 */
+export interface DlsiteParsedEntry extends DlsiteParseRecord {
+  contentFetchedAt: number;
+}
+
+function outcomeOfParse(parse: DlsiteParseRecord): DlsiteHtmlOutcome {
+  return parse.info === null ? "parse_error" : "ok";
 }
 
 type ParsedRow = {
   content_fetched_at: number;
   parser_version: number;
-  info_json: string;
+  info_json: string | null;
 };
 
 type FailureRow = {
@@ -215,7 +223,7 @@ export class DlsiteCache {
         representation TEXT NOT NULL,
         content_fetched_at INTEGER NOT NULL,
         parser_version INTEGER NOT NULL,
-        info_json TEXT NOT NULL,
+        info_json TEXT,
         PRIMARY KEY (store, product_code, representation)
       );
       CREATE TABLE IF NOT EXISTS dlsite_cover_entries (
@@ -255,14 +263,13 @@ export class DlsiteCache {
   }
 
   /** HTTP成功時（2xxでパースできてもできなくても）に呼ぶ。失敗記録は消す。
-   *  解析できたときは解析結果（parsed）もsnapshotと同じ書き込みで保存する。 */
+   *  解析結果（parse）をsnapshotと同じ書き込みで保存し、snapshotのoutcomeはそこから導く。 */
   recordSuccess(
     input: DlsiteCacheKey & {
-      outcome: DlsiteHtmlOutcome;
       contentType: string;
       html: string | Uint8Array;
       transferSize?: number;
-      parsed?: { parserVersion: number; info: DlsiteWorkInfo };
+      parse: DlsiteParseRecord;
     },
   ): void {
     const key = normalizeKey(input);
@@ -278,7 +285,8 @@ export class DlsiteCache {
     );
     const fetchedAt = this.clock();
     requirePositiveSafeInteger(fetchedAt, "clockの返り値");
-    const expiresAt = fetchedAt + this.ttlsMs[input.outcome];
+    const outcome = outcomeOfParse(input.parse);
+    const expiresAt = fetchedAt + this.ttlsMs[outcome];
     requirePositiveSafeInteger(expiresAt, "fetched_at + TTL");
     const htmlGzip = gzipSync(bytes);
     const write = this.sqlite.transaction(() => {
@@ -297,7 +305,7 @@ export class DlsiteCache {
           key.store,
           key.productCode,
           key.representation,
-          input.outcome,
+          outcome,
           fetchedAt,
           expiresAt,
           htmlGzip,
@@ -315,7 +323,7 @@ export class DlsiteCache {
            WHERE store = ? AND product_code = ? AND representation = ?`,
         )
         .run(key.store, key.productCode, key.representation);
-      if (input.parsed) this.writeParsedRow(key, fetchedAt, input.parsed);
+      this.writeParsedRow(key, fetchedAt, input.parse);
     });
     write();
   }
@@ -323,7 +331,7 @@ export class DlsiteCache {
   private writeParsedRow(
     key: NormalizedKey,
     contentFetchedAt: number,
-    parsed: { parserVersion: number; info: DlsiteWorkInfo },
+    parsed: DlsiteParseRecord,
   ): void {
     this.sqlite
       .query(
@@ -340,17 +348,30 @@ export class DlsiteCache {
         key.representation,
         contentFetchedAt,
         parsed.parserVersion,
-        JSON.stringify(parsed.info),
+        parsed.info === null ? null : JSON.stringify(parsed.info),
       );
   }
 
-  /** 読み直して得た解析結果を、対応するsnapshotの取得時刻つきで保存する。 */
-  writeParsed(
-    keyInput: DlsiteCacheKey,
-    contentFetchedAt: number,
-    parsed: { parserVersion: number; info: DlsiteWorkInfo },
-  ): void {
-    this.writeParsedRow(normalizeKey(keyInput), contentFetchedAt, parsed);
+  /**
+   * 読み直して得た解析結果を、対応するsnapshot（取得時刻が一致するもの）へ保存する。
+   * snapshotのoutcomeも解析結果から導いて同じトランザクションで更新する。有効期限は
+   * 取得時刻 + 新しいoutcomeのTTLまで延ばすだけで、縮めない（パーサーの退行でHTMLを失効させないため）。
+   */
+  writeParsed(keyInput: DlsiteCacheKey, contentFetchedAt: number, parsed: DlsiteParseRecord): void {
+    const key = normalizeKey(keyInput);
+    const outcome = outcomeOfParse(parsed);
+    const expiresAt = contentFetchedAt + this.ttlsMs[outcome];
+    requirePositiveSafeInteger(expiresAt, "fetched_at + TTL");
+    this.sqlite.transaction(() => {
+      const updated = this.sqlite
+        .query(
+          `UPDATE dlsite_html_snapshots
+           SET outcome = ?, content_expires_at = MAX(content_expires_at, ?)
+           WHERE store = ? AND product_code = ? AND representation = ? AND content_fetched_at = ?`,
+        )
+        .run(outcome, expiresAt, key.store, key.productCode, key.representation, contentFetchedAt);
+      if (updated.changes > 0) this.writeParsedRow(key, contentFetchedAt, parsed);
+    })();
   }
 
   /** 保存済みの解析結果。TTLは見ない（有効性は呼び出し側がresolveHeadのfetchedAtと突き合わせる）。 */
@@ -363,18 +384,22 @@ export class DlsiteCache {
       )
       .get(key.store, key.productCode, key.representation) as ParsedRow | null;
     if (!row) return null;
-    let raw: unknown;
-    try {
-      raw = JSON.parse(row.info_json);
-    } catch {
-      return null;
+    let info: DlsiteWorkInfo | null = null;
+    if (row.info_json !== null) {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(row.info_json);
+      } catch {
+        return null;
+      }
+      const parsed = dlsiteWorkInfoSchema.safeParse(raw);
+      if (!parsed.success) return null;
+      info = parsed.data;
     }
-    const info = dlsiteWorkInfoSchema.safeParse(raw);
-    if (!info.success) return null;
     return {
       contentFetchedAt: row.content_fetched_at,
       parserVersion: row.parser_version,
-      info: info.data,
+      info,
     };
   }
 

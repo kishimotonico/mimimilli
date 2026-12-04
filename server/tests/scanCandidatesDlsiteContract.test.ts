@@ -29,7 +29,7 @@ import {
 } from "./helpers/dlsiteTransport.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
-import { writeWav } from "./helpers/sampleLibrary.ts";
+import { SAMPLE_COVER_JPEG_BASE64, writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { folderFixtureWork } from "./helpers/workTestUtils.ts";
@@ -38,7 +38,7 @@ import { runScan } from "./helpers/scanLibrary.ts";
 const TARGET = "未登録作品";
 const OK_CODE = "RJ000001";
 const MISSING_CODE = "RJ900031";
-const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 1, 2, 3]);
+const JPEG_BYTES = new Uint8Array(Buffer.from(SAMPLE_COVER_JPEG_BASE64, "base64"));
 
 interface Subject {
   kind: "fixture" | "real";

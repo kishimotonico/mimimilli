@@ -42,6 +42,13 @@ export function fetchProbeCache(db: Db, paths: string[]): Map<string, ProbeCache
   return map;
 }
 
+/** OS のシステムコール由来のエラーか。Node 内部の ERR_* は errno も syscall も持たない。 */
+export function isOsError(e: unknown): boolean {
+  if (typeof e !== "object" || e === null) return false;
+  const { errno, syscall } = e as NodeJS.ErrnoException;
+  return typeof errno === "number" || typeof syscall === "string";
+}
+
 /**
  * 音声ファイルの再生時間を取得する。
  * @param cache 一括取得済みの probe cache。個別 SELECT は行わず、
@@ -72,14 +79,16 @@ export async function probeDurationSec(
     const meta = await parseFile(filePath, { duration: true });
     duration = meta.format.duration ?? null;
   } catch (e) {
-    // ファイル記述子枯渇等のリソース起因エラーは「このファイルの計測失敗」ではないため、
-    // 未知としてキャッシュに焼き付けず呼び出し元へ伝播させる。
+    // ファイル記述子枯渇は「このファイルの計測失敗」ではないため、呼び出し元へ伝播させる。
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "EMFILE" || code === "ENFILE") throw e;
     scanLogger.warn(`再生時間を取得できません: ${filePath}`, {
       path: filePath,
       error: errorMessage(e),
     });
+    // OS のエラー（読めなかった）は一時的とみなし、キャッシュせず次回計り直す。
+    // 形式として解析できなかった失敗だけを非対応として焼き付ける。
+    if (isOsError(e)) return { kind: "unprobed" };
   }
 
   const values = {

@@ -25,6 +25,8 @@ import { saveWithDlsiteCover } from "../../src/adapters/real/dlsiteCoverStaging.
 import { SourceChangedError } from "../../src/errors.ts";
 import { createApp } from "../helpers/testApp.ts";
 import { writeMetaFile } from "../../src/adapters/real/meta.ts";
+import { normalizeDlsiteCoverUrl, parseDlsiteHtml } from "../../src/adapters/real/dlsite.ts";
+import { DlsiteCache } from "../../src/adapters/real/dlsiteCache.ts";
 import { DEFAULT_DLSITE_REQUEST_CONFIG } from "../../src/adapters/real/dlsiteConfig.ts";
 import {
   htmlResponse,
@@ -59,17 +61,20 @@ function coverTransport(cover: CoverTransport, fallback: Uint8Array) {
     cover === "fail" ? new Response("error", { status: 500 }) : jpegResponse(cover ?? fallback);
 }
 
-async function setup(t: TestContext, cover?: CoverTransport) {
+/** cachedCover: 取得後にカバーのキャッシュへ直接置く本体（保存時の検査をすり抜けた古い行の再現） */
+async function setup(t: TestContext, cover?: CoverTransport, cachedCover?: Uint8Array) {
   const lib = makeSampleLibrary();
   const outside = makeTestDirectory("dlsite-cover-outside");
   t.after(lib.cleanup);
   t.after(outside.cleanup);
+  const cachePath = join(outside.path, "dlsite-cache.sqlite");
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
   );
   const adapter = lib.own(
     createTestRealAdapter({
       database: { kind: "memory" },
+      dlsiteCache: { path: cachePath },
       dlsiteRequestConfig: FAST_REQUESTS,
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: (code) => htmlResponse(sampleWorkHtml(code, { cover: true })),
@@ -83,6 +88,12 @@ async function setup(t: TestContext, cover?: CoverTransport) {
   const workDir = (await adapter.getWork(workId))!.physicalPath;
   const rjCode = (await adapter.getWork(workId))!.dlsite.rjCode!;
   const fetched = await fetchDlsiteForWork(adapter, workId, rjCode);
+  if (cachedCover) {
+    const parsed = parseDlsiteHtml(sampleWorkHtml(rjCode, { cover: true }), rjCode);
+    assert.ok(parsed.ok && parsed.info.coverUrl);
+    const cache = outside.own(new DlsiteCache({ path: cachePath }));
+    cache.putCover(normalizeDlsiteCoverUrl(parsed.info.coverUrl), cachedCover, "image/jpeg");
+  }
 
   const applyBody = async () =>
     ({
@@ -140,7 +151,7 @@ test("作品フォルダーがルート外を指すsymlinkなら、ルート外�
 });
 
 test("画像として判定できないキャッシュのカバーは書かず、ほかの項目は反映する", async (t) => {
-  const { adapter, workId, workDir, applyBody } = await setup(t, NOT_AN_IMAGE);
+  const { adapter, workId, workDir, applyBody } = await setup(t, undefined, NOT_AN_IMAGE);
   const result = await adapter.dlsiteApply(workId, await applyBody());
   assert.ok(result);
   assert.equal(result.snapshot.coverImage, null);

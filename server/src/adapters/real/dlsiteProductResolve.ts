@@ -24,6 +24,14 @@ export type DlsiteProductResolution =
       result: DlsiteFetchResult;
     };
 
+function parseErrorResult(key: string): DlsiteFetchResult {
+  return {
+    ok: false,
+    kind: "parse_error",
+    message: `DLsiteのHTMLを解析できませんでした（${key}）`,
+  };
+}
+
 export type DlsiteProductResolver = (productCode: string) => DlsiteProductResolution;
 
 /**
@@ -39,44 +47,36 @@ export function createDlsiteProductResolver(
     const head = cache.resolveHead({ productCode: key });
     if (head.kind !== "html") return head;
     const revision = `${head.fetchedAt}:${parser.version}`;
-    if (head.outcome === "parse_error") {
-      return {
-        ...head,
-        revision,
-        result: {
-          ok: false,
-          kind: "parse_error",
-          message: `DLsiteのHTMLを解析できませんでした（${key}）`,
-        },
-      };
-    }
     const stored = cache.readParsed({ productCode: key });
     if (
       stored &&
       stored.contentFetchedAt === head.fetchedAt &&
       stored.parserVersion === parser.version
     ) {
-      return { ...head, revision, result: { ok: true, info: stored.info } };
+      return {
+        ...head,
+        revision,
+        result: stored.info ? { ok: true, info: stored.info } : parseErrorResult(key),
+      };
     }
     const resolution = cache.resolve({ productCode: key });
     if (resolution.kind !== "html") return resolution;
     const result = parser.parse(resolution.html, key);
-    if (resolution.outcome === "ok" && result.ok) {
-      cache.writeParsed({ productCode: key }, resolution.fetchedAt, {
-        parserVersion: parser.version,
-        info: result.info,
-      });
-    }
-    const { html: _html, ...rest } = resolution;
-    return { ...rest, revision, result };
+    cache.writeParsed({ productCode: key }, resolution.fetchedAt, {
+      parserVersion: parser.version,
+      info: result.ok ? result.info : null,
+    });
+    const next = cache.resolveHead({ productCode: key });
+    if (next.kind !== "html") return next;
+    return { ...next, revision, result };
   };
 }
 
-/** 解析に失敗するsnapshotは、outcomeがokでも失敗として扱う */
+/** snapshotの状態は解析結果で決める。outcomeがokでも解析に失敗すれば失敗、parse_errorでも読み直して解析できれば取得済み */
 export function dlsiteFetchStateOfProductResolution(
   resolution: DlsiteProductResolution,
 ): DlsiteFetchState {
-  if (resolution.kind === "html" && !resolution.result.ok) return "failed";
+  if (resolution.kind === "html") return resolution.result.ok ? "fetched" : "failed";
   return dlsiteFetchStateOfResolution(resolution);
 }
 
@@ -96,7 +96,7 @@ export function dlsiteFetchResultOfProductResolution(
   return resolution.result;
 }
 
-/** 追加・適用で使えるDLsite情報。TTL内でoutcomeがokのsnapshotを解析できたときだけ返す。
+/** 追加・適用で使えるDLsite情報。TTL内のsnapshotを解析できたときだけ返す。
  *  revision は解決結果の revision（取得時刻とパーサー版の組） */
 export function readUsableDlsite(
   resolve: DlsiteProductResolver,
@@ -104,7 +104,5 @@ export function readUsableDlsite(
 ): { info: DlsiteWorkInfo; revision: string } | null {
   const resolution = resolve(productCode);
   if (resolution.kind !== "html" || !resolution.result.ok) return null;
-  return dlsiteFetchStateOfProductResolution(resolution) === "fetched"
-    ? { info: resolution.result.info, revision: resolution.revision }
-    : null;
+  return { info: resolution.result.info, revision: resolution.revision };
 }

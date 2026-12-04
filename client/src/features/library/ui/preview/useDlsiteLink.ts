@@ -178,12 +178,25 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
       return false;
     }
     const { preview, current } = result.value;
-    const diff = computeDlsiteWorkDiff(currentOf(current), preview.info, {
+    const currentValues = currentOf(current);
+    const diff = computeDlsiteWorkDiff(currentValues, preview.info, {
       coverCached: preview.cachedCover !== null,
     });
     if (!diff.hasChanges) {
       setFetched(null);
-      toast.show({ message: "DLsiteの情報は現在の内容と同じでした", variant: "info" });
+      const coverMissed =
+        !currentValues.hasCover &&
+        diff.cover.kind === "unavailable" &&
+        diff.cover.reason === "cover_not_cached";
+      toast.show(
+        coverMissed
+          ? {
+              message:
+                "DLsiteの情報は現在の内容と同じでした。カバー画像を取得できなかったため、カバーは付けられませんでした",
+              variant: "warning",
+            }
+          : { message: "DLsiteの情報は現在の内容と同じでした", variant: "info" },
+      );
       return true;
     }
     setSelection(defaultDlsiteApplySelection(diff));
