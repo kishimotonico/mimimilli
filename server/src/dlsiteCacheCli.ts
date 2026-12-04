@@ -98,6 +98,7 @@ function importOne(
     contentType: "text/html; charset=utf-8",
     html: bytes,
     parsed: parsed.ok ? { parserVersion: DLSITE_PARSER.version, info: parsed.info } : undefined,
+    parseFailure: parsed.ok ? undefined : { parserVersion: DLSITE_PARSER.version },
   });
   return { outcome: parsed.ok ? "ok" : "parse_error" };
 }

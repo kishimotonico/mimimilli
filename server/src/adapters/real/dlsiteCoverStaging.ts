@@ -49,6 +49,20 @@ export function sniffImageContentType(body: Uint8Array): string | null {
   return null;
 }
 
+export interface ReadableCover {
+  extension: string;
+  dimensions: NonNullable<CoverColumns["dimensions"]>;
+}
+
+/** カバーの本体が、作品へ適用できる画像として読めるか。形式を判定でき、寸法を計測できるときだけ返す */
+export async function inspectDlsiteCover(body: Uint8Array): Promise<ReadableCover | null> {
+  const contentType = sniffImageContentType(body);
+  const extension = contentType ? COVER_EXTENSION_BY_CONTENT_TYPE[contentType] : undefined;
+  if (!extension) return null;
+  const dimensions = await measureCoverDimensions(body);
+  return dimensions ? { extension, dimensions } : null;
+}
+
 /**
  * キャッシュにあるカバーを作品の配置に沿った名前で保存する共通手順。
  * ステージ → persist 内の place() で配置 → persist 失敗時は旧カバーへ戻す → 後始末。
@@ -124,9 +138,9 @@ async function stageCachedDlsiteCover(
   }
   const cached = cache.getCover(normalizedUrl);
   if (!cached) return skipped("not_cached");
-  const contentType = sniffImageContentType(cached.body);
-  const extension = contentType ? COVER_EXTENSION_BY_CONTENT_TYPE[contentType] : undefined;
-  if (!extension) return skipped("unreadable", placement.mediaRoot);
+  const readable = await inspectDlsiteCover(cached.body);
+  if (!readable) return skipped("unreadable", placement.mediaRoot);
+  const { extension, dimensions } = readable;
   const realWorkDir = resolveWithin(root, placement.mediaRoot);
   if (!realWorkDir) return skipped("outside_root", placement.mediaRoot);
   const baseName = dlsiteCoverBaseName(placement);
@@ -137,13 +151,6 @@ async function stageCachedDlsiteCover(
   } catch (error) {
     throw new CoverSaveError({ cause: error });
   }
-  let dimensions: CoverColumns["dimensions"] | null = null;
-  try {
-    dimensions = await measureCoverDimensions(tmpPath);
-  } finally {
-    if (!dimensions) removeTempFile(tmpPath);
-  }
-  if (!dimensions) return skipped("unreadable", placement.mediaRoot);
   const finalPath = join(realWorkDir, fileName);
   let placed = false;
   let aside: string | null = null;

@@ -24,6 +24,14 @@ export type DlsiteProductResolution =
       result: DlsiteFetchResult;
     };
 
+function parseErrorResult(key: string): DlsiteFetchResult {
+  return {
+    ok: false,
+    kind: "parse_error",
+    message: `DLsiteのHTMLを解析できませんでした（${key}）`,
+  };
+}
+
 export type DlsiteProductResolver = (productCode: string) => DlsiteProductResolution;
 
 /**
@@ -39,17 +47,6 @@ export function createDlsiteProductResolver(
     const head = cache.resolveHead({ productCode: key });
     if (head.kind !== "html") return head;
     const revision = `${head.fetchedAt}:${parser.version}`;
-    if (head.outcome === "parse_error") {
-      return {
-        ...head,
-        revision,
-        result: {
-          ok: false,
-          kind: "parse_error",
-          message: `DLsiteのHTMLを解析できませんでした（${key}）`,
-        },
-      };
-    }
     const stored = cache.readParsed({ productCode: key });
     if (
       stored &&
@@ -58,13 +55,25 @@ export function createDlsiteProductResolver(
     ) {
       return { ...head, revision, result: { ok: true, info: stored.info } };
     }
+    const failure = cache.readParseFailure({ productCode: key });
+    if (
+      failure &&
+      failure.contentFetchedAt === head.fetchedAt &&
+      failure.parserVersion === parser.version
+    ) {
+      return { ...head, revision, result: parseErrorResult(key) };
+    }
     const resolution = cache.resolve({ productCode: key });
     if (resolution.kind !== "html") return resolution;
     const result = parser.parse(resolution.html, key);
-    if (resolution.outcome === "ok" && result.ok) {
+    if (result.ok) {
       cache.writeParsed({ productCode: key }, resolution.fetchedAt, {
         parserVersion: parser.version,
         info: result.info,
+      });
+    } else {
+      cache.writeParseFailure({ productCode: key }, resolution.fetchedAt, {
+        parserVersion: parser.version,
       });
     }
     const { html: _html, ...rest } = resolution;
@@ -72,11 +81,11 @@ export function createDlsiteProductResolver(
   };
 }
 
-/** 解析に失敗するsnapshotは、outcomeがokでも失敗として扱う */
+/** snapshotの状態は解析結果で決める。outcomeがokでも解析に失敗すれば失敗、parse_errorでも読み直して解析できれば取得済み */
 export function dlsiteFetchStateOfProductResolution(
   resolution: DlsiteProductResolution,
 ): DlsiteFetchState {
-  if (resolution.kind === "html" && !resolution.result.ok) return "failed";
+  if (resolution.kind === "html") return resolution.result.ok ? "fetched" : "failed";
   return dlsiteFetchStateOfResolution(resolution);
 }
 

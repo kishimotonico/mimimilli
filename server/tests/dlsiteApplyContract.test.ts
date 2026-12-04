@@ -4,7 +4,6 @@ import { DEFAULT_DLSITE_REQUEST_CONFIG } from "../src/adapters/real/dlsiteConfig
 import {
   FIXTURE_DLSITE_COVERLESS_RJ_CODE,
   FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE,
-  FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE,
 } from "../src/adapters/fixture/dlsiteMethods.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 import {
@@ -42,9 +41,6 @@ const contract = defineContract({
         if (!coverUrlFromRequest(url)) return htmlResponse("", 404);
         if (url.includes(`${FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE}_img`))
           return htmlResponse("", 404);
-        if (url.includes(`${FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE}_img`)) {
-          return jpegResponse(new TextEncoder().encode("not an image"));
-        }
         return jpegResponse(SAMPLE_COVER);
       },
     }),
@@ -207,7 +203,6 @@ contract("取得していないコードの適用は409 dlsite_refetch_required"
 
 for (const [name, code, reason] of [
   ["キャッシュに無い", FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE, "not_cached"],
-  ["画像として読めない", FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE, "unreadable"],
   ["DLsiteにカバーが無い", FIXTURE_DLSITE_COVERLESS_RJ_CODE, null],
 ] as const) {
   contract(

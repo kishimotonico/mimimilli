@@ -16,6 +16,7 @@ import {
   type DlsiteCacheOptions,
 } from "./dlsiteCache.ts";
 import { type DlsiteRequestConfig } from "./dlsiteConfig.ts";
+import { inspectDlsiteCover } from "./dlsiteCoverStaging.ts";
 import {
   createDlsiteProductResolver,
   dlsiteFetchResultOfProductResolution,
@@ -235,6 +236,7 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
           html: response.body,
           transferSize: response.transferSize,
           parsed: parsed.ok ? { parserVersion: parser.version, info: parsed.info } : undefined,
+          parseFailure: parsed.ok ? undefined : { parserVersion: parser.version },
         });
         logDlsiteParseResult(key, parsed, true);
         return { result: parsed, httpAttempted: true };
@@ -275,11 +277,12 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
   async function fetchCoverImage(
     coverUrl: string,
     signal?: AbortSignal,
+    force = false,
   ): Promise<{ body: Uint8Array; normalizedUrl: string }> {
     throwIfAborted(signal, "DLsite取得は中止されました");
     const normalizedUrl = normalizeDlsiteCoverUrl(coverUrl);
-    const key = `cover:${DlsiteCache.coverKey(normalizedUrl)}`;
-    const cached = dlsiteCache.getCover(normalizedUrl);
+    const key = `cover:${DlsiteCache.coverKey(normalizedUrl)}${force ? ":force" : ""}`;
+    const cached = force ? null : dlsiteCache.getCover(normalizedUrl);
     if (cached) {
       logDlsiteEvent({
         event: "dlsite_cache_hit",
@@ -292,7 +295,7 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
     }
     dlsiteScheduler.assertOnline();
     const image = await runTracked(dlsiteCoverFlightPool, key, signal, (flightSignal) => {
-      const cachedInFlight = dlsiteCache.getCover(normalizedUrl);
+      const cachedInFlight = force ? null : dlsiteCache.getCover(normalizedUrl);
       if (cachedInFlight) {
         logDlsiteEvent({
           event: "dlsite_cache_hit",
@@ -308,7 +311,11 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
         key: normalizedUrl,
         reason: "not_cached",
       });
-      return dlsiteCoverFetcher(normalizedUrl, flightSignal).then((fetched) => {
+      return dlsiteCoverFetcher(normalizedUrl, flightSignal).then(async (fetched) => {
+        throwIfAborted(flightSignal);
+        if (!(await inspectDlsiteCover(fetched.body))) {
+          throw new Error("DLsiteカバー画像として読めません");
+        }
         throwIfAborted(flightSignal);
         const finalUrl = normalizeDlsiteCoverUrl(fetched.finalUrl);
         dlsiteCache.putCover(finalUrl, fetched.body, fetched.contentType);
@@ -353,7 +360,7 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
     );
     const signal = signals.length > 0 ? AbortSignal.any(signals) : undefined;
     try {
-      await fetchCoverImage(normalizedUrl, signal);
+      await fetchCoverImage(normalizedUrl, signal, options.force);
     } catch (error) {
       if (options.signal?.aborted) throw error;
       if (timeout?.aborted || shutdown.signal.aborted) return;

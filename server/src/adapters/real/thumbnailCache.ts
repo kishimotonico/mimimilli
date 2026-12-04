@@ -81,16 +81,16 @@ export interface CoverDimensions {
 }
 
 /**
- * カバー画像の表示寸法を計測する。EXIF orientation を反映した表示向きで返し、
+ * カバー画像（ファイルのパスまたは本体）の表示寸法を計測する。EXIF orientation を反映した表示向きで返し、
  * GIF等マルチページは先頭ページの寸法にする（合成高さを誤って保存しない）。
  * 画像が読めない・寸法を取得できない場合は null（呼び出し側で計測失敗として扱う）。
  */
 export async function measureCoverDimensions(
-  sourceAbsolutePath: string,
+  source: string | Uint8Array,
 ): Promise<CoverDimensions | null> {
   let metadata: Metadata;
   try {
-    metadata = await sharp(sourceAbsolutePath).metadata();
+    metadata = await sharp(source).metadata();
   } catch {
     return null;
   }

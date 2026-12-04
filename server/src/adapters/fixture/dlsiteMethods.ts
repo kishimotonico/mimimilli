@@ -43,9 +43,6 @@ export const FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE = "RJ000402";
 /** このRJコードはDLsite側にカバー画像が無い（coverUrl が null） */
 export const FIXTURE_DLSITE_COVERLESS_RJ_CODE = "RJ000400";
 
-/** このRJコードは取得済みになり、カバーキャッシュには画像として読めないバイト列が置かれる */
-export const FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE = "RJ000406";
-
 const FIXTURE_COVER_BACKGROUNDS = ["#3b6ea8", "#a8573b", "#4a8f5a", "#8a4fa0", "#b58a2d"];
 
 function fixtureCoverImage(rjCode: string): Uint8Array {
@@ -89,22 +86,21 @@ export function createDlsiteMethods(
     return result;
   }
 
-  /** realのprefetchCoverと同じ規則。キャッシュ済み・失敗の記録がTTL内（forceなら無視）なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
+  /** realのprefetchCoverと同じ規則。forceでなければキャッシュ済み・失敗の記録がTTL内なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
   function prefetchCover(key: string, info: DlsiteWorkInfo, force: boolean): void {
     if (info.coverUrl === null) return;
     const coverKey = fixtureDlsiteCoverKey(info.coverUrl);
     const now = Date.now();
-    if (state.dlsiteCovers.has(coverKey)) return;
+    if (!force && state.dlsiteCovers.has(coverKey)) return;
     if (!force && (state.dlsiteCoverFailures.get(coverKey) ?? 0) > now) return;
     if (key === FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE) {
       state.dlsiteCoverFailures.set(coverKey, now + DEFAULT_DLSITE_CACHE_TTLS_MS.error);
       return;
     }
     state.dlsiteCoverFailures.delete(coverKey);
-    const unreadable = key === FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE;
     state.dlsiteCovers.set(coverKey, {
-      body: unreadable ? new TextEncoder().encode("not an image") : fixtureCoverImage(key),
-      contentType: unreadable ? "application/octet-stream" : "image/svg+xml",
+      body: fixtureCoverImage(key),
+      contentType: "image/svg+xml",
       fetchedAt: now,
     });
   }

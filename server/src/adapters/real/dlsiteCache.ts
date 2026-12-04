@@ -218,6 +218,14 @@ export class DlsiteCache {
         info_json TEXT NOT NULL,
         PRIMARY KEY (store, product_code, representation)
       );
+      CREATE TABLE IF NOT EXISTS dlsite_parse_failures (
+        store TEXT NOT NULL CHECK(store IN ('maniax', 'pro')),
+        product_code TEXT NOT NULL,
+        representation TEXT NOT NULL,
+        content_fetched_at INTEGER NOT NULL,
+        parser_version INTEGER NOT NULL,
+        PRIMARY KEY (store, product_code, representation)
+      );
       CREATE TABLE IF NOT EXISTS dlsite_cover_entries (
         cache_key TEXT PRIMARY KEY,
         body BLOB NOT NULL,
@@ -263,6 +271,8 @@ export class DlsiteCache {
       html: string | Uint8Array;
       transferSize?: number;
       parsed?: { parserVersion: number; info: DlsiteWorkInfo };
+      /** 解析に失敗したときの、読んだパーサーの版 */
+      parseFailure?: { parserVersion: number };
     },
   ): void {
     const key = normalizeKey(input);
@@ -315,9 +325,61 @@ export class DlsiteCache {
            WHERE store = ? AND product_code = ? AND representation = ?`,
         )
         .run(key.store, key.productCode, key.representation);
+      this.sqlite
+        .query(
+          `DELETE FROM dlsite_parse_failures
+           WHERE store = ? AND product_code = ? AND representation = ?`,
+        )
+        .run(key.store, key.productCode, key.representation);
       if (input.parsed) this.writeParsedRow(key, fetchedAt, input.parsed);
+      if (input.parseFailure) this.writeParseFailureRow(key, fetchedAt, input.parseFailure);
     });
     write();
+  }
+
+  private writeParseFailureRow(
+    key: NormalizedKey,
+    contentFetchedAt: number,
+    failure: { parserVersion: number },
+  ): void {
+    this.sqlite
+      .query(
+        `INSERT INTO dlsite_parse_failures
+          (store, product_code, representation, content_fetched_at, parser_version)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(store, product_code, representation) DO UPDATE SET
+           content_fetched_at = excluded.content_fetched_at,
+           parser_version = excluded.parser_version`,
+      )
+      .run(key.store, key.productCode, key.representation, contentFetchedAt, failure.parserVersion);
+  }
+
+  /** 読み直しても解析できなかったsnapshotと、読んだパーサーの版を記録する。 */
+  writeParseFailure(
+    keyInput: DlsiteCacheKey,
+    contentFetchedAt: number,
+    failure: { parserVersion: number },
+  ): void {
+    this.writeParseFailureRow(normalizeKey(keyInput), contentFetchedAt, failure);
+  }
+
+  /** 解析失敗の記録。TTLは見ない（有効性は呼び出し側がresolveHeadのfetchedAtと突き合わせる）。 */
+  readParseFailure(
+    keyInput: DlsiteCacheKey,
+  ): { contentFetchedAt: number; parserVersion: number } | null {
+    const key = normalizeKey(keyInput);
+    const row = this.sqlite
+      .query(
+        `SELECT content_fetched_at, parser_version FROM dlsite_parse_failures
+         WHERE store = ? AND product_code = ? AND representation = ?`,
+      )
+      .get(key.store, key.productCode, key.representation) as {
+      content_fetched_at: number;
+      parser_version: number;
+    } | null;
+    return row
+      ? { contentFetchedAt: row.content_fetched_at, parserVersion: row.parser_version }
+      : null;
   }
 
   private writeParsedRow(
@@ -599,6 +661,15 @@ export class DlsiteCache {
              AND s.representation = dlsite_parsed_products.representation)`,
       )
       .run().changes;
+    this.sqlite
+      .query(
+        `DELETE FROM dlsite_parse_failures WHERE NOT EXISTS (
+           SELECT 1 FROM dlsite_html_snapshots s
+           WHERE s.store = dlsite_parse_failures.store
+             AND s.product_code = dlsite_parse_failures.product_code
+             AND s.representation = dlsite_parse_failures.representation)`,
+      )
+      .run();
     return deleted;
   }
 

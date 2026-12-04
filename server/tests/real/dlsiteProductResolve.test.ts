@@ -21,7 +21,8 @@ import {
   createCandidateDlsiteSource,
   deriveDlsiteProductSummary,
 } from "../../src/adapters/real/scanCandidateDlsite.ts";
-import { sampleWorkHtml } from "../helpers/dlsiteTransport.ts";
+import { jpegResponse, sampleWorkHtml } from "../helpers/dlsiteTransport.ts";
+import { SAMPLE_COVER_JPEG_BASE64 } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 const CODE = "RJ000001";
@@ -370,4 +371,79 @@ test("prefetchCover: 呼び出し元の中止は再送出し、失敗を記録�
   controller.abort();
   await assert.rejects(pending, { name: "AbortError" });
   assert.equal(cache.hasCoverFailure(key), false);
+});
+
+const SAMPLE_COVER = new Uint8Array(Buffer.from(SAMPLE_COVER_JPEG_BASE64, "base64"));
+const BROKEN_COVER = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x01, 0x02]);
+
+test("prefetchCover: 画像として読めない本体は保存せず、取得失敗として記録する", async (t) => {
+  const { cache, fetch, coverUrl, key } = prefetchSetup(t, {
+    transport: () => Promise.resolve(jpegResponse(BROKEN_COVER)),
+  });
+  await fetch.prefetchCover(coverUrl);
+  assert.equal(cache.getCover(key), null);
+  assert.equal(cache.hasCoverFailure(key), true);
+});
+
+test("prefetchCover: forceならキャッシュ済みのカバーも取り直して置き換え、forceでなければ通信しない", async (t) => {
+  let requests = 0;
+  const { cache, fetch, coverUrl, key } = prefetchSetup(t, {
+    transport: () => {
+      requests += 1;
+      return Promise.resolve(jpegResponse(SAMPLE_COVER));
+    },
+  });
+  cache.putCover(key, BROKEN_COVER, "image/jpeg");
+  await fetch.prefetchCover(coverUrl);
+  assert.equal(requests, 0);
+  assert.deepEqual(cache.getCover(key)?.body, BROKEN_COVER);
+
+  await fetch.prefetchCover(coverUrl, { force: true });
+  assert.equal(requests, 1);
+  assert.deepEqual(cache.getCover(key)?.body, SAMPLE_COVER);
+});
+
+test("parse_errorのsnapshotは、記録したパーサー版が違えば通信せず読み直し、読めれば成功になる", (t) => {
+  const { open, countingParse } = setup(t);
+  const cache = open();
+  const html = sampleWorkHtml(CODE, { cover: false });
+  const info = parseDlsiteHtml(html, CODE);
+  assert.ok(info.ok);
+  cache.recordSuccess({
+    productCode: CODE,
+    outcome: "parse_error",
+    contentType: HTML_CONTENT_TYPE,
+    html,
+    parseFailure: { parserVersion: DLSITE_PARSER_VERSION - 1 },
+  });
+  const { state, parse } = countingParse();
+  const resolve = createDlsiteProductResolver(cache, { version: DLSITE_PARSER_VERSION, parse });
+
+  const resolution = resolve(CODE);
+  assert.ok(resolution.kind === "html" && resolution.result.ok);
+  assert.equal(dlsiteFetchStateOfProductResolution(resolution), "fetched");
+  resolve(CODE);
+  assert.equal(state.calls, 1);
+});
+
+test("parse_errorのsnapshotは、同じパーサー版では読み直さず失敗を返す", (t) => {
+  const { open, countingParse } = setup(t);
+  const cache = open();
+  const html = "<html>解析できない</html>";
+  cache.recordSuccess({
+    productCode: CODE,
+    outcome: "parse_error",
+    contentType: HTML_CONTENT_TYPE,
+    html,
+    parseFailure: { parserVersion: DLSITE_PARSER_VERSION },
+  });
+  const { state, parse } = countingParse();
+  const resolve = createDlsiteProductResolver(cache, { version: DLSITE_PARSER_VERSION, parse });
+
+  for (let i = 0; i < 2; i++) {
+    const resolution = resolve(CODE);
+    assert.ok(resolution.kind === "html" && !resolution.result.ok);
+    assert.equal(dlsiteFetchStateOfProductResolution(resolution), "failed");
+  }
+  assert.equal(state.calls, 0);
 });

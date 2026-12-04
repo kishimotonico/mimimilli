@@ -18,7 +18,6 @@ import type { DataAdapter } from "../src/adapter/index.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import {
   FIXTURE_DLSITE_COVERLESS_RJ_CODE,
-  FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE,
   FIXTURE_DLSITE_FETCH_FAILURE_RJ_CODE,
   FIXTURE_DLSITE_NOT_FOUND_RJ_CODE,
   FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE,
@@ -53,7 +52,6 @@ interface Subject {
   /** Filesの作品登録の対象 */
   filesPath: string;
   coverUnfetchableCode: string;
-  unreadableCoverCode: string;
   coverlessCode: string;
   notFoundCode: string;
   errorCode: string;
@@ -71,7 +69,6 @@ async function createSubject(kind: Subject["kind"]): Promise<Subject> {
       candidatePath: FOLDER_TITLE,
       filesPath: "未登録作品",
       coverUnfetchableCode: FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE,
-      unreadableCoverCode: FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE,
       coverlessCode: FIXTURE_DLSITE_COVERLESS_RJ_CODE,
       notFoundCode: FIXTURE_DLSITE_NOT_FOUND_RJ_CODE,
       errorCode: FIXTURE_DLSITE_FETCH_FAILURE_RJ_CODE,
@@ -109,9 +106,6 @@ async function createSubject(kind: Subject["kind"]): Promise<Subject> {
           if (!coverUrlFromRequest(url)) return htmlResponse("", 404);
           if (url.includes(`${FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE}_img`))
             return htmlResponse("", 404);
-          if (url.includes(`${FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE}_img`)) {
-            return jpegResponse(new TextEncoder().encode("not an image"));
-          }
           return jpegResponse(SAMPLE_COVER);
         },
       }),
@@ -126,7 +120,6 @@ async function createSubject(kind: Subject["kind"]): Promise<Subject> {
     candidatePath: FOLDER_TITLE,
     filesPath: "Files作品",
     coverUnfetchableCode: FIXTURE_DLSITE_COVER_UNFETCHABLE_RJ_CODE,
-    unreadableCoverCode: FIXTURE_DLSITE_UNREADABLE_COVER_RJ_CODE,
     coverlessCode: FIXTURE_DLSITE_COVERLESS_RJ_CODE,
     notFoundCode: "RJ000403",
     errorCode: "RJ000404",
@@ -266,26 +259,20 @@ for (const kind of ["fixture", "real"] as const) {
     assert.equal(dlsiteUrls(work).length, 1);
   });
 
-  contract(
-    "候補の追加で、カバーが読めないと unreadable、DLsiteに無いと null を返す",
-    async (subject) => {
-      for (const [code, reason] of [
-        [subject.unreadableCoverCode, "unreadable"],
-        [subject.coverlessCode, null],
-      ] as const) {
-        const fresh = await createSubject(subject.kind);
-        try {
-          assert.ok(await cacheDlsite(fresh, code));
-          await setCandidateRjCode(fresh, code);
-          const work = await registerCandidate(fresh, ALL);
-          assert.equal(work.coverSkipped, reason, code);
-          assert.equal(work.cover ?? null, null, code);
-        } finally {
-          await fresh.dispose();
-        }
+  contract("候補の追加で、DLsiteにカバーが無いと null を返す", async (subject) => {
+    for (const [code, reason] of [[subject.coverlessCode, null]] as const) {
+      const fresh = await createSubject(subject.kind);
+      try {
+        assert.ok(await cacheDlsite(fresh, code));
+        await setCandidateRjCode(fresh, code);
+        const work = await registerCandidate(fresh, ALL);
+        assert.equal(work.coverSkipped, reason, code);
+        assert.equal(work.cover ?? null, null, code);
+      } finally {
+        await fresh.dispose();
       }
-    },
-  );
+    }
+  });
 
   contract("カバーが適用できたときは null、選ばないときは理由を返さない", async (subject) => {
     assert.ok(await cacheDlsite(subject, OK_CODE));
