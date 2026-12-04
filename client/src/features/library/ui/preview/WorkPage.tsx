@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSetAtom } from "jotai";
-import type { NormalizedTag, Work } from "@mimimilli/shared";
-import { openPathInFilesAtom } from "../../../../entities/file-system/model/navigationAtoms";
+import { relativeToRoot, type NormalizedTag, type Work } from "@mimimilli/shared";
+import { openWorkInFilesAtom } from "../../../../entities/file-system/model/navigationAtoms";
 import type {
   BookmarkWorkMutation,
   UnregisterWorkMutation,
@@ -58,13 +58,17 @@ export function WorkPage({
 }: WorkPageProps) {
   const playback = useWorkPlayback(work, playingTrackIndex, isPlaybackActive);
   const historyClear = useWorkPlayHistoryClear(work, playback.isLoaded);
-  const openPathInFiles = useSetAtom(openPathInFilesAtom);
+  const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
   const editor = useWorkPageEditor(work);
   const rootFolder = useRootFolderOrNull();
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const statusLabel = getWorkStatusLabel(work.status);
-  const openFiles = () => openPathInFiles({ path: work.physicalPath, root: playback.rootFolder });
+  const openFiles = () =>
+    openWorkInFiles({
+      relativePath: relativeToRoot(work.physicalPath, playback.rootFolder),
+      status: work.status,
+    });
 
   return (
     <div ref={setScrollRoot} className="mle-wp">

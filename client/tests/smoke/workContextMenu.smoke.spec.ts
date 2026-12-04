@@ -27,6 +27,7 @@ test("作品の右クリック: 選択中なら選択全体、選択外なら1�
   await expect(selected(page)).toHaveCount(3);
   await expect(menu(page).getByRole("menuitem", { name: "再生" })).toHaveCount(0);
   await expect(menu(page).getByRole("menuitem", { name: "作品ページを開く" })).toHaveCount(0);
+  await expect(menu(page).getByRole("menuitem", { name: "ファイルで開く" })).toHaveCount(0);
   await expect(menu(page).getByRole("menuitem", { name: /登録解除/ })).toContainText("3件");
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
@@ -39,6 +40,21 @@ test("作品の右クリック: 選択中なら選択全体、選択外なら1�
   await expect(menu(page).getByRole("menuitem", { name: "作品ページを開く" })).toBeVisible();
   await menu(page).getByRole("menuitem", { name: "作品ページを開く" }).click();
   await expect(page).toHaveURL(/\/work\//);
+
+  assertNoErrors(tracker);
+});
+
+test("1件の右クリックの「ファイルで開く」で、ファイルモードの作品フォルダーの中が開く", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  await works(page).nth(5).click({ button: "right" });
+  await menu(page).getByRole("menuitem", { name: "ファイルで開く" }).click();
+  await expect(page).toHaveURL(/\/files\/[^?]+/);
+  expect(new URL(page.url()).searchParams.get("sel")).toBeNull();
+  await expect(page.getByRole("button", { name: "ファイルで開く" })).toHaveCount(0);
 
   assertNoErrors(tracker);
 });

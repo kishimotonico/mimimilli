@@ -10,6 +10,8 @@ import { Menu } from "@ark-ui/react/menu";
 import { AnimatePresence } from "motion/react";
 import { useSetAtom } from "jotai";
 import type { WorkListItem } from "@mimimilli/shared";
+import { openWorkInFilesAtom } from "../../../entities/file-system/model/navigationAtoms";
+import { I } from "../../../shared/ui/Icon";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
@@ -66,6 +68,7 @@ function DesktopWorkContextMenu({
   const bulk = useLibraryBulkActions();
   const { playWork } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
+  const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const [target, setTarget] = useState<MenuTarget>({ kind: "background" });
   const [tagIds, setTagIds] = useState<readonly string[] | null>(null);
 
@@ -157,6 +160,22 @@ function DesktopWorkContextMenu({
                     className={menuItemClass()}
                   >
                     <span className={MENU_LABEL_CLASS}>作品ページを開く</span>
+                  </Menu.Item>
+                )}
+                {singleWork && (
+                  <Menu.Item
+                    value="open-files"
+                    valueText="ファイルで開く"
+                    onSelect={() =>
+                      openWorkInFiles({
+                        relativePath: singleWork.relativePath,
+                        status: singleWork.status,
+                      })
+                    }
+                    className={menuItemClass()}
+                  >
+                    <I.folder size={14} />
+                    <span className={MENU_LABEL_CLASS}>ファイルで開く</span>
                   </Menu.Item>
                 )}
                 <Menu.Separator className={MENU_SEPARATOR_CLASS} />

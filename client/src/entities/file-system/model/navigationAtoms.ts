@@ -1,5 +1,10 @@
 import { atom } from "jotai";
-import { relativeToRoot, workspacePath, type WorkspacePath } from "@mimimilli/shared";
+import {
+  relativeToRoot,
+  workspacePath,
+  type WorkspacePath,
+  type WorkStatus,
+} from "@mimimilli/shared";
 import type { RouteTransition } from "../../../shared/model/routeStore";
 import type { AppRoute } from "../../navigation/model/appRoute";
 import { appRouteAction, appRouteAtom } from "../../navigation/model/appRouteStore";
@@ -44,3 +49,32 @@ export function openPathInFiles(
 }
 
 export const openPathInFilesAtom = appRouteAction(openPathInFiles);
+
+export interface OpenWorkInFilesArgs {
+  /** 作品フォルダーのルート相対パス */
+  relativePath: WorkspacePath;
+  status: WorkStatus;
+}
+
+/** 作品の「ファイルで開く」。作品フォルダー自身をカレントにして中身を開く。
+ *  フォルダーが無い（missing）作品は開ける中身が無いので、親フォルダーで作品の場所を選んだ状態にする */
+export function openWorkInFiles(
+  route: AppRoute,
+  args: OpenWorkInFilesArgs,
+): RouteTransition<AppRoute> {
+  const segments = args.relativePath.split("/").filter(Boolean);
+  const missing = args.status === "missing";
+  return {
+    route: {
+      mode: "files",
+      library: route.library,
+      layer: route.layer,
+      files: {
+        relPath: missing ? segments.slice(0, -1) : segments,
+        selectedRelPath: missing ? toSelectedRelPath(args.relativePath) : null,
+      },
+    },
+  };
+}
+
+export const openWorkInFilesAtom = appRouteAction(openWorkInFiles);

@@ -1,6 +1,6 @@
 import { useSetAtom } from "jotai";
-import type { NormalizedTag, Work } from "@mimimilli/shared";
-import { openPathInFilesAtom } from "../../../../entities/file-system/model/navigationAtoms";
+import { relativeToRoot, type NormalizedTag, type Work } from "@mimimilli/shared";
+import { openWorkInFilesAtom } from "../../../../entities/file-system/model/navigationAtoms";
 import type {
   BookmarkWorkMutation,
   UnregisterWorkMutation,
@@ -48,7 +48,7 @@ export function WorkPane({
   prepareUnregister,
 }: WorkPaneProps) {
   const playback = useWorkPlayback(work, playingTrackIndex, isPlaybackActive);
-  const openPathInFiles = useSetAtom(openPathInFilesAtom);
+  const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
   const statusLabel = getWorkStatusLabel(work.status);
 
@@ -90,7 +90,12 @@ export function WorkPane({
         work={work}
         surface="pane"
         onDelete={unregister.request}
-        onOpenFiles={() => openPathInFiles({ path: work.physicalPath, root: playback.rootFolder })}
+        onOpenFiles={() =>
+          openWorkInFiles({
+            relativePath: relativeToRoot(work.physicalPath, playback.rootFolder),
+            status: work.status,
+          })
+        }
       />
 
       <WorkTrackList
