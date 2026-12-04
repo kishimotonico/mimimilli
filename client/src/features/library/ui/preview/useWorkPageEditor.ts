@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   normalizeTag,
@@ -41,21 +41,18 @@ const SOURCE_UNREADABLE_MESSAGE = "作品情報を読み込めないため編集
 /** 保存のロックは正本の書き込みまで。一覧などの取り直しは待たない */
 export const BACKGROUND_VIEWS = { awaitViews: false } as const;
 const URL_UNDO_LOST_MESSAGE = "関連URLが他で変更されたため元に戻せませんでした。";
-const urlLostMessage = (op: UrlOperation) =>
-  `関連URLが他で変更されたため${op.kind === "remove" ? "削除" : "保存"}できませんでした。`;
 const TITLE_UNDO_LOST_MESSAGE = "タイトルが他で変更されたため元に戻せませんでした。";
 const TAG_UNDO_LOST_MESSAGE = "タグが他で変更されたため元に戻せませんでした。";
 
 /**
  * 保存の結果。busy は別の保存中で受け付けなかった、blocked は正本が読めず編集を止めた。
- * failed の conflict は、基準にした値が他で変わっていた（409 や、取り消す相手が見つからない）。
- * lost は、編集していた対象そのものが他で変わっていて、入力を残しても保存し直せない
+ * failed の conflict は、基準にした値が他で変わっていた（409 や、取り消す相手が見つからない）
  */
 export type SaveResult =
   | { status: "saved" }
   | { status: "busy" }
   | { status: "blocked"; message: string }
-  | { status: "failed"; message: string; conflict: boolean; lost?: boolean };
+  | { status: "failed"; message: string; conflict: boolean };
 
 /** runCommand の結果。done は送った操作の戻り値を持つ */
 export type CommandResult<T> =
@@ -125,18 +122,12 @@ export interface WorkPageEditor {
     perform: () => Promise<T>,
     errors: CommandErrorOptions,
   ) => Promise<CommandResult<T>>;
-  /** 保存の成功を「元に戻す」付きのトーストで出す。他で変わって戻せない失敗では出し直さない。作品ページを離れたあとは出さない */
+  /** 保存の成功を「元に戻す」付きのトーストで出す。他で変わって戻せない失敗では出し直さない */
   offerUndo: (
     message: string,
     undo: () => Promise<SaveResult>,
     variant?: "success" | "warning",
   ) => void;
-  /** 作品ページが表示中か。保存の完了が画面を離れたあとに届くことがある */
-  isMounted: () => boolean;
-  /** エラーのトースト。離れたあとに出すものは、画面を離れても残す */
-  showError: (message: string) => void;
-  /** 画面を離れたあとなら、失敗をトーストで伝えて true を返す。入力欄への反映は要らない */
-  reportIfLeft: (result: SaveResult) => boolean;
   latestSnapshot: () => WorkEditSnapshot | null;
   /** source を読み直す。読めなければ投げる */
   reloadSnapshot: () => Promise<WorkEditSnapshot>;
@@ -163,13 +154,6 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   const removeTagMutation = useRemoveWorkTagMutation(BACKGROUND_VIEWS);
   const toast = useToast();
   const busyRef = useRef(false);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
   const [isSaving, setIsSaving] = useState(false);
   /** 保存が parse_error・conflict で止まった。止めた時点より後に source を読めたら解く */
   const [saveBlock, setSaveBlock] = useState<{ message: string; readCount: number } | null>(null);
@@ -186,7 +170,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   const canEditSource = snapshot !== null && blockedMessage === null;
 
   const latestSnapshot = () => queryClient.getQueryData<WorkEditSnapshot>(sourceKey) ?? null;
-  const refetchSource = () => sourceQuery.refetch();
+  const refetchSource = () => void sourceQuery.refetch();
   const reloadSnapshot = async () => {
     const result = await sourceQuery.refetch({ throwOnError: true });
     return result.data!;
@@ -206,7 +190,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     } catch (cause) {
       const block = sourceCommandBlockMessage(cause);
       if (block) setSaveBlock({ message: block, readCount: sourceReadCount() });
-      void refetchSource();
+      refetchSource();
       if (block) return { status: "blocked", message: block };
       return { status: "failed", message: describe(cause), conflict: isConflict(cause) };
     } finally {
@@ -272,29 +256,20 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     return { status: "saved" };
   }
 
-  const isMounted = () => mountedRef.current;
-  const showError = (message: string) =>
-    toast.show({ message, variant: "error", dismissOnUnmount: mountedRef.current });
-
   function offerUndo(
     message: string,
     undo: () => Promise<SaveResult>,
     variant: "success" | "warning" = "success",
   ) {
-    if (!mountedRef.current) return;
     toast.show({
       message,
       variant,
       actionLabel: "元に戻す",
       onAction: () => {
         void undo().then((result) => {
-          if (result.status === "saved") return;
-          if (result.status === "blocked") {
-            report(result);
-            return;
-          }
-          if (result.status === "failed") showError(result.message);
-          if (result.status === "busy") showError(SAVING_BUSY_MESSAGE);
+          if (result.status === "saved" || result.status === "blocked") return;
+          if (result.status === "failed") toast.error(result.message);
+          if (result.status === "busy") toast.error(SAVING_BUSY_MESSAGE);
           // 他で変わっていて戻せないものは、押し直しても戻せないので出し直さない
           if (result.status === "failed" && result.conflict) return;
           offerUndo(message, undo, variant);
@@ -303,17 +278,8 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     });
   }
 
-  /** 失敗をトーストで伝える。編集を止めた理由（blocked）は表示中なら通知欄に出るので、離れたあとだけ出す */
   function report(result: SaveResult) {
-    if (result.status === "failed") showError(result.message);
-    if (result.status === "blocked" && !mountedRef.current) showError(result.message);
-    if (result.status === "busy" && !mountedRef.current) showError(SAVING_BUSY_MESSAGE);
-  }
-
-  function reportIfLeft(result: SaveResult): boolean {
-    if (mountedRef.current) return false;
-    report(result);
-    return true;
+    if (result.status === "failed") toast.error(result.message);
   }
 
   /**
@@ -406,18 +372,10 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   const saveUrl = async (op: UrlOperation): Promise<SaveResult> => {
     const base = latestSnapshot();
     const applied = base ? applyUrlOperation(base.urls, op) : null;
-    const lost = (): SaveResult => ({ ...conflicted(urlLostMessage(op)), lost: true });
-    let result: SaveResult = applied
+    const result: SaveResult = applied
       ? await patchSource({ urls: applied }, "関連URLを保存できませんでした。")
-      : lost();
-    // 基準が古くて通らなかったときも、読み直した正本に対象の行が無ければ、入力を残しても保存し直せない。
-    // 行を閉じるときに最新の並びからフォーカス先を選べるよう、読み直しを待つ
-    const staleBase = result.status === "failed" && result.conflict && op.kind !== "add";
-    if (!applied || staleBase) {
-      await refetchSource();
-      const fresh = latestSnapshot();
-      if (!applied || !fresh || applyUrlOperation(fresh.urls, op) === null) result = lost();
-    }
+      : conflicted(SOURCE_CHANGED_MESSAGE);
+    if (!applied) refetchSource();
     // 削除は入力欄を持たないので、失敗はトーストで知らせる
     if (op.kind === "remove") report(result);
     if (applied && result.status === "saved") {
@@ -447,9 +405,6 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     noteProjection,
     runCommand,
     offerUndo,
-    isMounted,
-    showError,
-    reportIfLeft,
     latestSnapshot,
     reloadSnapshot,
     tags: {

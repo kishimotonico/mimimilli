@@ -10,10 +10,7 @@ import { SAVING_BUSY_MESSAGE, type WorkPageEditor } from "./useWorkPageEditor";
 interface WorkUrlsFieldProps {
   urls: UrlEntry[];
   /** 行のホバーの ✎・× と見出し横の ＋ でその場で編集する */
-  editor: Pick<
-    WorkPageEditor,
-    "canEditSource" | "isSaving" | "saveUrl" | "reportIfLeft" | "showError"
-  >;
+  editor: Pick<WorkPageEditor, "canEditSource" | "isSaving" | "saveUrl">;
 }
 
 /** 編集中の行。index が null なら末尾へ追加する行。before は編集を始めたときの値 */
@@ -62,9 +59,9 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
     const target = focusTargetRef.current;
     if (target === null) return;
     focusTargetRef.current = null;
-    const focusable = (name: string) =>
-      rootRef.current?.querySelector<HTMLButtonElement>(`[data-url-focus="${name}"]`);
-    (focusable(target) ?? focusable(ADD_TARGET))?.focus({ preventScroll: true });
+    rootRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-url-focus="${target}"]`)
+      ?.focus({ preventScroll: true });
   }, [isEditing]);
 
   const start = (index: number | null) => {
@@ -115,15 +112,9 @@ export function WorkUrlsField({ urls, editor }: WorkUrlsFieldProps) {
         : { kind: "change", index: editing.index, before: editing.before, after: read.entry },
     );
     savingRef.current = false;
-    if (editor.reportIfLeft(result)) return;
     setIsSaving(false);
     if (result.status === "saved" || result.status === "blocked") {
       close(returnFocus);
-      return;
-    }
-    if (result.status === "failed" && result.lost) {
-      editor.showError(result.message);
-      close(true);
       return;
     }
     setError(result.status === "failed" ? result.message : SAVING_BUSY_MESSAGE);

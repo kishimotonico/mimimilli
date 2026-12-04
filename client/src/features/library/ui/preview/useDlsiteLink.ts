@@ -45,8 +45,6 @@ export type DlsiteLinkEditor = Pick<
   | "runCommand"
   | "noteProjection"
   | "offerUndo"
-  | "isMounted"
-  | "showError"
   | "latestSnapshot"
   | "reloadSnapshot"
 >;
@@ -110,10 +108,6 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
   const [selection, setSelection] = useState<DlsiteApplySelectionInput | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  /** 画面を離れたあとの失敗は、入力欄ではなくトーストで伝える */
-  const fail = (message: string, show: (message: string) => void = setError) =>
-    editor.isMounted() ? show(message) : editor.showError(message);
-
   const resetForm = () => {
     setRjCode(initialRjCode(editor.latestSnapshot() ?? work));
     setError(null);
@@ -135,7 +129,7 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
       { describe: (cause) => sourceSaveErrorMessage(cause, fallback) },
     );
     if (result.status === "done") editor.noteProjection(result.value.projection);
-    else if (result.status !== "blocked" || !editor.isMounted()) fail(failureMessage(result));
+    else if (result.status !== "blocked") setError(failureMessage(result));
   };
 
   const saveCode = () => updateLinkage({ rjCode: rjCode.trim() }, "コードを保存できませんでした");
@@ -179,12 +173,9 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
       { describe: dlsiteFetchErrorMessage },
     );
     if (result.status !== "done") {
-      if (result.status !== "blocked" || !editor.isMounted()) {
-        fail(failureMessage(result), reportError);
-      }
+      if (result.status !== "blocked") reportError(failureMessage(result));
       return false;
     }
-    if (!editor.isMounted()) return false;
     const { preview, current } = result.value;
     const diff = computeDlsiteWorkDiff(currentOf(current), preview.info, {
       coverCached: preview.cachedCover !== null,
@@ -230,7 +221,7 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
     );
     if (result.status !== "done") return result;
     editor.noteProjection(result.value.projection);
-    if (keepsCover && editor.isMounted()) {
+    if (keepsCover) {
       toast.show({
         message: "タイトル・タグ・関連URLを元に戻しました。カバーは元に戻りません",
         variant: "info",
@@ -256,15 +247,12 @@ export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
     );
     if (result.status !== "done") {
       const stale = result.status === "failed" && result.conflict;
-      fail(failureMessage(result), (message) =>
-        setFetched((current) => current && { ...current, applyError: message, stale }),
-      );
+      setFetched((current) => current && { ...current, applyError: failureMessage(result), stale });
       return;
     }
     const applied = result.value;
     editor.noteProjection(applied.projection);
     setFetched(null);
-    if (!editor.isMounted()) return;
     const coverApplied = applied.coverSkipped === null;
     const message = coverApplied
       ? "DLsite情報を適用しました"

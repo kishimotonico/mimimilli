@@ -554,59 +554,6 @@ describe("作品ページのタイトル", () => {
     });
   });
 
-  it("保存中に作品ページを離れると、成功なら元に戻すを出さず、失敗・編集を止めた理由はエラーのトーストを残す", async () => {
-    const failures = [
-      apiError(500, "internal", "書き込めませんでした"),
-      apiError(409, "conflict", "同じ ID の作品があります"),
-    ];
-    for (const failure of [null, ...failures]) {
-      let release: (() => void) | undefined;
-      installApi({
-        "PATCH /api/works/:id": ({ body }) =>
-          new Promise((resolve) => {
-            release = () =>
-              resolve(failure ?? commit({ title: (body as { title: string }).title }));
-          }),
-      });
-      const messages = toastRequests().length;
-      renderPage();
-      const input = await openTitleInput();
-      await userEvent.type(input, "!{Enter}");
-      await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
-      cleanup();
-      const create = vi.spyOn(toaster, "create");
-      await act(async () => {
-        release?.();
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
-
-      expect(create.mock.calls.filter(([options]) => options.action)).toHaveLength(0);
-      expect(toastRequests()).toHaveLength(failure ? messages + 1 : messages);
-      create.mockRestore();
-    }
-    expect(toastRequests().map((toast) => toast.message)).toEqual(
-      expect.arrayContaining(["書き込めませんでした", "同じ ID の作品があります"]),
-    );
-  });
-
-  it("ほかの保存が通信中に離脱して確定した編集が受け付けられなかったら、保存中の案内をトーストで出す", async () => {
-    installApi({ "DELETE /api/works/:id/tags/:tag": () => new Promise(() => {}) });
-    renderPage();
-    const input = await openTitleInput();
-    await userEvent.type(input, "!");
-    fireEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
-    await waitFor(() => expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(1));
-    fireEvent.blur(input);
-    cleanup();
-
-    await waitFor(() =>
-      expect(toastRequests()).toContainEqual(
-        expect.objectContaining({ message: SAVING_BUSY_MESSAGE, variant: "error" }),
-      ),
-    );
-    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
-  });
-
   it("元に戻す前に別の項目（タグ）だけが他で変わっていても、タイトルは戻る", async () => {
     renderPage();
     const input = await openTitleInput();
@@ -814,51 +761,6 @@ describe("作品ページの関連URL", () => {
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("textbox", { name: "URL" })).toBeNull();
     expect(add).toHaveFocus();
-  });
-
-  it("編集していた行そのものが他で変わっていたら、行を閉じてエラーのトーストで知らせる", async () => {
-    const queryClient = renderPage();
-    const edit = screen.getByRole("button", { name: "「公式」を編集" });
-    await waitFor(() => expect(edit).toBeEnabled());
-    await userEvent.click(edit);
-    await userEvent.type(screen.getByRole("textbox", { name: "URLの名前" }), "!");
-    source = {
-      ...source,
-      urls: [{ label: "公式", url: "https://example.com/moved" }],
-      sourceRevision: "rev-9",
-    };
-    await act(() => queryClient.refetchQueries({ queryKey: WORK_QUERY_KEYS.source("w1") }));
-
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "URLの名前" })).toBeNull());
-    expect(screen.getByRole("button", { name: "「公式」を編集" })).toHaveFocus();
-    expect(toastRequests()).toContainEqual(
-      expect.objectContaining({
-        message: "関連URLが他で変更されたため保存できませんでした。",
-        variant: "error",
-      }),
-    );
-    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
-  });
-
-  it("キャッシュが古いまま保存して 409 になり、読み直すと編集していた行が無ければ、行を閉じて知らせる", async () => {
-    renderPage();
-    const edit = screen.getByRole("button", { name: "「公式」を編集" });
-    await waitFor(() => expect(edit).toBeEnabled());
-    await userEvent.click(edit);
-    await userEvent.type(screen.getByRole("textbox", { name: "URLの名前" }), "!");
-    source = { ...source, urls: [], sourceRevision: "rev-9" };
-
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "URLの名前" })).toBeNull());
-    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "関連URLを追加" })).toHaveFocus();
-    expect(toastRequests()).toContainEqual(
-      expect.objectContaining({
-        message: "関連URLが他で変更されたため保存できませんでした。",
-        variant: "error",
-      }),
-    );
   });
 
   it("行の ✎ で変更し、× で削除して「ラベル」を削除しましたを出す", async () => {

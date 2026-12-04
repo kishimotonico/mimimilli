@@ -10,10 +10,7 @@ import { workTitleScale } from "./workTitleScale";
 
 interface WorkTitleEditorProps {
   title: string;
-  editor: Pick<
-    WorkPageEditor,
-    "snapshot" | "canEditSource" | "isSaving" | "saveTitle" | "reportIfLeft"
-  >;
+  editor: Pick<WorkPageEditor, "snapshot" | "canEditSource" | "isSaving" | "saveTitle">;
 }
 
 /** 貼り付けや IME で入った改行は空白1つにする */
@@ -75,7 +72,6 @@ export function WorkTitleEditor({ title, editor }: WorkTitleEditorProps) {
     setIsSaving(true);
     const result = await editor.saveTitle(next, opened);
     savingRef.current = false;
-    if (editor.reportIfLeft(result)) return;
     setIsSaving(false);
     if (result.status === "saved" || result.status === "blocked") {
       close(via === "enter");

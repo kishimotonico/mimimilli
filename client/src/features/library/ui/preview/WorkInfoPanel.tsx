@@ -8,7 +8,7 @@ import { formatAddedDate, formatLastPlayed } from "./workInfoFormat";
 
 interface WorkInfoPanelProps {
   work: Work;
-  editor: Pick<WorkPageEditor, "urls" | "saveUrl" | "reportIfLeft"> & DlsiteLinkEditor;
+  editor: Pick<WorkPageEditor, "urls" | "saveUrl"> & DlsiteLinkEditor;
 }
 
 function InfoField({ label, children }: { label: string; children: ReactNode }) {

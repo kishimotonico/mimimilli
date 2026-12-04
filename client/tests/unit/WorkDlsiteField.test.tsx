@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
@@ -10,7 +10,6 @@ import { WorkDlsiteField } from "../../src/features/library/ui/preview/WorkDlsit
 import { useWorkPageEditor } from "../../src/features/library/ui/preview/useWorkPageEditor";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import { apiError, mockApi, type ApiRequest } from "../helpers/api";
-import { toastRequests } from "../helpers/toasts";
 import {
   buildDlsitePreview,
   buildScanCandidate,
@@ -561,46 +560,6 @@ describe("WorkDlsiteField", () => {
       expect(screen.getByText("DLsiteの情報は現在の内容と同じでした")).toBeInTheDocument(),
     );
     expect(screen.queryByText(DIALOG_TITLE)).not.toBeInTheDocument();
-  });
-
-  it("取得の途中で作品ページを離れたら、差分も「同じでした」も出さず、失敗だけエラーのトーストで伝える", async () => {
-    const work = makeWork({
-      title: "同一タイトル",
-      urls: [
-        {
-          label: "DLsite",
-          url: "https://www.dlsite.com/maniax/work/=/product_id/RJ501001.html",
-        },
-      ],
-    });
-    const same = buildDlsitePreview({ title: "同一タイトル", coverUrl: null });
-    const cases = [
-      [same, false],
-      [apiError(404, "not_found"), true],
-    ] as const;
-    for (const [index, [reply, expectError]] of cases.entries()) {
-      let release!: () => void;
-      fetchDlsiteInfo.mockReturnValue(
-        new Promise((resolve) => {
-          release = () => resolve(reply);
-        }),
-      );
-      renderField(work);
-      fireEvent.click(await openPopover());
-      await waitFor(() =>
-        expect(api.requestsTo("POST /api/dlsite/:id/fetch")).toHaveLength(index + 1),
-      );
-      cleanup();
-      await act(async () => {
-        release();
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
-
-      const toasts = toastRequests();
-      expect(toasts.some((toast) => toast.message.includes("同じでした"))).toBe(false);
-      expect(toasts.some((toast) => toast.variant === "error")).toBe(expectError);
-      expect(screen.queryByText(DIALOG_TITLE)).not.toBeInTheDocument();
-    }
   });
 
   it("取得に失敗したらポップオーバーを開いたまま、エラーを出す", async () => {
