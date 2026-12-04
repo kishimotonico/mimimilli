@@ -65,22 +65,11 @@ export class UserWorkStateRepository {
     return r !== undefined;
   }
 
-  /** 指定した作品のお気に入りをまとめて設定する。存在しない作品は missingIds、値が変わった作品は changedIds */
-  setBookmarkedBulk(
-    ids: readonly string[],
-    bookmarked: boolean,
-  ): { changedIds: string[]; missingIds: string[] } {
+  /** 指定した作品のお気に入りをまとめて設定し、値が変わった作品のIDを返す */
+  setBookmarkedBulk(ids: readonly string[], bookmarked: boolean): string[] {
     return this.db.userTransaction(() => {
-      const existing = new Set<string>();
       const changed = new Set<string>();
       for (const idsChunk of chunk([...ids], SQLITE_IN_CHUNK_SIZE)) {
-        for (const row of this.db.user
-          .select({ id: workStates.workId })
-          .from(workStates)
-          .where(inArray(workStates.workId, idsChunk))
-          .all()) {
-          existing.add(row.id);
-        }
         for (const row of this.db.user
           .update(workStates)
           .set({ bookmarked })
@@ -90,10 +79,7 @@ export class UserWorkStateRepository {
           changed.add(row.id);
         }
       }
-      return {
-        changedIds: ids.filter((id) => changed.has(id)),
-        missingIds: ids.filter((id) => !existing.has(id)),
-      };
+      return ids.filter((id) => changed.has(id));
     });
   }
 

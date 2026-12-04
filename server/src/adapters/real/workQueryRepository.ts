@@ -372,23 +372,34 @@ export class WorkQueryRepository {
     return { whereSql: `WHERE ${conditions.join(" AND ")}`, bindings };
   }
 
-  /** 作品一覧と同じ条件・並びの作品IDと、そのうちお気に入りの作品ID。保存値を読めない作品も、一覧の total と同じく数える */
-  queryWorkIdsByCondition(query: ConditionWorkIdsQuery, ctx: EvalContext): WorkIdsResponse {
+  /**
+   * 作品一覧と同じ条件・並び・同じ作品の集合（保存値を読めない作品は一覧と同じく外す）の作品IDと、そのうちお気に入りの作品ID。
+   * 一覧と同じ判定を通すため、該当する全作品の行とタグを読んで検証する
+   */
+  queryWorkIdsByCondition(
+    query: ConditionWorkIdsQuery,
+    root: string,
+    ctx: EvalContext,
+  ): WorkIdsResponse {
     const { whereSql, bindings } = this.worksWhere(query, ctx);
     const order = worksOrderOf(query.sort, query.seed);
-    const rows = this.db.sqlite
-      .query(
-        `SELECT works.id AS id, work_states.bookmarked AS bookmarked ${WORKS_QUERY_FROM} ${whereSql}${
-          order.sort === "random" ? "" : ` ORDER BY ${worksOrderSql(order.sort)}`
-        }`,
-      )
-      .all(...bindings) as Array<{ id: string; bookmarked: number }>;
-    const ordered =
-      order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows;
-    return {
-      ids: ordered.map((row) => row.id),
-      bookmarkedIds: ordered.filter((row) => row.bookmarked !== 0).map((row) => row.id),
-    };
+    return this.db.transaction(() => {
+      const rows = this.db.sqlite
+        .query(
+          `${WORK_LIST_ROW_SELECT} ${whereSql}${
+            order.sort === "random" ? "" : ` ORDER BY ${worksOrderSql(order.sort)}`
+          }`,
+        )
+        .all(...bindings) as RawWorkListRow[];
+      const ordered =
+        order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows;
+      const { items, skipped } = this.mapWorkListRows(ordered, root);
+      logDataIntegritySkips(queryWorksLogger, "query-work-ids", skipped);
+      return {
+        ids: items.map((item) => item.id),
+        bookmarkedIds: items.filter((item) => item.bookmarked).map((item) => item.id),
+      };
+    });
   }
 
   /** 対象の作品のうち、タグごとに付いている作品数 */

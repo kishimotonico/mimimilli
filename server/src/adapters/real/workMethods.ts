@@ -55,17 +55,28 @@ import type { WorkQueryRepository } from "./workQueryRepository.ts";
 import { getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
 import { naturalCompare } from "./naturalCompare.ts";
 import {
+  isWorkSourceError,
   mapMetaReadError,
   mutateVerifiedMetaSource,
   mutationResultFromOutcome,
   projectVerifiedSource,
   readVerifiedEditSource,
   toEditSnapshot,
+  type VerifiedMetaSource,
 } from "./workEditSource.ts";
 import { registrationTargetOfPath } from "./registrationTarget.ts";
-import { buildWorkRegisterPreview, createWorkFromPath, unregisterWork } from "./workRegister.ts";
+import {
+  buildWorkRegisterPreview,
+  createWorkFromPath,
+  MetaUnregisterError,
+  unregisterWork,
+} from "./workRegister.ts";
+import { chunk } from "./workQuerySql.ts";
 
 const scanLogger = getCategoryLogger("scan");
+
+/** 一括投影の1回あたりの作品数。1回の公開トランザクションと保持するメタの量を抑える */
+const BULK_PROJECTION_CHUNK_SIZE = 500;
 
 export function createWorkMethods(deps: {
   db: Db;
@@ -139,30 +150,40 @@ export function createWorkMethods(deps: {
     return projectVerifiedSource(scanner, verified);
   }
 
-  /** 単体・一括のタグ操作の共通処理。値が変わったときだけ書き、changed で知らせる */
+  /** 単体・一括のタグ操作の共通処理。値が変わったときだけ正本を書き、changed で知らせる。作品が無ければ verified は null */
+  function writeWorkTag(
+    id: string,
+    tag: NormalizedTag,
+    mode: "add" | "remove",
+  ): { verified: VerifiedMetaSource | null; changed: boolean } {
+    let changed = false;
+    const verified = mutateVerifiedMetaSource(catalog, id, (source) => {
+      const has = source.meta.tags.some((existing) => tagEquals(existing, tag));
+      if (has === (mode === "add")) return source.bytes;
+      changed = true;
+      const raw = JSON.parse(source.bytes.toString("utf-8")) as Record<string, unknown>;
+      raw.tags =
+        mode === "add"
+          ? [...source.meta.tags, tag]
+          : source.meta.tags.filter((existing) => !tagEquals(existing, tag));
+      return encodeMetaRaw(raw);
+    });
+    return { verified, changed };
+  }
+
   async function changeWorkTag(
     id: string,
     tag: NormalizedTag,
     mode: "add" | "remove",
-  ): Promise<{ result: WorkSourceMutationResult | null; changed: boolean }> {
-    let changed = false;
-    const result = await persistSourceMutation(
-      mutateVerifiedMetaSource(catalog, id, (source) => {
-        const has = source.meta.tags.some((existing) => tagEquals(existing, tag));
-        if (has === (mode === "add")) return source.bytes;
-        changed = true;
-        const raw = JSON.parse(source.bytes.toString("utf-8")) as Record<string, unknown>;
-        raw.tags =
-          mode === "add"
-            ? [...source.meta.tags, tag]
-            : source.meta.tags.filter((existing) => !tagEquals(existing, tag));
-        return encodeMetaRaw(raw);
-      }),
-    );
-    return { result, changed };
+  ): Promise<WorkSourceMutationResult | null> {
+    const { verified } = writeWorkTag(id, tag, mode);
+    return verified ? projectVerifiedSource(scanner, verified) : null;
   }
 
-  /** 作品ごとに source を読んでその revision で書く。失敗した作品があっても残りを続ける */
+  /**
+   * 作品ごとに source を読んでその revision で書き、投影はまとめて行う。
+   * その作品だけの失敗（作品が無い・source の読み込み失敗や競合）は failedIds に入れて残りを続け、それ以外の例外は投げる
+   */
   async function bulkChangeWorkTag(
     ids: readonly string[],
     tag: NormalizedTag,
@@ -170,14 +191,37 @@ export function createWorkMethods(deps: {
   ): Promise<WorkBulkChangeResult> {
     const changedIds: string[] = [];
     const failedIds: string[] = [];
+    const written: VerifiedMetaSource[] = [];
     for (const id of ids) {
       try {
-        const { result, changed } = await changeWorkTag(id, tag, mode);
-        if (!result) failedIds.push(id);
-        else if (changed) changedIds.push(id);
-      } catch {
+        const { verified, changed } = writeWorkTag(id, tag, mode);
+        if (!verified) failedIds.push(id);
+        else if (changed) {
+          changedIds.push(id);
+          written.push(verified);
+        }
+      } catch (error) {
+        if (!isWorkSourceError(error)) throw error;
+        scanLogger.warn("タグの一括操作で作品を処理できませんでした", {
+          workId: id,
+          error: errorMessage(error),
+        });
         failedIds.push(id);
       }
+    }
+    for (const part of chunk(written, BULK_PROJECTION_CHUNK_SIZE)) {
+      const outcomes = await scanner.projectPreparedBatch(
+        part.map((verified) => prepareSingleMeta(verified.metaPath, verified.source)),
+        [],
+        { reuseProbeCache: true },
+      );
+      outcomes.forEach((outcome, index) => {
+        if (outcome.status === "published") return;
+        scanLogger.warn("タグの一括操作の一覧への反映が保留になりました", {
+          workId: part[index]!.source.meta.id,
+          reason: outcome.reason,
+        });
+      });
     }
     return { changedIds, failedIds };
   }
@@ -190,7 +234,9 @@ export function createWorkMethods(deps: {
       try {
         if (unregisterWork(catalog, user, root, id)) deletedIds.push(id);
         else failedIds.push(id);
-      } catch {
+      } catch (error) {
+        if (!(error instanceof MetaUnregisterError)) throw error;
+        scanLogger.warn("登録解除できませんでした", { workId: id, error: errorMessage(error) });
         failedIds.push(id);
       }
     }
@@ -397,11 +443,11 @@ export function createWorkMethods(deps: {
     },
 
     async addWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null> {
-      return (await changeWorkTag(id, tag, "add")).result;
+      return changeWorkTag(id, tag, "add");
     },
 
     async removeWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null> {
-      return (await changeWorkTag(id, tag, "remove")).result;
+      return changeWorkTag(id, tag, "remove");
     },
 
     async bulkAddWorkTag(
@@ -422,8 +468,14 @@ export function createWorkMethods(deps: {
       ids: readonly string[],
       bookmarked: boolean,
     ): Promise<WorkBulkChangeResult> {
-      const { changedIds, missingIds } = user.setBookmarkedBulk(ids, bookmarked);
-      return { changedIds, failedIds: missingIds };
+      const existing = catalog.existingWorkIds(ids);
+      return {
+        changedIds: user.setBookmarkedBulk(
+          ids.filter((id) => existing.has(id)),
+          bookmarked,
+        ),
+        failedIds: ids.filter((id) => !existing.has(id)),
+      };
     },
 
     async bulkUnregisterWorks(ids: readonly string[]): Promise<WorkBulkUnregisterResult> {
@@ -435,7 +487,7 @@ export function createWorkMethods(deps: {
     },
 
     async listWorkIds(idsQuery: ConditionWorkIdsQuery, ctx: EvalContext) {
-      return query.queryWorkIdsByCondition(idsQuery, ctx);
+      return query.queryWorkIdsByCondition(idsQuery, requireRoot(), ctx);
     },
 
     async saveResume(id: string, body: ResumeBody): Promise<boolean> {

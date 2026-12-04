@@ -1,6 +1,9 @@
 // 作品の一括操作（POST /api/works/bulk/*、GET /api/smart-folders/:id/work-ids）を
 // real/fixture 両 adapter の HTTP で同じ期待値に通す（ADR-0045）。
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { META_FILE_NAME } from "@mimimilli/shared";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 
 const contract = defineContract({
@@ -11,7 +14,7 @@ const contract = defineContract({
   ],
 });
 
-const ids = (harness: ContractHarness, ..._keys: ["a", "b", "c"]): [string, string, string] => [
+const ids = (harness: ContractHarness): [string, string, string] => [
   harness.workId("a"),
   harness.workId("b"),
   harness.workId("c"),
@@ -23,7 +26,7 @@ async function tagsOf(harness: ContractHarness, key: string): Promise<string[]> 
 }
 
 contract("work-ids は作品一覧と同じ条件・並びで、件数が total と一致する", async (harness) => {
-  const [a, b, c] = ids(harness, "a", "b", "c");
+  const [a, b, c] = ids(harness);
   await harness.send("PATCH", `/api/works/${b}/bookmark`, { bookmarked: true });
 
   const list = await harness.json("/api/smart-folders/all/works?sort=title-desc&limit=1");
@@ -49,6 +52,18 @@ contract("work-ids は作品一覧と同じ条件・並びで、件数が total 
     randomList.body.items.map((item: { id: string }) => item.id),
   );
 
+  const pagedIds: string[] = [];
+  for (let page = 1; page <= 3; page++) {
+    const paged = await harness.json(
+      `/api/smart-folders/all/works?sort=title-asc&limit=1&page=${page}`,
+    );
+    pagedIds.push(...paged.body.items.map((item: { id: string }) => item.id));
+  }
+  assert.deepEqual(
+    (await harness.json("/api/smart-folders/all/work-ids?sort=title-asc")).body.ids,
+    pagedIds,
+  );
+
   assert.equal((await harness.json("/api/smart-folders/all/work-ids?sort=random")).status, 400);
   assert.equal(
     (await harness.json("/api/smart-folders/all/work-ids?sort=title-asc&page=1")).status,
@@ -57,7 +72,7 @@ contract("work-ids は作品一覧と同じ条件・並びで、件数が total 
 });
 
 contract("お気に入りの一括設定は値が変わった作品と失敗した作品を返す", async (harness) => {
-  const [a, b, c] = ids(harness, "a", "b", "c");
+  const [a, b, c] = ids(harness);
   const set = (bookmarked: boolean, target: string[]) =>
     harness.send("POST", "/api/works/bulk/bookmark", { ids: target, bookmarked });
 
@@ -74,7 +89,7 @@ contract("お気に入りの一括設定は値が変わった作品と失敗し�
 });
 
 contract("タグの一括付与・解除は変わった作品だけを返し、付与は末尾に足す", async (harness) => {
-  const [a, b, c] = ids(harness, "a", "b", "c");
+  const [a, b, c] = ids(harness);
   const add = (target: string[], tag = "x") =>
     harness.send("POST", "/api/works/bulk/tags/add", { ids: target, tag });
   const remove = (target: string[], tag = "x") =>
@@ -95,7 +110,7 @@ contract("タグの一括付与・解除は変わった作品だけを返し、�
 });
 
 contract("タグごとの付与件数を対象内だけで数える", async (harness) => {
-  const [a, b, c] = ids(harness, "a", "b", "c");
+  const [a, b, c] = ids(harness);
   const count = (target: string[]) =>
     harness.send("POST", "/api/works/bulk/tag-counts", { ids: target });
 
@@ -105,7 +120,7 @@ contract("タグごとの付与件数を対象内だけで数える", async (har
 });
 
 contract("一括の登録解除は解除できた作品と失敗した作品を返す", async (harness) => {
-  const [a, b, c] = ids(harness, "a", "b", "c");
+  const [a, b, c] = ids(harness);
   const res = await harness.send("POST", "/api/works/bulk/unregister", { ids: [a, MISSING, b] });
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { deletedIds: [a, b], failedIds: [MISSING] });
@@ -116,3 +131,22 @@ contract("一括の登録解除は解除できた作品と失敗した作品を�
     [c],
   );
 });
+
+contract(
+  "タグの一括付与は source を読めない作品だけを failedIds にして残りを続ける",
+  async (harness) => {
+    if (harness.kind !== "real") return;
+    const [a, b, c] = ids(harness);
+    const { physicalPath } = (await harness.json(`/api/works/${b}/source`)).body;
+    writeFileSync(join(physicalPath, META_FILE_NAME), "{ broken");
+
+    const res = await harness.send("POST", "/api/works/bulk/tags/add", {
+      ids: [a, b, c],
+      tag: "z",
+    });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { changedIds: [a, c], failedIds: [b] });
+    assert.deepEqual(await tagsOf(harness, "a"), ["x", "y", "z"]);
+  },
+);

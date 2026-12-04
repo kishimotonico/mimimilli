@@ -11,8 +11,10 @@ import {
   SOURCE_FORMAT_UNSUPPORTED_MESSAGE,
   SOURCE_IDENTITY_MISMATCH_MESSAGE,
   SOURCE_LOCATION_MISMATCH_MESSAGE,
+  SourceChangedError,
   SourceConflictError,
   SourceParseError,
+  SourceReloadUnresolvedError,
 } from "../../errors.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
@@ -37,6 +39,16 @@ export type VerifiedMetaSource = {
   metaPath: string;
   physicalPath: string;
 };
+
+/** その作品の source だけの失敗（読み込み不能・競合・変更の衝突）。全体に効く例外は含まない */
+export function isWorkSourceError(error: unknown): boolean {
+  return (
+    error instanceof SourceChangedError ||
+    error instanceof SourceConflictError ||
+    error instanceof SourceParseError ||
+    error instanceof SourceReloadUnresolvedError
+  );
+}
 
 export function mapMetaReadError(error: unknown): never {
   if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -142,6 +154,7 @@ export async function projectVerifiedSource(
   try {
     const outcome = await scanner.projectPrepared(
       prepareSingleMeta(verified.metaPath, verified.source),
+      { reuseProbeCache: true },
     );
     return mutationResultFromOutcome(snapshot, outcome);
   } catch (error) {
