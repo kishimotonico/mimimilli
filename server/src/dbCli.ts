@@ -1,8 +1,9 @@
-import { Database } from "bun:sqlite";
+import { Database, type Statement } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { errorMessage } from "@mimimilli/shared";
 import { resolveDataPaths } from "./adapters/real/dataRoot.ts";
 import { resolveDlsiteCacheConfig } from "./adapters/real/dlsiteCache.ts";
+import { applySqliteBusyTimeout } from "./adapters/real/sqliteConnection.ts";
 
 const USAGE = 'usage: pnpm db <catalog|user|dlsite-cache> [--write] "<SQL>"';
 
@@ -57,17 +58,31 @@ function formatTable(columns: string[], rows: Record<string, unknown>[]): string
 /** bun:sqliteのprepareは最初の1文しか実行しないため、後続の文が黙って捨てられないよう先に弾く。 */
 function hasMultipleStatements(sql: string): boolean {
   const closers: Record<string, string> = { "'": "'", '"': '"', "`": "`", "[": "]" };
-  let closer: string | undefined;
   let sawSemicolon = false;
-  for (const char of sql) {
-    if (closer !== undefined) {
-      if (char === closer) closer = undefined;
-    } else if (sawSemicolon) {
-      if (!/\s|;/.test(char)) return true;
+  let i = 0;
+  while (i < sql.length) {
+    const char = sql.charAt(i);
+    if (sql.startsWith("--", i)) {
+      const end = sql.indexOf("\n", i);
+      i = end === -1 ? sql.length : end + 1;
+    } else if (sql.startsWith("/*", i)) {
+      const end = sql.indexOf("*/", i + 2);
+      i = end === -1 ? sql.length : end + 2;
     } else if (char === ";") {
       sawSemicolon = true;
+      i += 1;
+    } else if (/\s/.test(char)) {
+      i += 1;
+    } else if (sawSemicolon) {
+      return true;
     } else {
-      closer = closers[char];
+      const closer = closers[char];
+      if (closer === undefined) {
+        i += 1;
+      } else {
+        const end = sql.indexOf(closer, i + 1);
+        i = end === -1 ? sql.length : end + 1;
+      }
     }
   }
   return false;
@@ -94,11 +109,14 @@ export function runDbCli(argv: string[], env: NodeJS.ProcessEnv = process.env): 
   let db: Database;
   try {
     db = write ? new Database(path, { readwrite: true }) : new Database(path, { readonly: true });
+    applySqliteBusyTimeout(db);
+    db.exec("PRAGMA foreign_keys = ON");
   } catch (error) {
     return fail(header, errorMessage(error));
   }
+  let statement: Statement | undefined;
   try {
-    const statement = db.prepare(sql);
+    statement = db.prepare(sql);
     if (statement.columnNames.length > 0) {
       const rows = statement.all() as Record<string, unknown>[];
       return {
@@ -120,6 +138,7 @@ export function runDbCli(argv: string[], env: NodeJS.ProcessEnv = process.env): 
     }
     return fail(header, message);
   } finally {
+    statement?.finalize();
     db.close();
   }
 }

@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -69,6 +69,39 @@ test("dlsite-cacheはMIMIMILLI_DLSITE_CACHE_DBの上書きに従う", () => {
   });
   assert.equal(result.exitCode, 0);
   assert.ok(result.stdout[0]?.includes(path));
+});
+
+test("複数文の判定はコメントと引用符の中身を読み飛ばす", () => {
+  const rejected = [
+    "SELECT 1 /* it's */; DELETE FROM t",
+    "SELECT 1 -- don't\n; DELETE FROM t",
+    "SELECT ';'; DELETE FROM t",
+  ];
+  for (const sql of rejected) assert.equal(runDbCli(["user", sql], env).exitCode, 1, sql);
+  const accepted = [
+    "SELECT 1; -- trailing comment",
+    "SELECT 1; /* trailing */",
+    "SELECT '--' AS a, '/*' AS b",
+    "SELECT 'it''s' AS a;",
+  ];
+  for (const sql of accepted) assert.equal(runDbCli(["user", sql], env).exitCode, 0, sql);
+});
+
+test("WALのDBへの--write後に-walを残さず本体へ反映する", () => {
+  const walRoot = mkdtempSync(join(tmpdir(), "db-cli-wal-"));
+  try {
+    mkdirSync(join(walRoot, "db"));
+    const path = join(walRoot, "db", "user.sqlite");
+    const db = new Database(path, { create: true });
+    db.run("PRAGMA journal_mode = WAL");
+    db.run("CREATE TABLE t (a)");
+    db.close();
+    const walEnv = { MIMIMILLI_DATA_DIR: walRoot };
+    assert.equal(runDbCli(["user", "--write", "INSERT INTO t VALUES (1)"], walEnv).exitCode, 0);
+    assert.ok(!existsSync(`${path}-wal`) || statSync(`${path}-wal`).size === 0);
+  } finally {
+    rmSync(walRoot, { recursive: true, force: true });
+  }
 });
 
 test("用法の誤りとSQLエラーは0以外で終わる", () => {
