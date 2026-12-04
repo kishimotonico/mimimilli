@@ -27,15 +27,17 @@ export default function WorkBulkTagDialog({ workIds, onSelect, onClose }: WorkBu
   });
   const counts = countsQuery.data;
 
+  // 件数が確定するまで（取得中・失敗）は既存のタグを選べない。新しいタグの作成は件数に関係なく可
   const annotate = useCallback(
     (tag: string) => {
-      const count = counts?.[normalizeTag(tag) ?? tag] ?? 0;
+      if (!counts) return { note: countsQuery.isError ? "" : "確認中", disabled: true };
+      const count = counts[normalizeTag(tag) ?? tag] ?? 0;
       if (count === 0) return null;
       if (count >= total)
         return { note: total === 1 ? "付与済み" : "全件に付与済み", disabled: true };
       return { note: `${count}件に付与済み` };
     },
-    [counts, total],
+    [counts, countsQuery.isError, total],
   );
 
   return (
@@ -54,6 +56,11 @@ export default function WorkBulkTagDialog({ workIds, onSelect, onClose }: WorkBu
           onSelect={onSelect}
           onCancel={onClose}
         />
+        {countsQuery.isError && (
+          <p role="alert" className="m-0 mt-2 text-secondary text-[var(--r-coral)]">
+            付与済みのタグの取得に失敗しました
+          </p>
+        )}
       </div>
       <ModalFooter>
         <Button variant="quiet" size="md" onClick={onClose}>
