@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { spyOn } from "bun:test";
 import { META_FILE_NAME } from "@mimimilli/shared";
 import { CatalogWorkRepository } from "../src/adapters/real/catalogWorkRepository.ts";
+import { Scanner } from "../src/adapters/real/scanner.ts";
 import { nts } from "./helpers/tag.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 
@@ -98,15 +99,31 @@ contract("タグの一括付与・解除は変わった作品だけを返し、�
   const remove = (target: string[], tag = "x") =>
     harness.send("POST", "/api/works/bulk/tags/remove", { ids: target, tag });
 
-  assert.deepEqual((await add([a, b, c])).body, { changedIds: [c], failedIds: [] });
+  assert.deepEqual((await add([a, b, c])).body, {
+    changedIds: [c],
+    failedIds: [],
+    pendingIds: [],
+  });
   assert.deepEqual(await tagsOf(harness, "c"), ["x"]);
 
-  assert.deepEqual((await add([a, MISSING], "z")).body, { changedIds: [a], failedIds: [MISSING] });
+  assert.deepEqual((await add([a, MISSING], "z")).body, {
+    changedIds: [a],
+    failedIds: [MISSING],
+    pendingIds: [],
+  });
   assert.deepEqual(await tagsOf(harness, "a"), ["x", "y", "z"]);
 
-  assert.deepEqual((await remove([a, b, c], "x")).body, { changedIds: [a, b, c], failedIds: [] });
+  assert.deepEqual((await remove([a, b, c], "x")).body, {
+    changedIds: [a, b, c],
+    failedIds: [],
+    pendingIds: [],
+  });
   assert.deepEqual(await tagsOf(harness, "a"), ["y", "z"]);
-  assert.deepEqual((await remove([a, b, c], "x")).body, { changedIds: [], failedIds: [] });
+  assert.deepEqual((await remove([a, b, c], "x")).body, {
+    changedIds: [],
+    failedIds: [],
+    pendingIds: [],
+  });
 
   assert.equal((await add([a], "@pseudo")).status, 400);
   assert.equal((await add([a], "  ")).status, 400);
@@ -149,8 +166,30 @@ contract(
     });
 
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { changedIds: [a, c], failedIds: [b] });
+    assert.deepEqual(res.body, { changedIds: [a, c], failedIds: [b], pendingIds: [] });
     assert.deepEqual(await tagsOf(harness, "a"), ["x", "y", "z"]);
+  },
+);
+
+contract(
+  "タグの一括付与は一覧への反映が保留になった作品を pendingIds に入れ、changedIds にも含める",
+  async (harness) => {
+    if (harness.kind !== "real") return;
+    const [a, b, c] = ids(harness);
+    const spy = spyOn(Scanner.prototype, "projectPreparedBatch").mockImplementation(
+      async (prepared: readonly unknown[]) =>
+        prepared.map(() => ({ status: "unpublished", reason: "source_changed" }) as never),
+    );
+    try {
+      const res = await harness.send("POST", "/api/works/bulk/tags/add", {
+        ids: [a, b, c],
+        tag: "z",
+      });
+      assert.deepEqual(res.body, { changedIds: [a, b, c], failedIds: [], pendingIds: [a, b, c] });
+    } finally {
+      spy.mockRestore();
+    }
+    assert.deepEqual((await harness.json(`/api/works/${a}/source`)).body.tags, ["x", "y", "z"]);
   },
 );
 

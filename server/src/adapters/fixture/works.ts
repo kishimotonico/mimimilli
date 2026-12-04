@@ -18,6 +18,7 @@ import type {
   WorkBookmarkPatch,
   WorkBookmarkResult,
   WorkBulkChangeResult,
+  WorkBulkTagResult,
   WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkEditSnapshot,
@@ -173,7 +174,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
     ids: readonly string[],
     tag: NormalizedTag,
     mode: "add" | "remove",
-  ): WorkBulkChangeResult {
+  ): WorkBulkTagResult {
     const changedIds: string[] = [];
     const failedIds: string[] = [];
     for (const id of ids) {
@@ -181,7 +182,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       if (!result) failedIds.push(id);
       else if (changed) changedIds.push(id);
     }
-    return { changedIds, failedIds };
+    return { changedIds, failedIds, pendingIds: [] };
   }
 
   return {
@@ -429,17 +430,14 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return changeWorkTag(id, tag, "remove").result;
     },
 
-    async bulkAddWorkTag(
-      ids: readonly string[],
-      tag: NormalizedTag,
-    ): Promise<WorkBulkChangeResult> {
+    async bulkAddWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkTagResult> {
       return bulkChangeWorkTag(ids, tag, "add");
     },
 
     async bulkRemoveWorkTag(
       ids: readonly string[],
       tag: NormalizedTag,
-    ): Promise<WorkBulkChangeResult> {
+    ): Promise<WorkBulkTagResult> {
       return bulkChangeWorkTag(ids, tag, "remove");
     },
 

@@ -181,6 +181,12 @@ export const workBulkChangeResultSchema = z.object({
 });
 export type WorkBulkChangeResult = z.infer<typeof workBulkChangeResultSchema>;
 
+/** タグの一括操作の結果。pendingIds は source は書けたが一覧への反映が保留になった作品（changedIds にも含む） */
+export const workBulkTagResultSchema = workBulkChangeResultSchema.extend({
+  pendingIds: z.array(z.string()),
+});
+export type WorkBulkTagResult = z.infer<typeof workBulkTagResultSchema>;
+
 export const workBulkUnregisterResultSchema = z.object({
   deletedIds: z.array(z.string()),
   failedIds: z.array(z.string()),
