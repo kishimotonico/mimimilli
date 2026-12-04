@@ -171,6 +171,7 @@ async function assembleWorkForUpsert(
     defaultPlaylistId: meta.defaultPlaylistId,
     createdAt: meta.createdAt ?? null,
     status: "ok",
+    placementKind: placement.placement.kind,
     physicalPath: placement.physicalPath,
     totalDurationSec: null,
     addedAt: existing?.addedAt ?? new Date().toISOString(),

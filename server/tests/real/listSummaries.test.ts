@@ -158,6 +158,7 @@ function unmeasuredWork(id: string): Work {
     coverKind: "unmeasured",
     coverImage: "cover.jpg",
     status: "ok",
+    placementKind: "folder",
     physicalPath: `/library/${id}`,
     totalDurationSec: 10,
     addedAt: "2026-07-19T00:00:00.000Z",

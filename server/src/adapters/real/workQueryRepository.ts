@@ -404,7 +404,7 @@ export class WorkQueryRepository {
 
   /** 対象の作品のうち、タグごとに付いている作品数 */
   countTagsOfWorks(workIds: string[]): Record<string, number> {
-    const counts: Record<string, number> = {};
+    const counts = new Map<string, number>();
     for (const idsChunk of chunk(workIds, SQLITE_IN_CHUNK_SIZE)) {
       const rows = this.db.sqlite
         .query(
@@ -415,9 +415,9 @@ export class WorkQueryRepository {
            GROUP BY tags.id`,
         )
         .all(...idsChunk) as Array<{ name: string; count: number }>;
-      for (const row of rows) counts[row.name] = (counts[row.name] ?? 0) + row.count;
+      for (const row of rows) counts.set(row.name, (counts.get(row.name) ?? 0) + row.count);
     }
-    return counts;
+    return Object.fromEntries(counts);
   }
 
   private runWorksQuery(

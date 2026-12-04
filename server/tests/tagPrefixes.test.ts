@@ -34,6 +34,7 @@ function summaryWith(
     title: id,
     cover: null,
     status: "ok",
+    placementKind: "folder",
     physicalPath: `/lib/${id}`,
     totalDurationSec: 0,
     addedAt,

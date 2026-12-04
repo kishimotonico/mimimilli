@@ -133,6 +133,7 @@ function buildWork(index: number, libRoot: string, rng: () => number): Work {
     coverKind: "none",
     coverImage: null,
     status: rng() < 0.02 ? "missing" : "ok",
+    placementKind: "folder",
     physicalPath,
     totalDurationSec,
     addedAt,

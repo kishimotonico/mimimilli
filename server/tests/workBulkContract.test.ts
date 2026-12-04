@@ -139,6 +139,26 @@ contract("タグごとの付与件数を対象内だけで数える", async (har
   assert.deepEqual((await count([])).body, { counts: {} });
 });
 
+contract("タグ件数は constructor・__proto__ などの名前でも数えられる", async (harness) => {
+  const [a, b] = ids(harness);
+  for (const tag of ["constructor", "__proto__"]) {
+    for (const target of [a, b]) {
+      await harness.send("POST", "/api/works/bulk/tags/add", { ids: [target], tag });
+    }
+  }
+  const { counts } = (await harness.send("POST", "/api/works/bulk/tag-counts", { ids: [a, b] }))
+    .body as { counts: Record<string, number> };
+  for (const [name, expected] of [
+    ["x", 2],
+    ["y", 1],
+    ["constructor", 2],
+    ["__proto__", 2],
+  ] as const) {
+    assert.ok(Object.hasOwn(counts, name), name);
+    assert.equal(counts[name], expected, name);
+  }
+});
+
 contract("一括の登録解除は解除できた作品と失敗した作品を返す", async (harness) => {
   const [a, b, c] = ids(harness);
   const res = await harness.send("POST", "/api/works/bulk/unregister", { ids: [a, MISSING, b] });

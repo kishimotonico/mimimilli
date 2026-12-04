@@ -194,9 +194,12 @@ export function createWorkMethods(deps: {
   ): Promise<WorkBulkTagResult> {
     const changedIds: string[] = [];
     const failedIds: string[] = [];
+    const pendingIds: string[] = [];
     const written: VerifiedMetaSource[] = [];
     const yieldToEventLoop = createEventLoopYielder();
-    let pendingIds: string[] = [];
+    const flushWritten = async (): Promise<void> => {
+      pendingIds.push(...(await projectWritten(written.splice(0))));
+    };
     try {
       for (const id of ids) {
         await yieldToEventLoop();
@@ -215,10 +218,11 @@ export function createWorkMethods(deps: {
           });
           failedIds.push(id);
         }
+        if (written.length >= BULK_PROJECTION_CHUNK_SIZE) await flushWritten();
       }
     } finally {
       // 全体の失敗で止まるときも、書けた source は一覧へ反映してから例外を返す
-      pendingIds = await projectWritten(written);
+      await flushWritten();
     }
     return { changedIds, failedIds, pendingIds };
   }
@@ -245,13 +249,18 @@ export function createWorkMethods(deps: {
     return pendingIds;
   }
 
-  async function unregisterEach(ids: readonly string[]): Promise<WorkBulkUnregisterResult> {
+  /** onlyMissing: 解除の直前に今も missing の作品だけを対象にし、戻った作品は結果に含めず飛ばす */
+  async function unregisterEach(
+    ids: readonly string[],
+    options: { onlyMissing?: boolean } = {},
+  ): Promise<WorkBulkUnregisterResult> {
     const root = requireRoot();
     const deletedIds: string[] = [];
     const failedIds: string[] = [];
     const yieldToEventLoop = createEventLoopYielder();
     for (const id of ids) {
       await yieldToEventLoop();
+      if (options.onlyMissing && query.getWorkStatuses([id]).get(id) !== "missing") continue;
       try {
         if (unregisterWork(catalog, user, root, id)) deletedIds.push(id);
         else failedIds.push(id);
@@ -432,7 +441,9 @@ export function createWorkMethods(deps: {
     },
 
     async unregisterMissingWorks(): Promise<UnregisterMissingWorksResult> {
-      const { deletedIds, failedIds } = await unregisterEach(query.listWorkIdsByStatus("missing"));
+      const { deletedIds, failedIds } = await unregisterEach(query.listWorkIdsByStatus("missing"), {
+        onlyMissing: true,
+      });
       return { deletedCount: deletedIds.length, failedCount: failedIds.length };
     },
 

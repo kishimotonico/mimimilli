@@ -468,12 +468,12 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
 
     async countWorkTags(ids: readonly string[]): Promise<Record<string, number>> {
       const wanted = new Set(ids);
-      const counts: Record<string, number> = {};
+      const counts = new Map<string, number>();
       for (const work of state.works) {
         if (!wanted.has(work.id)) continue;
-        for (const tag of work.tags) counts[tag] = (counts[tag] ?? 0) + 1;
+        for (const tag of work.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
       }
-      return counts;
+      return Object.fromEntries(counts);
     },
 
     async listWorkIds(query, ctx) {

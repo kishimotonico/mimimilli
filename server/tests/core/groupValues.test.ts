@@ -10,6 +10,7 @@ function work(id: string, tags: string[], patch: Partial<WorkSummary> = {}): Wor
     title: id,
     cover: null,
     status: "ok",
+    placementKind: "folder",
     physicalPath: `/lib/${id}`,
     totalDurationSec: 0,
     addedAt: "2026-01-01T00:00:00.000Z",

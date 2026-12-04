@@ -32,7 +32,9 @@ export interface FixtureCoverColumns {
 /** state.works が持つ作品レコード。DLsite合成状態（dlsite）を含まない。
  *  meta linkageはFixtureState.dlsiteLinkages、取得キャッシュ相当はdlsiteFetchFailuresが正本で、
  *  API向けの合成状態（WorkSummary.dlsite）はcomposeWorkが読み出し時に組み立てる。 */
-export type FixtureWorkRecord = Omit<WorkSummary, "dlsite"> & { metaPath: string };
+export type FixtureWorkRecord = Omit<WorkSummary, "dlsite" | "placementKind"> & {
+  metaPath: string;
+};
 
 /** シード作品のカバー列。表示用 cover とは別に保持し unmeasured 等を表現する */
 export const SEED_COVER_COLUMNS: Partial<Record<string, FixtureCoverColumns>> = {
@@ -60,7 +62,7 @@ export { fixtureCoverFromColumns } from "./coverDto.ts";
  *  - trackCount は1〜20の範囲でばらつかせる
  */
 const RAW_SEED_WORKS: Array<
-  Omit<WorkSummary, "dlsite" | "tags" | "cover"> & {
+  Omit<WorkSummary, "dlsite" | "tags" | "cover" | "placementKind"> & {
     metaPath: string;
     tags: string[];
     cover: CoverValueBase | null;

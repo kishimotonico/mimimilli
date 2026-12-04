@@ -327,7 +327,7 @@ export function createBulkWorks(count: number, nowMs: number): BulkWorks {
       lastPlayedAt: played
         ? new Date(Date.parse(addedAt) + random() * (END_MS - Date.parse(addedAt))).toISOString()
         : null,
-    } satisfies Omit<WorkSummary, "dlsite" | "cover"> & {
+    } satisfies Omit<WorkSummary, "dlsite" | "cover" | "placementKind"> & {
       metaPath: string;
       cover: CoverValueBase | null;
     };

@@ -36,6 +36,7 @@ function makeWork(): WorkSummary {
     title: "テスト作品",
     cover: null,
     status: "ok",
+    placementKind: "folder",
     physicalPath: "/library/work-1",
     totalDurationSec: 0,
     addedAt: "2025-01-01T00:00:00.000Z",
