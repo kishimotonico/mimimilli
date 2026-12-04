@@ -218,6 +218,7 @@ test("一部の登録解除に失敗すると、全件IDの取り直しを経て
   await expect(page.locator(`[data-work-id="${ids[1]}"]`)).toHaveClass(/is-focused/);
   await expect(page.locator(`[data-work-id="${ids[2]}"]`)).toHaveClass(/is-on/);
   await expect(page.locator(`[data-work-id="${ids[2]}"]`)).not.toHaveClass(/is-focused/);
+  await expect(page.locator(`[data-work-id="${ids[1]}"]`)).toBeFocused();
 
   await page.unroute("**/api/works/bulk/unregister");
   assertNoErrors(tracker);

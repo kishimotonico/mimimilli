@@ -21,3 +21,12 @@ export function findListEntry(workId: string | null = null): HTMLElement | null 
 export function focusListAfterRemoval(workId: string | null, wasInRemovedRoot: boolean) {
   if (wasInRemovedRoot || isFocusLost()) focusListEntry(workId);
 }
+
+/**
+ * 解除できなかった作品の先頭へ、カーソルとそろえてフォーカスを移す（roving の矢印の起点を食い違わせない）。
+ * 一覧の中の別の行にあっても移す。ユーザーが一覧の外へ移していたら動かさない
+ */
+export function focusListAfterFailedRemoval(workId: string, wasInRemovedRoot: boolean) {
+  const inList = document.activeElement?.closest("[data-work-list]") != null;
+  if (inList || wasInRemovedRoot || isFocusLost()) focusListEntry(workId);
+}

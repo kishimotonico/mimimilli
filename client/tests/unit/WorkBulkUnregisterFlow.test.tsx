@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   unregister: vi.fn(),
   moveCursorTo: vi.fn(),
   focusListAfterRemoval: vi.fn(),
+  focusListAfterFailedRemoval: vi.fn(),
 }));
 
 vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
@@ -25,6 +26,7 @@ vi.mock("../../src/features/library/model/useWorkSelection", () => ({
 }));
 vi.mock("../../src/features/library/ui/focusListEntry", () => ({
   focusListAfterRemoval: mocks.focusListAfterRemoval,
+  focusListAfterFailedRemoval: mocks.focusListAfterFailedRemoval,
 }));
 vi.mock("../../src/entities/library/model/navigationActions", async () => {
   const { atom } = await import("jotai");
@@ -70,7 +72,8 @@ describe("WorkBulkUnregisterFlow", () => {
 
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mocks.moveCursorTo).toHaveBeenCalledWith("a");
-    expect(mocks.focusListAfterRemoval).toHaveBeenCalledWith("a", false);
+    expect(mocks.focusListAfterFailedRemoval).toHaveBeenCalledWith("a", false);
+    expect(mocks.focusListAfterRemoval).not.toHaveBeenCalled();
   });
 
   it("失敗が無ければ選択を触らず、フォーカスは隣の作品に任せる", async () => {
@@ -84,6 +87,7 @@ describe("WorkBulkUnregisterFlow", () => {
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mocks.moveCursorTo).not.toHaveBeenCalled();
     expect(mocks.focusListAfterRemoval).toHaveBeenCalledWith(null, false);
+    expect(mocks.focusListAfterFailedRemoval).not.toHaveBeenCalled();
   });
 });
 
@@ -130,7 +134,7 @@ describe("LibraryResultsPane の登録解除", () => {
     await act(async () => finish({ failedIds: ["b"] }));
     expect(mocks.unregister).toHaveBeenCalledTimes(1);
     expect(mocks.moveCursorTo).toHaveBeenCalledWith("b");
-    expect(mocks.focusListAfterRemoval).toHaveBeenCalledWith("b", false);
+    expect(mocks.focusListAfterFailedRemoval).toHaveBeenCalledWith("b", false);
 
     await user.click(screen.getByRole("button", { name: "grid" }));
     expect(await screen.findByRole("button", { name: "登録解除" })).toBeInTheDocument();
@@ -141,7 +145,7 @@ describe("useUnregisterAftermath", () => {
   it("失敗した作品があればその先頭を、無ければ隣の作品をフォーカスの移し先にする", () => {
     const { result } = renderHook(() => useUnregisterAftermath(null, ""), { wrapper });
     act(() => result.current(["a", "b"])(["a"], ["b"]));
-    expect(mocks.focusListAfterRemoval).toHaveBeenLastCalledWith("b", false);
+    expect(mocks.focusListAfterFailedRemoval).toHaveBeenLastCalledWith("b", false);
     act(() => result.current(["a", "b"])(["a", "b"]));
     expect(mocks.focusListAfterRemoval).toHaveBeenLastCalledWith(null, false);
   });

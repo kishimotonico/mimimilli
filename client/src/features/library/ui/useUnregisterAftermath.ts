@@ -5,12 +5,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { deselectUnregisteredWorkAtom } from "../../../entities/library/model/navigationActions";
 import { neighborInCachedWorks } from "../model/neighborInCachedWorks";
-import { focusListAfterRemoval } from "./focusListEntry";
+import { focusListAfterFailedRemoval, focusListAfterRemoval } from "./focusListEntry";
 
 /**
  * 登録解除した作品の後始末（単体・一括で共通）。繰り上がる隣の作品を確定時に決め、返した関数を成功の直後に呼ぶと、
  * 選択を外して一覧を描き直し（404 起点の選択解除 useLibrarySelectionCleanup は非同期に後から走る）、
- * 隣の行へフォーカスを移す。getRemovedRoot は、消える詳細など、フォーカスが中にあれば移す要素
+ * 隣の行（解除できなかった作品があればその先頭）へフォーカスを移す。getRemovedRoot は、消える詳細など、フォーカスが中にあれば移す要素
  */
 export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQuery: string) {
   const queryClient = useQueryClient();
@@ -26,7 +26,9 @@ export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQ
         flushSync(() => {
           for (const id of removedIds) deselectUnregisteredWork(id);
         });
-        focusListAfterRemoval(failedIds[0] ?? neighborId, wasInRemovedRoot);
+        const firstFailed = failedIds[0];
+        if (firstFailed === undefined) focusListAfterRemoval(neighborId, wasInRemovedRoot);
+        else focusListAfterFailedRemoval(firstFailed, wasInRemovedRoot);
       };
     },
     [queryClient, view, searchQuery, deselectUnregisteredWork],
