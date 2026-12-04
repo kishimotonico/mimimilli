@@ -564,6 +564,68 @@ describe("WorkDlsiteField", () => {
     expect(screen.queryByText(DIALOG_TITLE)).not.toBeInTheDocument();
   });
 
+  describe.each([
+    {
+      name: "作品にカバーが無くDLsiteのカバーを取得できない: 警告で理由を伝える",
+      workOverrides: {},
+      cachedCover: null,
+      coverUrl: "https://example.test/cover.jpg",
+      type: "warning",
+      message:
+        "DLsiteの情報は現在の内容と同じでした。カバー画像を取得できなかったため、カバーは付けられませんでした",
+    },
+    {
+      name: "作品にカバーがある: 従来の通知",
+      workOverrides: { coverKind: "unmeasured", coverImage: "cover.jpg" } as const,
+      cachedCover: null,
+      coverUrl: "https://example.test/cover.jpg",
+      type: "info",
+      message: "DLsiteの情報は現在の内容と同じでした",
+    },
+    {
+      name: "DLsiteにカバーが無い: 従来の通知",
+      workOverrides: {},
+      cachedCover: null,
+      coverUrl: null,
+      type: "info",
+      message: "DLsiteの情報は現在の内容と同じでした",
+    },
+  ])(
+    "差分0件でカバーが付かないとき",
+    ({ name, workOverrides, cachedCover, coverUrl, message, type }) => {
+      it(name, async () => {
+        const work = makeWork({
+          title: "同一タイトル",
+          urls: [
+            {
+              label: "DLsite",
+              url: "https://www.dlsite.com/maniax/work/=/product_id/RJ501001.html",
+            },
+          ],
+          ...workOverrides,
+        });
+        fetchDlsiteInfo.mockReturnValue(
+          buildDlsitePreview({ title: "同一タイトル", coverUrl }, "rev-1", { cachedCover }),
+        );
+        api = mockApi({
+          "GET /api/works/:id/source": () => makeSnapshot(work),
+          "POST /api/dlsite/:id/fetch": () => fetchDlsiteInfo() as unknown,
+          "GET /api/tag-prefixes": [],
+          "GET /api/tags": [],
+          "GET /api/settings": buildSettings(),
+          "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
+        });
+
+        renderField(work);
+        fireEvent.click(await openPopover());
+
+        const text = await screen.findByText(message);
+        expect(screen.queryByText(DIALOG_TITLE)).not.toBeInTheDocument();
+        expect(text.closest("[data-type]")).toHaveAttribute("data-type", type);
+      });
+    },
+  );
+
   it("取得に失敗したらポップオーバーを開いたまま、エラーを出す", async () => {
     fetchDlsiteInfo.mockReturnValue(apiError(404, "not_found"));
     vi.spyOn(console, "error").mockImplementation(() => {});
