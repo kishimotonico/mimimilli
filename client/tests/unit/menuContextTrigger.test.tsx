@@ -84,6 +84,22 @@ describe("MotionContextMenu", () => {
     expect(row).toHaveFocus();
   });
 
+  it("タッチの長押しでは zag の長押しタイマーで開かない（対象を確定する contextmenu だけが開く）", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      render(<TestMenu resolve={rowOnly} />);
+      fireEvent.pointerDown(screen.getByTestId("row"), {
+        pointerType: "touch",
+        clientX: 10,
+        clientY: 10,
+      });
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(screen.queryByRole("menu")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("確定できない場所では閉じたまま開かない", async () => {
     render(<TestMenu resolve={() => false} />);
     fireEvent.contextMenu(screen.getByTestId("row"), { clientX: 10, clientY: 10 });

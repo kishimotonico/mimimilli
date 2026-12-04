@@ -241,6 +241,8 @@ function isKeyboardContextMenu(event: ReactMouseEvent): boolean {
 
 type ChildProps = Record<string, unknown> & { ref?: Ref<HTMLElement>; style?: object };
 
+const LONG_PRESS_HANDLERS = ["onPointerDown", "onPointerCancel", "onPointerMove", "onPointerUp"];
+
 function chainHandlers(own: unknown, added: unknown): unknown {
   if (typeof own !== "function" || typeof added !== "function") return added ?? own;
   return (...args: unknown[]) => {
@@ -307,7 +309,11 @@ export function MotionContextMenu({
       point: { x: rect.left + Math.min(rect.width / 2, 48), y: rect.top + rect.height / 2 },
     });
   };
+  // タッチ・ペンの長押しではブラウザが contextmenu を出すので、zag 独自の長押し（pointerdown で始まるタイマー）は
+  // 使わない。対象の確定を通らずに開くのを防ぐため。LONG_PRESS_HANDLERS は @zag-js/menu 1.49.0 の
+  // getContextTriggerProps の内部仕様（Ark UI の版固定に依存）
   const triggerProps: ChildProps = { ...menu.api.getContextTriggerProps() };
+  for (const key of LONG_PRESS_HANDLERS) delete triggerProps[key];
   const merged: ChildProps = { ...triggerProps, onContextMenuCapture, ref: setRef };
   for (const key of Object.keys(triggerProps)) {
     if (key === "style") merged.style = { ...children.props.style, ...triggerProps.style };
