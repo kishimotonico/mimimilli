@@ -53,31 +53,22 @@ export function createDlsiteProductResolver(
       stored.contentFetchedAt === head.fetchedAt &&
       stored.parserVersion === parser.version
     ) {
-      return { ...head, revision, result: { ok: true, info: stored.info } };
-    }
-    const failure = cache.readParseFailure({ productCode: key });
-    if (
-      failure &&
-      failure.contentFetchedAt === head.fetchedAt &&
-      failure.parserVersion === parser.version
-    ) {
-      return { ...head, revision, result: parseErrorResult(key) };
+      return {
+        ...head,
+        revision,
+        result: stored.info ? { ok: true, info: stored.info } : parseErrorResult(key),
+      };
     }
     const resolution = cache.resolve({ productCode: key });
     if (resolution.kind !== "html") return resolution;
     const result = parser.parse(resolution.html, key);
-    if (result.ok) {
-      cache.writeParsed({ productCode: key }, resolution.fetchedAt, {
-        parserVersion: parser.version,
-        info: result.info,
-      });
-    } else {
-      cache.writeParseFailure({ productCode: key }, resolution.fetchedAt, {
-        parserVersion: parser.version,
-      });
-    }
-    const { html: _html, ...rest } = resolution;
-    return { ...rest, revision, result };
+    cache.writeParsed({ productCode: key }, resolution.fetchedAt, {
+      parserVersion: parser.version,
+      info: result.ok ? result.info : null,
+    });
+    const next = cache.resolveHead({ productCode: key });
+    if (next.kind !== "html") return next;
+    return { ...next, revision, result };
   };
 }
 
@@ -105,7 +96,7 @@ export function dlsiteFetchResultOfProductResolution(
   return resolution.result;
 }
 
-/** 追加・適用で使えるDLsite情報。TTL内でoutcomeがokのsnapshotを解析できたときだけ返す。
+/** 追加・適用で使えるDLsite情報。TTL内のsnapshotを解析できたときだけ返す。
  *  revision は解決結果の revision（取得時刻とパーサー版の組） */
 export function readUsableDlsite(
   resolve: DlsiteProductResolver,
@@ -113,7 +104,5 @@ export function readUsableDlsite(
 ): { info: DlsiteWorkInfo; revision: string } | null {
   const resolution = resolve(productCode);
   if (resolution.kind !== "html" || !resolution.result.ok) return null;
-  return dlsiteFetchStateOfProductResolution(resolution) === "fetched"
-    ? { info: resolution.result.info, revision: resolution.revision }
-    : null;
+  return { info: resolution.result.info, revision: resolution.revision };
 }

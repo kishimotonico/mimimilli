@@ -24,7 +24,7 @@ import {
 } from "./scanCandidateDlsite.ts";
 import { createDlsiteApply } from "./dlsiteApply.ts";
 import { createDlsiteProductResolver, readUsableDlsite } from "./dlsiteProductResolve.ts";
-import { sniffImageContentType } from "./dlsiteCoverStaging.ts";
+import { sniffImageContentType } from "./dlsiteCoverImage.ts";
 import {
   refreshWorkDlsiteProjection,
   shouldRefreshDlsiteProjectionAfterFetch,

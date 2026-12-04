@@ -16,7 +16,7 @@ import {
   type DlsiteCacheOptions,
 } from "./dlsiteCache.ts";
 import { type DlsiteRequestConfig } from "./dlsiteConfig.ts";
-import { inspectDlsiteCover } from "./dlsiteCoverStaging.ts";
+import { inspectDlsiteCover } from "./dlsiteCoverImage.ts";
 import {
   createDlsiteProductResolver,
   dlsiteFetchResultOfProductResolution,
@@ -231,12 +231,10 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
         const parsed = parser.parse(response.body, key);
         dlsiteCache.recordSuccess({
           productCode: key,
-          outcome: parsed.ok ? "ok" : "parse_error",
           contentType: response.contentType ?? "",
           html: response.body,
           transferSize: response.transferSize,
-          parsed: parsed.ok ? { parserVersion: parser.version, info: parsed.info } : undefined,
-          parseFailure: parsed.ok ? undefined : { parserVersion: parser.version },
+          parse: { parserVersion: parser.version, info: parsed.ok ? parsed.info : null },
         });
         logDlsiteParseResult(key, parsed, true);
         return { result: parsed, httpAttempted: true };
@@ -281,8 +279,13 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
   ): Promise<{ body: Uint8Array; normalizedUrl: string }> {
     throwIfAborted(signal, "DLsite取得は中止されました");
     const normalizedUrl = normalizeDlsiteCoverUrl(coverUrl);
-    const key = `cover:${DlsiteCache.coverKey(normalizedUrl)}${force ? ":force" : ""}`;
-    const cached = force ? null : dlsiteCache.getCover(normalizedUrl);
+    const key = `cover:${DlsiteCache.coverKey(normalizedUrl)}`;
+    /** forceのときは、画像として読めないキャッシュだけを使わない */
+    const usableCache = async () => {
+      const found = dlsiteCache.getCover(normalizedUrl);
+      return found && (!force || (await inspectDlsiteCover(found.body))) ? found : null;
+    };
+    const cached = await usableCache();
     if (cached) {
       logDlsiteEvent({
         event: "dlsite_cache_hit",
@@ -294,8 +297,8 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
       return { body: cached.body, normalizedUrl };
     }
     dlsiteScheduler.assertOnline();
-    const image = await runTracked(dlsiteCoverFlightPool, key, signal, (flightSignal) => {
-      const cachedInFlight = force ? null : dlsiteCache.getCover(normalizedUrl);
+    const image = await runTracked(dlsiteCoverFlightPool, key, signal, async (flightSignal) => {
+      const cachedInFlight = await usableCache();
       if (cachedInFlight) {
         logDlsiteEvent({
           event: "dlsite_cache_hit",
@@ -303,7 +306,7 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
           key: normalizedUrl,
           reason: "cached",
         });
-        return Promise.resolve({ body: cachedInFlight.body, normalizedUrl });
+        return { body: cachedInFlight.body, normalizedUrl };
       }
       logDlsiteEvent({
         event: "dlsite_cache_miss",

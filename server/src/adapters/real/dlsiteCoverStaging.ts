@@ -17,50 +17,20 @@ import { getCategoryLogger } from "../../lib/logger.ts";
 import { normalizeDlsiteCoverUrl } from "./dlsite.ts";
 import type { DlsiteCache } from "./dlsiteCache.ts";
 import { resolveWithin } from "./paths.ts";
-import { measureCoverDimensions } from "./thumbnailCache.ts";
+import {
+  COVER_EXTENSION_BY_CONTENT_TYPE,
+  inspectDlsiteCover,
+  sniffImageContentType,
+} from "./dlsiteCoverImage.ts";
 import type { CoverColumns } from "./workRowMapping.ts";
 
 const dlsiteLogger = getCategoryLogger("dlsite");
-
-const COVER_EXTENSION_BY_CONTENT_TYPE: Readonly<Record<string, string>> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/gif": "gif",
-  "image/webp": "webp",
-};
 
 export interface StagedCover {
   fileName: string;
   dimensions: NonNullable<CoverColumns["dimensions"]>;
   /** 最終名へ確定する。旧カバーは退避され、saveWithDlsiteCover が保存の成否で消すか戻す */
   place(): void;
-}
-
-/** 先頭バイトから画像形式を判定する。判定できないときはnull */
-export function sniffImageContentType(body: Uint8Array): string | null {
-  const startsWith = (offset: number, bytes: number[]) =>
-    bytes.every((byte, index) => body[offset + index] === byte);
-  if (startsWith(0, [0xff, 0xd8, 0xff])) return "image/jpeg";
-  if (startsWith(0, [0x89, 0x50, 0x4e, 0x47])) return "image/png";
-  if (startsWith(0, [0x47, 0x49, 0x46, 0x38])) return "image/gif";
-  if (startsWith(0, [0x52, 0x49, 0x46, 0x46]) && startsWith(8, [0x57, 0x45, 0x42, 0x50])) {
-    return "image/webp";
-  }
-  return null;
-}
-
-export interface ReadableCover {
-  extension: string;
-  dimensions: NonNullable<CoverColumns["dimensions"]>;
-}
-
-/** カバーの本体が、作品へ適用できる画像として読めるか。形式を判定でき、寸法を計測できるときだけ返す */
-export async function inspectDlsiteCover(body: Uint8Array): Promise<ReadableCover | null> {
-  const contentType = sniffImageContentType(body);
-  const extension = contentType ? COVER_EXTENSION_BY_CONTENT_TYPE[contentType] : undefined;
-  if (!extension) return null;
-  const dimensions = await measureCoverDimensions(body);
-  return dimensions ? { extension, dimensions } : null;
 }
 
 /**
@@ -138,11 +108,12 @@ async function stageCachedDlsiteCover(
   }
   const cached = cache.getCover(normalizedUrl);
   if (!cached) return skipped("not_cached");
+  if (!sniffImageContentType(cached.body)) return skipped("unreadable", placement.mediaRoot);
+  const realWorkDir = resolveWithin(root, placement.mediaRoot);
+  if (!realWorkDir) return skipped("outside_root", placement.mediaRoot);
   const readable = await inspectDlsiteCover(cached.body);
   if (!readable) return skipped("unreadable", placement.mediaRoot);
   const { extension, dimensions } = readable;
-  const realWorkDir = resolveWithin(root, placement.mediaRoot);
-  if (!realWorkDir) return skipped("outside_root", placement.mediaRoot);
   const baseName = dlsiteCoverBaseName(placement);
   const fileName = `${baseName}.${extension}`;
   let tmpPath: string;

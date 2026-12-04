@@ -22,11 +22,23 @@ import {
   resolveDlsiteCacheConfig,
   validateDlsiteHtmlInput,
 } from "../../src/adapters/real/dlsiteCache.ts";
+import { DLSITE_PARSER_VERSION, parseDlsiteHtml } from "../../src/adapters/real/dlsite.ts";
+import { sampleWorkHtml } from "../helpers/dlsiteTransport.ts";
 import { runDlsiteCacheCli } from "../../src/dlsiteCacheCli.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 
 const VALID_HTML =
   "<h1 id=work_name>T</h1><span class=maker_name><a>A</a></span><table><th>年齢指定</th></table>";
+
+const OK_PARSE = {
+  parserVersion: DLSITE_PARSER_VERSION,
+  info: (() => {
+    const parsed = parseDlsiteHtml(sampleWorkHtml("RJ123456"), "RJ123456");
+    assert.ok(parsed.ok);
+    return parsed.info;
+  })(),
+};
+const PARSE_ERROR = { parserVersion: DLSITE_PARSER_VERSION, info: null };
 
 function createCache(t: { after: (callback: () => void) => void }, now = 1_000) {
   const directory = makeTestDirectory("dlsite-cache");
@@ -52,7 +64,7 @@ test("DLsiteキャッシュ: hit/miss、RJ/VJ正規化、gzip BLOBを扱う", (t
   });
   cache.recordSuccess({
     productCode: " rj123456 ",
-    outcome: "ok",
+    parse: OK_PARSE,
     contentType: "text/html; charset=utf-8",
     html: VALID_HTML,
   });
@@ -77,7 +89,7 @@ test("DLsiteキャッシュ: TTL境界とoutcome別TTLでは期限切れを返�
   const { cache, setClock } = createCache(t);
   cache.recordSuccess({
     productCode: "RJ123456",
-    outcome: "ok",
+    parse: OK_PARSE,
     contentType: "text/html",
     html: VALID_HTML,
   });
@@ -92,7 +104,7 @@ test("DLsiteキャッシュ: TTL境界とoutcome別TTLでは期限切れを返�
   setClock(2_000);
   cache.recordSuccess({
     productCode: "RJ123457",
-    outcome: "parse_error",
+    parse: PARSE_ERROR,
     contentType: "text/html",
     html: VALID_HTML,
   });
@@ -127,7 +139,7 @@ test("DLsiteキャッシュ: exportHtmlはTTL切れでもsnapshotを読み出す
   const { cache, setClock } = createCache(t);
   cache.recordSuccess({
     productCode: "RJ123456",
-    outcome: "parse_error",
+    parse: PARSE_ERROR,
     contentType: "text/html",
     html: VALID_HTML,
   });
@@ -146,7 +158,7 @@ test("DLsiteキャッシュ: 成功記録は既存の失敗記録を消す", (t)
   setClock(1_001);
   cache.recordSuccess({
     productCode: "RJ123456",
-    outcome: "ok",
+    parse: OK_PARSE,
     contentType: "text/html",
     html: VALID_HTML,
   });
@@ -157,7 +169,7 @@ test("DLsiteキャッシュ: 失敗記録はHTML snapshotを消さずDBに残す
   const { cache, directory, setClock } = createCache(t);
   cache.recordSuccess({
     productCode: "RJ123456",
-    outcome: "ok",
+    parse: OK_PARSE,
     contentType: "text/html",
     html: VALID_HTML,
   });
@@ -180,7 +192,7 @@ test("DLsiteキャッシュ: Content-Typeとサイズ上限で保存前に拒否
     () =>
       cache.recordSuccess({
         productCode: "RJ123456",
-        outcome: "ok",
+        parse: OK_PARSE,
         contentType: "application/json",
         html: VALID_HTML,
       }),
@@ -190,7 +202,7 @@ test("DLsiteキャッシュ: Content-Typeとサイズ上限で保存前に拒否
     () =>
       cache.recordSuccess({
         productCode: "RJ123456",
-        outcome: "ok",
+        parse: OK_PARSE,
         contentType: "text/html",
         html: "x".repeat(1_001),
       }),
@@ -234,7 +246,7 @@ test("DLsiteキャッシュ: 改ざんされた過大gzip BLOBを展開上限で
   );
   cache.recordSuccess({
     productCode: "RJ123456",
-    outcome: "ok",
+    parse: OK_PARSE,
     contentType: "text/html",
     html: VALID_HTML,
   });
@@ -254,7 +266,7 @@ test("DLsiteキャッシュ: close後に同じDBを開き直してHTMLを読め�
   const first = new DlsiteCache({ path });
   first.recordSuccess({
     productCode: "RJ123456",
-    outcome: "ok",
+    parse: OK_PARSE,
     contentType: "text/html",
     html: VALID_HTML,
   });
@@ -349,7 +361,7 @@ test("DLsiteキャッシュCLI: status、import、cleanupと同一キー上書�
   );
   assert.equal(JSON.parse(runDlsiteCacheCli(["status"], env, overrides)).entries, 1);
   now += 10;
-  assert.equal(JSON.parse(runDlsiteCacheCli(["cleanup"], env, overrides)).deleted, 1);
+  assert.equal(JSON.parse(runDlsiteCacheCli(["cleanup"], env, overrides)).deleted, 2);
 });
 
 test("DLsiteキャッシュCLI: exportで有効なHTML snapshotを書き出す", (t) => {
@@ -686,7 +698,7 @@ test("DLsiteキャッシュ: :memory: はファイルシステム上にDBファ�
   assert.ok(!existsSync(memoryFile));
   cache.recordSuccess({
     productCode: "RJ123456",
-    outcome: "ok",
+    parse: OK_PARSE,
     contentType: "text/html",
     html: VALID_HTML,
   });

@@ -1791,7 +1791,7 @@ test("DLsite取得はカバーをキャッシュへ先取りし、作品フォ�
     false,
   );
   await adapter.fetchDlsiteProduct("RJ900002", { force: true });
-  assert.equal(coverCalls, 2);
+  assert.equal(coverCalls, 1);
 });
 
 test("DLsite取得はカバー失敗に依存せず、mimimilli.jsonを変更しない", async (t) => {
