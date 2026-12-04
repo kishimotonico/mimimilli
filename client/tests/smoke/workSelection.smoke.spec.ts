@@ -127,6 +127,26 @@ test("グリッド: Shift+矢印で範囲が伸び、先端のタイルが見え
   assertNoErrors(tracker);
 });
 
+test("グリッド: タイルのフォーカスリングは行の描画範囲の内側に描かれる", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  await page.getByRole("button", { name: "グリッド" }).click();
+  await works(page).nth(0).click();
+  await page.keyboard.press("Shift");
+
+  const tile = page.locator(".mll-grid-tile:focus-visible");
+  await expect(tile).toHaveCount(1);
+  const ring = await tile.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { width: s.outlineWidth, offset: parseFloat(s.outlineOffset) };
+  });
+  expect(ring.width).toBe("2px");
+  expect(ring.offset).toBeLessThanOrEqual(0);
+
+  assertNoErrors(tracker);
+});
+
 test("Ctrl/Cmd+A でフォーカスが一覧にあるとき全件を選び、検索ボックスでは効かない", async ({
   page,
 }) => {
