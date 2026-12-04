@@ -20,6 +20,8 @@ const playerActions = {
   setVolume: vi.fn(),
   setPlaybackRate: vi.fn(),
   setABPointAt: vi.fn(),
+  retryPlayback: vi.fn(),
+  dismissError: vi.fn(),
 };
 
 vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
@@ -177,7 +179,26 @@ describe("集中モード", () => {
     expect(exit).not.toHaveClass("is-idle");
   });
 
-  it("開くと ⤡ へフォーカスし、閉じると開く前の要素へ戻す（StrictMode でも取り違えない）", () => {
+  it("再生エラーが出ているあいだ、通知と再試行・閉じるを出す", async () => {
+    const store = setup({ playing: true });
+    expect(screen.queryByRole("status")).toBeNull();
+
+    act(() => {
+      store.set(playerCoreAtom, {
+        ...store.get(playerCoreAtom),
+        playbackError: { source: "media", message: "読み込めません" },
+      });
+    });
+    expect(screen.getByRole("status")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "再試行" }));
+    expect(playerActions.retryPlayback).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(playerActions.dismissError).toHaveBeenCalledOnce();
+    expect(playerActions.togglePlay).not.toHaveBeenCalled();
+  });
+
+  it("開くと面へフォーカスし、閉じると開く前の要素へ戻す（StrictMode でも取り違えない）", () => {
     vi.useFakeTimers();
     const opener = document.createElement("button");
     document.body.append(opener);
@@ -186,7 +207,7 @@ describe("集中モード", () => {
     act(() => {
       vi.runAllTimers();
     });
-    expect(exitButton()).toHaveFocus();
+    expect(screen.getByRole("region", { name: "集中モード" })).toHaveFocus();
 
     act(() => {
       fireEvent.click(exitButton());

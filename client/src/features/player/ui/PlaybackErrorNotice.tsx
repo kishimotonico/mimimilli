@@ -1,4 +1,4 @@
-// 再生エラー表示。Bar / Popupで共通利用する。
+// 再生エラーの通知（文言・再試行・閉じる）。
 
 import type { AudioEngineError } from "../../../entities/player/model/audioEngine";
 import { formatPlaybackError } from "./formatPlaybackError";
@@ -11,6 +11,8 @@ interface PlaybackErrorNoticeProps {
   error: AudioEngineError | null;
   className?: string;
   iconSize?: number;
+  /** 再試行・閉じるボタンに足すクラス（暗い面の上で色を上書きする用） */
+  buttonClassName?: string;
   /** 再試行（同じ音声の読み込み直し）。省略時はボタンを出さない */
   onRetry?: () => void;
   /** 通知を閉じる。省略時はボタンを出さない */
@@ -21,6 +23,7 @@ export default function PlaybackErrorNotice({
   error,
   className,
   iconSize = 11,
+  buttonClassName,
   onRetry,
   onDismiss,
 }: PlaybackErrorNoticeProps) {
@@ -41,12 +44,18 @@ export default function PlaybackErrorNotice({
           icon={I.refresh}
           label="再試行"
           size="xs"
-          className="shrink-0"
+          className={cn("shrink-0", buttonClassName)}
           onClick={onRetry}
         />
       )}
       {onDismiss && (
-        <IconButton icon={I.x} label="閉じる" size="xs" className="shrink-0" onClick={onDismiss} />
+        <IconButton
+          icon={I.x}
+          label="閉じる"
+          size="xs"
+          className={cn("shrink-0", buttonClassName)}
+          onClick={onDismiss}
+        />
       )}
     </output>
   );

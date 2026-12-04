@@ -22,6 +22,7 @@ import { I } from "../../../shared/ui/Icon";
 import { FOCUS_IDLE_MS, useFocusIdle } from "../model/useFocusIdle";
 import { usePlayerState } from "../model/usePlayerState";
 import PlaybackArtwork from "./PlaybackArtwork";
+import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import FocusMiniControls from "./FocusMiniControls";
 import FocusSeek from "./FocusSeek";
 
@@ -31,6 +32,8 @@ const COVER_PLACEHOLDER_SIZE = 480;
 const AMBIENT_DISPLAY_SIZE = 96;
 /** 再生⇄一時停止バーストを画面に留める時間（ms）。退出アニメーション分は別途乗る。 */
 const BURST_HOLD_MS = 380;
+/** カバー上のエラー通知のボタン。ミニコントロールと同じ白系の文字色で、ホバー・押下の地も暗い面用にする */
+const ERROR_BUTTON = "text-white/90 hover:bg-white/15 hover:text-white active:bg-white/25";
 /** 開いた元が消えていたときのフォーカスの戻し先（バー・ポップアップの ⤢） */
 const OPENER_SELECTOR = "[data-focus-open]";
 
@@ -84,7 +87,7 @@ function FocusPlaybackBurst({ isPlaying, active }: { isPlaying: boolean; active:
 function FocusSurface({ onExit }: { onExit: () => void }) {
   const isPresent = useIsPresent();
   const { fade } = useMotionVariants();
-  const exitRef = useRef<HTMLButtonElement>(null);
+  const surfaceRef = useRef<HTMLElement>(null);
   const state = usePlayerState();
   const actions = usePlayerActions();
   const {
@@ -110,7 +113,7 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
   const titleIdle = idle && !trackJustChanged;
 
   useEffect(() => {
-    exitRef.current?.focus({ preventScroll: true });
+    surfaceRef.current?.focus({ preventScroll: true });
   }, []);
 
   const { workTitle, trackTitle } = selectActiveTrackView(state);
@@ -125,6 +128,8 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
 
   return (
     <motion.section
+      ref={surfaceRef}
+      tabIndex={-1}
       className="mle-focus"
       aria-label="集中モード"
       inert={!isPresent}
@@ -157,7 +162,6 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
 
         <WithTooltip content="集中モードを出る" shortcut={SHORTCUTS.exitFocusMode}>
           <button
-            ref={exitRef}
             type="button"
             aria-label="集中モードを出る"
             className={cn("mle-focus__exit", titleIdle && "is-idle")}
@@ -181,6 +185,14 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
           data-testid="focus-seek-row"
           onClick={(e) => e.stopPropagation()}
         >
+          <PlaybackErrorNotice
+            error={state.playbackError}
+            className="mle-focus__error"
+            iconSize={13}
+            buttonClassName={ERROR_BUTTON}
+            onRetry={actions.retryPlayback}
+            onDismiss={actions.dismissError}
+          />
           <FocusSeek
             onSeek={actions.seek}
             abRepeat={state.abRepeat}

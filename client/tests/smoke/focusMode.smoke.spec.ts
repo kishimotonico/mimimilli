@@ -169,6 +169,54 @@ test("音量スライダーを掴んでスライダーの外で離しても、�
   assertNoErrors(tracker);
 });
 
+test("バーの ⤢ で開いた直後に Space で再生と一時停止が切り替わり、→ で10秒シークする", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await playFirstWork(page);
+  await openFocusFromBar(page);
+  await expect(focusMode(page)).toBeFocused();
+
+  const viewport = page.viewportSize()!;
+  await page.mouse.move(viewport.width / 2, viewport.height / 2);
+  const minis = page.locator(".mle-focus__minicontrols");
+  await expect(minis.getByRole("button", { name: "一時停止" })).toBeVisible();
+
+  await page.keyboard.press("Space");
+  await expect(minis.getByRole("button", { name: "再生" })).toBeVisible();
+  await expect(focusMode(page)).toBeVisible();
+
+  const seek = page.getByTestId("focus-seek-row").getByRole("slider").first();
+  const before = Number(await seek.getAttribute("aria-valuenow"));
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(async () => Number(await seek.getAttribute("aria-valuenow")))
+    .toBeGreaterThan(before + 5);
+  await expect(focusMode(page)).toBeVisible();
+
+  assertNoErrors(tracker);
+});
+
+test("再生エラーの通知は操作のない間も隠れず、再試行・閉じるが集中モードを開いたまま効く", async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.route("**/media/audio/**", (route) => route.abort());
+  await playFirstWork(page);
+  await openFocusFromBar(page);
+
+  const notice = focusMode(page).getByRole("status");
+  await expect(notice).toBeVisible();
+  await expect(focusMode(page)).toHaveAttribute("data-idle", "true", { timeout: 10_000 });
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveCSS("opacity", "1");
+
+  await notice.getByRole("button", { name: "閉じる" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(focusMode(page)).toBeVisible();
+});
+
 test("速度メニューを開いた Esc はメニューだけを閉じ、次の Esc で集中モードが閉じる", async ({
   page,
 }) => {

@@ -1,6 +1,6 @@
 /* mimimilli shell — 所有コンポーネント単位に分けた CSS の束ね役。
-   layer(base) は Tailwind の @layer utilities より弱く、layer(components) は
-   @layer utilities より強い（レイヤー順は theme, base, components, utilities）。
+   layer(base)・layer(components) はどちらも Tailwind の @layer utilities より弱い
+   （レイヤー順は theme, base, components, utilities で、後ろのレイヤーが勝つ）。
    同じ要素に同じ詳細度で当たるルールを複数ファイルに置かない。同じ要素に複数コンポーネントの
    クラスを付ける箇所は、後から効かせる側のセレクタを詳細度で強くしてあり、@import 順に依存しない。 */
 
