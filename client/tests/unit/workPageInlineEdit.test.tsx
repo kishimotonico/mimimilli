@@ -11,7 +11,7 @@ import {
   SOURCE_CHANGED_MESSAGE,
 } from "../../src/features/library/ui/preview/useWorkPageEditor";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
-import WorkDetailPage from "../../src/features/library/ui/WorkDetailPage";
+import WorkPageView from "../../src/features/library/ui/WorkPageView";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { seedAppMode } from "../helpers/route";
 import { toaster } from "../../src/shared/ui/toaster";
@@ -81,12 +81,18 @@ function installApi(overrides: ApiRoutes = {}) {
   api = mockApi({
     "GET /api/works/:id/source": () => source,
     "PATCH /api/works/:id": ({ body }) => {
-      const patch = body as { sourceRevision: string; title?: string; urls?: UrlEntry[] };
+      const patch = body as {
+        sourceRevision: string;
+        title?: string;
+        tags?: WorkEditSnapshot["tags"];
+        urls?: UrlEntry[];
+      };
       if (patch.sourceRevision !== source.sourceRevision) {
         return apiError(409, "source_changed", "changed");
       }
       return commit({
         ...(patch.title !== undefined && { title: patch.title }),
+        ...(patch.tags !== undefined && { tags: patch.tags }),
         ...(patch.urls !== undefined && { urls: patch.urls }),
       });
     },
@@ -172,7 +178,7 @@ describe("作品ページのタグ", () => {
     expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")[0]!.params.tag).toBe("睡眠用");
   });
 
-  it("チップの × で即時に外れ、フォーカスは ＋ へ移り、元に戻すで付け直す", async () => {
+  it("チップの × で即時に外れ、フォーカスは ＋ へ移り、元に戻すで元の位置へ付け直す", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
 
@@ -180,7 +186,26 @@ describe("作品ページのタグ", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "タグを追加" })).toHaveFocus());
     const toast = await undoToast("タグ「癒し」を外しました");
     act(() => toast.onAction?.());
-    await waitFor(() => expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(1));
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+    expect(api.requestsTo("PATCH /api/works/:id")[0]!.body).toEqual({
+      sourceRevision: "rev-2",
+      tags: nts(["癒し", "cv/天音かなで"]),
+    });
+    expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(0);
+  });
+
+  it("元に戻す前にほかのタグが増えていても、元の前後のタグを手がかりに近い位置へ戻す", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
+    const toast = await undoToast("タグ「癒し」を外しました");
+    source = { ...source, tags: nts(["睡眠用", "cv/天音かなで"]), sourceRevision: "rev-9" };
+
+    act(() => toast.onAction?.());
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+    expect(api.requestsTo("PATCH /api/works/:id")[0]!.body).toEqual({
+      sourceRevision: "rev-9",
+      tags: nts(["睡眠用", "癒し", "cv/天音かなで"]),
+    });
   });
 
   it("保護タグは確認ダイアログを経て外す。キャンセルなら外さない", async () => {
@@ -190,13 +215,13 @@ describe("作品ページのタグ", () => {
       expect(screen.getByRole("button", { name: /^タグ「cv\/天音かなで」/ })).toBeInTheDocument(),
     );
     await userEvent.click(removeButton);
-    let dialog = await screen.findByRole("alertdialog", { name: "保護タグの削除" });
+    let dialog = await screen.findByRole("alertdialog", { name: "保護タグを外す" });
     await userEvent.click(within(dialog).getByRole("button", { name: "キャンセル" }));
     expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(0);
 
     await userEvent.click(screen.getByRole("button", { name: "タグ「天音かなで」を外す" }));
-    dialog = await screen.findByRole("alertdialog", { name: "保護タグの削除" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "削除する" }));
+    dialog = await screen.findByRole("alertdialog", { name: "保護タグを外す" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "外す" }));
     await waitFor(() => expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(1));
   });
 
@@ -238,21 +263,14 @@ describe("作品ページのタグ", () => {
         expect.objectContaining({ message: "タグが他で変更されたため元に戻せませんでした。" }),
       ),
     );
-    expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(0);
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
   });
 
   it("元に戻すが失敗したらエラーを出し、元に戻すをもう一度出す", async () => {
-    let failPut = false;
-    installApi({
-      "PUT /api/works/:id/tags/:tag": ({ params }) =>
-        failPut
-          ? apiError(500, "internal", "戻せません")
-          : commit({ tags: [...source.tags, ...nts([params.tag!])] }),
-    });
+    installApi({ "PATCH /api/works/:id": () => apiError(500, "internal", "戻せません") });
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
     const toast = await undoToast("タグ「癒し」を外しました");
-    failPut = true;
     const create = vi.spyOn(toaster, "create");
     act(() => toast.onAction?.());
     await waitFor(() =>
@@ -267,9 +285,9 @@ describe("作品ページのタグ", () => {
   it("保存中は入口を押せない見た目にして送らず、タイトルの Enter は入力を残して理由を出す", async () => {
     let release: (() => void) | undefined;
     installApi({
-      "PUT /api/works/:id/tags/:tag": ({ params }) =>
+      "PATCH /api/works/:id": () =>
         new Promise((resolve) => {
-          release = () => resolve(commit({ tags: [...source.tags, ...nts([params.tag!])] }));
+          release = () => resolve(commit({ tags: nts(["癒し", "cv/天音かなで"]) }));
         }),
     });
     renderPage();
@@ -278,7 +296,7 @@ describe("作品ページのタグ", () => {
     const input = await openTitleInput();
     await userEvent.type(input, "!");
     act(() => toast.onAction?.());
-    await waitFor(() => expect(api.requestsTo("PUT /api/works/:id/tags/:tag")).toHaveLength(1));
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
 
     expect(screen.getByRole("button", { name: "タグを追加" })).toHaveAttribute(
       "aria-disabled",
@@ -293,7 +311,7 @@ describe("作品ページのタグ", () => {
     expect(protectedRemove).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(protectedRemove);
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1);
 
     act(() => release?.());
     await waitFor(() => expect(protectedRemove).toHaveAttribute("aria-disabled", "false"));
@@ -306,7 +324,7 @@ describe("作品ページの切り替え", () => {
       "GET /api/works/:id": ({ params }) => ({ ...makeWork(), id: params.id!, title: params.id! }),
     });
     const store = createStore();
-    seedAppMode(store, { workDetail: "w1" });
+    seedAppMode(store, { workPage: "w1" });
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -320,16 +338,71 @@ describe("作品ページの切り替え", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <WorkDetailPage />
+          <WorkPageView />
         </JotaiProvider>
       </QueryClientProvider>,
     );
     await userEvent.click(await screen.findByRole("button", { name: "タグ「癒し」を外す" }));
     await undoToast("タグ「癒し」を外しました");
 
-    act(() => seedAppMode(store, { workDetail: "w2" }));
+    act(() => seedAppMode(store, { workPage: "w2" }));
     expect(await screen.findByRole("heading", { name: "w2" })).toBeInTheDocument();
     expect(toastRequests()).toHaveLength(0);
+  });
+});
+
+describe("作品ページの保存の完了", () => {
+  /** 作品の詳細を読み込んだあと、詳細の取得を止められる作品ページ */
+  async function renderPageWithSlowDetail() {
+    let hangDetail = false;
+    installApi({
+      "GET /api/works/:id": () => (hangDetail ? new Promise(() => {}) : makeWork()),
+    });
+    const store = createStore();
+    seedAppMode(store, { workPage: "w1" });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <JotaiProvider store={store}>
+          <WorkPageView />
+        </JotaiProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { name: "元のタイトル" });
+    hangDetail = true;
+  }
+
+  it("詳細の取り直しを待たず、新しいタイトル・タグを出し、続けて別の編集を始められる", async () => {
+    await renderPageWithSlowDetail();
+
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    expect(await screen.findByRole("heading", { name: "元のタイトル!" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "タグ「癒し」を外す" })).toBeNull(),
+    );
+    expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(1);
+  });
+
+  it("保存が失敗したときも詳細の取り直しを待たず、すぐ失敗が返って保存中が解ける", async () => {
+    await renderPageWithSlowDetail();
+    const input = await openTitleInput();
+    revision = 5;
+    source = { ...source, sourceRevision: "rev-5" };
+
+    await userEvent.type(input, "!{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(SOURCE_CHANGED_MESSAGE);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "タグを追加" })).not.toHaveAttribute(
+        "aria-disabled",
+        "true",
+      ),
+    );
   });
 });
 
@@ -405,6 +478,95 @@ describe("作品ページのタイトル", () => {
     expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1);
     expect(create.mock.calls.filter(([options]) => options.action)).toHaveLength(0);
     create.mockRestore();
+  });
+
+  it("空・空白だけは保存せず閉じ、前後の空白は取って保存し、改行は空白1つにする", async () => {
+    renderPage();
+    for (const draft of ["", "   "]) {
+      const input = await openTitleInput();
+      await userEvent.clear(input);
+      if (draft) await userEvent.type(input, draft);
+      fireEvent.blur(input);
+      await waitFor(() => expect(screen.queryByRole("textbox", { name: "タイトル" })).toBeNull());
+    }
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(0);
+
+    const input = await openTitleInput();
+    fireEvent.change(input, { target: { value: "  一行目\n二行目  " } });
+    expect(input).toHaveValue("  一行目 二行目  ");
+    await userEvent.type(input, "{Enter}");
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+    expect(api.requestsTo("PATCH /api/works/:id")[0]!.body).toMatchObject({
+      title: "一行目 二行目",
+    });
+  });
+
+  it("途中へ改行を含む文字を貼ると、改行は空白になり、カーソルは貼った文字の直後に残る", async () => {
+    renderPage();
+    const input = (await openTitleInput()) as HTMLTextAreaElement;
+    input.setSelectionRange(2, 2);
+    await userEvent.paste("A\nB");
+    expect(input).toHaveValue("元のA Bタイトル");
+    expect(input.selectionStart).toBe(5);
+
+    // 値が変わらない貼り付け（空白を選んで改行を貼る）のあとも、次の入力はカーソルの位置に入る
+    await userEvent.type(input, " ");
+    input.setSelectionRange(input.value.length - 1, input.value.length);
+    await userEvent.paste("\n");
+    await userEvent.type(input, "X");
+    expect(input).toHaveValue("元のA Bタイトル X");
+    expect(input.selectionStart).toBe(input.value.length);
+  });
+
+  it("保存中に元に戻すを押すと保存中の案内を出して元に戻すを出し直し、保存後に押すと戻る", async () => {
+    let release: (() => void) | undefined;
+    installApi({
+      "PATCH /api/works/:id": ({ body }) => {
+        const patch = body as { title?: string; tags?: WorkEditSnapshot["tags"] };
+        if (patch.title === undefined) return commit({ tags: patch.tags });
+        return new Promise((resolve) => {
+          release = () => resolve(commit({ title: patch.title }));
+        });
+      },
+    });
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "タグ「癒し」を外す" }));
+    const tagUndo = await undoToast("タグ「癒し」を外しました");
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1));
+
+    act(() => tagUndo.onAction?.());
+    await waitFor(() =>
+      expect(toastRequests()).toContainEqual(
+        expect.objectContaining({ message: SAVING_BUSY_MESSAGE, variant: "error" }),
+      ),
+    );
+    const reoffered = await undoToast("タグ「癒し」を外しました");
+    expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(1);
+
+    act(() => release?.());
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "タイトル" })).toBeNull());
+    act(() => reoffered.onAction?.());
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(2));
+    expect(api.requestsTo("PATCH /api/works/:id")[1]!.body).toMatchObject({
+      tags: nts(["癒し", "cv/天音かなで"]),
+    });
+  });
+
+  it("元に戻す前に別の項目（タグ）だけが他で変わっていても、タイトルは戻る", async () => {
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    const toast = await undoToast("タイトルを変更しました");
+    source = { ...source, tags: nts(["睡眠用"]), sourceRevision: "rev-9" };
+
+    act(() => toast.onAction?.());
+    await waitFor(() => expect(api.requestsTo("PATCH /api/works/:id")).toHaveLength(2));
+    expect(api.requestsTo("PATCH /api/works/:id")[1]!.body).toEqual({
+      sourceRevision: "rev-9",
+      title: "元のタイトル",
+    });
   });
 
   it("フォーカスが外れると保存し、変わっていなければ保存しない", async () => {

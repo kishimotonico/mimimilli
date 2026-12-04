@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { useGlobalShortcuts } from "../../src/features/player/model/useGlobalShortcuts";
 import PopupContent from "../../src/features/player/ui/PopupContent";
 import {
   PLAYER_CORE_INITIAL,
@@ -205,6 +206,26 @@ describe("PopupContent", () => {
     expect(handlers.onSetABPoint).toHaveBeenLastCalledWith("b");
     await user.click(screen.getByRole("menuitemcheckbox", { name: "左右を入れ替え" }));
     expect(handlers.onSetChannelSwap).toHaveBeenCalledWith(true);
+  });
+
+  it("再生オプションのトリガーで Space を押すと、メニューは開かず再生を切り替える。Enter では開く", async () => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    function Shortcuts() {
+      useGlobalShortcuts({ onTogglePlay: onToggle, onSeekRelative: vi.fn(), isActive: true });
+      return null;
+    }
+    renderPopup();
+    render(createElement(Shortcuts));
+    const trigger = screen.getByRole("button", { name: "再生オプション" });
+
+    trigger.focus();
+    await user.keyboard(" ");
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
   it("A-B か入れ替えが有効なあいだは再生オプションが点灯し、シークに A・B の印が出る", async () => {

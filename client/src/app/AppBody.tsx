@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { useAtomValue } from "jotai";
 import { appModeAtom } from "../entities/navigation/model/appRouteStore";
 import LibraryView from "../features/library/ui/LibraryView";
-import WorkDetailPage from "../features/library/ui/WorkDetailPage";
+import WorkPageView from "../features/library/ui/WorkPageView";
 import { playerDockBarVisibleAtom } from "../features/player/model/playerPresentationAtoms";
 
 const FilesView = lazy(() => import("../features/files/ui/FilesView"));
@@ -19,8 +19,8 @@ export default function AppBody() {
     );
   }
 
-  if (mode === "workDetail") {
-    return <WorkDetailPage />;
+  if (mode === "workPage") {
+    return <WorkPageView />;
   }
 
   return <LibraryView dockedBarActive={dockedBarActive} />;

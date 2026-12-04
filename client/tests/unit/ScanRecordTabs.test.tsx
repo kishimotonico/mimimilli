@@ -53,7 +53,7 @@ describe("スキャン記録タブの読み込み失敗", () => {
       "GET /api/scan/last": buildScanRecord({ finishedAt: "2026-01-01T00:00:00.000Z" }),
       "GET /api/smart-folders/:id/works": worksFailingOnce(),
     });
-    renderTab(<NewWorksTab onOpenFiles={vi.fn()} onOpenWorkDetail={vi.fn()} />);
+    renderTab(<NewWorksTab onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "再試行" }));
 
@@ -68,7 +68,7 @@ describe("スキャン記録タブの読み込み失敗", () => {
       }),
       "GET /api/smart-folders/:id/works": worksFailingOnce(),
     });
-    renderTab(<UpdatedWorksTab onOpenFiles={vi.fn()} onOpenWorkDetail={vi.fn()} />);
+    renderTab(<UpdatedWorksTab onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "再試行" }));
 
@@ -113,7 +113,7 @@ describe("スキャン記録タブの次ページ取得の失敗", () => {
       "GET /api/scan/last": buildScanRecord({ finishedAt: "2026-01-01T00:00:00.000Z" }),
       "GET /api/smart-folders/:id/works": works.handler,
     });
-    renderTab(<NewWorksTab onOpenFiles={vi.fn()} onOpenWorkDetail={vi.fn()} />);
+    renderTab(<NewWorksTab onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />);
     await scrollListToEnd("新規作品");
 
     const retry = await screen.findByRole("button", { name: "再試行" });
@@ -155,7 +155,7 @@ describe("更新済みタブの種類の切り替え", () => {
               buildWorkListItem({ id: "w2", title: "メタだけ作品" }),
             ]),
     });
-    renderTab(<UpdatedWorksTab onOpenFiles={vi.fn()} onOpenWorkDetail={vi.fn()} />);
+    renderTab(<UpdatedWorksTab onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />);
     expect(await screen.findByText("メタだけ作品")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /^移動\s*1$/ }));
@@ -189,7 +189,7 @@ describe("更新済みタブの種類の解除", () => {
         ]),
     });
     const { queryClient } = renderTab(
-      <UpdatedWorksTab onOpenFiles={vi.fn()} onOpenWorkDetail={vi.fn()} />,
+      <UpdatedWorksTab onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />,
     );
     await screen.findByText("メタだけ作品");
     await userEvent.click(screen.getByRole("button", { name: /^移動\s*1$/ }));

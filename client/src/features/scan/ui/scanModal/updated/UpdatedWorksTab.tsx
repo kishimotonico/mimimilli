@@ -18,10 +18,10 @@ const NO_CHANGES: readonly WorkChange[] = [];
 
 interface UpdatedWorksTabProps {
   onOpenFiles: (path: WorkspacePath) => void;
-  onOpenWorkDetail: (workId: string) => void;
+  onOpenWorkPage: (workId: string) => void;
 }
 
-export default function UpdatedWorksTab({ onOpenFiles, onOpenWorkDetail }: UpdatedWorksTabProps) {
+export default function UpdatedWorksTab({ onOpenFiles, onOpenWorkPage }: UpdatedWorksTabProps) {
   const [kind, setKind] = useState<WorkChangeKind | null>(null);
   const recordQuery = useQuery(scanRecordQueryOptions);
   const updatedWorks = recordQuery.data?.updatedWorks;
@@ -102,7 +102,7 @@ export default function UpdatedWorksTab({ onOpenFiles, onOpenWorkDetail }: Updat
                     work={work}
                     changes={changesByWork.get(work.id) ?? NO_CHANGES}
                     onOpenFiles={onOpenFiles}
-                    onOpenWorkDetail={onOpenWorkDetail}
+                    onOpenWorkPage={onOpenWorkPage}
                   />
                 </div>
               );

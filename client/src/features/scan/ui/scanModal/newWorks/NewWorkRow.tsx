@@ -18,10 +18,10 @@ interface NewWorkRowProps {
   work: WorkListItem;
   edit: InlineTitleEdit;
   onOpenFiles: (path: WorkspacePath) => void;
-  onOpenWorkDetail: (workId: string) => void;
+  onOpenWorkPage: (workId: string) => void;
 }
 
-export default function NewWorkRow({ work, edit, onOpenFiles, onOpenWorkDetail }: NewWorkRowProps) {
+export default function NewWorkRow({ work, edit, onOpenFiles, onOpenWorkPage }: NewWorkRowProps) {
   const editing = edit.editingId === work.id;
   const editError = edit.editErrorFor(work.id);
   const handleKeyDown = useInlineEditKeyDown({
@@ -84,11 +84,11 @@ export default function NewWorkRow({ work, edit, onOpenFiles, onOpenWorkDetail }
               >
                 {work.title}
               </button>
-              <WithTooltip content="作品詳細を開く">
+              <WithTooltip content="作品ページを開く">
                 <button
                   type="button"
-                  aria-label="作品詳細を開く"
-                  onClick={() => onOpenWorkDetail(work.id)}
+                  aria-label="作品ページを開く"
+                  onClick={() => onOpenWorkPage(work.id)}
                   className="shrink-0 rounded-[4px] p-0.5 text-ink-3 opacity-0 transition-opacity hover:text-ink-0 focus-visible:opacity-100 group-hover:opacity-100"
                 >
                   <I.ext size={12} />

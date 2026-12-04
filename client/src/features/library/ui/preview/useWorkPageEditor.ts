@@ -25,6 +25,7 @@ import { isProtectedTag } from "../../../../entities/tag/isProtectedTag";
 import { useTagPrefixes } from "../../../../entities/tag/useTagPrefixes";
 import {
   applyUrlOperation,
+  reinsertTag,
   revertUrlOperation,
   tagOperationMessage,
   TITLE_CHANGED_MESSAGE,
@@ -37,6 +38,8 @@ export const SOURCE_CHANGED_MESSAGE =
   "作品データが他で更新されました。最新の内容を読み込んだので、もう一度保存してください。";
 export const SAVING_BUSY_MESSAGE = "ほかの変更を保存中です。終わってからもう一度保存してください。";
 const SOURCE_UNREADABLE_MESSAGE = "作品情報を読み込めないため編集できません。";
+/** 保存のロックは正本の書き込みまで。一覧などの取り直しは待たない */
+export const BACKGROUND_VIEWS = { awaitViews: false } as const;
 const URL_UNDO_LOST_MESSAGE = "関連URLが他で変更されたため元に戻せませんでした。";
 const TITLE_UNDO_LOST_MESSAGE = "タイトルが他で変更されたため元に戻せませんでした。";
 const TAG_UNDO_LOST_MESSAGE = "タグが他で変更されたため元に戻せませんでした。";
@@ -60,6 +63,12 @@ interface CommandErrorOptions {
   describe: (cause: unknown) => string;
   /** 基準が古くて通らなかった失敗。既定は 409 source_changed */
   isConflict?: (cause: unknown) => boolean;
+}
+
+interface PatchFields {
+  title?: string;
+  tags?: NormalizedTag[];
+  urls?: UrlEntry[];
 }
 
 export const conflicted = (message: string) =>
@@ -140,9 +149,9 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   });
   const tagsQuery = useQuery(allTagsQueryOptions);
   const { tagPrefixes } = useTagPrefixes();
-  const patchMutation = usePatchWorkSourceMutation();
-  const addTagMutation = useAddWorkTagMutation();
-  const removeTagMutation = useRemoveWorkTagMutation();
+  const patchMutation = usePatchWorkSourceMutation(BACKGROUND_VIEWS);
+  const addTagMutation = useAddWorkTagMutation(BACKGROUND_VIEWS);
+  const removeTagMutation = useRemoveWorkTagMutation(BACKGROUND_VIEWS);
   const toast = useToast();
   const busyRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -202,10 +211,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     return { status: "saved" };
   }
 
-  function patchSource(
-    fields: { title?: string; urls?: UrlEntry[] },
-    fallback: string,
-  ): Promise<SaveResult> {
+  function patchSource(fields: PatchFields, fallback: string): Promise<SaveResult> {
     const base = latestSnapshot();
     if (!base) {
       return Promise.resolve({
@@ -223,6 +229,31 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
         }),
       fallback,
     );
+  }
+
+  /** 元に戻す。送る直前に正本を読み直し、build が null（取り消す相手が他で変わった）なら競合にする */
+  async function undoPatch(
+    build: (current: WorkEditSnapshot) => PatchFields | null,
+    fallback: string,
+    lostMessage: string,
+  ): Promise<SaveResult> {
+    const result = await runCommand(
+      async () => {
+        const current = await reloadSnapshot();
+        const fields = build(current);
+        if (!fields) return null;
+        return patchMutation.mutateAsync({
+          workId: work.id,
+          sourceRevision: current.sourceRevision,
+          ...fields,
+        });
+      },
+      { describe: (cause) => sourceSaveErrorMessage(cause, fallback) },
+    );
+    if (result.status !== "done") return result;
+    if (!result.value) return conflicted(lostMessage);
+    noteProjection(result.value.projection);
+    return { status: "saved" };
   }
 
   function offerUndo(
@@ -258,10 +289,12 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   async function tagCommand(
     tag: NormalizedTag,
     kind: "add" | "remove",
-  ): Promise<{ result: SaveResult; changed: boolean }> {
+  ): Promise<{ result: SaveResult; changed: boolean; tagsBefore: NormalizedTag[] }> {
+    let tagsBefore: NormalizedTag[] = [];
     const result = await runCommand(
       async () => {
         const base = await reloadSnapshot();
+        tagsBefore = base.tags;
         const present = base.tags.some((existing) => tagEquals(existing, tag));
         if (present === (kind === "add")) return null;
         const mutation = kind === "add" ? addTagMutation : removeTagMutation;
@@ -275,23 +308,34 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
           ),
       },
     );
-    if (result.status !== "done") return { result, changed: false };
+    if (result.status !== "done") return { result, changed: false, tagsBefore };
     if (result.value) noteProjection(result.value.projection);
-    return { result: { status: "saved" }, changed: result.value !== null };
+    return { result: { status: "saved" }, changed: result.value !== null, tagsBefore };
   }
 
-  /** 元に戻す。取り消す相手が他で変わっていて変化しないなら競合 */
-  async function undoTag(tag: NormalizedTag, kind: "add" | "remove"): Promise<SaveResult> {
-    const { result, changed } = await tagCommand(tag, kind);
+  /** 足したタグの取り消し。もう無いなら競合 */
+  async function undoAddedTag(tag: NormalizedTag): Promise<SaveResult> {
+    const { result, changed } = await tagCommand(tag, "remove");
     if (result.status === "saved" && !changed) return conflicted(TAG_UNDO_LOST_MESSAGE);
     return result;
   }
 
+  /** 外したタグの取り消し。元の位置へ差し込み、付け直されていたら競合 */
+  const undoRemovedTag = (tag: NormalizedTag, original: NormalizedTag[]) =>
+    undoPatch(
+      (current) =>
+        current.tags.some((existing) => tagEquals(existing, tag))
+          ? null
+          : { tags: reinsertTag(current.tags, tag, original) },
+      "タグを保存できませんでした。",
+      TAG_UNDO_LOST_MESSAGE,
+    );
+
   const changeTag = async (tag: NormalizedTag, kind: "add" | "remove"): Promise<SaveResult> => {
-    const { result, changed } = await tagCommand(tag, kind);
+    const { result, changed, tagsBefore } = await tagCommand(tag, kind);
     if (changed) {
       offerUndo(tagOperationMessage(tag, kind), () =>
-        undoTag(tag, kind === "add" ? "remove" : "add"),
+        kind === "add" ? undoAddedTag(tag) : undoRemovedTag(tag, tagsBefore),
       );
     }
     report(result);
@@ -314,12 +358,13 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     }
     const result = await patchSource({ title }, "タイトルを保存できませんでした。");
     if (result.status === "saved" && before !== undefined) {
-      offerUndo(TITLE_CHANGED_MESSAGE, () => {
-        if (latestSnapshot()?.title !== title) {
-          return Promise.resolve(conflicted(TITLE_UNDO_LOST_MESSAGE));
-        }
-        return patchSource({ title: before }, "タイトルを元に戻せませんでした。");
-      });
+      offerUndo(TITLE_CHANGED_MESSAGE, () =>
+        undoPatch(
+          (current) => (current.title === title ? { title: before } : null),
+          "タイトルを元に戻せませんでした。",
+          TITLE_UNDO_LOST_MESSAGE,
+        ),
+      );
     }
     return result;
   };
@@ -334,12 +379,16 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
     // 削除は入力欄を持たないので、失敗はトーストで知らせる
     if (op.kind === "remove") report(result);
     if (applied && result.status === "saved") {
-      offerUndo(urlOperationMessage(op), () => {
-        const current = latestSnapshot();
-        const reverted = current ? revertUrlOperation(current.urls, op, applied) : null;
-        if (!reverted) return Promise.resolve(conflicted(URL_UNDO_LOST_MESSAGE));
-        return patchSource({ urls: reverted }, "関連URLを元に戻せませんでした。");
-      });
+      offerUndo(urlOperationMessage(op), () =>
+        undoPatch(
+          (current) => {
+            const reverted = revertUrlOperation(current.urls, op, applied);
+            return reverted && { urls: reverted };
+          },
+          "関連URLを元に戻せませんでした。",
+          URL_UNDO_LOST_MESSAGE,
+        ),
+      );
     }
     return result;
   };

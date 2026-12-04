@@ -57,7 +57,7 @@ test("読み直すと行が消え、登録解除は確認のあとで行が消�
   assertNoErrors(tracker);
 });
 
-test("行方不明のタイトルで作品詳細が開き、スキャンのダイアログが閉じる", async ({ page }) => {
+test("行方不明のタイトルで作品ページが開き、スキャンのダイアログが閉じる", async ({ page }) => {
   const tracker = trackErrors(page);
   const { dialog, panel } = await openNeedsAttention(page);
 

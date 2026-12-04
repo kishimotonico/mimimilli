@@ -386,7 +386,9 @@ export function createWorkMethods(deps: {
 
     async clearPlayHistory(id: string): Promise<PlayHistory | null> {
       if (!catalog.workExists(id)) return null;
-      return user.clearPlayHistory(id);
+      const resume = getWorkFromCatalog(query, id)?.resume ?? null;
+      const cleared = user.clearPlayHistory(id);
+      return cleared ? { resume, lastPlayedAt: cleared.lastPlayedAt } : null;
     },
 
     async restorePlayHistory(id: string, history: PlayHistory): Promise<boolean> {

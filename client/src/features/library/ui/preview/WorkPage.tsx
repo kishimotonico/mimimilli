@@ -104,7 +104,12 @@ export function WorkPage({
           </div>
         </div>
 
-        <WorkStatusWarnings work={work} onDelete={unregister.request} onOpenFiles={openFiles} />
+        <WorkStatusWarnings
+          work={work}
+          surface="page"
+          onDelete={unregister.request}
+          onOpenFiles={openFiles}
+        />
 
         <div className="mle-wp__lower">
           <WorkTrackList
@@ -174,7 +179,7 @@ function WorkTrackBand({ work, playback, scrollRoot }: WorkTrackBandProps) {
       )}
       <span className="mle-wp__band-label">トラック</span>
       <span className="mle-wp__band-rule" />
-      {isStuck && (
+      {isStuck && playback.tracks.length > 0 && (
         <div className="mle-wp__band-play">
           <WorkPlayButton
             hasResume={playback.hasResume}

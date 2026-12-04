@@ -69,7 +69,7 @@ export interface LibraryViewActions {
   removeTag: (tag: NormalizedTag) => void;
   /** 追加ボタン・Ctrl+クリック用。今の一覧にチップを足す */
   addTag: (tag: NormalizedTag) => void;
-  /** プレビュー・作品詳細のタグ。主クリックは「すべて」＋そのタグ、Ctrl/Cmd+クリックは addTag */
+  /** プレビュー・作品ページのタグ。主クリックは「すべて」＋そのタグ、Ctrl/Cmd+クリックは addTag */
   clickTag: (tag: NormalizedTag, modifiers: TagClickModifiers) => void;
   clearTags: () => void;
   searchInAll: () => void;

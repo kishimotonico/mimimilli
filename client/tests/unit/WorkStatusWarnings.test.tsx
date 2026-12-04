@@ -36,6 +36,7 @@ describe("WorkStatusWarnings", () => {
     render(
       <WorkStatusWarnings
         work={makeWork({ status: "missing" })}
+        surface="page"
         onDelete={onDelete}
         onOpenFiles={onOpenFiles}
       />,
@@ -53,6 +54,7 @@ describe("WorkStatusWarnings", () => {
     render(
       <WorkStatusWarnings
         work={makeWork({ status: "error", errorMessage: "boom" })}
+        surface="page"
         onDelete={onDelete}
         onOpenFiles={onOpenFiles}
       />,
@@ -68,19 +70,27 @@ describe("WorkStatusWarnings", () => {
     render(
       <WorkStatusWarnings
         work={makeWork({ physicalPath: "/lib/RJ123456_作品" })}
+        surface="page"
         onDelete={vi.fn()}
         onOpenFiles={vi.fn()}
       />,
     );
     expect(
       screen.getByText(
-        "フォルダー名から RJ123456 を検出しました。作品ページの情報欄のDLsiteからコードを保存すると確定します",
+        "フォルダー名から RJ123456 を検出しました。情報欄のDLsiteからコードを保存すると確定します",
       ),
     ).toBeInTheDocument();
   });
 
-  it("フォルダー名から検出できないときは従来の未検出文面を出す", () => {
-    render(<WorkStatusWarnings work={makeWork()} onDelete={vi.fn()} onOpenFiles={vi.fn()} />);
+  it("フォルダー名から検出できないときは未検出文面を出し、右ペインでは情報欄が作品ページにあると添える", () => {
+    render(
+      <WorkStatusWarnings
+        work={makeWork()}
+        surface="pane"
+        onDelete={vi.fn()}
+        onOpenFiles={vi.fn()}
+      />,
+    );
     expect(
       screen.getByText(
         "フォルダー名からRJコードを自動検出できませんでした。作品ページの情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。",

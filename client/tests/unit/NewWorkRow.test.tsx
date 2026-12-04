@@ -39,7 +39,7 @@ function renderEditing() {
     projectionPath: null,
     applyProjected: vi.fn(),
   };
-  render(<NewWorkRow work={work} edit={edit} onOpenFiles={vi.fn()} onOpenWorkDetail={vi.fn()} />);
+  render(<NewWorkRow work={work} edit={edit} onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />);
   return { edit, input: screen.getByRole("textbox") };
 }
 
@@ -77,7 +77,7 @@ describe("NewWorkRow のタイトル編集キー操作", () => {
 describe("NewWorkRow の表示と操作", () => {
   function renderRow(overrides: Partial<WorkListItem> = {}) {
     const onOpenFiles = vi.fn();
-    const onOpenWorkDetail = vi.fn();
+    const onOpenWorkPage = vi.fn();
     const edit: InlineTitleEdit = {
       editingId: null,
       editTitle: "",
@@ -97,18 +97,18 @@ describe("NewWorkRow の表示と操作", () => {
         work={{ ...work, ...overrides }}
         edit={edit}
         onOpenFiles={onOpenFiles}
-        onOpenWorkDetail={onOpenWorkDetail}
+        onOpenWorkPage={onOpenWorkPage}
       />,
     );
-    return { edit, onOpenFiles, onOpenWorkDetail };
+    return { edit, onOpenFiles, onOpenWorkPage };
   }
 
-  it("パスを押すとFilesで開き、詳細アイコンを押すと作品詳細を開く", () => {
-    const { onOpenFiles, onOpenWorkDetail } = renderRow();
+  it("パスを押すとFilesで開き、詳細アイコンを押すと作品ページを開く", () => {
+    const { onOpenFiles, onOpenWorkPage } = renderRow();
     fireEvent.click(screen.getByRole("button", { name: "a/b" }));
     expect(onOpenFiles).toHaveBeenCalledExactlyOnceWith("a/b");
-    fireEvent.click(screen.getByRole("button", { name: /作品詳細を開く/ }));
-    expect(onOpenWorkDetail).toHaveBeenCalledExactlyOnceWith("w1");
+    fireEvent.click(screen.getByRole("button", { name: /作品ページを開く/ }));
+    expect(onOpenWorkPage).toHaveBeenCalledExactlyOnceWith("w1");
   });
 
   it("タイトルを押すとその場編集を始める", () => {

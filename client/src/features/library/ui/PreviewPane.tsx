@@ -2,7 +2,7 @@ import type { NormalizedTag, Work } from "@mimimilli/shared";
 import type { LibraryViewActions, ReadyLibraryViewState } from "../model/useLibraryNavigation";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { I } from "../../../shared/ui/Icon";
-import { WorkDetailPatchScope } from "./preview/WorkDetailPatchScope";
+import { WorkPanePatchScope } from "./preview/WorkPanePatchScope";
 
 // 作品の右ペイン（見るだけ）。ADR-0012 §3 により、結果面は常に全幅で表示し、
 // プレビューは作品選択時にだけスライドインする（LibraryView 側で AnimatePresence を使って配線）。
@@ -45,7 +45,7 @@ export default function PreviewPane({
       </button>
       <div className="mle-prv">
         {selectedWork ? (
-          <WorkDetailPatchScope
+          <WorkPanePatchScope
             key={selectedWork.id}
             work={selectedWork}
             nav={nav}

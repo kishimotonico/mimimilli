@@ -168,6 +168,25 @@ describe("meta 編集の必須更新", () => {
     );
     expect(queryClient.getQueryData(KEYS.source1)).toEqual(makeSnapshot("w1"));
   });
+
+  it("詳細の title・tags・urls は、投影が済んだときだけ snapshot の値へ書き換える", async () => {
+    for (const [projection, written] of [
+      [{ status: "published" }, true],
+      [{ status: "pending", reason: "error" }, false],
+    ] as const) {
+      const queryClient = seededClient();
+      const before = queryClient.getQueryData<Work>(KEYS.detail1);
+
+      await updateCachesAfterSourceEdit(queryClient, {
+        snapshot: makeSnapshot("w1", "書き戻したタイトル"),
+        projection,
+      });
+
+      expect(queryClient.getQueryData<Work>(KEYS.detail1)?.title).toBe(
+        written ? "書き戻したタイトル" : before?.title,
+      );
+    }
+  });
 });
 
 describe("再生開始時の投影反映", () => {

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import WorkDetailBreadcrumbs from "../../src/features/library/ui/WorkDetailBreadcrumbs";
+import WorkPageBreadcrumbs from "../../src/features/library/ui/WorkPageBreadcrumbs";
 import { LibraryNavigationContext } from "../../src/features/library/model/libraryNavigationContext";
 import { navigateAtom, appModeAtom } from "../../src/entities/navigation/model/appRouteStore";
 import { createInitialAppRoute } from "../../src/entities/navigation/model/appRoute";
@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 function renderCrumbs(nav: ReturnType<typeof buildNav>) {
   const store = createStore();
-  store.set(navigateAtom, { ...createInitialAppRoute(), mode: "workDetail", workId: "w1" });
+  store.set(navigateAtom, { ...createInitialAppRoute(), mode: "workPage", workId: "w1" });
   render(
     createElement(
       QueryClientProvider,
@@ -29,7 +29,7 @@ function renderCrumbs(nav: ReturnType<typeof buildNav>) {
         createElement(
           LibraryNavigationContext.Provider,
           { value: nav },
-          createElement(WorkDetailBreadcrumbs),
+          createElement(WorkPageBreadcrumbs),
         ),
       ),
     ),
@@ -37,7 +37,7 @@ function renderCrumbs(nav: ReturnType<typeof buildNav>) {
   return store;
 }
 
-describe("WorkDetailBreadcrumbs", () => {
+describe("WorkPageBreadcrumbs", () => {
   it("「ライブラリ」は「すべて」へ入り直す", () => {
     const nav = buildNav({ library: { folderId: "by-cv", group: "藤田茜" } });
     renderCrumbs(nav);

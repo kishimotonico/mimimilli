@@ -12,7 +12,7 @@ interface AppModalsProps {
   onChangeFolder: (path: string) => Promise<unknown>;
   onExport: () => void;
   onOpenFiles: (path: WorkspacePath) => void;
-  onOpenWorkDetail: (workId: string) => void;
+  onOpenWorkPage: (workId: string) => void;
 }
 
 // activeModalAtom を読む唯一の場所。どのモーダルを表示するかの判断をここへ集約し、
@@ -22,7 +22,7 @@ export default function AppModals({
   onChangeFolder,
   onExport,
   onOpenFiles,
-  onOpenWorkDetail,
+  onOpenWorkPage,
 }: AppModalsProps) {
   const activeModal = useAtomValue(activeModalAtom);
   const setActiveModal = useSetAtom(activeModalAtom);
@@ -45,7 +45,7 @@ export default function AppModals({
             lastScanTime={lastScanTime}
             onClose={handleClose}
             onOpenFiles={onOpenFiles}
-            onOpenWorkDetail={onOpenWorkDetail}
+            onOpenWorkPage={onOpenWorkPage}
           />
         </Suspense>
       )}

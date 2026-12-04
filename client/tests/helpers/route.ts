@@ -21,12 +21,12 @@ export function seedFilesRoute(store: Store, patch: Partial<FilesUrlState>): voi
 
 export function seedAppMode(
   store: Store,
-  mode: Exclude<AppRoute["mode"], "workDetail"> | { workDetail: string },
+  mode: Exclude<AppRoute["mode"], "workPage"> | { workPage: string },
 ): void {
   seedRoute(store, ({ library, files, layer }) =>
     typeof mode === "string"
       ? { mode, library, files, layer }
-      : { mode: "workDetail", workId: mode.workDetail, library, files, layer },
+      : { mode: "workPage", workId: mode.workPage, library, files, layer },
   );
 }
 

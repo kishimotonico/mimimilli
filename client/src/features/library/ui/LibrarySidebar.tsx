@@ -9,7 +9,7 @@ import { useOpenSaveDialog } from "../model/useSaveSearch";
 import { useLibraryNavigation } from "../model/useLibraryNavigation";
 import LibrarySidebarPanel, { type SidebarFolders } from "./LibrarySidebarPanel";
 
-/** ライブラリ・作品詳細の左に出るサイドバー1本（ADR-0041）。シェルのスロットへ渡す */
+/** ライブラリ・作品ページの左に出るサイドバー1本（ADR-0041）。シェルのスロットへ渡す */
 export default function LibrarySidebar() {
   const nav = useLibraryNavigation();
   const openSaveDialog = useOpenSaveDialog(nav.foldersStatus === "ready" ? nav.view : null);
@@ -43,7 +43,7 @@ export default function LibrarySidebar() {
       filtered={ready !== null && isRefined(ready.view)}
       onSaveSearch={openSaveDialog}
       onOpenFolder={(folderId) => {
-        // 作品詳細・再生中から元のスマートフォルダーの行を押したときは、保持している状態のまま戻る
+        // 作品ページから元のスマートフォルダーの行を押したときは、保持している状態のまま戻る
         if (mode !== "library" && folderId === activeFolderId) setAppMode("library");
         else nav.openFolder(folderId);
       }}

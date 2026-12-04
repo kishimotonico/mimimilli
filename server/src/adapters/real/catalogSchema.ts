@@ -103,6 +103,7 @@ export const workTags = sqliteTable(
   {
     workId: text("work_id").notNull(),
     tagId: integer("tag_id").notNull(),
+    position: integer("position").notNull().default(0),
   },
   (table) => [
     primaryKey({ columns: [table.workId, table.tagId] }),

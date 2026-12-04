@@ -5,7 +5,7 @@ import {
   appRouteAtom,
   appRouteStore,
   closeLayerAtom,
-  leaveMissingWorkDetailAtom,
+  leaveMissingWorkPageAtom,
   openFocusModeAtom,
   setAppModeAtom,
 } from "../../src/entities/navigation/model/appRouteStore";
@@ -13,7 +13,7 @@ import {
   dropFilesSelectionOfAtom,
   openFilesDirAtom,
 } from "../../src/features/files/model/filesNavigationActions";
-import { openWorkDetailAtom } from "../../src/entities/work/model/navigationActions";
+import { openWorkPageAtom } from "../../src/entities/work/model/navigationActions";
 import {
   addLibraryTagAtom,
   dropLibraryGroupAtom,
@@ -83,13 +83,13 @@ describe("集中モード（層）の遷移", () => {
     expect(back).toHaveBeenCalledTimes(2);
   });
 
-  it("層から作品詳細へ進むと、層のエントリーを置き換え、ファイルを抜ける", () => {
+  it("層から作品ページへ進むと、層のエントリーを置き換え、ファイルを抜ける", () => {
     const store = openedStore("files");
-    store.set(openWorkDetailAtom, "RJ01");
+    store.set(openWorkPageAtom, "RJ01");
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     expect(store.get(appRouteAtom)).toMatchObject({
-      mode: "workDetail",
+      mode: "workPage",
       workId: "RJ01",
       layer: null,
     });
@@ -108,15 +108,15 @@ describe("集中モード（層）の遷移", () => {
   it("層が閉じているときの画面遷移は、これまでどおり履歴を積む", () => {
     const store = createStore();
     seedAppMode(store, "library");
-    store.set(openWorkDetailAtom, "RJ01");
+    store.set(openWorkPageAtom, "RJ01");
     expect(pendingWrites(store)).toEqual(["push"]);
   });
 
   it("開いている作品ページへの遷移は何もしない", () => {
     const store = createStore();
-    seedAppMode(store, { workDetail: "RJ01" });
+    seedAppMode(store, { workPage: "RJ01" });
     const before = store.get(appRouteAtom);
-    store.set(openWorkDetailAtom, "RJ01");
+    store.set(openWorkPageAtom, "RJ01");
     expect(store.get(appRouteAtom)).toBe(before);
     expect(pendingWrites(store)).toEqual([]);
   });
@@ -165,15 +165,15 @@ describe("集中モード（層）の遷移", () => {
     expect(pendingWrites(store)).toEqual(["replace", "replace"]);
   });
 
-  it("存在しない作品詳細からの退避は、同じ作品のときだけ層を保って置き換える", () => {
-    const store = openedStore({ workDetail: "work-a" });
+  it("存在しない作品ページからの退避は、同じ作品のときだけ層を保って置き換える", () => {
+    const store = openedStore({ workPage: "work-a" });
     clearPendingOps(store);
 
-    store.set(leaveMissingWorkDetailAtom, "work-b");
-    expect(store.get(appRouteAtom)).toMatchObject({ mode: "workDetail", workId: "work-a" });
+    store.set(leaveMissingWorkPageAtom, "work-b");
+    expect(store.get(appRouteAtom)).toMatchObject({ mode: "workPage", workId: "work-a" });
     expect(pendingWrites(store)).toEqual([]);
 
-    store.set(leaveMissingWorkDetailAtom, "work-a");
+    store.set(leaveMissingWorkPageAtom, "work-a");
     expect(store.get(appRouteAtom)).toMatchObject({
       mode: "library",
       layer: { kind: "focus" },

@@ -11,7 +11,7 @@ import { neighborInCachedWorks } from "../../model/neighborInCachedWorks";
 import { focusListAfterRemoval } from "../focusListEntry";
 import { WorkPane } from "./WorkPane";
 
-interface WorkDetailPatchScopeProps {
+interface WorkPanePatchScopeProps {
   work: Work;
   nav: ReadyLibraryViewState;
   searchQuery: string;
@@ -22,12 +22,7 @@ interface WorkDetailPatchScopeProps {
 }
 
 /** 作品単位でブックマークと登録解除の mutation を生成する。親で key={work.id} を付けてマウントし直すこと。 */
-export function WorkDetailPatchScope({
-  work,
-  nav,
-  searchQuery,
-  ...rest
-}: WorkDetailPatchScopeProps) {
+export function WorkPanePatchScope({ work, nav, searchQuery, ...rest }: WorkPanePatchScopeProps) {
   const bookmarkMutation = useLibraryBookmarkMutation(nav.view, searchQuery);
   const deleteMutation = useUnregisterWorkMutation();
   const queryClient = useQueryClient();

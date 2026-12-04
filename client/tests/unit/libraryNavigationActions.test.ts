@@ -56,16 +56,16 @@ describe("開いているスマートフォルダーが消えたときの退避�
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
 
-  it("作品詳細では画面を保ったまま、保持しているライブラリの folderId を置き換える", () => {
+  it("作品ページでは画面を保ったまま、保持しているライブラリの folderId を置き換える", () => {
     const store = createStore();
     seedLibraryRoute(store, { folderId: "added", q: "x", selectedTags: nts(["cv/a"]) });
-    seedAppMode(store, { workDetail: "work-1" });
+    seedAppMode(store, { workPage: "work-1" });
     clearPendingOps(store);
 
     store.set(normalizeLibraryFolderAtom, withoutAdded);
 
     expect(lib(store)).toMatchObject({ folderId: "all", q: "x", selectedTags: ["cv/a"] });
-    expect(store.get(appRouteAtom)).toMatchObject({ mode: "workDetail", workId: "work-1" });
+    expect(store.get(appRouteAtom)).toMatchObject({ mode: "workPage", workId: "work-1" });
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
 });
@@ -308,9 +308,9 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     expect(lib(store)).toMatchObject({ selectedTags: ["cv/藤田茜"], sort: "title-asc", seed: 9 });
   });
 
-  it("openLibraryTagAtom: 作品詳細からは mode が library になる", () => {
+  it("openLibraryTagAtom: 作品ページからは mode が library になる", () => {
     const store = createStore();
-    seedAppMode(store, { workDetail: "work-1" });
+    seedAppMode(store, { workPage: "work-1" });
 
     store.set(openLibraryTagAtom, nt("cv/藤田茜"));
 
@@ -343,10 +343,10 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     });
   });
 
-  it("addLibraryTagAtom: 作品詳細から押すと mode が library になって保持している一覧に足す", () => {
+  it("addLibraryTagAtom: 作品ページから押すと mode が library になって保持している一覧に足す", () => {
     const store = createStore();
     seedLibraryRoute(store, { folderId: "fav" });
-    seedAppMode(store, { workDetail: "work-1" });
+    seedAppMode(store, { workPage: "work-1" });
 
     store.set(addLibraryTagAtom, nt("cv/藤田茜"));
 
@@ -420,14 +420,14 @@ describe("タグの行き先（ADR-0041 の表）", () => {
 });
 
 describe("補正は画面を動かさない", () => {
-  it("作品詳細で保持しているライブラリの group を外しても、作品詳細のまま置き換える", () => {
+  it("作品ページで保持しているライブラリの group を外しても、作品ページのまま置き換える", () => {
     const store = setup({ folderId: "by-cv", group: "藤田茜", sort: "title-asc" });
-    seedAppMode(store, { workDetail: "work-1" });
+    seedAppMode(store, { workPage: "work-1" });
     clearPendingOps(store);
 
     store.set(dropLibraryGroupAtom, "by-cv");
 
-    expect(store.get(appRouteAtom)).toMatchObject({ mode: "workDetail", workId: "work-1" });
+    expect(store.get(appRouteAtom)).toMatchObject({ mode: "workPage", workId: "work-1" });
     expect(lib(store)).toMatchObject({ group: null, sort: "title-asc" });
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
@@ -459,7 +459,7 @@ describe("履歴の積み方", () => {
     expect(ops(store)).toEqual(["push", "replace"]);
   });
 
-  it("await の間に層を開いた・別の画面へ移った・作品詳細の別の作品へ移ったときは、何もせず今の状態を保つ", () => {
+  it("await の間に層を開いた・別の画面へ移った・作品ページの別の作品へ移ったときは、何もせず今の状態を保つ", () => {
     const layered = setup({ folderId: "sf-own", sort: "title-asc", selectedTags: nts(["ASMR"]) });
     const started = layered.get(appRouteAtom);
     layered.set(openFocusModeAtom);
@@ -490,20 +490,20 @@ describe("履歴の積み方", () => {
     expect(pendingWrites(away)).toEqual([]);
 
     const detail = setup({ folderId: "sf-own" });
-    seedAppMode(detail, { workDetail: "work-a" });
+    seedAppMode(detail, { workPage: "work-a" });
     const detailStarted = detail.get(appRouteAtom);
-    seedAppMode(detail, { workDetail: "work-b" });
+    seedAppMode(detail, { workPage: "work-b" });
     clearPendingOps(detail);
 
     detail.set(settleLibraryFolderAtom, detailStarted, "sf-new");
 
-    expect(detail.get(appRouteAtom)).toMatchObject({ mode: "workDetail", workId: "work-b" });
+    expect(detail.get(appRouteAtom)).toMatchObject({ mode: "workPage", workId: "work-b" });
     expect(pendingWrites(detail)).toEqual([]);
   });
 
-  it("始めたとき作品詳細にいて、そのまま動いていなければ、新しいフォルダーへ入る", () => {
+  it("始めたとき作品ページにいて、そのまま動いていなければ、新しいフォルダーへ入る", () => {
     const store = setup({ folderId: "sf-own" });
-    seedAppMode(store, { workDetail: "work-a" });
+    seedAppMode(store, { workPage: "work-a" });
     clearPendingOps(store);
 
     store.set(settleLibraryFolderAtom, store.get(appRouteAtom), "sf-new");
@@ -594,7 +594,7 @@ describe("同じ場所への入り直しは履歴を積まない", () => {
     reentered(store, 5);
   });
 
-  it("作品詳細・ファイルからの入り直しは、同じ library の値でも画面が変わるので積む", () => {
+  it("作品ページ・ファイルからの入り直しは、同じ library の値でも画面が変わるので積む", () => {
     const store = setup({ folderId: "fav" });
     seedAppMode(store, "files");
     clearPendingOps(store);
@@ -617,8 +617,8 @@ describe("検索欄の入力（setLibrarySearchQueryAtom）", () => {
     expect(store.get(libraryRouteAtom).q).toBe("藤田");
   });
 
-  it("作品詳細・ファイルからの最初の入力は履歴を積み、そのあとのライブラリの中の入力は置き換える", () => {
-    for (const mode of [{ workDetail: "work-1" }, "files"] as const) {
+  it("作品ページ・ファイルからの最初の入力は履歴を積み、そのあとのライブラリの中の入力は置き換える", () => {
+    for (const mode of [{ workPage: "work-1" }, "files"] as const) {
       const store = setup({ folderId: "fav" });
       seedAppMode(store, mode);
       clearPendingOps(store);

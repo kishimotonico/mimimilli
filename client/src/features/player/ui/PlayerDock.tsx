@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { type MotionVariant, useMotionVariants } from "../../../shared/ui/useMotionVariants";
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
 import { openFocusModeAtom } from "../../../entities/navigation/model/appRouteStore";
-import { openWorkDetailAtom } from "../../../entities/work/model/navigationActions";
+import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
 import { usePlayerState, type PlayerState } from "../model/usePlayerState";
 import { usePopupDrag } from "../model/usePopupDrag";
@@ -96,15 +96,15 @@ export default function PlayerDock() {
   const actions = usePlayerActions();
   const isPlaying = useAtomValue(playerIsActiveAtom);
   const openFocus = useSetAtom(openFocusModeAtom);
-  const openWorkDetail = useSetAtom(openWorkDetailAtom);
+  const setOpenWorkPage = useSetAtom(openWorkPageAtom);
   const [uiMode, setUiMode] = useAtom(playerUiModeAtom);
   const [switchingUiMode, setSwitchingUiMode] = useState(false);
   const { dockBarSlide, dockBarSwitch, dockPopupScale } = useMotionVariants();
 
   const workId = state.isFilePlayback ? undefined : state.currentWork?.id;
   const openWorkPage = useCallback(() => {
-    if (workId) openWorkDetail(workId);
-  }, [openWorkDetail, workId]);
+    if (workId) setOpenWorkPage(workId);
+  }, [setOpenWorkPage, workId]);
 
   const switchUiMode = (nextMode: "bar" | "popup") => {
     setSwitchingUiMode(true);

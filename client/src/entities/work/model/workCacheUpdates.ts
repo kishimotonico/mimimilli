@@ -62,11 +62,20 @@ function rememberSource(queryClient: QueryClient, snapshot: WorkEditSnapshot): v
   queryClient.setQueryData(WORK_QUERY_KEYS.source(snapshot.id), snapshot);
 }
 
+/** 詳細に載っている正本の値（タイトル・タグ・関連URL）を書き戻す。派生する値は無効化後の取り直しに任せる。
+ *  投影が済んでいない（保留の）ときは詳細が古い値のままなので、呼ばない */
+function applySourceToDetail(queryClient: QueryClient, snapshot: WorkEditSnapshot): void {
+  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(snapshot.id), (prev) =>
+    prev ? { ...prev, title: snapshot.title, tags: snapshot.tags, urls: snapshot.urls } : prev,
+  );
+}
+
 async function updateCachesAfterSourceMutation(
   queryClient: QueryClient,
   result: WorkSourceMutationResult,
 ): Promise<void> {
   rememberSource(queryClient, result.snapshot);
+  if (result.projection.status === "published") applySourceToDetail(queryClient, result.snapshot);
   await Promise.all([
     invalidateWorkDetail(queryClient, result.snapshot.id),
     invalidateLibraryViews(queryClient),
@@ -133,19 +142,26 @@ export async function updateCachesAfterPlayHistoryChange(
   queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
     prev ? { ...prev, resume: history.resume, lastPlayedAt: history.lastPlayedAt } : prev,
   );
+  await invalidatePlayHistoryViews(queryClient);
+}
+
+/** 再生履歴を消せなかった・戻せなかった後。サーバーで成立したあと応答だけ失われた場合もあるので、成功時と同じ集合を取り直す */
+export async function updateCachesAfterPlayHistoryFailure(
+  queryClient: QueryClient,
+  workId: string,
+): Promise<void> {
+  await Promise.all([
+    invalidateWorkDetail(queryClient, workId),
+    invalidatePlayHistoryViews(queryClient),
+  ]);
+}
+
+async function invalidatePlayHistoryViews(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery }),
     invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
     invalidateSmartFolderCounts(queryClient),
   ]);
-}
-
-/** 再生履歴を戻せなかった後。どこまで戻ったか分からないので、作品の詳細を読み直す */
-export function updateCachesAfterPlayHistoryRestoreFailure(
-  queryClient: QueryClient,
-  workId: string,
-): Promise<void> {
-  return invalidateWorkDetail(queryClient, workId);
 }
 
 /** 登録（候補一括・Files 単体）の成功後。取り直した候補を返す。取り直せなかったときは null */
@@ -166,7 +182,7 @@ export async function updateCachesAfterLibraryScan(queryClient: QueryClient): Pr
   ]);
 }
 
-/** 解除した作品の詳細も無効化し、開いている詳細が404になって補正（選択解除・作品詳細からの退避）が走るようにする */
+/** 解除した作品の詳細も無効化し、開いている詳細が404になって補正（選択解除・作品ページからの退避）が走るようにする */
 export async function updateCachesAfterUnregistration(
   queryClient: QueryClient,
   workId: string,
@@ -242,7 +258,7 @@ export async function updateCachesAfterDlsiteFetch(
   ]);
 }
 
-/** DLsiteの同期取得（作品詳細の取得・Filesの取得）の終了後。成否にかかわらず、同じRJコードの作品を無効化し、
+/** DLsiteの同期取得（作品ページの取得・Filesの取得）の終了後。成否にかかわらず、同じRJコードの作品を無効化し、
  *  キャッシュ済みの候補一覧にそのRJコードの候補があるときだけ候補一覧を取り直す */
 export async function updateCachesAfterDlsiteSyncFetch(
   queryClient: QueryClient,

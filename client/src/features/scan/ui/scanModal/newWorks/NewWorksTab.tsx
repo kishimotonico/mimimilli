@@ -15,10 +15,10 @@ import { useInlineTitleEdit } from "./useInlineTitleEdit";
 
 interface NewWorksTabProps {
   onOpenFiles: (path: WorkspacePath) => void;
-  onOpenWorkDetail: (workId: string) => void;
+  onOpenWorkPage: (workId: string) => void;
 }
 
-export default function NewWorksTab({ onOpenFiles, onOpenWorkDetail }: NewWorksTabProps) {
+export default function NewWorksTab({ onOpenFiles, onOpenWorkPage }: NewWorksTabProps) {
   const {
     works,
     total,
@@ -75,7 +75,7 @@ export default function NewWorksTab({ onOpenFiles, onOpenWorkDetail }: NewWorksT
                     work={work}
                     edit={edit}
                     onOpenFiles={onOpenFiles}
-                    onOpenWorkDetail={onOpenWorkDetail}
+                    onOpenWorkPage={onOpenWorkPage}
                   />
                 </div>
               );

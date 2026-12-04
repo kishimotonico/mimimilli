@@ -3,7 +3,7 @@ import { appModeAtom, setAppModeAtom } from "../../entities/navigation/model/app
 import { libraryViewModeAtom } from "../../features/library/model/atoms";
 import LibraryGridControls from "../../features/library/ui/LibraryGridControls";
 import LibraryBreadcrumbs from "../../features/library/ui/LibraryBreadcrumbs";
-import WorkDetailBreadcrumbs from "../../features/library/ui/WorkDetailBreadcrumbs";
+import WorkPageBreadcrumbs from "../../features/library/ui/WorkPageBreadcrumbs";
 import LibrarySortMenu from "../../features/library/ui/LibrarySortMenu";
 import FilesBreadcrumbs from "../../features/files/ui/FilesBreadcrumbs";
 import FilesAddressBarMenu from "../../features/files/ui/FilesAddressBarMenu";
@@ -37,11 +37,11 @@ export default function AddressBar() {
 
       {mode === "library" && <LibraryBreadcrumbs />}
       {mode === "files" && <FilesBreadcrumbs />}
-      {mode === "workDetail" && <WorkDetailBreadcrumbs />}
+      {mode === "workPage" && <WorkPageBreadcrumbs />}
 
       {mode === "library" && <LibraryGridControls />}
 
-      {mode !== "workDetail" && (
+      {mode !== "workPage" && (
         <div className="ml-2 inline-flex items-center gap-[1px] rounded-2 bg-paper-2 p-[2px]">
           <IconButton
             size="sm"

@@ -1,4 +1,4 @@
-// 再生エラーの表示用フォーマット。PlaybackErrorNotice 経由で Bar / Popupで共通利用。
+// 再生エラーの表示用フォーマット。PlaybackErrorNotice が使う。
 
 import type { AudioEngineError } from "../../../entities/player/model/audioEngine";
 

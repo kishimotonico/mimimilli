@@ -50,7 +50,13 @@
     column-gap: 48px;
     align-items: start;
   }
+  .mle-wp__lower > .mle-prv__tracksec {
+    grid-column: 1;
+    grid-row: 1;
+  }
   .mle-prv__info {
+    grid-column: 2;
+    grid-row: 1;
     position: sticky;
     top: 8px;
     margin-top: 0;
@@ -68,6 +74,10 @@
   gap: 10px;
   height: 44px;
   margin: -8px 0;
+  pointer-events: none;
+}
+.mle-wp__band.is-stuck {
+  pointer-events: auto;
 }
 .mle-wp__band::before {
   content: "";
@@ -207,10 +217,17 @@ a.mle-prv__link:hover > span {
   flex-direction: column;
   gap: 6px;
 }
+/* 表示中の見出しと同じ折り返し幅（右に ✎ の幅 20px と間隔 6px が入る）・文字・行の高さで、内容に合わせて伸びる */
 .mle-wp__title-input {
-  width: calc(100% + 16px);
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% + 16px - 26px);
   margin: -4px -8px;
   padding: 3px 7px;
+  field-sizing: content;
+  resize: none;
+  overflow: hidden;
+  text-wrap: balance;
   font-family: var(--font-jp);
   font-size: 30px;
   font-weight: 600;

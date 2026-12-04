@@ -11,6 +11,9 @@
   overflow: hidden;
   cursor: pointer;
 }
+.mle-focus:focus {
+  outline: none;
+}
 .mle-focus__ambient {
   position: absolute;
   inset: -5%;
@@ -169,4 +172,28 @@
   transform: translateX(-50%);
   padding: 0 4px;
   cursor: default;
+}
+/* シーク行の上に中央寄せで浮かせる。ホバー時刻（.mle-seek-tooltip）と重ならないよう余白を取る */
+.mle-focus__error {
+  position: absolute;
+  bottom: calc(100% + 20px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(100%, 560px);
+  padding: 4px 6px 4px 12px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  font-family: var(--font-jp);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--paper-0);
+  background: color-mix(in oklch, var(--immersive-ink) 60%, transparent);
+  backdrop-filter: blur(12px);
+  text-shadow: 0 1px 8px color-mix(in oklch, var(--immersive-text-shadow-ink) 65%, transparent);
+}
+.mle-focus__error > svg {
+  flex-shrink: 0;
+  color: var(--r-coral);
 }

@@ -3,7 +3,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { isHasErrorOnly, normalizeSearchQuery } from "@mimimilli/shared";
 import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
 import { libraryViewModeAtom } from "../model/atoms";
-import { openWorkDetailAtom } from "../../../entities/work/model/navigationActions";
+import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { buildEmptyWorksMessage } from "../model/emptyWorks";
 import { useLibraryNavigation, type ReadyLibraryNavigation } from "../model/useLibraryNavigation";
 import {
@@ -58,7 +58,7 @@ function LibraryViewBody({
   const { view } = nav;
   const searchQuery = view.q;
   const debouncedSearchQuery = useLibraryDebouncedSearchQuery(searchQuery);
-  const openWorkDetail = useSetAtom(openWorkDetailAtom);
+  const openWorkPage = useSetAtom(openWorkPageAtom);
   const viewMode = useAtomValue(libraryViewModeAtom);
 
   const {
@@ -96,7 +96,7 @@ function LibraryViewBody({
 
   const previewActions = useLibraryPreviewActions({
     selectedWork,
-    openWorkDetail,
+    openWorkPage,
   });
 
   return (

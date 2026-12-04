@@ -39,7 +39,14 @@ export function WorkTrackList({
   const [activeIndex, setActiveIndex] = useState(() => playingTrackIndex ?? 0);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  if (tracks.length === 0) return null;
+  if (tracks.length === 0) {
+    return (
+      <section className="mle-prv__tracksec">
+        {heading}
+        <p className="mle-prv__none">トラックなし</p>
+      </section>
+    );
+  }
 
   return (
     <section className="mle-prv__tracksec">

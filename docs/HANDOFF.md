@@ -152,13 +152,13 @@ smokeテストの注意:
 - `entities/player/model/usePlayerActions.ts`: 状態を持たず `PlayerController` へ dispatch するだけの薄いアクション束。`play` / `togglePlay` / `seek` / `seekRelative` / `setVolume` / `setLoop` / `nextTrack` / `prevTrack` / `setTrackIndex` / `playWithResume` / `setPlaybackRate` / `setChannelSwap`（L⇄R入替）/ `setABPoint`・`setABPointAt`・`clearABRepeat`（A-Bリピート。a < b のときだけ成立、B→A の順で設定すると自動で入れ替え）。レジュームの定期保存は `persistTick`（5秒間隔、`status === "playing"` のときだけ実際に保存する）
 - `entities/player/model/usePlayWork.ts` / `workPlaybackRequest.ts`: 作品の再生開始の唯一の入口。`usePlayWork()` の `playWork(work, trackIndex)` / `resumeWork(work)` を各画面が直接呼ぶ。`requestWorkPlayback` が再生準備（`prepareWorkPlayback` → キャッシュ更新）と `PlayerController.playRequests` による鮮度確認（待ち中に後続要求・停止・別の再生開始があれば捨てる）、失敗時のトースト（root 再設定中のエラーは除く）を担い、通常再生と続きから再生の違いは開始処理だけ。root 再設定時は `rootReconfigurationController` が `stop()` を呼び、未完了の要求も無効になる
 - `model/usePlayer.ts`（`usePlayerRuntime`）: controller ⇄ audioEngine ⇄ atoms を橋渡しするランタイム。`<PlayerRuntime />` 内でだけ呼ぶ
-- 集中モードの間は `AppShell` が TopBar/AddressBar/サイドバー/本文と、バー・ポップアップ（`PlayerDock`）を inert 化し、フォーカスを ⤡ へ移す。閉じたら開いたボタンへ戻す（Esc は集中モードだけを閉じる）
+- 集中モードの間は `AppShell` が TopBar/AddressBar/サイドバー/本文と、バー・ポップアップ（`PlayerDock`）を inert 化し、フォーカスを集中モードの面へ移す。閉じたら開いたボタンへ戻す（Esc は集中モードだけを閉じる）
 - `ui/PlayerDock.tsx`: バー⇄ポップアップの外枠・切替。集中モードの間も描画したまま
 - `ui/BarContent.tsx`（画面下バー）: カバー / トラック名・作品名（作品ページへ）/ 前・再生切替・次 / ポップアップへ / 集中モードへ / 再生を終える + バー下辺に貼り付くシークバー（`BarSeekStrip`。時間表示なし）。バークリックでポップアップへ
 - `ui/PopupContent.tsx`（右下ポップアップ）: 作品ページへ・バーへ・集中モードへ / 大カバー / シーク（`PopupSeek`）/ 前・次・ループ / ±10秒 / 倍速 / 音量 / 再生オプション
 - `ui/PlaybackOptionsMenu.tsx`: 再生オプションのメニュー（A-Bリピートの A・B の設定と解除、左右の入れ替え）。A を設定する前は今の位置を出す `CurrentTime` だけが高頻度 atom を読む
 - `ui/AbRepeatMarks.tsx`: A-B リピートの区間と A・B の印。バーとポップアップのシークで共用
-- `ui/FocusMode.tsx`（集中モードの層）: 開閉・Esc・フォーカスの移し戻し・再生していないのに開いていたときの外し方（閉じるときと同じく履歴を1件戻り、戻り先が無ければ置き換えで層を外す）を持つ。中身はビューポート全面のカバーと、シーク（`ui/FocusSeek.tsx`）・ミニコントロール（`ui/FocusMiniControls.tsx`）。マウスが止まったら操作を隠す判定は `model/useFocusIdle.ts`
+- `ui/FocusMode.tsx`（集中モードの層）: 開閉・Esc・フォーカスの移し戻し・再生していないのに開いていたときの外し方（閉じるときと同じく履歴を1件戻り、戻り先が無ければ置き換えで層を外す）を持つ。中身はビューポート全面のカバーと、シーク（`ui/FocusSeek.tsx`。その上に再生エラーの通知）・ミニコントロール（`ui/FocusMiniControls.tsx`）。マウスが止まったら操作を隠す判定は `model/useFocusIdle.ts`
 - `ui/useSeekDrag.ts`: シーク操作の共通フック（バー・ポップアップ・集中モードで共用）
 
 ### ⚠ 自動検証の限界（音声）

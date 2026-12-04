@@ -1,4 +1,10 @@
-import { isHttpAbsoluteUrl, parseTag, type UrlEntry } from "@mimimilli/shared";
+import {
+  isHttpAbsoluteUrl,
+  parseTag,
+  tagEquals,
+  type NormalizedTag,
+  type UrlEntry,
+} from "@mimimilli/shared";
 
 const URL_HTTP_ONLY_MESSAGE = "httpまたはhttpsのURLだけを登録できます";
 export const URL_REQUIRED_MESSAGE = "URLを入力してください";
@@ -60,13 +66,15 @@ function countEntry(urls: readonly UrlEntry[], entry: UrlEntry): number {
 
 /**
  * 直前の操作を、今の並びに対して取り消した並び。applied は操作を当てた直後の並び。
- * 取り消す相手が見つからない、削除した項目が他で足されたなら null
+ * 取り消す相手が見つからない、同じ名前とURLの項目の数が操作の直後と違う（どれが対象か特定できない）なら null
  */
 export function revertUrlOperation(
   urls: readonly UrlEntry[],
   op: UrlOperation,
   applied: readonly UrlEntry[],
 ): UrlEntry[] | null {
+  const target = op.kind === "change" ? op.after : op.entry;
+  if (countEntry(urls, target) !== countEntry(applied, target)) return null;
   switch (op.kind) {
     case "add": {
       const index = findEntry(urls, op.entry, urls.length - 1);
@@ -77,13 +85,36 @@ export function revertUrlOperation(
       return index < 0 ? null : urls.map((entry, i) => (i === index ? op.before : entry));
     }
     case "remove": {
-      // 同じ名前とURLの重複は残っていてよい。操作の直後と数が違えば他で変わった
-      if (countEntry(urls, op.entry) !== countEntry(applied, op.entry)) return null;
       const next = [...urls];
       next.splice(Math.min(op.index, next.length), 0, op.entry);
       return next;
     }
   }
+}
+
+/**
+ * 外したタグを元の位置へ戻した並び。original は外す直前の並び。
+ * 今の並びに残る前のタグの直後、無ければ後ろのタグの直前に入れ、手がかりが無ければ末尾に付ける
+ */
+export function reinsertTag(
+  current: readonly NormalizedTag[],
+  tag: NormalizedTag,
+  original: readonly NormalizedTag[],
+): NormalizedTag[] {
+  const at = original.findIndex((candidate) => tagEquals(candidate, tag));
+  const positionOf = (neighbor: NormalizedTag) =>
+    current.findIndex((candidate) => tagEquals(candidate, neighbor));
+  const insertAt = (index: number) => [...current.slice(0, index), tag, ...current.slice(index)];
+  if (at < 0) return [...current, tag];
+  for (let i = at - 1; i >= 0; i--) {
+    const index = positionOf(original[i]!);
+    if (index >= 0) return insertAt(index + 1);
+  }
+  for (let i = at + 1; i < original.length; i++) {
+    const index = positionOf(original[i]!);
+    if (index >= 0) return insertAt(index);
+  }
+  return [...current, tag];
 }
 
 export function urlOperationMessage(op: UrlOperation): string {

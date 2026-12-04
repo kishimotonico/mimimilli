@@ -124,7 +124,7 @@ export function selectLibraryGroupValue(route: AppRoute, group: string): Transit
   return { route: withLibrary(route, { group, selectedWorkId: null }) };
 }
 
-/** プレビュー・作品詳細などでのタグの主クリック。常に「すべて」＋そのタグ（ADR-0041）。
+/** プレビュー・作品ページなどでのタグの主クリック。常に「すべて」＋そのタグ（ADR-0041）。
  *  すでに「すべて」にいるときは並びと seed を保つ */
 export function openLibraryTag(route: AppRoute, tag: NormalizedTag): Transition {
   if (route.library.folderId === ALL_SMART_FOLDER_ID) {
@@ -199,7 +199,7 @@ export function reshuffleLibrarySeed(route: AppRoute): Transition {
   return { route: withLibrary(route, { seed: createRandomSeed() }), replace: true };
 }
 
-/** 検索欄の入力。今の一覧で検索する（ライブラリの中なら履歴を置き換え、作品詳細・ファイルからは積む） */
+/** 検索欄の入力。今の一覧で検索する（ライブラリの中なら履歴を置き換え、作品ページ・ファイルからは積む） */
 export function setLibrarySearchQuery(route: AppRoute, q: string): Transition | null {
   if (route.library.q === q) return null;
   return { route: withLibrary(route, { q }), replace: route.mode === "library" };

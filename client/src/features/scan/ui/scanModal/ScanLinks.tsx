@@ -35,10 +35,10 @@ interface WorkTitleLinkProps {
   className?: string;
 }
 
-/** 押すと作品詳細ページを開く */
+/** 押すと作品ページを開く */
 export function WorkTitleLink({ workId, title, onOpen, className }: WorkTitleLinkProps) {
   return (
-    <WithTooltip content="作品詳細を開く">
+    <WithTooltip content="作品ページを開く">
       <button
         type="button"
         onClick={() => onOpen(workId)}

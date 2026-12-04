@@ -25,6 +25,7 @@ import {
 import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMutation";
 import { useToast } from "../../../../shared/ui/useToast";
 import {
+  BACKGROUND_VIEWS,
   SAVING_BUSY_MESSAGE,
   sourceSaveErrorMessage,
   type CommandResult,
@@ -97,10 +98,10 @@ function failureMessage(result: Exclude<CommandResult<unknown>, { status: "done"
  */
 export function useDlsiteLink(work: Work, editor: DlsiteLinkEditor) {
   const workId = work.id;
-  const linkageMutation = useUpdateDlsiteLinkageMutation();
+  const linkageMutation = useUpdateDlsiteLinkageMutation(BACKGROUND_VIEWS);
   const fetchPreviewMutation = useFetchDlsitePreviewMutation();
-  const applyMutation = useApplyDlsiteInfoMutation();
-  const patchMutation = usePatchWorkSourceMutation();
+  const applyMutation = useApplyDlsiteInfoMutation(BACKGROUND_VIEWS);
+  const patchMutation = usePatchWorkSourceMutation(BACKGROUND_VIEWS);
   const toast = useToast();
   const [rjCode, setRjCode] = useState(() => initialRjCode(editor.latestSnapshot() ?? work));
   const [fetched, setFetched] = useState<FetchedDlsite | null>(null);
