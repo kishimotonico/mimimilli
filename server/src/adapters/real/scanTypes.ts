@@ -9,6 +9,11 @@ import type { MetaParseError } from "./meta.ts";
 import type { CoverColumns, ScanWorkState } from "./workRowMapping.ts";
 import type { WorkRevisions } from "./fingerprint.ts";
 
+export interface ProjectOptions {
+  /** トラック構成が変わらない変更のとき true。計測済みの音声の長さ（サイズと更新時刻が同じ）を再利用する */
+  reuseProbeCache?: boolean;
+}
+
 export type ProjectOutcome =
   | {
       status: "published";

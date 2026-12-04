@@ -17,6 +17,8 @@ import type {
   Work,
   WorkBookmarkPatch,
   WorkBookmarkResult,
+  WorkBulkChangeResult,
+  WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkEditSnapshot,
   WorkRegisterPreview,
@@ -35,6 +37,7 @@ import { assertRegistrationAllowed } from "../../core/workRegistrationGuard.ts";
 import {
   countWorksByConditions,
   groupWorksByCondition,
+  queryWorkIdsByCondition,
   queryWorksByCondition,
 } from "../../core/conditionQuery.ts";
 import { toWorksPage } from "../../core/worksQuery.ts";
@@ -143,6 +146,42 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         state.works.some((work) => work.physicalPath === target) || (isFile && ancestorRegistered),
       orphanedMeta: false,
     };
+  }
+
+  function changeWorkTag(
+    id: string,
+    tag: NormalizedTag,
+    mode: "add" | "remove",
+  ): { result: WorkSourceMutationResult | null; changed: boolean } {
+    const work = state.works.find((candidate) => candidate.id === id);
+    if (!work) return { result: null, changed: false };
+    const has = work.tags.some((existing) => tagEquals(existing, tag));
+    if (has === (mode === "add")) {
+      return {
+        result: { snapshot: fixtureEditSnapshot(state, work), projection: { status: "published" } },
+        changed: false,
+      };
+    }
+    work.tags =
+      mode === "add"
+        ? [...work.tags, tag]
+        : work.tags.filter((existing) => !tagEquals(existing, tag));
+    return { result: fixtureSourceMutation(state, work), changed: true };
+  }
+
+  function bulkChangeWorkTag(
+    ids: readonly string[],
+    tag: NormalizedTag,
+    mode: "add" | "remove",
+  ): WorkBulkChangeResult {
+    const changedIds: string[] = [];
+    const failedIds: string[] = [];
+    for (const id of ids) {
+      const { result, changed } = changeWorkTag(id, tag, mode);
+      if (!result) failedIds.push(id);
+      else if (changed) changedIds.push(id);
+    }
+    return { changedIds, failedIds };
   }
 
   return {
@@ -383,24 +422,64 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
     },
 
     async addWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null> {
-      const work = state.works.find((candidate) => candidate.id === id);
-      if (!work) return null;
-      if (work.tags.some((existing) => tagEquals(existing, tag))) {
-        return { snapshot: fixtureEditSnapshot(state, work), projection: { status: "published" } };
-      }
-      work.tags = [...work.tags, tag];
-      return fixtureSourceMutation(state, work);
+      return changeWorkTag(id, tag, "add").result;
     },
 
     async removeWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null> {
-      const work = state.works.find((candidate) => candidate.id === id);
-      if (!work) return null;
-      const nextTags = work.tags.filter((existing) => !tagEquals(existing, tag));
-      if (nextTags.length === work.tags.length) {
-        return { snapshot: fixtureEditSnapshot(state, work), projection: { status: "published" } };
+      return changeWorkTag(id, tag, "remove").result;
+    },
+
+    async bulkAddWorkTag(
+      ids: readonly string[],
+      tag: NormalizedTag,
+    ): Promise<WorkBulkChangeResult> {
+      return bulkChangeWorkTag(ids, tag, "add");
+    },
+
+    async bulkRemoveWorkTag(
+      ids: readonly string[],
+      tag: NormalizedTag,
+    ): Promise<WorkBulkChangeResult> {
+      return bulkChangeWorkTag(ids, tag, "remove");
+    },
+
+    async bulkPatchBookmark(
+      ids: readonly string[],
+      bookmarked: boolean,
+    ): Promise<WorkBulkChangeResult> {
+      const changedIds: string[] = [];
+      const failedIds: string[] = [];
+      for (const id of ids) {
+        const work = state.works.find((candidate) => candidate.id === id);
+        if (!work) failedIds.push(id);
+        else if (work.bookmarked !== bookmarked) {
+          work.bookmarked = bookmarked;
+          changedIds.push(id);
+        }
       }
-      work.tags = nextTags;
-      return fixtureSourceMutation(state, work);
+      return { changedIds, failedIds };
+    },
+
+    async bulkUnregisterWorks(ids: readonly string[]): Promise<WorkBulkUnregisterResult> {
+      const existing = new Set(state.works.map((work) => work.id));
+      const deletedIds = ids.filter((id) => existing.has(id));
+      for (const id of deletedIds) removeIdentityConflictForWork(state, id);
+      removeWorks(state, new Set(deletedIds));
+      return { deletedIds, failedIds: ids.filter((id) => !existing.has(id)) };
+    },
+
+    async countWorkTags(ids: readonly string[]): Promise<Record<string, number>> {
+      const wanted = new Set(ids);
+      const counts: Record<string, number> = {};
+      for (const work of state.works) {
+        if (!wanted.has(work.id)) continue;
+        for (const tag of work.tags) counts[tag] = (counts[tag] ?? 0) + 1;
+      }
+      return counts;
+    },
+
+    async listWorkIds(query, ctx) {
+      return queryWorkIdsByCondition(composeWorks(state), query, ctx);
     },
 
     async saveResume(id: string, body: import("@mimimilli/shared").ResumeBody): Promise<boolean> {

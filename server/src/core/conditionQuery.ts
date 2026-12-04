@@ -1,8 +1,9 @@
 // 条件の木による作品一覧・グループの値一覧・件数（fixture アダプタの評価。real は SQL で同じ意味を返す）。
-import type { GroupValueItem, Condition, WorkSummary } from "@mimimilli/shared";
+import type { GroupValueItem, Condition, WorkIdsResponse, WorkSummary } from "@mimimilli/shared";
 import { buildGroupValues } from "./groupValues.ts";
 import type {
   ConditionGroupQuery,
+  ConditionWorkIdsQuery,
   ConditionWorksQuery,
   EvalContext,
 } from "../adapter/condition.ts";
@@ -14,15 +15,35 @@ import {
   type WorkSummaryPage,
 } from "./worksQuery.ts";
 
+function matchedAndSorted(
+  works: WorkSummary[],
+  query: ConditionWorkIdsQuery,
+  ctx: EvalContext,
+): WorkSummary[] {
+  const idSet = query.ids === undefined ? null : new Set(query.ids);
+  const matches = createMatcher(query.condition, ctx);
+  const matched = works.filter((work) => (idSet === null || idSet.has(work.id)) && matches(work));
+  return sortWorkSummaries(matched, worksOrderOf(query.sort, query.seed));
+}
+
+export function queryWorkIdsByCondition(
+  works: WorkSummary[],
+  query: ConditionWorkIdsQuery,
+  ctx: EvalContext,
+): WorkIdsResponse {
+  const sorted = matchedAndSorted(works, query, ctx);
+  return {
+    ids: sorted.map((work) => work.id),
+    bookmarkedIds: sorted.filter((work) => work.bookmarked).map((work) => work.id),
+  };
+}
+
 export function queryWorksByCondition(
   works: WorkSummary[],
   query: ConditionWorksQuery,
   ctx: EvalContext,
 ): WorkSummaryPage {
-  const idSet = query.ids === undefined ? null : new Set(query.ids);
-  const matches = createMatcher(query.condition, ctx);
-  const matched = works.filter((work) => (idSet === null || idSet.has(work.id)) && matches(work));
-  const sorted = sortWorkSummaries(matched, worksOrderOf(query.sort, query.seed));
+  const sorted = matchedAndSorted(works, query, ctx);
   const start = (query.page - 1) * query.limit;
   return {
     items: sorted.slice(start, start + query.limit),

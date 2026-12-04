@@ -20,6 +20,8 @@ import type {
   ScanCandidatesResponse,
   UnregisterMissingWorksResult,
   UrlEntry,
+  WorkBulkChangeResult,
+  WorkBulkUnregisterResult,
   WorkCreateBodyInput,
   WorkCreateResponse,
   WorkSourceMutationResult,
@@ -28,6 +30,10 @@ import type {
 import {
   addWorkTag,
   applyDlsiteInfo,
+  bulkAddWorkTag,
+  bulkRemoveWorkTag,
+  bulkSetWorkBookmark,
+  bulkUnregisterWorks,
   clearPlayHistory,
   createWork,
   deleteWork,
@@ -47,6 +53,10 @@ import {
 } from "../api";
 import {
   updateCachesAfterBookmark,
+  updateCachesAfterBulkBookmark,
+  updateCachesAfterBulkBookmarkFailure,
+  updateCachesAfterBulkTagChange,
+  updateCachesAfterBulkUnregistration,
   updateCachesAfterDlsiteLinkageChange,
   updateCachesAfterDlsiteSyncFetch,
   updateCachesAfterIdentityReassign,
@@ -244,11 +254,57 @@ export function useUnregisterWorkMutation(): UnregisterWorkMutation {
   });
 }
 
+export type BulkBookmarkWorksVariables = { workIds: readonly string[]; bookmarked: boolean };
+export type BulkWorkTagVariables = { workIds: readonly string[]; tag: string };
+
+/** 作品をまとめてお気に入りにする／外す。結果の changedIds が元に戻すの対象 */
+export function useBulkBookmarkWorksMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<WorkBulkChangeResult, Error, BulkBookmarkWorksVariables>({
+    mutationFn: ({ workIds, bookmarked }) => bulkSetWorkBookmark(workIds, bookmarked),
+    onSuccess: (result, { bookmarked }) =>
+      updateCachesAfterBulkBookmark(queryClient, bookmarked, result.changedIds),
+    onError: (_error, { workIds }) => updateCachesAfterBulkBookmarkFailure(queryClient, workIds),
+  });
+}
+
+function useBulkTagMutation(
+  mutationFn: (variables: BulkWorkTagVariables) => Promise<WorkBulkChangeResult>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation<WorkBulkChangeResult, Error, BulkWorkTagVariables>({
+    mutationFn,
+    onSuccess: (_result, { workIds }) => updateCachesAfterBulkTagChange(queryClient, workIds),
+    onError: (_error, { workIds }) => updateCachesAfterBulkTagChange(queryClient, workIds),
+  });
+}
+
+/** 作品をまとめてタグを付ける。結果の changedIds が元に戻すの対象 */
+export function useBulkAddWorkTagMutation() {
+  return useBulkTagMutation(({ workIds, tag }) => bulkAddWorkTag(workIds, tag));
+}
+
+/** 作品からまとめてタグを外す（元に戻す用） */
+export function useBulkRemoveWorkTagMutation() {
+  return useBulkTagMutation(({ workIds, tag }) => bulkRemoveWorkTag(workIds, tag));
+}
+
+/** 作品をまとめて登録解除する。一部失敗は結果の failedIds で返り、例外にはならない */
+export function useBulkUnregisterWorksMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<WorkBulkUnregisterResult, Error, readonly string[]>({
+    mutationFn: (workIds) => bulkUnregisterWorks(workIds),
+    onSuccess: (_result, workIds) => updateCachesAfterBulkUnregistration(queryClient, workIds),
+    onError: (_error, workIds) => updateCachesAfterBulkUnregistration(queryClient, workIds),
+  });
+}
+
 export function useUnregisterMissingWorksMutation(): UnregisterMissingWorksMutation {
   const queryClient = useQueryClient();
   return useMutation<UnregisterMissingWorksResult, Error, void>({
     mutationFn: () => unregisterMissingWorks(),
     onSuccess: () => updateCachesAfterMissingUnregistration(queryClient),
+    onError: () => updateCachesAfterMissingUnregistration(queryClient),
   });
 }
 

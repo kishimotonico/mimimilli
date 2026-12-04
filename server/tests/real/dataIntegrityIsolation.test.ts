@@ -94,6 +94,29 @@ test("条件の木の一覧は壊れた候補を除外して WorksPage を返す
   );
 });
 
+test("作品ID一覧は壊れた作品を一覧と同じく外し、並びも一覧と同じ", (t) => {
+  const scope = makeTestScope();
+  t.after(scope.cleanup);
+  const db = scope.own(openDb({ kind: "memory" }));
+  const { query, catalog, user } = createWorkRepos(db);
+  const { goodId, badId } = seedCorruptedPair(catalog, user, db);
+  upsertTestWork(catalog, user, makeWork({ id: "work-other" }));
+  const condition = { type: "and" as const, children: [] };
+  for (const sort of ["id-asc", "random"] as const) {
+    const request = { condition, sort, seed: 3 };
+    const page = query.queryWorksByCondition({ ...request, page: 1, limit: 200 }, "/library", {
+      now: Date.now(),
+    });
+    const ids = query.queryWorkIdsByCondition(request, "/library", { now: Date.now() });
+    assert.deepEqual(
+      ids.ids,
+      page.items.map((item) => item.id),
+    );
+    assert.equal(ids.ids.includes(badId), false);
+    assert.equal(ids.ids.includes(goodId), true);
+  }
+});
+
 test("診断のデータ不整合は作品一覧から外れる作品と同じ", (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);

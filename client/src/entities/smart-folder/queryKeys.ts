@@ -8,6 +8,8 @@ export const SMART_FOLDER_QUERY_KEYS = {
   allWorks: () => ["smartFolderWorks"] as const,
   folderWorks: (id: string) => ["smartFolderWorks", id] as const,
   works: (id: string, params: object = {}) => ["smartFolderWorks", id, params] as const,
+  /** 作品一覧と同じ params の作品ID一覧。作品一覧のキーの末尾に "ids" を足した形で、作品一覧と同じ無効化の対象になる */
+  workIds: (id: string, params: object) => ["smartFolderWorks", id, params, "ids"] as const,
   allGroups: () => ["smartFolderGroups"] as const,
   folderGroups: (id: string) => ["smartFolderGroups", id] as const,
   /** 同じフォルダー・同じグループ分けの値一覧すべて（母集団の違いを含む） */

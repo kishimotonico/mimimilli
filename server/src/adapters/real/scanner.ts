@@ -40,6 +40,7 @@ import {
   prepareMetaEntry,
   prepareSingleMeta,
   registerMetaFile,
+  trackPathsOf,
   type RegisteredWork,
   type RegisterMetaFileOptions,
 } from "./scanRegister.ts";
@@ -47,6 +48,7 @@ import type {
   PreparedEntry,
   PreparedMeta,
   PreparedSkip,
+  ProjectOptions,
   ProjectOutcome,
   RegisterWorkOptions,
   RestoreMetaPatch,
@@ -549,17 +551,23 @@ export class Scanner {
   }
 
   /** 書き込み済みのメタを対象作品だけcatalogへ投影する。失敗してもメタは残る */
-  async projectPrepared(prepared: PreparedMeta): Promise<ProjectOutcome> {
-    return (await this.projectPreparedBatch([prepared]))[0]!;
+  async projectPrepared(
+    prepared: PreparedMeta,
+    options: ProjectOptions = {},
+  ): Promise<ProjectOutcome> {
+    return (await this.projectPreparedBatch([prepared], [], options))[0]!;
   }
 
   /**
    * 複数のメタを1回の公開で投影する。async の前処理をすべて済ませてから、同じトランザクションで公開する。
-   * missingWorkIds は同じトランザクションで missing にする。結果は prepared と同じ順
+   * missingWorkIds は同じトランザクションで missing にする。結果は prepared と同じ順。
+   * 音声ファイルは既定で計測し直す。トラック構成が変わらない変更（title・tags・urls・dlsite など）は
+   * reuseProbeCache で、サイズと更新時刻が同じファイルの計測済みの長さを使う
    */
   async projectPreparedBatch(
     prepared: readonly PreparedMeta[],
     missingWorkIds: string[] = [],
+    { reuseProbeCache = false }: ProjectOptions = {},
   ): Promise<ProjectOutcome[]> {
     const snapshotOf = (entry: PreparedMeta) => ({
       meta: entry.meta,
@@ -571,11 +579,14 @@ export class Scanner {
       const batch = new ScanUpsertBatch(this.db, this.catalog, this.user, () => {});
       const scanResult = emptyRegisterTracking();
       const seenIds: SeenMetaIds = { work: new Set() };
+      const probeCache = reuseProbeCache
+        ? this.query.fetchProbeCache(prepared.flatMap(trackPathsOf))
+        : new Map<string, ProbeCacheEntry>();
       for (const entry of prepared) {
         await this.invokeRegisterMetaFile({
           prepared: entry,
           seenIds,
-          probeCache: new Map(),
+          probeCache,
           batch,
           existingWorks,
           result: scanResult,
