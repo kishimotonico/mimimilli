@@ -32,8 +32,8 @@ test("MIMIMILLI_DATA_DIR明示時はdetectWorktreeを呼ばない", (t) => {
 
 test("メイン作業ディレクトリでは本番データルートをそのまま使う", () => {
   const logs: string[] = [];
-  const originalLog = console.log;
-  console.log = (...args: unknown[]) => {
+  const originalLog = console.error;
+  console.error = (...args: unknown[]) => {
     logs.push(String(args[0]));
   };
   try {
@@ -48,7 +48,7 @@ test("メイン作業ディレクトリでは本番データルートをその�
       "[dev-real] メインの作業ディレクトリです。本番データディレクトリを使用します。",
     );
   } finally {
-    console.log = originalLog;
+    console.error = originalLog;
   }
 });
 
