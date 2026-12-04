@@ -33,8 +33,13 @@ import {
   workBookmarkResultSchema,
   workEditSnapshotSchema,
   workSourceMutationResultSchema,
+  workBulkChangeResultSchema,
+  workBulkTagCountsSchema,
+  workBulkUnregisterResultSchema,
   type WorkBookmarkPatch,
   type WorkBookmarkResult,
+  type WorkBulkChangeResult,
+  type WorkBulkUnregisterResult,
   type WorkEditSnapshot,
   type WorkSourceMutationResult,
   type WorkSourcePatchInput,
@@ -105,6 +110,51 @@ export async function removeWorkTag(
     workSourceMutationResultSchema,
     `/works/${encodeURIComponent(workId)}/tags/${encodeWorkTagPath(tag)}`,
   );
+}
+
+/** 作品をまとめてお気に入りにする／外す。結果は実際に値が変わった作品と失敗した作品 */
+export async function bulkSetWorkBookmark(
+  ids: readonly string[],
+  bookmarked: boolean,
+): Promise<WorkBulkChangeResult> {
+  return postParsed(workBulkChangeResultSchema, "/works/bulk/bookmark", { ids, bookmarked });
+}
+
+/** 作品をまとめてタグを付ける。すでに付いている作品は変わらず、changedIds に入らない */
+export async function bulkAddWorkTag(
+  ids: readonly string[],
+  tag: string,
+): Promise<WorkBulkChangeResult> {
+  return postParsed(workBulkChangeResultSchema, "/works/bulk/tags/add", { ids, tag });
+}
+
+/** 作品からまとめてタグを外す（元に戻す用）。付いていない作品は changedIds に入らない */
+export async function bulkRemoveWorkTag(
+  ids: readonly string[],
+  tag: string,
+): Promise<WorkBulkChangeResult> {
+  return postParsed(workBulkChangeResultSchema, "/works/bulk/tags/remove", { ids, tag });
+}
+
+/** 対象の作品のうち、タグごとに付いている作品数（付いていないタグは含まれない） */
+export async function getBulkWorkTagCounts(
+  ids: readonly string[],
+  options?: { signal?: AbortSignal },
+): Promise<Record<string, number>> {
+  const { counts } = await postParsed(
+    workBulkTagCountsSchema,
+    "/works/bulk/tag-counts",
+    { ids },
+    options,
+  );
+  return counts;
+}
+
+/** 作品をまとめて登録解除する。一部失敗しても残りを続け、解除できた作品と失敗した作品を返す */
+export async function bulkUnregisterWorks(
+  ids: readonly string[],
+): Promise<WorkBulkUnregisterResult> {
+  return postParsed(workBulkUnregisterResultSchema, "/works/bulk/unregister", { ids });
 }
 
 /** フォルダーを作品として登録する */

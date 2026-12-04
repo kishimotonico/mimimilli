@@ -1,6 +1,7 @@
 // 作品関連: GET/PATCH/DELETE /works/:id, /works/:id/resume, /works/:id/last-played, /works/:id/play-history,
 //          POST /works/:id/playback-preparation,
-//          GET /tags, POST /export, POST /works, GET /works/register-preview
+//          GET /tags, POST /export, POST /works, GET /works/register-preview,
+//          POST /works/bulk/{bookmark,tags/add,tags/remove,tag-counts,unregister}（ADR-0045）
 import { Hono } from "hono";
 import type { ZodError } from "zod";
 import {
