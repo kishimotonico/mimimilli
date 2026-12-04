@@ -31,6 +31,12 @@ test("行を返すSQLは対象パス付きの表で出す", () => {
   assert.ok(result.stdout.some((line) => /^2\s+\| NULL$/.test(line)));
 });
 
+test("列名が重複しても全列を出す", () => {
+  const result = runDbCli(["user", "SELECT id, id, name, name FROM t WHERE id = 1"], env);
+  assert.equal(result.exitCode, 0);
+  assert.ok(result.stdout.some((line) => /^1\s+\| 1\s+\| .+\| .+$/.test(line)));
+});
+
 test("0行でも行数を出す", () => {
   const result = runDbCli(["user", "SELECT * FROM t WHERE id < 0"], env);
   assert.equal(result.exitCode, 0);

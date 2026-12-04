@@ -37,8 +37,8 @@ function formatCell(value: unknown): string {
   return String(value).replaceAll("\n", "\\n");
 }
 
-function formatTable(columns: string[], rows: Record<string, unknown>[]): string[] {
-  const cells = rows.map((row) => columns.map((column) => formatCell(row[column])));
+function formatTable(columns: string[], rows: unknown[][]): string[] {
+  const cells = rows.map((row) => columns.map((_, index) => formatCell(row[index])));
   const widths = columns.map((column, index) =>
     Math.max(Bun.stringWidth(column), ...cells.map((row) => Bun.stringWidth(row[index] ?? ""))),
   );
@@ -118,7 +118,7 @@ export function runDbCli(argv: string[], env: NodeJS.ProcessEnv = process.env): 
   try {
     statement = db.prepare(sql);
     if (statement.columnNames.length > 0) {
-      const rows = statement.all() as Record<string, unknown>[];
+      const rows = statement.values() as unknown[][];
       return {
         exitCode: 0,
         stdout: [header, ...formatTable(statement.columnNames, rows)],
