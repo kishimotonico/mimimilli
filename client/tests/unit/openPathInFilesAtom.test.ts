@@ -18,6 +18,7 @@ describe("openWorkInFilesAtom", () => {
     store.set(openWorkInFilesAtom, {
       relativePath: workspacePath("dlsite/夜想曲スタジオ/RJ501010_朗読劇"),
       status: "ok",
+      placementKind: "folder",
     });
 
     expect(store.get(appModeAtom)).toBe("files");
@@ -25,11 +26,24 @@ describe("openWorkInFilesAtom", () => {
     expect(store.get(filesSelectedPathAtom)).toBeNull();
   });
 
+  it("単一ファイルの作品は親フォルダーでそのファイルを選ぶ", () => {
+    const store = createStore();
+    store.set(openWorkInFilesAtom, {
+      relativePath: workspacePath("dlsite/a/track.wav"),
+      status: "ok",
+      placementKind: "audio-file",
+    });
+
+    expect(store.get(filesRelPathAtom)).toEqual(["dlsite", "a"]);
+    expect(store.get(filesSelectedPathAtom)).toBe("dlsite/a/track.wav");
+  });
+
   it("missingの作品は親フォルダーで作品の場所を選ぶ", () => {
     const store = createStore();
     store.set(openWorkInFilesAtom, {
       relativePath: workspacePath("dlsite/a/RJ1"),
       status: "missing",
+      placementKind: "folder",
     });
 
     expect(store.get(filesRelPathAtom)).toEqual(["dlsite", "a"]);

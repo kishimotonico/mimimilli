@@ -169,6 +169,7 @@ function DesktopWorkContextMenu({
                       openWorkInFiles({
                         relativePath: singleWork.relativePath,
                         status: singleWork.status,
+                        placementKind: singleWork.placementKind,
                       })
                     }
                     className={menuItemClass()}

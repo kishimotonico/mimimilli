@@ -68,6 +68,7 @@ export function WorkPage({
     openWorkInFiles({
       relativePath: relativeToRoot(work.physicalPath, playback.rootFolder),
       status: work.status,
+      placementKind: work.placementKind,
     });
 
   return (
