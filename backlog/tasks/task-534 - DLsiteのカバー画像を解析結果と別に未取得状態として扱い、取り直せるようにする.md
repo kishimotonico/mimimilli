@@ -1,10 +1,10 @@
 ---
 id: TASK-534
 title: DLsiteのカバー画像を解析結果と別に未取得状態として扱い、取り直せるようにする
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 17:45'
-updated_date: '2026-12-04 19:50'
+updated_date: '2026-12-04 20:02'
 labels:
   - dlsite
   - bug
@@ -32,3 +32,9 @@ ordinal: 658000
 - [x] #5 「v1キャッシュ（coverUrl=null）→ v2で読み直し → 取得対象になる → 画像キャッシュ → 追加でカバーが付く」を通すテストがある
 - [x] #6 pnpm check && pnpm test が通る。UIを変えた場合は pnpm test:smoke も通る
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+スキャン候補の fetched にカバー状態（cached/missing/failed/none）を持たせ、カバー未取得の作品を取得対象に戻し、失敗は TTL 内で記録、付けられなかった理由をトーストとスキャン結果で伝えるようにした。古いブランチを現 master へ1コミットで載せ直し、pnpm check・pnpm test 通過、smoke は無関係の2本が全体実行で揺れたのみ（単体再実行で通過）。登録済み作品へのカバー一括再適用は DRAFT-86。
+<!-- SECTION:FINAL_SUMMARY:END -->
