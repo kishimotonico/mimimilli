@@ -43,13 +43,15 @@ export function resolveExtraEnv(
   worktree?: WorktreeInfo,
 ): Record<string, string> {
   if (env.MIMIMILLI_DATA_DIR) {
-    console.log(`[dev-real] MIMIMILLI_DATA_DIR が明示設定されています: ${env.MIMIMILLI_DATA_DIR}`);
+    console.error(
+      `[dev-real] MIMIMILLI_DATA_DIR が明示設定されています: ${env.MIMIMILLI_DATA_DIR}`,
+    );
     return {};
   }
 
   const { toplevel, isLinkedWorktree } = worktree ?? detectWorktree();
   if (!isLinkedWorktree) {
-    console.log("[dev-real] メインの作業ディレクトリです。本番データディレクトリを使用します。");
+    console.error("[dev-real] メインの作業ディレクトリです。本番データディレクトリを使用します。");
     return {};
   }
 
@@ -57,7 +59,7 @@ export function resolveExtraEnv(
   const pathHash = createHash("sha256").update(toplevel).digest("hex").slice(0, 8);
   const dirName = `${path.basename(toplevel)}-${pathHash}`;
   const dataDir = path.join(path.dirname(productionRoot), "mimimilli-worktrees", dirName);
-  console.log(
+  console.error(
     `[dev-real] linked worktree を検出しました（${toplevel}）。専用データディレクトリを使用します: MIMIMILLI_DATA_DIR=${dataDir}`,
   );
   return { MIMIMILLI_DATA_DIR: dataDir };

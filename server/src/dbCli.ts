@@ -12,7 +12,6 @@ type DbName = (typeof DB_NAMES)[number];
 
 export interface DbCliResult {
   exitCode: number;
-  stdout: string[];
   stderr: string[];
 }
 
@@ -25,7 +24,11 @@ export type Sqlite3Runner = (args: string[]) => Sqlite3Outcome;
 
 /** シェルを通さず、標準入出力を引き継いで sqlite3 を起動する。 */
 export const spawnSqlite3: Sqlite3Runner = (args) => {
+  // 端末のCtrl+Cはプロセスグループ全体に届く。sqlite3 は処理を中断して続行するので、親は落ちずに待つ。
+  const ignoreSigint = () => {};
+  process.on("SIGINT", ignoreSigint);
   const result = spawnSync("sqlite3", args, { stdio: "inherit" });
+  process.off("SIGINT", ignoreSigint);
   const notFound = (result.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
   return { exitCode: result.status, notFound };
 };
@@ -47,32 +50,31 @@ export function runDbCli(
   env: NodeJS.ProcessEnv = process.env,
   deps: { runSqlite3: Sqlite3Runner; announce: (line: string) => void } = {
     runSqlite3: spawnSqlite3,
-    announce: console.log,
+    announce: console.error,
   },
 ): DbCliResult {
   const [name, ...sqliteArgs] = argv;
-  if (!isDbName(name)) return { exitCode: 1, stdout: [], stderr: [USAGE] };
+  if (!isDbName(name)) return { exitCode: 1, stderr: [USAGE] };
 
   let path: string;
   try {
     path = resolveDbPath(name, env);
   } catch (error) {
-    return { exitCode: 1, stdout: [], stderr: [error instanceof Error ? error.message : ""] };
+    return { exitCode: 1, stderr: [error instanceof Error ? error.message : ""] };
   }
   const header = `${name}: ${path}`;
   if (!existsSync(path)) {
-    return { exitCode: 1, stdout: [], stderr: [header, `DBファイルが存在しません: ${path}`] };
+    return { exitCode: 1, stderr: [header, `DBファイルが存在しません: ${path}`] };
   }
 
   deps.announce(header);
   const outcome = deps.runSqlite3([path, ...sqliteArgs]);
-  if (outcome.notFound) return { exitCode: 1, stdout: [], stderr: [SQLITE3_INSTALL_HINT] };
-  return { exitCode: outcome.exitCode ?? 1, stdout: [], stderr: [] };
+  if (outcome.notFound) return { exitCode: 1, stderr: [SQLITE3_INSTALL_HINT] };
+  return { exitCode: outcome.exitCode ?? 1, stderr: [] };
 }
 
 if (import.meta.main) {
   const result = runDbCli(Bun.argv.slice(2));
-  for (const line of result.stdout) console.log(line);
   for (const line of result.stderr) console.error(line);
   process.exit(result.exitCode);
 }
