@@ -113,6 +113,7 @@ export default function LibrarySidebarPanel({
     <nav className="mll-sidebar" aria-label="ライブラリ">
       <SidebarRowContextMenu
         folders={readyFolders}
+        activeFolderId={activeFolderId}
         enabled={!editing && !isMobile}
         onBeforeOpen={closeOverlay}
         onDuplicate={(folder) => setDialog({ kind: "duplicate", folder })}

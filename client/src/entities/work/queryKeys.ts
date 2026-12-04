@@ -7,4 +7,5 @@ export const WORK_QUERY_KEYS = {
   allDetails: () => ["work"] as const,
   detail: (id: string | null) => ["work", id] as const,
   source: (id: string) => ["work", id, "source"] as const,
+  bulkTagCounts: (ids: readonly string[]) => ["work", "bulk-tag-counts", ids] as const,
 } as const;

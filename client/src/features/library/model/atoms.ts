@@ -6,6 +6,7 @@ import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import type { GridLayoutMode, ViewMode } from "../../../entities/library/types";
 import type { SmartFolderDialogTarget } from "./smartFolderEditing";
+
 // URLには含めない表示設定。ブラウザーを再起動しても直前の見た目を復元する。
 export const libraryViewModeAtom = atomWithStorage<ViewMode>("mimimilli:libraryViewMode", "list");
 export const libraryTileSizeAtom = atomWithStorage<number>("mimimilli:libraryTileSize", 176);

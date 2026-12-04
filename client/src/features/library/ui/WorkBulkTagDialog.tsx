@@ -2,6 +2,7 @@ import { useCallback, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { normalizeTag } from "@mimimilli/shared";
 import { getBulkWorkTagCounts } from "../../../entities/work/api";
+import { WORK_QUERY_KEYS } from "../../../entities/work/queryKeys";
 import { allTagsQueryOptions } from "../../../entities/tag/allTagsQueryOptions";
 import Button from "../../../shared/ui/Button";
 import Modal, { ModalFooter, ModalHeader } from "../../../shared/ui/dialog/Modal";
@@ -19,7 +20,7 @@ export default function WorkBulkTagDialog({ workIds, onSelect, onClose }: WorkBu
   const total = workIds.length;
   const tagsQuery = useQuery(allTagsQueryOptions);
   const countsQuery = useQuery({
-    queryKey: ["work", "bulk-tag-counts", workIds],
+    queryKey: WORK_QUERY_KEYS.bulkTagCounts(workIds),
     queryFn: ({ signal }) => getBulkWorkTagCounts(workIds, { signal }),
     gcTime: 0,
     staleTime: 0,

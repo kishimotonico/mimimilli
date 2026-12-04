@@ -19,12 +19,13 @@ import {
 
 const ROW_ATTR = "data-sidebar-row";
 
-const rowOf = (id: string) =>
-  document.querySelector<HTMLElement>(`[${ROW_ATTR}="${CSS.escape(id)}"]`);
-const currentRow = () => document.querySelector<HTMLElement>(`[${ROW_ATTR}][aria-current="true"]`);
+const rowOf = (id: string | null) =>
+  id === null ? null : document.querySelector<HTMLElement>(`[${ROW_ATTR}="${CSS.escape(id)}"]`);
 
 interface SidebarRowContextMenuProps {
   folders: readonly SmartFolder[];
+  /** 開いているスマートフォルダー */
+  activeFolderId: string | null;
   /** false の間（編集の状態・モバイル幅）は、アプリのメニューを開かず、ブラウザのメニューも出さない */
   enabled: boolean;
   /** 開く前に呼ぶ。グループ分けのクイックオーバーレイを閉じる */
@@ -38,6 +39,7 @@ interface SidebarRowContextMenuProps {
 
 export default function SidebarRowContextMenu({
   folders,
+  activeFolderId,
   enabled,
   onBeforeOpen,
   onDuplicate,
@@ -47,7 +49,7 @@ export default function SidebarRowContextMenu({
 }: SidebarRowContextMenuProps) {
   const [targetId, setTargetId] = useState<string | null>(null);
   const activeAtOpen = useRef<string | null>(null);
-  const latest = useLatest({ enabled, folders, onBeforeOpen });
+  const latest = useLatest({ enabled, folders, activeFolderId, onBeforeOpen });
   const menu = useMotionMenu({ positioning: { placement: "bottom-start", gutter: 2 } });
   const target = folders.find((folder) => folder.id === targetId) ?? null;
 
@@ -57,21 +59,22 @@ export default function SidebarRowContextMenu({
   }, [open, target, closeAndReturn]);
 
   const resolveTarget = (event: ReactMouseEvent) => {
-    const { enabled, folders, onBeforeOpen } = latest.current;
+    const { enabled, folders, activeFolderId, onBeforeOpen } = latest.current;
     const row = event.target instanceof Element ? event.target.closest(`[${ROW_ATTR}]`) : null;
     const id = row?.getAttribute(ROW_ATTR) ?? null;
     if (!enabled || id === null || !folders.some((folder) => folder.id === id)) return false;
     onBeforeOpen();
-    activeAtOpen.current = currentRow()?.getAttribute(ROW_ATTR) ?? null;
+    activeAtOpen.current = activeFolderId;
     setTargetId(id);
     return true;
   };
 
   // 右クリックした行へ戻す。メニューの操作で別のフォルダーが開いた（複製の保存など）なら、開いたフォルダーの行
   const returnFocusTo = () => {
-    const current = currentRow();
-    if (current && current.getAttribute(ROW_ATTR) !== activeAtOpen.current) return current;
-    return (targetId === null ? null : rowOf(targetId)) ?? current;
+    const { activeFolderId } = latest.current;
+    const active = rowOf(activeFolderId);
+    if (active && activeFolderId !== activeAtOpen.current) return active;
+    return rowOf(targetId) ?? active;
   };
 
   return (
