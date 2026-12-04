@@ -42,6 +42,13 @@ export function fetchProbeCache(db: Db, paths: string[]): Map<string, ProbeCache
   return map;
 }
 
+/** OS のシステムコール由来のエラーか。Node 内部の ERR_* は errno も syscall も持たない。 */
+export function isOsError(e: unknown): boolean {
+  if (typeof e !== "object" || e === null) return false;
+  const { errno, syscall } = e as NodeJS.ErrnoException;
+  return typeof errno === "number" || typeof syscall === "string";
+}
+
 /**
  * 音声ファイルの再生時間を取得する。
  * @param cache 一括取得済みの probe cache。個別 SELECT は行わず、
@@ -79,9 +86,9 @@ export async function probeDurationSec(
       path: filePath,
       error: errorMessage(e),
     });
-    // OS のエラーコードを持つ失敗（読めなかった）は一時的とみなし、キャッシュせず次回計り直す。
-    // 形式として解析できなかった失敗（コード無し）だけを非対応として焼き付ける。
-    if (code !== undefined) return { kind: "unprobed" };
+    // OS のエラー（読めなかった）は一時的とみなし、キャッシュせず次回計り直す。
+    // 形式として解析できなかった失敗だけを非対応として焼き付ける。
+    if (isOsError(e)) return { kind: "unprobed" };
   }
 
   const values = {

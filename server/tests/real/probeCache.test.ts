@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fetchProbeCache, probeDurationSec } from "../../src/adapters/real/probe.ts";
+import { fetchProbeCache, isOsError, probeDurationSec } from "../../src/adapters/real/probe.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
@@ -34,6 +34,15 @@ test("OSのエラーコードを持つ読み込み失敗はキャッシュに書
   const second = await probeDurationSec(db.catalog, path, fetchProbeCache(db, [path]));
   assert.equal(second.kind, "resolved");
   assert.equal(fetchProbeCache(db, [path]).get(path)?.durationSec !== null, true);
+});
+
+test("isOsError: errno か syscall を持つものだけがOSのエラー", () => {
+  const sys = Object.assign(new Error("x"), { code: "EACCES", errno: -13, syscall: "open" });
+  const internal = Object.assign(new RangeError("x"), { code: "ERR_OUT_OF_RANGE" });
+  assert.equal(isOsError(sys), true);
+  assert.equal(isOsError(internal), false);
+  assert.equal(isOsError(new Error("x")), false);
+  assert.equal(isOsError("x"), false);
 });
 
 test("形式として解析できないファイルは非対応としてキャッシュされ、計り直さない", async (t) => {
