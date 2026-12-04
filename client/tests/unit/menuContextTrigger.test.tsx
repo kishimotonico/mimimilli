@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Menu } from "@ark-ui/react/menu";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   MenuPopup,
   MotionContextMenu,
@@ -67,6 +67,21 @@ describe("MotionContextMenu", () => {
     });
     expect(notPrevented).toBe(false);
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
+  it("メニューキー（座標の無い contextmenu）では対象を確定してから開き、Esc で戻し先へフォーカスを戻す", async () => {
+    const user = userEvent.setup();
+    const resolve = vi.fn(rowOnly);
+    render(<TestMenu resolve={resolve} />);
+    const row = screen.getByTestId("row");
+    row.focus();
+
+    fireEvent.contextMenu(row);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    await screen.findByRole("menu");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(row).toHaveFocus();
   });
 
   it("確定できない場所では閉じたまま開かない", async () => {

@@ -168,6 +168,7 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 - 退出中も `data-state` が `open` のままなので、退出中かどうかは `useIsPresent()` で見る
 - Ark UI の内部挙動に依存している点。更新のたびに実ブラウザで確かめる（手順は TASK-530 の実装メモ）
   - `restoreFocus: false` の CLOSE を `service.send` で送る（外へのフォーカス移動と `MenuLayerItem`）。メニューの open は制御しない。制御モードで `restoreFocus: false` を効かせるには、zag が `CONTROLLED.CLOSE` へ直前のイベントを `previousEvent` として引き継ぐ内部仕様にも頼ることになり、依存点が増えるため
+  - 右クリックメニューのメニューキー・Shift+F10 では、ContextTrigger の `onContextMenu` が送るのと同じ `CONTEXT_MENU`（起点の `point` 付き）を `service.send` で送る。座標の無い `contextmenu` から ContextTrigger の経路で開くと、起点が画面の左上になるため
   - トリガーが `defaultPrevented` と `data-disabled` を見て開かない（無効と `interceptOpen`）
   - 出現の起点を、zag が positioner に出す `--transform-origin` に頼る
   - zag の toast group が region を dismissable の branch に登録し、ダイアログの外側の操作から外れること（トーストの操作でダイアログが閉じない）
