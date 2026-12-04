@@ -33,6 +33,13 @@ describe("neighborInCachedWorks", () => {
     expect(neighborInCachedWorks(queryClient, view, "", "c")).toBe("b");
   });
 
+  it("複数が消えるときは、消えない作品のうち先頭の消える作品の次（無ければ前）を返す", () => {
+    const queryClient = seed([["a", "b", "c", "d"]]);
+    expect(neighborInCachedWorks(queryClient, view, "", ["b", "c"])).toBe("d");
+    expect(neighborInCachedWorks(queryClient, view, "", ["c", "d"])).toBe("b");
+    expect(neighborInCachedWorks(queryClient, view, "", ["a", "b", "c", "d"])).toBeNull();
+  });
+
   it("作品が見つからない、キャッシュが無い、works 以外の一覧のときは null", () => {
     const queryClient = seed([["a", "b"]]);
     expect(neighborInCachedWorks(queryClient, view, "", "x")).toBeNull();

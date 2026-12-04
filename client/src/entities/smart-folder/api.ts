@@ -10,6 +10,8 @@ import {
   smartFolderListSchema,
   smartFolderSchema,
   worksPageSchema,
+  workIdsResponseSchema,
+  type WorkIdsResponse,
   type GroupSortId,
   type GroupValueItem,
   type GroupBy,
@@ -70,17 +72,41 @@ export interface SmartFolderWorksParams {
   scanChange?: WorkChangeKind;
 }
 
-export async function getSmartFolderWorks(
-  id: string,
-  params: SmartFolderWorksParams,
-  options?: { signal?: AbortSignal },
-): Promise<WorksPage> {
+export type SmartFolderWorkIdsParams = Pick<
+  SmartFolderWorksParams,
+  "q" | "tags" | "group" | "sort" | "seed"
+>;
+
+/** 作品一覧と作品ID一覧が共有する、結果の集合と並びを決めるクエリ */
+function worksSelectionSearchParams(params: SmartFolderWorkIdsParams): URLSearchParams {
   const p = new URLSearchParams();
   if (params.q) p.set("q", params.q);
   for (const tag of params.tags) p.append("tags", tag);
   if (params.group !== null) p.set("group", params.group);
   p.set("sort", params.sort);
   if (params.sort === "random" && params.seed !== undefined) p.set("seed", String(params.seed));
+  return p;
+}
+
+/** 作品一覧（getSmartFolderWorks）と同じ条件・並びの作品IDと、そのうちお気に入りの作品ID。ページングなし */
+export async function getSmartFolderWorkIds(
+  id: string,
+  params: SmartFolderWorkIdsParams,
+  options?: { signal?: AbortSignal },
+): Promise<WorkIdsResponse> {
+  return getParsed(
+    workIdsResponseSchema,
+    `${folderPath(id)}/work-ids?${worksSelectionSearchParams(params).toString()}`,
+    options,
+  );
+}
+
+export async function getSmartFolderWorks(
+  id: string,
+  params: SmartFolderWorksParams,
+  options?: { signal?: AbortSignal },
+): Promise<WorksPage> {
+  const p = worksSelectionSearchParams(params);
   p.set("page", String(params.page));
   p.set("limit", String(params.limit));
   if (params.scanRecord) p.set("scanRecord", params.scanRecord);

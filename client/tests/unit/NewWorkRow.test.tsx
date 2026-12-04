@@ -15,6 +15,7 @@ const work: WorkListItem = {
   title: "作品",
   cover: null,
   status: "ok",
+  placementKind: "folder",
   totalDurationSec: null,
   trackCount: 3,
   bookmarked: false,

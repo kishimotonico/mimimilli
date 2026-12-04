@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { useCallback, useState, type ComponentProps } from "react";
 import { AnimatePresence } from "motion/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { NormalizedTag, Work } from "@mimimilli/shared";
@@ -7,6 +7,7 @@ import type { useLibraryPreviewActions } from "../model/useLibraryPreviewActions
 import WorkGrid from "./WorkGrid";
 import WorkListPane from "./WorkListPane";
 import PreviewPaneSlide from "./PreviewPaneSlide";
+import WorkBulkUnregisterFlow from "./WorkBulkUnregisterFlow";
 import type { WorkResultsProps } from "./workResultsProps";
 import { DataIntegrityWarningBanner } from "./DataIntegrityWarningBanner";
 import { HasErrorBulkUnregisterBanner } from "./HasErrorBulkUnregisterBanner";
@@ -29,6 +30,7 @@ interface LibraryResultsPaneProps {
   workDetailQuery: Pick<UseQueryResult<Work>, "isPending" | "isError" | "refetch">;
   previewActions: ReturnType<typeof useLibraryPreviewActions>;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
+  workIds: WorkResultsProps["workIds"];
 }
 
 /** LibraryWorksBoundary配下の結果面（バナー・作品一覧・選択中作品プレビュー）をまとめる。 */
@@ -47,7 +49,14 @@ export default function LibraryResultsPane({
   workDetailQuery,
   previewActions,
   onTagClick,
+  workIds,
 }: LibraryResultsPaneProps) {
+  const [unregisterIds, setUnregisterIds] = useState<readonly string[] | null>(null);
+  const startUnregister = useCallback(
+    (ids: readonly string[]) => setUnregisterIds((current) => current ?? ids),
+    [],
+  );
+
   const resultsBanner = isErrorRow ? (
     <div className="flex flex-col gap-2">
       <DataIntegrityWarningBanner />
@@ -68,6 +77,8 @@ export default function LibraryResultsPane({
       onLoadMore: () => void result.fetchNextPage(),
     },
     emptyState: { searchQuery, onClearSearch },
+    workIds,
+    unregister: { start: startUnregister, busy: unregisterIds !== null },
   };
 
   return (
@@ -103,6 +114,14 @@ export default function LibraryResultsPane({
           )}
         </AnimatePresence>
       </div>
+      {unregisterIds && (
+        <WorkBulkUnregisterFlow
+          ids={unregisterIds}
+          nav={nav}
+          works={result.works}
+          onDone={() => setUnregisterIds(null)}
+        />
+      )}
     </>
   );
 }

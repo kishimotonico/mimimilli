@@ -4,6 +4,7 @@ import {
   dlsiteFetchStateOfResolution,
   projectDlsiteState,
   toDlsiteLinkageStatus,
+  workPlacementOf,
 } from "@mimimilli/shared";
 import type {
   DlsiteWorkInfo,
@@ -249,10 +250,11 @@ export function applyFixtureCachedCover(
 /** 作品レコードとlinkage・取得キャッシュから、API向けの合成済みWorkSummaryを読み出し時に組み立てる。
  *  合成結果はどこにも保存しない。 */
 export function composeWork(state: FixtureState, record: FixtureWorkRecord): WorkSummary {
-  const { metaPath: _metaPath, ...summary } = record;
+  const { metaPath, ...summary } = record;
   const linkage = dlsiteLinkageOf(state, record.id);
   return {
     ...summary,
+    placementKind: workPlacementOf(metaPath).kind,
     dlsite: projectDlsiteState(linkage, dlsiteFetchFailureFor(state, linkage.rjCode)),
   };
 }
@@ -262,7 +264,7 @@ export function composeWorks(state: FixtureState): WorkSummary[] {
 }
 
 /** 契約テスト用の作品。fixture の作品レコードと同じく metaPath を持つ */
-export type FixtureSeedWork = WorkSummary & { metaPath: string };
+export type FixtureSeedWork = Omit<WorkSummary, "placementKind"> & { metaPath: string };
 
 export interface FixtureAdapterOptions {
   /** データシナリオ（省略時 "default"）。不明なIDはエラー */

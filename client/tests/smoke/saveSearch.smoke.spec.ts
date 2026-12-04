@@ -207,10 +207,10 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
       name: "複製",
       open: async () => {
         await railRow(page, "ランダム").click();
-        await rail(page).getByRole("button", { name: "追加", exact: true }).click();
-        await page.getByRole("menu").getByRole("menuitem", { name: "「ランダム」を複製" }).click();
+        await railRow(page, "ランダム").click({ button: "right" });
+        await page.getByRole("menu").getByRole("menuitem", { name: "複製…" }).click();
       },
-      returned: () => rail(page).getByRole("button", { name: "追加", exact: true }),
+      returned: () => rail(page).locator('[aria-current="true"]'),
     },
     {
       name: "新規保存（サイドバー開）",

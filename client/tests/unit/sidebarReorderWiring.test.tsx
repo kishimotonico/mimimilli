@@ -65,6 +65,7 @@ describe("サイドバーの並べ替えの保存中のロック", () => {
             onOpenFolder={vi.fn()}
             onOpenGroupValue={vi.fn()}
             onAddTag={vi.fn()}
+            onDropWorks={vi.fn()}
             stats={{ status: "loading" }}
           />
         </div>

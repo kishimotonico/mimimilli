@@ -1,8 +1,13 @@
 // 作品関連: GET/PATCH/DELETE /works/:id, /works/:id/resume, /works/:id/last-played, /works/:id/play-history,
 //          POST /works/:id/playback-preparation,
-//          GET /tags, POST /export, POST /works, GET /works/register-preview
+//          GET /tags, POST /export, POST /works, GET /works/register-preview,
+//          POST /works/bulk/{bookmark,tags/add,tags/remove,tag-counts,unregister}（ADR-0045）
 import { Hono } from "hono";
+import type { ZodError } from "zod";
 import {
+  workBulkBookmarkBodySchema,
+  workBulkIdsBodySchema,
+  workBulkTagBodySchema,
   normalizeTag,
   playHistorySchema,
   resumeBodySchema,
@@ -18,6 +23,7 @@ import {
 } from "@mimimilli/shared";
 import { InvalidResumeError, WorkRegisterError } from "../errors.ts";
 import type { DataAdapter } from "../adapter/index.ts";
+import { disableIdleTimeout } from "../lib/idleTimeout.ts";
 import { conflict, invalidRequest, notFound, throwSourceCommandError } from "../lib/httpError.ts";
 import { readJsonBody } from "../lib/jsonBody.ts";
 
@@ -39,6 +45,11 @@ function parseWorkTagPath(c: {
   const normalized = normalizeTag(parsed.data);
   if (normalized === null) invalidRequest("空になるタグは登録できません");
   return normalized;
+}
+
+/** タグの検証エラーは、スキーマが返す文言（登録できない理由）をそのまま返す */
+function tagBodyMessage(fallback: string): (error: ZodError) => string {
+  return (error) => error.issues.find((issue) => issue.path[0] === "tag")?.message ?? fallback;
 }
 
 export function worksRoute(adapter: DataAdapter): Hono {
@@ -96,6 +107,46 @@ export function worksRoute(adapter: DataAdapter): Hono {
     }
   });
 
+  app.post("/works/bulk/bookmark", async (c) => {
+    const { ids, bookmarked } = await readJsonBody(
+      c,
+      workBulkBookmarkBodySchema,
+      "お気に入りの一括更新の内容が不正です",
+    );
+    return c.json(await adapter.bulkPatchBookmark(ids, bookmarked));
+  });
+
+  app.post("/works/bulk/tags/add", async (c) => {
+    disableIdleTimeout(c);
+    const { ids, tag } = await readJsonBody(
+      c,
+      workBulkTagBodySchema,
+      tagBodyMessage("タグの一括付与の内容が不正です"),
+    );
+    return c.json(await adapter.bulkAddWorkTag(ids, tag));
+  });
+
+  app.post("/works/bulk/tags/remove", async (c) => {
+    disableIdleTimeout(c);
+    const { ids, tag } = await readJsonBody(
+      c,
+      workBulkTagBodySchema,
+      tagBodyMessage("タグの一括解除の内容が不正です"),
+    );
+    return c.json(await adapter.bulkRemoveWorkTag(ids, tag));
+  });
+
+  app.post("/works/bulk/tag-counts", async (c) => {
+    const { ids } = await readJsonBody(c, workBulkIdsBodySchema, "作品IDの一覧が不正です");
+    return c.json({ counts: await adapter.countWorkTags(ids) });
+  });
+
+  app.post("/works/bulk/unregister", async (c) => {
+    disableIdleTimeout(c);
+    const { ids } = await readJsonBody(c, workBulkIdsBodySchema, "作品IDの一覧が不正です");
+    return c.json(await adapter.bulkUnregisterWorks(ids));
+  });
+
   // ":id" と衝突するため、GET /works/:id より前で定義する
   app.get("/works/missing-count", async (c) => {
     const count = await adapter.countMissingWorks();
@@ -103,6 +154,7 @@ export function worksRoute(adapter: DataAdapter): Hono {
   });
 
   app.post("/works/unregister-missing", async (c) => {
+    disableIdleTimeout(c);
     return c.json(await adapter.unregisterMissingWorks());
   });
 

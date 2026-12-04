@@ -9,9 +9,13 @@ import type {
   Work,
   WorkBookmarkPatch,
   WorkBookmarkResult,
+  WorkBulkChangeResult,
+  WorkBulkTagResult,
+  WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkCreateResponse,
   WorkEditSnapshot,
+  WorkIdsResponse,
   WorkRegisterPreview,
   WorkSourceMutationResult,
   WorkSourcePatch,
@@ -19,7 +23,12 @@ import type {
   WorksPage,
   UnregisterMissingWorksResult,
 } from "@mimimilli/shared";
-import type { ConditionGroupQuery, ConditionWorksQuery, EvalContext } from "./condition.ts";
+import type {
+  ConditionGroupQuery,
+  ConditionWorkIdsQuery,
+  ConditionWorksQuery,
+  EvalContext,
+} from "./condition.ts";
 
 export interface WorkAdapter {
   /** 条件の木に一致する作品の一覧（ADR-0040）。now は route が1リクエストにつき1回作る */
@@ -53,6 +62,18 @@ export interface WorkAdapter {
   patchWorkBookmark(id: string, patch: WorkBookmarkPatch): Promise<WorkBookmarkResult | null>;
   addWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null>;
   removeWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null>;
+  /** 作品一覧と同じ条件・並びの作品IDと、そのうちお気に入りの作品ID（ページングなし） */
+  listWorkIds(query: ConditionWorkIdsQuery, ctx: EvalContext): Promise<WorkIdsResponse>;
+  /** お気に入りの一括設定。値が変わった作品と、存在しない作品を返す */
+  bulkPatchBookmark(ids: readonly string[], bookmarked: boolean): Promise<WorkBulkChangeResult>;
+  /** 作品ごとに正本を読んで書く。付いている作品は changedIds に入れない。失敗しても残りを続ける */
+  bulkAddWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkTagResult>;
+  /** bulkAddWorkTag の逆。付いていない作品は changedIds に入れない */
+  bulkRemoveWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkTagResult>;
+  /** 登録解除。失敗しても残りを続け、存在しない作品は failedIds に入れる */
+  bulkUnregisterWorks(ids: readonly string[]): Promise<WorkBulkUnregisterResult>;
+  /** 対象の作品のうち、タグごとに付いている作品数 */
+  countWorkTags(ids: readonly string[]): Promise<Record<string, number>>;
   saveResume(id: string, body: ResumeBody): Promise<boolean>;
   touchLastPlayed(id: string): Promise<boolean>;
   /** 再開位置と lastPlayedAt を消し、消す前の値を返す。存在しなければ null */

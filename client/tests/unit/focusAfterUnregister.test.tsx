@@ -3,7 +3,10 @@ import { Provider, createStore } from "jotai";
 import { afterEach, describe, expect, it } from "vitest";
 import { focusListOnReturnAtom } from "../../src/features/library/model/focusListOnReturnAtom";
 import { useFocusListOnReturn } from "../../src/features/library/ui/useFocusListOnReturn";
-import { focusListAfterRemoval } from "../../src/features/library/ui/focusListEntry";
+import {
+  focusListAfterFailedRemoval,
+  focusListAfterRemoval,
+} from "../../src/features/library/ui/focusListEntry";
 import { deselectLibraryWorkIfSelected } from "../../src/entities/library/model/libraryRouteTransitions";
 import type { AppRoute } from "../../src/entities/navigation/model/appRoute";
 
@@ -44,6 +47,17 @@ describe("登録解除後のフォーカス", () => {
     list(["a", "b"]);
     document.getElementById("other")?.focus();
     focusListAfterRemoval("b", false);
+    expect(document.activeElement).toBe(document.getElementById("other"));
+  });
+
+  it("解除できなかった作品があれば、フォーカスが一覧の別の行にあってもその先頭へ移し、一覧の外なら動かさない", () => {
+    list(["a", "b", "c"]);
+    document.querySelector<HTMLElement>('[data-work-id="c"]')?.focus();
+    focusListAfterFailedRemoval("b", false);
+    expect(document.activeElement).toBe(document.querySelector('[data-work-id="b"]'));
+
+    document.getElementById("other")?.focus();
+    focusListAfterFailedRemoval("a", false);
     expect(document.activeElement).toBe(document.getElementById("other"));
   });
 

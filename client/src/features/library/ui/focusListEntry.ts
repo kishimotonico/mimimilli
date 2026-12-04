@@ -2,14 +2,16 @@ import { isFocusLost } from "../../../shared/lib/isFocusLost";
 
 /** 一覧の移し先。一覧（[data-work-list]）は画面に1つだけ描画される前提で document から探す。指定した行（描画されていれば）、無ければ roving の行（tabindex=0）、行が無ければ（空の一覧）コンテナ */
 export function focusListEntry(workId: string | null = null) {
+  findListEntry(workId)?.focus({ preventScroll: true });
+}
+
+export function findListEntry(workId: string | null = null): HTMLElement | null {
   const list = document.querySelector<HTMLElement>("[data-work-list]");
   const row =
     workId === null
       ? null
       : list?.querySelector<HTMLElement>(`[data-work-id="${CSS.escape(workId)}"]`);
-  (row ?? list?.querySelector<HTMLElement>("[data-work-id][tabindex='0']") ?? list)?.focus({
-    preventScroll: true,
-  });
+  return row ?? list?.querySelector<HTMLElement>("[data-work-id][tabindex='0']") ?? list ?? null;
 }
 
 /**
@@ -18,4 +20,13 @@ export function focusListEntry(workId: string | null = null) {
  */
 export function focusListAfterRemoval(workId: string | null, wasInRemovedRoot: boolean) {
   if (wasInRemovedRoot || isFocusLost()) focusListEntry(workId);
+}
+
+/**
+ * 解除できなかった作品の先頭へ、カーソルとそろえてフォーカスを移す（roving の矢印の起点を食い違わせない）。
+ * 一覧の中の別の行にあっても移す。ユーザーが一覧の外へ移していたら動かさない
+ */
+export function focusListAfterFailedRemoval(workId: string, wasInRemovedRoot: boolean) {
+  const inList = document.activeElement?.closest("[data-work-list]") != null;
+  if (inList || wasInRemovedRoot || isFocusLost()) focusListEntry(workId);
 }

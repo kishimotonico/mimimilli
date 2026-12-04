@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import LibrarySidebar from "../../src/features/library/ui/LibrarySidebar";
 import LibraryView from "../../src/features/library/ui/LibraryView";
+import { LibraryBulkActionsProvider } from "../../src/features/library/ui/LibraryBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
 import { apiError, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
@@ -19,10 +20,14 @@ function renderLibrary() {
         JotaiProvider,
         { store: createStore() },
         createElement(
-          LibraryNavigationProvider,
+          LibraryBulkActionsProvider,
           null,
-          createElement(LibrarySidebar),
-          createElement(LibraryView, { dockedBarActive: false }),
+          createElement(
+            LibraryNavigationProvider,
+            null,
+            createElement(LibrarySidebar),
+            createElement(LibraryView, { dockedBarActive: false }),
+          ),
         ),
       ),
     ),

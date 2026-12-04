@@ -216,3 +216,8 @@ export function backToLibraryValueList(route: AppRoute): Transition | null {
   if (route.library.group === null) return null;
   return { route: withLibrary(route, { group: null, selectedWorkId: null }) };
 }
+
+/** 選択中の作品を id（null なら無し）に合わせる（補正）。履歴は積まない */
+export function setLibrarySelectedWork(route: AppRoute, id: string | null): LibraryRoute | null {
+  return route.library.selectedWorkId === id ? null : { ...route.library, selectedWorkId: id };
+}

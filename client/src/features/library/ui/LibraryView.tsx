@@ -9,10 +9,16 @@ import { useLibraryNavigation, type ReadyLibraryNavigation } from "../model/useL
 import {
   useLibraryDebouncedSearchQuery,
   useLibrarySupportingQueries,
+  useLibraryWorkIds,
   useMissingWorksCountQuery,
 } from "../model/useLibraryQueries";
 import { useSaveSearch } from "../model/useSaveSearch";
-import { folderWorksResetKey } from "../model/folderWorksRequest";
+import {
+  useReconcileWorkSelection,
+  useWorkSelection,
+  useWorkSelectionLifecycle,
+} from "../model/useWorkSelection";
+import { folderWorksResetKey, workSelectionScopeKey } from "../model/folderWorksRequest";
 import { useLibrarySelectionCleanup } from "../model/useLibrarySelectionCleanup";
 import { useLibraryPreviewActions } from "../model/useLibraryPreviewActions";
 import GroupValueList from "./GroupValueList";
@@ -87,6 +93,10 @@ function LibraryViewBody({
 
   const showGrid = viewMode === "grid";
   const saveSearch = useSaveSearch(nav);
+  const workSelection = useWorkSelection();
+  useWorkSelectionLifecycle(workSelectionScopeKey(view));
+  const workIds = useLibraryWorkIds(view, debouncedSearchQuery, workSelection.count >= 2);
+  useReconcileWorkSelection(workIds.data?.ids);
 
   useLibrarySelectionCleanup({
     nav,
@@ -118,6 +128,7 @@ function LibraryViewBody({
             onAddTag={nav.addTag}
             onRemoveTag={nav.removeTag}
             worksTotal={view.kind === "works" ? worksTotal : undefined}
+            selection={{ count: workSelection.count, onClear: workSelection.clear }}
             valueList={
               view.kind === "value-list"
                 ? {
@@ -168,6 +179,7 @@ function LibraryViewBody({
           >
             {(result, isPending) => (
               <LibraryResultsPane
+                workIds={workIds}
                 nav={nav}
                 result={result}
                 worksQueryKey={folderWorksResetKey(view, debouncedSearchQuery)}

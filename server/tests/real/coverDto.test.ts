@@ -28,6 +28,7 @@ function seedMeasuredCoverWork(input: {
     coverKind: "measured" as const,
     coverImage: "cover.jpg",
     status: "ok" as const,
+    placementKind: "folder" as const,
     physicalPath: input.physicalPath,
     totalDurationSec: 60,
     addedAt: input.addedAt,

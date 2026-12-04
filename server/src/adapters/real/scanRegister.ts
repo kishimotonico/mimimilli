@@ -171,6 +171,7 @@ async function assembleWorkForUpsert(
     defaultPlaylistId: meta.defaultPlaylistId,
     createdAt: meta.createdAt ?? null,
     status: "ok",
+    placementKind: placement.placement.kind,
     physicalPath: placement.physicalPath,
     totalDurationSec: null,
     addedAt: existing?.addedAt ?? new Date().toISOString(),
@@ -285,15 +286,17 @@ export function buildProbeCache(
     )
       continue;
     if (entry.cachedStatus === "error") continue;
-    const { mediaRoot } = entry.placement.placement;
-    for (const playlist of entry.meta.playlists) {
-      for (const track of playlist.tracks) {
-        checkAbort();
-        trackPaths.push(join(mediaRoot, track.file));
-      }
-    }
+    checkAbort();
+    trackPaths.push(...trackPathsOf(entry));
   }
   return query.fetchProbeCache(trackPaths);
+}
+
+export function trackPathsOf(entry: PreparedMeta): string[] {
+  const { mediaRoot } = entry.placement.placement;
+  return entry.meta.playlists.flatMap((playlist) =>
+    playlist.tracks.map((track) => join(mediaRoot, track.file)),
+  );
 }
 
 export function handleMetaParseError(
@@ -409,7 +412,7 @@ export async function registerMetaFile(
   }
 
   const probeCacheForWork =
-    full || cachedStatus === "error" ? new Map<string, ProbeCacheEntry>() : probeCache;
+    cachedStatus === "error" ? new Map<string, ProbeCacheEntry>() : probeCache;
 
   const { resolvedPlaylists, invalidStartTracks } = await resolvePlaylistDurations(
     db,

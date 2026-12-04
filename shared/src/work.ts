@@ -164,11 +164,16 @@ export type WorkStatus = z.infer<typeof workStatusSchema>;
 
 export type { Cover } from "./cover.ts";
 
+/** 作品の配置形式。folder は作品フォルダー、audio-file は音声ファイル単体（WorkPlacement.kind と同じ値） */
+export const workPlacementKindSchema = z.enum(["folder", "audio-file"]);
+export type WorkPlacementKind = z.infer<typeof workPlacementKindSchema>;
+
 export const workSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
   cover: coverSchema,
   status: workStatusSchema,
+  placementKind: workPlacementKindSchema,
   physicalPath: z.string(),
   /** デフォルトプレイリストの合計再生時間（秒）。未解決トラックを1件でも含む場合はnull（未知）。 */
   totalDurationSec: z.number().nullable(),
@@ -196,6 +201,7 @@ export const workListItemSchema = z.object({
   title: z.string(),
   cover: coverSchema,
   status: workStatusSchema,
+  placementKind: workPlacementKindSchema,
   totalDurationSec: z.number().nullable(),
   trackCount: z.number().int().nonnegative(),
   bookmarked: z.boolean(),
@@ -246,6 +252,7 @@ export function toWorkListItem(work: WorkSummary, root: string): WorkListItem {
     title: work.title,
     cover: work.cover,
     status: work.status,
+    placementKind: work.placementKind,
     totalDurationSec: work.totalDurationSec,
     trackCount: work.trackCount,
     bookmarked: work.bookmarked,

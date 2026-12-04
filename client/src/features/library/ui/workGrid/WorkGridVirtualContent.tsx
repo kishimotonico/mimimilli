@@ -3,17 +3,22 @@ import type { WorkListItem } from "@mimimilli/shared";
 import type { VirtualItem, Virtualizer } from "@tanstack/react-virtual";
 import type { JustifiedLayout } from "../../model/justifiedLayout";
 import type { GridArrowKey } from "../../../../shared/lib/gridNavigation";
+import type { ListNavMoveOptions } from "../../../../shared/ui/useListKeyboardNav";
 import WorkGridRow from "../WorkGridRow";
+import type { WorkSelectModifiers } from "../useWorkListSelection";
+import type { WorkDragSource } from "../useWorkDragSource";
 import type { JustifiedRowGroup } from "./justifiedRows";
 
 interface RowTileProps {
-  selectedWorkId: string | null;
+  selectedIds: ReadonlySet<string>;
+  cursorId: string | null;
   playingWorkId: string | null;
   isPlaybackActive: boolean;
   safeTileSize: number;
   rovingIndex: number;
-  onWorkSelect: (id: string) => void;
-  onTileArrowKey: (flatIndex: number, key: GridArrowKey) => void;
+  onWorkSelect: (id: string, modifiers: WorkSelectModifiers) => void;
+  onTileArrowKey: (flatIndex: number, key: GridArrowKey, options: ListNavMoveOptions) => void;
+  dragSource: WorkDragSource | null;
 }
 
 interface WorkGridVirtualContentProps {

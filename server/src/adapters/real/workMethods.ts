@@ -13,6 +13,9 @@ import type {
   Work,
   WorkBookmarkPatch,
   WorkBookmarkResult,
+  WorkBulkChangeResult,
+  WorkBulkTagResult,
+  WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkCreateResponse,
   WorkEditSnapshot,
@@ -24,6 +27,7 @@ import type {
 } from "@mimimilli/shared";
 import type {
   ConditionGroupQuery,
+  ConditionWorkIdsQuery,
   ConditionWorksQuery,
   EvalContext,
 } from "../../adapter/condition.ts";
@@ -46,23 +50,36 @@ import { identityConflictMetaPath, identityConflictPathOf, resolveWithin } from 
 import { Scanner } from "./scanner.ts";
 import { logDataIntegritySkips, toDataIntegrityWarning } from "./dataIntegrity.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
+import { createEventLoopYielder } from "../../lib/eventLoopYield.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
 import { getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
 import { naturalCompare } from "./naturalCompare.ts";
 import {
+  isPerFileFsError,
+  isWorkSourceError,
   mapMetaReadError,
   mutateVerifiedMetaSource,
   mutationResultFromOutcome,
   projectVerifiedSource,
   readVerifiedEditSource,
   toEditSnapshot,
+  type VerifiedMetaSource,
 } from "./workEditSource.ts";
 import { registrationTargetOfPath } from "./registrationTarget.ts";
-import { buildWorkRegisterPreview, createWorkFromPath, unregisterWork } from "./workRegister.ts";
+import {
+  buildWorkRegisterPreview,
+  createWorkFromPath,
+  MetaUnregisterError,
+  unregisterWork,
+} from "./workRegister.ts";
+import { chunk } from "./workQuerySql.ts";
 
 const scanLogger = getCategoryLogger("scan");
+
+/** 一括投影の1回あたりの作品数。1回の公開トランザクションと保持するメタの量を抑える */
+const BULK_PROJECTION_CHUNK_SIZE = 500;
 
 export function createWorkMethods(deps: {
   db: Db;
@@ -134,6 +151,126 @@ export function createWorkMethods(deps: {
   ): Promise<WorkSourceMutationResult | null> {
     if (!verified) return null;
     return projectVerifiedSource(scanner, verified);
+  }
+
+  /** 単体・一括のタグ操作の共通処理。値が変わったときだけ正本を書き、changed で知らせる。作品が無ければ verified は null */
+  function writeWorkTag(
+    id: string,
+    tag: NormalizedTag,
+    mode: "add" | "remove",
+  ): { verified: VerifiedMetaSource | null; changed: boolean } {
+    let changed = false;
+    const verified = mutateVerifiedMetaSource(catalog, id, (source) => {
+      const has = source.meta.tags.some((existing) => tagEquals(existing, tag));
+      if (has === (mode === "add")) return source.bytes;
+      changed = true;
+      const raw = JSON.parse(source.bytes.toString("utf-8")) as Record<string, unknown>;
+      raw.tags =
+        mode === "add"
+          ? [...source.meta.tags, tag]
+          : source.meta.tags.filter((existing) => !tagEquals(existing, tag));
+      return encodeMetaRaw(raw);
+    });
+    return { verified, changed };
+  }
+
+  async function changeWorkTag(
+    id: string,
+    tag: NormalizedTag,
+    mode: "add" | "remove",
+  ): Promise<WorkSourceMutationResult | null> {
+    const { verified } = writeWorkTag(id, tag, mode);
+    return verified ? projectVerifiedSource(scanner, verified) : null;
+  }
+
+  /**
+   * 作品ごとに source を読んでその revision で書き、投影はまとめて行う。
+   * その作品だけの失敗（作品が無い・source の読み込み失敗や競合）は failedIds に入れて残りを続け、それ以外の例外は投げる
+   */
+  async function bulkChangeWorkTag(
+    ids: readonly string[],
+    tag: NormalizedTag,
+    mode: "add" | "remove",
+  ): Promise<WorkBulkTagResult> {
+    const changedIds: string[] = [];
+    const failedIds: string[] = [];
+    const pendingIds: string[] = [];
+    const written: VerifiedMetaSource[] = [];
+    const yieldToEventLoop = createEventLoopYielder();
+    const flushWritten = async (): Promise<void> => {
+      pendingIds.push(...(await projectWritten(written.splice(0))));
+    };
+    try {
+      for (const id of ids) {
+        await yieldToEventLoop();
+        try {
+          const { verified, changed } = writeWorkTag(id, tag, mode);
+          if (!verified) failedIds.push(id);
+          else if (changed) {
+            changedIds.push(id);
+            written.push(verified);
+          }
+        } catch (error) {
+          if (!isWorkSourceError(error) && !isPerFileFsError(error)) throw error;
+          scanLogger.warn("タグの一括操作で作品を処理できませんでした", {
+            workId: id,
+            error: errorMessage(error),
+          });
+          failedIds.push(id);
+        }
+        if (written.length >= BULK_PROJECTION_CHUNK_SIZE) await flushWritten();
+      }
+    } finally {
+      // 全体の失敗で止まるときも、書けた source は一覧へ反映してから例外を返す
+      await flushWritten();
+    }
+    return { changedIds, failedIds, pendingIds };
+  }
+
+  /** 一覧へ反映できなかった（published にならなかった）作品のIDを返す */
+  async function projectWritten(written: readonly VerifiedMetaSource[]): Promise<string[]> {
+    const pendingIds: string[] = [];
+    for (const part of chunk([...written], BULK_PROJECTION_CHUNK_SIZE)) {
+      const outcomes = await scanner.projectPreparedBatch(
+        part.map((verified) => prepareSingleMeta(verified.metaPath, verified.source)),
+        [],
+        { reuseProbeCache: true },
+      );
+      outcomes.forEach((outcome, index) => {
+        if (outcome.status === "published") return;
+        const workId = part[index]!.source.meta.id;
+        pendingIds.push(workId);
+        scanLogger.warn("タグの一括操作の一覧への反映が保留になりました", {
+          workId,
+          reason: outcome.reason,
+        });
+      });
+    }
+    return pendingIds;
+  }
+
+  /** onlyMissing: 解除の直前に今も missing の作品だけを対象にし、戻った作品は結果に含めず飛ばす */
+  async function unregisterEach(
+    ids: readonly string[],
+    options: { onlyMissing?: boolean } = {},
+  ): Promise<WorkBulkUnregisterResult> {
+    const root = requireRoot();
+    const deletedIds: string[] = [];
+    const failedIds: string[] = [];
+    const yieldToEventLoop = createEventLoopYielder();
+    for (const id of ids) {
+      await yieldToEventLoop();
+      if (options.onlyMissing && query.getWorkStatuses([id]).get(id) !== "missing") continue;
+      try {
+        if (unregisterWork(catalog, user, root, id)) deletedIds.push(id);
+        else failedIds.push(id);
+      } catch (error) {
+        if (!(error instanceof MetaUnregisterError) && !isPerFileFsError(error)) throw error;
+        scanLogger.warn("登録解除できませんでした", { workId: id, error: errorMessage(error) });
+        failedIds.push(id);
+      }
+    }
+    return { deletedIds, failedIds };
   }
 
   return {
@@ -304,19 +441,10 @@ export function createWorkMethods(deps: {
     },
 
     async unregisterMissingWorks(): Promise<UnregisterMissingWorksResult> {
-      const ids = query.listWorkIdsByStatus("missing");
-      const root = requireRoot();
-      const deletedWorkIds: string[] = [];
-      let failedCount = 0;
-      for (const id of ids) {
-        try {
-          if (unregisterWork(catalog, user, root, id)) deletedWorkIds.push(id);
-          else failedCount++;
-        } catch {
-          failedCount++;
-        }
-      }
-      return { deletedCount: deletedWorkIds.length, failedCount };
+      const { deletedIds, failedIds } = await unregisterEach(query.listWorkIdsByStatus("missing"), {
+        onlyMissing: true,
+      });
+      return { deletedCount: deletedIds.length, failedCount: failedIds.length };
     },
 
     async patchWorkSource(
@@ -347,29 +475,48 @@ export function createWorkMethods(deps: {
     },
 
     async addWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null> {
-      return persistSourceMutation(
-        mutateVerifiedMetaSource(catalog, id, (source) => {
-          if (source.meta.tags.some((existing) => tagEquals(existing, tag))) {
-            return source.bytes;
-          }
-          const raw = JSON.parse(source.bytes.toString("utf-8")) as Record<string, unknown>;
-          raw.tags = [...source.meta.tags, tag];
-          return encodeMetaRaw(raw);
-        }),
-      );
+      return changeWorkTag(id, tag, "add");
     },
 
     async removeWorkTag(id: string, tag: NormalizedTag): Promise<WorkSourceMutationResult | null> {
-      return persistSourceMutation(
-        mutateVerifiedMetaSource(catalog, id, (source) => {
-          if (!source.meta.tags.some((existing) => tagEquals(existing, tag))) {
-            return source.bytes;
-          }
-          const raw = JSON.parse(source.bytes.toString("utf-8")) as Record<string, unknown>;
-          raw.tags = source.meta.tags.filter((existing) => !tagEquals(existing, tag));
-          return encodeMetaRaw(raw);
-        }),
-      );
+      return changeWorkTag(id, tag, "remove");
+    },
+
+    async bulkAddWorkTag(ids: readonly string[], tag: NormalizedTag): Promise<WorkBulkTagResult> {
+      return bulkChangeWorkTag(ids, tag, "add");
+    },
+
+    async bulkRemoveWorkTag(
+      ids: readonly string[],
+      tag: NormalizedTag,
+    ): Promise<WorkBulkTagResult> {
+      return bulkChangeWorkTag(ids, tag, "remove");
+    },
+
+    async bulkPatchBookmark(
+      ids: readonly string[],
+      bookmarked: boolean,
+    ): Promise<WorkBulkChangeResult> {
+      const existing = catalog.existingWorkIds(ids);
+      return {
+        changedIds: user.setBookmarkedBulk(
+          ids.filter((id) => existing.has(id)),
+          bookmarked,
+        ),
+        failedIds: ids.filter((id) => !existing.has(id)),
+      };
+    },
+
+    async bulkUnregisterWorks(ids: readonly string[]): Promise<WorkBulkUnregisterResult> {
+      return unregisterEach(ids);
+    },
+
+    async countWorkTags(ids: readonly string[]): Promise<Record<string, number>> {
+      return query.countTagsOfWorks([...ids]);
+    },
+
+    async listWorkIds(idsQuery: ConditionWorkIdsQuery, ctx: EvalContext) {
+      return query.queryWorkIdsByCondition(idsQuery, requireRoot(), ctx);
     },
 
     async saveResume(id: string, body: ResumeBody): Promise<boolean> {

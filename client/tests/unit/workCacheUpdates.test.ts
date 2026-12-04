@@ -24,6 +24,9 @@ import { FILE_SYSTEM_QUERY_KEYS } from "../../src/entities/file-system/queryKeys
 import { SCAN_QUERY_KEYS } from "../../src/entities/scan/queryKeys";
 import {
   updateCachesAfterBookmark,
+  updateCachesAfterBulkBookmark,
+  updateCachesAfterBulkTagChange,
+  updateCachesAfterBulkUnregistration,
   updateCachesAfterDlsiteLinkageChange,
   updateCachesAfterDlsiteFetch,
   updateCachesAfterDlsiteSyncFetch,
@@ -50,6 +53,7 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     coverKind: "none",
     coverImage: null,
     status: "ok",
+    placementKind: "folder",
     physicalPath: "/lib/w1",
     totalDurationSec: 120,
     addedAt: "2025-01-01T00:00:00.000Z",
@@ -499,5 +503,43 @@ describe("DLsite の必須更新", () => {
 
       expect(api.requestsTo("GET /api/scan/candidates")).toHaveLength(1);
     });
+  });
+});
+
+describe("一括操作の必須更新", () => {
+  const workIdsKey = SMART_FOLDER_QUERY_KEYS.workIds("sf-1", { sort: "added-desc" });
+
+  function clientWithWorkIds(): QueryClient {
+    const queryClient = seededClient();
+    queryClient.setQueryData(workIdsKey, { ids: ["w1"], bookmarkedIds: [] });
+    return queryClient;
+  }
+
+  const isInvalidated = (queryClient: QueryClient, key: QueryKey) =>
+    queryClient.getQueryState(key)?.isInvalidated === true;
+
+  it("お気に入り: 変わった作品の詳細だけを書き換え、作品ID一覧も作品一覧と同じく取り直す", async () => {
+    const queryClient = clientWithWorkIds();
+
+    await updateCachesAfterBulkBookmark(queryClient, true, ["w1"]);
+
+    expect(queryClient.getQueryData<Work>(KEYS.detail1)?.bookmarked).toBe(true);
+    expect(queryClient.getQueryData<Work>(KEYS.detail2)?.bookmarked).toBe(false);
+    expect(isInvalidated(queryClient, workIdsKey)).toBe(true);
+    expect(isInvalidated(queryClient, KEYS.smartWorks)).toBe(true);
+  });
+
+  it("タグ・登録解除: 対象の作品の詳細と編集基準だけを無効化し、作品ID一覧も取り直す", async () => {
+    for (const update of [updateCachesAfterBulkTagChange, updateCachesAfterBulkUnregistration]) {
+      const queryClient = clientWithWorkIds();
+
+      await update(queryClient, ["w1"]);
+
+      expect(isInvalidated(queryClient, KEYS.detail1)).toBe(true);
+      expect(isInvalidated(queryClient, KEYS.source1)).toBe(true);
+      expect(isInvalidated(queryClient, KEYS.detail2)).toBe(false);
+      expect(isInvalidated(queryClient, KEYS.source2)).toBe(false);
+      expect(isInvalidated(queryClient, workIdsKey)).toBe(true);
+    }
   });
 });

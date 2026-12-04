@@ -5,13 +5,16 @@ import {
   buildEffectiveCondition,
   normalizeGroupValue,
   smartFolderGroupsRequestSchema,
+  smartFolderWorkIdsRequestSchema,
   smartFolderWorksRequestSchema,
   WORKS_DEFAULT_PAGE_SIZE,
   type GroupValueItem,
   type Condition,
   type GroupBy,
   type SmartFolderGroupsRequest,
+  type SmartFolderWorkIdsRequest,
   type SmartFolderWorksRequest,
+  type WorkIdsResponse,
   type WorksPage,
 } from "@mimimilli/shared";
 import type { DataAdapter } from "../adapter/index.ts";
@@ -81,6 +84,35 @@ export async function queryFolderWorks(
       limit: request.limit ?? WORKS_DEFAULT_PAGE_SIZE,
     },
     { now },
+  );
+}
+
+export function parseSmartFolderWorkIdsRequest(raw: unknown): SmartFolderWorkIdsRequest {
+  const parsed = smartFolderWorkIdsRequestSchema.safeParse(raw);
+  if (!parsed.success) {
+    invalidRequest(parsed.error.issues[0]?.message ?? "作品IDの一覧の要求が不正です");
+  }
+  return parsed.data;
+}
+
+/** 作品一覧（queryFolderWorks）と同じ条件・並びで、作品IDだけを返す */
+export async function queryFolderWorkIds(
+  adapter: DataAdapter,
+  folder: QueriedSmartFolder,
+  request: SmartFolderWorkIdsRequest,
+): Promise<WorkIdsResponse> {
+  return adapter.listWorkIds(
+    {
+      condition: buildEffectiveCondition({
+        condition: folder.condition,
+        group: selectedGroup(folder, request.group),
+        tags: request.tags,
+        q: request.q,
+      }),
+      sort: request.sort,
+      seed: request.seed,
+    },
+    { now: Date.now() },
   );
 }
 

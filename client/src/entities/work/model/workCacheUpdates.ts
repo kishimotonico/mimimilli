@@ -133,6 +133,65 @@ export async function updateCachesAfterBookmark(
   ]);
 }
 
+/** 指定した作品の詳細と正本の読み取り（["work", id, ...]）を無効化する */
+function invalidateWorksOf(queryClient: QueryClient, workIds: readonly string[]): Promise<void> {
+  const targets = new Set(workIds);
+  return invalidateFresh(queryClient, {
+    predicate: (query) => {
+      const [root, id] = query.queryKey;
+      return root === WORK_QUERY_KEYS.allDetails()[0] && typeof id === "string" && targets.has(id);
+    },
+  });
+}
+
+/** お気に入りの一括設定の成功後。値が変わった作品の詳細を差し替え、一覧（作品ID一覧を含む）・グループ・件数を取り直す */
+export async function updateCachesAfterBulkBookmark(
+  queryClient: QueryClient,
+  bookmarked: boolean,
+  changedIds: readonly string[],
+): Promise<void> {
+  for (const workId of changedIds) {
+    queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
+      prev ? { ...prev, bookmarked } : prev,
+    );
+  }
+  await invalidateWorkStateViews(queryClient);
+}
+
+/** お気に入りの一括設定が失敗した後。サーバーで一部成立したあと応答だけ失われた場合もあるので、対象の詳細も含めて取り直す */
+export async function updateCachesAfterBulkBookmarkFailure(
+  queryClient: QueryClient,
+  workIds: readonly string[],
+): Promise<void> {
+  await Promise.all([
+    invalidateWorksOf(queryClient, workIds),
+    invalidateWorkStateViews(queryClient),
+  ]);
+}
+
+/** タグの一括付与・解除の後（成功・失敗とも）。正本が変わった作品の詳細・編集基準と、一覧・グループ・タグ・件数を取り直す */
+export async function updateCachesAfterBulkTagChange(
+  queryClient: QueryClient,
+  workIds: readonly string[],
+): Promise<void> {
+  await Promise.all([
+    invalidateWorksOf(queryClient, workIds),
+    invalidateLibraryViews(queryClient),
+    invalidateFresh(queryClient, { queryKey: SCAN_QUERY_KEYS.diagnostics() }),
+  ]);
+}
+
+/** 一括の登録解除の後（成功・失敗とも）。解除した作品の詳細も無効化し、開いている詳細が404になって補正が走るようにする */
+export async function updateCachesAfterBulkUnregistration(
+  queryClient: QueryClient,
+  workIds: readonly string[],
+): Promise<void> {
+  await Promise.all([
+    invalidateRegistrationViews(queryClient),
+    invalidateWorksOf(queryClient, workIds),
+  ]);
+}
+
 /** 再生履歴の消去・書き戻しの成功後。詳細は値を直接差し替え、一覧・グループ・件数は取り直す */
 export async function updateCachesAfterPlayHistoryChange(
   queryClient: QueryClient,
@@ -142,7 +201,7 @@ export async function updateCachesAfterPlayHistoryChange(
   queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
     prev ? { ...prev, resume: history.resume, lastPlayedAt: history.lastPlayedAt } : prev,
   );
-  await invalidatePlayHistoryViews(queryClient);
+  await invalidateWorkStateViews(queryClient);
 }
 
 /** 再生履歴を消せなかった・戻せなかった後。サーバーで成立したあと応答だけ失われた場合もあるので、成功時と同じ集合を取り直す */
@@ -152,11 +211,11 @@ export async function updateCachesAfterPlayHistoryFailure(
 ): Promise<void> {
   await Promise.all([
     invalidateWorkDetail(queryClient, workId),
-    invalidatePlayHistoryViews(queryClient),
+    invalidateWorkStateViews(queryClient),
   ]);
 }
 
-async function invalidatePlayHistoryViews(queryClient: QueryClient): Promise<void> {
+async function invalidateWorkStateViews(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery }),
     invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),

@@ -36,7 +36,7 @@ describe("useListKeyboardNav（グリッド・仮想化）", () => {
 
     result.current(0, "ArrowRight");
 
-    expect(onFocusItem).toHaveBeenCalledWith(item1, 1);
+    expect(onFocusItem).toHaveBeenCalledWith(item1, 1, {});
     expect(scrollToIndex).toHaveBeenCalled();
   });
 
@@ -116,7 +116,7 @@ describe("useListKeyboardNav（グリッド・仮想化）", () => {
     // index0 (centerX 30) の下は行1のうち近い方（|30-20|=10 < |30-48|=18）→ index1
     result.current(0, "ArrowDown");
 
-    expect(onFocusItem).toHaveBeenCalledWith(items[1], 1);
+    expect(onFocusItem).toHaveBeenCalledWith(items[1], 1, {});
     expect(scrollToIndex).toHaveBeenCalledWith(1, { align: "auto" });
   });
 });
@@ -147,7 +147,7 @@ describe("useListKeyboardNav（非仮想化の一覧）", () => {
 
     result.current(0, "ArrowDown");
 
-    expect(onFocusItem).toHaveBeenCalledWith(makeItem("e1"), 1);
+    expect(onFocusItem).toHaveBeenCalledWith(makeItem("e1"), 1, {});
     expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
     expect(scrollIntoViewSpy).toHaveBeenCalled();
     expect(scrollToIndex).not.toHaveBeenCalled();

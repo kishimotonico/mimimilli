@@ -7,6 +7,8 @@ import {
 import type { WorkResultsProps } from "./workResultsProps";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import WorkRow from "./WorkRow";
+import { useWorkDragSource } from "./useWorkDragSource";
+import WorkContextMenu from "./WorkContextMenu";
 import WorksEmptyState from "./WorksEmptyState";
 import LoadMore from "./LoadMore";
 import { useVirtualList } from "../../../shared/ui/useVirtualList";
@@ -15,6 +17,7 @@ import { useFocusListOnReturn } from "./useFocusListOnReturn";
 import { useListKeyboardNav } from "../../../shared/ui/useListKeyboardNav";
 import { useRovingIndex } from "./useRovingIndex";
 import { useRevealSelectedWork } from "./useRevealSelectedWork";
+import { useListKeyDownListener, useWorkListSelection } from "./useWorkListSelection";
 
 // 作品一覧のリスト表示（list/grid のうち list）。ADR-0012 §3 によりレイアウトを固定し、
 // 常に結果面全幅で表示する。
@@ -34,14 +37,16 @@ export default function WorkListPane({
   dockedBarActive = false,
   pagination: { hasNextPage = false, worksTotal, isFetchingNextPage = false, onLoadMore },
   emptyState: { searchQuery, onClearSearch },
+  workIds,
+  unregister,
 }: WorkResultsProps) {
-  const selectedWorkId = nav.selectedWorkId;
-  const onWorkSelect = nav.selectWork;
-  const onDeselect = useCallback(() => onWorkSelect(null), [onWorkSelect]);
+  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks } =
+    useWorkListSelection({ works, workIds, view: nav.view, onUnregister: unregister.start });
+  const cursorId = selection.cursorId;
+  const dragSource = useWorkDragSource(works);
   const { playWork } = usePlayWork();
   const playingWorkId = useAtomValue(playingWorkIdAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
-  const isWorkSelected = selectedWorkId !== null;
   const paddingEnd = dockedBarActive
     ? LIST_PADDING_END_BASE + LIST_DOCKED_BAR_EXTRA
     : LIST_PADDING_END_BASE;
@@ -69,9 +74,9 @@ export default function WorkListPane({
   });
 
   useFocusListOnReturn(isPending, works.length, virtualItems.length);
-  useWorkResultsDismiss(isWorkSelected, onDeselect, scrollRef, ".mll-wrow");
-
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null);
+  useWorkResultsDismiss(count > 0, clear, listEl, ".mll-wrow");
+  useListKeyDownListener(listEl, onListKeyDown);
   const setListContainer = useCallback(
     (el: HTMLDivElement | null) => {
       scrollRef.current = el;
@@ -83,13 +88,13 @@ export default function WorkListPane({
     containerEl: listEl,
     columnCount: 1,
     items: works,
-    onFocusItem: (work) => onWorkSelect(work.id),
+    onFocusItem: (work, _index, { extend }) => onCursorMove(work.id, extend === true),
     virtualizer,
   });
 
-  // roving tabindexの現在位置。選択中の作品があればその位置、無ければ描画中の先頭行
+  // roving tabindexの現在位置。選択のカーソルがあればその位置、無ければ描画中の先頭行
   // （一覧全体でTabストップ1個、WorkGridと共通のロジック）。
-  const selectedIndex = works.findIndex((w) => w.id === selectedWorkId);
+  const selectedIndex = works.findIndex((w) => w.id === cursorId);
   const rovingIndex = useRovingIndex({
     itemCount: works.length,
     targetIndex: selectedIndex >= 0 ? selectedIndex : null,
@@ -99,7 +104,7 @@ export default function WorkListPane({
     firstFlatIndexOfRow: (index) => index,
   });
   useRevealSelectedWork({
-    selectedWorkId,
+    selectedWorkId: cursorId,
     resetKey: worksQueryKey,
     selectedIndex,
     selectedRowIndex: selectedIndex >= 0 ? selectedIndex : undefined,
@@ -116,22 +121,27 @@ export default function WorkListPane({
           work={work}
           flatIndex={index}
           tabIndex={index === rovingIndex ? 0 : -1}
-          isSelected={work.id === selectedWorkId}
+          isSelected={selection.ids.has(work.id)}
+          isCursor={count >= 2 && work.id === cursorId}
           isPlaying={work.id === playingWorkId}
           isPlaybackActive={isPlaybackActive}
-          onSelect={() => onWorkSelect(work.id)}
+          onSelect={(modifiers) => onItemSelect(work.id, modifiers)}
           onPlay={() => void playWork(work, 0)}
           onArrowKey={moveRowFocus}
+          dragSource={dragSource}
         />
       );
     },
     [
+      dragSource,
       works,
       rovingIndex,
-      selectedWorkId,
+      selection,
+      count,
+      cursorId,
       playingWorkId,
       isPlaybackActive,
-      onWorkSelect,
+      onItemSelect,
       playWork,
       moveRowFocus,
     ],
@@ -139,42 +149,50 @@ export default function WorkListPane({
 
   return (
     <div className={`mle-col is-results ${isPending ? "is-pending" : ""}`}>
-      <div
-        ref={setListContainer}
-        data-work-list
-        tabIndex={works.length === 0 ? -1 : undefined}
-        className="mle-col__list outline-none"
+      <WorkContextMenu
+        nav={nav}
+        works={works}
+        workIds={workIds}
+        unregister={unregister}
+        onSelectAll={() => selectAllWorks(null)}
       >
-        {works.length === 0 ? (
-          <WorksEmptyState
-            variant="list"
-            nav={nav}
-            searchQuery={searchQuery}
-            onClearSearch={onClearSearch}
-          />
-        ) : (
-          <div style={wrapperStyle}>
-            {virtualItems.map((virtualRow) => (
-              <div
-                key={virtualRow.key}
-                data-index={virtualRow.index}
-                ref={virtualizer.measureElement}
-                style={getItemStyle(virtualRow)}
-              >
-                {renderWorkRow(virtualRow.index)}
-              </div>
-            ))}
-          </div>
-        )}
-        {hasNextPage && onLoadMore && (
-          <LoadMore
-            loadedCount={works.length}
-            totalCount={worksTotal}
-            isFetching={isFetchingNextPage}
-            onLoadMore={onLoadMore}
-          />
-        )}
-      </div>
+        <div
+          ref={setListContainer}
+          data-work-list
+          tabIndex={works.length === 0 ? -1 : undefined}
+          className="mle-col__list outline-none"
+        >
+          {works.length === 0 ? (
+            <WorksEmptyState
+              variant="list"
+              nav={nav}
+              searchQuery={searchQuery}
+              onClearSearch={onClearSearch}
+            />
+          ) : (
+            <div style={wrapperStyle}>
+              {virtualItems.map((virtualRow) => (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={virtualizer.measureElement}
+                  style={getItemStyle(virtualRow)}
+                >
+                  {renderWorkRow(virtualRow.index)}
+                </div>
+              ))}
+            </div>
+          )}
+          {hasNextPage && onLoadMore && (
+            <LoadMore
+              loadedCount={works.length}
+              totalCount={worksTotal}
+              isFetching={isFetchingNextPage}
+              onLoadMore={onLoadMore}
+            />
+          )}
+        </div>
+      </WorkContextMenu>
     </div>
   );
 }

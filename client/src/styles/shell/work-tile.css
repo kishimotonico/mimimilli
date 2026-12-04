@@ -22,12 +22,20 @@
 .mll-grid-row .mll-grid-tile {
   flex: 0 0 auto;
 }
+/* 行の content-visibility が描画を行の矩形で切るため、共通リングのoffsetを負値にして欠けを防ぐ */
+.mll-grid-tile:focus-visible {
+  outline-offset: var(--focus-ring-offset-clipped);
+}
 .mll-grid-tile:hover {
   background: var(--paper-2);
 }
 .mll-grid-tile.is-on {
   background: var(--paper-4);
   color: var(--ink-0);
+}
+.mll-grid-tile.is-on.is-focused .mll-grid-tile__cover {
+  outline: 2px solid var(--ink-0);
+  outline-offset: -2px;
 }
 .mll-grid-tile__cover {
   position: relative;

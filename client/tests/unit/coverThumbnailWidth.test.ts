@@ -74,6 +74,7 @@ describe("WorkRow のカバー画像", () => {
         onSelect: vi.fn(),
         onPlay: vi.fn(),
         onArrowKey: vi.fn(),
+        dragSource: null,
       }),
     );
   }

@@ -5,15 +5,24 @@ import {
   useLayoutEffect,
   useRef,
   type HTMLAttributes,
+  type MutableRefObject,
+  cloneElement,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from "react";
 import { Menu, useMenu, type UseMenuProps, type UseMenuReturn } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { findLayerTrigger, layerContainer, MENU_TRIGGER_SELECTOR } from "../layer/layerDom";
+import {
+  findLayerTrigger,
+  isInsideMenuContent,
+  layerContainer,
+  MENU_TRIGGER_SELECTOR,
+  registerContextMenuReturnTarget,
+} from "../layer/layerDom";
 import { layerPositioning } from "../layer/layerPositioning";
 import { ignoreComposingKey, isComposingKey } from "../layer/keys";
 import { disabledTriggerProps, MENU_OPEN_KEYS } from "../layer/layerTrigger";
@@ -42,6 +51,8 @@ interface MenuInternals {
   onExitComplete: () => void;
   triggerProps: HTMLAttributes<HTMLElement>;
   closeWithoutRestoringFocus: () => void;
+  contextTriggerRef: MutableRefObject<HTMLElement | null>;
+  returnFocusRef: MutableRefObject<(() => HTMLElement | null) | null>;
 }
 
 export interface MotionMenuHandle {
@@ -66,6 +77,8 @@ export function useMotionMenu(props: MotionMenuProps = {}): MotionMenuHandle {
     ...rest
   } = props;
   const keyboardOpenPending = useRef(false);
+  const skipReturnFocus = useRef(false);
+  const returnFocusRef = useRef<(() => HTMLElement | null) | null>(null);
   const menuRef = useRef<UseMenuReturn | null>(null);
   const menu = useMenu({
     loopFocus: true,
@@ -73,7 +86,19 @@ export function useMotionMenu(props: MotionMenuProps = {}): MotionMenuHandle {
     positioning: layerPositioning(positioning),
     onOpenChange: (details) => {
       onOpenChange?.(details);
-      if (!details.open) keyboardOpenPending.current = false;
+      if (details.open) {
+        skipReturnFocus.current = false;
+        return;
+      }
+      keyboardOpenPending.current = false;
+      if (skipReturnFocus.current) return;
+      // 右クリックのメニューは Ark UI がフォーカスを戻さないので、アプリが決めた戻し先へ戻す。
+      // フォーカスが別の要素へ移っていれば動かさない
+      queueMicrotask(() => {
+        const active = document.activeElement;
+        if (active !== document.body && !isInsideMenuContent(active)) return;
+        returnFocusRef.current?.()?.focus({ preventScroll: true });
+      });
     },
     onHighlightChange: (details) => {
       onHighlightChange?.(details);
@@ -115,12 +140,16 @@ export function useMotionMenu(props: MotionMenuProps = {}): MotionMenuHandle {
   const lifetime = usePresenceLifetime(open);
 
   const closeAndReturn = useCallback(() => menuRef.current?.api.setOpen(false), []);
-  const closeWithoutRestoringFocus = useCallback(
-    () => menuRef.current?.service.send({ type: "CLOSE", restoreFocus: false }),
-    [],
-  );
+  const closeWithoutRestoringFocus = useCallback(() => {
+    skipReturnFocus.current = true;
+    menuRef.current?.service.send({ type: "CLOSE", restoreFocus: false });
+  }, []);
   const contentId = menu.api.getContentProps().id ?? "";
-  const getAnchor = useCallback(() => findLayerTrigger(contentId), [contentId]);
+  const contextTriggerRef = useRef<HTMLElement | null>(null);
+  const getAnchor = useCallback(
+    () => findLayerTrigger(contentId) ?? contextTriggerRef.current,
+    [contentId],
+  );
   useCloseOnAnchorScroll(open, getAnchor, closeAndReturn);
   useCloseOnParentExit(closeOnParentExit, open, closeAndReturn);
 
@@ -149,7 +178,14 @@ export function useMotionMenu(props: MotionMenuProps = {}): MotionMenuHandle {
   return {
     open,
     closeAndReturn,
-    [INTERNALS]: { menu, ...lifetime, triggerProps, closeWithoutRestoringFocus },
+    [INTERNALS]: {
+      menu,
+      ...lifetime,
+      triggerProps,
+      closeWithoutRestoringFocus,
+      contextTriggerRef,
+      returnFocusRef,
+    },
   };
 }
 
@@ -189,6 +225,105 @@ export function MotionMenuTrigger({ children }: { children: ReactElement }) {
     <Menu.Trigger asChild {...triggerProps}>
       {children}
     </Menu.Trigger>
+  );
+}
+
+function isKeyboardContextMenu(event: ReactMouseEvent): boolean {
+  const { pointerType } = event.nativeEvent as PointerEvent;
+  return (
+    event.button === 0 &&
+    !event.ctrlKey &&
+    pointerType !== "mouse" &&
+    pointerType !== "touch" &&
+    pointerType !== "pen"
+  );
+}
+
+type ChildProps = Record<string, unknown> & { ref?: Ref<HTMLElement>; style?: object };
+
+const LONG_PRESS_HANDLERS = ["onPointerDown", "onPointerCancel", "onPointerMove", "onPointerUp"];
+
+function chainHandlers(own: unknown, added: unknown): unknown {
+  if (typeof own !== "function" || typeof added !== "function") return added ?? own;
+  return (...args: unknown[]) => {
+    own(...args);
+    added(...args);
+  };
+}
+
+/**
+ * 右クリックで開くメニュー。一覧の外枠など1つの要素を children にする（行ごとには置かない）。
+ * children の中身は Ark UI のメニューの context の外に描くので、中に別のメニュー（ボタン起点など）を置いても
+ * サブメニューとして登録されず、独立して動く。menu はメニューの中身（MenuPopup）。
+ * resolveTarget は開く前（capture 段）に呼び、対象を状態へ確定する。false を返すと開かず、
+ * ブラウザのメニューも出さない。メニューキーと Shift+F10 は、フォーカス中の要素の矩形を起点に開く。
+ * returnFocusTo は、メニューを閉じたとき・メニューの項目から開いた層を閉じたときにフォーカスを戻す先を返す
+ */
+export function MotionContextMenu({
+  handle,
+  resolveTarget,
+  returnFocusTo,
+  menu: popup,
+  children,
+}: {
+  handle: MotionMenuHandle;
+  resolveTarget: (event: ReactMouseEvent) => boolean;
+  returnFocusTo: () => HTMLElement | null;
+  menu: ReactNode;
+  children: ReactElement<ChildProps>;
+}) {
+  const { menu, contextTriggerRef, returnFocusRef } = handle[INTERNALS];
+  useLayoutEffect(() => {
+    returnFocusRef.current = returnFocusTo;
+  });
+  const triggerId = menu.api.getTriggerProps().id;
+  const contextTriggerId = menu.api.getContextTriggerProps().id;
+  useLayoutEffect(() => {
+    const ids = [triggerId, contextTriggerId].filter((id): id is string => Boolean(id));
+    return registerContextMenuReturnTarget(ids, () => returnFocusRef.current?.() ?? null);
+  }, [triggerId, contextTriggerId, returnFocusRef]);
+  const childRef = children.props.ref;
+  const setRef = useCallback(
+    (el: HTMLElement | null) => {
+      contextTriggerRef.current = el;
+      if (typeof childRef === "function") childRef(el);
+      else if (childRef) childRef.current = el;
+    },
+    [contextTriggerRef, childRef],
+  );
+  const onContextMenuCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!resolveTarget(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      menu.api.setOpen(false);
+      return;
+    }
+    if (!isKeyboardContextMenu(event) || !(event.target instanceof Element)) return;
+    // ポインターを伴わない contextmenu は座標が無いので、フォーカス中の要素の矩形を起点に開く。
+    // ContextTrigger の onContextMenu が送るのと同じ CONTEXT_MENU は zag の内部仕様（Ark UI の版固定に依存）
+    const rect = event.target.getBoundingClientRect();
+    event.preventDefault();
+    event.stopPropagation();
+    menu.service.send({
+      type: "CONTEXT_MENU",
+      point: { x: rect.left + Math.min(rect.width / 2, 48), y: rect.top + rect.height / 2 },
+    });
+  };
+  // zag 独自の長押し（pointerdown で始まるタイマー）は対象の確定を通らずに開くので使わず、タッチ・ペンは
+  // ブラウザの contextmenu だけで開く（iPadOS の Safari は出さない。ADR-0045）。LONG_PRESS_HANDLERS は @zag-js/menu 1.49.0 の
+  // getContextTriggerProps の内部仕様（Ark UI の版固定に依存）
+  const triggerProps: ChildProps = { ...menu.api.getContextTriggerProps() };
+  for (const key of LONG_PRESS_HANDLERS) delete triggerProps[key];
+  const merged: ChildProps = { ...triggerProps, onContextMenuCapture, ref: setRef };
+  for (const key of Object.keys(triggerProps)) {
+    if (key === "style") merged.style = { ...children.props.style, ...triggerProps.style };
+    else merged[key] = chainHandlers(children.props[key], triggerProps[key]);
+  }
+  return (
+    <>
+      {cloneElement(children, merged)}
+      <MotionMenuRoot handle={handle}>{popup}</MotionMenuRoot>
+    </>
   );
 }
 

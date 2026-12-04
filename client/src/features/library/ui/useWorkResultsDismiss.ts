@@ -1,5 +1,5 @@
 import { useStore } from "jotai";
-import { useEffect, type RefObject } from "react";
+import { useEffect } from "react";
 import { layerAtom } from "../../../entities/navigation/model/appRouteStore";
 import { hasDialogLayer, LAYER_CONTENT_SELECTOR } from "../../../shared/ui/layer/layerDom";
 
@@ -7,7 +7,7 @@ import { hasDialogLayer, LAYER_CONTENT_SELECTOR } from "../../../shared/ui/layer
 export function useWorkResultsDismiss(
   isWorkSelected: boolean,
   onDeselect: () => void,
-  scrollRef: RefObject<HTMLDivElement | null>,
+  scrollEl: HTMLElement | null,
   itemSelector: string,
 ) {
   const store = useStore();
@@ -36,7 +36,7 @@ export function useWorkResultsDismiss(
 
   useEffect(() => {
     if (!isWorkSelected) return;
-    const scroll = scrollRef.current;
+    const scroll = scrollEl;
     if (!scroll) return;
 
     const handleBackgroundClick = (event: MouseEvent) => {
@@ -47,5 +47,5 @@ export function useWorkResultsDismiss(
 
     scroll.addEventListener("click", handleBackgroundClick);
     return () => scroll.removeEventListener("click", handleBackgroundClick);
-  }, [isWorkSelected, onDeselect, scrollRef, itemSelector]);
+  }, [isWorkSelected, onDeselect, scrollEl, itemSelector]);
 }

@@ -1,11 +1,14 @@
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
-import { memo } from "react";
+import { memo, useRef } from "react";
 import type { WorkListItem } from "@mimimilli/shared";
 import CoverImg from "../../../entities/work/ui/CoverImg";
 import { getWorkStatusLabel } from "../../../entities/work/workStatusLabel";
 import { I } from "../../../shared/ui/Icon";
 import { cn } from "../../../shared/lib/cn";
 import { selectCoverThumbnailWidth } from "../model/gridSizing";
+import type { ListNavMoveOptions } from "../../../shared/ui/useListKeyboardNav";
+import type { WorkSelectModifiers } from "./useWorkListSelection";
+import { useWorkDraggable, type WorkDragSource } from "./useWorkDragSource";
 import {
   isGridArrowKey,
   GRID_ARROW_KEYS,
@@ -21,12 +24,15 @@ export interface WorkTileProps {
   tileWidth?: number;
   coverHeight?: number;
   isSelected: boolean;
+  /** 2件以上の選択の、範囲の先端 */
+  isCursor?: boolean;
   isPlaying: boolean;
   isPlaybackActive: boolean;
   safeTileSize: number;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, modifiers: WorkSelectModifiers) => void;
   onPlay: (work: WorkListItem) => void;
-  onArrowKey: (flatIndex: number, key: GridArrowKey) => void;
+  onArrowKey: (flatIndex: number, key: GridArrowKey, options: ListNavMoveOptions) => void;
+  dragSource: WorkDragSource | null;
 }
 
 function WorkTile({
@@ -36,13 +42,17 @@ function WorkTile({
   tileWidth,
   coverHeight,
   isSelected,
+  isCursor = false,
   isPlaying,
   isPlaybackActive,
   safeTileSize,
   onSelect,
   onPlay,
   onArrowKey,
+  dragSource,
 }: WorkTileProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useWorkDraggable(ref, work.id, dragSource);
   const requestWidth = selectCoverThumbnailWidth(
     tileWidth ?? safeTileSize,
     window.devicePixelRatio,
@@ -52,8 +62,9 @@ function WorkTile({
 
   return (
     <button
+      ref={ref}
       type="button"
-      className={`mll-grid-tile ${isSelected ? "is-on" : ""}`}
+      className={cn("mll-grid-tile", isSelected && "is-on", isCursor && "is-focused")}
       data-flat-index={flatIndex}
       data-work-id={work.id}
       tabIndex={tabIndex}
@@ -64,7 +75,7 @@ function WorkTile({
       }
       aria-pressed={isSelected}
       style={tileWidth !== undefined ? { width: tileWidth } : undefined}
-      onClick={() => onSelect(work.id)}
+      onClick={(event) => onSelect(work.id, event)}
       onDoubleClick={() => {
         if (isPlayable) onPlay(work);
       }}
@@ -76,7 +87,7 @@ function WorkTile({
         }
         if (!isGridArrowKey(event.key, GRID_ARROW_KEYS)) return;
         event.preventDefault();
-        onArrowKey(flatIndex, event.key);
+        onArrowKey(flatIndex, event.key, { extend: event.shiftKey });
       }}
     >
       <span

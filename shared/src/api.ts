@@ -9,6 +9,7 @@ import {
 import { normalizedTagArraySchema } from "./tagNormalize.ts";
 import {
   dedupeTags,
+  normalizeTag,
   normalizeTags,
   resumeSchema,
   tagSchema,
@@ -149,6 +150,61 @@ export const workBookmarkResultSchema = z.object({
   bookmarked: z.boolean(),
 });
 export type WorkBookmarkResult = z.infer<typeof workBookmarkResultSchema>;
+
+// ── 作品の一括操作（POST /api/works/bulk/*、ADR-0045）────────────────
+
+const workIdListSchema = z
+  .array(z.string().min(1))
+  .refine((ids) => new Set(ids).size === ids.length, { message: "ID が重複しています" });
+
+export const workBulkIdsBodySchema = z.strictObject({ ids: workIdListSchema });
+export type WorkBulkIdsBody = z.infer<typeof workBulkIdsBodySchema>;
+
+export const workBulkBookmarkBodySchema = z.strictObject({
+  ids: workIdListSchema,
+  bookmarked: z.boolean(),
+});
+export type WorkBulkBookmarkBody = z.infer<typeof workBulkBookmarkBodySchema>;
+
+export const workBulkTagBodySchema = z.strictObject({
+  ids: workIdListSchema,
+  /** 単体のタグ操作と同じ検証。サーバーでは正規形になる */
+  tag: tagSchema.transform((tag) => normalizeTag(tag)!),
+});
+export type WorkBulkTagBody = z.output<typeof workBulkTagBodySchema>;
+export type WorkBulkTagBodyInput = z.input<typeof workBulkTagBodySchema>;
+
+/** お気に入り・タグの一括操作の結果。changedIds は実際に値が変わった作品（元に戻すの対象）、failedIds は処理できなかった作品 */
+export const workBulkChangeResultSchema = z.object({
+  changedIds: z.array(z.string()),
+  failedIds: z.array(z.string()),
+});
+export type WorkBulkChangeResult = z.infer<typeof workBulkChangeResultSchema>;
+
+/** タグの一括操作の結果。pendingIds は source は書けたが一覧への反映が保留になった作品（changedIds にも含む） */
+export const workBulkTagResultSchema = workBulkChangeResultSchema.extend({
+  pendingIds: z.array(z.string()),
+});
+export type WorkBulkTagResult = z.infer<typeof workBulkTagResultSchema>;
+
+export const workBulkUnregisterResultSchema = z.object({
+  deletedIds: z.array(z.string()),
+  failedIds: z.array(z.string()),
+});
+export type WorkBulkUnregisterResult = z.infer<typeof workBulkUnregisterResultSchema>;
+
+/** 対象の作品のうち、タグごとに付いている件数。1件も付いていないタグは含まない */
+export const workBulkTagCountsSchema = z.object({
+  counts: z.record(z.string(), z.number().int().positive()),
+});
+export type WorkBulkTagCounts = z.infer<typeof workBulkTagCountsSchema>;
+
+/** GET /api/smart-folders/:id/work-ids。作品一覧と同じ条件・並びの作品ID（ページングなし）と、そのうちお気に入りの作品ID */
+export const workIdsResponseSchema = z.object({
+  ids: z.array(z.string()),
+  bookmarkedIds: z.array(z.string()),
+});
+export type WorkIdsResponse = z.infer<typeof workIdsResponseSchema>;
 
 // ── 作品の手動登録（POST /api/works, GET /api/works/register-preview）────
 

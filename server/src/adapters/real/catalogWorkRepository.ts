@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
   parseTag,
   probeResultFromCache,
@@ -19,6 +19,7 @@ import type {
 import { japaneseSortKey } from "../../core/japaneseSortKey.ts";
 import { isPathWithin } from "../../lib/path.ts";
 import type { Db } from "./db.ts";
+import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 import {
   audioProbeCache,
   identityConflicts,
@@ -415,6 +416,21 @@ export class CatalogWorkRepository {
       probe,
     );
     return { durationSec };
+  }
+
+  /** 指定した作品のうち、catalog に存在するもの。workExists と同じ定義 */
+  existingWorkIds(ids: readonly string[]): Set<string> {
+    const existing = new Set<string>();
+    for (const idsChunk of chunk([...ids], SQLITE_IN_CHUNK_SIZE)) {
+      for (const row of this.db.catalog
+        .select({ id: works.id })
+        .from(works)
+        .where(inArray(works.id, idsChunk))
+        .all()) {
+        existing.add(row.id);
+      }
+    }
+    return existing;
   }
 
   workExists(id: string): boolean {

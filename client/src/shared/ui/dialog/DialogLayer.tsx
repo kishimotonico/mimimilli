@@ -3,7 +3,7 @@ import { Dialog, useDialog } from "@ark-ui/react/dialog";
 import { Portal } from "@ark-ui/react/portal";
 import { motion, PresenceContext, useIsPresent } from "motion/react";
 import { cn } from "../../lib/cn";
-import { resolveFocusReturnTarget } from "../layer/focusReturnTarget";
+import { resolveFocusReturnLater } from "../layer/focusReturnTarget";
 import { isComposingKey } from "../layer/keys";
 import { OPEN_LAYER_SELECTOR } from "../layer/layerDom";
 import { useMotionVariants } from "../useMotionVariants";
@@ -49,20 +49,20 @@ export default function DialogLayer({
   const isPresent = useIsPresent();
   const { dialogScale, lightboxScale, fade } = useMotionVariants();
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const openerRef = useRef<() => HTMLElement | null>(() => null);
   const lastFocusRef = useRef<HTMLElement | null>(null);
   const openerRecordedRef = useRef(false);
 
   useLayoutEffect(() => {
     if (openerRecordedRef.current) return;
     openerRecordedRef.current = true;
-    openerRef.current = resolveFocusReturnTarget(document.activeElement);
+    openerRef.current = resolveFocusReturnLater(document.activeElement);
   }, []);
 
   const resolveReturnTarget = () => {
     const usable = (el: HTMLElement | null | undefined) =>
       el?.isConnected && !el.closest("[inert]") ? el : null;
-    return usable(openerRef.current) ?? usable(fallbackFocus?.());
+    return usable(openerRef.current()) ?? usable(fallbackFocus?.());
   };
 
   const keepFocus = () => {

@@ -1,0 +1,152 @@
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Provider as JotaiProvider, createStore } from "jotai";
+import type { ComponentProps, ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import LibraryResultsPane from "../../src/features/library/ui/LibraryResultsPane";
+import WorkBulkUnregisterFlow from "../../src/features/library/ui/WorkBulkUnregisterFlow";
+import { useUnregisterAftermath } from "../../src/features/library/ui/useUnregisterAftermath";
+import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
+import { buildWorkListItem } from "../helpers/builders";
+import { buildNav } from "./fixtures/libraryNav";
+
+const mocks = vi.hoisted(() => ({
+  unregister: vi.fn(),
+  moveCursorTo: vi.fn(),
+  focusListAfterRemoval: vi.fn(),
+  focusListAfterFailedRemoval: vi.fn(),
+}));
+
+vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+  useLibraryBulkActions: () => ({ unregister: mocks.unregister }),
+}));
+vi.mock("../../src/features/library/model/useWorkSelection", () => ({
+  useWorkSelection: () => ({ moveCursorTo: mocks.moveCursorTo }),
+}));
+vi.mock("../../src/features/library/ui/focusListEntry", () => ({
+  focusListAfterRemoval: mocks.focusListAfterRemoval,
+  focusListAfterFailedRemoval: mocks.focusListAfterFailedRemoval,
+}));
+vi.mock("../../src/entities/library/model/navigationActions", async () => {
+  const { atom } = await import("jotai");
+  return { deselectUnregisteredWorkAtom: atom(null, () => {}) };
+});
+
+function StubResults({ unregister, label }: WorkResultsProps & { label: string }) {
+  return (
+    <button type="button" onClick={() => unregister.start(["a", "b"])}>
+      {label}
+    </button>
+  );
+}
+vi.mock("../../src/features/library/ui/WorkGrid", () => ({
+  default: (props: WorkResultsProps) => <StubResults {...props} label="grid" />,
+}));
+vi.mock("../../src/features/library/ui/WorkListPane", () => ({
+  default: (props: WorkResultsProps) => <StubResults {...props} label="list" />,
+}));
+
+const nav = buildNav();
+const works = ["a", "b", "c", "d"].map((id) => buildWorkListItem({ id, title: id }));
+
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <JotaiProvider store={createStore()}>{children}</JotaiProvider>
+    </QueryClientProvider>
+  );
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("WorkBulkUnregisterFlow", () => {
+  it("一部が失敗したら、カーソルとフォーカスを失敗した作品の先頭（選択の並び順）へ寄せる", async () => {
+    mocks.unregister.mockResolvedValueOnce({ failedIds: ["c", "a"] });
+    const onDone = vi.fn();
+    render(
+      <WorkBulkUnregisterFlow ids={["a", "b", "c"]} nav={nav} works={works} onDone={onDone} />,
+      { wrapper },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
+
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(mocks.moveCursorTo).toHaveBeenCalledWith("a");
+    expect(mocks.focusListAfterFailedRemoval).toHaveBeenCalledWith("a", false);
+    expect(mocks.focusListAfterRemoval).not.toHaveBeenCalled();
+  });
+
+  it("失敗が無ければ選択を触らず、フォーカスは隣の作品に任せる", async () => {
+    mocks.unregister.mockResolvedValueOnce({ failedIds: [] });
+    const onDone = vi.fn();
+    render(<WorkBulkUnregisterFlow ids={["a"]} nav={nav} works={works} onDone={onDone} />, {
+      wrapper,
+    });
+    await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
+
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(mocks.moveCursorTo).not.toHaveBeenCalled();
+    expect(mocks.focusListAfterRemoval).toHaveBeenCalledWith(null, false);
+    expect(mocks.focusListAfterFailedRemoval).not.toHaveBeenCalled();
+  });
+});
+
+describe("LibraryResultsPane の登録解除", () => {
+  const paneProps = (showGrid: boolean): ComponentProps<typeof LibraryResultsPane> => ({
+    nav,
+    result: {
+      works,
+      hasNextPage: false,
+      worksTotal: works.length,
+      worksStats: { trackCount: 0, durationSec: 0 },
+      isFetchingNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetchWorks: vi.fn(),
+    },
+    worksQueryKey: "k",
+    isPending: false,
+    showGrid,
+    dockedBarActive: false,
+    isErrorRow: false,
+    missingWorksCount: 0,
+    searchQuery: "",
+    onClearSearch: vi.fn(),
+    selectedWork: null,
+    workDetailQuery: { isPending: false, isError: false, refetch: vi.fn() } as never,
+    previewActions: {} as never,
+    onTagClick: vi.fn(),
+    workIds: { data: undefined, fetchAll: vi.fn() },
+  });
+
+  it("処理中にリスト・グリッドを切り替えても、やり直しを受けず、終わったら後始末をする", async () => {
+    const user = userEvent.setup();
+    let finish: (value: { failedIds: string[] }) => void = () => {};
+    mocks.unregister.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { rerender } = render(<LibraryResultsPane {...paneProps(false)} />, { wrapper });
+
+    await user.click(screen.getByRole("button", { name: "list" }));
+    await user.click(screen.getByRole("button", { name: "登録解除" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "登録解除" })).toBeNull());
+    rerender(<LibraryResultsPane {...paneProps(true)} />);
+    await user.click(screen.getByRole("button", { name: "grid" }));
+    expect(screen.queryByRole("button", { name: "登録解除" })).toBeNull();
+
+    await act(async () => finish({ failedIds: ["b"] }));
+    expect(mocks.unregister).toHaveBeenCalledTimes(1);
+    expect(mocks.moveCursorTo).toHaveBeenCalledWith("b");
+    expect(mocks.focusListAfterFailedRemoval).toHaveBeenCalledWith("b", false);
+
+    await user.click(screen.getByRole("button", { name: "grid" }));
+    expect(await screen.findByRole("button", { name: "登録解除" })).toBeInTheDocument();
+  });
+});
+
+describe("useUnregisterAftermath", () => {
+  it("失敗した作品があればその先頭を、無ければ隣の作品をフォーカスの移し先にする", () => {
+    const { result } = renderHook(() => useUnregisterAftermath(null, ""), { wrapper });
+    act(() => result.current(["a", "b"])(["a"], ["b"]));
+    expect(mocks.focusListAfterFailedRemoval).toHaveBeenLastCalledWith("b", false);
+    act(() => result.current(["a", "b"])(["a", "b"]));
+    expect(mocks.focusListAfterRemoval).toHaveBeenLastCalledWith(null, false);
+  });
+});

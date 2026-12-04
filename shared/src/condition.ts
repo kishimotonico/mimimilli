@@ -213,6 +213,13 @@ export function isBookmarkedOnly(condition: Condition): boolean {
   return isSinglePredicate(condition, "bookmarked");
 }
 
+/** ルートの子が tag の述語1つだけのとき、そのタグ（作品のドロップで付ける）。それ以外は null */
+export function singleTagOf(condition: Condition): string | null {
+  const children = rootChildren(condition);
+  const only = children.length === 1 ? children[0]! : null;
+  return only?.type === "tag" ? only.tag : null;
+}
+
 /** ルートの子が hasError だけ（エラーの一括解除バナー・件数の赤い丸・要対応からの導線） */
 export function isHasErrorOnly(condition: Condition): boolean {
   return isSinglePredicate(condition, "hasError");

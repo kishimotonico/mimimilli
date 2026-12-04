@@ -56,6 +56,7 @@ function renderSidebar(
           onSaveSearch={vi.fn()}
           onOpenGroupValue={vi.fn()}
           onAddTag={vi.fn()}
+          onDropWorks={vi.fn()}
           stats={{ status: "loading" }}
           {...panelProps}
         />
@@ -285,7 +286,7 @@ describe("LibrarySidebarPanel", () => {
     fireEvent.click(addButton!);
     expect(onAddTag).toHaveBeenCalledWith("cv/藤田茜");
   });
-  it("＋メニューは絞り込みがあれば「今の検索を保存」、無ければ「複製」を出す", async () => {
+  it("＋メニューは絞り込みがあるときだけ「今の検索を保存」を出し、「複製」は出さない", async () => {
     const onSaveSearch = vi.fn();
     const { unmount } = renderSidebar({ filtered: true, onSaveSearch });
     await userEvent.click(screen.getByRole("button", { name: "追加" }));
@@ -297,6 +298,7 @@ describe("LibrarySidebarPanel", () => {
     renderSidebar({ filtered: false, onSaveSearch });
     await userEvent.click(screen.getByRole("button", { name: "追加" }));
     expect(screen.queryByRole("menuitem", { name: "今の検索を保存" })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: "「すべて」を複製" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /を複製$/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "グループ分けを追加" })).toBeInTheDocument();
   });
 });

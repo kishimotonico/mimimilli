@@ -17,12 +17,9 @@ import {
 } from "../../../shared/ui/menu/menuStyles";
 
 interface SidebarAddMenuProps {
-  /** 絞り込みが無いときの「複製」の対象。無ければ出さない */
-  duplicateName: string | null;
-  /** 絞り込みがあるときの「今の検索を保存」。出すときは複製の代わりになる */
+  /** 絞り込みがあるときの「今の検索を保存」 */
   canSaveSearch: boolean;
   templates: SmartFolderTemplate[];
-  onDuplicate: () => void;
   onSaveSearch: () => void;
   onAddGroup: () => void;
   onAddTemplate: (templateId: string) => void;
@@ -30,10 +27,8 @@ interface SidebarAddMenuProps {
 
 /** 見出しの ＋ とそのメニュー */
 export default function SidebarAddMenu({
-  duplicateName,
   canSaveSearch,
   templates,
-  onDuplicate,
   onSaveSearch,
   onAddGroup,
   onAddTemplate,
@@ -53,16 +48,6 @@ export default function SidebarAddMenu({
             className={menuItemClass()}
           >
             <span className={MENU_LABEL_CLASS}>今の検索を保存</span>
-          </MenuLayerItem>
-        )}
-        {!canSaveSearch && duplicateName !== null && (
-          <MenuLayerItem
-            value="duplicate"
-            valueText={`「${duplicateName}」を複製`}
-            onSelect={onDuplicate}
-            className={menuItemClass()}
-          >
-            <span className={MENU_LABEL_CLASS}>{`「${duplicateName}」を複製`}</span>
           </MenuLayerItem>
         )}
         <MenuLayerItem
