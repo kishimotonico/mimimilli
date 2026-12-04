@@ -115,7 +115,10 @@ function useSourceEditMutation<TVariables extends { workId: string }>(
       const views = updateCachesAfterSourceEdit(queryClient, result);
       return awaitViews ? views : undefined;
     },
-    onError: (_error, { workId }) => updateCachesAfterSourceEditFailure(queryClient, workId),
+    onError: (_error, { workId }) => {
+      const views = updateCachesAfterSourceEditFailure(queryClient, workId);
+      return awaitViews ? views : undefined;
+    },
   });
 }
 

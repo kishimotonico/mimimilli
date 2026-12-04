@@ -142,19 +142,26 @@ export async function updateCachesAfterPlayHistoryChange(
   queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
     prev ? { ...prev, resume: history.resume, lastPlayedAt: history.lastPlayedAt } : prev,
   );
+  await invalidatePlayHistoryViews(queryClient);
+}
+
+/** 再生履歴を消せなかった・戻せなかった後。サーバーで成立したあと応答だけ失われた場合もあるので、成功時と同じ集合を取り直す */
+export async function updateCachesAfterPlayHistoryFailure(
+  queryClient: QueryClient,
+  workId: string,
+): Promise<void> {
+  await Promise.all([
+    invalidateWorkDetail(queryClient, workId),
+    invalidatePlayHistoryViews(queryClient),
+  ]);
+}
+
+async function invalidatePlayHistoryViews(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery }),
     invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
     invalidateSmartFolderCounts(queryClient),
   ]);
-}
-
-/** 再生履歴を消せなかった・戻せなかった後。どこまで変わったか分からないので、作品の詳細を読み直す */
-export function updateCachesAfterPlayHistoryFailure(
-  queryClient: QueryClient,
-  workId: string,
-): Promise<void> {
-  return invalidateWorkDetail(queryClient, workId);
 }
 
 /** 登録（候補一括・Files 単体）の成功後。取り直した候補を返す。取り直せなかったときは null */

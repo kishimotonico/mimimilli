@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as workApi from "../../src/entities/work/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
+import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { useWorkPlayHistoryClear } from "../../src/features/library/ui/preview/useWorkPlayHistoryClear";
 import { buildWork } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
@@ -194,6 +195,10 @@ describe("useWorkPlayHistoryClear", () => {
         exact: true,
       }),
     );
+    // サーバーで成立していた場合に備え、一覧・グループの値・件数も成功時と同じく取り直す
+    expect(invalidate).toHaveBeenCalledWith({ predicate: expect.any(Function) });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: SMART_FOLDER_QUERY_KEYS.counts() });
   });
 
   it("元に戻せなかったときはエラーのトーストを出し、詳細を取り直す", async () => {

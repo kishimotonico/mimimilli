@@ -42,6 +42,15 @@ describe("revertUrlOperation", () => {
     expect(revertUrlOperation([b, a], remove, [b, a])).toEqual([a, b, a]);
   });
 
+  it("同じ名前とURLの項目の数が操作の直後と違えば、追加・変更でも対象を特定できず null", () => {
+    // a がもう1件ある状態で a を追加 → 他で追加分が消えた
+    expect(revertUrlOperation([a], { kind: "add", entry: a }, [a, a])).toBeNull();
+    // 変更後の値と同じ項目が、他で足された
+    expect(
+      revertUrlOperation([a, a, b], { kind: "change", index: 0, before: c, after: a }, [a, b]),
+    ).toBeNull();
+  });
+
   it("取り消す相手がもう無い、削除したものが他で足されていれば null", () => {
     expect(revertUrlOperation([a], { kind: "add", entry: b }, [a, b])).toBeNull();
     expect(revertUrlOperation([a, b], { kind: "remove", index: 1, entry: b }, [a])).toBeNull();

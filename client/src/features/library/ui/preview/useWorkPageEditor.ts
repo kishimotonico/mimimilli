@@ -307,6 +307,7 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   function report(result: SaveResult) {
     if (result.status === "failed") showError(result.message);
     if (result.status === "blocked" && !mountedRef.current) showError(result.message);
+    if (result.status === "busy" && !mountedRef.current) showError(SAVING_BUSY_MESSAGE);
   }
 
   function reportIfLeft(result: SaveResult): boolean {
@@ -405,11 +406,18 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
   const saveUrl = async (op: UrlOperation): Promise<SaveResult> => {
     const base = latestSnapshot();
     const applied = base ? applyUrlOperation(base.urls, op) : null;
-    const result: SaveResult = applied
+    const lost = (): SaveResult => ({ ...conflicted(urlLostMessage(op)), lost: true });
+    let result: SaveResult = applied
       ? await patchSource({ urls: applied }, "関連URLを保存できませんでした。")
-      : { ...conflicted(urlLostMessage(op)), lost: true };
-    // 行を閉じるときに、最新の並びからフォーカス先を選べるよう読み直しを待つ
-    if (!applied) await refetchSource();
+      : lost();
+    // 基準が古くて通らなかったときも、読み直した正本に対象の行が無ければ、入力を残しても保存し直せない。
+    // 行を閉じるときに最新の並びからフォーカス先を選べるよう、読み直しを待つ
+    const staleBase = result.status === "failed" && result.conflict && op.kind !== "add";
+    if (!applied || staleBase) {
+      await refetchSource();
+      const fresh = latestSnapshot();
+      if (!applied || !fresh || applyUrlOperation(fresh.urls, op) === null) result = lost();
+    }
     // 削除は入力欄を持たないので、失敗はトーストで知らせる
     if (op.kind === "remove") report(result);
     if (applied && result.status === "saved") {
