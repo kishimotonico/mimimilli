@@ -14,7 +14,6 @@ import { useSetAtom } from "jotai";
 import type { WorkListItem } from "@mimimilli/shared";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
-import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
 import {
   MenuPopup,
@@ -35,6 +34,7 @@ import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
 import { useWorkSelection } from "../model/useWorkSelection";
 import WorkBackgroundMenuItems from "./WorkBackgroundMenuItems";
+import WorkBulkUnregisterFlow from "./WorkBulkUnregisterFlow";
 import WorkBulkTagDialog from "./WorkBulkTagDialog";
 
 type MenuTarget = { kind: "work"; ids: readonly string[] } | { kind: "background" };
@@ -66,7 +66,7 @@ function DesktopWorkContextMenu({
   children,
 }: WorkContextMenuProps) {
   const selectionApi = useWorkSelection();
-  const latest = useLatest({ selectionApi, works });
+  const latest = useLatest({ selectionApi });
   const bulk = useLibraryBulkActions();
   const { playWork } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
@@ -127,21 +127,6 @@ function DesktopWorkContextMenu({
       : workIds.data
         ? targetIds.every((id) => bookmarkedIds.has(id))
         : null;
-
-  const unregisterTitle =
-    unregisterIds === null
-      ? ""
-      : unregisterIds.length === 1
-        ? `「${works.find((work) => work.id === unregisterIds[0])?.title ?? "この作品"}」を登録解除しますか？`
-        : `${unregisterIds.length}件の作品を登録解除しますか？`;
-
-  const confirmUnregister = async () => {
-    const ids = unregisterIds;
-    setUnregisterIds(null);
-    if (!ids) return;
-    const { failedIds } = await bulk.unregister(ids);
-    if (failedIds.length > 0) latest.current.selectionApi.selectAll(failedIds);
-  };
 
   return (
     <>
@@ -227,17 +212,15 @@ function DesktopWorkContextMenu({
             }}
           />
         )}
-        {unregisterIds && (
-          <ConfirmDialog
-            key="unregister"
-            title={unregisterTitle}
-            message="再生履歴・お気に入り・タグなどのユーザーデータも消えます。ファイルは削除されず、再スキャンすると登録し直せますが、ユーザーデータは戻りません。"
-            confirmLabel="登録解除"
-            onConfirm={() => void confirmUnregister()}
-            onCancel={() => setUnregisterIds(null)}
-          />
-        )}
       </AnimatePresence>
+      {unregisterIds && (
+        <WorkBulkUnregisterFlow
+          ids={unregisterIds}
+          nav={nav}
+          works={works}
+          onDone={() => setUnregisterIds(null)}
+        />
+      )}
     </>
   );
 }

@@ -136,6 +136,27 @@ test("Delete キーと登録解除…で確認ダイアログが出て、解除�
   assertNoErrors(tracker);
 });
 
+test("1件選択を Delete で登録解除すると、右ペインと ?work= が外れ、フォーカスが隣の行へ移る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  await works(page).nth(1).click();
+  await expect(page.locator(".mle-prv")).toBeVisible();
+  const id = await works(page).nth(1).getAttribute("data-work-id");
+  const nextId = await works(page).nth(2).getAttribute("data-work-id");
+  await page.keyboard.press("Delete");
+  await page.getByRole("alertdialog").getByRole("button", { name: "登録解除" }).click();
+  await expect(toast(page)).toContainText("登録解除しました");
+  await expect(page.locator(".mle-prv")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has("work")).toBe(false);
+  await expect(page.locator(`[data-work-id="${nextId}"]`)).toBeFocused();
+
+  // 解除した作品の詳細の取り直しが404になることが、選択解除の合図
+  assertNoErrors(tracker, [{ status: 404, url: new RegExp(`/api/works/${id}$`) }]);
+});
+
 test("一覧の背景の右クリック: すべて選択と表示の切り替え。選択は変わらない", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);

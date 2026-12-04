@@ -45,19 +45,34 @@ function countLabel(count: number, single: string, multiple: (n: number) => stri
 export function LibraryBulkActionsProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const inLibrary = useAtomValue(appModeAtom) === "library";
-  const activeRef = useRef(inLibrary);
+  // ライブラリを離れるたびに進める。操作を始めたときの番号から変わっていたら、成功のトーストを出さない
+  const generationRef = useRef(0);
   const bookmark = useBulkBookmarkWorksMutation();
   const addTagMutation = useBulkAddWorkTagMutation();
   const removeTagMutation = useBulkRemoveWorkTagMutation();
   const unregisterMutation = useBulkUnregisterWorksMutation();
 
   useEffect(() => {
-    activeRef.current = inLibrary;
-    if (!inLibrary) toast.dismiss();
+    if (inLibrary) return;
+    generationRef.current += 1;
+    toast.dismiss();
   }, [inLibrary, toast]);
+
+  const reportUndo = useCallback(
+    (undo: Promise<{ failedIds: readonly string[] }>) => {
+      undo.then(
+        ({ failedIds }) => {
+          if (failedIds.length > 0) toast.error(`${failedIds.length}件は元に戻せませんでした`);
+        },
+        (cause: unknown) => toast.error(apiErrorMessage(cause, "元に戻せませんでした")),
+      );
+    },
+    [toast],
+  );
 
   const setBookmark = useCallback<LibraryBulkActions["setBookmark"]>(
     async (ids, bookmarked) => {
+      const generation = generationRef.current;
       let result;
       try {
         result = await bookmark.mutateAsync({ workIds: ids, bookmarked });
@@ -65,7 +80,7 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
         toast.error(apiErrorMessage(cause, "お気に入りを変更できませんでした"));
         return;
       }
-      if (!activeRef.current) {
+      if (generation !== generationRef.current) {
         if (result.failedIds.length > 0) toast.error(failedMessage(result.failedIds.length));
         return;
       }
@@ -94,22 +109,21 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
           onAction: () => {
             if (undone) return;
             undone = true;
-            bookmark
-              .mutateAsync({ workIds: result.changedIds, bookmarked: !bookmarked })
-              .catch((cause: unknown) =>
-                toast.error(apiErrorMessage(cause, "元に戻せませんでした")),
-              );
+            reportUndo(
+              bookmark.mutateAsync({ workIds: result.changedIds, bookmarked: !bookmarked }),
+            );
           },
           dismissOnUnmount: false,
         });
       }
       if (result.failedIds.length > 0) toast.error(failedMessage(result.failedIds.length));
     },
-    [bookmark, toast],
+    [bookmark, toast, reportUndo],
   );
 
   const addTag = useCallback<LibraryBulkActions["addTag"]>(
     async (ids, tag) => {
+      const generation = generationRef.current;
       let result;
       try {
         result = await addTagMutation.mutateAsync({ workIds: ids, tag });
@@ -117,7 +131,7 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
         toast.error(apiErrorMessage(cause, "タグを付けられませんでした"));
         return;
       }
-      if (!activeRef.current) {
+      if (generation !== generationRef.current) {
         if (result.failedIds.length > 0) toast.error(failedMessage(result.failedIds.length));
         return;
       }
@@ -137,11 +151,7 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
           onAction: () => {
             if (undone) return;
             undone = true;
-            removeTagMutation
-              .mutateAsync({ workIds: result.changedIds, tag })
-              .catch((cause: unknown) =>
-                toast.error(apiErrorMessage(cause, "元に戻せませんでした")),
-              );
+            reportUndo(removeTagMutation.mutateAsync({ workIds: result.changedIds, tag }));
           },
           dismissOnUnmount: false,
         });
@@ -150,11 +160,12 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
         toast.error(`${result.failedIds.length}件は付けられませんでした`);
       }
     },
-    [addTagMutation, removeTagMutation, toast],
+    [addTagMutation, removeTagMutation, toast, reportUndo],
   );
 
   const unregister = useCallback<LibraryBulkActions["unregister"]>(
     async (ids) => {
+      const generation = generationRef.current;
       let result;
       try {
         result = await unregisterMutation.mutateAsync(ids);
@@ -163,7 +174,7 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
         return { failedIds: ids };
       }
       const deleted = result.deletedIds.length;
-      if (deleted > 0 && activeRef.current) {
+      if (deleted > 0 && generation === generationRef.current) {
         toast.show({
           message: countLabel(deleted, "登録解除しました", (n) => `${n}件を登録解除しました`),
           variant: "success",

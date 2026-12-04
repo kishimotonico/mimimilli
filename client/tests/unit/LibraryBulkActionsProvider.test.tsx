@@ -1,0 +1,149 @@
+import { act, render } from "@testing-library/react";
+import { Provider as JotaiProvider, createStore } from "jotai";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { appModeAtom } from "../../src/entities/navigation/model/appRouteStore";
+import {
+  LibraryBulkActionsProvider,
+  useLibraryBulkActions,
+  type LibraryBulkActions,
+} from "../../src/features/library/ui/LibraryBulkActionsProvider";
+
+const mocks = vi.hoisted(() => ({
+  bookmark: vi.fn(),
+  addTag: vi.fn(),
+  removeTag: vi.fn(),
+  unregister: vi.fn(),
+  toast: { show: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
+}));
+
+vi.mock("../../src/entities/navigation/model/appRouteStore", async () => {
+  const { atom } = await import("jotai");
+  return { appModeAtom: atom("library") };
+});
+vi.mock("../../src/entities/work/model/workMutations", () => ({
+  useBulkBookmarkWorksMutation: () => ({ mutateAsync: mocks.bookmark }),
+  useBulkAddWorkTagMutation: () => ({ mutateAsync: mocks.addTag }),
+  useBulkRemoveWorkTagMutation: () => ({ mutateAsync: mocks.removeTag }),
+  useBulkUnregisterWorksMutation: () => ({ mutateAsync: mocks.unregister }),
+}));
+vi.mock("../../src/shared/ui/useToast", () => ({ useToast: () => mocks.toast }));
+
+let actions: LibraryBulkActions;
+function Probe() {
+  actions = useLibraryBulkActions();
+  return null;
+}
+
+function setup() {
+  const store = createStore();
+  render(
+    <JotaiProvider store={store}>
+      <LibraryBulkActionsProvider>
+        <Probe />
+      </LibraryBulkActionsProvider>
+    </JotaiProvider>,
+  );
+  return store;
+}
+
+const shown = () =>
+  mocks.toast.show.mock.calls[0]![0] as { message: string; onAction?: () => void };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("お気に入りの一括操作", () => {
+  it("値が変わった作品だけに、元に戻すで逆の操作を送る", async () => {
+    setup();
+    mocks.bookmark.mockResolvedValueOnce({ changedIds: ["b"], failedIds: [] });
+    await act(() => actions.setBookmark(["a", "b"], true));
+    expect(shown().message).toBe("お気に入りに追加しました");
+
+    mocks.bookmark.mockResolvedValueOnce({ changedIds: ["b"], failedIds: [] });
+    await act(async () => shown().onAction?.());
+    expect(mocks.bookmark).toHaveBeenLastCalledWith({ workIds: ["b"], bookmarked: false });
+    expect(mocks.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("変わった作品が無ければ元に戻すを出さない", async () => {
+    setup();
+    mocks.bookmark.mockResolvedValueOnce({ changedIds: [], failedIds: [] });
+    await act(() => actions.setBookmark(["a"], true));
+    expect(mocks.toast.show).toHaveBeenCalledWith({
+      message: "すでにお気に入りです",
+      variant: "success",
+    });
+  });
+
+  it("元に戻すの一部失敗と全体の失敗をエラーのトーストで伝える", async () => {
+    setup();
+    mocks.bookmark.mockResolvedValueOnce({ changedIds: ["a", "b", "c"], failedIds: [] });
+    await act(() => actions.setBookmark(["a", "b", "c"], true));
+    mocks.bookmark.mockResolvedValueOnce({ changedIds: ["a"], failedIds: ["b", "c"] });
+    await act(async () => shown().onAction?.());
+    expect(mocks.toast.error).toHaveBeenLastCalledWith("2件は元に戻せませんでした");
+
+    mocks.toast.show.mockClear();
+    mocks.bookmark.mockResolvedValueOnce({ changedIds: ["a"], failedIds: [] });
+    await act(() => actions.setBookmark(["a"], true));
+    mocks.bookmark.mockRejectedValueOnce(new Error("network"));
+    await act(async () => shown().onAction?.());
+    expect(mocks.toast.error).toHaveBeenLastCalledWith("元に戻せませんでした");
+  });
+
+  it("始めてから一度でも一覧を離れたら、戻っていても成功のトーストを出さず、失敗だけ伝える", async () => {
+    const store = setup();
+    let resolve: (value: unknown) => void = () => {};
+    mocks.bookmark.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const pending = actions.setBookmark(["a", "b"], true);
+    act(() => store.set(appModeAtom as never, "files"));
+    act(() => store.set(appModeAtom as never, "library"));
+    await act(async () => {
+      resolve({ changedIds: ["a"], failedIds: ["b"] });
+      await pending;
+    });
+    expect(mocks.toast.show).not.toHaveBeenCalled();
+    expect(mocks.toast.error).toHaveBeenCalledWith("1件は変更できませんでした");
+  });
+});
+
+describe("タグの一括付与", () => {
+  it("付いた作品だけを元に戻すで外し、件数付きの文言を出す", async () => {
+    setup();
+    mocks.addTag.mockResolvedValueOnce({ changedIds: ["a", "b"], failedIds: ["c"] });
+    await act(() => actions.addTag(["a", "b", "c"], "耳かき"));
+    expect(shown().message).toBe("2件に「耳かき」を付けました");
+    expect(mocks.toast.error).toHaveBeenCalledWith("1件は付けられませんでした");
+
+    mocks.removeTag.mockResolvedValueOnce({ changedIds: ["a", "b"], failedIds: [] });
+    await act(async () => shown().onAction?.());
+    expect(mocks.removeTag).toHaveBeenCalledWith({ workIds: ["a", "b"], tag: "耳かき" });
+  });
+
+  it("離れていたら元に戻すを出さない", async () => {
+    const store = setup();
+    let resolve: (value: unknown) => void = () => {};
+    mocks.addTag.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const pending = actions.addTag(["a"], "x");
+    act(() => store.set(appModeAtom as never, "workPage"));
+    await act(async () => {
+      resolve({ changedIds: ["a"], failedIds: [] });
+      await pending;
+    });
+    expect(mocks.toast.show).not.toHaveBeenCalled();
+  });
+});
+
+describe("登録解除", () => {
+  it("失敗した作品のIDを返し、元に戻すなしで知らせる", async () => {
+    setup();
+    mocks.unregister.mockResolvedValueOnce({ deletedIds: ["a", "b"], failedIds: ["c"] });
+    const result = await act(() => actions.unregister(["a", "b", "c"]));
+    expect(result).toEqual({ failedIds: ["c"] });
+    expect(shown().message).toBe("2件を登録解除しました");
+    expect(mocks.toast.show.mock.calls[0]![0]).not.toHaveProperty("actionLabel");
+    expect(mocks.toast.error).toHaveBeenCalledWith("1件は登録解除できませんでした");
+  });
+});

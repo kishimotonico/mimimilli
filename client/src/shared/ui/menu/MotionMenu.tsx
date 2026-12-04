@@ -239,20 +239,35 @@ export function MotionMenuContextTrigger({
     },
     [contextTriggerRef, childRef],
   );
+  const redispatching = useRef(false);
   const onContextMenuCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    if (redispatching.current) return;
     if (!resolveTarget(event)) {
       event.preventDefault();
       event.stopPropagation();
+      menu.api.setOpen(false);
       return;
     }
     if (!isKeyboardContextMenu(event) || !(event.target instanceof Element)) return;
+    // ポインターを伴わない contextmenu は座標が無いので、フォーカス中の要素の矩形から座標を付けて
+    // 同じ要素に出し直し、ContextTrigger の通常の経路で開く
     const rect = event.target.getBoundingClientRect();
     event.preventDefault();
     event.stopPropagation();
-    menu.service.send({
-      type: "CONTEXT_MENU",
-      point: { x: rect.left + Math.min(rect.width / 2, 48), y: rect.top + rect.height / 2 },
-    });
+    redispatching.current = true;
+    try {
+      event.target.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          button: 2,
+          clientX: rect.left + Math.min(rect.width / 2, 48),
+          clientY: rect.top + rect.height / 2,
+        }),
+      );
+    } finally {
+      redispatching.current = false;
+    }
   };
   return (
     <Menu.ContextTrigger asChild onContextMenuCapture={onContextMenuCapture}>
