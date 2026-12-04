@@ -149,8 +149,8 @@ export async function updateCachesAfterPlayHistoryChange(
   ]);
 }
 
-/** 再生履歴を戻せなかった後。どこまで戻ったか分からないので、作品の詳細を読み直す */
-export function updateCachesAfterPlayHistoryRestoreFailure(
+/** 再生履歴を消せなかった・戻せなかった後。どこまで変わったか分からないので、作品の詳細を読み直す */
+export function updateCachesAfterPlayHistoryFailure(
   queryClient: QueryClient,
   workId: string,
 ): Promise<void> {

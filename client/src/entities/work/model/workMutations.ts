@@ -54,7 +54,7 @@ import {
   updateCachesAfterPlayHistoryChange,
   updateCachesAfterRegistration,
   updateCachesAfterSourceEdit,
-  updateCachesAfterPlayHistoryRestoreFailure,
+  updateCachesAfterPlayHistoryFailure,
   updateCachesAfterSourceEditFailure,
   updateCachesAfterUnregistration,
   updateCachesAfterWorkReload,
@@ -182,7 +182,7 @@ export function useClearPlayHistoryMutation() {
     mutationFn: (workId) => clearPlayHistory(workId),
     onSuccess: (_previous, workId) =>
       updateCachesAfterPlayHistoryChange(queryClient, workId, { resume: null, lastPlayedAt: null }),
-    onError: (_error, workId) => updateCachesAfterPlayHistoryRestoreFailure(queryClient, workId),
+    onError: (_error, workId) => updateCachesAfterPlayHistoryFailure(queryClient, workId),
   });
 }
 
@@ -192,8 +192,7 @@ export function useRestorePlayHistoryMutation() {
     mutationFn: ({ workId, history }) => restorePlayHistory(workId, history),
     onSuccess: (_data, { workId, history }) =>
       updateCachesAfterPlayHistoryChange(queryClient, workId, history),
-    onError: (_error, { workId }) =>
-      updateCachesAfterPlayHistoryRestoreFailure(queryClient, workId),
+    onError: (_error, { workId }) => updateCachesAfterPlayHistoryFailure(queryClient, workId),
   });
 }
 
