@@ -8,6 +8,7 @@ import {
 import type { WorkResultsProps } from "./workResultsProps";
 import { GRID_COLUMN_GAP, GRID_ROW_GAP, clampTileSize } from "../../../shared/lib/gridSizing";
 import WorksEmptyState from "./WorksEmptyState";
+import WorkContextMenu from "./WorkContextMenu";
 import LoadMore from "./LoadMore";
 import { useVirtualGrid } from "../../../shared/ui/useVirtualGrid";
 import {
@@ -39,7 +40,7 @@ export default function WorkGrid({
   emptyState: { searchQuery, onClearSearch },
   workIds,
 }: WorkResultsProps) {
-  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown } =
+  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks } =
     useWorkListSelection(works, workIds, worksQueryKey);
   const cursorId = selection.cursorId;
   const playingWorkId = useAtomValue(playingWorkIdAtom) ?? null;
@@ -152,43 +153,50 @@ export default function WorkGrid({
       aria-label="作品グリッド"
     >
       <div className="mll-grid-body">
-        <div
-          ref={scrollRef}
-          data-work-list
-          tabIndex={works.length === 0 ? -1 : undefined}
-          className="mll-grid-scroll outline-none"
+        <WorkContextMenu
+          nav={nav}
+          works={works}
+          workIds={workIds}
+          onSelectAll={() => selectAllWorks(null)}
         >
-          {works.length === 0 ? (
-            <WorksEmptyState
-              variant="grid"
-              nav={nav}
-              searchQuery={searchQuery}
-              onClearSearch={onClearSearch}
-            />
-          ) : (
-            <WorkGridVirtualContent
-              isJustified={isJustified}
-              justifiedLayout={justifiedLayout}
-              justifiedRows={justifiedRows}
-              columnCount={columnCount}
-              works={works}
-              virtualItems={virtualItems}
-              virtualizer={virtualizer}
-              wrapperStyle={wrapperStyle}
-              getItemStyle={getItemStyle}
-              setGridContainer={setGridContainer}
-              rowTileProps={rowTileProps}
-            />
-          )}
-          {hasNextPage && onLoadMore && (
-            <LoadMore
-              loadedCount={works.length}
-              totalCount={worksTotal}
-              isFetching={isFetchingNextPage}
-              onLoadMore={onLoadMore}
-            />
-          )}
-        </div>
+          <div
+            ref={scrollRef}
+            data-work-list
+            tabIndex={works.length === 0 ? -1 : undefined}
+            className="mll-grid-scroll outline-none"
+          >
+            {works.length === 0 ? (
+              <WorksEmptyState
+                variant="grid"
+                nav={nav}
+                searchQuery={searchQuery}
+                onClearSearch={onClearSearch}
+              />
+            ) : (
+              <WorkGridVirtualContent
+                isJustified={isJustified}
+                justifiedLayout={justifiedLayout}
+                justifiedRows={justifiedRows}
+                columnCount={columnCount}
+                works={works}
+                virtualItems={virtualItems}
+                virtualizer={virtualizer}
+                wrapperStyle={wrapperStyle}
+                getItemStyle={getItemStyle}
+                setGridContainer={setGridContainer}
+                rowTileProps={rowTileProps}
+              />
+            )}
+            {hasNextPage && onLoadMore && (
+              <LoadMore
+                loadedCount={works.length}
+                totalCount={worksTotal}
+                isFetching={isFetchingNextPage}
+                onLoadMore={onLoadMore}
+              />
+            )}
+          </div>
+        </WorkContextMenu>
       </div>
     </section>
   );

@@ -5,10 +5,13 @@ import {
   useLayoutEffect,
   useRef,
   type HTMLAttributes,
+  type MutableRefObject,
+  cloneElement,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from "react";
 import { Menu, useMenu, type UseMenuProps, type UseMenuReturn } from "@ark-ui/react/menu";
 import { Portal } from "@ark-ui/react/portal";
@@ -42,6 +45,7 @@ interface MenuInternals {
   onExitComplete: () => void;
   triggerProps: HTMLAttributes<HTMLElement>;
   closeWithoutRestoringFocus: () => void;
+  contextTriggerRef: MutableRefObject<HTMLElement | null>;
 }
 
 export interface MotionMenuHandle {
@@ -120,7 +124,11 @@ export function useMotionMenu(props: MotionMenuProps = {}): MotionMenuHandle {
     [],
   );
   const contentId = menu.api.getContentProps().id ?? "";
-  const getAnchor = useCallback(() => findLayerTrigger(contentId), [contentId]);
+  const contextTriggerRef = useRef<HTMLElement | null>(null);
+  const getAnchor = useCallback(
+    () => findLayerTrigger(contentId) ?? contextTriggerRef.current,
+    [contentId],
+  );
   useCloseOnAnchorScroll(open, getAnchor, closeAndReturn);
   useCloseOnParentExit(closeOnParentExit, open, closeAndReturn);
 
@@ -149,7 +157,13 @@ export function useMotionMenu(props: MotionMenuProps = {}): MotionMenuHandle {
   return {
     open,
     closeAndReturn,
-    [INTERNALS]: { menu, ...lifetime, triggerProps, closeWithoutRestoringFocus },
+    [INTERNALS]: {
+      menu,
+      ...lifetime,
+      triggerProps,
+      closeWithoutRestoringFocus,
+      contextTriggerRef,
+    },
   };
 }
 
@@ -189,6 +203,61 @@ export function MotionMenuTrigger({ children }: { children: ReactElement }) {
     <Menu.Trigger asChild {...triggerProps}>
       {children}
     </Menu.Trigger>
+  );
+}
+
+function isKeyboardContextMenu(event: ReactMouseEvent): boolean {
+  const { pointerType } = event.nativeEvent as PointerEvent;
+  return (
+    event.button === 0 &&
+    !event.ctrlKey &&
+    pointerType !== "mouse" &&
+    pointerType !== "touch" &&
+    pointerType !== "pen"
+  );
+}
+
+/**
+ * 右クリックで開くメニューのトリガー。一覧の外枠など1つの要素を children にする（行ごとには置かない）。
+ * resolveTarget は開く前（capture 段）に呼び、対象を状態へ確定する。false を返すと開かず、
+ * ブラウザのメニューも出さない。メニューキーと Shift+F10 は、フォーカス中の要素の矩形を起点に開く
+ */
+export function MotionMenuContextTrigger({
+  children,
+  resolveTarget,
+}: {
+  children: ReactElement<{ ref?: Ref<HTMLElement> }>;
+  resolveTarget: (event: ReactMouseEvent) => boolean;
+}) {
+  const { menu, contextTriggerRef } = useMenuInternals();
+  const childRef = children.props.ref;
+  const setRef = useCallback(
+    (el: HTMLElement | null) => {
+      contextTriggerRef.current = el;
+      if (typeof childRef === "function") childRef(el);
+      else if (childRef) childRef.current = el;
+    },
+    [contextTriggerRef, childRef],
+  );
+  const onContextMenuCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!resolveTarget(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (!isKeyboardContextMenu(event) || !(event.target instanceof Element)) return;
+    const rect = event.target.getBoundingClientRect();
+    event.preventDefault();
+    event.stopPropagation();
+    menu.service.send({
+      type: "CONTEXT_MENU",
+      point: { x: rect.left + Math.min(rect.width / 2, 48), y: rect.top + rect.height / 2 },
+    });
+  };
+  return (
+    <Menu.ContextTrigger asChild onContextMenuCapture={onContextMenuCapture}>
+      {cloneElement(children, { ref: setRef })}
+    </Menu.ContextTrigger>
   );
 }
 

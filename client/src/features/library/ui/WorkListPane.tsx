@@ -7,6 +7,7 @@ import {
 import type { WorkResultsProps } from "./workResultsProps";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import WorkRow from "./WorkRow";
+import WorkContextMenu from "./WorkContextMenu";
 import WorksEmptyState from "./WorksEmptyState";
 import LoadMore from "./LoadMore";
 import { useVirtualList } from "../../../shared/ui/useVirtualList";
@@ -37,7 +38,7 @@ export default function WorkListPane({
   emptyState: { searchQuery, onClearSearch },
   workIds,
 }: WorkResultsProps) {
-  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown } =
+  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks } =
     useWorkListSelection(works, workIds, worksQueryKey);
   const cursorId = selection.cursorId;
   const { playWork } = usePlayWork();
@@ -144,42 +145,49 @@ export default function WorkListPane({
 
   return (
     <div className={`mle-col is-results ${isPending ? "is-pending" : ""}`}>
-      <div
-        ref={setListContainer}
-        data-work-list
-        tabIndex={works.length === 0 ? -1 : undefined}
-        className="mle-col__list outline-none"
+      <WorkContextMenu
+        nav={nav}
+        works={works}
+        workIds={workIds}
+        onSelectAll={() => selectAllWorks(null)}
       >
-        {works.length === 0 ? (
-          <WorksEmptyState
-            variant="list"
-            nav={nav}
-            searchQuery={searchQuery}
-            onClearSearch={onClearSearch}
-          />
-        ) : (
-          <div style={wrapperStyle}>
-            {virtualItems.map((virtualRow) => (
-              <div
-                key={virtualRow.key}
-                data-index={virtualRow.index}
-                ref={virtualizer.measureElement}
-                style={getItemStyle(virtualRow)}
-              >
-                {renderWorkRow(virtualRow.index)}
-              </div>
-            ))}
-          </div>
-        )}
-        {hasNextPage && onLoadMore && (
-          <LoadMore
-            loadedCount={works.length}
-            totalCount={worksTotal}
-            isFetching={isFetchingNextPage}
-            onLoadMore={onLoadMore}
-          />
-        )}
-      </div>
+        <div
+          ref={setListContainer}
+          data-work-list
+          tabIndex={works.length === 0 ? -1 : undefined}
+          className="mle-col__list outline-none"
+        >
+          {works.length === 0 ? (
+            <WorksEmptyState
+              variant="list"
+              nav={nav}
+              searchQuery={searchQuery}
+              onClearSearch={onClearSearch}
+            />
+          ) : (
+            <div style={wrapperStyle}>
+              {virtualItems.map((virtualRow) => (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={virtualizer.measureElement}
+                  style={getItemStyle(virtualRow)}
+                >
+                  {renderWorkRow(virtualRow.index)}
+                </div>
+              ))}
+            </div>
+          )}
+          {hasNextPage && onLoadMore && (
+            <LoadMore
+              loadedCount={works.length}
+              totalCount={worksTotal}
+              isFetching={isFetchingNextPage}
+              onLoadMore={onLoadMore}
+            />
+          )}
+        </div>
+      </WorkContextMenu>
     </div>
   );
 }

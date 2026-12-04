@@ -22,6 +22,10 @@ import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "
 
 const toastError = vi.hoisted(() => vi.fn());
 
+vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+  useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
+}));
+
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
   usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
 }));
