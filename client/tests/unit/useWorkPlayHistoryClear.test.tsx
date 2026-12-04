@@ -181,6 +181,21 @@ describe("useWorkPlayHistoryClear", () => {
     );
   });
 
+  it("消す通信が失敗したら、詳細を取り直す", async () => {
+    vi.spyOn(workApi, "clearPlayHistory").mockRejectedValue(new Error("network"));
+    const { queryClient, result } = setup();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    await act(() => result.current.clear());
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: WORK_QUERY_KEYS.detail("w1"),
+        exact: true,
+      }),
+    );
+  });
+
   it("元に戻せなかったときはエラーのトーストを出し、詳細を取り直す", async () => {
     vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue({ resume, lastPlayedAt });
     vi.spyOn(workApi, "restorePlayHistory").mockRejectedValue(new Error("400"));

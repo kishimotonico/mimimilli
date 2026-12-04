@@ -164,6 +164,7 @@ export function useClearPlayHistoryMutation() {
     mutationFn: (workId) => clearPlayHistory(workId),
     onSuccess: (_previous, workId) =>
       updateCachesAfterPlayHistoryChange(queryClient, workId, { resume: null, lastPlayedAt: null }),
+    onError: (_error, workId) => updateCachesAfterPlayHistoryRestoreFailure(queryClient, workId),
   });
 }
 
