@@ -139,6 +139,8 @@ HTMLの転送・展開サイズには上限があり（既定2 MiB / 8 MiB、`DE
 
 ## 運用手順
 
+任意のSQLを流すときは `pnpm db <catalog|user|dlsite-cache> [--write] "<SQL>"`（`server/src/dbCli.ts`）を使う。パスは本体と同じ規則（`MIMIMILLI_DATA_DIR`、`MIMIMILLI_DLSITE_CACHE_DB`）で解決して先頭に出す。既定は読み取り専用で、書き込みは `--write` を付け、サーバーを止めてから実行する。SQLは1文のみ。
+
 `pnpm --filter @mimimilli/server dlsite-cache` CLI（`server/src/dlsiteCacheCli.ts`）でキャッシュを操作する。
 
 状態確認。
