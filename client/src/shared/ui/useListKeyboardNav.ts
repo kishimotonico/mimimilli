@@ -9,6 +9,11 @@ import {
 } from "../lib/gridNavigation";
 import { focusVirtualItem } from "../lib/focusVirtualItem";
 
+export interface ListNavMoveOptions {
+  /** Shift 付きの移動。範囲選択を持つ一覧が、選択を伸ばす向きに使う */
+  extend?: boolean;
+}
+
 interface UseListKeyboardNavOptions<T> {
   containerEl: HTMLDivElement | null;
   items: readonly T[];
@@ -20,7 +25,7 @@ interface UseListKeyboardNavOptions<T> {
   virtualizer?: Pick<Virtualizer<HTMLDivElement, Element>, "scrollToIndex"> | null;
   /** フォーカス移動先が決まったときの通知。roving tabindexの現在位置の更新に使う
    *  （選択の更新を兼ねる場合もある） */
-  onFocusItem: (item: T, index: number) => void;
+  onFocusItem: (item: T, index: number, options: ListNavMoveOptions) => void;
 }
 
 // 作品グリッド・値グリッド・作品リスト・ファイル一覧が共有する矢印キーナビ。
@@ -33,7 +38,7 @@ export function useListKeyboardNav<T>({
   onFocusItem,
 }: UseListKeyboardNavOptions<T>) {
   return useCallback(
-    (currentIndex: number, key: GridArrowKey) => {
+    (currentIndex: number, key: GridArrowKey, options: ListNavMoveOptions = {}) => {
       if (!containerEl) return;
 
       const nextIndex = justifiedTiles
@@ -50,7 +55,7 @@ export function useListKeyboardNav<T>({
       if (rowIndex === undefined) return;
 
       const nextItem = items[nextIndex];
-      if (nextItem) onFocusItem(nextItem, nextIndex);
+      if (nextItem) onFocusItem(nextItem, nextIndex, options);
 
       focusVirtualItem(containerEl, virtualizer, rowIndex, `[data-flat-index="${nextIndex}"]`);
     },

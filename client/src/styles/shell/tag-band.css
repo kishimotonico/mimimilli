@@ -75,6 +75,10 @@
   line-height: var(--lh-mono);
   color: var(--ink-2);
 }
+.mll-tagband__count.is-selection {
+  color: var(--ink-0);
+  font-weight: 600;
+}
 .mll-tagband__save {
   display: inline-flex;
   align-items: center;

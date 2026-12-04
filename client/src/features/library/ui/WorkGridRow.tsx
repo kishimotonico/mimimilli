@@ -2,7 +2,9 @@ import { useCallback, type CSSProperties } from "react";
 import type { WorkListItem } from "@mimimilli/shared";
 import type { GridArrowKey } from "../../../shared/lib/gridNavigation";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
+import type { ListNavMoveOptions } from "../../../shared/ui/useListKeyboardNav";
 import WorkTile from "./WorkTile";
+import type { WorkSelectModifiers } from "./useWorkListSelection";
 
 export interface JustifiedRowEntry {
   work: WorkListItem;
@@ -11,14 +13,16 @@ export interface JustifiedRowEntry {
 }
 
 interface WorkGridRowTileProps {
-  selectedWorkId: string | null;
+  selectedIds: ReadonlySet<string>;
+  /** 2件以上選んでいるときの範囲の先端。それ以外は null */
+  cursorId: string | null;
   playingWorkId: string | null;
   isPlaybackActive: boolean;
   safeTileSize: number;
   /** roving tabindexの現在位置（一覧全体でTabストップ1個にする） */
   rovingIndex: number;
-  onWorkSelect: (id: string) => void;
-  onTileArrowKey: (flatIndex: number, key: GridArrowKey) => void;
+  onWorkSelect: (id: string, modifiers: WorkSelectModifiers) => void;
+  onTileArrowKey: (flatIndex: number, key: GridArrowKey, options: ListNavMoveOptions) => void;
 }
 
 type WorkGridRowProps = WorkGridRowTileProps &
@@ -38,7 +42,8 @@ type WorkGridRowProps = WorkGridRowTileProps &
 
 export default function WorkGridRow(props: WorkGridRowProps) {
   const {
-    selectedWorkId,
+    selectedIds,
+    cursorId,
     playingWorkId,
     isPlaybackActive,
     safeTileSize,
@@ -68,7 +73,8 @@ export default function WorkGridRow(props: WorkGridRowProps) {
             tabIndex={entry.flatIndex === rovingIndex ? 0 : -1}
             tileWidth={entry.width}
             coverHeight={props.rowHeight}
-            isSelected={entry.work.id === selectedWorkId}
+            isSelected={selectedIds.has(entry.work.id)}
+            isCursor={entry.work.id === cursorId}
             isPlaying={entry.work.id === playingWorkId}
             {...tileProps}
           />
@@ -96,7 +102,8 @@ export default function WorkGridRow(props: WorkGridRowProps) {
             work={work}
             flatIndex={flatIndex}
             tabIndex={flatIndex === rovingIndex ? 0 : -1}
-            isSelected={work.id === selectedWorkId}
+            isSelected={selectedIds.has(work.id)}
+            isCursor={work.id === cursorId}
             isPlaying={work.id === playingWorkId}
             {...tileProps}
           />

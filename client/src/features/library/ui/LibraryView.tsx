@@ -12,6 +12,7 @@ import {
   useMissingWorksCountQuery,
 } from "../model/useLibraryQueries";
 import { useSaveSearch } from "../model/useSaveSearch";
+import { useResetWorkSelectionOn, useWorkSelection } from "../model/useWorkSelection";
 import { folderWorksResetKey } from "../model/folderWorksRequest";
 import { useLibrarySelectionCleanup } from "../model/useLibrarySelectionCleanup";
 import { useLibraryPreviewActions } from "../model/useLibraryPreviewActions";
@@ -87,6 +88,16 @@ function LibraryViewBody({
 
   const showGrid = viewMode === "grid";
   const saveSearch = useSaveSearch(nav);
+  const workSelection = useWorkSelection(nav);
+  useResetWorkSelectionOn(
+    JSON.stringify([
+      view.folder.id,
+      view.groupBy,
+      view.kind === "works" ? view.group : null,
+      view.selectedTags,
+      view.q,
+    ]),
+  );
 
   useLibrarySelectionCleanup({
     nav,
@@ -118,6 +129,7 @@ function LibraryViewBody({
             onAddTag={nav.addTag}
             onRemoveTag={nav.removeTag}
             worksTotal={view.kind === "works" ? worksTotal : undefined}
+            selection={{ count: workSelection.count, onClear: workSelection.clear }}
             valueList={
               view.kind === "value-list"
                 ? {

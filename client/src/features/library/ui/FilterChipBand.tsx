@@ -5,6 +5,8 @@ import type { GroupValueScope } from "../model/useGroupValuesQuery";
 import FilterChipAddButton from "./FilterChipAddButton";
 import type { SaveOffer } from "../model/saveSearch";
 import { I } from "../../../shared/ui/Icon";
+import IconButton from "../../../shared/ui/IconButton";
+import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 
 // 選択中フィルタのチップ列（ADR-0012 §2）。×で個別解除する。
 // 「＋絞り込み」は常に表示し、フィルタが無い状態からでも最初の1件を追加できる。
@@ -19,6 +21,8 @@ interface FilterChipBandProps {
   onRemoveTag: (tag: NormalizedTag) => void;
   /** 絞り込み後の作品件数。作品一覧を出さない結果面では undefined */
   worksTotal?: number;
+  /** 作品の選択。2件以上のとき、件数表示を選択の件数に替えて解除の × を出す */
+  selection?: { count: number; onClear: () => void };
   /** 値一覧ペインのグループ分けの名前と件数。指定時は作品件数の代わりに出す */
   valueList?: { label: string; count: number };
   /** 保存の操作。出すものは状態で決まる（ADR-0041） */
@@ -79,10 +83,12 @@ export default function FilterChipBand({
   onAddTag,
   onRemoveTag,
   worksTotal,
+  selection,
   valueList,
   save,
 }: FilterChipBandProps) {
   const isValueListPane = valueList !== undefined;
+  const selectedCount = selection && selection.count >= 2 ? selection.count : null;
   return (
     <div className="mll-tagband">
       {selectedTags.map((tag) => (
@@ -122,6 +128,20 @@ export default function FilterChipBand({
           <span className="mll-tagband__count">
             {valueList.label} {valueList.count} 件
           </span>
+        ) : selectedCount !== null ? (
+          <>
+            <span className="mll-tagband__count is-selection">
+              {worksTotal != null ? `${selectedCount} / ${worksTotal}` : selectedCount} 件を選択
+            </span>
+            <IconButton
+              icon={I.x}
+              size="xs"
+              tone="muted"
+              label="選択を解除"
+              shortcut={SHORTCUTS.clearSelection}
+              onClick={selection?.onClear}
+            />
+          </>
         ) : (
           worksTotal != null && <span className="mll-tagband__count">{worksTotal} 件</span>
         )}

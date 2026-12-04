@@ -11,6 +11,8 @@ import {
   LIST_ARROW_KEYS,
   type GridArrowKey,
 } from "../../../shared/lib/gridNavigation";
+import type { ListNavMoveOptions } from "../../../shared/ui/useListKeyboardNav";
+import type { WorkSelectModifiers } from "./useWorkListSelection";
 
 interface WorkRowProps {
   work: WorkListItem;
@@ -19,11 +21,13 @@ interface WorkRowProps {
    *  一覧全体をTabストップ1個にする */
   tabIndex: 0 | -1;
   isSelected: boolean;
+  /** 2件以上の選択の、範囲の先端 */
+  isCursor?: boolean;
   isPlaying?: boolean;
   isPlaybackActive?: boolean;
-  onSelect: () => void;
+  onSelect: (modifiers: WorkSelectModifiers) => void;
   onPlay: () => void;
-  onArrowKey: (flatIndex: number, key: GridArrowKey) => void;
+  onArrowKey: (flatIndex: number, key: GridArrowKey, options: ListNavMoveOptions) => void;
 }
 
 export default function WorkRow({
@@ -31,6 +35,7 @@ export default function WorkRow({
   flatIndex,
   tabIndex,
   isSelected,
+  isCursor = false,
   isPlaying,
   isPlaybackActive,
   onSelect,
@@ -53,7 +58,7 @@ export default function WorkRow({
   return (
     <button
       type="button"
-      className={`mll-wrow ${isSelected ? "is-on" : ""}`}
+      className={cn("mll-wrow", isSelected && "is-on", isCursor && "is-focused")}
       data-flat-index={flatIndex}
       data-work-id={work.id}
       tabIndex={tabIndex}
@@ -63,7 +68,7 @@ export default function WorkRow({
           : `${work.title}を選択、Enterで再生`
       }
       aria-pressed={isSelected}
-      onClick={onSelect}
+      onClick={(event) => onSelect(event)}
       onDoubleClick={() => {
         if (isPlayable) onPlay();
       }}
@@ -75,7 +80,7 @@ export default function WorkRow({
         }
         if (!isGridArrowKey(event.key, LIST_ARROW_KEYS)) return;
         event.preventDefault();
-        onArrowKey(flatIndex, event.key);
+        onArrowKey(flatIndex, event.key, { extend: event.shiftKey });
       }}
     >
       <div className="mll-wrow__cv">

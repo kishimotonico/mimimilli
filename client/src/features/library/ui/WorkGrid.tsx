@@ -25,6 +25,7 @@ import { useFocusListOnReturn } from "./useFocusListOnReturn";
 import { useListKeyboardNav } from "../../../shared/ui/useListKeyboardNav";
 import { useRovingIndex } from "./useRovingIndex";
 import { useRevealSelectedWork } from "./useRevealSelectedWork";
+import { useWorkListSelection } from "./useWorkListSelection";
 import { firstFlatIndexOfRow, rowIndexOfFlatIndex } from "../../../shared/lib/gridNavigation";
 import WorkGridVirtualContent from "./workGrid/WorkGridVirtualContent";
 
@@ -37,9 +38,8 @@ export default function WorkGrid({
   pagination: { hasNextPage = false, worksTotal, isFetchingNextPage = false, onLoadMore },
   emptyState: { searchQuery, onClearSearch },
 }: WorkResultsProps) {
-  const selectedWorkId = nav.selectedWorkId;
-  const onWorkSelect = nav.selectWork;
-  const onDeselect = useCallback(() => onWorkSelect(null), [onWorkSelect]);
+  const { selection, count, clear, onItemSelect, onCursorMove } = useWorkListSelection(nav, works);
+  const cursorId = selection.cursorId;
   const playingWorkId = useAtomValue(playingWorkIdAtom) ?? null;
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
   const [tileSize, setTileSize] = useAtom(libraryTileSizeAtom);
@@ -47,7 +47,6 @@ export default function WorkGrid({
   const safeTileSize = clampTileSize(tileSize);
   const paneRef = useRef<HTMLElement>(null);
   const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
-  const isWorkSelected = selectedWorkId !== null;
   const paddingEnd = dockedBarActive
     ? GRID_PADDING_END_BASE + GRID_DOCKED_BAR_EXTRA
     : GRID_PADDING_END_BASE;
@@ -98,23 +97,23 @@ export default function WorkGrid({
 
   useWorkGridWheelZoom(paneRef, safeTileSize, setTileSize);
   useFocusListOnReturn(isPending, works.length, virtualItems.length);
-  useWorkResultsDismiss(isWorkSelected, onDeselect, scrollRef, ".mll-grid-tile");
+  useWorkResultsDismiss(count > 0, clear, scrollRef, ".mll-grid-tile");
   const moveTileFocus = useListKeyboardNav({
     containerEl: gridEl,
     justifiedTiles: isJustified ? (justifiedLayout?.tiles ?? null) : null,
     columnCount,
     items: works,
-    onFocusItem: (work) => onWorkSelect(work.id),
+    onFocusItem: (work, _index, { extend }) => onCursorMove(work.id, extend === true),
     virtualizer,
   });
 
-  // roving tabindexの現在位置。選択中の作品があればその位置、無ければ描画中の先頭行の
+  // roving tabindexの現在位置。選択のカーソルがあればその位置、無ければ描画中の先頭行の
   // 先頭タイル（一覧全体でTabストップ1個、WorkListPaneと共通のロジック）。
   // ジャスティファイドでタイルが未計算の間は行が解決できず、先頭行へフォールバックする。
   const justifiedTiles = justifiedLayout?.tiles ?? null;
   const toRowIndex = (flatIndex: number) =>
     rowIndexOfFlatIndex(flatIndex, isJustified, justifiedTiles, columnCount);
-  const selectedIndex = works.findIndex((w) => w.id === selectedWorkId);
+  const selectedIndex = works.findIndex((w) => w.id === cursorId);
   const rovingIndex = useRovingIndex({
     itemCount: works.length,
     targetIndex: selectedIndex >= 0 ? selectedIndex : null,
@@ -124,7 +123,7 @@ export default function WorkGrid({
       firstFlatIndexOfRow(rowIndex, isJustified, justifiedTiles, columnCount),
   });
   useRevealSelectedWork({
-    selectedWorkId,
+    selectedWorkId: cursorId,
     resetKey: worksQueryKey,
     selectedIndex,
     selectedRowIndex: selectedIndex >= 0 ? toRowIndex(selectedIndex) : undefined,
@@ -133,12 +132,13 @@ export default function WorkGrid({
   });
 
   const rowTileProps = {
-    selectedWorkId,
+    selectedIds: selection.ids,
+    cursorId: count >= 2 ? cursorId : null,
     playingWorkId,
     isPlaybackActive,
     safeTileSize: gridTileSize,
     rovingIndex,
-    onWorkSelect,
+    onWorkSelect: onItemSelect,
     onTileArrowKey: moveTileFocus,
   };
 
