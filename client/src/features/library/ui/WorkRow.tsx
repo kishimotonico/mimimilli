@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import type { WorkListItem } from "@mimimilli/shared";
 import CoverImg from "../../../entities/work/ui/CoverImg";
@@ -13,6 +14,7 @@ import {
 } from "../../../shared/lib/gridNavigation";
 import type { ListNavMoveOptions } from "../../../shared/ui/useListKeyboardNav";
 import type { WorkSelectModifiers } from "./useWorkListSelection";
+import { useWorkDraggable, type WorkDragSource } from "./useWorkDragSource";
 
 interface WorkRowProps {
   work: WorkListItem;
@@ -28,6 +30,7 @@ interface WorkRowProps {
   onSelect: (modifiers: WorkSelectModifiers) => void;
   onPlay: () => void;
   onArrowKey: (flatIndex: number, key: GridArrowKey, options: ListNavMoveOptions) => void;
+  dragSource: WorkDragSource | null;
 }
 
 export default function WorkRow({
@@ -41,7 +44,10 @@ export default function WorkRow({
   onSelect,
   onPlay,
   onArrowKey,
+  dragSource,
 }: WorkRowProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useWorkDraggable(ref, work.id, dragSource);
   const sub = [
     work.circleName,
     work.trackCount > 0 ? `${work.trackCount}tr` : null,
@@ -57,6 +63,7 @@ export default function WorkRow({
 
   return (
     <button
+      ref={ref}
       type="button"
       className={cn("mll-wrow", isSelected && "is-on", isCursor && "is-focused")}
       data-flat-index={flatIndex}

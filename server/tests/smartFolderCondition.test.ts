@@ -6,6 +6,7 @@ import {
   isBookmarkedOnly,
   isHasErrorOnly,
   showsCount,
+  singleTagOf,
   smartFolderGroupsRequestSchema,
   smartFolderSchema,
   smartFolderWorksRequestSchema,
@@ -94,6 +95,13 @@ test("条件の形の判定", () => {
   assert.ok(isHasErrorOnly(and({ type: "hasError" })));
   assert.ok(!isHasErrorOnly(and()));
   assert.ok(!isHasErrorOnly({ type: "hasError" }));
+  assert.equal(singleTagOf(and(tag("耳かき"))), "耳かき");
+  assert.equal(singleTagOf(accepted(and(or(tag("耳かき"))))), "耳かき");
+  assert.equal(singleTagOf(and(not(tag("耳かき")))), null);
+  assert.equal(singleTagOf(and(tag("a"), tag("b"))), null);
+  assert.equal(singleTagOf(and(or(tag("a"), tag("b")))), null);
+  assert.equal(singleTagOf(and(tag("a"), { type: "bookmarked" })), null);
+  assert.equal(singleTagOf(and()), null);
 });
 
 test("件数: 条件が空・グループ分けありは出さない", () => {

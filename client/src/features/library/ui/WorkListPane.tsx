@@ -7,6 +7,7 @@ import {
 import type { WorkResultsProps } from "./workResultsProps";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import WorkRow from "./WorkRow";
+import { useWorkDragSource } from "./useWorkDragSource";
 import WorksEmptyState from "./WorksEmptyState";
 import LoadMore from "./LoadMore";
 import { useVirtualList } from "../../../shared/ui/useVirtualList";
@@ -40,6 +41,7 @@ export default function WorkListPane({
   const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown } =
     useWorkListSelection(works, workIds, worksQueryKey);
   const cursorId = selection.cursorId;
+  const dragSource = useWorkDragSource(works);
   const { playWork } = usePlayWork();
   const playingWorkId = useAtomValue(playingWorkIdAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
@@ -125,10 +127,12 @@ export default function WorkListPane({
           onSelect={(modifiers) => onItemSelect(work.id, modifiers)}
           onPlay={() => void playWork(work, 0)}
           onArrowKey={moveRowFocus}
+          dragSource={dragSource}
         />
       );
     },
     [
+      dragSource,
       works,
       rovingIndex,
       selection,

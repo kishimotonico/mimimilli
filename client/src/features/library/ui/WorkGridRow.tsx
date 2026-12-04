@@ -5,6 +5,7 @@ import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import type { ListNavMoveOptions } from "../../../shared/ui/useListKeyboardNav";
 import WorkTile from "./WorkTile";
 import type { WorkSelectModifiers } from "./useWorkListSelection";
+import type { WorkDragSource } from "./useWorkDragSource";
 
 export interface JustifiedRowEntry {
   work: WorkListItem;
@@ -23,6 +24,7 @@ interface WorkGridRowTileProps {
   rovingIndex: number;
   onWorkSelect: (id: string, modifiers: WorkSelectModifiers) => void;
   onTileArrowKey: (flatIndex: number, key: GridArrowKey, options: ListNavMoveOptions) => void;
+  dragSource: WorkDragSource | null;
 }
 
 type WorkGridRowProps = WorkGridRowTileProps &
@@ -50,6 +52,7 @@ export default function WorkGridRow(props: WorkGridRowProps) {
     rovingIndex,
     onWorkSelect,
     onTileArrowKey,
+    dragSource,
   } = props;
   const { playWork } = usePlayWork();
   const onPlay = useCallback((work: WorkListItem) => void playWork(work, 0), [playWork]);
@@ -60,6 +63,7 @@ export default function WorkGridRow(props: WorkGridRowProps) {
     onSelect: onWorkSelect,
     onPlay,
     onArrowKey: onTileArrowKey,
+    dragSource,
   };
 
   if (props.mode === "justified") {

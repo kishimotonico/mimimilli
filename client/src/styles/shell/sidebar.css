@@ -33,7 +33,8 @@
   gap: 8px;
   width: 100%;
   height: 29px;
-  padding: 0 8px;
+  padding: 0 7px;
+  border: 1px solid transparent;
   border-radius: 6px;
   color: var(--ink-1);
   font-family: var(--font-jp);
@@ -79,6 +80,59 @@
 }
 .mll-sbrow .chev {
   color: var(--ink-3);
+}
+
+/* 作品のドラッグ中（ADR-0045） */
+.mll-sbrow.is-work-drop {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+.mll-sbrow.is-work-drop.is-work-over {
+  background: color-mix(in oklch, var(--acc) 24%, transparent);
+  color: var(--ink-0);
+}
+.mll-sbrow.is-work-drop.is-work-over svg {
+  color: var(--acc);
+}
+.mll-sbrow.is-work-dim {
+  opacity: 0.45;
+}
+.mll-work-drag-preview {
+  position: relative;
+  width: 92px;
+  height: 72px;
+}
+.mll-work-drag-preview__cover {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--paper-1);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--paper-1);
+  box-shadow: var(--shadow-cover);
+}
+.mll-work-drag-preview__cover > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.mll-work-drag-preview__badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--ink-0);
+  color: var(--paper-1);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
 }
 .mll-sidebar__foot {
   flex-shrink: 0;
@@ -127,7 +181,7 @@
 }
 .mll-sbrow.is-editing {
   gap: 4px;
-  padding-right: 2px;
+  padding-right: 1px;
   cursor: default;
 }
 .mll-sbrow.is-editing:hover {

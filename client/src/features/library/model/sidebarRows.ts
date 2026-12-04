@@ -6,6 +6,7 @@ import {
 } from "@mimimilli/shared";
 import { getSmartFolderIcon } from "../../../entities/library/smartFolderDefinitions";
 import type { IconName } from "../../../shared/ui/Icon";
+import { workDropActionOf, type WorkDropAction } from "./workDrag";
 
 export interface SidebarRow {
   id: string;
@@ -16,6 +17,8 @@ export interface SidebarRow {
   /** 条件が hasError だけの行は件数を赤い丸で出す */
   countTone: "plain" | "error";
   hasQuickOverlay: boolean;
+  /** 作品を落としたときに付けるもの。ドロップ先にならない行は null */
+  workDrop: WorkDropAction | null;
 }
 
 function toRow(folder: SmartFolder, counts: SmartFolderCounts | undefined): SidebarRow {
@@ -29,6 +32,7 @@ function toRow(folder: SmartFolder, counts: SmartFolderCounts | undefined): Side
     count: isError && count === 0 ? null : count,
     countTone: isError ? "error" : "plain",
     hasQuickOverlay: folder.groupBy !== null,
+    workDrop: workDropActionOf(condition),
   };
 }
 

@@ -1,4 +1,4 @@
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import {
@@ -21,6 +21,7 @@ import { buildFilterTag, type CollectionStatsDisplay } from "../model/libraryPre
 import { buildSidebarRows } from "../model/sidebarRows";
 import { missingTemplates } from "../model/smartFolderEditing";
 import { useSidebarReorder } from "./useSidebarReorder";
+import { useSidebarWorkDrop } from "./useSidebarWorkDrop";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import GroupValuePopover from "./GroupValuePopover";
 import SidebarAddMenu from "./SidebarAddMenu";
@@ -82,6 +83,14 @@ export default function LibrarySidebarPanel({
   const { data: counts } = useQuery(smartFolderCountsQueryOptions);
   const rows = buildSidebarRows(readyFolders, counts);
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const workDropEnabled = !editing && !isMobile;
+  const workDragging = useSidebarWorkDrop({
+    enabled: workDropEnabled,
+    scrollRef,
+    onDragStart: closeOverlay,
+  });
+
   const { saving: reordering } = useSidebarReorder({
     enabled: editing,
     orderedIds: readyFolders.map((folder) => folder.id),
@@ -99,7 +108,7 @@ export default function LibrarySidebarPanel({
 
   return (
     <nav className="mll-sidebar" aria-label="ライブラリ">
-      <div className="mll-sidebar__scroll">
+      <div ref={scrollRef} className="mll-sidebar__scroll">
         <div className="mll-sidebar__hd">
           <span>ライブラリ</span>
           {editing ? (
@@ -155,6 +164,8 @@ export default function LibrarySidebarPanel({
                   id={triggerId}
                   isActive={activeFolderId === row.id}
                   isOverlayOpen={open}
+                  workDropEnabled={workDropEnabled}
+                  workDragging={workDragging}
                   onSelect={() => {
                     closeOverlay();
                     onOpenFolder(row.id);

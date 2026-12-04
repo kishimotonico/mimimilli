@@ -28,6 +28,7 @@ import { useRevealSelectedWork } from "./useRevealSelectedWork";
 import { useListKeyDownListener, useWorkListSelection } from "./useWorkListSelection";
 import { firstFlatIndexOfRow, rowIndexOfFlatIndex } from "../../../shared/lib/gridNavigation";
 import WorkGridVirtualContent from "./workGrid/WorkGridVirtualContent";
+import { useWorkDragSource } from "./useWorkDragSource";
 
 export default function WorkGrid({
   nav,
@@ -42,6 +43,7 @@ export default function WorkGrid({
   const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown } =
     useWorkListSelection(works, workIds, worksQueryKey);
   const cursorId = selection.cursorId;
+  const dragSource = useWorkDragSource(works);
   const playingWorkId = useAtomValue(playingWorkIdAtom) ?? null;
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
   const [tileSize, setTileSize] = useAtom(libraryTileSizeAtom);
@@ -143,6 +145,7 @@ export default function WorkGrid({
     rovingIndex,
     onWorkSelect: onItemSelect,
     onTileArrowKey: moveTileFocus,
+    dragSource,
   };
 
   return (

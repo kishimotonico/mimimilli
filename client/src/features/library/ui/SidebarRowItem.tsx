@@ -1,13 +1,22 @@
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type { HoverGroupTriggerHandlers } from "../../../shared/lib/useHoverGroupCoordinator";
+import { cn } from "../../../shared/lib/cn";
+import { useLatest } from "../../../shared/lib/useLatest";
 import { I } from "../../../shared/ui/Icon";
 import type { SidebarRow } from "../model/sidebarRows";
+import { workDragIds } from "../model/workDrag";
+import { workDropTargetData } from "./useSidebarWorkDrop";
 
 interface SidebarRowItemProps {
   row: SidebarRow;
   id: string;
   isActive: boolean;
   isOverlayOpen: boolean;
+  /** 作品のドロップを受けるか。モバイル幅では受けない（ADR-0045） */
+  workDropEnabled: boolean;
+  /** 作品をドラッグしている間 */
+  workDragging: boolean;
   onSelect: () => void;
   getTriggerHandlers: (key: string) => HoverGroupTriggerHandlers;
   openImmediately: (key: string) => void;
@@ -18,10 +27,31 @@ export default function SidebarRowItem({
   id,
   isActive,
   isOverlayOpen,
+  workDropEnabled,
+  workDragging,
   onSelect,
   getTriggerHandlers,
   openImmediately,
 }: SidebarRowItemProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [workOver, setWorkOver] = useState(false);
+  const workDrop = row.workDrop;
+  const workDropRef = useLatest(workDrop);
+  const acceptsWork = workDropEnabled && workDrop !== null;
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !acceptsWork) return;
+    return dropTargetForElements({
+      element,
+      canDrop: ({ source }) => workDragIds(source.data) !== null && workDropRef.current !== null,
+      getData: () => (workDropRef.current ? workDropTargetData(workDropRef.current) : {}),
+      onDragEnter: () => setWorkOver(true),
+      onDragLeave: () => setWorkOver(false),
+      onDrop: () => setWorkOver(false),
+    });
+  }, [acceptsWork, workDropRef]);
+
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (!row.hasQuickOverlay || isOverlayOpen) return;
     if (event.key === "ArrowRight") {
@@ -33,10 +63,16 @@ export default function SidebarRowItem({
   const Icon = I[row.icon];
   return (
     <button
+      ref={ref}
       id={id}
       type="button"
       data-sidebar-row
-      className={`mll-sbrow ${isActive ? "is-on" : ""}`}
+      className={cn(
+        "mll-sbrow",
+        isActive && "is-on",
+        workDragging && (workDrop ? "is-work-drop" : "is-work-dim"),
+        workDragging && workOver && "is-work-over",
+      )}
       aria-current={isActive ? "true" : undefined}
       aria-expanded={row.hasQuickOverlay ? isOverlayOpen : undefined}
       onClick={onSelect}

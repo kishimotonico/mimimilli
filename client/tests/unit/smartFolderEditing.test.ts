@@ -159,6 +159,19 @@ describe("buildSidebarRows", () => {
     expect(rows.find((r) => r.id === "all")?.count).toBeNull();
     expect(rows.find((r) => r.id === "by-cv")?.count).toBeNull();
   });
+
+  it("作品のドロップ先は、条件がお気に入りだけかタグ1つだけの行", () => {
+    const tagged = buildSmartFolder({
+      id: "asmr",
+      condition: { type: "and", children: [{ type: "tag", tag: "耳かき" }] },
+      groupBy: { kind: "tag" },
+    });
+    const rows = buildSidebarRows([...folders, tagged], {});
+    expect(rows.find((r) => r.id === "fav")?.workDrop).toEqual({ kind: "bookmark" });
+    expect(rows.find((r) => r.id === "asmr")?.workDrop).toEqual({ kind: "tag", tag: "耳かき" });
+    expect(rows.find((r) => r.id === "all")?.workDrop).toBeNull();
+    expect(rows.find((r) => r.id === "error")?.workDrop).toBeNull();
+  });
 });
 
 describe("changedColumns", () => {

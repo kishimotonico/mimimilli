@@ -6,6 +6,7 @@ import type { GridArrowKey } from "../../../../shared/lib/gridNavigation";
 import type { ListNavMoveOptions } from "../../../../shared/ui/useListKeyboardNav";
 import WorkGridRow from "../WorkGridRow";
 import type { WorkSelectModifiers } from "../useWorkListSelection";
+import type { WorkDragSource } from "../useWorkDragSource";
 import type { JustifiedRowGroup } from "./justifiedRows";
 
 interface RowTileProps {
@@ -17,6 +18,7 @@ interface RowTileProps {
   rovingIndex: number;
   onWorkSelect: (id: string, modifiers: WorkSelectModifiers) => void;
   onTileArrowKey: (flatIndex: number, key: GridArrowKey, options: ListNavMoveOptions) => void;
+  dragSource: WorkDragSource | null;
 }
 
 interface WorkGridVirtualContentProps {
