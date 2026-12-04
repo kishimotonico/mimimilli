@@ -187,6 +187,42 @@ test("1件選択を Delete で登録解除すると、右ペインと ?work= が
   assertNoErrors(tracker, [{ status: 404, url: new RegExp(`/api/works/${id}$`) }]);
 });
 
+test("一部の登録解除に失敗すると、全件IDの取り直しを経て、選択が失敗した作品だけになる", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  // 先頭の1件だけをサーバーへ送って解除し、残りは失敗として返す
+  await page.route("**/api/works/bulk/unregister", async (route) => {
+    const { ids } = route.request().postDataJSON() as { ids: string[] };
+    const [first, ...rest] = ids;
+    await route.fetch({ postData: JSON.stringify({ ids: [first] }) });
+    await route.fulfill({ json: { deletedIds: [first], failedIds: rest } });
+  });
+
+  await selectRange(page, 2);
+  const ids = await selected(page).evaluateAll((els) =>
+    els.map((el) => el.getAttribute("data-work-id")),
+  );
+  await page.keyboard.press("Delete");
+  await page
+    .getByRole("alertdialog", { name: "3件の作品を登録解除しますか？" })
+    .getByRole("button", { name: "登録解除" })
+    .click();
+  await expect(toast(page).filter({ hasText: "2件は登録解除できませんでした" })).toBeVisible();
+
+  await expect(page.locator(`[data-work-id="${ids[0]}"]`)).toHaveCount(0);
+  await expect(selected(page)).toHaveCount(2);
+  await expect(count(page)).toContainText("2 /");
+  await expect(page.locator(`[data-work-id="${ids[1]}"]`)).toHaveClass(/is-on/);
+  await expect(page.locator(`[data-work-id="${ids[1]}"]`)).toHaveClass(/is-focused/);
+  await expect(page.locator(`[data-work-id="${ids[2]}"]`)).toHaveClass(/is-on/);
+  await expect(page.locator(`[data-work-id="${ids[2]}"]`)).not.toHaveClass(/is-focused/);
+
+  await page.unroute("**/api/works/bulk/unregister");
+  assertNoErrors(tracker);
+});
+
 test("登録解除の処理中は、Delete を受けず、メニューの「登録解除…」が無効になる", async ({
   page,
 }) => {
