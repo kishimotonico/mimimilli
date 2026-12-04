@@ -15,12 +15,7 @@ import type { WorkListItem } from "@mimimilli/shared";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
-import {
-  MenuPopup,
-  MotionMenuContextTrigger,
-  MotionMenuRoot,
-  useMotionMenu,
-} from "../../../shared/ui/menu/MotionMenu";
+import { MenuPopup, MotionContextMenu, useMotionMenu } from "../../../shared/ui/menu/MotionMenu";
 import {
   MENU_COUNT_CLASS,
   MENU_LABEL_CLASS,
@@ -29,6 +24,7 @@ import {
 } from "../../../shared/ui/menu/menuStyles";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { useLatest } from "../../../shared/lib/useLatest";
+import { findListEntry } from "./focusListEntry";
 import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
 import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
@@ -131,76 +127,80 @@ function DesktopWorkContextMenu({
 
   return (
     <>
-      <MotionMenuRoot handle={menu}>
-        <MotionMenuContextTrigger resolveTarget={resolveTarget}>
-          {cloneElement(children, { onKeyDown: handleKeyDown })}
-        </MotionMenuContextTrigger>
-        <MenuPopup aria-label={target.kind === "work" ? "作品" : "一覧"}>
-          {target.kind === "work" ? (
-            <>
-              {singleWork && (
-                <Menu.Item
-                  value="play"
-                  valueText="再生"
-                  disabled={singleWork.status !== "ok"}
-                  onSelect={() => void playWork(singleWork, 0)}
-                  className={menuItemClass()}
-                >
-                  <span className={MENU_LABEL_CLASS}>再生</span>
-                </Menu.Item>
-              )}
-              <Menu.Item
-                value="bookmark"
-                valueText="お気に入り"
-                disabled={allBookmarked === null}
-                onSelect={() => void bulk.setBookmark(targetIds, allBookmarked !== true)}
-                className={menuItemClass()}
-              >
-                <span className={MENU_LABEL_CLASS}>
-                  {allBookmarked ? "お気に入りから外す" : "お気に入りに追加"}
-                </span>
-              </Menu.Item>
-              <MenuLayerItem
-                value="add-tag"
-                valueText="タグを追加"
-                onSelect={() => setTagIds(targetIds)}
-                className={menuItemClass()}
-              >
-                <span className={MENU_LABEL_CLASS}>タグを追加…</span>
-              </MenuLayerItem>
-              {singleWork && (
-                <Menu.Item
-                  value="open-page"
-                  valueText="作品ページを開く"
-                  onSelect={() => openWorkPage(singleWork.id)}
-                  className={menuItemClass()}
-                >
-                  <span className={MENU_LABEL_CLASS}>作品ページを開く</span>
-                </Menu.Item>
-              )}
-              <Menu.Separator className={MENU_SEPARATOR_CLASS} />
-              <MenuLayerItem
-                value="unregister"
-                valueText="登録解除"
-                disabled={unregisterIds !== null}
-                onSelect={() => setUnregisterIds(targetIds)}
-                className={menuItemClass({ danger: true })}
-              >
-                <span className={MENU_LABEL_CLASS}>登録解除…</span>
-                {targetIds.length >= 2 && (
-                  <span className={MENU_COUNT_CLASS}>{targetIds.length}件</span>
+      <MotionContextMenu
+        handle={menu}
+        resolveTarget={resolveTarget}
+        returnFocusTo={() => findListEntry(target.kind === "work" ? (target.ids[0] ?? null) : null)}
+        menu={
+          <MenuPopup aria-label={target.kind === "work" ? "作品" : "一覧"}>
+            {target.kind === "work" ? (
+              <>
+                {singleWork && (
+                  <Menu.Item
+                    value="play"
+                    valueText="再生"
+                    disabled={singleWork.status !== "ok"}
+                    onSelect={() => void playWork(singleWork, 0)}
+                    className={menuItemClass()}
+                  >
+                    <span className={MENU_LABEL_CLASS}>再生</span>
+                  </Menu.Item>
                 )}
-              </MenuLayerItem>
-            </>
-          ) : (
-            <WorkBackgroundMenuItems
-              nav={nav}
-              hasWorks={works.length > 0}
-              onSelectAll={onSelectAll}
-            />
-          )}
-        </MenuPopup>
-      </MotionMenuRoot>
+                <Menu.Item
+                  value="bookmark"
+                  valueText="お気に入り"
+                  disabled={allBookmarked === null}
+                  onSelect={() => void bulk.setBookmark(targetIds, allBookmarked !== true)}
+                  className={menuItemClass()}
+                >
+                  <span className={MENU_LABEL_CLASS}>
+                    {allBookmarked ? "お気に入りから外す" : "お気に入りに追加"}
+                  </span>
+                </Menu.Item>
+                <MenuLayerItem
+                  value="add-tag"
+                  valueText="タグを追加"
+                  onSelect={() => setTagIds(targetIds)}
+                  className={menuItemClass()}
+                >
+                  <span className={MENU_LABEL_CLASS}>タグを追加…</span>
+                </MenuLayerItem>
+                {singleWork && (
+                  <Menu.Item
+                    value="open-page"
+                    valueText="作品ページを開く"
+                    onSelect={() => openWorkPage(singleWork.id)}
+                    className={menuItemClass()}
+                  >
+                    <span className={MENU_LABEL_CLASS}>作品ページを開く</span>
+                  </Menu.Item>
+                )}
+                <Menu.Separator className={MENU_SEPARATOR_CLASS} />
+                <MenuLayerItem
+                  value="unregister"
+                  valueText="登録解除"
+                  disabled={unregisterIds !== null}
+                  onSelect={() => setUnregisterIds(targetIds)}
+                  className={menuItemClass({ danger: true })}
+                >
+                  <span className={MENU_LABEL_CLASS}>登録解除…</span>
+                  {targetIds.length >= 2 && (
+                    <span className={MENU_COUNT_CLASS}>{targetIds.length}件</span>
+                  )}
+                </MenuLayerItem>
+              </>
+            ) : (
+              <WorkBackgroundMenuItems
+                nav={nav}
+                hasWorks={works.length > 0}
+                onSelectAll={onSelectAll}
+              />
+            )}
+          </MenuPopup>
+        }
+      >
+        {cloneElement(children, { onKeyDown: handleKeyDown })}
+      </MotionContextMenu>
       <AnimatePresence>
         {tagIds && (
           <WorkBulkTagDialog

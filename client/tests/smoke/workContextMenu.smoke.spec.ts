@@ -65,6 +65,28 @@ test("お気に入りに追加し、トーストの「元に戻す」で操作�
   assertNoErrors(tracker);
 });
 
+test("右クリックのメニューを Esc で閉じても、タグを追加…をキャンセルしても、右クリックした作品へフォーカスが戻る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  await works(page).nth(2).click({ button: "right" });
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await expect(works(page).nth(2)).toBeFocused();
+
+  await works(page).nth(3).click({ button: "right" });
+  await menu(page).getByRole("menuitem", { name: "タグを追加…" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(works(page).nth(3)).toBeFocused();
+
+  assertNoErrors(tracker);
+});
+
 test("タグを追加…: 候補に付与済みの件数が出て、選ぶと付いて「元に戻す」で変わった分だけ外れる", async ({
   page,
 }) => {

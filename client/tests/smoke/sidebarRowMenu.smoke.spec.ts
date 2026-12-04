@@ -16,6 +16,7 @@ test("行の右クリックで複製…・編集…・削除が出て、「す�
   await expect(page).toHaveURL(/\/library(\/all)?$/);
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
+  await expect(row(page, /^ランダム/)).toBeFocused();
 
   await row(page, /^すべて/).click({ button: "right" });
   await expect(menu(page).getByRole("menuitem")).toHaveText(["複製…", "編集…"]);
@@ -26,6 +27,14 @@ test("行の右クリックで複製…・編集…・削除が出て、「す�
   await expect(page.getByRole("dialog").getByLabel("名前")).toHaveValue("ランダム");
   await page.getByRole("dialog").getByRole("button", { name: "キャンセル" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row(page, /^ランダム/)).toBeFocused();
+
+  await row(page, /^ランダム/).click({ button: "right" });
+  await menu(page).getByRole("menuitem", { name: "複製…" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row(page, /^ランダム/)).toBeFocused();
 
   assertNoErrors(tracker);
 });

@@ -1,39 +1,62 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Menu } from "@ark-ui/react/menu";
 import { describe, expect, it } from "vitest";
 import {
   MenuPopup,
-  MotionMenuContextTrigger,
+  MotionContextMenu,
   MotionMenuRoot,
+  MotionMenuTrigger,
   useMotionMenu,
 } from "../../src/shared/ui/menu/MotionMenu";
 
-function TestMenu({ resolve }: { resolve: (target: Element) => boolean }) {
+function InnerButtonMenu() {
   const menu = useMotionMenu();
   return (
     <MotionMenuRoot handle={menu}>
-      <MotionMenuContextTrigger
-        resolveTarget={(event) => event.target instanceof Element && resolve(event.target)}
-      >
-        <div data-testid="area">
-          <button type="button" data-testid="row">
-            行
-          </button>
-          <span data-testid="outside">外</span>
-        </div>
-      </MotionMenuContextTrigger>
-      <MenuPopup aria-label="テスト">
-        <Menu.Item value="a" valueText="項目">
-          項目
+      <MotionMenuTrigger>
+        <button type="button">内側</button>
+      </MotionMenuTrigger>
+      <MenuPopup aria-label="内側のメニュー">
+        <Menu.Item value="b" valueText="内側の項目">
+          内側の項目
         </Menu.Item>
       </MenuPopup>
     </MotionMenuRoot>
   );
 }
 
-describe("MotionMenuContextTrigger", () => {
+function TestMenu({ resolve }: { resolve: (target: Element) => boolean }) {
+  const menu = useMotionMenu();
+  return (
+    <MotionContextMenu
+      handle={menu}
+      resolveTarget={(event) => event.target instanceof Element && resolve(event.target)}
+      returnFocusTo={() => document.querySelector<HTMLElement>("[data-testid=row]")}
+      menu={
+        <MenuPopup aria-label="テスト">
+          <Menu.Item value="a" valueText="項目">
+            項目
+          </Menu.Item>
+        </MenuPopup>
+      }
+    >
+      <div data-testid="area">
+        <button type="button" data-testid="row">
+          行
+        </button>
+        <span data-testid="outside">外</span>
+        <InnerButtonMenu />
+      </div>
+    </MotionContextMenu>
+  );
+}
+
+const rowOnly = (target: Element) => target.getAttribute("data-testid") === "row";
+
+describe("MotionContextMenu", () => {
   it("対象を確定できたときだけ開き、確定できない場所の右クリックでは開いているメニューを閉じる", async () => {
-    render(<TestMenu resolve={(target) => target.getAttribute("data-testid") === "row"} />);
+    render(<TestMenu resolve={rowOnly} />);
 
     fireEvent.contextMenu(screen.getByTestId("row"), { clientX: 10, clientY: 10 });
     await screen.findByRole("menu");
@@ -51,5 +74,15 @@ describe("MotionMenuContextTrigger", () => {
     fireEvent.contextMenu(screen.getByTestId("row"), { clientX: 10, clientY: 10 });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("中に置いたボタン起点のメニューは、サブメニューにならず Esc で閉じる", async () => {
+    const user = userEvent.setup();
+    render(<TestMenu resolve={rowOnly} />);
+    await user.click(screen.getByRole("button", { name: "内側" }));
+    await screen.findByRole("menu");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(screen.getByRole("button", { name: "内側" })).toHaveFocus();
   });
 });

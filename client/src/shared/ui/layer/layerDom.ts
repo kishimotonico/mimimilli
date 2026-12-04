@@ -44,6 +44,25 @@ export function layerContainer(anchor: Element | null): HTMLElement | null {
   );
 }
 
+const contextMenuReturnTargets = new Map<string, () => HTMLElement | null>();
+
+/** 右クリックのメニューごとに、閉じたときにフォーカスを戻す先をアプリが決める。キーは中身の aria-labelledby の id */
+export function registerContextMenuReturnTarget(
+  labelledById: string,
+  resolve: () => HTMLElement | null,
+): () => void {
+  contextMenuReturnTargets.set(labelledById, resolve);
+  return () => {
+    if (contextMenuReturnTargets.get(labelledById) === resolve) {
+      contextMenuReturnTargets.delete(labelledById);
+    }
+  };
+}
+
+export function contextMenuReturnTargetOf(labelledById: string): HTMLElement | null {
+  return contextMenuReturnTargets.get(labelledById)?.() ?? null;
+}
+
 const popoverReturnTargets = new WeakMap<HTMLElement, RefObject<HTMLElement | null>>();
 
 /** ポップオーバーの content ごとに、閉じたときにフォーカスを戻す先（開く前の要素）を結び付ける */
