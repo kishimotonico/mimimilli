@@ -104,7 +104,12 @@ export function WorkPage({
           </div>
         </div>
 
-        <WorkStatusWarnings work={work} onDelete={unregister.request} onOpenFiles={openFiles} />
+        <WorkStatusWarnings
+          work={work}
+          surface="page"
+          onDelete={unregister.request}
+          onOpenFiles={openFiles}
+        />
 
         <div className="mle-wp__lower">
           <WorkTrackList

@@ -88,6 +88,7 @@ export function WorkPane({
 
       <WorkStatusWarnings
         work={work}
+        surface="pane"
         onDelete={unregister.request}
         onOpenFiles={() => openPathInFiles({ path: work.physicalPath, root: playback.rootFolder })}
       />

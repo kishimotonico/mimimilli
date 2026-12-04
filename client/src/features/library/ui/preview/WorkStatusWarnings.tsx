@@ -11,11 +11,24 @@ import Button from "../../../../shared/ui/Button";
 
 interface WorkStatusWarningsProps {
   work: Work;
+  /** 置かれる画面。DLsite の案内で、情報欄がその画面にあるかどうかが変わる */
+  surface: "page" | "pane";
   onDelete: () => void;
   onOpenFiles: () => void;
 }
 
-export function WorkStatusWarnings({ work, onDelete, onOpenFiles }: WorkStatusWarningsProps) {
+const DLSITE_FIELD_LABEL = {
+  page: "情報欄のDLsite",
+  pane: "作品ページの情報欄のDLsite",
+} as const;
+
+export function WorkStatusWarnings({
+  work,
+  surface,
+  onDelete,
+  onOpenFiles,
+}: WorkStatusWarningsProps) {
+  const dlsiteField = DLSITE_FIELD_LABEL[surface];
   const detectedRjCode = isRjCodeMissing(work.dlsite)
     ? detectRjCode([pathBaseName(work.physicalPath), work.title])
     : null;
@@ -84,8 +97,8 @@ export function WorkStatusWarnings({ work, onDelete, onOpenFiles }: WorkStatusWa
             <p className="mle-prv__warn-title">DLsite未連携（RJコード未検出）</p>
             <p className="mle-prv__warn-text">
               {detectedRjCode
-                ? `フォルダー名から ${detectedRjCode} を検出しました。情報欄のDLsiteからコードを保存すると確定します`
-                : "フォルダー名からRJコードを自動検出できませんでした。情報欄のDLsiteからRJコードを入力して取得するか、連携しない設定にできます。"}
+                ? `フォルダー名から ${detectedRjCode} を検出しました。${dlsiteField}からコードを保存すると確定します`
+                : `フォルダー名からRJコードを自動検出できませんでした。${dlsiteField}からRJコードを入力して取得するか、連携しない設定にできます。`}
             </p>
           </div>
         </div>
