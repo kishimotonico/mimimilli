@@ -377,7 +377,7 @@ test("作品詳細ページから登録解除すると、ライブラリへ戻�
   await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
   await expect(page).toHaveURL(/\/work\//);
 
-  await page.getByRole("button", { name: "その他" }).last().click();
+  await page.locator(".mle-wp").getByRole("button", { name: "その他" }).click();
   await page.getByRole("menu").getByRole("menuitem", { name: "登録解除" }).click();
   await page
     .getByRole("alertdialog", { name: "登録解除" })
@@ -434,7 +434,7 @@ test("詳細パネル: 見るだけで、タグの追加・削除や編集の入
 
   const panel = page.locator(".mle-prv");
   await expect(panel.getByRole("button", { name: "タグ「囁き」で絞り込む" })).toBeVisible();
-  for (const name of [/^タグ「.+」を削除$/, "タグを編集", "タグを追加", "作品を編集", "その他"]) {
+  for (const name of [/^タグ「.+」を外す$/, "タグを編集", "タグを追加", "作品を編集", "その他"]) {
     await expect(panel.getByRole("button", { name })).toHaveCount(0);
   }
 
@@ -504,7 +504,7 @@ test("作品ページ: …メニューから再生履歴を消し、元に戻せ
   await expect(page.getByRole("button", { name: "続きから再生" })).toBeVisible();
   await expect(page.getByText("再開 3:21", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "その他" }).last().click();
+  await page.locator(".mle-wp").getByRole("button", { name: "その他" }).click();
   await page.getByRole("menuitem", { name: "再生履歴を消す" }).click();
 
   await expect(page.getByText("再生履歴を消しました")).toBeVisible();
@@ -515,7 +515,7 @@ test("作品ページ: …メニューから再生履歴を消し、元に戻せ
     page.locator(".mle-prv__info .mle-prv__fld", { hasText: "最後に再生" }),
   ).toContainText("—");
 
-  await page.getByRole("button", { name: "その他" }).last().click();
+  await page.locator(".mle-wp").getByRole("button", { name: "その他" }).click();
   await expect(page.getByRole("menuitem", { name: "再生履歴を消す" })).toBeDisabled();
   await page.keyboard.press("Escape");
 
@@ -553,7 +553,7 @@ test("作品ページ: 広い幅はトラックと情報が横並び、狭い幅
 
   await page.getByRole("button", { name: "ファイルで開く" }).hover();
   await expect(page.getByRole("tooltip")).toContainText("RJ501001");
-  await page.getByRole("button", { name: "その他" }).last().click();
+  await page.locator(".mle-wp").getByRole("button", { name: "その他" }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["再生履歴を消す", "登録解除"]);
   await page.keyboard.press("Escape");
 
@@ -1113,6 +1113,43 @@ test("エラーの行: 件数を赤い丸で出す", async ({ page }) => {
   const errorRow = rail(page).getByRole("button", { name: /^エラー/ });
   await expect(errorRow).toBeVisible();
   await expect(errorRow.locator(".ct")).toHaveClass(/is-error/);
+
+  assertNoErrors(tracker);
+});
+
+test("再生バーが出ている間も、トラックの多い作品の最後のトラックまでスクロールで届く（作品ページ・右ペイン）", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  await page.getByText("辺境の魔法使いと旅する日々", { exact: false }).click();
+  const panel = page.locator(".mle-prv");
+  await panel.getByRole("button", { name: /^(最初から再生|続きから再生)$/ }).click();
+  const bar = page.locator(".mle-bar1");
+  await expect(bar).toBeVisible();
+
+  const expectLastTrackReachable = async (scope: ReturnType<Page["locator"]>) => {
+    const tracks = scope.getByRole("button", { name: /を再生$/ });
+    await expect(tracks).toHaveCount(20);
+    const last = tracks.last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    const lastBox = (await last.boundingBox())!;
+    // 再生バーは下からスライドインするので、transform の影響を受けない offsetHeight で上端を求める
+    const barTop = await bar.evaluate(
+      (el) => window.innerHeight - (el as HTMLElement).offsetHeight,
+    );
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(barTop + 1);
+  };
+
+  await expectLastTrackReachable(panel);
+
+  await panel.getByRole("button", { name: "作品ページ", exact: true }).click();
+  await expect(page).toHaveURL(/\/work\//);
+  const workPage = page.locator(".mle-wp");
+  await workPage.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expectLastTrackReachable(workPage);
 
   assertNoErrors(tracker);
 });
