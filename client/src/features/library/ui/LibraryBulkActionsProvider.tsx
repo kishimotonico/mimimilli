@@ -58,6 +58,15 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
     toast.dismiss();
   }, [inLibrary, toast]);
 
+  // ルート再設定などで Provider ごと外れるときも、進行中の操作を失効させて自分の通知を取り下げる
+  useEffect(() => {
+    const generation = generationRef;
+    return () => {
+      generation.current += 1;
+      toast.dismiss();
+    };
+  }, [toast]);
+
   const reportUndo = useCallback(
     (undo: Promise<{ failedIds: readonly string[]; pendingIds?: readonly string[] }>) => {
       undo.then(
@@ -133,7 +142,13 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
         return;
       }
       if (generation !== generationRef.current) {
-        if (result.failedIds.length > 0) toast.error(failedMessage(result.failedIds.length));
+        const notices = [
+          result.failedIds.length > 0 ? failedMessage(result.failedIds.length) : null,
+          result.pendingIds.length > 0
+            ? projectionPendingMessage(result.pendingIds.length, result.changedIds.length)
+            : null,
+        ].filter((notice) => notice !== null);
+        if (notices.length > 0) toast.error(notices.join("。"));
         return;
       }
       const changed = result.changedIds.length;

@@ -180,6 +180,43 @@ describe("タグの一括付与", () => {
   });
 });
 
+describe("Provider が外れたとき", () => {
+  it("通知を取り下げ、進行中の操作の成功トーストを出さない", async () => {
+    const view = render(
+      <JotaiProvider store={createStore()}>
+        <LibraryBulkActionsProvider>
+          <Probe />
+        </LibraryBulkActionsProvider>
+      </JotaiProvider>,
+    );
+    let resolve: (value: unknown) => void = () => {};
+    mocks.bookmark.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const pending = actions.setBookmark(["a"], true);
+    mocks.toast.dismiss.mockClear();
+    view.unmount();
+    expect(mocks.toast.dismiss).toHaveBeenCalled();
+    await act(async () => {
+      resolve({ changedIds: ["a"], failedIds: [] });
+      await pending;
+    });
+    expect(mocks.toast.show).not.toHaveBeenCalled();
+  });
+
+  it("離れたあとのタグ付与は、一覧への反映の失敗をエラーで伝える", async () => {
+    const store = setup();
+    let resolve: (value: unknown) => void = () => {};
+    mocks.addTag.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const pending = actions.addTag(["a", "b"], "x");
+    act(() => store.set(appModeAtom as never, "workPage"));
+    await act(async () => {
+      resolve({ changedIds: ["a", "b"], failedIds: [], pendingIds: ["b"] });
+      await pending;
+    });
+    expect(mocks.toast.show).not.toHaveBeenCalled();
+    expect(mocks.toast.error).toHaveBeenCalledWith("1件は一覧への反映に失敗しました");
+  });
+});
+
 describe("登録解除", () => {
   it("失敗した作品のIDを返し、元に戻すなしで知らせる", async () => {
     setup();
