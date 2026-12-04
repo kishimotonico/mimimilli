@@ -1,9 +1,7 @@
 import {
-  cloneElement,
   useEffect,
   useMemo,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
   type Ref,
@@ -29,9 +27,10 @@ import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
 import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
 import { useWorkSelection } from "../model/useWorkSelection";
+import { targetWorkIds } from "../model/workSelection";
 import WorkBackgroundMenuItems from "./WorkBackgroundMenuItems";
-import WorkBulkUnregisterFlow from "./WorkBulkUnregisterFlow";
 import WorkBulkTagDialog from "./WorkBulkTagDialog";
+import type { WorkUnregisterControl } from "./workResultsProps";
 
 type MenuTarget =
   | { kind: "work"; ids: readonly string[]; clickedId: string }
@@ -41,13 +40,11 @@ interface WorkContextMenuProps {
   nav: ReadyLibraryNavigation;
   works: readonly WorkListItem[];
   workIds: WorkIdsSource;
+  unregister: WorkUnregisterControl;
   /** 一覧の全件を選ぶ（背景のメニューの「すべて選択」） */
   onSelectAll: () => void;
-  /** 一覧のスクロール要素。ContextTrigger になり、Delete・Backspace の登録解除もここで受ける */
-  children: ReactElement<{
-    ref?: Ref<HTMLElement>;
-    onKeyDown?: (event: ReactKeyboardEvent) => void;
-  }>;
+  /** 一覧のスクロール要素。ContextTrigger になる */
+  children: ReactElement<{ ref?: Ref<HTMLElement> }>;
 }
 
 export default function WorkContextMenu(props: WorkContextMenuProps) {
@@ -60,12 +57,12 @@ function DesktopWorkContextMenu({
   nav,
   works,
   workIds,
+  unregister,
   onSelectAll,
   children,
 }: WorkContextMenuProps) {
   const selectionApi = useWorkSelection();
-  const [unregisterIds, setUnregisterIds] = useState<readonly string[] | null>(null);
-  const latest = useLatest({ selectionApi, unregisterBusy: unregisterIds !== null });
+  const latest = useLatest({ selectionApi });
   const bulk = useLibraryBulkActions();
   const { playWork } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
@@ -82,24 +79,9 @@ function DesktopWorkContextMenu({
       return true;
     }
     const { selection, selectOnly } = latest.current.selectionApi;
-    if (selection.ids.has(id)) {
-      setTarget({ kind: "work", ids: [...selection.ids], clickedId: id });
-    } else {
-      selectOnly(id);
-      setTarget({ kind: "work", ids: [id], clickedId: id });
-    }
+    if (!selection.ids.has(id)) selectOnly(id);
+    setTarget({ kind: "work", ids: targetWorkIds(selection.ids, id), clickedId: id });
     return true;
-  };
-
-  const handleKeyDown = (event: ReactKeyboardEvent) => {
-    children.props.onKeyDown?.(event);
-    if (event.key !== "Delete" && event.key !== "Backspace") return;
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    const ids = [...latest.current.selectionApi.selection.ids];
-    if (ids.length === 0) return;
-    event.preventDefault();
-    if (latest.current.unregisterBusy) return;
-    setUnregisterIds(ids);
   };
 
   const bookmarkedIds = useMemo(
@@ -181,8 +163,8 @@ function DesktopWorkContextMenu({
                 <MenuLayerItem
                   value="unregister"
                   valueText="登録解除"
-                  disabled={unregisterIds !== null}
-                  onSelect={() => setUnregisterIds(targetIds)}
+                  disabled={unregister.busy}
+                  onSelect={() => unregister.start(targetIds)}
                   className={menuItemClass({ danger: true })}
                 >
                   <span className={MENU_LABEL_CLASS}>登録解除…</span>
@@ -201,7 +183,7 @@ function DesktopWorkContextMenu({
           </MenuPopup>
         }
       >
-        {cloneElement(children, { onKeyDown: handleKeyDown })}
+        {children}
       </MotionContextMenu>
       <AnimatePresence>
         {tagIds && (
@@ -217,14 +199,6 @@ function DesktopWorkContextMenu({
           />
         )}
       </AnimatePresence>
-      {unregisterIds && (
-        <WorkBulkUnregisterFlow
-          ids={unregisterIds}
-          nav={nav}
-          works={works}
-          onDone={() => setUnregisterIds(null)}
-        />
-      )}
     </>
   );
 }

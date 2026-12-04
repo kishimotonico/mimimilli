@@ -29,8 +29,3 @@ export function workDropActionOf(condition: Condition): WorkDropAction | null {
   const tag = singleTagOf(condition);
   return tag === null ? null : { kind: "tag", tag };
 }
-
-/** 掴んだ作品が選択の中なら選択全体、外ならその1件 */
-export function draggedWorkIds(selectedIds: ReadonlySet<string>, grabbedId: string): string[] {
-  return selectedIds.has(grabbedId) ? [...selectedIds] : [grabbedId];
-}

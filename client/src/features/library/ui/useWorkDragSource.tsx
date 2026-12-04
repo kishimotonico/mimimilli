@@ -8,7 +8,8 @@ import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/el
 import type { WorkListItem } from "@mimimilli/shared";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
-import { draggedWorkIds, workDragData, workDragIds } from "../model/workDrag";
+import { workDragData, workDragIds } from "../model/workDrag";
+import { targetWorkIds } from "../model/workSelection";
 import { workSelectionAtom } from "../model/workSelectionAtoms";
 import WorkDragPreview, { WORK_DRAG_PREVIEW_LIMIT } from "./WorkDragPreview";
 
@@ -35,7 +36,7 @@ export function useWorkDragSource(works: readonly WorkListItem[]): WorkDragSourc
   return useMemo(() => {
     if (isMobile) return null;
     return {
-      idsFor: (workId) => draggedWorkIds(store.get(workSelectionAtom).ids, workId),
+      idsFor: (workId) => targetWorkIds(store.get(workSelectionAtom).ids, workId),
       previewWorks: (ids) => {
         const wanted = new Set(ids);
         const picked: WorkListItem[] = [];

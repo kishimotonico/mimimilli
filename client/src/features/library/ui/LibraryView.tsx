@@ -13,8 +13,12 @@ import {
   useMissingWorksCountQuery,
 } from "../model/useLibraryQueries";
 import { useSaveSearch } from "../model/useSaveSearch";
-import { useWorkSelection, useWorkSelectionLifecycle } from "../model/useWorkSelection";
-import { folderWorksResetKey } from "../model/folderWorksRequest";
+import {
+  useReconcileWorkSelection,
+  useWorkSelection,
+  useWorkSelectionLifecycle,
+} from "../model/useWorkSelection";
+import { folderWorksResetKey, workSelectionScopeKey } from "../model/folderWorksRequest";
 import { useLibrarySelectionCleanup } from "../model/useLibrarySelectionCleanup";
 import { useLibraryPreviewActions } from "../model/useLibraryPreviewActions";
 import GroupValueList from "./GroupValueList";
@@ -90,16 +94,9 @@ function LibraryViewBody({
   const showGrid = viewMode === "grid";
   const saveSearch = useSaveSearch(nav);
   const workSelection = useWorkSelection();
-  useWorkSelectionLifecycle(
-    JSON.stringify([
-      view.folder.id,
-      view.groupBy,
-      view.kind === "works" ? view.group : null,
-      view.selectedTags,
-      view.q,
-    ]),
-  );
+  useWorkSelectionLifecycle(workSelectionScopeKey(view));
   const workIds = useLibraryWorkIds(view, debouncedSearchQuery, workSelection.count >= 2);
+  useReconcileWorkSelection(workIds.data?.ids);
 
   useLibrarySelectionCleanup({
     nav,

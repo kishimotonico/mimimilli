@@ -84,6 +84,19 @@ export function selectAllWorks(
   return { ids: set, anchorId: cursorId, cursorId };
 }
 
+/** 作品への操作（右クリックメニュー・ドラッグ）の対象。その作品が選択の中なら選択全体、外ならその1件 */
+export function targetWorkIds(selectedIds: ReadonlySet<string>, id: string): string[] {
+  return selectedIds.has(id) ? [...selectedIds] : [id];
+}
+
+/** カーソルとアンカーを id へ移す。選択の外の作品なら変えない */
+export function moveWorkCursor(selection: WorkSelection, id: string): WorkSelection {
+  if (!selection.ids.has(id) || (selection.cursorId === id && selection.anchorId === id)) {
+    return selection;
+  }
+  return { ids: selection.ids, anchorId: id, cursorId: id };
+}
+
 /** 選択を known との積にする。変わらなければ同じ参照を返す */
 export function intersectWorkSelection(
   selection: WorkSelection,

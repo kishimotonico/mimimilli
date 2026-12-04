@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, type RefObject } from "react";
 import { CancelledError } from "@tanstack/react-query";
 import type { WorkListItem } from "@mimimilli/shared";
+import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useLatest } from "../../../shared/lib/useLatest";
+import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { useToast } from "../../../shared/ui/useToast";
+import { workSelectionScopeKey } from "../model/folderWorksRequest";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
-import { useReconcileWorkSelection, useWorkSelection } from "../model/useWorkSelection";
+import { useWorkSelection } from "../model/useWorkSelection";
 
 /** 作品の行・タイルをクリックしたときに効いていた修飾キー */
 export interface WorkSelectModifiers {
@@ -13,22 +16,34 @@ export interface WorkSelectModifiers {
   shiftKey: boolean;
 }
 
-/** 作品グリッド・作品リスト共通の、クリックと矢印キーによる選択の操作。
- *  workIds は未読み込みの分を含む全件で、Ctrl/Cmd+A と、選択と一覧の積に使う。
- *  listKey は一覧の条件を表すキーで、Ctrl/Cmd+A の取得中に変わったら結果を捨てる */
-export function useWorkListSelection(
-  works: readonly WorkListItem[],
-  workIds: WorkIdsSource,
-  listKey: string,
-) {
+interface WorkListSelectionOptions {
+  works: readonly WorkListItem[];
+  /** 未読み込みの分を含む全件。Ctrl/Cmd+A に使う */
+  workIds: WorkIdsSource;
+  /** 一覧の view。Ctrl/Cmd+A の取得中に一覧に入る作品の集合が変わったら、結果を捨てる */
+  view: ResolvedLibraryView;
+  /** 選択中の作品の登録解除を始める（Delete・Backspace） */
+  onUnregister: (ids: readonly string[]) => void;
+}
+
+/** 作品グリッド・作品リスト共通の、クリックとキー入力による選択の操作 */
+export function useWorkListSelection({
+  works,
+  workIds,
+  view,
+  onUnregister,
+}: WorkListSelectionOptions) {
   const { selection, count, selectOnly, toggle, extendTo, selectAll, clear } = useWorkSelection();
   const toast = useToast();
+  const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
   const order = useMemo(() => works.map((work) => work.id), [works]);
   const orderRef = useLatest(order);
-  const allIds = workIds.data?.ids;
-  const knownIds = useMemo(() => (allIds ? new Set(allIds) : undefined), [allIds]);
-  useReconcileWorkSelection(knownIds);
-  const latest = useLatest({ workIds, listKey });
+  const latest = useLatest({
+    workIds,
+    scopeKey: workSelectionScopeKey(view),
+    selectedIds: selection.ids,
+    onUnregister: isMobile ? null : onUnregister,
+  });
 
   const onItemSelect = useCallback(
     (id: string, { ctrlKey, metaKey, shiftKey }: WorkSelectModifiers) => {
@@ -51,10 +66,10 @@ export function useWorkListSelection(
   /** 表示中の一覧の全件を選ぶ。カーソルとアンカーは focusedId の作品になる */
   const selectAllWorks = useCallback(
     (focusedId: string | null) => {
-      const startedKey = latest.current.listKey;
+      const startedKey = latest.current.scopeKey;
       latest.current.workIds.fetchAll().then(
         ({ ids }) => {
-          if (latest.current.listKey === startedKey) selectAll(ids, focusedId);
+          if (latest.current.scopeKey === startedKey) selectAll(ids, focusedId);
         },
         (error: unknown) => {
           if (!(error instanceof CancelledError)) toast.error("全件を選べませんでした");
@@ -64,19 +79,29 @@ export function useWorkListSelection(
     [latest, selectAll, toast],
   );
 
-  /** 一覧のスクロール要素に付ける。フォーカスが一覧の中にあるときの Ctrl/Cmd+A で全件を選ぶ */
+  /** 一覧のスクロール要素に付ける。フォーカスが一覧の中にあるときの Ctrl/Cmd+A で全件を選び、
+   *  Delete・Backspace で選択中の作品の登録解除を始める（モバイル幅では受けない） */
   const onListKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "a" || !(event.ctrlKey || event.metaKey)) return;
-      if (event.shiftKey || event.altKey || event.defaultPrevented) return;
-      event.preventDefault();
-      const focusedId =
-        event.target instanceof Element
-          ? (event.target.closest("[data-work-id]")?.getAttribute("data-work-id") ?? null)
-          : null;
-      selectAllWorks(focusedId);
+      if (event.defaultPrevented || event.altKey) return;
+      const modified = event.ctrlKey || event.metaKey;
+      if (event.key.toLowerCase() === "a" && modified && !event.shiftKey) {
+        event.preventDefault();
+        const focusedId =
+          event.target instanceof Element
+            ? (event.target.closest("[data-work-id]")?.getAttribute("data-work-id") ?? null)
+            : null;
+        selectAllWorks(focusedId);
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && !modified) {
+        const { selectedIds, onUnregister } = latest.current;
+        if (!onUnregister || selectedIds.size === 0) return;
+        event.preventDefault();
+        onUnregister([...selectedIds]);
+      }
     },
-    [selectAllWorks],
+    [selectAllWorks, latest],
   );
 
   return { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks };

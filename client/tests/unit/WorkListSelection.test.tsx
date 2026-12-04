@@ -14,13 +14,24 @@ import {
   folderWorksParams,
 } from "../../src/features/library/model/folderWorksRequest";
 import type { WorkIdsSource } from "../../src/features/library/model/useLibraryQueries";
-import { useWorkSelectionLifecycle } from "../../src/features/library/model/useWorkSelection";
+import {
+  useReconcileWorkSelection,
+  useWorkSelectionLifecycle,
+} from "../../src/features/library/model/useWorkSelection";
+import type { ReadyLibraryNavigation } from "../../src/features/library/model/useLibraryNavigation";
 import { buildNav } from "./fixtures/libraryNav";
 import { buildWorkListItem } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
 const toastError = vi.hoisted(() => vi.fn());
+const onUnregister = vi.hoisted(() => vi.fn());
+const mobile = vi.hoisted(() => ({ value: false }));
+
+vi.mock("../../src/shared/ui/useMediaQuery", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMediaQuery: () => mobile.value,
+}));
 
 vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
@@ -43,6 +54,8 @@ let sizeMock: { restore: () => void };
 beforeEach(() => {
   sizeMock = mockElementSize(300, 600) as unknown as { restore: () => void };
   toastError.mockClear();
+  onUnregister.mockClear();
+  mobile.value = false;
 });
 
 afterEach(() => {
@@ -51,16 +64,19 @@ afterEach(() => {
   clearResizeObservers();
 });
 
-function Harness({ workIds, listKey }: { workIds: WorkIdsSource; listKey: string }) {
+/** LibraryViewBody と同じく、選択の寿命と積を一覧の外で回す */
+function Harness({ workIds, nav }: { workIds: WorkIdsSource; nav: ReadyLibraryNavigation }) {
   useWorkSelectionLifecycle("k");
+  useReconcileWorkSelection(workIds.data?.ids);
   return (
     <WorkListPane
-      nav={buildNav()}
+      nav={nav}
       works={works}
-      worksQueryKey={listKey}
+      worksQueryKey="k"
       pagination={{ hasNextPage: false }}
       emptyState={{ searchQuery: "", onClearSearch: vi.fn() }}
       workIds={workIds}
+      unregister={{ start: onUnregister, busy: false }}
     />
   );
 }
@@ -69,9 +85,9 @@ const idleSource = (): WorkIdsSource => ({ data: undefined, fetchAll: vi.fn() })
 
 async function renderList(workIds: WorkIdsSource = idleSource()) {
   const store = createStore();
-  const tree = (source: WorkIdsSource, listKey = "k") => (
+  const tree = (source: WorkIdsSource, nav: ReadyLibraryNavigation = buildNav()) => (
     <JotaiProvider store={store}>
-      <Harness workIds={source} listKey={listKey} />
+      <Harness workIds={source} nav={nav} />
     </JotaiProvider>
   );
   const view = render(tree(workIds));
@@ -84,7 +100,8 @@ async function renderList(workIds: WorkIdsSource = idleSource()) {
     selectedWorkId: () => store.get(libraryRouteAtom).selectedWorkId,
     historyWrites: () =>
       store.set(appRouteStore.sync.takePendingOpsAtom).map((op: { write: string }) => op.write),
-    rerender: (source: WorkIdsSource, listKey?: string) => view.rerender(tree(source, listKey)),
+    rerender: (source: WorkIdsSource, nav?: ReadyLibraryNavigation) =>
+      view.rerender(tree(source, nav)),
     container: view.container,
   };
 }
@@ -250,18 +267,26 @@ describe("全件のID一覧", () => {
     expect(row(2)).toHaveClass("is-focused");
   });
 
-  it("取得を待つ間に一覧の条件が変わったら、結果を捨てる", async () => {
-    let resolve: (value: { ids: string[]; bookmarkedIds: string[] }) => void = () => {};
-    const fetchAll = vi.fn().mockReturnValue(new Promise((r) => (resolve = r)));
+  it("取得を待つ間に一覧に入る作品の集合が変わったら結果を捨て、並びだけが変わったら捨てない", async () => {
+    type Ids = { ids: string[]; bookmarkedIds: string[] };
+    let resolve: (value: Ids) => void = () => {};
+    const fetchAll = vi.fn(() => new Promise<Ids>((r) => (resolve = r)));
     const source: WorkIdsSource = { data: undefined, fetchAll };
     const { rerender } = await renderList(source);
     const user = userEvent.setup();
 
     await user.click(row(2));
     await user.keyboard("{Control>}a{/Control}");
-    rerender(source, "other");
+    rerender(source, buildNav({ library: { q: "雨" } }));
     await act(async () => resolve({ ids: allIds, bookmarkedIds: [] }));
     expect(selectedIds()).toEqual(["w2"]);
+
+    rerender(source);
+    await user.click(row(2));
+    await user.keyboard("{Control>}a{/Control}");
+    rerender(source, buildNav({ library: { sort: "title-asc" } }));
+    await act(async () => resolve({ ids: allIds, bookmarkedIds: [] }));
+    expect(selectedIds()).toHaveLength(10);
   });
 
   it("取得が取り消されたときは、トーストを出さず黙って捨てる", async () => {
@@ -320,6 +345,35 @@ describe("全件のID一覧", () => {
     await user.keyboard("{/Shift}");
     rerender(idleSource());
     expect(selectedIds()).toEqual(["w1", "w2"]);
+  });
+});
+
+describe("Delete・Backspace の登録解除", () => {
+  it("選択があれば選択中の作品で登録解除を始め、修飾キー付きと選択が空のときは受けない", async () => {
+    await renderList();
+    const user = userEvent.setup();
+
+    row(1).focus();
+    await user.keyboard("{Delete}");
+    expect(onUnregister).not.toHaveBeenCalled();
+
+    await user.click(row(1));
+    await user.keyboard("{Shift>}");
+    await user.click(row(2));
+    await user.keyboard("{/Shift}");
+    await user.keyboard("{Control>}{Backspace}{/Control}");
+    expect(onUnregister).not.toHaveBeenCalled();
+    await user.keyboard("{Backspace}");
+    expect(onUnregister).toHaveBeenCalledWith(["w1", "w2"]);
+  });
+
+  it("モバイル幅では受けない", async () => {
+    mobile.value = true;
+    await renderList();
+    const user = userEvent.setup();
+    await user.click(row(1));
+    await user.keyboard("{Delete}");
+    expect(onUnregister).not.toHaveBeenCalled();
   });
 });
 

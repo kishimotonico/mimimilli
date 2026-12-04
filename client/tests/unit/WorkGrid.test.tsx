@@ -54,6 +54,7 @@ function buildProps(overrides: WorkGridTestOverrides): WorkResultsProps {
     pagination: { hasNextPage: false, ...overrides.pagination },
     emptyState: { searchQuery: "", onClearSearch: vi.fn(), ...overrides.emptyState },
     workIds: { data: undefined, fetchAll: vi.fn() },
+    unregister: { start: vi.fn(), busy: false },
   };
 }
 

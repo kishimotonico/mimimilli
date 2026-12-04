@@ -3,13 +3,18 @@ import {
   EMPTY_WORK_SELECTION,
   extendToWork,
   intersectWorkSelection,
+  moveWorkCursor,
   resolveWorkSelection,
   selectAllWorks,
   selectOnlyWork,
   singleWorkSelection,
+  targetWorkIds,
   toggleWork,
   urlWorkIdOfSelection,
 } from "../../src/features/library/model/workSelection";
+import { workSelectionScopeKey } from "../../src/features/library/model/folderWorksRequest";
+import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
+import { buildNav } from "./fixtures/libraryNav";
 
 const order = ["a", "b", "c", "d", "e"];
 const ids = (selection: { ids: ReadonlySet<string> }) => [...selection.ids].sort();
@@ -85,5 +90,32 @@ describe("作品選択の状態遷移", () => {
     expect(urlWorkIdOfSelection(EMPTY_WORK_SELECTION)).toBeNull();
     expect(urlWorkIdOfSelection(singleWorkSelection("a"))).toBe("a");
     expect(urlWorkIdOfSelection(toggleWork(singleWorkSelection("a"), "b"))).toBeNull();
+  });
+
+  it("作品への操作の対象は、選択の中なら選択全体、外ならその1件", () => {
+    const selected = new Set(["a", "b"]);
+    expect(targetWorkIds(selected, "b")).toEqual(["a", "b"]);
+    expect(targetWorkIds(selected, "c")).toEqual(["c"]);
+  });
+
+  it("カーソルは選択の中の作品へだけ移り、選んでいる作品は変えない", () => {
+    const selection = toggleWork(toggleWork(singleWorkSelection("a"), "b"), "c");
+    const moved = moveWorkCursor(selection, "a");
+    expect(moved).toEqual({ ids: selection.ids, anchorId: "a", cursorId: "a" });
+    expect(moveWorkCursor(selection, "z")).toBe(selection);
+  });
+});
+
+describe("選択の寿命のキー", () => {
+  const view = (library: Partial<LibraryRoute>) => buildNav({ library }).view;
+
+  it("並びでは変わらず、検索語・チップでは変わる", () => {
+    const base = workSelectionScopeKey(view({}));
+    expect(workSelectionScopeKey(view({ sort: "title-asc" }))).toBe(base);
+    expect(workSelectionScopeKey(view({ q: "  " }))).toBe(base);
+    expect(workSelectionScopeKey(view({ q: "雨" }))).not.toBe(base);
+    expect(
+      workSelectionScopeKey(view({ selectedTags: ["a"] as LibraryRoute["selectedTags"] })),
+    ).not.toBe(base);
   });
 });

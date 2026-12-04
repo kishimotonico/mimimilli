@@ -11,6 +11,7 @@ import {
   EMPTY_WORK_SELECTION,
   extendToWork,
   intersectWorkSelection,
+  moveWorkCursor,
   resolveWorkSelection,
   selectAllWorks,
   selectOnlyWork,
@@ -70,6 +71,13 @@ export const extendWorkSelectionAtom = atom(
     set(replaceWorkSelectionAtom, extendToWork(current, order, id), current.ids.size >= 2);
   },
 );
+
+/** カーソルとアンカーを選択の中の id へ移す。選んでいる作品は変えない */
+export const moveWorkSelectionCursorAtom = atom(null, (get, set, id: string) => {
+  const current = get(workSelectionAtom);
+  const next = moveWorkCursor(current, id);
+  if (next !== current) set(replaceWorkSelectionAtom, next, true);
+});
 
 /** 2件以上の選択を、今も存在する作品（known）との積にする。単一選択は `?work=` が正のまま触らない */
 export const reconcileWorkSelectionAtom = atom(null, (get, set, known: ReadonlySet<string>) => {

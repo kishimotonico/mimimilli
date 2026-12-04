@@ -38,9 +38,10 @@ export default function WorkListPane({
   pagination: { hasNextPage = false, worksTotal, isFetchingNextPage = false, onLoadMore },
   emptyState: { searchQuery, onClearSearch },
   workIds,
+  unregister,
 }: WorkResultsProps) {
   const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks } =
-    useWorkListSelection(works, workIds, worksQueryKey);
+    useWorkListSelection({ works, workIds, view: nav.view, onUnregister: unregister.start });
   const cursorId = selection.cursorId;
   const dragSource = useWorkDragSource(works);
   const { playWork } = usePlayWork();
@@ -153,6 +154,7 @@ export default function WorkListPane({
         nav={nav}
         works={works}
         workIds={workIds}
+        unregister={unregister}
         onSelectAll={() => selectAllWorks(null)}
       >
         <div

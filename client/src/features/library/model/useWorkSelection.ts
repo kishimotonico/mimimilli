@@ -6,6 +6,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import {
   clearWorkSelectionAtom,
   extendWorkSelectionAtom,
+  moveWorkSelectionCursorAtom,
   reconcileWorkSelectionAtom,
   replaceWorkSelectionAtom,
   resetWorkSelectionAtom,
@@ -32,6 +33,8 @@ export interface WorkSelectionApi {
   toggle: (id: string) => void;
   /** アンカーから id までを order の並びで選び直す */
   extendTo: (order: readonly string[], id: string) => void;
+  /** カーソルとアンカーを選択の中の id へ移す */
+  moveCursorTo: (id: string) => void;
 }
 
 export function useWorkSelection(): WorkSelectionApi {
@@ -42,6 +45,7 @@ export function useWorkSelection(): WorkSelectionApi {
   const selectOnly = useSetAtom(selectOnlyWorkAtom);
   const toggle = useSetAtom(toggleWorkSelectionAtom);
   const extendTo = useSetAtom(extendWorkSelectionAtom);
+  const moveCursorTo = useSetAtom(moveWorkSelectionCursorAtom);
   return useMemo(
     () => ({
       selection,
@@ -52,18 +56,21 @@ export function useWorkSelection(): WorkSelectionApi {
       selectOnly,
       toggle,
       extendTo,
+      moveCursorTo,
     }),
-    [selection, replace, clear, selectAll, selectOnly, toggle, extendTo],
+    [selection, replace, clear, selectAll, selectOnly, toggle, extendTo, moveCursorTo],
   );
 }
 
-/** 選択を、今も存在する作品との積にする。2件以上の選択だけが対象。knownIds が無い間は何もしない */
-export function useReconcileWorkSelection(knownIds: ReadonlySet<string> | undefined): void {
+/** 選択を、今も存在する作品との積にする。2件以上の選択だけが対象。knownIds が無い間は何もしない。
+ *  LibraryViewBody が1度だけ呼ぶ（一覧が Suspense・エラー境界で描かれていない間も走らせる） */
+export function useReconcileWorkSelection(knownIds: readonly string[] | undefined): void {
   const selection = useAtomValue(workSelectionAtom);
   const reconcile = useSetAtom(reconcileWorkSelectionAtom);
+  const known = useMemo(() => (knownIds ? new Set(knownIds) : undefined), [knownIds]);
   useEffect(() => {
-    if (knownIds) reconcile(knownIds);
-  }, [selection, knownIds, reconcile]);
+    if (known) reconcile(known);
+  }, [selection, known, reconcile]);
 }
 
 /** LibraryViewBody が1度だけ呼ぶ。保持した状態が `?work=` と食い違えば解決済みへ直し（古い複数選択を

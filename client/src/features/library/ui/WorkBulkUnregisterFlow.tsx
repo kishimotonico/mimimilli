@@ -3,16 +3,11 @@ import { AnimatePresence } from "motion/react";
 import type { WorkListItem } from "@mimimilli/shared";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useLatest } from "../../../shared/lib/useLatest";
-import { folderWorksResetKey } from "../model/folderWorksRequest";
+import { workSelectionScopeKey } from "../model/folderWorksRequest";
 import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
 import { useWorkSelection } from "../model/useWorkSelection";
 import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
 import { useUnregisterAftermath } from "./useUnregisterAftermath";
-
-/** 作品一覧の条件（フォルダー・グループ・チップ・検索語）を表すキー */
-function listKey(view: ReadyLibraryNavigation["view"]): string | null {
-  return view.kind === "works" ? folderWorksResetKey(view, view.q) : null;
-}
 
 interface WorkBulkUnregisterFlowProps {
   ids: readonly string[];
@@ -23,8 +18,9 @@ interface WorkBulkUnregisterFlowProps {
 }
 
 /**
- * 登録解除の確認から、解除、後始末まで。処理中に一覧の条件が変わった・一覧を離れたときは、
- * 後始末と失敗した作品の選択を行わない
+ * 登録解除の確認から、解除、後始末まで。解除できなかった作品は、選択との積（useReconcileWorkSelection）で
+ * 選択に残り、カーソルとフォーカスはその先頭へ寄せる。処理中に一覧に入る作品の集合が変わった・一覧を離れたときは、
+ * 後始末をしない
  */
 export default function WorkBulkUnregisterFlow({
   ids,
@@ -42,7 +38,7 @@ export default function WorkBulkUnregisterFlow({
     };
   }, []);
   const bulk = useLibraryBulkActions();
-  const { selectAll } = useWorkSelection();
+  const { moveCursorTo } = useWorkSelection();
   const afterUnregister = useUnregisterAftermath(nav.view, nav.view.q);
   const latest = useLatest({ nav });
 
@@ -54,17 +50,17 @@ export default function WorkBulkUnregisterFlow({
   const confirm = async () => {
     running.current = true;
     setOpen(false);
-    const startedKey = listKey(nav.view);
+    const startedKey = workSelectionScopeKey(nav.view);
     const commit = afterUnregister(ids);
     const { failedIds } = await bulk.unregister(ids);
     running.current = false;
-    if (mounted.current && listKey(latest.current.nav.view) === startedKey) {
+    if (mounted.current && workSelectionScopeKey(latest.current.nav.view) === startedKey) {
       const failed = ids.filter((id) => failedIds.includes(id));
+      if (failed[0] !== undefined) moveCursorTo(failed[0]);
       commit(
         ids.filter((id) => !failedIds.includes(id)),
         failed,
       );
-      if (failed.length > 0) selectAll(failed, failed[0]);
     }
     onDone();
   };
