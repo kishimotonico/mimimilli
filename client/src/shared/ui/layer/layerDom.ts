@@ -46,15 +46,15 @@ export function layerContainer(anchor: Element | null): HTMLElement | null {
 
 const contextMenuReturnTargets = new Map<string, () => HTMLElement | null>();
 
-/** 右クリックのメニューごとに、閉じたときにフォーカスを戻す先をアプリが決める。キーは中身の aria-labelledby の id */
+/** 右クリックのメニューごとに、閉じたときにフォーカスを戻す先をアプリが決める。キーは右クリックのトリガーの id と、中身の aria-labelledby が指す id（開閉の時機で変わるので両方に登録する） */
 export function registerContextMenuReturnTarget(
-  labelledById: string,
+  ids: readonly string[],
   resolve: () => HTMLElement | null,
 ): () => void {
-  contextMenuReturnTargets.set(labelledById, resolve);
+  for (const id of ids) contextMenuReturnTargets.set(id, resolve);
   return () => {
-    if (contextMenuReturnTargets.get(labelledById) === resolve) {
-      contextMenuReturnTargets.delete(labelledById);
+    for (const id of ids) {
+      if (contextMenuReturnTargets.get(id) === resolve) contextMenuReturnTargets.delete(id);
     }
   };
 }

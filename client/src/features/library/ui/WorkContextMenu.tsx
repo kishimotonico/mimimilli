@@ -33,7 +33,9 @@ import WorkBackgroundMenuItems from "./WorkBackgroundMenuItems";
 import WorkBulkUnregisterFlow from "./WorkBulkUnregisterFlow";
 import WorkBulkTagDialog from "./WorkBulkTagDialog";
 
-type MenuTarget = { kind: "work"; ids: readonly string[] } | { kind: "background" };
+type MenuTarget =
+  | { kind: "work"; ids: readonly string[]; clickedId: string }
+  | { kind: "background" };
 
 interface WorkContextMenuProps {
   nav: ReadyLibraryNavigation;
@@ -81,10 +83,10 @@ function DesktopWorkContextMenu({
     }
     const { selection, selectOnly } = latest.current.selectionApi;
     if (selection.ids.has(id)) {
-      setTarget({ kind: "work", ids: [...selection.ids] });
+      setTarget({ kind: "work", ids: [...selection.ids], clickedId: id });
     } else {
       selectOnly(id);
-      setTarget({ kind: "work", ids: [id] });
+      setTarget({ kind: "work", ids: [id], clickedId: id });
     }
     return true;
   };
@@ -130,7 +132,7 @@ function DesktopWorkContextMenu({
       <MotionContextMenu
         handle={menu}
         resolveTarget={resolveTarget}
-        returnFocusTo={() => findListEntry(target.kind === "work" ? (target.ids[0] ?? null) : null)}
+        returnFocusTo={() => findListEntry(target.kind === "work" ? target.clickedId : null)}
         menu={
           <MenuPopup aria-label={target.kind === "work" ? "作品" : "一覧"}>
             {target.kind === "work" ? (

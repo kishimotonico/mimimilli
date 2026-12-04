@@ -274,14 +274,12 @@ export function MotionContextMenu({
   useLayoutEffect(() => {
     returnFocusRef.current = returnFocusTo;
   });
-  const labelledById = menu.api.getTriggerProps().id;
-  useLayoutEffect(
-    () =>
-      labelledById
-        ? registerContextMenuReturnTarget(labelledById, () => returnFocusRef.current?.() ?? null)
-        : undefined,
-    [labelledById, returnFocusRef],
-  );
+  const triggerId = menu.api.getTriggerProps().id;
+  const contextTriggerId = menu.api.getContextTriggerProps().id;
+  useLayoutEffect(() => {
+    const ids = [triggerId, contextTriggerId].filter((id): id is string => Boolean(id));
+    return registerContextMenuReturnTarget(ids, () => returnFocusRef.current?.() ?? null);
+  }, [triggerId, contextTriggerId, returnFocusRef]);
   const childRef = children.props.ref;
   const setRef = useCallback(
     (el: HTMLElement | null) => {

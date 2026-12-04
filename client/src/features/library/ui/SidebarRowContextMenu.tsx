@@ -71,7 +71,7 @@ export default function SidebarRowContextMenu({
   const returnFocusTo = () => {
     const current = currentRow();
     if (current && current.getAttribute(ROW_ATTR) !== activeAtOpen.current) return current;
-    return targetId === null ? null : rowOf(targetId);
+    return (targetId === null ? null : rowOf(targetId)) ?? current;
   };
 
   return (

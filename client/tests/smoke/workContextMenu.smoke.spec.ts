@@ -84,6 +84,14 @@ test("右クリックのメニューを Esc で閉じても、タグを追加…
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(works(page).nth(3)).toBeFocused();
 
+  await selectRange(page, 2);
+  await works(page).nth(1).click({ button: "right" });
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await expect(selected(page)).toHaveCount(3);
+  await expect(works(page).nth(1)).toBeFocused();
+
   assertNoErrors(tracker);
 });
 
