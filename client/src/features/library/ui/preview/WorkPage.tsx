@@ -174,7 +174,7 @@ function WorkTrackBand({ work, playback, scrollRoot }: WorkTrackBandProps) {
       )}
       <span className="mle-wp__band-label">トラック</span>
       <span className="mle-wp__band-rule" />
-      {isStuck && (
+      {isStuck && playback.tracks.length > 0 && (
         <div className="mle-wp__band-play">
           <WorkPlayButton
             hasResume={playback.hasResume}

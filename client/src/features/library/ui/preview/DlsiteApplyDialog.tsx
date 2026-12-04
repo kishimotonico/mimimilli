@@ -53,7 +53,7 @@ function Section({
     <section className="mt-3.5 first:mt-1">
       <h3 className="mb-0.5 flex items-center gap-2 font-sans text-label font-semibold tracking-[0.08em] text-ink-2">
         <span>{title}</span>
-        <span className="font-mono tracking-normal text-ink-3">{count}</span>
+        <span className="font-mono tracking-normal text-ink-2">{count}</span>
         <span className="h-px flex-1 bg-line-soft" />
       </h3>
       {children}
@@ -67,7 +67,7 @@ const ROW_BASE =
 function ChangeValue({ caption, children }: { caption: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 items-baseline gap-2">
-      <span className="w-11 flex-none font-mono text-[10px] text-ink-3">{caption}</span>
+      <span className="w-11 flex-none font-mono text-label text-ink-2">{caption}</span>
       <span className="min-w-0 break-words">{children}</span>
     </div>
   );
@@ -103,7 +103,7 @@ function ChangeRow({ row, checked, work, dlsiteCover, onCheckedChange }: ChangeR
       <span className="font-medium text-ink-1">{row.label}</span>
       <span className="flex min-w-0 flex-col gap-[3px]">
         <ChangeValue caption="現在">
-          <span className="inline-flex items-center text-ink-3">
+          <span className="inline-flex items-center text-ink-2">
             {isCover && work.cover && (
               <CoverThumb>
                 <CoverImg id={work.id} title={work.title} cover={work.cover} size={22} radius={3} />
@@ -145,7 +145,7 @@ function FixedRow({ row }: { row: DlsiteFixedRow }) {
         <span>{row.value}</span>
         {row.reason && <span className="text-ink-2">{row.reason}</span>}
       </span>
-      <span className="self-start rounded-pill bg-paper-3 px-1.5 py-px font-mono text-[10px] text-ink-2">
+      <span className="self-start rounded-pill bg-paper-3 px-1.5 py-px font-mono text-label text-ink-2">
         {row.state === "same" ? "同一" : "対象外"}
       </span>
     </div>
@@ -239,9 +239,9 @@ export function DlsiteApplyDialog({
                     {chip(tag)}
                     {replaces.length > 0 && (
                       <>
-                        <span className="text-caption text-ink-3">置き換え</span>
+                        <span className="text-caption text-ink-2">置き換え</span>
                         {replaces.map((old) => (
-                          <span key={old} className="text-ink-3 [&_*]:line-through">
+                          <span key={old} className="text-ink-2 [&_*]:line-through">
                             {chip(old)}
                           </span>
                         ))}

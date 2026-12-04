@@ -190,13 +190,13 @@ describe("作品ページのタグ", () => {
       expect(screen.getByRole("button", { name: /^タグ「cv\/天音かなで」/ })).toBeInTheDocument(),
     );
     await userEvent.click(removeButton);
-    let dialog = await screen.findByRole("alertdialog", { name: "保護タグの削除" });
+    let dialog = await screen.findByRole("alertdialog", { name: "保護タグを外す" });
     await userEvent.click(within(dialog).getByRole("button", { name: "キャンセル" }));
     expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(0);
 
     await userEvent.click(screen.getByRole("button", { name: "タグ「天音かなで」を外す" }));
-    dialog = await screen.findByRole("alertdialog", { name: "保護タグの削除" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "削除する" }));
+    dialog = await screen.findByRole("alertdialog", { name: "保護タグを外す" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "外す" }));
     await waitFor(() => expect(api.requestsTo("DELETE /api/works/:id/tags/:tag")).toHaveLength(1));
   });
 

@@ -1,4 +1,4 @@
-// 破壊的操作の確認ダイアログ。保護タグの削除（ADR-0005: ソフトガード）などに使う。
+// 破壊的操作の確認ダイアログ。保護タグを外す確認（ADR-0005: ソフトガード）などに使う。
 import { useRef } from "react";
 import Button from "../Button";
 import Modal from "./Modal";

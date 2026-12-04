@@ -49,8 +49,8 @@ test("作品ページで保護タグを確認して外すと、チップが消�
   await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
   await page.getByRole("button", { name: /^タグ「.+\/天音かなで」で絞り込む$/ }).hover();
   await page.getByRole("button", { name: "タグ「天音かなで」を外す" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "保護タグの削除" });
-  await confirm.getByRole("button", { name: "削除する" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "保護タグを外す" });
+  await confirm.getByRole("button", { name: "外す", exact: true }).click();
   await expect(confirm).toHaveCount(0);
   await expect(page.getByRole("button", { name: "タグ「天音かなで」を外す" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "タグを追加" })).toBeFocused();

@@ -64,11 +64,14 @@ export function WorkTags({ work, onTagClick, editing }: WorkTagsProps) {
         />
       ))}
       {hiddenCount > 0 && !areAllVisible && (
-        <Tag
-          tag={`+${hiddenCount}`}
-          ariaLabel={`残り${hiddenCount}個のタグを表示`}
+        <button
+          type="button"
+          className="inline-flex h-5 cursor-pointer items-center rounded-1 bg-paper-2 px-[7px] font-mono text-mono text-ink-2 hover:bg-paper-3"
+          aria-label={`残り${hiddenCount}個のタグを表示`}
           onClick={() => setAreAllVisible(true)}
-        />
+        >
+          +{hiddenCount}
+        </button>
       )}
       {editing && (
         <TagAddPopover
@@ -76,15 +79,19 @@ export function WorkTags({ work, onTagClick, editing }: WorkTagsProps) {
           suggestions={editing.suggestions}
           excludeTags={work.tags}
           disabled={!canEdit || editing.isSaving}
-          onSelect={(tag) => void editing.addTag(tag)}
+          onSelect={(tag) =>
+            void editing.addTag(tag).then((result) => {
+              if (result.status === "saved") setAreAllVisible(true);
+            })
+          }
         />
       )}
       <AnimatePresence>
         {editing?.confirmingRemoveTag && (
           <ConfirmDialog
-            title="保護タグの削除"
-            message={`「${editing.confirmingRemoveTag}」は保護されたタグです。削除しますか？`}
-            confirmLabel="削除する"
+            title="保護タグを外す"
+            message={`「${editing.confirmingRemoveTag}」は保護されたタグです。外しますか？`}
+            confirmLabel="外す"
             onConfirm={() => {
               const tag = editing.confirmingRemoveTag;
               setRemovingTag(tag);

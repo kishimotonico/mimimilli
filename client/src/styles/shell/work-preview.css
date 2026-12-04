@@ -268,3 +268,10 @@
   display: block;
   min-width: 0;
 }
+.mle-prv__none {
+  margin: 0;
+  padding: 6px 0;
+  font-size: var(--fs-secondary);
+  line-height: var(--lh-secondary);
+  color: var(--ink-3);
+}

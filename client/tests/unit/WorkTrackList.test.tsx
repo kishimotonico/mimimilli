@@ -79,6 +79,13 @@ describe("WorkTrackList のキーボード操作", () => {
     expect(onPlay).toHaveBeenCalledWith(1);
   });
 
+  it("トラックが0件でも見出しと「トラックなし」を出す", () => {
+    renderList({ tracks: [] });
+    expect(screen.getByRole("heading", { name: "トラック" })).toBeInTheDocument();
+    expect(screen.getByText("トラックなし")).toBeInTheDocument();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("再生不可のときは全行disabledでロービングも無効になる", () => {
     renderList({ isPlayable: false });
     const rows = screen.getAllByRole("button");
