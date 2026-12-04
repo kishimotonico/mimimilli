@@ -1,10 +1,16 @@
 // LibraryView が使う query 群・mutation 群の集約。
 // コンポーネント側は返された view model を配線するだけにする。
 
-import { useQuery, useQueryClient, useSuspenseInfiniteQuery } from "@tanstack/react-query";
-import { WORKS_DEFAULT_PAGE_SIZE, type WorksPage } from "@mimimilli/shared";
-import { getSmartFolderWorks } from "../../../entities/smart-folder/api";
+import {
+  skipToken,
+  useQuery,
+  useQueryClient,
+  useSuspenseInfiniteQuery,
+} from "@tanstack/react-query";
+import { WORKS_DEFAULT_PAGE_SIZE, type WorkIdsResponse, type WorksPage } from "@mimimilli/shared";
+import { getSmartFolderWorkIds, getSmartFolderWorks } from "../../../entities/smart-folder/api";
 import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
+import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
 import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { useDebouncedValue } from "../../../shared/lib/useDebouncedValue";
@@ -17,11 +23,12 @@ import { bookmarkActiveListHandler } from "./workPatchInvalidation";
 import { useGroupValuesQuery } from "./useGroupValuesQuery";
 import type { ReadyLibraryViewState } from "./useLibraryNavigation";
 
-/** 表示中の一覧の全件の作品ID */
+/** 表示中の一覧の全件の作品IDと、そのうちお気に入りの作品ID */
 export interface WorkIdsSource {
-  /** 取得済みの全件。取得中は undefined */
-  ids: readonly string[] | undefined;
-  fetchAll: () => Promise<readonly string[]>;
+  /** 取得済みの結果。取得していない間・取得中は undefined */
+  data: WorkIdsResponse | undefined;
+  /** 呼んだ時点の全件を取り直して返す */
+  fetchAll: () => Promise<WorkIdsResponse>;
 }
 
 /** 検索クエリのデバウンス時間。1文字ごとの全件検索発行を間引く */
@@ -71,17 +78,32 @@ export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
 }
 
 /** 作品一覧と同じ条件・並びの作品ID一覧（未読み込みの分を含む全件）。作品一覧と同じ無効化で取り直される。
- *  fetchAll は呼んだ時点の全件を取り直して返す（Ctrl/Cmd+A の選択はこの時点のIDで決まる） */
-export function useLibraryWorkIds(view: WorksView, searchQuery: string): WorkIdsSource {
+ *  常には取らず、enabled のとき（2件以上の選択があるとき）だけ取る。fetchAll は呼んだ時点の全件を
+ *  取り直して返す（Ctrl/Cmd+A の選択はこの時点のIDで決まる）。作品一覧でない view では fetchAll は使えない */
+export function useLibraryWorkIds(
+  view: ResolvedLibraryView,
+  searchQuery: string,
+  enabled: boolean,
+): WorkIdsSource {
   const queryClient = useQueryClient();
-  const options = smartFolderWorkIdsQueryOptions(
-    view.folder.id,
-    folderWorksParams(view, searchQuery),
-  );
-  const { data } = useQuery(options);
+  const folderId = view.folder.id;
+  const params = view.kind === "works" ? folderWorksParams(view, searchQuery) : null;
+  const { data } = useQuery({
+    queryKey: SMART_FOLDER_QUERY_KEYS.workIds(folderId, params ?? {}),
+    queryFn:
+      enabled && params
+        ? ({ signal }) => getSmartFolderWorkIds(folderId, params, { signal })
+        : skipToken,
+  });
   return {
-    ids: data?.ids,
-    fetchAll: async () => (await queryClient.fetchQuery({ ...options, staleTime: 0 })).ids,
+    data: params ? data : undefined,
+    fetchAll: async () => {
+      if (!params) throw new Error("作品一覧でないときは全件のIDを取れません");
+      return queryClient.fetchQuery({
+        ...smartFolderWorkIdsQueryOptions(folderId, params),
+        staleTime: 0,
+      });
+    },
   };
 }
 

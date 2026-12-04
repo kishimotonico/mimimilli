@@ -51,6 +51,7 @@ function renderPane(folderId: string) {
         workDetailQuery: { isPending: false, isError: false, refetch: vi.fn() } as never,
         previewActions: {} as never,
         onTagClick: vi.fn(),
+        workIds: { data: undefined, fetchAll: vi.fn() },
       }),
     ),
   );

@@ -38,7 +38,7 @@ export default function WorkListPane({
   workIds,
 }: WorkResultsProps) {
   const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown } =
-    useWorkListSelection(nav, works, workIds);
+    useWorkListSelection(works, workIds, worksQueryKey);
   const cursorId = selection.cursorId;
   const { playWork } = usePlayWork();
   const playingWorkId = useAtomValue(playingWorkIdAtom);

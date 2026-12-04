@@ -40,7 +40,7 @@ export default function WorkGrid({
   workIds,
 }: WorkResultsProps) {
   const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown } =
-    useWorkListSelection(nav, works, workIds);
+    useWorkListSelection(works, workIds, worksQueryKey);
   const cursorId = selection.cursorId;
   const playingWorkId = useAtomValue(playingWorkIdAtom) ?? null;
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);

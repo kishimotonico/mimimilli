@@ -1,7 +1,6 @@
-import { useState, type ComponentProps } from "react";
+import { useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { isHasErrorOnly, normalizeSearchQuery } from "@mimimilli/shared";
-import type { WorksView } from "../../../entities/library/resolveLibraryView";
 import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
 import { libraryViewModeAtom } from "../model/atoms";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
@@ -14,7 +13,7 @@ import {
   useMissingWorksCountQuery,
 } from "../model/useLibraryQueries";
 import { useSaveSearch } from "../model/useSaveSearch";
-import { useResetWorkSelectionOn, useWorkSelection } from "../model/useWorkSelection";
+import { useWorkSelection, useWorkSelectionLifecycle } from "../model/useWorkSelection";
 import { folderWorksResetKey } from "../model/folderWorksRequest";
 import { useLibrarySelectionCleanup } from "../model/useLibrarySelectionCleanup";
 import { useLibraryPreviewActions } from "../model/useLibraryPreviewActions";
@@ -90,8 +89,8 @@ function LibraryViewBody({
 
   const showGrid = viewMode === "grid";
   const saveSearch = useSaveSearch(nav);
-  const workSelection = useWorkSelection(nav);
-  useResetWorkSelectionOn(
+  const workSelection = useWorkSelection();
+  useWorkSelectionLifecycle(
     JSON.stringify([
       view.folder.id,
       view.groupBy,
@@ -100,6 +99,7 @@ function LibraryViewBody({
       view.q,
     ]),
   );
+  const workIds = useLibraryWorkIds(view, debouncedSearchQuery, workSelection.count >= 2);
 
   useLibrarySelectionCleanup({
     nav,
@@ -181,9 +181,8 @@ function LibraryViewBody({
             onWorksTotalChange={setWorksTotal}
           >
             {(result, isPending) => (
-              <LibraryResultsPaneWithWorkIds
-                view={view}
-                workIdsSearchQuery={debouncedSearchQuery}
+              <LibraryResultsPane
+                workIds={workIds}
                 nav={nav}
                 result={result}
                 worksQueryKey={folderWorksResetKey(view, debouncedSearchQuery)}
@@ -205,18 +204,6 @@ function LibraryViewBody({
       </div>
     </>
   );
-}
-
-function LibraryResultsPaneWithWorkIds({
-  view,
-  workIdsSearchQuery,
-  ...props
-}: ComponentProps<typeof LibraryResultsPane> & {
-  view: WorksView;
-  workIdsSearchQuery: string;
-}) {
-  const workIds = useLibraryWorkIds(view, workIdsSearchQuery);
-  return <LibraryResultsPane {...props} workIds={workIds} />;
 }
 
 /** 値一覧が0件のとき、絞り込みが原因なら「すべて」で探す操作などを添える */

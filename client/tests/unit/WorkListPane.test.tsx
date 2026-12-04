@@ -6,6 +6,7 @@ import type { WorkListItem } from "@mimimilli/shared";
 import WorkListPane from "../../src/features/library/ui/WorkListPane";
 import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
 import { buildNav } from "./fixtures/libraryNav";
+import { seedLibraryRoute } from "../helpers/route";
 import { buildWorkListItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
@@ -44,6 +45,7 @@ function buildProps(overrides: WorkListPaneTestOverrides): WorkResultsProps {
     dockedBarActive: overrides.dockedBarActive ?? false,
     pagination: { hasNextPage: false, ...overrides.pagination },
     emptyState: { searchQuery: "", onClearSearch: vi.fn(), ...overrides.emptyState },
+    workIds: { data: undefined, fetchAll: vi.fn() },
   };
 }
 
@@ -154,18 +156,21 @@ describe("WorkListPane スクロールのきっかけ", () => {
 
   function renderWith(overrides: WorkListPaneTestOverrides) {
     const store = createStore();
+    seedLibraryRoute(store, { selectedWorkId: overrides.nav?.selectedWorkId ?? null });
     const result = render(
       <JotaiProvider store={store}>
         <WorkListPane {...buildProps(overrides)} />
       </JotaiProvider>,
     );
     return {
-      rerenderWith: (next: WorkListPaneTestOverrides) =>
-        result.rerender(
+      rerenderWith: (next: WorkListPaneTestOverrides) => {
+        act(() => seedLibraryRoute(store, { selectedWorkId: next.nav?.selectedWorkId ?? null }));
+        return result.rerender(
           <JotaiProvider store={store}>
             <WorkListPane {...buildProps(next)} />
           </JotaiProvider>,
-        ),
+        );
+      },
     };
   }
 

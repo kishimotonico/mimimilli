@@ -69,13 +69,18 @@ export function extendToWork(
   };
 }
 
-/** Ctrl/Cmd+A。ids を全部選び、カーソルの作品（ids に無ければ先頭）をアンカーにする */
-export function selectAllWorks(selection: WorkSelection, ids: readonly string[]): WorkSelection {
+/** Ctrl/Cmd+A。ids を全部選ぶ。カーソルとアンカーは、フォーカス中の作品、無ければ今のカーソル、
+ *  どちらも ids に無ければ先頭 */
+export function selectAllWorks(
+  selection: WorkSelection,
+  ids: readonly string[],
+  focusedId: string | null = null,
+): WorkSelection {
   const first = ids[0];
   if (first === undefined) return selection;
   const set = new Set(ids);
   const cursorId =
-    selection.cursorId !== null && set.has(selection.cursorId) ? selection.cursorId : first;
+    [focusedId, selection.cursorId].find((id): id is string => id !== null && set.has(id)) ?? first;
   return { ids: set, anchorId: cursorId, cursorId };
 }
 

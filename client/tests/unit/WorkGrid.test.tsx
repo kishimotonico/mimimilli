@@ -11,6 +11,8 @@ import {
 } from "../../src/features/library/model/atoms";
 import type { GridLayoutMode } from "../../src/entities/library/types";
 import { buildNav } from "./fixtures/libraryNav";
+import { seedLibraryRoute } from "../helpers/route";
+import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { setPlayingWork } from "./fixtures/playerCore";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 import { buildWorkListItem } from "../helpers/builders";
@@ -47,6 +49,7 @@ function buildProps(overrides: WorkGridTestOverrides): WorkResultsProps {
     dockedBarActive: overrides.dockedBarActive,
     pagination: { hasNextPage: false, ...overrides.pagination },
     emptyState: { searchQuery: "", onClearSearch: vi.fn(), ...overrides.emptyState },
+    workIds: { data: undefined, fetchAll: vi.fn() },
   };
 }
 
@@ -64,6 +67,7 @@ function renderWorkGrid({
   const store = createStore();
   store.set(libraryTileSizeAtom, tileSize);
   store.set(libraryGridLayoutModeAtom, gridLayoutMode);
+  seedLibraryRoute(store, { selectedWorkId: overrides.nav?.selectedWorkId ?? null });
 
   const result = render(
     <Provider store={store}>
@@ -75,12 +79,16 @@ function renderWorkGrid({
     ...result,
     store,
     // 同じ store を保ったまま props だけ差し替える（atom の値をリセットしない）
-    rerenderWorkGrid: (nextOverrides: WorkGridTestOverrides) =>
-      result.rerender(
+    rerenderWorkGrid: (nextOverrides: WorkGridTestOverrides) => {
+      act(() =>
+        seedLibraryRoute(store, { selectedWorkId: nextOverrides.nav?.selectedWorkId ?? null }),
+      );
+      return result.rerender(
         <Provider store={store}>
           <WorkGrid {...buildProps(nextOverrides)} />
         </Provider>,
-      ),
+      );
+    },
   };
 }
 
@@ -139,8 +147,7 @@ describe("WorkGrid virtual scrolling", () => {
   });
 
   it("矢印キーでのフォーカス移動は選択も追従させる", async () => {
-    const selectWork = vi.fn();
-    renderWorkGrid({ overrides: { works: createWorks(100), nav: { selectWork } } });
+    const { store } = renderWorkGrid({ overrides: { works: createWorks(100) } });
     await act(() => flushAllResizeObservers({ width: 800, height: 600 }));
 
     const tiles = screen.queryAllByRole("button", { name: /を選択、Enterで再生/ });
@@ -149,7 +156,7 @@ describe("WorkGrid virtual scrolling", () => {
     await userEvent.keyboard("{ArrowDown}");
 
     await waitFor(() => {
-      expect(selectWork).toHaveBeenCalledWith("work-5");
+      expect(store.get(libraryRouteAtom).selectedWorkId).toBe("work-5");
     });
   });
 

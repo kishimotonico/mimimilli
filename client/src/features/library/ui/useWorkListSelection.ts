@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useMemo, type RefObject } from "react";
 import type { WorkListItem } from "@mimimilli/shared";
 import { useLatest } from "../../../shared/lib/useLatest";
+import { useToast } from "../../../shared/ui/useToast";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
-import {
-  useReconcileWorkSelection,
-  useWorkSelection,
-  type WorkSelectionNav,
-} from "../model/useWorkSelection";
+import { useReconcileWorkSelection, useWorkSelection } from "../model/useWorkSelection";
 
 /** 作品の行・タイルをクリックしたときに効いていた修飾キー */
 export interface WorkSelectModifiers {
@@ -16,20 +13,21 @@ export interface WorkSelectModifiers {
 }
 
 /** 作品グリッド・作品リスト共通の、クリックと矢印キーによる選択の操作。
- *  workIds は未読み込みの分を含む全件で、Ctrl/Cmd+A と、選択と一覧の積に使う */
+ *  workIds は未読み込みの分を含む全件で、Ctrl/Cmd+A と、選択と一覧の積に使う。
+ *  listKey は一覧の条件を表すキーで、Ctrl/Cmd+A の取得中に変わったら結果を捨てる */
 export function useWorkListSelection(
-  nav: WorkSelectionNav,
   works: readonly WorkListItem[],
-  workIds?: WorkIdsSource,
+  workIds: WorkIdsSource,
+  listKey: string,
 ) {
-  const { selection, count, selectOnly, toggle, extendTo, selectAll, clear, replace } =
-    useWorkSelection(nav);
+  const { selection, count, selectOnly, toggle, extendTo, selectAll, clear } = useWorkSelection();
+  const toast = useToast();
   const order = useMemo(() => works.map((work) => work.id), [works]);
   const orderRef = useLatest(order);
-  const allIds = workIds?.ids;
+  const allIds = workIds.data?.ids;
   const knownIds = useMemo(() => (allIds ? new Set(allIds) : undefined), [allIds]);
-  useReconcileWorkSelection({ selection, replace }, knownIds);
-  const workIdsRef = useLatest(workIds);
+  useReconcileWorkSelection(knownIds);
+  const latest = useLatest({ workIds, listKey });
 
   const onItemSelect = useCallback(
     (id: string, { ctrlKey, metaKey, shiftKey }: WorkSelectModifiers) => {
@@ -49,17 +47,26 @@ export function useWorkListSelection(
     [extendTo, selectOnly, orderRef],
   );
 
-  /** 一覧のスクロール要素に付ける。フォーカスが一覧の中にあるときの Ctrl/Cmd+A で全件を選ぶ */
+  /** 一覧のスクロール要素に付ける。フォーカスが一覧の中にあるときの Ctrl/Cmd+A で全件を選ぶ。
+   *  カーソルとアンカーはフォーカス中の作品になる */
   const onListKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== "a" || !(event.ctrlKey || event.metaKey)) return;
       if (event.shiftKey || event.altKey || event.defaultPrevented) return;
-      const source = workIdsRef.current;
-      if (!source) return;
       event.preventDefault();
-      void source.fetchAll().then(selectAll);
+      const focusedId =
+        event.target instanceof Element
+          ? (event.target.closest("[data-work-id]")?.getAttribute("data-work-id") ?? null)
+          : null;
+      const startedKey = latest.current.listKey;
+      latest.current.workIds.fetchAll().then(
+        ({ ids }) => {
+          if (latest.current.listKey === startedKey) selectAll(ids, focusedId);
+        },
+        () => toast.error("全件を選べませんでした"),
+      );
     },
-    [workIdsRef, selectAll],
+    [latest, selectAll, toast],
   );
 
   return { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown };

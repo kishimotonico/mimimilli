@@ -29,7 +29,7 @@ interface LibraryResultsPaneProps {
   workDetailQuery: Pick<UseQueryResult<Work>, "isPending" | "isError" | "refetch">;
   previewActions: ReturnType<typeof useLibraryPreviewActions>;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
-  workIds?: WorkResultsProps["workIds"];
+  workIds: WorkResultsProps["workIds"];
 }
 
 /** LibraryWorksBoundary配下の結果面（バナー・作品一覧・選択中作品プレビュー）をまとめる。 */

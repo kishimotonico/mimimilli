@@ -21,6 +21,7 @@ import {
   searchLibraryInAll,
   selectLibraryGroupValue,
   selectLibraryWork,
+  setLibrarySelectedWork,
   setLibraryGroupSort,
   setLibrarySearchQuery,
   setLibrarySort,
@@ -59,3 +60,5 @@ export const dropLibraryGroupAtom = appRouteCorrection(dropLibraryGroup);
 export const deselectLibraryWorkAtom = appRouteCorrection(deselectLibraryWork);
 /** 登録解除した作品が選択中のときだけ選択を外す */
 export const deselectUnregisteredWorkAtom = appRouteCorrection(deselectLibraryWorkIfSelected);
+/** 複数選択の増減に合わせた `?work=` の更新。履歴を積まず置き換える */
+export const correctLibrarySelectedWorkAtom = appRouteCorrection(setLibrarySelectedWork);

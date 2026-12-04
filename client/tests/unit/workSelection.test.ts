@@ -57,6 +57,9 @@ describe("作品選択の状態遷移", () => {
     expect(ids(withCursor)).toEqual(order);
     expect(withCursor.anchorId).toBe("c");
     expect(selectAllWorks(EMPTY_WORK_SELECTION, order).anchorId).toBe("a");
+    const focused = selectAllWorks(EMPTY_WORK_SELECTION, order, "d");
+    expect([focused.anchorId, focused.cursorId]).toEqual(["d", "d"]);
+    expect(selectAllWorks(singleWorkSelection("c"), order, "e").cursorId).toBe("e");
     expect(selectAllWorks(singleWorkSelection("c"), [])).toEqual(singleWorkSelection("c"));
   });
 

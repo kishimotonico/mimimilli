@@ -30,5 +30,5 @@ export interface WorkResultsProps {
   pagination: WorkResultsPagination;
   emptyState: WorkResultsEmptyState;
   /** 未読み込みの分を含む全件の作品ID。全選択と、選択と一覧の積に使う */
-  workIds?: WorkIdsSource;
+  workIds: WorkIdsSource;
 }
