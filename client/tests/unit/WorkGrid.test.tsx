@@ -20,6 +20,10 @@ import { nts } from "../helpers/tag";
 
 const playWork = vi.hoisted(() => vi.fn());
 
+vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+  useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
+}));
+
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
   usePlayWork: () => ({ playWork, resumeWork: vi.fn() }),
 }));

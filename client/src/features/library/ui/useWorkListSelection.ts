@@ -48,17 +48,9 @@ export function useWorkListSelection(
     [extendTo, selectOnly, orderRef],
   );
 
-  /** 一覧のスクロール要素に付ける。フォーカスが一覧の中にあるときの Ctrl/Cmd+A で全件を選ぶ。
-   *  カーソルとアンカーはフォーカス中の作品になる */
-  const onListKeyDown = useCallback(
-    (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "a" || !(event.ctrlKey || event.metaKey)) return;
-      if (event.shiftKey || event.altKey || event.defaultPrevented) return;
-      event.preventDefault();
-      const focusedId =
-        event.target instanceof Element
-          ? (event.target.closest("[data-work-id]")?.getAttribute("data-work-id") ?? null)
-          : null;
+  /** 表示中の一覧の全件を選ぶ。カーソルとアンカーは focusedId の作品になる */
+  const selectAllWorks = useCallback(
+    (focusedId: string | null) => {
       const startedKey = latest.current.listKey;
       latest.current.workIds.fetchAll().then(
         ({ ids }) => {
@@ -72,7 +64,22 @@ export function useWorkListSelection(
     [latest, selectAll, toast],
   );
 
-  return { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown };
+  /** 一覧のスクロール要素に付ける。フォーカスが一覧の中にあるときの Ctrl/Cmd+A で全件を選ぶ */
+  const onListKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "a" || !(event.ctrlKey || event.metaKey)) return;
+      if (event.shiftKey || event.altKey || event.defaultPrevented) return;
+      event.preventDefault();
+      const focusedId =
+        event.target instanceof Element
+          ? (event.target.closest("[data-work-id]")?.getAttribute("data-work-id") ?? null)
+          : null;
+      selectAllWorks(focusedId);
+    },
+    [selectAllWorks],
+  );
+
+  return { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks };
 }
 
 /** 一覧のスクロール要素の keydown を受ける。フォーカスが一覧の中にあるときだけ届く */

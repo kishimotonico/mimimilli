@@ -1,0 +1,34 @@
+import { useCallback } from "react";
+import { flushSync } from "react-dom";
+import { useSetAtom } from "jotai";
+import { useQueryClient } from "@tanstack/react-query";
+import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
+import { deselectUnregisteredWorkAtom } from "../../../entities/library/model/navigationActions";
+import { neighborInCachedWorks } from "../model/neighborInCachedWorks";
+import { focusListAfterRemoval } from "./focusListEntry";
+
+/**
+ * 登録解除した作品の後始末（単体・一括で共通）。繰り上がる隣の作品を確定時に決め、返した関数を成功の直後に呼ぶと、
+ * 選択を外して一覧を描き直し（404 起点の選択解除 useLibrarySelectionCleanup は非同期に後から走る）、
+ * 隣の行へフォーカスを移す。getRemovedRoot は、消える詳細など、フォーカスが中にあれば移す要素
+ */
+export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQuery: string) {
+  const queryClient = useQueryClient();
+  const deselectUnregisteredWork = useSetAtom(deselectUnregisteredWorkAtom);
+  return useCallback(
+    (workIds: readonly string[], getRemovedRoot: () => Element | null = () => null) => {
+      const neighborId = neighborInCachedWorks(queryClient, view, searchQuery, workIds);
+      return (removedIds: readonly string[] = workIds, failedIds: readonly string[] = []) => {
+        // 描き直すと詳細は外れるので、フォーカスが中にあったかは描き直す前に求める
+        const active = document.activeElement;
+        const root = getRemovedRoot();
+        const wasInRemovedRoot = active !== null && !!root?.contains(active);
+        flushSync(() => {
+          for (const id of removedIds) deselectUnregisteredWork(id);
+        });
+        focusListAfterRemoval(failedIds[0] ?? neighborId, wasInRemovedRoot);
+      };
+    },
+    [queryClient, view, searchQuery, deselectUnregisteredWork],
+  );
+}

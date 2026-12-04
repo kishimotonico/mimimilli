@@ -4,19 +4,27 @@ import type { ResolvedLibraryView } from "../../../entities/library/resolveLibra
 import { folderWorksKey } from "./folderWorksRequest";
 
 /**
- * 一覧が描画されない画面（作品ページ）から、戻る先の一覧で指定した作品の次（末尾なら前）の作品 ID。
+ * 一覧から消える作品（複数なら先頭にある作品）の次（末尾なら前）の、消えない作品 ID。
  * 一覧のクエリのキャッシュから探す。キャッシュが無い・作品が見つからなければ null。
  */
 export function neighborInCachedWorks(
   queryClient: QueryClient,
   view: ResolvedLibraryView | null,
   searchQuery: string,
-  workId: string,
+  removed: string | readonly string[],
 ): string | null {
   if (view?.kind !== "works") return null;
   const data = queryClient.getQueryData<InfiniteData<WorksPage>>(folderWorksKey(view, searchQuery));
   const ids = data?.pages.flatMap((page) => page.items.map((item) => item.id)) ?? [];
-  const at = ids.indexOf(workId);
+  const removedIds = new Set(typeof removed === "string" ? [removed] : removed);
+  const at = ids.findIndex((id) => removedIds.has(id));
   if (at < 0) return null;
-  return ids[at + 1] ?? ids[at - 1] ?? null;
+  return (
+    ids.slice(at + 1).find((id) => !removedIds.has(id)) ??
+    ids
+      .slice(0, at)
+      .reverse()
+      .find((id) => !removedIds.has(id)) ??
+    null
+  );
 }

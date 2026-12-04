@@ -11,6 +11,10 @@ import { buildWorkListItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
+vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+  useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
+}));
+
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
   usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
 }));

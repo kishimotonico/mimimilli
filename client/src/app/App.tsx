@@ -24,6 +24,7 @@ import StartupErrorScreen from "./ui/StartupErrorScreen";
 import SmartFolderDialogHost from "../features/library/ui/SmartFolderDialogHost";
 import LibrarySidebar from "../features/library/ui/LibrarySidebar";
 import { LibraryNavigationProvider } from "../features/library/ui/LibraryNavigationProvider";
+import { LibraryBulkActionsProvider } from "../features/library/ui/LibraryBulkActionsProvider";
 import GlobalToast from "./ui/GlobalToast";
 import AppModals from "./ui/AppModals";
 import { activeModalAtom } from "../shared/model/activeModalAtom";
@@ -174,29 +175,31 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <LibraryNavigationProvider>
-        <AppShell
-          topBar={<TopBar />}
-          addressBar={<AddressBar />}
-          sidebar={<LibrarySidebar />}
-          body={<AppBody />}
-          layer={<FocusMode />}
-          transportBar={<PlayerDock />}
-          overlays={
-            <>
-              <PlayerRuntime />
-              <ReconfigurationReadyEffect controller={reconfigurationController} />
-              <AppModals
-                lastScanTime={settings?.lastScanTime ?? null}
-                onChangeFolder={handleChangeFolder}
-                onExport={handleExport}
-                onOpenFiles={handleOpenScanProblemInFiles}
-                onOpenWorkPage={handleOpenScanWorkPage}
-              />
-              <SmartFolderDialogHost />
-              <GlobalToast />
-            </>
-          }
-        />
+        <LibraryBulkActionsProvider>
+          <AppShell
+            topBar={<TopBar />}
+            addressBar={<AddressBar />}
+            sidebar={<LibrarySidebar />}
+            body={<AppBody />}
+            layer={<FocusMode />}
+            transportBar={<PlayerDock />}
+            overlays={
+              <>
+                <PlayerRuntime />
+                <ReconfigurationReadyEffect controller={reconfigurationController} />
+                <AppModals
+                  lastScanTime={settings?.lastScanTime ?? null}
+                  onChangeFolder={handleChangeFolder}
+                  onExport={handleExport}
+                  onOpenFiles={handleOpenScanProblemInFiles}
+                  onOpenWorkPage={handleOpenScanWorkPage}
+                />
+                <SmartFolderDialogHost />
+                <GlobalToast />
+              </>
+            }
+          />
+        </LibraryBulkActionsProvider>
       </LibraryNavigationProvider>
     </MotionConfig>
   );

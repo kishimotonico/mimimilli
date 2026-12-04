@@ -83,6 +83,8 @@ export interface TagComboboxProps {
   /** px指定の固定幅、または親要素いっぱいに広げる "full"（狭幅レイアウト用） */
   width?: number | "full";
   canCreate?: (tag: string) => boolean;
+  /** 候補ごとの右端の注記（キーは候補のタグ）。disabled の候補は選べない */
+  annotate?: (tag: string) => { note: string; disabled?: boolean } | null;
   /** 未一致の入力を候補末尾に添えるラベル。既定「新規作成」。呼び出し文脈によっては
    *  新規タグ作成ではなく単なる値指定のため誤解を招く（例: スマートフォルダー条件） */
   createLabel?: string;
@@ -95,6 +97,8 @@ interface ListItem {
   value: string;
   label: string;
   kind: TagComboboxOption["kind"];
+  note?: string;
+  disabled?: boolean;
 }
 
 export default function TagCombobox({
@@ -106,6 +110,7 @@ export default function TagCombobox({
   label = "追加するタグ",
   width = 220,
   canCreate,
+  annotate,
   createLabel = "新規作成",
   onSelect,
   onCancel,
@@ -117,14 +122,22 @@ export default function TagCombobox({
 
   const items = useMemo<ListItem[]>(
     () =>
-      getTagComboboxOptions(input, suggestions, { excludeTags, canCreate }).map((option) => ({
-        value: `${option.kind}:${option.value}`,
-        label: option.value,
-        kind: option.kind,
-      })),
-    [canCreate, excludeTags, input, suggestions],
+      getTagComboboxOptions(input, suggestions, { excludeTags, canCreate }).map((option) => {
+        const annotation = option.kind === "suggestion" ? annotate?.(option.value) : null;
+        return {
+          value: `${option.kind}:${option.value}`,
+          label: option.value,
+          kind: option.kind,
+          note: annotation?.note,
+          disabled: annotation?.disabled,
+        };
+      }),
+    [annotate, canCreate, excludeTags, input, suggestions],
   );
-  const collection = useMemo(() => createListCollection({ items }), [items]);
+  const collection = useMemo(
+    () => createListCollection({ items, isItemDisabled: (item) => item.disabled === true }),
+    [items],
+  );
   // 候補が0件のときは開いている扱いにしない（Esc を候補の閉じに使わず onCancel へ回すため）
   const open = wantOpen && items.length > 0;
 
@@ -251,11 +264,14 @@ function ListPopup({
                 key={item.value}
                 item={item}
                 title={item.label}
-                className="flex min-h-7 w-full min-w-0 cursor-default items-center gap-2 px-2.5 text-left font-jp text-body text-ink-1 data-[highlighted]:bg-acc-soft data-[highlighted]:text-acc-ink"
+                className="flex min-h-7 w-full min-w-0 cursor-default items-center gap-2 px-2.5 text-left font-jp text-body text-ink-1 data-[highlighted]:bg-acc-soft data-[highlighted]:text-acc-ink data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-4"
               >
                 <Combobox.ItemText className="min-w-0 flex-1 truncate">
                   {item.label}
                 </Combobox.ItemText>
+                {item.note && (
+                  <span className="shrink-0 font-mono text-mono text-ink-3">{item.note}</span>
+                )}
                 {item.kind === "create" && (
                   <span className="shrink-0 font-mono text-label uppercase tracking-wide text-ink-2">
                     {createLabel}
