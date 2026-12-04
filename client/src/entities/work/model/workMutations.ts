@@ -21,6 +21,7 @@ import type {
   UnregisterMissingWorksResult,
   UrlEntry,
   WorkBulkChangeResult,
+  WorkBulkTagResult,
   WorkBulkUnregisterResult,
   WorkCreateBodyInput,
   WorkCreateResponse,
@@ -269,10 +270,10 @@ export function useBulkBookmarkWorksMutation() {
 }
 
 function useBulkTagMutation(
-  mutationFn: (variables: BulkWorkTagVariables) => Promise<WorkBulkChangeResult>,
+  mutationFn: (variables: BulkWorkTagVariables) => Promise<WorkBulkTagResult>,
 ) {
   const queryClient = useQueryClient();
-  return useMutation<WorkBulkChangeResult, Error, BulkWorkTagVariables>({
+  return useMutation<WorkBulkTagResult, Error, BulkWorkTagVariables>({
     mutationFn,
     onSuccess: (_result, { workIds }) => updateCachesAfterBulkTagChange(queryClient, workIds),
     onError: (_error, { workIds }) => updateCachesAfterBulkTagChange(queryClient, workIds),

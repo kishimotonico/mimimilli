@@ -120,14 +120,50 @@ describe("お気に入りの一括操作", () => {
 describe("タグの一括付与", () => {
   it("付いた作品だけを元に戻すで外し、件数付きの文言を出す", async () => {
     setup();
-    mocks.addTag.mockResolvedValueOnce({ changedIds: ["a", "b"], failedIds: ["c"] });
+    mocks.addTag.mockResolvedValueOnce({
+      changedIds: ["a", "b"],
+      failedIds: ["c"],
+      pendingIds: [],
+    });
     await act(() => actions.addTag(["a", "b", "c"], "耳かき"));
     expect(shown().message).toBe("2件に「耳かき」を付けました");
     expect(mocks.toast.error).toHaveBeenCalledWith("1件は付けられませんでした");
 
-    mocks.removeTag.mockResolvedValueOnce({ changedIds: ["a", "b"], failedIds: [] });
+    mocks.removeTag.mockResolvedValueOnce({
+      changedIds: ["a", "b"],
+      failedIds: [],
+      pendingIds: [],
+    });
     await act(async () => shown().onAction?.());
     expect(mocks.removeTag).toHaveBeenCalledWith({ workIds: ["a", "b"], tag: "耳かき" });
+  });
+
+  it("一覧への反映が保留になった作品は件数を添え、元に戻すは付いた作品すべてに効く", async () => {
+    setup();
+    mocks.addTag.mockResolvedValueOnce({
+      changedIds: ["a", "b"],
+      failedIds: [],
+      pendingIds: ["b"],
+    });
+    await act(() => actions.addTag(["a", "b"], "耳かき"));
+    expect(shown().message).toBe("2件に「耳かき」を付けました。1件は一覧への反映に失敗しました");
+
+    mocks.removeTag.mockResolvedValueOnce({
+      changedIds: ["a", "b"],
+      failedIds: [],
+      pendingIds: ["a"],
+    });
+    await act(async () => shown().onAction?.());
+    expect(mocks.removeTag).toHaveBeenCalledWith({ workIds: ["a", "b"], tag: "耳かき" });
+    await vi.waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith("1件は一覧への反映に失敗しました"),
+    );
+
+    mocks.addTag.mockResolvedValueOnce({ changedIds: ["c"], failedIds: [], pendingIds: ["c"] });
+    await act(() => actions.addTag(["c"], "耳かき"));
+    expect(mocks.toast.show.mock.lastCall?.[0].message).toBe(
+      "「耳かき」を付けました。一覧への反映に失敗しました",
+    );
   });
 
   it("離れていたら元に戻すを出さない", async () => {
@@ -137,7 +173,7 @@ describe("タグの一括付与", () => {
     const pending = actions.addTag(["a"], "x");
     act(() => store.set(appModeAtom as never, "workPage"));
     await act(async () => {
-      resolve({ changedIds: ["a"], failedIds: [] });
+      resolve({ changedIds: ["a"], failedIds: [], pendingIds: [] });
       await pending;
     });
     expect(mocks.toast.show).not.toHaveBeenCalled();

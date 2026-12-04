@@ -59,10 +59,11 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
   }, [inLibrary, toast]);
 
   const reportUndo = useCallback(
-    (undo: Promise<{ failedIds: readonly string[] }>) => {
+    (undo: Promise<{ failedIds: readonly string[]; pendingIds?: readonly string[] }>) => {
       undo.then(
-        ({ failedIds }) => {
+        ({ failedIds, pendingIds = [] }) => {
           if (failedIds.length > 0) toast.error(`${failedIds.length}件は元に戻せませんでした`);
+          else if (pendingIds.length > 0) toast.error(projectionPendingMessage(pendingIds.length));
         },
         (cause: unknown) => toast.error(apiErrorMessage(cause, "元に戻せませんでした")),
       );
@@ -142,12 +143,11 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
         }
       } else {
         let undone = false;
+        const pending = result.pendingIds.length;
         toast.show({
-          message: countLabel(
-            changed,
-            `「${tag}」を付けました`,
-            (n) => `${n}件に「${tag}」を付けました`,
-          ),
+          message:
+            countLabel(changed, `「${tag}」を付けました`, (n) => `${n}件に「${tag}」を付けました`) +
+            (pending > 0 ? `。${projectionPendingMessage(pending, changed)}` : ""),
           variant: "success",
           actionLabel: "元に戻す",
           onAction: () => {
@@ -208,6 +208,13 @@ function hasUnchanged(
   result: { changedIds: readonly string[]; failedIds: readonly string[] },
 ): boolean {
   return ids.length > result.changedIds.length + result.failedIds.length;
+}
+
+/** 作品ファイルは書けたが一覧への反映が保留になった作品の知らせ。単体の投影保留（projectionNoticeMessage）と同じ言い方 */
+function projectionPendingMessage(pending: number, changed?: number): string {
+  return pending === changed
+    ? "一覧への反映に失敗しました"
+    : `${pending}件は一覧への反映に失敗しました`;
 }
 
 function failedMessage(count: number): string {
