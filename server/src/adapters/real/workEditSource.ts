@@ -50,7 +50,14 @@ export function isWorkSourceError(error: unknown): boolean {
   );
 }
 
-const PER_FILE_FS_ERROR_CODES = new Set(["EACCES", "EPERM", "ENOENT", "EISDIR", "ENOTDIR"]);
+const PER_FILE_FS_ERROR_CODES = new Set([
+  "EACCES",
+  "EPERM",
+  "ENOENT",
+  "EISDIR",
+  "ENOTDIR",
+  "EBUSY",
+]);
 
 /** そのファイルだけの入出力の失敗。ディスクがいっぱい（ENOSPC）など全体に効くものは含まない */
 export function isPerFileFsError(error: unknown): boolean {

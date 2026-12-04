@@ -304,6 +304,7 @@ export function useUnregisterMissingWorksMutation(): UnregisterMissingWorksMutat
   return useMutation<UnregisterMissingWorksResult, Error, void>({
     mutationFn: () => unregisterMissingWorks(),
     onSuccess: () => updateCachesAfterMissingUnregistration(queryClient),
+    onError: () => updateCachesAfterMissingUnregistration(queryClient),
   });
 }
 

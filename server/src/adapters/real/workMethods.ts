@@ -244,7 +244,7 @@ export function createWorkMethods(deps: {
         if (unregisterWork(catalog, user, root, id)) deletedIds.push(id);
         else failedIds.push(id);
       } catch (error) {
-        if (!(error instanceof MetaUnregisterError)) throw error;
+        if (!(error instanceof MetaUnregisterError) && !isPerFileFsError(error)) throw error;
         scanLogger.warn("登録解除できませんでした", { workId: id, error: errorMessage(error) });
         failedIds.push(id);
       }

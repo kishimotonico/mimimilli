@@ -180,3 +180,36 @@ contract(
     assert.deepEqual(source.body.tags, ["x", "y", "z"]);
   },
 );
+
+contract(
+  "一括の登録解除はファイル単位の失敗を作品ごとの失敗にし、全体の失敗は例外にする",
+  async (harness) => {
+    if (harness.kind !== "real") return;
+    const [a, b, c] = ids(harness);
+    const original = CatalogWorkRepository.prototype.getWorkDeleteTarget;
+    const failOn = (code: string, target: string) => {
+      return spyOn(CatalogWorkRepository.prototype, "getWorkDeleteTarget").mockImplementation(
+        function (this: CatalogWorkRepository, id: string) {
+          if (id === target) throw Object.assign(new Error(code), { code });
+          return original.call(this, id);
+        },
+      );
+    };
+
+    let spy = failOn("EBUSY", b);
+    try {
+      const res = await harness.send("POST", "/api/works/bulk/unregister", { ids: [a, b] });
+      assert.deepEqual(res.body, { deletedIds: [a], failedIds: [b] });
+    } finally {
+      spy.mockRestore();
+    }
+
+    spy = failOn("ENOSPC", b);
+    try {
+      await assert.rejects(harness.adapter.bulkUnregisterWorks([b, c]), /ENOSPC/);
+    } finally {
+      spy.mockRestore();
+    }
+    assert.equal((await harness.json(`/api/works/${b}`)).status, 200);
+  },
+);
