@@ -72,14 +72,16 @@ export async function probeDurationSec(
     const meta = await parseFile(filePath, { duration: true });
     duration = meta.format.duration ?? null;
   } catch (e) {
-    // ファイル記述子枯渇等のリソース起因エラーは「このファイルの計測失敗」ではないため、
-    // 未知としてキャッシュに焼き付けず呼び出し元へ伝播させる。
+    // ファイル記述子枯渇は「このファイルの計測失敗」ではないため、呼び出し元へ伝播させる。
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "EMFILE" || code === "ENFILE") throw e;
     scanLogger.warn(`再生時間を取得できません: ${filePath}`, {
       path: filePath,
       error: errorMessage(e),
     });
+    // OS のエラーコードを持つ失敗（読めなかった）は一時的とみなし、キャッシュせず次回計り直す。
+    // 形式として解析できなかった失敗（コード無し）だけを非対応として焼き付ける。
+    if (code !== undefined) return { kind: "unprobed" };
   }
 
   const values = {
