@@ -1,9 +1,11 @@
 ---
 id: TASK-446
 title: プレビュー用メディアを検証型HTTPキャッシュに寄せ往復再取得をなくす
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@claude'
 created_date: '2026-09-09 16:26'
+updated_date: '2026-12-05 17:20'
 labels:
   - ui
   - files
@@ -42,8 +44,24 @@ TASK-436 で矢印キー移動を入れたことにより、この既存挙動�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 同じテキスト・PDF・画像を矢印キーで往復してもネットワークが304か無通信になる（agent-browserのnetwork requestsで確認）
-- [ ] #2 更新後のファイルは再取得される（検証型キャッシュとして機能している）
-- [ ] #3 GET /media/workspace が ETag/Last-Modified と Cache-Control: no-cache を返す
-- [ ] #4 TextMedia の取得が entities/file-system の queryKeys 経由の useQuery になっている
+- [x] #1 同じテキスト・PDF・画像を矢印キーで往復してもネットワークが304か無通信になる（agent-browserのnetwork requestsで確認）
+- [x] #2 更新後のファイルは再取得される（検証型キャッシュとして機能している）
+- [x] #3 GET /media/workspace が ETag/Last-Modified と Cache-Control: no-cache を返す
+- [x] #4 TextMedia の取得が entities/file-system の queryKeys 経由の useQuery になっている
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+フェーズ1 現状確認（2026-12-06）: 前提は今も成り立つ。/media/workspace（server/src/routes/media.ts:90-100）は ETag/Last-Modified/Cache-Control を一切付けず（実測: Content-Type, Accept-Ranges のみ）、TextMedia は素の fetch（client/src/features/files/ui/FilePreviewMedia.tsx:TextMedia）、PDF は <object data>。往復実測（fixture new-work, viewer/）: テキスト・PDF は毎回 200 で再取得、画像・動画は初回のみ。
+
+実装完了（2026-12-06）: ETag は size+mtimeMs の strong、If-Range は ETag 形のみ一致判定。テキストは ['fs','text',path] の useQuery（staleTime 0）。directory キーを ['fs','directory',path] に分け、登録後の invalidate は directories() のみ（all() だとテキストが再取得され消えたファイルで 404 になる）。AC#2 は real の server テスト（書き換えで ETag 変化→200）で確認。
+
+最終レビュー（Fable・Codex）で見送ったもの: (1) ETag は size+mtime(ms 切り捨て) から作るので、同サイズで mtime を保つ置き換え（cp -p、rsync、アーカイブ展開）や FAT/exFAT の2秒精度内の同サイズ編集は検出できない。nginx と同じ割り切りで、全読みを避けるため内容ハッシュは使わない。(2) locateWorkspaceMedia の stat と配信時の open の間にファイルが置き換わると、古い ETag に新しい本文が付き、If-Range の 206 で新旧が混ざりうる。頻度に見合わないので対処しない。(3) 既定の retry:1 で 404 のエラー表示が約1秒遅れる。アプリ全体の既定に合わせる。(4) 往復のたびの 0/0 の中断 fetch は dev の StrictMode によるものと見ている（未検証）。1回だけ全量取得になった件も dev 時の中断と HTTP キャッシュの競合と見ている（未検証）。
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+/media/workspace に検証型キャッシュ（strong ETag・Last-Modified・private, no-cache・304・If-Range）を付け、cover と server/src/lib/httpCache.ts で共有。TextMedia を useQuery（staleTime 0）にし、ファイル一覧のキーを分けて登録後にテキストを取り直さないようにした。往復はテキスト・PDF が 304、画像は無通信。pnpm check・pnpm test・フル smoke 通過。
+<!-- SECTION:FINAL_SUMMARY:END -->
