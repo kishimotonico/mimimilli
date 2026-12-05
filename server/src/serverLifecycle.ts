@@ -65,7 +65,7 @@ export async function performGracefulShutdown(options: {
 
   console.error(`終了処理が${timeoutMs}ms以内に完了しなかったため強制終了します`);
   try {
-    await terminateWorkers?.();
+    void Promise.resolve(terminateWorkers?.()).catch(console.error);
   } catch (terminateError) {
     console.error(terminateError);
   }
