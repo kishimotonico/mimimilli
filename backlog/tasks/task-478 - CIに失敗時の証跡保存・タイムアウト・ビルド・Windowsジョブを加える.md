@@ -1,11 +1,11 @@
 ---
 id: TASK-478
 title: CIに失敗時の証跡保存・タイムアウト・ビルド・Windowsジョブを加える
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-10-02 11:40'
-updated_date: '2026-12-05 17:38'
+updated_date: '2026-12-05 21:28'
 labels:
   - ci
   - test
@@ -28,8 +28,10 @@ ordinal: 536000
 - [x] #4 Windowsランナーでpnpm check && pnpm test が実行される
 - [x] #5 rootにpackageManagerが宣言されている
 - [x] #6 列挙した死んだ設定・常にno-opのskipが取り除かれ、oxlintがscriptsとserver/benchも対象にする
-- [ ] #7 Windowsジョブでserverのreal-testsが並列実行され、temp・DB削除のEBUSYなしで通る（TASK-345で残っていたWindows実機確認をここで担う）
+- [x] #7 Windowsジョブでserverのreal-testsが並列実行され、temp・DB削除のEBUSYなしで通る（TASK-345で残っていたWindows実機確認をここで担う）
 <!-- AC:END -->
+
+
 
 
 
