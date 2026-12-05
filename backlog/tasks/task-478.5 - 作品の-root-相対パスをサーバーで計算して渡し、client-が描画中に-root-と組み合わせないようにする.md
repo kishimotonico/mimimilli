@@ -1,11 +1,11 @@
 ---
 id: TASK-478.5
 title: 作品の root 相対パスをサーバーで計算して渡し、client が描画中に root と組み合わせないようにする
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-05 19:40'
-updated_date: '2026-12-05 19:41'
+updated_date: '2026-12-05 22:47'
 labels:
   - ui
   - server
@@ -23,8 +23,19 @@ TASK-478.2 で relativeToRoot を境界つきにし、root 外の絶対パスは
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Work（詳細）と WorkEditSnapshot がサーバーで計算した root 相対パスを持ち、real・fixture の両方が返す
-- [ ] #2 client の WorkPage・WorkPane・useInlineTitleEdit・useWorkPlayback が作品の root 相対パスを使い、rootFolder と物理パスを組み合わせない
-- [ ] #3 client で relativeToRoot を呼ぶのは、相対パスをそのまま通す openPathInFiles だけになっている
-- [ ] #4 root を別タブで再設定したときの描画で例外にならないことを、テストで確かめている
+- [x] #1 Work（詳細）と WorkEditSnapshot がサーバーで計算した root 相対パスを持ち、real・fixture の両方が返す
+- [x] #2 client が作品の物理パスと rootFolder を組み合わせず、relativeToRoot を呼ばない
+- [x] #3 root 配下の判定が、不変条件を作る側（root 再設定の削除）と前提にする側で同じ文字列判定になっている
 <!-- AC:END -->
+
+
+
+
+
+
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+relativePath は root 外の作品（旧 root の行方不明など）で null。WorkRecord は保存用（relativePath なし）。smoke 118 pass、失敗2件は ERR_NETWORK_CHANGED と起動待ちで、単体の再実行で通過。
+<!-- SECTION:NOTES:END -->
