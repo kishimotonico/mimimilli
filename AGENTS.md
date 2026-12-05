@@ -35,10 +35,14 @@
 - 実装担当は担当範囲内でさらに委任・並列化してよい。成果は統括へ一括報告する
 - 検証担当は問題を証拠付きで統括へ報告する。修正しない
 - 1タスク1worktreeが基本。統括が `git worktree add .worktrees/<タスクID>` で専用ブランチを用意して渡す。worktreeごとに `pnpm install` する
-- レビュー担当（Sonnet）を常設し、コミット前に「報告にない副作用」だけをレビューする
+- 担当は渡されたworktreeの外を編集しない。Bashは毎回 `cd <worktree> &&` で始める
+- 担当は `git reset` / `git checkout --` / `git restore` / `git clean` / `git stash drop` / `git commit --amend` を使わない
+- 削除は `rm` せず、追跡済みは `git rm`、それ以外は `.trash/` へ移して統括へ報告する。整形は `pnpm fmt` だけ
+- 一時ファイルは統括が指定したscratchpadに置く。リポジトリ・worktreeには作らない
+- レビュー担当を常設し、コミット前に「報告にない副作用」だけをレビューする
 - 実装担当は受け入れ条件を満たすたび `pnpm backlog task edit <id> --check-ac <n>` でチェックし、完了時はテキストで報告する。統括はpollingしない
-- Claude Code: 総括 Fable or Opus / 実装 Sonnet or Cursor（UI・デザイン系はSonnet、ロジック中心はCursor）/ 検証・レビュー Sonnet
-- Codex: 総括 Sol / 実装 Terra or Cursor / 検証・レビュー Luna
+- Claude Code: 総括 Opus / 実装・検証 Sonnet / 常駐レビュー Opus / 最終レビュー Fable
+- Codex: 総括 Sol / 検証 Luna / レビュー Astra
 
 ## デバッグ方法
 
