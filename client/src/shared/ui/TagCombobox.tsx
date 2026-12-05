@@ -200,7 +200,11 @@ export default function TagCombobox({
     if (!focusOnMount || disabled) return;
 
     const frameId = requestAnimationFrame(() => {
-      inputRef.current?.focus({ preventScroll: true });
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      // 一部はみ出した入力欄に打つとキャレット調整で祖先がスクロールし、リストが閉じるため先に収める
+      input.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
 
     return () => cancelAnimationFrame(frameId);
