@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 import { test } from "node:test";
-import type { Work } from "@mimimilli/shared";
+import type { WorkRecord } from "@mimimilli/shared";
 import { eq } from "drizzle-orm";
 import { InvalidResumeError } from "../../src/errors.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
@@ -19,7 +19,7 @@ import {
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 
-function sampleWork(id: string): Work {
+function sampleWork(id: string): WorkRecord {
   const playlistId = crypto.randomUUID();
   return makeWork({
     id,
@@ -206,7 +206,7 @@ test("end省略Trackのファイル差し替え後もgetWorkはprobe cacheを書
   assert.equal((await getTestWork(db, work.id))?.playlists[0]?.tracks[0]?.durationSec, null);
   assert.equal(fetchProbeCache(db, [cachePath]).size, 0);
 
-  const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id);
+  const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id, parse(cachePath).root);
   assert.equal(prepared?.playlists[0]?.tracks[0]?.durationSec, 300);
   const cached = fetchProbeCache(db, [cachePath]).get(cachePath);
   assert.ok(cached);
@@ -240,10 +240,11 @@ test("end省略Trackのファイル差し替え後、prepareWorkPlaybackはprobe
   upsertTestWork(catalog, user, work);
   const cachePath = join(work.physicalPath, track.file);
   writeWav(cachePath, 300);
-  await getWorkWithLiveProbe(db, query, catalog, work.id);
+  const root = parse(cachePath).root;
+  await getWorkWithLiveProbe(db, query, catalog, work.id, root);
 
   writeWav(cachePath, 60);
-  const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id);
+  const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id, root);
   assert.equal(prepared?.playlists[0]?.tracks[0]?.durationSec, 60);
   assert.equal(fetchProbeCache(db, [cachePath]).get(cachePath)?.durationSec, 60);
   assert.equal((await getTestWork(db, work.id))?.playlists[0]?.tracks[0]?.durationSec, 60);

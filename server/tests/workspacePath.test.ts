@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   WORKSPACE_PATH_MAX_LENGTH,
   relativeToRoot,
+  relativeWithinRoot,
   workspacePath,
   workspacePathSchema,
 } from "@mimimilli/shared";
@@ -65,6 +66,13 @@ test("relativeToRoot: root 外の絶対パスは throw し、root 相対の入�
   assert.throws(() => relativeToRoot("D:\\x", "C:\\lib"), /ライブラリルートの外/);
   assert.equal(relativeToRoot("RJ1/a.wav", "/lib"), "RJ1/a.wav");
   assert.equal(relativeToRoot("RJ1\\a.wav", "C:\\lib"), "RJ1/a.wav");
+});
+
+test("relativeWithinRoot: root 外の絶対パスは null、root 配下は relativeToRoot と同じ", () => {
+  assert.equal(relativeWithinRoot("/library/x", "/lib"), null);
+  assert.equal(relativeWithinRoot("D:\\x", "C:\\lib"), null);
+  assert.equal(relativeWithinRoot("C:\\lib\\x\\y", "C:\\lib"), "x/y");
+  assert.equal(relativeWithinRoot("RJ1/a.wav", "/lib"), "RJ1/a.wav");
 });
 
 test("relativeToRoot: 末尾一致しない長いスラッシュ列を線形時間で処理する", () => {

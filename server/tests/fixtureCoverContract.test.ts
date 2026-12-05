@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyDlsiteState, type Work } from "@mimimilli/shared";
+import { emptyDlsiteState, type Work, type WorkRecord } from "@mimimilli/shared";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { openDb } from "../src/adapters/real/db.ts";
 import {
@@ -13,11 +13,11 @@ import {
 const FIXTURE_UNMEASURED_ID = "RJ501003";
 const REAL_UNMEASURED_ID = "cover-unmeasured-contract";
 
-function coverContractSlice(work: Work) {
+function coverContractSlice(work: Pick<Work, "cover" | "coverKind" | "coverImage">) {
   return { cover: work.cover, coverKind: work.coverKind, coverImage: work.coverImage };
 }
 
-function minimalUnmeasuredWork(id: string): Work {
+function minimalUnmeasuredWork(id: string): WorkRecord {
   const playlistId = crypto.randomUUID();
   return {
     id,

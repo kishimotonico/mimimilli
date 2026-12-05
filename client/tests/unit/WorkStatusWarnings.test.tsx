@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
-import { emptyDlsiteState } from "@mimimilli/shared";
+import { emptyDlsiteState, workspacePath } from "@mimimilli/shared";
 import { WorkStatusWarnings } from "../../src/features/library/ui/preview/WorkStatusWarnings";
 
 function makeWork(overrides: Partial<Work> = {}): Work {
@@ -14,6 +14,7 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     status: "ok",
     placementKind: "folder",
     physicalPath: "/lib/w1",
+    relativePath: workspacePath("w1"),
     totalDurationSec: 120,
     addedAt: "2025-01-01T00:00:00.000Z",
     errorMessage: null,

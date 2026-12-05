@@ -8,7 +8,7 @@ import {
   WORKS_DEFAULT_PAGE_SIZE,
   type DlsiteState,
   type NormalizedTag,
-  type Work,
+  type WorkRecord,
 } from "@mimimilli/shared";
 import { openDb } from "../src/adapters/real/db.ts";
 import { createWorkRepos, upsertTestWork } from "../tests/helpers/workTestUtils.ts";
@@ -102,7 +102,7 @@ function buildDlsite(rng: () => number, rjNum: number): DlsiteState {
   };
 }
 
-function buildWork(index: number, libRoot: string, rng: () => number): Work {
+function buildWork(index: number, libRoot: string, rng: () => number): WorkRecord {
   const rjNum = 100_000 + index;
   const title = `ベンチ作品 RJ${rjNum}`;
   const physicalPath = join(libRoot, "dlsite", `RJ${rjNum}_${title}`);
@@ -193,7 +193,7 @@ async function main(): Promise<void> {
   const { catalog, user } = createWorkRepos(db);
 
   const started = performance.now();
-  let firstWork: Work | undefined;
+  let firstWork: WorkRecord | undefined;
   db.transaction(() => {
     for (let index = 0; index < count; index++) {
       const work = buildWork(index, libRoot, rng);

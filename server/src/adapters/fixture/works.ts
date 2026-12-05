@@ -43,7 +43,7 @@ import {
 } from "../../core/conditionQuery.ts";
 import { toWorksPage } from "../../core/worksQuery.ts";
 import { isPathWithin } from "../../lib/path.ts";
-import { buildFullWorkFromState, checkWorkPlacement } from "./playback.ts";
+import { buildFullWorkFromState, checkWorkPlacement, fixtureRelativePath } from "./playback.ts";
 import { normalizeFsPath } from "./fsResolve.ts";
 import { metaPathOfTarget } from "./identityConflictPaths.ts";
 import {
@@ -87,6 +87,7 @@ export function fixtureEditSnapshot(
     sourceRevision: fixtureRevisionOf(state, work.id),
     id: work.id,
     physicalPath: work.physicalPath,
+    relativePath: fixtureRelativePath(state, work),
     title: work.title,
     tags: work.tags,
     urls: work.urls,

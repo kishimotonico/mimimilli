@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eq } from "drizzle-orm";
-import type { Work } from "@mimimilli/shared";
+import type { WorkRecord } from "@mimimilli/shared";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { playlists, works, tags } from "../../src/adapters/real/catalogSchema.ts";
 import { PersistentDataError } from "../../src/adapters/real/workRowMapping.ts";
@@ -19,7 +19,7 @@ function sampleWork(
   id: string,
   playlistId = crypto.randomUUID(),
   trackId = crypto.randomUUID(),
-): Work {
+): WorkRecord {
   return makeWork({
     id,
     title: "永続データ検証用",

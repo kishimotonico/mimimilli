@@ -224,6 +224,15 @@ export function toWorkListItemDlsite(dlsite: DlsiteState): WorkListItemDlsite {
  *  root 外の絶対パスは throw する。root 相対の入力はそのまま返す。
  *  ドライブ文字つきの root は大文字小文字を区別せずに比べる。 */
 export function relativeToRoot(physicalPath: string, root: string): WorkspacePath {
+  const relative = relativeWithinRoot(physicalPath, root);
+  if (relative === null) {
+    throw new Error(`ライブラリルートの外のパスです: ${physicalPath}（root: ${root}）`);
+  }
+  return relative;
+}
+
+/** relativeToRoot と同じ判定で、root 外の絶対パスを throw せず null にする */
+export function relativeWithinRoot(physicalPath: string, root: string): WorkspacePath | null {
   const normalizedPath = toSlashPathWithoutTrailingSlash(physicalPath);
   if (!isAbsoluteSlashPath(normalizedPath)) return workspacePath(normalizedPath);
   const normalizedRoot = toSlashPathWithoutTrailingSlash(root);
@@ -232,9 +241,7 @@ export function relativeToRoot(physicalPath: string, root: string): WorkspacePat
     : (value: string) => value;
   const comparedPath = fold(normalizedPath);
   const comparedRoot = fold(normalizedRoot);
-  if (comparedPath !== comparedRoot && !comparedPath.startsWith(`${comparedRoot}/`)) {
-    throw new Error(`ライブラリルートの外のパスです: ${physicalPath}（root: ${root}）`);
-  }
+  if (comparedPath !== comparedRoot && !comparedPath.startsWith(`${comparedRoot}/`)) return null;
   return workspacePath(normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, ""));
 }
 
@@ -256,8 +263,8 @@ export function extractCircleName(tags: string[]): string | null {
   return circleTag ? circleTag.slice(circleTag.indexOf("/") + 1) : null;
 }
 
-/** WorkSummary を一覧用の公開契約へ投影する。root はライブラリルート（絶対パス）。 */
-export function toWorkListItem(work: WorkSummary, root: string): WorkListItem {
+/** WorkSummary を一覧用の公開契約へ投影する。relativePath は作品のライブラリルートからの相対パス。 */
+export function toWorkListItem(work: WorkSummary, relativePath: WorkspacePath): WorkListItem {
   return {
     id: work.id,
     title: work.title,
@@ -269,7 +276,7 @@ export function toWorkListItem(work: WorkSummary, root: string): WorkListItem {
     bookmarked: work.bookmarked,
     lastPlayedAt: work.lastPlayedAt,
     circleName: extractCircleName(work.tags),
-    relativePath: relativeToRoot(work.physicalPath, root),
+    relativePath,
     dlsite: toWorkListItemDlsite(work.dlsite),
   };
 }
@@ -371,6 +378,9 @@ export function refineWorkCoverFields(
 export const workSchema = workSummarySchema
   .omit({ trackCount: true })
   .extend({
+    /** 作品自身のライブラリルートからの相対パス（WorkListItem.relativePath と同じ形）。
+     *  サーバーがルートとセットで計算する。ルートの外にある作品（旧ルートの行方不明など）は null */
+    relativePath: workspacePathSchema.nullable(),
     coverKind: coverKindSchema,
     coverImage: z.string().nullable(),
     defaultPlaylistId: uuidV4Schema.nullable(),
@@ -383,6 +393,9 @@ export const workSchema = workSummarySchema
     refineWorkCoverFields(work, ctx);
   });
 export type Work = z.infer<typeof workSchema>;
+
+/** カタログへ保存する作品。relativePath は読み出すときにルートとセットで導く値なので持たない */
+export type WorkRecord = Omit<Work, "relativePath">;
 
 /** 詳細作品から一覧と同じデフォルトプレイリスト基準のトラック数を求める。 */
 export function getDefaultPlaylistTrackCount(

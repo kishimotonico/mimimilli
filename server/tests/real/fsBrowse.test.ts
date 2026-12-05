@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { test, type TestContext } from "node:test";
-import type { FsListing, Work, WorksPage } from "@mimimilli/shared";
+import type { FsListing, WorkRecord, WorksPage } from "@mimimilli/shared";
 import type { Hono } from "hono";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import type { FsWorkRef } from "../../src/adapters/real/fsBrowse.ts";
@@ -17,7 +17,7 @@ import { makeTestScope } from "../helpers/testDirectory.ts";
 import { upsertTestWork } from "../helpers/workTestUtils.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
-function sampleWork(id: string, physicalPath: string): Work {
+function sampleWork(id: string, physicalPath: string): WorkRecord {
   return makeWork({
     id,
     title: id,

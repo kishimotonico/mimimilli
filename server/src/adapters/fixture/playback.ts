@@ -1,6 +1,7 @@
 import {
   coverFieldsFromColumns,
   pathBaseName,
+  relativeWithinRoot,
   resolveWorkPlacement,
   toTrackDurationFieldsFromSec,
   workPlacementOf,
@@ -11,7 +12,9 @@ import type {
   ResumeBody,
   Work,
   WorkPlacement,
+  WorkRecord,
   WorkSummary,
+  WorkspacePath,
 } from "@mimimilli/shared";
 import { SEED_TRACK_NAMES, type FixtureCoverColumns, type SeedPlaylistSpec } from "./data.ts";
 import { fixtureCoverFromColumns } from "./coverDto.ts";
@@ -51,14 +54,26 @@ function ensurePlaybackIds(
 }
 
 export function buildFullWorkFromState(state: FixtureState, record: FixtureWorkRecord): Work {
-  return buildFullWork(
-    composeWork(state, record),
-    workPlacementOf(record.metaPath),
-    state.playlistSpecs.get(record.id),
-    coverColumnsOf(state, record.id),
-    state.resumes,
-    state.playbackIds,
-  );
+  return {
+    ...buildFullWork(
+      composeWork(state, record),
+      workPlacementOf(record.metaPath),
+      state.playlistSpecs.get(record.id),
+      coverColumnsOf(state, record.id),
+      state.resumes,
+      state.playbackIds,
+    ),
+    relativePath: fixtureRelativePath(state, record),
+  };
+}
+
+export function fixtureRelativePath(
+  state: FixtureState,
+  record: Pick<FixtureWorkRecord, "physicalPath">,
+): WorkspacePath | null {
+  return state.rootFolder === null
+    ? null
+    : relativeWithinRoot(record.physicalPath, state.rootFolder);
 }
 
 export function buildFullWork(
@@ -68,7 +83,7 @@ export function buildFullWork(
   coverColumns: FixtureCoverColumns,
   resumes: Map<string, ResumeBody>,
   playbackIds: Map<string, PlaybackIds>,
-): Work {
+): WorkRecord {
   const ids = ensurePlaybackIds(summary, specPlaylists, playbackIds);
   const namedTracks = SEED_TRACK_NAMES[summary.id];
 

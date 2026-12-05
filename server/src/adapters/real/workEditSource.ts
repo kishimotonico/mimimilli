@@ -1,5 +1,6 @@
 import {
   errorMessage,
+  relativeWithinRoot,
   resolveWorkPlacement,
   type WorkEditSnapshot,
   type WorkSourceMutationResult,
@@ -91,11 +92,16 @@ export function assertSourceMatchesCatalog(
   }
 }
 
-export function toEditSnapshot(source: MetaSource, physicalPath: string): WorkEditSnapshot {
+export function toEditSnapshot(
+  source: MetaSource,
+  physicalPath: string,
+  root: string,
+): WorkEditSnapshot {
   return {
     sourceRevision: source.sourceRevision,
     id: source.meta.id,
     physicalPath,
+    relativePath: relativeWithinRoot(physicalPath, root),
     title: source.meta.title,
     tags: source.meta.tags,
     urls: source.meta.urls,
@@ -164,8 +170,9 @@ const scanLogger = getCategoryLogger("scan");
 export async function projectVerifiedSource(
   scanner: Scanner,
   verified: VerifiedMetaSource,
+  root: string,
 ): Promise<WorkSourceMutationResult> {
-  const snapshot = toEditSnapshot(verified.source, verified.physicalPath);
+  const snapshot = toEditSnapshot(verified.source, verified.physicalPath, root);
   try {
     const outcome = await scanner.projectPrepared(
       prepareSingleMeta(verified.metaPath, verified.source),

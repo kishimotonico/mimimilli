@@ -13,7 +13,7 @@ import type {
   IdentityConflict,
   InvalidMetaFile,
   UrlEntry,
-  Work,
+  WorkRecord,
   WorkspacePath,
 } from "@mimimilli/shared";
 import { japaneseSortKey } from "../../core/japaneseSortKey.ts";
@@ -215,7 +215,7 @@ export class CatalogWorkRepository {
   }
 
   upsertWorkCatalog(
-    work: Work,
+    work: WorkRecord,
     options: {
       metaPath: string;
       revisions?: { sourceRevision: string; projectionRevision: string; mediaRevision: string };

@@ -14,7 +14,8 @@ interface WorkStatusWarningsProps {
   /** 置かれる画面。DLsite の案内で、情報欄がその画面にあるかどうかが変わる */
   surface: "page" | "pane";
   onDelete: () => void;
-  onOpenFiles: () => void;
+  /** ルートの外にある作品は Files で開けないので null */
+  onOpenFiles: (() => void) | null;
 }
 
 const DLSITE_FIELD_LABEL = {
@@ -45,9 +46,11 @@ export function WorkStatusWarnings({
             </p>
             <p className="mle-prv__warn-path">{work.physicalPath}</p>
             <div className="mt-1 flex w-fit gap-1.5">
-              <Button variant="ghost" size="sm" icon={I.folder} onClick={onOpenFiles}>
-                ファイルで開く
-              </Button>
+              {onOpenFiles && (
+                <Button variant="ghost" size="sm" icon={I.folder} onClick={onOpenFiles}>
+                  ファイルで開く
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -74,9 +77,11 @@ export function WorkStatusWarnings({
             </p>
             <p className="mle-prv__warn-path">{work.physicalPath}</p>
             <div className="mt-1 flex w-fit gap-1.5">
-              <Button variant="ghost" size="sm" icon={I.folder} onClick={onOpenFiles}>
-                ファイルで開く
-              </Button>
+              {onOpenFiles && (
+                <Button variant="ghost" size="sm" icon={I.folder} onClick={onOpenFiles}>
+                  ファイルで開く
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"

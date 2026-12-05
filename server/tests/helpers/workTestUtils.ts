@@ -1,4 +1,5 @@
-import type { Cover, CoverKind, Work, WorkSummary } from "@mimimilli/shared";
+import { parse } from "node:path";
+import type { Cover, CoverKind, WorkRecord, WorkSummary } from "@mimimilli/shared";
 import {
   META_FILE_NAME,
   emptyDlsiteState,
@@ -15,7 +16,7 @@ import type { ListSummariesResult } from "../../src/adapters/real/workRowMapping
 import type { FixtureSeedWork } from "../../src/adapters/fixture/index.ts";
 import { validateResumeRequest } from "../../src/core/resumeValidation.ts";
 
-export function makeWork(overrides: Partial<Work> & Pick<Work, "id">): Work {
+export function makeWork(overrides: Partial<WorkRecord> & Pick<WorkRecord, "id">): WorkRecord {
   const playlistId = crypto.randomUUID();
   const trackId = crypto.randomUUID();
   const { id, ...rest } = overrides;
@@ -91,7 +92,9 @@ export function saveTestResume(
 
 export async function getTestWork(db: Db, id: string) {
   const { query } = createWorkRepos(db);
-  return getWorkFromCatalog(query, id);
+  const detail = query.fetchWorkDetail(id);
+  if (!detail) return null;
+  return getWorkFromCatalog(query, id, parse(detail.row.physicalPath).root);
 }
 
 export function createWorkRepos(db: Db) {
@@ -119,7 +122,7 @@ export function coverFieldsFromCover(cover: Cover): {
 export function upsertTestWork(
   catalog: CatalogWorkRepository,
   user: UserWorkStateRepository,
-  work: Work,
+  work: WorkRecord,
   metaPath?: string,
 ): void {
   const { coverKind, coverImage } = coverFieldsFromCover(work.cover);

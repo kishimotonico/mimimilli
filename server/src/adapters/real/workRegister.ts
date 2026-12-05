@@ -39,6 +39,7 @@ import { mutationResultFromOutcome, toEditSnapshot } from "./workEditSource.ts";
 function mutationResultFromProjectOutcome(
   outcome: ProjectOutcome,
   physicalPath: string,
+  root: string,
 ): WorkSourceMutationResult {
   return mutationResultFromOutcome(
     toEditSnapshot(
@@ -48,6 +49,7 @@ function mutationResultFromProjectOutcome(
         sourceRevision: outcome.snapshot.sourceRevision,
       },
       physicalPath,
+      root,
     ),
     outcome,
   );
@@ -276,6 +278,7 @@ export async function createWorkFromPath(
       ...mutationResultFromProjectOutcome(
         await scanner.projectPrepared(prepared),
         target.physicalPath,
+        root,
       ),
       coverSkipped,
     };
@@ -300,6 +303,7 @@ export async function createWorkFromPath(
     ...mutationResultFromProjectOutcome(
       await scanner.projectPrepared(prepared),
       target.physicalPath,
+      root,
     ),
     coverSkipped,
   };

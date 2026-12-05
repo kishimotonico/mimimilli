@@ -6,6 +6,7 @@ import {
   emptyDlsiteState,
   extractCircleName,
   relativeToRoot,
+  relativeWithinRoot,
   resolveTrackDuration,
   selectDefaultPlaylist,
   sumTrackDurations,
@@ -310,6 +311,7 @@ export function rowToWork(
   tagNames: string[],
   dlsite: DlsiteState,
   fileProbes: Map<string, ProbeDurationResult>,
+  root: string,
   options?: { totalDurationFromCatalog?: boolean },
 ): Work {
   const placement = workPlacementOf(row.metaPath);
@@ -347,6 +349,7 @@ export function rowToWork(
       status: row.status,
       placementKind: placement.kind,
       physicalPath: row.physicalPath,
+      relativePath: relativeWithinRoot(row.physicalPath, root),
       totalDurationSec,
       addedAt: row.addedAt,
       errorMessage: row.errorMessage,

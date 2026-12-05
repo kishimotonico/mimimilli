@@ -2,7 +2,7 @@
 // SQL 発行数が作品数に比例しないこととtrack_count列の維持を確認する。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ResolvedPlaylist, Work } from "@mimimilli/shared";
+import type { ResolvedPlaylist, WorkRecord } from "@mimimilli/shared";
 import { emptyDlsiteState } from "@mimimilli/shared";
 import { openDb, type Db } from "../../src/adapters/real/db.ts";
 import { workDlsite, works } from "../../src/adapters/real/catalogSchema.ts";
@@ -149,7 +149,7 @@ test("work_dlsite 行がない作品は emptyDlsiteState() になる", (t) => {
   });
 });
 
-function unmeasuredWork(id: string): Work {
+function unmeasuredWork(id: string): WorkRecord {
   const playlistId = crypto.randomUUID();
   return {
     id,

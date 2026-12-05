@@ -21,7 +21,8 @@ import { WorkBookmarkButton, WorkBookmarkError } from "./WorkBookmarkButton";
 interface WorkPageActionsProps {
   work: Work;
   bookmarkMutation: BookmarkWorkMutation;
-  onOpenFiles: () => void;
+  /** ルートの外にある作品は Files で開けないので null */
+  onOpenFiles: (() => void) | null;
   /** 再生履歴を消す。canClearHistory が false の間は項目が無効 */
   onClearHistory: () => void;
   canClearHistory: boolean;
@@ -54,7 +55,9 @@ export function WorkPageActions({
           label="ファイルで開く"
           tooltipDetail={work.physicalPath}
           size="sm"
-          onClick={onOpenFiles}
+          disabled={onOpenFiles === null}
+          disabledReason="ライブラリルートの外にあるためファイルで開けません"
+          onClick={onOpenFiles ?? undefined}
         />
         <MotionMenuRoot handle={menu}>
           <MotionMenuTrigger>

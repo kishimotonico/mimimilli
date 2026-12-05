@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emptyDlsiteState, type Work } from "@mimimilli/shared";
+import { emptyDlsiteState, workspacePath, type Work } from "@mimimilli/shared";
 import { mockApi } from "../helpers/api";
 import * as workApi from "../../src/entities/work/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
@@ -33,6 +33,7 @@ function makeWork(id: string): Work {
     status: "ok",
     placementKind: "folder",
     physicalPath: `/lib/${id}`,
+    relativePath: workspacePath(id),
     totalDurationSec: 0,
     addedAt: "2025-01-01T00:00:00.000Z",
     errorMessage: null,

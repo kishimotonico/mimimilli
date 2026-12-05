@@ -75,6 +75,7 @@ function makeWork(overrides: Partial<Work> = {}): Work {
   const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   return {
     ...summary,
+    relativePath: workspacePath("work-1"),
     coverKind,
     coverImage,
     defaultPlaylistId: playlistId,
@@ -257,6 +258,7 @@ describe("work api", () => {
       sourceRevision: "rev-2",
       id: "work-1",
       physicalPath: "/library/work-1",
+      relativePath: "work-1",
       title: "new title",
       tags: ["tag1", "tag2"],
       urls: [],
@@ -296,6 +298,7 @@ describe("work api", () => {
       sourceRevision: "rev-2",
       id: "work-1",
       physicalPath: "/library/work-1",
+      relativePath: "work-1",
       title: "テスト作品",
       tags: ["a/b"],
       urls: [],

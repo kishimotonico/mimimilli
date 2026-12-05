@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Database } from "bun:sqlite";
-import type { Work } from "@mimimilli/shared";
+import type { WorkRecord } from "@mimimilli/shared";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { SQLITE_BUSY_TIMEOUT_MS } from "../../src/adapters/real/sqliteConnection.ts";
 import {
@@ -26,7 +26,7 @@ function workerFailureError(phase: string, event: Event): Error {
   return new Error(`Worker failed to ${phase}${location}: ${body}`);
 }
 
-function sampleWork(): Work {
+function sampleWork(): WorkRecord {
   const playlistId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   return makeWork({
     id: WORK_ID,

@@ -1,5 +1,5 @@
 import { useSetAtom } from "jotai";
-import { relativeToRoot, type NormalizedTag, type Work } from "@mimimilli/shared";
+import type { NormalizedTag, Work } from "@mimimilli/shared";
 import { openWorkInFilesAtom } from "../../../../entities/file-system/model/navigationAtoms";
 import type {
   BookmarkWorkMutation,
@@ -51,6 +51,7 @@ export function WorkPane({
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
   const statusLabel = getWorkStatusLabel(work.status);
+  const { relativePath } = work;
 
   return (
     <div className="mle-prv__body">
@@ -90,12 +91,15 @@ export function WorkPane({
         work={work}
         surface="pane"
         onDelete={unregister.request}
-        onOpenFiles={() =>
-          openWorkInFiles({
-            relativePath: relativeToRoot(work.physicalPath, playback.rootFolder),
-            status: work.status,
-            placementKind: work.placementKind,
-          })
+        onOpenFiles={
+          relativePath === null
+            ? null
+            : () =>
+                openWorkInFiles({
+                  relativePath,
+                  status: work.status,
+                  placementKind: work.placementKind,
+                })
         }
       />
 
