@@ -52,6 +52,21 @@ test("relativeToRoot: Windows区切りと末尾スラッシュ付きrootを相�
   assert.equal(relativeToRoot("/lib", "/lib"), "");
 });
 
+test("relativeToRoot: 区切りの境界で root 配下を判定する", () => {
+  assert.throws(() => relativeToRoot("/library/x", "/lib"), /ライブラリルートの外/);
+  assert.throws(() => relativeToRoot("C:\\library\\x", "C:\\lib"), /ライブラリルートの外/);
+  assert.equal(relativeToRoot("/lib/x", "/lib"), "x");
+  assert.equal(relativeToRoot("/x", "/"), "x");
+  assert.equal(relativeToRoot("c:\\Lib\\x", "C:\\lib"), "x");
+});
+
+test("relativeToRoot: root 外の絶対パスは throw し、root 相対の入力は素通りする", () => {
+  assert.throws(() => relativeToRoot("/elsewhere/x", "/lib"), /ライブラリルートの外/);
+  assert.throws(() => relativeToRoot("D:\\x", "C:\\lib"), /ライブラリルートの外/);
+  assert.equal(relativeToRoot("RJ1/a.wav", "/lib"), "RJ1/a.wav");
+  assert.equal(relativeToRoot("RJ1\\a.wav", "C:\\lib"), "RJ1/a.wav");
+});
+
 test("relativeToRoot: 末尾一致しない長いスラッシュ列を線形時間で処理する", () => {
   const input = `a${"/".repeat(200_000)}a`;
   const startedAt = performance.now();

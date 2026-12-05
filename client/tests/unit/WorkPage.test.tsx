@@ -74,7 +74,7 @@ const trackId2 = testUuid(2);
 function makeWork(overrides: Partial<Work> = {}): Work {
   return buildWork({
     id: "w1",
-    physicalPath: "/lib/w1",
+    physicalPath: "/library/w1",
     totalDurationSec: 200,
     addedAt: "2025-01-01T00:00:00.000Z",
     defaultPlaylistId: playlistId,

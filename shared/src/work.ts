@@ -220,15 +220,26 @@ export function toWorkListItemDlsite(dlsite: DlsiteState): WorkListItemDlsite {
 }
 
 /** 絶対パス physicalPath をライブラリルート root からの相対パスへ変換する。
- *  physicalPath は必ず root 配下という前提（カタログの正本はスキャン時に root 配下でのみ書かれる）。
- *  区切り文字はどちらも "/" へ正規化してから比較する。 */
+ *  区切り文字はどちらも "/" へ正規化し、root 自身か root 配下（区切りの境界で判定）のときだけ root を剥がす。
+ *  root 外の絶対パスは throw する。root 相対の入力はそのまま返す。
+ *  ドライブ文字つきの root は大文字小文字を区別せずに比べる。 */
 export function relativeToRoot(physicalPath: string, root: string): WorkspacePath {
   const normalizedPath = toSlashPathWithoutTrailingSlash(physicalPath);
+  if (!isAbsoluteSlashPath(normalizedPath)) return workspacePath(normalizedPath);
   const normalizedRoot = toSlashPathWithoutTrailingSlash(root);
-  const stripped = normalizedPath.startsWith(normalizedRoot)
-    ? normalizedPath.slice(normalizedRoot.length)
-    : normalizedPath;
-  return workspacePath(stripped.replace(/^\/+/, ""));
+  const fold = /^[A-Za-z]:/.test(normalizedRoot)
+    ? (value: string) => value.toLowerCase()
+    : (value: string) => value;
+  const comparedPath = fold(normalizedPath);
+  const comparedRoot = fold(normalizedRoot);
+  if (comparedPath !== comparedRoot && !comparedPath.startsWith(`${comparedRoot}/`)) {
+    throw new Error(`ライブラリルートの外のパスです: ${physicalPath}（root: ${root}）`);
+  }
+  return workspacePath(normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, ""));
+}
+
+function isAbsoluteSlashPath(value: string): boolean {
+  return /^(?:\/|[A-Za-z]:)/.test(value);
 }
 
 const CIRCLE_TAG_PREFIXES = ["サークル/", "circle/"];
