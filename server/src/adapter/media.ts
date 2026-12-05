@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { CacheValidators } from "../lib/httpCache.ts";
 import type { MediaKind, PreviewCapability, WorkspaceResourceRef } from "@mimimilli/shared";
 
 export type CatalogMediaKind = "audio";
@@ -51,6 +52,18 @@ export function createCoverValidators(
   };
 }
 
+/** ワークスペースのファイル用の strong ETag。サイズと更新時刻（整数ms）だけから作り、内容は読まない。 */
+export function createWorkspaceValidators(source: {
+  size: number;
+  mtimeMs: number;
+}): CacheValidators {
+  const mtimeMs = Math.floor(source.mtimeMs);
+  return {
+    etag: `"${source.size.toString(36)}-${mtimeMs.toString(36)}"`,
+    lastModifiedMs: mtimeMs,
+  };
+}
+
 export interface MediaAdapter {
   locateWorkspaceMedia(ref: WorkspaceResourceRef): Promise<WorkspaceMedia | null>;
   /** 実体が無い（fixture 等）場合は null → ルートが 404 を返す。カバーは describeCover を使う。 */
@@ -67,6 +80,7 @@ export interface WorkspaceMedia {
   location: MediaLocation;
   mediaKind: MediaKind;
   preview: PreviewCapability;
+  validators: CacheValidators;
   /** textのプレビューのみ先頭に制限する。 */
   maxBytes?: number;
 }

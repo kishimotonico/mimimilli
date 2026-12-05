@@ -239,3 +239,16 @@ test("音声配信: トラックを持たない作品は 404", async () => {
   const res = await app.request("/api/media/audio/RJ501009/track01.mp3");
   assert.equal(res.status, 404);
 });
+
+test("workspace media: fixtureもvalidator付きで返し、If-None-Matchで304になる", async () => {
+  const app = buildApp();
+  const first = await app.request("/api/media/workspace?path=viewer%2Fsample.pdf");
+  const etag = first.headers.get("etag");
+  assert.ok(etag);
+  assert.equal(first.headers.get("cache-control"), "no-cache");
+
+  const res = await app.request("/api/media/workspace?path=viewer%2Fsample.pdf", {
+    headers: { "If-None-Match": etag },
+  });
+  assert.equal(res.status, 304);
+});

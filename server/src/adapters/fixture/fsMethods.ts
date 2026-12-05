@@ -21,7 +21,9 @@ import {
   synthesizeStaticContent,
 } from "./media.ts";
 import { requireFixtureRoot, type FixtureState } from "./state.ts";
-import type { MediaAdapter } from "../../adapter/media.ts";
+import { createWorkspaceValidators, type MediaAdapter } from "../../adapter/media.ts";
+
+const FIXTURE_FILE_MTIME_MS = Date.UTC(2026, 0, 1);
 
 export function createFsMethods(
   state: FixtureState,
@@ -129,6 +131,10 @@ export function createFsMethods(
       return {
         location,
         ...result,
+        validators: createWorkspaceValidators({
+          size: location.size,
+          mtimeMs: FIXTURE_FILE_MTIME_MS,
+        }),
         maxBytes: result.mediaKind === "text" ? TEXT_PREVIEW_LIMIT_BYTES : undefined,
       };
     },

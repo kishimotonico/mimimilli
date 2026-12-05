@@ -21,6 +21,7 @@ export type { SmartFolderAdapter } from "./smartFolder.ts";
 export type { FsAdapter } from "./fs.ts";
 export {
   createCoverValidators,
+  createWorkspaceValidators,
   type CoverDescriptor,
   type MediaAdapter,
   type CatalogMediaKind,
