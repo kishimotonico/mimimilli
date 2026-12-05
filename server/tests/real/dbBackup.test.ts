@@ -134,7 +134,7 @@ test("AC2: migration途中kill後の再openは完了境界のいずれかの一�
 
   const startedMarker = join(directory.path, "user-migration-started");
   const proc = Bun.spawn(
-    ["bun", OPEN_DB_HARNESS, catalogPath, userPath, backupDir, startedMarker],
+    [process.execPath, OPEN_DB_HARNESS, catalogPath, userPath, backupDir, startedMarker],
     {
       stdout: "pipe",
       stderr: "pipe",
