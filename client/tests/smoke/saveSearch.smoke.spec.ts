@@ -164,7 +164,8 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
     w.__watch = false;
     w.__bodyFrames = 0;
     const sample = () => {
-      if (w.__watch && document.activeElement === document.body) w.__bodyFrames += 1;
+      const open = document.querySelector('[role="dialog"]:not([inert])') !== null;
+      if (w.__watch && open && document.activeElement === document.body) w.__bodyFrames += 1;
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -256,10 +257,10 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
       await dialog.getByLabel("名前").press("Enter");
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
       await expect(dialog.getByLabel("名前")).toBeFocused();
-      await setWatch(false);
       releaseSuccess();
       await expect(dialog).toHaveCount(0);
       await expect(scenario.returned(), scenario.name).toBeFocused();
+      await setWatch(false);
       await page.unroute("**/api/smart-folders");
       await scenario.cleanup?.();
     }
