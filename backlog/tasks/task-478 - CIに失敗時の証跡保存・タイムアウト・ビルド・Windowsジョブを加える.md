@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@mimi2'
 created_date: '2026-10-02 11:40'
-updated_date: '2026-12-03 01:39'
+updated_date: '2026-12-05 16:06'
 labels:
   - ci
   - test
@@ -39,6 +39,8 @@ ordinal: 536000
 2026-10-08 Windowsジョブ（check-and-test-windows）を追加し、POSIX前提のテスト（chmod 000・symlink）にwin32 skipを理由付きで入れた。AC#4・#7はpush後のCIで確認が必要なため未チェック。初回が落ちたら scripts/*.test.mjs のパス区切り依存をまず疑う。
 
 2026-12-03 保留にして To Do へ戻した。10/8 に Windows ジョブを入れたあと、AC#4・#7 は push 後の CI 待ちのまま止まっていた。その後の CI は 10/7 を最後に失敗が続いている（check-and-test-windows の pnpm check && pnpm test と、smoke の Install Playwright Chromium）。普段はローカルの pnpm check && pnpm test と smoke で確認しているので、急がない。再開するときは、まずこの2つの失敗の原因を確かめる。
+
+2026-12-06 CI ログ調査（run 47454441021）: Windows ジョブは 10/8 の追加以来一度も通っていない。pnpm check の先頭 node --test scripts/*.test.mjs で3件（scripts/check-layer-boundaries.test.mjs:169,184、scripts/oxlint-plugins.test.mjs:44）が actual 'undefined\nundefined' で落ち、以降の check と pnpm test は Windows で未実行。両ファイル:30 の spawnSync("pnpm", ...) が Windows で pnpm.cmd を shell なしで起動できず失敗していると推測（実機未再現）。smoke の Playwright インストール失敗は Ubuntu 26.04 への切り替えが原因で、TASK-553 で扱う。
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
