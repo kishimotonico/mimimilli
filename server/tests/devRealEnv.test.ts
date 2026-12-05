@@ -92,7 +92,7 @@ test("linked worktreeの専用ディレクトリはresolveDataPathsの本番ル�
   assert.equal(productionRoot, "/xdg/mimimilli");
   assert.equal(
     extraEnv.MIMIMILLI_DATA_DIR,
-    path.join(
+    path.posix.join(
       "/xdg",
       "mimimilli-worktrees",
       `task-379-${createHash("sha256").update(toplevel).digest("hex").slice(0, 8)}`,
