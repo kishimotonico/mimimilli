@@ -37,21 +37,22 @@ globalThis.onmessage = (
   if (event.data.type !== "write" || db === undefined || workId === undefined) return;
   post({ type: "attempting" });
   const started = performance.now();
+  let result: WorkerMessage;
   try {
     db.user.update(workStates).set({ bookmarked: true }).where(eq(workStates.workId, workId)).run();
-    post({ type: "result", ok: true, elapsedMs: performance.now() - started });
+    result = { type: "result", ok: true, elapsedMs: performance.now() - started };
   } catch (error) {
-    post({
+    result = {
       type: "result",
       ok: false,
       elapsedMs: performance.now() - started,
       message: error instanceof Error ? error.message : String(error),
-    });
-  } finally {
-    db.close();
-    db = undefined;
-    workId = undefined;
+    };
   }
+  db.close();
+  db = undefined;
+  workId = undefined;
+  post(result);
 };
 
 post({ type: "ready" });

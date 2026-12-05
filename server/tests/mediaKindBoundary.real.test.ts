@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import type { WorksPage } from "@mimimilli/shared";
 import { createApp, type App } from "./helpers/testApp.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
@@ -18,9 +18,8 @@ const TRAVERSAL_PATHS = [
   "mp3%2F..%2F..%2Fsecret.txt",
 ];
 
-async function setup(t: TestContext): Promise<{ app: App; workId: string }> {
+async function setup(): Promise<{ app: App; workId: string }> {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   writeFileSync(join(lib.root, "secret.txt"), "library-secret");
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
@@ -33,20 +32,20 @@ async function setup(t: TestContext): Promise<{ app: App; workId: string }> {
   return { app, workId };
 }
 
-test("real: 登録済み音声は audio 経路で配信できる", async (t) => {
-  const { app, workId } = await setup(t);
+test("real: 登録済み音声は audio 経路で配信できる", async () => {
+  const { app, workId } = await setup();
   const res = await app.request(`/api/media/audio/${workId}/${REGISTERED_AUDIO}`);
   assert.equal(res.status, 200);
 });
 
-test("real: 未登録の既存ファイルは audio 経路で 404", async (t) => {
-  const { app, workId } = await setup(t);
+test("real: 未登録の既存ファイルは audio 経路で 404", async () => {
+  const { app, workId } = await setup();
   const res = await app.request(`/api/media/audio/${workId}/${UNREGISTERED_AUDIO}`);
   assert.equal(res.status, 404);
 });
 
-test("real: audio 経路のパストラバーサルは 404", async (t) => {
-  const { app, workId } = await setup(t);
+test("real: audio 経路のパストラバーサルは 404", async () => {
+  const { app, workId } = await setup();
   for (const rel of TRAVERSAL_PATHS) {
     const res = await app.request(`/api/media/audio/${workId}/${rel}`);
     assert.equal(res.status, 404, `should block audio: ${rel}`);

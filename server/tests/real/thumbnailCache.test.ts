@@ -4,18 +4,17 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import sharp from "sharp";
 import { ThumbnailCache } from "../../src/adapters/real/thumbnailCache.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
-function setup(t: TestContext): {
+function setup(): {
   baseDir: string;
   cacheDir: string;
   cache: ThumbnailCache;
 } {
   const directory = makeTestDirectory("thumbnail-cache");
-  t.after(directory.cleanup);
   return {
     baseDir: directory.path,
     cacheDir: join(directory.path, "cache"),
@@ -31,8 +30,8 @@ async function writeCoverJpeg(path: string): Promise<void> {
     .toFile(path);
 }
 
-test("同一キーへの同時リクエストは変換を1回だけ実行し、全員同じ完成ファイルを受け取る", async (t) => {
-  const { baseDir, cacheDir, cache } = setup(t);
+test("同一キーへの同時リクエストは変換を1回だけ実行し、全員同じ完成ファイルを受け取る", async () => {
+  const { baseDir, cacheDir, cache } = setup();
   const coverPath = join(baseDir, "cover-concurrent.jpg");
   await writeCoverJpeg(coverPath);
 
@@ -56,8 +55,8 @@ test("同一キーへの同時リクエストは変換を1回だけ実行し、�
   assert.ok(existsSync(first.absolutePath));
 });
 
-test("キャッシュヒット時もファイルの実サイズを返す", async (t) => {
-  const { baseDir, cacheDir, cache } = setup(t);
+test("キャッシュヒット時もファイルの実サイズを返す", async () => {
+  const { baseDir, cacheDir, cache } = setup();
   const coverPath = join(baseDir, "cover-cached.jpg");
   await writeCoverJpeg(coverPath);
 
@@ -69,8 +68,8 @@ test("キャッシュヒット時もファイルの実サイズを返す", async
   assert.ok(second.size > 0);
 });
 
-test("異なるキーの生成は並行のまま進む", async (t) => {
-  const { baseDir, cacheDir, cache } = setup(t);
+test("異なるキーの生成は並行のまま進む", async () => {
+  const { baseDir, cacheDir, cache } = setup();
   const coverA = join(baseDir, "cover-a.jpg");
   const coverB = join(baseDir, "cover-b.jpg");
   await Promise.all([writeCoverJpeg(coverA), writeCoverJpeg(coverB)]);
@@ -84,8 +83,8 @@ test("異なるキーの生成は並行のまま進む", async (t) => {
   assert.equal(readdirSync(cacheDir).length, 2);
 });
 
-test("生成失敗時は壊れたキャッシュを残さず、修正後の再試行で成功する", async (t) => {
-  const { baseDir, cacheDir, cache } = setup(t);
+test("生成失敗時は壊れたキャッシュを残さず、修正後の再試行で成功する", async () => {
+  const { baseDir, cacheDir, cache } = setup();
   const brokenPath = join(baseDir, "broken.jpg");
   writeFileSync(brokenPath, "これは画像ではない");
 
@@ -106,8 +105,8 @@ test("生成失敗時は壊れたキャッシュを残さず、修正後の再�
   assert.ok(existsSync(result.absolutePath));
 });
 
-test("異なるキーはSharp側semaphoreの上限以下に変換し、同一キーはqueue投入前に合流する", async (t) => {
-  const { baseDir, cacheDir } = setup(t);
+test("異なるキーはSharp側semaphoreの上限以下に変換し、同一キーはqueue投入前に合流する", async () => {
+  const { baseDir, cacheDir } = setup();
   let running = 0;
   let maxRunning = 0;
   const started: string[] = [];
@@ -137,8 +136,8 @@ test("異なるキーはSharp側semaphoreの上限以下に変換し、同一キ
   assert.notEqual(a.absolutePath, b.absolutePath);
 });
 
-test("片方のキーのadmission判定が保留中でも、別キーのキャッシュヒットはブロックされず解決する", async (t) => {
-  const { baseDir, cacheDir } = setup(t);
+test("片方のキーのadmission判定が保留中でも、別キーのキャッシュヒットはブロックされず解決する", async () => {
+  const { baseDir, cacheDir } = setup();
   const coverSlow = join(baseDir, "cover-slow.jpg");
   const coverFast = join(baseDir, "cover-fast.jpg");
   await Promise.all([writeCoverJpeg(coverSlow), writeCoverJpeg(coverFast)]);
@@ -176,8 +175,8 @@ test("片方のキーのadmission判定が保留中でも、別キーのキャ�
   assert.ok(existsSync(slowResult.absolutePath));
 });
 
-test("queued/runningの失敗後もslotを解放し、同じキーを再試行できる", async (t) => {
-  const { baseDir, cacheDir } = setup(t);
+test("queued/runningの失敗後もslotを解放し、同じキーを再試行できる", async () => {
+  const { baseDir, cacheDir } = setup();
   let shouldFail = true;
   const cache = new ThumbnailCache({
     maxConcurrent: 1,
@@ -198,8 +197,8 @@ test("queued/runningの失敗後もslotを解放し、同じキーを再試行�
   assert.ok(existsSync(result.absolutePath));
 });
 
-test("tmp作成後のasync失敗でも元エラーを保ち、queued要求とretryを解放する", async (t) => {
-  const { baseDir, cacheDir } = setup(t);
+test("tmp作成後のasync失敗でも元エラーを保ち、queued要求とretryを解放する", async () => {
+  const { baseDir, cacheDir } = setup();
   const source = { size: 1, mtimeMs: 1 };
   const original = new Error("async transform failed");
   let fail = true;
@@ -225,8 +224,8 @@ test("tmp作成後のasync失敗でも元エラーを保ち、queued要求とret
   assert.ok(existsSync(retried.absolutePath));
 });
 
-test("sync throw後もinFlightとslotを解放して後続を生成できる", async (t) => {
-  const { baseDir, cacheDir } = setup(t);
+test("sync throw後もinFlightとslotを解放して後続を生成できる", async () => {
+  const { baseDir, cacheDir } = setup();
   const source = { size: 1, mtimeMs: 1 };
   const original = new Error("sync transform failed");
   let fail = true;
@@ -247,8 +246,8 @@ test("sync throw後もinFlightとslotを解放して後続を生成できる", a
   assert.ok(readdirSync(cacheDir).every((name) => !name.includes(".tmp-")));
 });
 
-test("rename失敗後もtmpを掃除して同じキーを再試行できる", async (t) => {
-  const { baseDir, cacheDir } = setup(t);
+test("rename失敗後もtmpを掃除して同じキーを再試行できる", async () => {
+  const { baseDir, cacheDir } = setup();
   const source = { size: 1, mtimeMs: 1 };
   const original = new Error("rename failed");
   let fail = true;

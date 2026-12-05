@@ -122,7 +122,6 @@ function assertSingleCompleteWrite(metaPath: string, results: [WorkerDone, Worke
 
 test("同じ revision の並行 mutateMetaSource は一方だけ成功し後勝ち消失しない", async (t) => {
   const directory = makeTestDirectory("meta-cas-lock");
-  t.after(directory.cleanup);
   const workDir = join(directory.path, "work");
   mkdirSync(workDir);
   const metaPath = join(workDir, "mimimilli.json");
@@ -143,9 +142,8 @@ function lockPathFor(metaPath: string): string {
   return join(dirname(metaPath), `.${basename(metaPath)}.lock`);
 }
 
-test("mtimeが閾値より古いstale lockは奪取して書き込める", (t) => {
+test("mtimeが閾値より古いstale lockは奪取して書き込める", () => {
   const directory = makeTestDirectory("meta-cas-stale-lock");
-  t.after(directory.cleanup);
   const workDir = join(directory.path, "work");
   mkdirSync(workDir);
   const metaPath = join(workDir, "mimimilli.json");

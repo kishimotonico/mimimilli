@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import type { DataAdapter } from "../../src/adapter/index.ts";
 import { mediaRoute } from "../../src/routes/media.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
@@ -51,9 +51,8 @@ test(
       process.platform === "win32" &&
       "Windows には mkfifo がなく、無通信を再現する FIFO を作れない",
   },
-  async (t: TestContext) => {
+  async () => {
     const dir = makeTestDirectory("media-idle-timeout");
-    t.after(dir.cleanup);
     const fifoPath = join(dir.path, "stream.fifo");
     execFileSync("mkfifo", [fifoPath]);
 

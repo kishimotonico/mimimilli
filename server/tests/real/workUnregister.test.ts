@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { META_FILE_NAME, workspacePath, type FsListing, type Work } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
@@ -64,9 +64,8 @@ function workspace(root: string, absolutePath: string) {
   return workspacePath(absolutePath.slice(root.length + 1));
 }
 
-async function setupRegisteredWork(t: TestContext) {
+async function setupRegisteredWork() {
   const directory = makeTestDirectory("work-unregister");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const folder = join(root, "RJ900020_unregister");
   mkdirSync(folder, { recursive: true });
@@ -111,8 +110,8 @@ async function setupRegisteredWork(t: TestContext) {
   return { app, root, folder, work };
 }
 
-test("DELETE /works/:id: メタファイルとDB上の作品データ（履歴・タグ含む）を削除する", async (t) => {
-  const { app, folder, work } = await setupRegisteredWork(t);
+test("DELETE /works/:id: メタファイルとDB上の作品データ（履歴・タグ含む）を削除する", async () => {
+  const { app, folder, work } = await setupRegisteredWork();
   assert.ok(existsSync(folderMetaPath(folder)));
 
   const before = snapshotFiles(folder, true);
@@ -132,8 +131,8 @@ test("DELETE /works/:id: メタファイルとDB上の作品データ（履歴�
   assert.deepEqual(after, before);
 });
 
-test("DELETE /works/:id: 解除後はファイルモードで未登録フォルダーとして表示される", async (t) => {
-  const { app, work } = await setupRegisteredWork(t);
+test("DELETE /works/:id: 解除後はファイルモードで未登録フォルダーとして表示される", async () => {
+  const { app, work } = await setupRegisteredWork();
 
   const beforeListing = (await (
     await app.request(`/api/fs?path=${encodeURIComponent("RJ900020_unregister")}`)
@@ -151,9 +150,8 @@ test("DELETE /works/:id: 解除後はファイルモードで未登録フォル�
   assert.equal(dirEntry?.workId, null);
 });
 
-test("DELETE /works/:id: 存在しない作品IDは 404", async (t) => {
+test("DELETE /works/:id: 存在しない作品IDは 404", async () => {
   const directory = makeTestDirectory("work-unregister-missing");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   mkdirSync(root, { recursive: true });
 
@@ -167,9 +165,8 @@ test("DELETE /works/:id: 存在しない作品IDは 404", async (t) => {
   assert.equal(res.status, 404);
 });
 
-test("DELETE /works/:id: 不正な作品IDは 404", async (t) => {
+test("DELETE /works/:id: 不正な作品IDは 404", async () => {
   const directory = makeTestDirectory("work-unregister-invalid");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   mkdirSync(root, { recursive: true });
 
@@ -181,8 +178,8 @@ test("DELETE /works/:id: 不正な作品IDは 404", async (t) => {
   assert.equal(res.status, 404);
 });
 
-test("DELETE /works/:id: 解除前後で音声等の物理ファイルは変更されない", async (t) => {
-  const { app, folder, work } = await setupRegisteredWork(t);
+test("DELETE /works/:id: 解除前後で音声等の物理ファイルは変更されない", async () => {
+  const { app, folder, work } = await setupRegisteredWork();
   const before = snapshotFiles(folder, true);
 
   const res = await app.request(`/api/works/${work.id}`, { method: "DELETE" });
@@ -194,8 +191,8 @@ test("DELETE /works/:id: 解除前後で音声等の物理ファイルは変更�
   assert.ok(existsSync(join(folder, "readme.txt")));
 });
 
-test("DELETE /works/:id: 解除後に同じフォルダーを再登録できる", async (t) => {
-  const { app, root, folder, work } = await setupRegisteredWork(t);
+test("DELETE /works/:id: 解除後に同じフォルダーを再登録できる", async () => {
+  const { app, root, folder, work } = await setupRegisteredWork();
 
   const delRes = await app.request(`/api/works/${work.id}`, { method: "DELETE" });
   assert.equal(delRes.status, 204);
@@ -222,8 +219,8 @@ test("DELETE /works/:id: 解除後に同じフォルダーを再登録できる"
 test(
   "DELETE /works/:id: メタ削除に失敗した場合はDB上の作品データを保持する",
   { skip: skipOnWindows },
-  async (t) => {
-    const { app, folder, work } = await setupRegisteredWork(t);
+  async () => {
+    const { app, folder, work } = await setupRegisteredWork();
     const metaPath = folderMetaPath(folder);
     assert.ok(existsSync(metaPath));
 
@@ -243,9 +240,8 @@ test(
   },
 );
 
-test("unregisterWork: DB削除失敗時に退避したメタ正本を復元する", async (t) => {
+test("unregisterWork: DB削除失敗時に退避したメタ正本を復元する", async () => {
   const directory = makeTestDirectory("work-unregister-db-failure");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -292,9 +288,8 @@ test("unregisterWork: DB削除失敗時に退避したメタ正本を復元す�
   assert.equal(stillThere.status, 200);
 });
 
-test("unregisterWork: catalog削除後のuser削除失敗時はメタを復元し起動時整合性検査を通す", async (t) => {
+test("unregisterWork: catalog削除後のuser削除失敗時はメタを復元し起動時整合性検査を通す", async () => {
   const directory = makeTestDirectory("work-unregister-user-delete-failure");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -365,9 +360,8 @@ test("unregisterWork: catalog削除後のuser削除失敗時はメタを復元�
   assert.equal(gone.status, 404);
 });
 
-test("unregisterWork: 退避済みメタのまま再実行するとDB削除後に実削除する", async (t) => {
+test("unregisterWork: 退避済みメタのまま再実行するとDB削除後に実削除する", async () => {
   const directory = makeTestDirectory("work-unregister-staged-retry");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -411,9 +405,8 @@ test("unregisterWork: 退避済みメタのまま再実行するとDB削除後�
   assert.equal(gone.status, 404);
 });
 
-test("スキャン: 退避のみ残存（catalogあり）でメタ正本を復元し当該回で登録する", async (t) => {
+test("スキャン: 退避のみ残存（catalogあり）でメタ正本を復元し当該回で登録する", async () => {
   const directory = makeTestDirectory("work-unregister-staged-restore");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -455,9 +448,8 @@ test("スキャン: 退避のみ残存（catalogあり）でメタ正本を復�
   assert.notEqual(restored.status, "missing");
 });
 
-test("スキャン: 退避のみ残存（catalogなし）で孤児退避ファイルを除去する", async (t) => {
+test("スキャン: 退避のみ残存（catalogなし）で孤児退避ファイルを除去する", async () => {
   const directory = makeTestDirectory("work-unregister-staged-orphan");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -495,9 +487,8 @@ test("スキャン: 退避のみ残存（catalogなし）で孤児退避ファ�
   assert.ok(!existsSync(stagedPath));
 });
 
-test("スキャン: 正本と退避の併存では退避を削除し、その後の登録解除が成功する", async (t) => {
+test("スキャン: 正本と退避の併存では退避を削除し、その後の登録解除が成功する", async () => {
   const directory = makeTestDirectory("work-unregister-staged-coexist");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -542,7 +533,6 @@ test(
   { skip: skipOnWindows },
   async (t) => {
     const directory = makeTestDirectory("work-unregister-staged-fs-fail");
-    t.after(directory.cleanup);
     const catalogPath = join(directory.path, "catalog.db");
     const userPath = join(directory.path, "user.db");
     const root = join(directory.path, "lib");
@@ -590,9 +580,8 @@ test(
   },
 );
 
-test("スキャン: Work IDを読めない退避ファイルはスキップし削除しない", async (t) => {
+test("スキャン: Work IDを読めない退避ファイルはスキップし削除しない", async () => {
   const directory = makeTestDirectory("work-unregister-staged-corrupt");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const folder = join(root, "RJ900027_staged_corrupt");
   mkdirSync(folder, { recursive: true });

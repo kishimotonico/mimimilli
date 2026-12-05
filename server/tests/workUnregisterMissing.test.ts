@@ -83,9 +83,8 @@ test("POST /api/works/unregister-missing: fixtureアダプタでmissingのみを
   await assertMissingBulkDeleteContract(app, { missing: missingIds, error: "error-1", ok: "ok-1" });
 });
 
-test("POST /api/works/unregister-missing: realアダプタでmissingのみを一括登録解除する", async (t: TestContext) => {
+test("POST /api/works/unregister-missing: realアダプタでmissingのみを一括登録解除する", async () => {
   const directory = makeTestDirectory("work-unregister-missing-bulk");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -132,7 +131,6 @@ test("POST /api/works/unregister-missing: realアダプタでmissingのみを一
 
 test("POST /api/works/unregister-missing: 解除の直前に missing でなくなった作品は消さない", async (t: TestContext) => {
   const directory = makeTestDirectory("work-unregister-missing-race");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");

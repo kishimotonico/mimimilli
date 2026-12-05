@@ -31,9 +31,8 @@ function metaWithSingleTrack(id: string, title: string, dlsite = emptyDlsiteStat
   };
 }
 
-test("既存作品の空RJコードはフルscanでもmimimilli.jsonを書き換えずcatalogも空のまま", async (t) => {
+test("既存作品の空RJコードはフルscanでもmimimilli.jsonを書き換えずcatalogも空のまま", async () => {
   const directory = makeTestDirectory("projection-scan-does-not-write-rj");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ123456_既存");
   const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -54,9 +53,8 @@ test("既存作品の空RJコードはフルscanでもmimimilli.jsonを書き換
   assert.equal((await getTestWork(db, id, root))?.dlsite.rjCode, null);
 });
 
-test("単作品投影はmimimilli.jsonのbytesを変えない", async (t) => {
+test("単作品投影はmimimilli.jsonのbytesを変えない", async () => {
   const directory = makeTestDirectory("projection-project-does-not-write");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ123456_既存");
   const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -79,9 +77,8 @@ test("単作品投影はmimimilli.jsonのbytesを変えない", async (t) => {
   assert.equal((await getTestWork(db, id, root))?.dlsite.rjCode, null);
 });
 
-test("候補登録は検出コードを1回の正本書込みに含め、直後のフルscanはbytesを変えない", async (t) => {
+test("候補登録は検出コードを1回の正本書込みに含め、直後のフルscanはbytesを変えない", async () => {
   const directory = makeTestDirectory("projection-register-once");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ123456_自動検出作品");
   mkdirSync(workDir, { recursive: true });
@@ -106,9 +103,8 @@ test("候補登録は検出コードを1回の正本書込みに含め、直後�
   assert.equal(readFileSync(metaPath).equals(before), true);
 });
 
-test("単作品投影は公開前にsourceが変わったらunpublishedで旧catalogを維持する", async (t) => {
+test("単作品投影は公開前にsourceが変わったらunpublishedで旧catalogを維持する", async () => {
   const directory = makeTestDirectory("projection-unpublished-on-change");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "work");
   const id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";

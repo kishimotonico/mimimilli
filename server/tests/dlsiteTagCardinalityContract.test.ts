@@ -27,7 +27,7 @@ function countCircleTags(tags: readonly string[]): number {
   return tags.filter((tag) => tag.startsWith("サークル/")).length;
 }
 
-test("replace: 単体適用で明示的に選んだサークルは既存の同prefixタグを置き換える（real/fixture契約）", async (t) => {
+test("replace: 単体適用で明示的に選んだサークルは既存の同prefixタグを置き換える（real/fixture契約）", async () => {
   const fixtureAdapter = createFixtureAdapter();
   const fixtureFetched = await fetchDlsiteForWork(fixtureAdapter, "RJ501011", "RJ501011");
   const fixtureApplied = await applyFetchedDlsite(fixtureAdapter, "RJ501011", fixtureFetched, {
@@ -41,8 +41,6 @@ test("replace: 単体適用で明示的に選んだサークルは既存の同pr
 
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-tag-cardinality-real-replace");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const realAdapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },

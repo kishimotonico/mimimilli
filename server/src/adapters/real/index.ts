@@ -137,8 +137,11 @@ export function createRealAdapter(
     ...dlsiteMethods,
     async close(): Promise<void> {
       await abortDlsiteWork();
-      dlsiteCache.close();
-      db.close();
+      try {
+        dlsiteCache.close();
+      } finally {
+        db.close();
+      }
     },
   };
 }

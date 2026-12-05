@@ -5,9 +5,8 @@ import { test } from "node:test";
 import { installBytes } from "../../src/adapters/real/atomicFile.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
-test("最終名がディレクトリなら退避せず失敗し、ディレクトリも一時ファイルも残らない", (t) => {
+test("最終名がディレクトリなら退避せず失敗し、ディレクトリも一時ファイルも残らない", () => {
   const dir = makeTestDirectory("atomic-file-directory");
-  t.after(dir.cleanup);
   const target = join(dir.path, "target");
   mkdirSync(target);
   writeFileSync(join(target, "keep.txt"), "keep");
@@ -18,9 +17,8 @@ test("最終名がディレクトリなら退避せず失敗し、ディレク�
   assert.deepEqual(readdirSync(dir.path), ["target"]);
 });
 
-test("既存の通常ファイルは置き換わり、一時ファイルとrollbackは残らない", (t) => {
+test("既存の通常ファイルは置き換わり、一時ファイルとrollbackは残らない", () => {
   const dir = makeTestDirectory("atomic-file-replace");
-  t.after(dir.cleanup);
   const target = join(dir.path, "target");
   writeFileSync(target, "old");
   installBytes(target, Buffer.from("new"));

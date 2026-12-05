@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import {
   SOURCE_FILE_BROKEN_MESSAGE,
   SOURCE_FORMAT_UNSUPPORTED_MESSAGE,
@@ -19,9 +19,8 @@ import { emptyDlsiteState } from "@mimimilli/shared";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
 
-async function setup(t: TestContext) {
+async function setup() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
@@ -34,8 +33,8 @@ async function setup(t: TestContext) {
   };
 }
 
-test("GET /source は外部が足したタグを取り込み、GET /works は scan 前なら古いまま", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("GET /source は外部が足したタグを取り込み、GET /works は scan 前なら古いまま", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
   raw.tags = [...raw.tags, "C"];
   writeFileSync(metaPath, JSON.stringify(raw, null, 2));
@@ -47,8 +46,8 @@ test("GET /source は外部が足したタグを取り込み、GET /works は sc
   assert.equal((view?.tags as string[] | undefined)?.includes("C"), false);
 });
 
-test("取得済み revision での配列置換は外部追加を保護して 409 になる", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("取得済み revision での配列置換は外部追加を保護して 409 になる", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const snapshot = await adapter.getWorkEditSnapshot(existingWorkId);
   assert.ok(snapshot);
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
@@ -65,8 +64,8 @@ test("取得済み revision での配列置換は外部追加を保護して 409
   assert.ok((JSON.parse(readFileSync(metaPath, "utf-8")).tags as string[]).includes("C"));
 });
 
-test("外部追加のあと snapshot を取り直して PATCH すると C も D も残る", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("外部追加のあと snapshot を取り直して PATCH すると C も D も残る", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
   raw.tags = [...raw.tags, "C"];
   writeFileSync(metaPath, JSON.stringify(raw, null, 2));
@@ -81,8 +80,8 @@ test("外部追加のあと snapshot を取り直して PATCH すると C も D 
   assert.ok((result.snapshot.tags as string[]).includes("D"));
 });
 
-test("外部がタグを足したあと意図コマンドで D を足すと C と D が残る", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("外部がタグを足したあと意図コマンドで D を足すと C と D が残る", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
   raw.tags = [...raw.tags, "C"];
   writeFileSync(metaPath, JSON.stringify(raw, null, 2));
@@ -92,8 +91,8 @@ test("外部がタグを足したあと意図コマンドで D を足すと C �
   assert.ok((result.snapshot.tags as string[]).includes("D"));
 });
 
-test("identity 不一致は GET source も PATCH も conflict", async (t) => {
-  const { adapter, app, existingWorkId, metaPath } = await setup(t);
+test("identity 不一致は GET source も PATCH も conflict", async () => {
+  const { adapter, app, existingWorkId, metaPath } = await setup();
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
   raw.id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   writeFileSync(metaPath, JSON.stringify(raw, null, 2));
@@ -105,9 +104,8 @@ test("identity 不一致は GET source も PATCH も conflict", async (t) => {
   assert.equal(JSON.parse(readFileSync(metaPath, "utf-8")).id, raw.id);
 });
 
-test("location 不一致は GET source も PATCH も conflict", async (t) => {
+test("location 不一致は GET source も PATCH も conflict", async () => {
   const dir = makeTestDirectory("source-location");
-  t.after(dir.cleanup);
   const workDir = join(dir.path, "single");
   mkdirSync(workDir, { recursive: true });
   writeWav(join(workDir, "foo.wav"), 1);
@@ -151,8 +149,8 @@ test("location 不一致は GET source も PATCH も conflict", async (t) => {
   });
 });
 
-test("正本が壊れていても GET /works は 200、GET /source は parse_error、bookmark は通る", async (t) => {
-  const { adapter, app, existingWorkId, metaPath } = await setup(t);
+test("正本が壊れていても GET /works は 200、GET /source は parse_error、bookmark は通る", async () => {
+  const { adapter, app, existingWorkId, metaPath } = await setup();
   writeFileSync(metaPath, "{ not json");
   const viewRes = await app.request(`/api/works/${existingWorkId}`);
   assert.equal(viewRes.status, 200);
@@ -167,8 +165,8 @@ test("正本が壊れていても GET /works は 200、GET /source は parse_err
   assert.equal(readFileSync(metaPath, "utf-8"), "{ not json");
 });
 
-test("ファイル欠損は conflict、formatVersion 非対応は parse_error", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("ファイル欠損は conflict、formatVersion 非対応は parse_error", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const original = JSON.parse(readFileSync(metaPath, "utf-8"));
   const { unlinkSync } = await import("node:fs");
   unlinkSync(metaPath);
@@ -181,8 +179,8 @@ test("ファイル欠損は conflict、formatVersion 非対応は parse_error", 
   );
 });
 
-test("bookmark PATCH に sourceRevision は不要で mimimilli.json は変わらない", async (t) => {
-  const { app, existingWorkId, metaPath } = await setup(t);
+test("bookmark PATCH に sourceRevision は不要で mimimilli.json は変わらない", async () => {
+  const { app, existingWorkId, metaPath } = await setup();
   const before = readFileSync(metaPath);
   const res = await app.request(`/api/works/${existingWorkId}/bookmark`, {
     method: "PATCH",
@@ -193,8 +191,8 @@ test("bookmark PATCH に sourceRevision は不要で mimimilli.json は変わら
   assert.deepEqual(Buffer.from(readFileSync(metaPath)).equals(before), true);
 });
 
-test("タグパスは正規化し、スラッシュ・パーセント・全角・NFC/NFD を往復できる", async (t) => {
-  const { app, existingWorkId } = await setup(t);
+test("タグパスは正規化し、スラッシュ・パーセント・全角・NFC/NFD を往復できる", async () => {
+  const { app, existingWorkId } = await setup();
   const cases = ["cv/foo", "100%", "全角タグ", "café".normalize("NFC"), "café".normalize("NFD")];
   for (const tag of cases) {
     const encoded = encodeURIComponent(tag);
@@ -217,8 +215,8 @@ test("タグパスは正規化し、スラッシュ・パーセント・全角�
   }
 });
 
-test("no-op の PUT/DELETE は sourceRevision を変えない", async (t) => {
-  const { adapter, existingWorkId } = await setup(t);
+test("no-op の PUT/DELETE は sourceRevision を変えない", async () => {
+  const { adapter, existingWorkId } = await setup();
   const before = await adapter.getWorkEditSnapshot(existingWorkId);
   assert.ok(before);
   const existing = nt("cv/水瀬なずな");

@@ -138,7 +138,6 @@ test("end省略Trackは音声ファイルを300秒から60秒へ差し替えた�
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const directory = makeTestDirectory("resume-file-replacement");
-  t.after(directory.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { catalog, user } = createWorkRepos(db);
   const base = sampleWork("resume-probed-duration");
@@ -188,7 +187,6 @@ test("end省略Trackのファイル差し替え後もgetWorkはprobe cacheを書
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const directory = makeTestDirectory("resume-file-replacement-get-no-write");
-  t.after(directory.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
   const base = sampleWork("resume-get-no-write");
@@ -227,7 +225,6 @@ test("end省略Trackのファイル差し替え後、prepareWorkPlaybackはprobe
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const directory = makeTestDirectory("resume-file-replacement-prepare");
-  t.after(directory.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
   const base = sampleWork("resume-prepare-duration");

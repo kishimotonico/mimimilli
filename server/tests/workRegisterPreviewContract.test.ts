@@ -36,9 +36,8 @@ const EXPECTED = {
   "single.take.wav": { suggestedTitle: "single.take", detectedRjCode: null },
 };
 
-test("登録プレビューのタイトル候補とRJコード検出がrealとfixtureで一致する", async (t) => {
+test("登録プレビューのタイトル候補とRJコード検出がrealとfixtureで一致する", async () => {
   const directory = makeTestDirectory("work-register-preview-contract");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   mkdirSync(root, { recursive: true });
   for (const name of FOLDERS) mkdirSync(join(root, name));

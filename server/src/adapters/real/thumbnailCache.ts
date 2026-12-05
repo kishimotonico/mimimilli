@@ -9,6 +9,9 @@ import { join } from "node:path";
 import { THUMBNAIL_WIDTHS } from "@mimimilli/shared";
 import sharp, { type Metadata } from "sharp";
 
+// 既定では libvips が読んだ入力ファイルを開いたまま保持し、Windows では元画像を上書きできなくなる。
+sharp.cache({ files: 0 });
+
 export interface Thumbnail {
   absolutePath: string;
   mime: string;

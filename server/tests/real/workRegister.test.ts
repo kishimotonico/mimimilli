@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import {
   META_FILE_NAME,
   emptyMetaDlsiteState,
@@ -65,9 +65,8 @@ function workspace(root: string, absolutePath: string) {
   return workspacePath(absolutePath.slice(root.length + 1));
 }
 
-async function setupPlainLibrary(t: TestContext) {
+async function setupPlainLibrary() {
   const directory = makeTestDirectory("work-register");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const parent = join(root, "RJ900010_parent");
   mkdirSync(parent, { recursive: true });
@@ -86,9 +85,8 @@ async function setupPlainLibrary(t: TestContext) {
   return { app, adapter, root, parent };
 }
 
-async function setupLibraryWithChild(t: TestContext) {
+async function setupLibraryWithChild() {
   const directory = makeTestDirectory("work-register-child");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const parent = join(root, "RJ900010_parent");
   const child = join(parent, "RJ900011_child");
@@ -114,9 +112,8 @@ async function setupLibraryWithChild(t: TestContext) {
   return { adapter, app, root, parent, child, sibling, childWork };
 }
 
-async function setupLibraryWithTwoChildren(t: TestContext) {
+async function setupLibraryWithTwoChildren() {
   const directory = makeTestDirectory("work-register-two-children");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const parent = join(root, "RJ900010_parent");
   const childA = join(parent, "RJ900011_child_a");
@@ -150,8 +147,8 @@ async function setupLibraryWithTwoChildren(t: TestContext) {
   return { adapter, app, root, parent, childA, childB, childAWork, childBWork };
 }
 
-test("POST /works: 未登録フォルダーを作品として登録できる", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("POST /works: 未登録フォルダーを作品として登録できる", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
   const before = snapshotFiles(parent, true);
 
   const res = await app.request("/api/works", {
@@ -170,8 +167,8 @@ test("POST /works: 未登録フォルダーを作品として登録できる", a
   assert.deepEqual(after, before);
 });
 
-test("POST /works: 既に登録済みのフォルダへ再実行すると 409 (already_registered)", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("POST /works: 既に登録済みのフォルダへ再実行すると 409 (already_registered)", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
 
   const first = await app.request("/api/works", {
     method: "POST",
@@ -191,9 +188,8 @@ test("POST /works: 既に登録済みのフォルダへ再実行すると 409 (a
   assert.match(body.error.message, /既に.*登録/);
 });
 
-test("POST /works: 絶対パスとパストラバーサルを拒否する", async (t) => {
+test("POST /works: 絶対パスとパストラバーサルを拒否する", async () => {
   const directory = makeTestDirectory("work-register-outside");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   mkdirSync(root, { recursive: true });
 
@@ -211,8 +207,8 @@ test("POST /works: 絶対パスとパストラバーサルを拒否する", asyn
   }
 });
 
-test("POST /works: 配下に子作品がある親の登録は拒否し、子を解除すれば親を登録できる", async (t) => {
-  const { app, root, parent, child, childWork } = await setupLibraryWithChild(t);
+test("POST /works: 配下に子作品がある親の登録は拒否し、子を解除すれば親を登録できる", async () => {
+  const { app, root, parent, child, childWork } = await setupLibraryWithChild();
   assert.ok(existsSync(folderMetaPath(child)));
 
   const conflict = await app.request("/api/works", {
@@ -250,9 +246,8 @@ test("POST /works: 配下に子作品がある親の登録は拒否し、子を�
   assert.ok(existsSync(join(parent, META_FILE_NAME)));
 });
 
-test("POST /works: 登録前後で音声等の物理ファイルは変更されない", async (t) => {
+test("POST /works: 登録前後で音声等の物理ファイルは変更されない", async () => {
   const directory = makeTestDirectory("work-register-physical");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const folder = join(root, "plain_folder");
   mkdirSync(folder, { recursive: true });
@@ -276,8 +271,8 @@ test("POST /works: 登録前後で音声等の物理ファイルは変更され�
   assert.ok(existsSync(join(folder, META_FILE_NAME)));
 });
 
-test("POST /works: フォームで入力したタグを登録する", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("POST /works: フォームで入力したタグを登録する", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
 
   const res = await app.request("/api/works", {
     method: "POST",
@@ -294,8 +289,8 @@ test("POST /works: フォームで入力したタグを登録する", async (t) 
   assert.deepEqual(body.snapshot.tags, ["voice", "ASMR"]);
 });
 
-test("GET /works/register-preview: RJコードをフォルダ名から検出する", async (t) => {
-  const { app, root, sibling } = await setupLibraryWithChild(t);
+test("GET /works/register-preview: RJコードをフォルダ名から検出する", async () => {
+  const { app, root, sibling } = await setupLibraryWithChild();
   const res = await app.request(
     `/api/works/register-preview?path=${encodeURIComponent(workspace(root, sibling))}`,
   );
@@ -320,8 +315,8 @@ function writeOrphanedMeta(folder: string, id: string, title: string): void {
   });
 }
 
-test("GET /works/register-preview: 孤立メタは orphanedMeta とメタの title を返す", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("GET /works/register-preview: 孤立メタは orphanedMeta とメタの title を返す", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
   const orphanedId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   writeOrphanedMeta(parent, orphanedId, "孤立メタのタイトル");
 
@@ -335,8 +330,8 @@ test("GET /works/register-preview: 孤立メタは orphanedMeta とメタの tit
   assert.equal(body.suggestedTitle, "孤立メタのタイトル");
 });
 
-test("POST /works: 孤立メタを復元登録し id を保持する", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("POST /works: 孤立メタを復元登録し id を保持する", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
   const orphanedId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   writeOrphanedMeta(parent, orphanedId, "復元前タイトル");
 
@@ -356,8 +351,8 @@ test("POST /works: 孤立メタを復元登録し id を保持する", async (t)
   assert.equal(get.status, 200);
 });
 
-test("GET /works/register-preview: 孤立メタの tags を返す", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("GET /works/register-preview: 孤立メタの tags を返す", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
   const orphanedId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
   writeOrphanedMeta(parent, orphanedId, "復元前タイトル");
 
@@ -369,8 +364,8 @@ test("GET /works/register-preview: 孤立メタの tags を返す", async (t) =>
   assert.deepEqual(body.tags, ["orphaned-tag"]);
 });
 
-test("POST /works: 孤立メタ復元時、フォームで編集したタグを反映する", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("POST /works: 孤立メタ復元時、フォームで編集したタグを反映する", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
   const orphanedId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   writeOrphanedMeta(parent, orphanedId, "復元前タイトル");
 
@@ -394,8 +389,8 @@ test("POST /works: 孤立メタ復元時、フォームで編集したタグを�
   assert.deepEqual((await get.json()).tags, ["new-tag"]);
 });
 
-test("POST /works: 孤立メタ復元でDLsite URLの選択外は保持し、選択時だけ置換する", async (t) => {
-  const { app, adapter, root, parent } = await setupPlainLibrary(t);
+test("POST /works: 孤立メタ復元でDLsite URLの選択外は保持し、選択時だけ置換する", async () => {
+  const { app, adapter, root, parent } = await setupPlainLibrary();
   assert.equal((await adapter.dlsiteFetchByCode("RJ900020")).ok, true);
   const orphanedId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
   const orphanedMeta: MetaFile & { customTopLevel: string } = {
@@ -465,8 +460,8 @@ test("POST /works: 孤立メタ復元でDLsite URLの選択外は保持し、選
   ]);
 });
 
-test("POST /works: 壊れた孤立メタは invalid_meta エラー", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("POST /works: 壊れた孤立メタは invalid_meta エラー", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
   writeFileSync(join(parent, META_FILE_NAME), '{"id":"not-uuid","title":""}');
 
   const res = await app.request("/api/works", {
@@ -480,8 +475,8 @@ test("POST /works: 壊れた孤立メタは invalid_meta エラー", async (t) =
   assert.match(body.error.message, /メタファイルが不正なため復元できません/);
 });
 
-test("POST /works: 孤立メタが不正でも子がある親の登録は拒否し子は残る", async (t) => {
-  const { app, root, parent, child, childWork } = await setupLibraryWithChild(t);
+test("POST /works: 孤立メタが不正でも子がある親の登録は拒否し子は残る", async () => {
+  const { app, root, parent, child, childWork } = await setupLibraryWithChild();
   writeFileSync(join(parent, META_FILE_NAME), '{"id":"not-uuid","title":""}');
   assert.ok(existsSync(folderMetaPath(child)));
 
@@ -506,8 +501,8 @@ test("POST /works: 孤立メタが不正でも子がある親の登録は拒否�
   assert.ok(existsSync(folderMetaPath(child)));
 });
 
-test("POST /works: 別パスのライブ作品と同一IDの孤立メタ復元は拒否し既存作品は不変", async (t) => {
-  const { app, root, sibling } = await setupLibraryWithChild(t);
+test("POST /works: 別パスのライブ作品と同一IDの孤立メタ復元は拒否し既存作品は不変", async () => {
+  const { app, root, sibling } = await setupLibraryWithChild();
 
   const siblingRes = await app.request("/api/works", {
     method: "POST",
@@ -589,8 +584,8 @@ test("POST /works: 別パスのライブ作品と同一IDの孤立メタ復元�
   assert.equal(orphanMeta.playlists[0]?.tracks[0]?.id, trackId);
 });
 
-test("POST /works: missing の同一IDを別パスから復元すると再接続し履歴を保持する", async (t) => {
-  const { app, adapter, root, sibling } = await setupLibraryWithChild(t);
+test("POST /works: missing の同一IDを別パスから復元すると再接続し履歴を保持する", async () => {
+  const { app, adapter, root, sibling } = await setupLibraryWithChild();
 
   const siblingRes = await app.request("/api/works", {
     method: "POST",
@@ -635,8 +630,8 @@ test("POST /works: missing の同一IDを別パスから復元すると再接続
   assert.equal(restored.lastPlayedAt, before.lastPlayedAt);
 });
 
-test("POST /works: 孤立メタ復元時もスキーマ外フィールドを保持する", async (t) => {
-  const { app, root } = await setupLibraryWithChild(t);
+test("POST /works: 孤立メタ復元時もスキーマ外フィールドを保持する", async () => {
+  const { app, root } = await setupLibraryWithChild();
 
   const orphanDir = join(root, "RJ900014_orphan_extra");
   mkdirSync(orphanDir, { recursive: true });
@@ -710,9 +705,9 @@ test("POST /works: 孤立メタ復元時もスキーマ外フィールドを保�
   assert.equal(restoredMeta.playlists[0]?.tracks[0]?.id, trackId);
 });
 
-test("POST /works: 配下に子が2件ある親の登録は拒否し両方残る", async (t) => {
+test("POST /works: 配下に子が2件ある親の登録は拒否し両方残る", async () => {
   const { adapter, app, root, parent, childA, childB, childAWork, childBWork } =
-    await setupLibraryWithTwoChildren(t);
+    await setupLibraryWithTwoChildren();
 
   const res = await app.request("/api/works", {
     method: "POST",
@@ -734,8 +729,8 @@ test("POST /works: 配下に子が2件ある親の登録は拒否し両方残る
   assert.equal(preview?.descendantWorkCount, 2);
 });
 
-test("POST /works: 孤立メタ復元時も defaultPlaylist キーを保持する", async (t) => {
-  const { app, root } = await setupLibraryWithChild(t);
+test("POST /works: 孤立メタ復元時も defaultPlaylist キーを保持する", async () => {
+  const { app, root } = await setupLibraryWithChild();
 
   const orphanDir = join(root, "RJ900015_orphan_default_playlist");
   mkdirSync(orphanDir, { recursive: true });
@@ -793,9 +788,8 @@ test("POST /works: 孤立メタ復元時も defaultPlaylist キーを保持す�
   assert.equal(restoredMeta.defaultPlaylistId, playlistId);
 });
 
-async function setupFileLibrary(t: TestContext) {
+async function setupFileLibrary() {
   const directory = makeTestDirectory("work-register-file");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const fanza = join(root, "fanza");
   mkdirSync(fanza, { recursive: true });
@@ -807,8 +801,8 @@ async function setupFileLibrary(t: TestContext) {
   return { app, adapter, root, fanza, audio };
 }
 
-test("GET /works/register-preview: 単一音声ファイルのタイトル候補を返す", async (t) => {
-  const { app, root, audio } = await setupFileLibrary(t);
+test("GET /works/register-preview: 単一音声ファイルのタイトル候補を返す", async () => {
+  const { app, root, audio } = await setupFileLibrary();
   const res = await app.request(
     `/api/works/register-preview?path=${encodeURIComponent(workspace(root, audio))}`,
   );
@@ -820,8 +814,8 @@ test("GET /works/register-preview: 単一音声ファイルのタイトル候補
   assert.equal(body.orphanedMeta, false);
 });
 
-test("POST /works: 未登録の音声ファイルを単一ファイル作品として登録できる", async (t) => {
-  const { app, root, fanza, audio } = await setupFileLibrary(t);
+test("POST /works: 未登録の音声ファイルを単一ファイル作品として登録できる", async () => {
+  const { app, root, fanza, audio } = await setupFileLibrary();
   const before = snapshotFiles(fanza, true);
 
   const res = await app.request("/api/works", {
@@ -868,8 +862,8 @@ test("POST /works: 未登録の音声ファイルを単一ファイル作品と�
   assert.deepEqual(after, before);
 });
 
-test("POST /works: 既に登録済みの音声ファイルへ再実行すると 409 (already_registered)", async (t) => {
-  const { app, root, audio } = await setupFileLibrary(t);
+test("POST /works: 既に登録済みの音声ファイルへ再実行すると 409 (already_registered)", async () => {
+  const { app, root, audio } = await setupFileLibrary();
   const first = await app.request("/api/works", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -891,8 +885,8 @@ test("POST /works: 既に登録済みの音声ファイルへ再実行すると 
   assert.equal((await preview.json()).alreadyRegistered, true);
 });
 
-test("POST /works: 登録済みフォルダー配下の音声ファイルは 409", async (t) => {
-  const { app, root, parent } = await setupPlainLibrary(t);
+test("POST /works: 登録済みフォルダー配下の音声ファイルは 409", async () => {
+  const { app, root, parent } = await setupPlainLibrary();
   const folderRes = await app.request("/api/works", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -912,8 +906,8 @@ test("POST /works: 登録済みフォルダー配下の音声ファイルは 409
   assert.equal(fileRes.status, 409);
 });
 
-test("GET /works/register-preview: 非音声ファイルは 404", async (t) => {
-  const { app, root, fanza } = await setupFileLibrary(t);
+test("GET /works/register-preview: 非音声ファイルは 404", async () => {
+  const { app, root, fanza } = await setupFileLibrary();
   const notes = join(fanza, "notes.txt");
   writeFileSync(notes, "memo");
   const preview = await app.request(
@@ -929,9 +923,8 @@ test("GET /works/register-preview: 非音声ファイルは 404", async (t) => {
   assert.equal(created.status, 404);
 });
 
-test("POST /works: 存在しないパスは invalid_path で拒否し、API は 404 を返す", async (t) => {
+test("POST /works: 存在しないパスは invalid_path で拒否し、API は 404 を返す", async () => {
   const directory = makeTestDirectory("work-register-missing-path");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   mkdirSync(root, { recursive: true });
 
@@ -957,9 +950,8 @@ test("POST /works: 存在しないパスは invalid_path で拒否し、API は 
   assert.equal(res.status, 404);
 });
 
-test("POST /works: ルート未設定は他のAPIと同じ 409 を返す", async (t) => {
+test("POST /works: ルート未設定は他のAPIと同じ 409 を返す", async () => {
   const directory = makeTestDirectory("work-register-unconfigured");
-  t.after(directory.cleanup);
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
 
@@ -975,8 +967,8 @@ test("POST /works: ルート未設定は他のAPIと同じ 409 を返す", async
   assert.equal(res.status, 409);
 });
 
-test("DELETE /works: 単一ファイル作品の解除はサイドカーだけ消し音声は残す", async (t) => {
-  const { app, root, fanza, audio } = await setupFileLibrary(t);
+test("DELETE /works: 単一ファイル作品の解除はサイドカーだけ消し音声は残す", async () => {
+  const { app, root, fanza, audio } = await setupFileLibrary();
   const created = await app.request("/api/works", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

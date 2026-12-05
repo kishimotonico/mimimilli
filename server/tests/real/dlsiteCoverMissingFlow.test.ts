@@ -35,7 +35,6 @@ const legacyParser: DlsiteParser = {
 
 test("v1のキャッシュ（coverUrl=null）は、v2で読み直すとカバー未取得になり、取得に失敗すると再起動後も失敗のまま取得されず、取り直すと追加でカバーが付く", async (t) => {
   const directory = makeTestDirectory("dlsite-cover-missing-flow");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   mkdirSync(join(root, FOLDER), { recursive: true });
   writeWav(join(root, FOLDER, "track.wav"), 1);

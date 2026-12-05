@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spyOn } from "bun:test";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { DlsiteCache } from "../../src/adapters/real/dlsiteCache.ts";
 import { DEFAULT_DLSITE_REQUEST_CONFIG } from "../../src/adapters/real/dlsiteConfig.ts";
 import {
@@ -24,9 +24,8 @@ const FAST_REQUESTS = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test("同期取得は、カバー取得の後ろに積まれた別コードの通信を待たずに返る", async (t) => {
+test("同期取得は、カバー取得の後ろに積まれた別コードの通信を待たずに返る", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const releaseCover = Promise.withResolvers<void>();
   const releaseOther = Promise.withResolvers<void>();
   const coverRequested = Promise.withResolvers<void>();
@@ -73,11 +72,9 @@ test("同期取得は、カバー取得の後ろに積まれた別コードの�
 });
 
 async function openAdapterWithPendingCover(
-  t: TestContext,
   cover: (init: RequestInit | undefined, released: Promise<void>) => Promise<Response>,
 ) {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const release = Promise.withResolvers<void>();
   const coverRequested = Promise.withResolvers<void>();
   const adapter = createTestRealAdapter({
@@ -110,7 +107,7 @@ const sampleCover = () =>
   jpegResponse(new Uint8Array(Buffer.from(SAMPLE_COVER_JPEG_BASE64, "base64")));
 
 test("closeの後に応答が返った通信は、キャッシュへ書かない", async (t) => {
-  const { adapter, release } = await openAdapterWithPendingCover(t, async (_init, released) => {
+  const { adapter, release } = await openAdapterWithPendingCover(async (_init, released) => {
     await released;
     return sampleCover();
   });
@@ -132,9 +129,8 @@ test("closeの後に応答が返った通信は、キャッシュへ書かない
   assert.equal(recordFailure.mock.calls.length, 0);
 });
 
-test("中止に応える通信が残っていても、closeはすぐ終わる", async (t) => {
+test("中止に応える通信が残っていても、closeはすぐ終わる", async () => {
   const { adapter } = await openAdapterWithPendingCover(
-    t,
     (init) =>
       new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener(

@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { spyOn } from "bun:test";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { Scanner } from "../../src/adapters/real/scanner.ts";
 import sharp from "sharp";
 import {
@@ -62,16 +62,14 @@ function coverTransport(cover: CoverTransport, fallback: Uint8Array) {
 }
 
 /** cachedCover: 取得後にカバーのキャッシュへ直接置く本体（保存時の検査をすり抜けた古い行の再現） */
-async function setup(t: TestContext, cover?: CoverTransport, cachedCover?: Uint8Array) {
+async function setup(cover?: CoverTransport, cachedCover?: Uint8Array) {
   const lib = makeSampleLibrary();
   const outside = makeTestDirectory("dlsite-cover-outside");
-  t.after(lib.cleanup);
-  t.after(outside.cleanup);
   const cachePath = join(outside.path, "dlsite-cache.sqlite");
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
   );
-  const adapter = lib.own(
+  const adapter = outside.own(
     createTestRealAdapter({
       database: { kind: "memory" },
       dlsiteCache: { path: cachePath },
@@ -107,8 +105,8 @@ async function setup(t: TestContext, cover?: CoverTransport, cachedCover?: Uint8
 
 const coverFilesIn = (dir: string) => readdirSync(dir).filter((name) => /dlsite_cover/.test(name));
 
-test("revision不一致では既存カバーが変わらず、一時ファイルも残らない", async (t) => {
-  const { adapter, workId, workDir, applyBody } = await setup(t);
+test("revision不一致では既存カバーが変わらず、一時ファイルも残らない", async () => {
+  const { adapter, workId, workDir, applyBody } = await setup();
   const finalPath = join(workDir, "dlsite_cover.jpg");
   writeFileSync(finalPath, SENTINEL);
   const body = await applyBody();
@@ -122,8 +120,8 @@ test("revision不一致では既存カバーが変わらず、一時ファイル
   assert.deepEqual(coverFilesIn(workDir), ["dlsite_cover.jpg"]);
 });
 
-test("最終名がルート外を指すsymlinkでも、外部ファイルは変わらず通常ファイルに置き換わる", async (t) => {
-  const { adapter, workId, workDir, outside, coverBody, applyBody } = await setup(t);
+test("最終名がルート外を指すsymlinkでも、外部ファイルは変わらず通常ファイルに置き換わる", async () => {
+  const { adapter, workId, workDir, outside, coverBody, applyBody } = await setup();
   const target = join(outside.path, "victim.txt");
   writeFileSync(target, SENTINEL);
   const finalPath = join(workDir, "dlsite_cover.jpg");
@@ -137,8 +135,8 @@ test("最終名がルート外を指すsymlinkでも、外部ファイルは変�
   assert.deepEqual(coverFilesIn(workDir), ["dlsite_cover.jpg"]);
 });
 
-test("作品フォルダーがルート外を指すsymlinkなら、ルート外にカバーを書かない", async (t) => {
-  const { adapter, workId, workDir, outside, applyBody } = await setup(t);
+test("作品フォルダーがルート外を指すsymlinkなら、ルート外にカバーを書かない", async () => {
+  const { adapter, workId, workDir, outside, applyBody } = await setup();
   const moved = join(outside.path, "moved-work");
   renameSync(workDir, moved);
   symlinkSync(moved, workDir);
@@ -150,8 +148,8 @@ test("作品フォルダーがルート外を指すsymlinkなら、ルート外�
   assert.deepEqual(coverFilesIn(moved), []);
 });
 
-test("画像として判定できないキャッシュのカバーは書かず、ほかの項目は反映する", async (t) => {
-  const { adapter, workId, workDir, applyBody } = await setup(t, undefined, NOT_AN_IMAGE);
+test("画像として判定できないキャッシュのカバーは書かず、ほかの項目は反映する", async () => {
+  const { adapter, workId, workDir, applyBody } = await setup(undefined, NOT_AN_IMAGE);
   const result = await adapter.dlsiteApply(workId, await applyBody());
   assert.ok(result);
   assert.equal(result.snapshot.coverImage, null);
@@ -160,13 +158,13 @@ test("画像として判定できないキャッシュのカバーは書かず�
   assert.deepEqual(coverFilesIn(workDir), []);
 });
 
-test("カバーの拡張子はURLではなく画像の中身で決まる", async (t) => {
+test("カバーの拡張子はURLではなく画像の中身で決まる", async () => {
   const png = new Uint8Array(
     await sharp({ create: { width: 3, height: 2, channels: 3, background: "#fff" } })
       .png()
       .toBuffer(),
   );
-  const { adapter, workId, workDir, applyBody } = await setup(t, png);
+  const { adapter, workId, workDir, applyBody } = await setup(png);
   const result = await adapter.dlsiteApply(workId, await applyBody());
   assert.ok(result);
   assert.equal(result.snapshot.coverImage, "dlsite_cover.png");
@@ -179,9 +177,8 @@ const REGISTER_FOLDER = "RJ900020_manual";
 
 const REGISTER_CODE = "RJ900020";
 
-async function setupRegistration(t: TestContext, cover?: CoverTransport) {
+async function setupRegistration(cover?: CoverTransport) {
   const dir = makeTestDirectory("dlsite-cover-register");
-  t.after(dir.cleanup);
   const root = join(dir.path, "lib");
   const folder = join(root, REGISTER_FOLDER);
   mkdirSync(folder, { recursive: true });
@@ -217,8 +214,8 @@ async function setupRegistration(t: TestContext, cover?: CoverTransport) {
   return { folder, register, root };
 }
 
-test("新規登録はapplyCoverでカバーをdlsite_cover.<ext>に確定する", async (t) => {
-  const { folder, register } = await setupRegistration(t);
+test("新規登録はapplyCoverでカバーをdlsite_cover.<ext>に確定する", async () => {
+  const { folder, register } = await setupRegistration();
   const res = await register();
   assert.equal(res.status, 201);
   const body = await res.json();
@@ -226,13 +223,13 @@ test("新規登録はapplyCoverでカバーをdlsite_cover.<ext>に確定する"
   assert.deepEqual(coverFilesIn(folder), ["dlsite_cover.jpg"]);
 });
 
-test("孤立メタの復元でもカバーを確定する", async (t) => {
+test("孤立メタの復元でもカバーを確定する", async () => {
   const png = new Uint8Array(
     await sharp({ create: { width: 3, height: 2, channels: 3, background: "#fff" } })
       .png()
       .toBuffer(),
   );
-  const { folder, register } = await setupRegistration(t, png);
+  const { folder, register } = await setupRegistration(png);
   writeMetaFile(join(folder, META_FILE_NAME), {
     formatVersion: 1,
     id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
@@ -253,21 +250,21 @@ test("孤立メタの復元でもカバーを確定する", async (t) => {
   assert.deepEqual(coverFilesIn(folder), ["dlsite_cover.png"]);
 });
 
-test("登録が失敗しても一時ファイルは残らない", async (t) => {
-  const { folder, register } = await setupRegistration(t);
+test("登録が失敗しても一時ファイルは残らない", async () => {
+  const { folder, register } = await setupRegistration();
   assert.equal((await register()).status, 201);
   assert.equal((await register()).status, 409);
   assert.deepEqual(coverFilesIn(folder), ["dlsite_cover.jpg"]);
 
-  const blocked = await setupRegistration(t);
+  const blocked = await setupRegistration();
   mkdirSync(join(blocked.folder, "dlsite_cover.jpg"));
   assert.equal((await blocked.register()).status, 502);
   assert.deepEqual(coverFilesIn(blocked.folder), ["dlsite_cover.jpg"]);
   assert.ok(lstatSync(join(blocked.folder, "dlsite_cover.jpg")).isDirectory());
 });
 
-test("カバーがキャッシュに無いとき、登録も適用もカバーなしで成功し、適用はほかの項目を反映する", async (t) => {
-  const { folder, register } = await setupRegistration(t, "fail");
+test("カバーがキャッシュに無いとき、登録も適用もカバーなしで成功し、適用はほかの項目を反映する", async () => {
+  const { folder, register } = await setupRegistration("fail");
   const res = await register();
   assert.equal(res.status, 201);
   const registered = await res.json();
@@ -275,7 +272,7 @@ test("カバーがキャッシュに無いとき、登録も適用もカバー�
   assert.equal(registered.coverSkipped, "not_cached");
   assert.deepEqual(coverFilesIn(folder), []);
 
-  const { adapter, workId, workDir, applyBody } = await setup(t, "fail");
+  const { adapter, workId, workDir, applyBody } = await setup("fail");
   const apply = await createApp(adapter).request(`/api/dlsite/${workId}/apply`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -296,14 +293,14 @@ test(
   "作業フォルダーが書き込み不可で一時ファイルを作れないときも、登録と適用は502 errorになる",
   { skip: !canDenyWrites },
   async (t) => {
-    const registration = await setupRegistration(t);
+    const registration = await setupRegistration();
     chmodSync(registration.folder, 0o555);
     t.after(() => chmodSync(registration.folder, 0o755));
     const res = await registration.register();
     assert.equal(res.status, 502);
     assert.equal((await res.json()).error.code, "error");
 
-    const { adapter, workId, workDir, applyBody } = await setup(t);
+    const { adapter, workId, workDir, applyBody } = await setup();
     chmodSync(workDir, 0o555);
     t.after(() => chmodSync(workDir, 0o755));
     const apply = await createApp(adapter).request(`/api/dlsite/${workId}/apply`, {
@@ -324,9 +321,8 @@ async function solidImage(color: string): Promise<Uint8Array> {
   );
 }
 
-test("同じフォルダーの単一ファイル作品は、それぞれ別名のカバーを持ち、互いに上書きしない", async (t) => {
+test("同じフォルダーの単一ファイル作品は、それぞれ別名のカバーを持ち、互いに上書きしない", async () => {
   const dir = makeTestDirectory("dlsite-cover-pair");
-  t.after(dir.cleanup);
   const root = join(dir.path, "lib");
   const folder = join(root, "pair");
   mkdirSync(folder, { recursive: true });
@@ -386,9 +382,8 @@ test("同じフォルダーの単一ファイル作品は、それぞれ別名�
 const STAGING_COVER_URL =
   "https://img.dlsite.jp/modpub/images2/work/doujin/RJ900000/RJ900041_img_main.jpg";
 
-async function stagingFixture(t: TestContext, placementMetaName: string) {
+async function stagingFixture(placementMetaName: string) {
   const dir = makeTestDirectory("dlsite-cover-staging");
-  t.after(dir.cleanup);
   const root = join(dir.path, "lib");
   mkdirSync(root, { recursive: true });
   const body = await solidImage("#00ff00");
@@ -403,8 +398,8 @@ for (const [kind, metaName, coverName] of [
   ["フォルダー作品", META_FILE_NAME, "dlsite_cover.jpg"],
   ["単一ファイル作品", "a.mimimilli.json", "a.dlsite_cover.jpg"],
 ] as const) {
-  test(`${kind}: メタ保存に失敗したら、配置した新しいカバーを消して旧カバーを戻す`, async (t) => {
-    const { root, source, placement } = await stagingFixture(t, metaName);
+  test(`${kind}: メタ保存に失敗したら、配置した新しいカバーを消して旧カバーを戻す`, async () => {
+    const { root, source, placement } = await stagingFixture(metaName);
     const finalPath = join(root, coverName);
     writeFileSync(finalPath, SENTINEL);
     await assert.rejects(
@@ -421,8 +416,8 @@ for (const [kind, metaName, coverName] of [
     assert.deepEqual(readdirSync(root), [coverName]);
   });
 
-  test(`${kind}: 旧カバーが無いときにメタ保存に失敗したら、新しいカバーも残らない`, async (t) => {
-    const { root, source, placement } = await stagingFixture(t, metaName);
+  test(`${kind}: 旧カバーが無いときにメタ保存に失敗したら、新しいカバーも残らない`, async () => {
+    const { root, source, placement } = await stagingFixture(metaName);
     await assert.rejects(
       () =>
         saveWithDlsiteCover(source, placement, root, (cover) => {
@@ -434,8 +429,8 @@ for (const [kind, metaName, coverName] of [
     assert.deepEqual(readdirSync(root), []);
   });
 
-  test(`${kind}: メタ保存に成功したら新しいカバーに置き換わり、退避も残らない`, async (t) => {
-    const { root, body, source, placement } = await stagingFixture(t, metaName);
+  test(`${kind}: メタ保存に成功したら新しいカバーに置き換わり、退避も残らない`, async () => {
+    const { root, body, source, placement } = await stagingFixture(metaName);
     const finalPath = join(root, coverName);
     writeFileSync(finalPath, SENTINEL);
     await saveWithDlsiteCover(source, placement, root, (cover) => cover?.place());
@@ -444,8 +439,8 @@ for (const [kind, metaName, coverName] of [
   });
 }
 
-test("自分の配置から導いた旧カバーが拡張子違いなら、保存に成功したあとで消す。旧固定名や他人のカバーは触らない", async (t) => {
-  const { root, body, source, placement } = await stagingFixture(t, "a.mimimilli.json");
+test("自分の配置から導いた旧カバーが拡張子違いなら、保存に成功したあとで消す。旧固定名や他人のカバーは触らない", async () => {
+  const { root, body, source, placement } = await stagingFixture("a.mimimilli.json");
   writeFileSync(join(root, "a.dlsite_cover.png"), SENTINEL);
   writeFileSync(join(root, "dlsite_cover.png"), SENTINEL);
   writeFileSync(join(root, "user-cover.png"), SENTINEL);
@@ -492,7 +487,7 @@ test("自分の配置から導いた旧カバーが拡張子違いなら、保�
 });
 
 test("登録の投影が失敗しても、メタが指す新しいカバーは消えない", async (t) => {
-  const { folder, register } = await setupRegistration(t);
+  const { folder, register } = await setupRegistration();
   const projection = spyOn(Scanner.prototype, "projectPrepared").mockRejectedValue(
     new Error("projection failed"),
   );

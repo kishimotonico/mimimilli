@@ -26,9 +26,8 @@ function openAdapter(directory: ReturnType<typeof makeTestDirectory>) {
   );
 }
 
-test("既定は初回だけ投入され、全部消しても再起動で戻らない", async (t) => {
+test("既定は初回だけ投入され、全部消しても再起動で戻らない", async () => {
   const directory = makeTestDirectory("sf-seed");
-  t.after(directory.cleanup);
 
   const first = openAdapter(directory);
   const seeded = (await first.listSmartFolders()).map((row) => row.id);
@@ -57,9 +56,8 @@ test("既定は初回だけ投入され、全部消しても再起動で戻ら�
   await second.close?.();
 });
 
-test("「すべて」の行を消して起動し直すと戻り、ほかの既定は戻らない", async (t) => {
+test("「すべて」の行を消して起動し直すと戻り、ほかの既定は戻らない", async () => {
   const directory = makeTestDirectory("sf-all-recover");
-  t.after(directory.cleanup);
 
   const first = openAdapter(directory);
   const before = await first.getSmartFolder("all");
@@ -124,9 +122,8 @@ const UNREADABLE_ROWS: Array<{ id: string; column: string; row: Record<string, u
 ];
 
 for (const { id, column, row } of UNREADABLE_ROWS) {
-  test(`読めない行(${id})があると、一覧とその行を引く口が 500 で、行の ID・理由・DB のパス・DELETE のコマンドを返す`, async (t) => {
+  test(`読めない行(${id})があると、一覧とその行を引く口が 500 で、行の ID・理由・DB のパス・DELETE のコマンドを返す`, async () => {
     const directory = makeTestDirectory("sf-broken");
-    t.after(directory.cleanup);
     const adapter = openAdapter(directory);
     const app = createApp(adapter);
     insertRows(directory, [{ id, name: "壊れた行", position: 100, ...row }]);
@@ -169,9 +166,8 @@ for (const { id, column, row } of UNREADABLE_ROWS) {
   });
 }
 
-test("「すべて」の行を手で書き換えて形を壊すと、読めない行として 500 で案内する", async (t) => {
+test("「すべて」の行を手で書き換えて形を壊すと、読めない行として 500 で案内する", async () => {
   const directory = makeTestDirectory("sf-broken-all");
-  t.after(directory.cleanup);
   const adapter = openAdapter(directory);
   const app = createApp(adapter);
   const db = directory.own(
@@ -201,9 +197,8 @@ test("「すべて」の行を手で書き換えて形を壊すと、読めな�
   await reopened.close?.();
 });
 
-test("読めない行が複数あれば、すべての行を1つの応答にまとめる。行を消すと一覧は読める", async (t) => {
+test("読めない行が複数あれば、すべての行を1つの応答にまとめる。行を消すと一覧は読める", async () => {
   const directory = makeTestDirectory("sf-broken-many");
-  t.after(directory.cleanup);
   const adapter = openAdapter(directory);
   const app = createApp(adapter);
   insertRows(directory, [

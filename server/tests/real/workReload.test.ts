@@ -8,7 +8,7 @@ import {
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { eq } from "drizzle-orm";
 import { createApp } from "../helpers/testApp.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
@@ -18,9 +18,8 @@ import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { works } from "../../src/adapters/real/catalogSchema.ts";
 
-async function setup(t: TestContext) {
+async function setup() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const database = {
     kind: "files",
     catalogPath: join(lib.path, "catalog.sqlite"),
@@ -84,9 +83,9 @@ async function setup(t: TestContext) {
   };
 }
 
-test("読み直すと、除外されていた作品が一覧へ戻り、診断のデータ不整合から消える", async (t) => {
+test("読み直すと、除外されていた作品が一覧へ戻り、診断のデータ不整合から消える", async () => {
   const { targetId, otherId, corrupt, scanAndRead, integrityIds, listedIds, reload } =
-    await setup(t);
+    await setup();
   corrupt(targetId);
   assert.deepEqual(await scanAndRead(), [targetId]);
   assert.deepEqual(await listedIds(), [otherId]);
@@ -99,9 +98,9 @@ test("読み直すと、除外されていた作品が一覧へ戻り、診断�
   assert.deepEqual(await scanAndRead(), []);
 });
 
-test("読み直しで消えるのは対象だけで、ほかの除外された作品は残る", async (t) => {
+test("読み直しで消えるのは対象だけで、ほかの除外された作品は残る", async () => {
   const { targetId, otherId, corrupt, scanAndRead, integrityIds, listedIds, reload } =
-    await setup(t);
+    await setup();
   corrupt(targetId);
   corrupt(otherId);
   await scanAndRead();
@@ -111,9 +110,9 @@ test("読み直しで消えるのは対象だけで、ほかの除外された�
   assert.deepEqual(await listedIds(), [targetId]);
 });
 
-test("作品情報ファイルが無いと読み直しは失敗し、ほかの作品に影響しない", async (t) => {
+test("作品情報ファイルが無いと読み直しは失敗し、ほかの作品に影響しない", async () => {
   const { lib, targetId, otherId, corrupt, scanAndRead, integrityIds, listedIds, reload } =
-    await setup(t);
+    await setup();
   corrupt(targetId);
   await scanAndRead();
   rmSync(join(lib.root, "dlsite", "RJ900002_既存メタ", "mimimilli.json"));
@@ -124,14 +123,14 @@ test("作品情報ファイルが無いと読み直しは失敗し、ほかの�
   assert.deepEqual(await integrityIds(), [targetId]);
 });
 
-test("存在しない作品の読み直しは404", async (t) => {
-  const { reload } = await setup(t);
+test("存在しない作品の読み直しは404", async () => {
+  const { reload } = await setup();
   assert.equal((await reload("no-such-work")).status, 404);
 });
 
-test("userの保存値が壊れていて読み直しでは直らないときは409で、診断のデータ不整合も残り、ほかの作品に影響しない", async (t) => {
+test("userの保存値が壊れていて読み直しでは直らないときは409で、診断のデータ不整合も残り、ほかの作品に影響しない", async () => {
   const { targetId, otherId, corruptUser, scanAndRead, integrityIds, listedIds, reload } =
-    await setup(t);
+    await setup();
   corruptUser(targetId);
   await scanAndRead();
   assert.deepEqual(await listedIds(), [otherId]);

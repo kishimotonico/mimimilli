@@ -2,5 +2,7 @@
 // タイムアウトはハング検出器であり、正常系の所要時間検証ではない。値は負荷実測に基づく。
 import { setDefaultTimeout } from "bun:test";
 import { TEST_RUNNER_TIMEOUT_MS } from "./helpers/poll.ts";
+import { installTestDirectoryHooks } from "./helpers/testDirectory.ts";
 
 setDefaultTimeout(TEST_RUNNER_TIMEOUT_MS);
+installTestDirectoryHooks();

@@ -41,7 +41,6 @@ function setup(
   clock?: () => number,
 ) {
   const dir = makeTestDirectory("dlsite-fetch-product");
-  t.after(dir.cleanup);
   const cachePath = join(dir.path, "cache.sqlite");
   const adapter = dir.own(
     createRealAdapter({
@@ -122,7 +121,6 @@ test("取得は取得ジョブ・fetch-by-code・作品の取得の3経路で、
     },
   });
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
 
@@ -196,7 +194,6 @@ test("同期の取得はカバーが期限内に取れなくてもカバーな�
 
 test("取得は同じRJコードを持つ全作品の投影を更新する（3経路とも）", async (t) => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   let gone = true;
   let now = 1_000;
   const { adapter } = setup(
@@ -237,7 +234,6 @@ test("取得は同じRJコードを持つ全作品の投影を更新する（3�
 
 test("同じRJコードにmissingや壊れた作品が混ざっても、取得は成功し他の作品の投影は更新される", async (t) => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const { adapter } = setup(t, { html: () => htmlResponse("gone", 404) });
   const copyDir = join(lib.root, "dlsite", "RJ900002_複製");
   cpSync(join(lib.root, "dlsite", "RJ900002_既存メタ"), copyDir, { recursive: true });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { THUMBNAIL_WIDTHS } from "@mimimilli/shared";
 import sharp from "sharp";
 import {
@@ -14,13 +14,12 @@ import {
 } from "../../src/adapters/real/thumbnailCache.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
-function setup(t: TestContext): {
+function setup(): {
   baseDir: string;
   cacheDir: string;
   cache: ThumbnailCache;
 } {
   const directory = makeTestDirectory("thumbnail-gc");
-  t.after(directory.cleanup);
   return {
     baseDir: directory.path,
     cacheDir: join(directory.path, "cache"),
@@ -37,8 +36,8 @@ async function writeCoverJpeg(
     .toFile(path);
 }
 
-test("validNames に含まれるキャッシュは温存される", async (t) => {
-  const { baseDir, cacheDir } = setup(t);
+test("validNames に含まれるキャッシュは温存される", async () => {
+  const { baseDir, cacheDir } = setup();
   const coverPath = join(baseDir, "cover.jpg");
   writeFileSync(coverPath, "dummy content for stat only");
 
@@ -58,8 +57,8 @@ test("validNames に含まれるキャッシュは温存される", async (t) =>
   }
 });
 
-test("旧mtimeキーのキャッシュファイルは新しい validNames で削除される", async (t) => {
-  const { baseDir, cacheDir, cache } = setup(t);
+test("旧mtimeキーのキャッシュファイルは新しい validNames で削除される", async () => {
+  const { baseDir, cacheDir, cache } = setup();
   const coverPath = join(baseDir, "cover.jpg");
   await writeCoverJpeg(coverPath, { r: 10, g: 20, b: 30 });
 
@@ -81,8 +80,8 @@ test("旧mtimeキーのキャッシュファイルは新しい validNames で削
   for (const p of oldThumbnailPaths) assert.ok(!existsSync(p), "旧キーのファイルは削除済み");
 });
 
-test("孤児の .webp は削除され、生成中の .tmp- は残り、古い .tmp- だけ削除される", async (t) => {
-  const { cacheDir } = setup(t);
+test("孤児の .webp は削除され、生成中の .tmp- は残り、古い .tmp- だけ削除される", async () => {
+  const { cacheDir } = setup();
   mkdirSync(cacheDir, { recursive: true });
   const freshTmp = join(cacheDir, "deadbeef.webp.tmp-123-0");
   const staleTmp = join(cacheDir, "deadbeef.webp.tmp-123-1");
@@ -102,8 +101,8 @@ test("孤児の .webp は削除され、生成中の .tmp- は残り、古い .t
   assert.ok(!existsSync(orphanWebp));
 });
 
-test("cacheDirがまだ作成されていない場合は削除0件で終える", async (t) => {
-  const { cacheDir } = setup(t);
+test("cacheDirがまだ作成されていない場合は削除0件で終える", async () => {
+  const { cacheDir } = setup();
   const result = await gcThumbnailCache(cacheDir, new Set());
   assert.deepEqual(result, { deleted: 0, kept: 0 });
 });

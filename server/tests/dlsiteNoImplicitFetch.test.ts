@@ -71,9 +71,8 @@ async function assertNoDlsiteJob(app: ReturnType<typeof createApp>) {
   assert.equal((await (await app.request("/api/dlsite/jobs/current")).json()).job, null);
 }
 
-test("スキャン完了・候補登録・作品登録3経路・root再設定のどれもDLsiteへ通信せず、取得ジョブも作らない（real）", async (t) => {
+test("スキャン完了・候補登録・作品登録3経路・root再設定のどれもDLsiteへ通信せず、取得ジョブも作らない（real）", async () => {
   const directory = makeTestDirectory("dlsite-no-implicit-fetch");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   writeMetaWork(join(root, "owned"));
   writePlainWork(join(root, "RJ900003_候補"));
@@ -180,12 +179,8 @@ test("スキャン完了・root再設定でDLsite取得ジョブが作られな�
   await assertNoDlsiteJob(app);
 });
 
-async function setupApplyAdapter(
-  t: { after: (fn: () => void) => void },
-  options: { coverFails?: boolean; clock?: () => number } = {},
-) {
+async function setupApplyAdapter(options: { coverFails?: boolean; clock?: () => number } = {}) {
   const directory = makeTestDirectory("dlsite-apply-no-http");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   writeMetaWork(join(root, "owned"));
   const calls = { html: 0, cover: 0 };
@@ -228,8 +223,8 @@ async function fetchThenApplyBody(app: ReturnType<typeof createApp>) {
   };
 }
 
-test("作品詳細の適用はキャッシュから読み、DLsiteへ通信しない（real）", async (t) => {
-  const { app, calls } = await setupApplyAdapter(t);
+test("作品詳細の適用はキャッシュから読み、DLsiteへ通信しない（real）", async () => {
+  const { app, calls } = await setupApplyAdapter();
   const body = await fetchThenApplyBody(app);
   const callsAfterFetch = { ...calls };
   assert.ok(callsAfterFetch.html > 0 && callsAfterFetch.cover > 0);
@@ -242,8 +237,8 @@ test("作品詳細の適用はキャッシュから読み、DLsiteへ通信し�
   assert.deepEqual(calls, callsAfterFetch);
 });
 
-test("カバーの先取りに失敗していても適用は成功し、カバー以外を反映して通信しない（real）", async (t) => {
-  const { app, calls, root } = await setupApplyAdapter(t, { coverFails: true });
+test("カバーの先取りに失敗していても適用は成功し、カバー以外を反映して通信しない（real）", async () => {
+  const { app, calls, root } = await setupApplyAdapter({ coverFails: true });
   const body = await fetchThenApplyBody(app);
   const callsAfterFetch = { ...calls };
 
@@ -257,9 +252,9 @@ test("カバーの先取りに失敗していても適用は成功し、カバ�
   assert.deepEqual(calls, callsAfterFetch);
 });
 
-test("キャッシュのTTLが切れた適用は409 dlsite_refetch_requiredで、通信しない（real）", async (t) => {
+test("キャッシュのTTLが切れた適用は409 dlsite_refetch_requiredで、通信しない（real）", async () => {
   let now = Date.now();
-  const { app, calls } = await setupApplyAdapter(t, { clock: () => now });
+  const { app, calls } = await setupApplyAdapter({ clock: () => now });
   const body = await fetchThenApplyBody(app);
   const callsAfterFetch = { ...calls };
   now += 365 * 24 * 60 * 60 * 1000;

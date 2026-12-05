@@ -9,10 +9,11 @@ const scanLogger = getCategoryLogger("scan");
 
 export type FileScanWorkerResult = ScanExecutionResult;
 
-const activeWorkers = new Map<Worker, () => void>();
+const activeWorkers = new Map<Worker, () => Promise<void>>();
 
-export function terminateScanWorkers(): void {
-  for (const stop of activeWorkers.values()) stop();
+/** 実行中のスキャンWorkerを止め、各Workerのスレッドが終わるまで待つ（開いたままのDBを残さない） */
+export async function terminateScanWorkers(): Promise<void> {
+  await Promise.all([...activeWorkers.values()].map((stop) => stop()));
 }
 
 function reconstructWorkerError(
@@ -122,9 +123,13 @@ export async function runFileScanInWorker(
       cleanup();
       fn();
     };
-    activeWorkers.set(worker, () =>
-      settle(() => rejectResult(new DOMException("スキャンはキャンセルされました", "AbortError"))),
-    );
+    activeWorkers.set(worker, () => {
+      const closed = new Promise<void>((resolve) => {
+        worker.addEventListener("close", () => resolve(), { once: true });
+      });
+      settle(() => rejectResult(new DOMException("スキャンはキャンセルされました", "AbortError")));
+      return closed;
+    });
     if (options.signal?.aborted) abort();
     options.signal?.addEventListener("abort", abort, { once: true });
     worker.addEventListener("message", onMessage);

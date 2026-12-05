@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import type { DlsiteCacheResolution, WorkSummary } from "@mimimilli/shared";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { createRealAdapter } from "../src/adapters/real/index.ts";
@@ -114,9 +114,8 @@ test("updateDlsiteState: スキップ切替は取得失敗表示より優先さ�
   assert.equal(after?.dlsite.error, null);
 });
 
-async function setupRealWithCachedFailure(t: TestContext) {
+async function setupRealWithCachedFailure() {
   const dir = makeTestDirectory("dlsite-update-state-contract");
-  t.after(dir.cleanup);
   const root = join(dir.path, "library");
   const workDir = join(root, `${RJ_CODE}_テスト作品`);
   mkdirSync(workDir, { recursive: true });
@@ -165,8 +164,8 @@ async function setupRealWithCachedFailure(t: TestContext) {
   return { adapter, workId };
 }
 
-test("updateDlsiteState: 同じRJコードの再送信は取得失敗表示を保持する（real）", async (t) => {
-  const { adapter, workId } = await setupRealWithCachedFailure(t);
+test("updateDlsiteState: 同じRJコードの再送信は取得失敗表示を保持する（real）", async () => {
+  const { adapter, workId } = await setupRealWithCachedFailure();
   const snapshot = await adapter.getWorkEditSnapshot(workId);
   assert.equal(snapshot?.dlsite.status, "none"); // meta linkageはcacheの失敗を持たない
   await adapter.updateDlsiteState(workId, {
@@ -178,8 +177,8 @@ test("updateDlsiteState: 同じRJコードの再送信は取得失敗表示を�
   assert.ok(after?.dlsite.error);
 });
 
-test("updateDlsiteState: RJコード変更は取得失敗表示をリセットする（real）", async (t) => {
-  const { adapter, workId } = await setupRealWithCachedFailure(t);
+test("updateDlsiteState: RJコード変更は取得失敗表示をリセットする（real）", async () => {
+  const { adapter, workId } = await setupRealWithCachedFailure();
   const snapshot = await adapter.getWorkEditSnapshot(workId);
   await adapter.updateDlsiteState(workId, {
     sourceRevision: snapshot!.sourceRevision,
@@ -190,8 +189,8 @@ test("updateDlsiteState: RJコード変更は取得失敗表示をリセット�
   assert.equal(after?.dlsite.error, null);
 });
 
-test("updateDlsiteState: スキップ切替は取得失敗表示より優先される（real）", async (t) => {
-  const { adapter, workId } = await setupRealWithCachedFailure(t);
+test("updateDlsiteState: スキップ切替は取得失敗表示より優先される（real）", async () => {
+  const { adapter, workId } = await setupRealWithCachedFailure();
   const snapshot = await adapter.getWorkEditSnapshot(workId);
   await adapter.updateDlsiteState(workId, {
     sourceRevision: snapshot!.sourceRevision,

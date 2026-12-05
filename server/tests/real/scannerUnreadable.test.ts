@@ -51,7 +51,6 @@ test(
   { skip: skipOnWindows },
   async (t) => {
     const directory = makeTestDirectory("scan-root-unreadable");
-    t.after(directory.cleanup);
     const root = join(directory.path, "lib");
     const workDir = join(root, "work");
     const workId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -85,7 +84,6 @@ test(
   { skip: skipOnWindows },
   async (t) => {
     const directory = makeTestDirectory("scan-subtree-unreadable");
-    t.after(directory.cleanup);
     const root = join(directory.path, "lib");
     const accessibleDir = join(root, "accessible");
     const blockedDir = join(root, "blocked", "nested");
@@ -126,7 +124,6 @@ test(
   { skip: skipOnWindows },
   async (t) => {
     const directory = makeTestDirectory("scan-subtree-missing-still-works");
-    t.after(directory.cleanup);
     const root = join(directory.path, "lib");
     const accessibleDir = join(root, "accessible");
     const blockedDir = join(root, "blocked");

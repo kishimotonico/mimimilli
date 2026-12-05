@@ -84,30 +84,32 @@ async function runContendedWrite(input: BusyTimeoutWriteInput): Promise<{
     await opened;
 
     const locker = new Database(input.userPath);
-    locker.exec("BEGIN IMMEDIATE");
-    locker.run("UPDATE work_states SET bookmarked = 0 WHERE work_id = ?", [input.workId]);
+    try {
+      locker.exec("BEGIN IMMEDIATE");
+      locker.run("UPDATE work_states SET bookmarked = 0 WHERE work_id = ?", [input.workId]);
 
-    const resultPromise = waitForWorkerMessage(worker, ["result"], "write").then((event) => ({
-      ok: event.ok === true,
-      elapsedMs: event.elapsedMs ?? 0,
-      message: event.message,
-    }));
-    const attempting = waitForWorkerMessage(worker, ["attempting"], "attempt write");
-    worker.postMessage({ type: "write" });
-    await attempting;
-    await new Promise((resolve) => setTimeout(resolve, LOCK_HOLD_MS));
-    locker.exec("COMMIT");
-    locker.close();
+      const resultPromise = waitForWorkerMessage(worker, ["result"], "write").then((event) => ({
+        ok: event.ok === true,
+        elapsedMs: event.elapsedMs ?? 0,
+        message: event.message,
+      }));
+      const attempting = waitForWorkerMessage(worker, ["attempting"], "attempt write");
+      worker.postMessage({ type: "write" });
+      await attempting;
+      await new Promise((resolve) => setTimeout(resolve, LOCK_HOLD_MS));
+      locker.exec("COMMIT");
 
-    return await resultPromise;
+      return await resultPromise;
+    } finally {
+      locker.close(true);
+    }
   } finally {
     worker.terminate();
   }
 }
 
-test("openDb接続にbusy_timeoutが設定される", (t) => {
+test("openDb接続にbusy_timeoutが設定される", () => {
   const directory = makeTestDirectory("busy-timeout-pragma");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.sqlite");
   const userPath = join(directory.path, "user.sqlite");
   const db = directory.own(openDb({ kind: "files", catalogPath, userPath }));
@@ -115,9 +117,8 @@ test("openDb接続にbusy_timeoutが設定される", (t) => {
   assert.equal(catalog.timeout, SQLITE_BUSY_TIMEOUT_MS);
 });
 
-test("別接続が書き込みロックを保持中でもbusy_timeoutにより書き込みが待機して成功する", async (t) => {
+test("別接続が書き込みロックを保持中でもbusy_timeoutにより書き込みが待機して成功する", async () => {
   const directory = makeTestDirectory("busy-timeout-write");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.sqlite");
   const userPath = join(directory.path, "user.sqlite");
   const input = { catalogPath, userPath, workId: WORK_ID };

@@ -1,9 +1,11 @@
 ---
 id: TASK-478.3
 title: Windows で sharp が直前に読んだ画像ファイルを上書きできない件を確かめて直す
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@claude'
 created_date: '2026-12-05 17:38'
+updated_date: '2026-12-05 21:27'
 labels:
   - ci
   - test
@@ -22,7 +24,7 @@ CI run 47547636552 の Windows で thumbnail.test.ts:188,203 と thumbnailGc.tes
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Windows 上で、サムネイル生成のあと元画像を上書き・削除できるかを確かめ、本番に影響があるかが実装メモにある
-- [ ] #2 影響があれば本番のサムネイル生成が元画像を掴みっぱなしにしない形になっている
-- [ ] #3 Windows の CI で thumbnail 系のテストが通る
+- [x] #1 Windows 上で、サムネイル生成のあと元画像を上書き・削除できるかを確かめ、本番に影響があるかが実装メモにある
+- [x] #2 影響があれば本番のサムネイル生成が元画像を掴みっぱなしにしない形になっている
+- [x] #3 Windows の CI で thumbnail 系のテストが通る
 <!-- AC:END -->

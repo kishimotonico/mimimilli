@@ -33,9 +33,8 @@ function snapshotTree(root: string): string[] {
   return snapshot.sort();
 }
 
-test("候補一覧は最後のスキャン結果を返し、再帰走査しない", async (t) => {
+test("候補一覧は最後のスキャン結果を返し、再帰走査しない", async () => {
   const directory = makeTestDirectory("scan-candidates-cache");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const initial = join(root, "初期候補");
   mkdirSync(initial, { recursive: true });
@@ -63,9 +62,8 @@ test("候補一覧は最後のスキャン結果を返し、再帰走査しな�
   );
 });
 
-test("選択した候補だけを登録し、除外した候補は以後返さない", async (t) => {
+test("選択した候補だけを登録し、除外した候補は以後返さない", async () => {
   const directory = makeTestDirectory("scan-candidates");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const selected = join(root, "選択作品");
   const excluded = join(root, "除外作品");
@@ -110,9 +108,8 @@ test("選択した候補だけを登録し、除外した候補は以後返さ�
   );
 });
 
-test("root変更後の候補登録・除外はCandidatePoolChangedErrorで拒否する", async (t) => {
+test("root変更後の候補登録・除外はCandidatePoolChangedErrorで拒否する", async () => {
   const directory = makeTestDirectory("scan-candidate-root-mismatch");
-  t.after(directory.cleanup);
   const rootA = join(directory.path, "lib-a");
   const rootB = join(directory.path, "lib-b");
   const candidateDirA = join(rootA, "同名候補");
@@ -142,9 +139,8 @@ test("root変更後の候補登録・除外はCandidatePoolChangedErrorで拒否
   await assert.rejects(() => excludeCandidates(adapter, ["同名候補"]), CandidatePoolChangedError);
 });
 
-test("rootフォルダー消失後の候補登録はCandidatePoolChangedError(409)で拒否する", async (t) => {
+test("rootフォルダー消失後の候補登録はCandidatePoolChangedError(409)で拒否する", async () => {
   const directory = makeTestDirectory("scan-candidate-root-missing");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const candidateDir = join(root, "候補作品");
   mkdirSync(candidateDir, { recursive: true });
@@ -173,9 +169,8 @@ test("rootフォルダー消失後の候補登録はCandidatePoolChangedError(40
   assert.equal(response.status, 409);
 });
 
-test("stale候補を含む一括登録は書込み前に全件拒否する", async (t) => {
+test("stale候補を含む一括登録は書込み前に全件拒否する", async () => {
   const directory = makeTestDirectory("scan-candidate-stale-preflight");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const current = join(root, "現在の候補");
   mkdirSync(current, { recursive: true });
@@ -195,9 +190,8 @@ test("stale候補を含む一括登録は書込み前に全件拒否する", asy
   assert.equal(existsSync(join(current, "mimimilli.json")), false);
 });
 
-test("files-kind: 除外→再スキャン→除外解除で候補が復活する", async (t) => {
+test("files-kind: 除外→再スキャン→除外解除で候補が復活する", async () => {
   const directory = makeTestDirectory("scan-candidate-rescan-restore-files");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   mkdirSync(join(root, "除外対象"), { recursive: true });
   mkdirSync(join(root, "他の作品"), { recursive: true });
@@ -232,9 +226,8 @@ test("files-kind: 除外→再スキャン→除外解除で候補が復活す�
   );
 });
 
-test("候補除外はuser DBを再オープンしても保持される", async (t) => {
+test("候補除外はuser DBを再オープンしても保持される", async () => {
   const directory = makeTestDirectory("scan-candidate-exclusion-persistence");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   mkdirSync(join(root, "除外対象"), { recursive: true });
   writeWav(join(root, "除外対象", "track.wav"), 1);
@@ -258,9 +251,8 @@ test("候補除外はuser DBを再オープンしても保持される", async (
   assert.deepEqual(await listCandidates(reopened), []);
 });
 
-test("スキャン候補の親登録は配下の子作品がある場合に失敗し子は残る", async (t) => {
+test("スキャン候補の親登録は配下の子作品がある場合に失敗し子は残る", async () => {
   const directory = makeTestDirectory("scan-candidate-parent-descendants");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const parent = join(root, "親フォルダー");
   const child = join(parent, "子作品");
@@ -299,7 +291,6 @@ test("スキャン候補の親登録は配下の子作品がある場合に失�
 
 test("メタは書けたが投影が済んでいない候補は、候補一覧に戻らない", async (t) => {
   const directory = makeTestDirectory("scan-candidates-written-meta");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const folder = join(root, "投影待ち");
   mkdirSync(folder, { recursive: true });
