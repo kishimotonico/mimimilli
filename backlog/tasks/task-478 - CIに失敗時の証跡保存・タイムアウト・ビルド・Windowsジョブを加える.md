@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-10-02 11:40'
-updated_date: '2026-12-05 16:13'
+updated_date: '2026-12-05 17:38'
 labels:
   - ci
   - test
@@ -25,11 +25,13 @@ ordinal: 536000
 - [x] #1 smoke失敗時にreportとtraceがartifactとして保存される
 - [x] #2 各ジョブにtimeout-minutesが設定され、同一ブランチの古い実行がconcurrencyで取り消される
 - [x] #3 CIでclientのプロダクションビルドが実行される
-- [ ] #4 Windowsランナーでpnpm check && pnpm test が実行される
+- [x] #4 Windowsランナーでpnpm check && pnpm test が実行される
 - [x] #5 rootにpackageManagerが宣言されている
 - [x] #6 列挙した死んだ設定・常にno-opのskipが取り除かれ、oxlintがscriptsとserver/benchも対象にする
 - [ ] #7 Windowsジョブでserverのreal-testsが並列実行され、temp・DB削除のEBUSYなしで通る（TASK-345で残っていたWindows実機確認をここで担う）
 <!-- AC:END -->
+
+
 
 ## Implementation Notes
 
