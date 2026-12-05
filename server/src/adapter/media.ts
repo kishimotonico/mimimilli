@@ -8,10 +8,7 @@ export type CatalogMediaKind = "audio";
  * カバーの条件付きGETを、実体の生成・読み込みより先に判定するための情報。
  * materialize は304を返さない場合だけ呼ばれる。
  */
-export interface CoverDescriptor {
-  etag: string;
-  /** 元ファイルの更新時刻。HTTP-dateへの秒丸めはルートでだけ行う。 */
-  lastModifiedMs: number;
+export interface CoverDescriptor extends CacheValidators {
   materialize(): Promise<MediaLocation>;
 }
 
@@ -39,12 +36,12 @@ export function deriveCoverVersion(
   return createHash("sha256").update(canonical).digest("base64url");
 }
 
-/** カバーrepresentationのvalidator。mtimeはHTTP-dateの精度へ丸める。 */
+/** カバーrepresentationのvalidator。 */
 export function createCoverValidators(
   workId: string,
   width: number | undefined,
   source: { size: number; mtimeMs: number },
-): Pick<CoverDescriptor, "etag" | "lastModifiedMs"> {
+): CacheValidators {
   const digest = deriveCoverVersion(workId, width, source);
   return {
     etag: `W/"mimimilli-cover-v1-${digest}"`,

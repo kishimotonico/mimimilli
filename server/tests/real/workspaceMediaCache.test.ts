@@ -28,7 +28,7 @@ test("workspace media: 200にvalidatorとno-cacheが付く", async (t) => {
   assert.equal(res.status, 200);
   assert.match(res.headers.get("etag") ?? "", /^"[0-9a-z]+-[0-9a-z]+"$/);
   assert.equal(res.headers.get("last-modified"), new Date(1_700_000_000_000).toUTCString());
-  assert.equal(res.headers.get("cache-control"), "no-cache");
+  assert.equal(res.headers.get("cache-control"), "private, no-cache");
 });
 
 test("workspace media: If-None-Matchが一致すると304（Range付きでも）", async (t) => {
@@ -40,6 +40,14 @@ test("workspace media: If-None-Matchが一致すると304（Range付きでも）
   assert.equal(res.status, 304);
   assert.equal(res.headers.get("etag"), etag);
   assert.equal((await res.arrayBuffer()).byteLength, 0);
+});
+
+test("workspace media: 端数ミリ秒のmtimeでもIf-Modified-Sinceだけで304になる", async (t) => {
+  const { app, file } = await setup(t);
+  utimesSync(file, 1_700_000_000.789, 1_700_000_000.789);
+  const lastModified = (await app.request(URL_PATH)).headers.get("last-modified")!;
+  const res = await app.request(URL_PATH, { headers: { "If-Modified-Since": lastModified } });
+  assert.equal(res.status, 304);
 });
 
 test("workspace media: ファイルを書き換えるとETagが変わり200で再取得される", async (t) => {

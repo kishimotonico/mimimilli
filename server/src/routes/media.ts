@@ -99,7 +99,7 @@ export function mediaRoute(adapter: DataAdapter, options: MediaRouteOptions = {}
     const media = await adapter.locateWorkspaceMedia({ kind: "workspace", path: parsed.data.path });
     if (!media) notFound(`ファイルが見つかりません: ${parsed.data.path}`);
     if (media.preview.kind === "unavailable") notFound(`プレビューできません: ${parsed.data.path}`);
-    const headers = { ...validatorHeaders(media.validators), "Cache-Control": "no-cache" };
+    const headers = { ...validatorHeaders(media.validators), "Cache-Control": "private, no-cache" };
     if (
       isNotModified(
         c.req.header("If-None-Match"),
