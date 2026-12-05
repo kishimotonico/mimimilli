@@ -147,7 +147,7 @@ test("AC2: migration途中kill後の再openは完了境界のいずれかの一�
   const reopened = new Database(userPath, { readonly: true });
   const migrationCount = appliedMigrationCount(reopened);
   const hasExclusions = tableExists(reopened, "scan_candidate_exclusions");
-  reopened.close();
+  reopened.close(true);
 
   assert.ok(migrationCount === 5 || migrationCount === 6);
   if (migrationCount === 5) assert.equal(hasExclusions, false);
@@ -285,7 +285,7 @@ test("AC4: ledgerにjournalより新しい未知の履歴があるDBはバック
   assert.equal(existsSync(backupDir), false);
   const reopened = new Database(userPath, { readonly: true });
   assert.equal(appliedMigrationCount(reopened), journalTimes(USER_MIGRATIONS_DIR).length + 1);
-  reopened.close();
+  reopened.close(true);
 });
 
 test("AC4: journalにない新しいledgerエントリでもfail-fastする", () => {
@@ -365,7 +365,7 @@ test("AC5: migration失敗時は旧スキーマのまま起動失敗しpre-migra
   const backupsBeforeFailure = countPreMigrationBackups(backupDir, "user");
   const user = new Database(userPath);
   user.exec("DELETE FROM __drizzle_migrations");
-  user.close();
+  user.close(true);
 
   await captureLogs(
     async (records) => {
@@ -384,7 +384,7 @@ test("AC5: migration失敗時は旧スキーマのまま起動失敗しpre-migra
   const retained = new Database(userPath, { readonly: true });
   assert.equal(appliedMigrationCount(retained), 0);
   assert.ok(tableExists(retained, "work_states"));
-  retained.close();
+  retained.close(true);
   assert.equal(countPreMigrationBackups(backupDir, "user"), backupsBeforeFailure + 1);
   assert.doesNotThrow(() => rmSync(userPath));
 });
@@ -466,7 +466,7 @@ test("createDatabaseBackupはWALを含むDBから一貫した論理スナップ�
     snapshot.query<{ value: string }, []>("SELECT value FROM entries").get()?.value,
     "user",
   );
-  snapshot.close();
+  snapshot.close(true);
 });
 
 test("verifyDatabaseBackupはintegrity_checkのみを検査する", () => {
@@ -538,8 +538,8 @@ test("createDatabaseBackupは同一タイムスタンプで衝突した場合に
     secondSnapshot.query<{ value: string }, []>("SELECT value FROM entries").get()?.value,
     "user-v2",
   );
-  firstSnapshot.close();
-  secondSnapshot.close();
+  firstSnapshot.close(true);
+  secondSnapshot.close(true);
   assert.match(second, /-1\.sqlite$/);
 });
 
