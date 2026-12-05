@@ -19,6 +19,10 @@ const repoRoot = path.resolve(scriptDir, "..");
 const boundaryScript = path.join(scriptDir, "check-layer-boundaries.mjs");
 const oxlintrcPath = path.join(repoRoot, ".oxlintrc.json");
 
+function reportedPathPattern(file) {
+  return new RegExp(`${file.replaceAll(".", "\\.").replaceAll("/", "[\\\\/]")}:`);
+}
+
 function runBoundaryCheck(root = repoRoot) {
   return spawnSync(process.execPath, [boundaryScript], {
     cwd: repoRoot,
@@ -168,7 +172,7 @@ test("oxlint が各レイヤー規則の意図的な違反を検知する", asyn
       const output = `${result.stdout}\n${result.stderr}`;
       assert.notEqual(result.status, 0, output);
       for (const probe of RULE_PROBES) {
-        assert.match(output, new RegExp(`${probe.file.replaceAll(".", "\\.")}:`), probe.name);
+        assert.match(output, reportedPathPattern(probe.file), probe.name);
       }
       assert.match(output, /no-restricted-imports/);
     },
@@ -199,7 +203,7 @@ test("Ark UI の Tooltip は shared/ui/tooltip の外で import できない", a
     const result = runOxlint([root]);
     const output = `${result.stdout}\n${result.stderr}`;
     for (const file of Object.keys(sources)) {
-      assert.match(output, new RegExp(`${file.replaceAll(".", "\\.")}:`), file);
+      assert.match(output, reportedPathPattern(file), file);
     }
     assert.doesNotMatch(output, /__probe_allowed__/);
   } finally {

@@ -51,7 +51,7 @@ function resolveImport(fromFile, specifier) {
 }
 
 function formatViolation({ file, message, specifier }) {
-  const relativeFile = path.relative(repoRoot, file);
+  const relativeFile = path.relative(repoRoot, file).split(path.sep).join("/");
   return `${relativeFile}: ${message} (${specifier})`;
 }
 

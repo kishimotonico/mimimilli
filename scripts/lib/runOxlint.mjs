@@ -1,4 +1,4 @@
-// oxlint を pnpm・シェルを介さず node で直接起動する（Windows の pnpm.cmd 問題を避ける）。
+// oxlint を pnpm・シェルを介さず node で直接起動する（Windows では pnpm.cmd をシェルなしで起動できないため）。
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
