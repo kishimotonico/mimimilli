@@ -45,10 +45,6 @@ vi.mock("../../src/features/library/ui/preview/WorkInfoPanel", () => ({
 vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
   WorkStatusWarnings: () => null,
 }));
-vi.mock("../../src/entities/settings/useSettingsQuery", () => ({
-  useRootFolder: () => "/library",
-  useRootFolderOrNull: () => "/library",
-}));
 vi.mock("../../src/features/library/ui/preview/useWorkPageEditor", () => ({
   useWorkPageEditor: (work: Work) => ({
     snapshot: null,

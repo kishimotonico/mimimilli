@@ -1,5 +1,5 @@
 // 作品一覧の純粋関数（ソート・統計・検索語の一致）。条件の評価は condition.ts。
-import { toWorkListItem } from "@mimimilli/shared";
+import { relativeToRoot, toWorkListItem } from "@mimimilli/shared";
 import type { CollectionStats, SortId, WorksPage, WorkSummary } from "@mimimilli/shared";
 import { compareJapaneseSortKeys, compareUtf8Bytes, japaneseSortKey } from "./japaneseSortKey.ts";
 import { sortByRandomOrder } from "./randomOrder.ts";
@@ -9,7 +9,7 @@ export type WorkSummaryPage = Omit<WorksPage, "items"> & { items: WorkSummary[] 
 
 export function toWorksPage(page: WorkSummaryPage, root: string): WorksPage {
   return {
-    items: page.items.map((work) => toWorkListItem(work, root)),
+    items: page.items.map((work) => toWorkListItem(work, relativeToRoot(work.physicalPath, root))),
     total: page.total,
     stats: page.stats,
   };

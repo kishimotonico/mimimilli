@@ -150,7 +150,7 @@ export function createWorkMethods(deps: {
     verified: ReturnType<typeof mutateVerifiedMetaSource>,
   ): Promise<WorkSourceMutationResult | null> {
     if (!verified) return null;
-    return projectVerifiedSource(scanner, verified);
+    return projectVerifiedSource(scanner, verified, requireRoot());
   }
 
   /** 単体・一括のタグ操作の共通処理。値が変わったときだけ正本を書き、changed で知らせる。作品が無ければ verified は null */
@@ -180,7 +180,7 @@ export function createWorkMethods(deps: {
     mode: "add" | "remove",
   ): Promise<WorkSourceMutationResult | null> {
     const { verified } = writeWorkTag(id, tag, mode);
-    return verified ? projectVerifiedSource(scanner, verified) : null;
+    return verified ? projectVerifiedSource(scanner, verified, requireRoot()) : null;
   }
 
   /**
@@ -287,17 +287,17 @@ export function createWorkMethods(deps: {
     },
 
     async getWork(id: string): Promise<Work | null> {
-      return getWorkFromCatalog(query, id);
+      return getWorkFromCatalog(query, id, requireRoot());
     },
 
     async prepareWorkPlayback(id: string): Promise<Work | null> {
-      return getWorkWithLiveProbe(db, query, catalog, id);
+      return getWorkWithLiveProbe(db, query, catalog, id, requireRoot());
     },
 
     async getWorkEditSnapshot(id: string): Promise<WorkEditSnapshot | null> {
       const verified = readVerifiedEditSource(catalog, id);
       if (!verified) return null;
-      return toEditSnapshot(verified.source, verified.physicalPath);
+      return toEditSnapshot(verified.source, verified.physicalPath, requireRoot());
     },
 
     async getWorkRegisterPreview(path: WorkspacePath): Promise<WorkRegisterPreview | null> {
@@ -366,7 +366,7 @@ export function createWorkMethods(deps: {
       catalog.replaceIdentityConflicts(
         removeIdentityConflictPath(catalog.listIdentityConflicts(), diagnostic.workId, body.path),
       );
-      return mutationResultFromOutcome(toEditSnapshot(updated, physicalPath), outcome!);
+      return mutationResultFromOutcome(toEditSnapshot(updated, physicalPath, root), outcome!);
     },
 
     async projectWorkSource(path: WorkspacePath): Promise<WorkSourceMutationResult | null> {
@@ -386,20 +386,20 @@ export function createWorkMethods(deps: {
       if (existing && existing.metaPath !== metaPath && existing.status !== "missing") {
         recordIdentityConflict(source.meta.id, existing.metaPath, metaPath);
         return {
-          snapshot: toEditSnapshot(source, physicalPath),
+          snapshot: toEditSnapshot(source, physicalPath, root),
           projection: { status: "pending", reason: "identity_conflict" },
         };
       }
       try {
         const outcome = await scanner.projectPrepared(prepareSingleMeta(metaPath, source));
-        return mutationResultFromOutcome(toEditSnapshot(source, physicalPath), outcome);
+        return mutationResultFromOutcome(toEditSnapshot(source, physicalPath, root), outcome);
       } catch (error) {
         scanLogger.error("作品の一覧反映に失敗しました", {
           workId: source.meta.id,
           error: errorMessage(error),
         });
         return {
-          snapshot: toEditSnapshot(source, physicalPath),
+          snapshot: toEditSnapshot(source, physicalPath, root),
           projection: { status: "pending", reason: "error" },
         };
       }
@@ -533,7 +533,7 @@ export function createWorkMethods(deps: {
 
     async clearPlayHistory(id: string): Promise<PlayHistory | null> {
       if (!catalog.workExists(id)) return null;
-      const resume = getWorkFromCatalog(query, id)?.resume ?? null;
+      const resume = getWorkFromCatalog(query, id, requireRoot())?.resume ?? null;
       const cleared = user.clearPlayHistory(id);
       return cleared ? { resume, lastPlayedAt: cleared.lastPlayedAt } : null;
     },

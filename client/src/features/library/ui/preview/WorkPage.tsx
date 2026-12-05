@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSetAtom } from "jotai";
-import { relativeToRoot, type NormalizedTag, type Work } from "@mimimilli/shared";
+import type { NormalizedTag, Work } from "@mimimilli/shared";
 import { openWorkInFilesAtom } from "../../../../entities/file-system/model/navigationAtoms";
 import type {
   BookmarkWorkMutation,
@@ -25,8 +25,6 @@ import { WorkTags } from "./WorkTags";
 import { WorkTitleEditor } from "./WorkTitleEditor";
 import { WorkTrackList } from "./WorkTrackList";
 import { WorkSourcePatchBlockedNotice } from "./WorkSourcePatchBlockedNotice";
-import { useRootFolderOrNull } from "../../../../entities/settings/useSettingsQuery";
-import { projectionWorkspacePath } from "../../../../entities/work/sourceMutation";
 import { SourceProjectionNotice } from "../../../../entities/work/ui/SourceProjectionNotice";
 
 const BAND_COVER_PX = 26;
@@ -61,12 +59,11 @@ export function WorkPage({
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
   const editor = useWorkPageEditor(work);
-  const rootFolder = useRootFolderOrNull();
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const statusLabel = getWorkStatusLabel(work.status);
   const openFiles = () =>
     openWorkInFiles({
-      relativePath: relativeToRoot(work.physicalPath, playback.rootFolder),
+      relativePath: work.relativePath,
       status: work.status,
       placementKind: work.placementKind,
     });
@@ -90,11 +87,7 @@ export function WorkPage({
             <WorkSourcePatchBlockedNotice message={editor.blockedMessage} />
             <SourceProjectionNotice
               projection={editor.projection}
-              path={
-                rootFolder && editor.snapshot
-                  ? projectionWorkspacePath(editor.snapshot, rootFolder)
-                  : null
-              }
+              path={editor.snapshot?.relativePath ?? null}
               onProjected={(result) => editor.noteProjection(result.projection)}
             />
             <WorkPageActions

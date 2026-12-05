@@ -219,16 +219,39 @@ export function toWorkListItemDlsite(dlsite: DlsiteState): WorkListItemDlsite {
   return { rjCode: dlsite.rjCode, status: dlsite.status };
 }
 
-/** 絶対パス physicalPath をライブラリルート root からの相対パスへ変換する。
- *  physicalPath は必ず root 配下という前提（カタログの正本はスキャン時に root 配下でのみ書かれる）。
- *  区切り文字はどちらも "/" へ正規化してから比較する。 */
+/** 絶対パス physicalPath をライブラリルート root からの相対パスへ変換する。root 外と相対パスは throw する。 */
 export function relativeToRoot(physicalPath: string, root: string): WorkspacePath {
+  const relative = relativeWithinRoot(physicalPath, root);
+  if (relative === null) {
+    throw new Error(
+      `ライブラリルート配下の絶対パスではありません: ${physicalPath}（root: ${root}）`,
+    );
+  }
+  return relative;
+}
+
+/** relativeToRoot と同じ変換で、root 外と相対パスを throw せず null にする */
+export function relativeWithinRoot(physicalPath: string, root: string): WorkspacePath | null {
+  if (!isWithinRoot(physicalPath, root)) return null;
   const normalizedPath = toSlashPathWithoutTrailingSlash(physicalPath);
   const normalizedRoot = toSlashPathWithoutTrailingSlash(root);
-  const stripped = normalizedPath.startsWith(normalizedRoot)
-    ? normalizedPath.slice(normalizedRoot.length)
-    : normalizedPath;
-  return workspacePath(stripped.replace(/^\/+/, ""));
+  return workspacePath(normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, ""));
+}
+
+/**
+ * 絶対パス path が root 自身か配下かを、正規化済みの文字列で判定する（API・DB・fixture の文字列用）。
+ * 区切りは "/" に揃え、境界は区切りで見る。ドライブ文字つきと UNC（\\ 始まり）の root は大文字小文字を区別しない。
+ * 実ファイルシステムのパスで .. や大文字小文字の解決が要るときは server の isPathWithin を使う。
+ */
+export function isWithinRoot(path: string, root: string): boolean {
+  if (!/^(?:[\\/]|[A-Za-z]:)/.test(path)) return false;
+  const normalizedRoot = toSlashPathWithoutTrailingSlash(root);
+  const fold = /^(?:[A-Za-z]:|\/\/)/.test(normalizedRoot)
+    ? (value: string) => value.toLowerCase()
+    : (value: string) => value;
+  const comparedPath = fold(toSlashPathWithoutTrailingSlash(path));
+  const comparedRoot = fold(normalizedRoot);
+  return comparedPath === comparedRoot || comparedPath.startsWith(`${comparedRoot}/`);
 }
 
 const CIRCLE_TAG_PREFIXES = ["サークル/", "circle/"];
@@ -245,8 +268,8 @@ export function extractCircleName(tags: string[]): string | null {
   return circleTag ? circleTag.slice(circleTag.indexOf("/") + 1) : null;
 }
 
-/** WorkSummary を一覧用の公開契約へ投影する。root はライブラリルート（絶対パス）。 */
-export function toWorkListItem(work: WorkSummary, root: string): WorkListItem {
+/** WorkSummary を一覧用の公開契約へ投影する。relativePath は作品のライブラリルートからの相対パス。 */
+export function toWorkListItem(work: WorkSummary, relativePath: WorkspacePath): WorkListItem {
   return {
     id: work.id,
     title: work.title,
@@ -258,7 +281,7 @@ export function toWorkListItem(work: WorkSummary, root: string): WorkListItem {
     bookmarked: work.bookmarked,
     lastPlayedAt: work.lastPlayedAt,
     circleName: extractCircleName(work.tags),
-    relativePath: relativeToRoot(work.physicalPath, root),
+    relativePath,
     dlsite: toWorkListItemDlsite(work.dlsite),
   };
 }
@@ -360,6 +383,8 @@ export function refineWorkCoverFields(
 export const workSchema = workSummarySchema
   .omit({ trackCount: true })
   .extend({
+    /** 作品自身のライブラリルートからの相対パス（WorkListItem.relativePath と同じ形）。サーバーがルートとセットで計算する */
+    relativePath: workspacePathSchema,
     coverKind: coverKindSchema,
     coverImage: z.string().nullable(),
     defaultPlaylistId: uuidV4Schema.nullable(),
@@ -372,6 +397,9 @@ export const workSchema = workSummarySchema
     refineWorkCoverFields(work, ctx);
   });
 export type Work = z.infer<typeof workSchema>;
+
+/** カタログへ保存する作品。relativePath は読み出すときにルートとセットで導く値なので持たない */
+export type WorkRecord = Omit<Work, "relativePath">;
 
 /** 詳細作品から一覧と同じデフォルトプレイリスト基準のトラック数を求める。 */
 export function getDefaultPlaylistTrackCount(

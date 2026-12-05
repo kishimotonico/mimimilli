@@ -18,7 +18,7 @@ import type {
   TagPrefix,
   TagPrefixCreate,
   TagPrefixUpdate,
-  Work,
+  WorkRecord,
 } from "@mimimilli/shared";
 import { UnreadableSmartFolderError, type UnreadableSmartFolderRow } from "../../errors.ts";
 import type { SmartFolderInsert, SmartFolderUpdateResult } from "../../adapter/smartFolder.ts";
@@ -39,7 +39,7 @@ export class UserWorkStateRepository {
     this.db = db;
   }
 
-  upsertWorkUserState(work: Work): void {
+  upsertWorkUserState(work: WorkRecord): void {
     this.db.user
       .insert(workStates)
       .values({

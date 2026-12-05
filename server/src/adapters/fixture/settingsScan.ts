@@ -1,4 +1,9 @@
-import { META_FILE_NAME, planDlsiteRegistration, relativeToRoot } from "@mimimilli/shared";
+import {
+  META_FILE_NAME,
+  isWithinRoot,
+  planDlsiteRegistration,
+  relativeWithinRoot,
+} from "@mimimilli/shared";
 import type {
   ScanCandidateFolder,
   ScanDiagnostics,
@@ -16,7 +21,7 @@ import type {
   StoredSettings,
 } from "../../adapter/index.ts";
 import type { FixtureWorkRecord } from "./data.ts";
-import { isFsPathWithin, normalizeFsPath } from "./fsResolve.ts";
+import { normalizeFsPath } from "./fsResolve.ts";
 import { identityConflictMetaPathOf } from "./identityConflictPaths.ts";
 import { checkWorkPlacement } from "./playback.ts";
 import { FIXTURE_UNREADABLE_ROOT } from "./scenarios.ts";
@@ -39,10 +44,7 @@ function sleep(ms: number): Promise<void> {
 
 /** 行方不明になる前のroot相対path。rootの外にあった作品は null */
 function previousPathOf(state: FixtureState, physicalPath: string): WorkspacePath | null {
-  const rootAbs = normalizeFsPath(requireFixtureRoot(state));
-  return isFsPathWithin(rootAbs, normalizeFsPath(physicalPath))
-    ? relativeToRoot(physicalPath, rootAbs)
-    : null;
+  return relativeWithinRoot(physicalPath, requireFixtureRoot(state));
 }
 
 function describeMissingWorks(state: FixtureState, rjCode: string | null) {
@@ -64,21 +66,21 @@ function describeMissingWorks(state: FixtureState, rjCode: string | null) {
 function availabilityOf(state: FixtureState): CandidateAvailability {
   const excluded = new Set(state.scanCandidateExclusions);
   const rootAbs = normalizeFsPath(requireFixtureRoot(state));
-  const workPaths = state.works.map((work) => normalizeFsPath(work.physicalPath));
+  const workPaths = state.works.map((work) => work.physicalPath);
   return (folder) => {
     if (excluded.has(folder.path)) return false;
-    const folderAbs = normalizeFsPath(`${rootAbs}/${folder.path}`);
-    return !workPaths.some((workPath) => isFsPathWithin(workPath, folderAbs));
+    const folderAbs = `${rootAbs}/${folder.path}`;
+    return !workPaths.some((workPath) => isWithinRoot(folderAbs, workPath));
   };
 }
 
 /** 作品（自分自身か祖先フォルダー）に覆われたフォルダーは候補プールに入らない（realの走査と同じ） */
 function candidatePoolOf(state: FixtureState): ScanCandidateFolder[] {
   const rootAbs = normalizeFsPath(requireFixtureRoot(state));
-  const workPaths = state.works.map((work) => normalizeFsPath(work.physicalPath));
+  const workPaths = state.works.map((work) => work.physicalPath);
   return state.scanCandidatePool.filter((folder) => {
-    const folderAbs = normalizeFsPath(`${rootAbs}/${folder.path}`);
-    return !workPaths.some((workPath) => isFsPathWithin(workPath, folderAbs));
+    const folderAbs = `${rootAbs}/${folder.path}`;
+    return !workPaths.some((workPath) => isWithinRoot(folderAbs, workPath));
   });
 }
 
@@ -155,8 +157,8 @@ async function runPseudoScan(
 /** root配下にない作品をworksから外し、root配下に戻った作品をworksへ戻す。 */
 function reattachWorksForRoot(state: FixtureState, rootFolder: string): void {
   const all = [...state.works, ...state.detachedWorks];
-  state.works = all.filter((work) => isFsPathWithin(rootFolder, work.physicalPath));
-  state.detachedWorks = all.filter((work) => !isFsPathWithin(rootFolder, work.physicalPath));
+  state.works = all.filter((work) => isWithinRoot(work.physicalPath, rootFolder));
+  state.detachedWorks = all.filter((work) => !isWithinRoot(work.physicalPath, rootFolder));
 }
 
 export function createSettingsScanMethods(

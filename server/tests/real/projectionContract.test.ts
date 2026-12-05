@@ -50,7 +50,7 @@ test("既存作品の空RJコードはフルscanでもmimimilli.jsonを書き換
   await scanner.scan(root, { full: true });
 
   assert.equal(readFileSync(metaPath).equals(before), true);
-  assert.equal((await getTestWork(db, id))?.dlsite.rjCode, null);
+  assert.equal((await getTestWork(db, id, root))?.dlsite.rjCode, null);
 });
 
 test("単作品投影はmimimilli.jsonのbytesを変えない", async () => {
@@ -74,7 +74,7 @@ test("単作品投影はmimimilli.jsonのbytesを変えない", async () => {
   );
   assert.equal(outcome.status, "published");
   assert.equal(readFileSync(metaPath).equals(before), true);
-  assert.equal((await getTestWork(db, id))?.dlsite.rjCode, null);
+  assert.equal((await getTestWork(db, id, root))?.dlsite.rjCode, null);
 });
 
 test("候補登録は検出コードを1回の正本書込みに含め、直後のフルscanはbytesを変えない", async () => {
@@ -148,7 +148,7 @@ test("単作品投影は公開前にsourceが変わったらunpublishedで旧cat
   assert.equal(outcome.reason, "source_changed");
   assert.equal(outcome.snapshot.sourceRevision, snapshot.sourceRevision);
   assert.notEqual(outcome.currentSourceRevision, snapshot.sourceRevision);
-  assert.equal((await getTestWork(db, id))?.title, "before");
+  assert.equal((await getTestWork(db, id, root))?.title, "before");
   const after = db.sqlite
     .query("SELECT source_revision AS revision, title FROM works WHERE id = ?")
     .get(id) as { revision: string; title: string };

@@ -12,7 +12,7 @@ import {
   type GroupValueItem,
   type GroupBy,
   type GroupSortId,
-  type Work,
+  type WorkRecord,
   type WorkSummary,
 } from "@mimimilli/shared";
 import { deriveCoverVersion } from "../../src/adapter/media.ts";
@@ -116,7 +116,7 @@ function summary(index: number): WorkSummary {
   });
 }
 
-function fullWork(item: WorkSummary): Work {
+function fullWork(item: WorkSummary): WorkRecord {
   const { trackCount, ...rest } = item;
   const { coverKind, coverImage } = coverFieldsFromCover(item.cover);
   const playlistId = crypto.randomUUID();

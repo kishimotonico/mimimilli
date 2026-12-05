@@ -57,7 +57,7 @@ export function createDlsiteApply(deps: DlsiteApplyDeps) {
     verified: ReturnType<typeof mutateVerifiedMetaSource>,
   ): Promise<WorkSourceMutationResult | null> {
     if (!verified) return null;
-    return projectVerifiedSource(scanner, verified);
+    return projectVerifiedSource(scanner, verified, requireRoot());
   }
 
   return {

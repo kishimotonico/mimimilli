@@ -14,8 +14,8 @@ import type {
   MetaFile,
   IdentityConflict,
   ScanResult,
-  Work,
   WorkPlacementResolution,
+  WorkRecord,
 } from "@mimimilli/shared";
 import type { Db } from "./db.ts";
 import { computeWorkRevisions } from "./fingerprint.ts";
@@ -123,7 +123,7 @@ function totalDurationFromResolved(
 }
 
 interface AssembledWork {
-  work: Work;
+  work: WorkRecord;
   cover: CoverColumns;
   revisions: ReturnType<typeof computeWorkRevisions>;
 }
@@ -162,7 +162,7 @@ async function assembleWorkForUpsert(
     cover.dimensions?.height ?? null,
   );
 
-  const work: Work = {
+  const work: WorkRecord = {
     id,
     title: meta.title,
     cover: workCover,

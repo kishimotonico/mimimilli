@@ -706,14 +706,14 @@ test("error作品の再評価時はprobe cacheをバイパスし誤durationか�
 
   const { result: first } = await scanner.scan(root);
   assert.equal(first.registered, 1);
-  const work = await getTestWork(db, workId);
+  const work = await getTestWork(db, workId, root);
   assert.ok(work);
   assert.equal(work!.status, "error");
   assert.match(work!.errorMessage ?? "", /開始位置がファイル長を超えています/);
 
   const { result: second } = await scanner.scan(root);
   assert.equal(second.registered, 1);
-  const recovered = await getTestWork(db, workId);
+  const recovered = await getTestWork(db, workId, root);
   assert.equal(recovered!.status, "ok");
   assert.equal(recovered!.errorMessage, null);
 });
@@ -865,7 +865,7 @@ test("変更済みの複数resume作品でもprobe cache SELECTは一括取得�
   const scanner = new Scanner(db, { query, catalog, user });
   await scanner.scan(root);
   for (const id of workIds) {
-    const work = (await getTestWork(db, id))!;
+    const work = (await getTestWork(db, id, root))!;
     const playlist = work.playlists[0]!;
     const track = playlist.tracks[0]!;
     assert.ok(
@@ -985,7 +985,7 @@ test("staging後にmimimilli.jsonが変わった作品はpublishせず旧投影�
   });
   await scanner.scan(root, { full: true });
 
-  assert.equal((await getTestWork(db, id))?.title, "before");
+  assert.equal((await getTestWork(db, id, root))?.title, "before");
   const row = db.sqlite
     .query("SELECT verification_status AS status FROM works WHERE id = ?")
     .get(id) as { status: string };
@@ -1022,7 +1022,7 @@ test("単一作品再投影は他作品のpresenceとidentity conflict診断を�
   writeFileSync(join(workA, "mimimilli.json"), JSON.stringify(source));
   const metaPath = join(workA, "mimimilli.json");
   await scanner.projectPrepared(prepareSingleMeta(metaPath, readMetaSource(metaPath)));
-  assert.equal((await getTestWork(db, idB))?.status, "ok");
+  assert.equal((await getTestWork(db, idB, root))?.status, "ok");
   assert.deepEqual(repos.catalog.listIdentityConflicts(), [
     { kind: "identity_conflict", workId: idB, paths: ["b", "copy"] },
   ]);

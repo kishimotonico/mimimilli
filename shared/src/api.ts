@@ -83,6 +83,8 @@ export const workEditSnapshotSchema = z.object({
   sourceRevision: z.string().min(1),
   id: z.string().min(1),
   physicalPath: z.string().min(1),
+  /** 作品自身のライブラリルートからの相対パス。サーバーがルートとセットで計算する */
+  relativePath: workspacePathSchema,
   title: z.string().min(1),
   tags: normalizedTagArraySchema,
   urls: z.array(urlEntrySchema),

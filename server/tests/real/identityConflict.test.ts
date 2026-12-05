@@ -230,9 +230,7 @@ test("root変更後、旧rootの作品IDと衝突する壊れたメタがあっ�
   await configureRoot(adapter, rootB);
   await runScan(adapter, { full: true });
 
-  const ownerAfterRootChange = await adapter.getWork(WORK_ID);
-  assert.equal(ownerAfterRootChange?.status, "missing");
-  assert.equal(ownerAfterRootChange?.physicalPath, join(rootA, "work-owner"));
+  assert.equal((await adapter.getWorkStatuses([WORK_ID])).get(WORK_ID), "missing");
 
   const brokenDir = join(rootB, "work-broken");
   mkdirSync(brokenDir, { recursive: true });
@@ -254,7 +252,7 @@ test("root変更後、旧rootの作品IDと衝突する壊れたメタがあっ�
     "work-broken/mimimilli.json",
   );
   assert.equal((await adapter.getWork(OTHER_WORK_ID))?.title, "新root作品");
-  assert.equal((await adapter.getWork(WORK_ID))?.status, "missing");
+  assert.equal((await adapter.getWorkStatuses([WORK_ID])).get(WORK_ID), "missing");
 
   const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
   const response = await app.request("/api/scan/diagnostics");
@@ -340,7 +338,7 @@ test("root外を指すmissing作品を単体登録解除しても成功し、他
   makeWork(rootB, "work-other-owner", "新root作品", OTHER_WORK_ID);
   await configureRoot(adapter, rootB);
   await runScan(adapter, { full: true });
-  assert.equal((await adapter.getWork(WORK_ID))?.status, "missing");
+  assert.equal((await adapter.getWorkStatuses([WORK_ID])).get(WORK_ID), "missing");
 
   makeWork(rootB, "work-other-copy", "新root複製", OTHER_WORK_ID);
   await runScan(adapter, { full: true });
@@ -376,7 +374,7 @@ test("root外を指すmissing作品はunregister-missing一括でも成功扱い
 
   await configureRoot(adapter, rootB);
   await runScan(adapter, { full: true });
-  assert.equal((await adapter.getWork(WORK_ID))?.status, "missing");
+  assert.equal((await adapter.getWorkStatuses([WORK_ID])).get(WORK_ID), "missing");
 
   const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
   const response = await app.request("/api/works/unregister-missing", { method: "POST" });

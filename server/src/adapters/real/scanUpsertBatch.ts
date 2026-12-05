@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
-import type { IdentityConflict, InvalidMetaFile, Work, WorkspacePath } from "@mimimilli/shared";
+import type {
+  IdentityConflict,
+  InvalidMetaFile,
+  WorkRecord,
+  WorkspacePath,
+} from "@mimimilli/shared";
 import type { Db } from "./db.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
@@ -7,7 +12,7 @@ import type { CoverColumns } from "./workRowMapping.ts";
 import { computeSourceRevision, type WorkRevisions } from "./fingerprint.ts";
 
 interface UpsertItem {
-  work: Work;
+  work: WorkRecord;
   revisions: WorkRevisions;
   cover: CoverColumns;
   metaPath: string;
@@ -41,7 +46,7 @@ export class ScanUpsertBatch {
     this.checkAbort = checkAbort;
   }
 
-  add(work: Work, revisions: WorkRevisions, cover: CoverColumns, metaPath: string): void {
+  add(work: WorkRecord, revisions: WorkRevisions, cover: CoverColumns, metaPath: string): void {
     this.queue.push({ work, revisions, cover, metaPath });
   }
 

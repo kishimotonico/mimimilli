@@ -7,11 +7,7 @@ import type {
   WorkspacePath,
 } from "@mimimilli/shared";
 import { useRenameWorkMutation } from "../../../../../entities/work/model/workMutations";
-import {
-  sourceMutationErrorMessage,
-  projectionWorkspacePath,
-} from "../../../../../entities/work/sourceMutation";
-import { useRootFolderOrNull } from "../../../../../entities/settings/useSettingsQuery";
+import { sourceMutationErrorMessage } from "../../../../../entities/work/sourceMutation";
 
 export interface InlineTitleEdit {
   editingId: string | null;
@@ -31,7 +27,6 @@ export interface InlineTitleEdit {
 
 /** タイトルのインライン編集state */
 export function useInlineTitleEdit(): InlineTitleEdit {
-  const rootFolder = useRootFolderOrNull();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [pendingResult, setPendingResult] = useState<WorkSourceMutationResult | null>(null);
@@ -89,10 +84,7 @@ export function useInlineTitleEdit(): InlineTitleEdit {
     saveTitle,
     cancelEdit,
     projection: pendingResult?.projection ?? null,
-    projectionPath:
-      pendingResult && rootFolder
-        ? projectionWorkspacePath(pendingResult.snapshot, rootFolder)
-        : null,
+    projectionPath: pendingResult?.snapshot.relativePath ?? null,
     applyProjected: (result) => {
       setPendingResult(result.projection.status === "pending" ? result : null);
     },

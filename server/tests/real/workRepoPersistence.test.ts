@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eq } from "drizzle-orm";
-import type { Work } from "@mimimilli/shared";
+import type { WorkRecord } from "@mimimilli/shared";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { playlists, works, tags } from "../../src/adapters/real/catalogSchema.ts";
 import { PersistentDataError } from "../../src/adapters/real/workRowMapping.ts";
@@ -19,7 +19,7 @@ function sampleWork(
   id: string,
   playlistId = crypto.randomUUID(),
   trackId = crypto.randomUUID(),
-): Work {
+): WorkRecord {
   return makeWork({
     id,
     title: "永続データ検証用",
@@ -108,6 +108,20 @@ test("defaultPlaylistが関係表にない場合はgetWorkが不正データと�
   await assertPersistentDataErrorAsync(
     () => getTestWork(db, work.id),
     /works レコード "work-bad-playlists".*playlists に/,
+  );
+});
+
+test("root の配下にない作品の行は、getWork が不正データとして扱う", async (t) => {
+  const scope = makeTestScope();
+  t.after(scope.cleanup);
+  const db = scope.own(openDb({ kind: "memory" }));
+  const { catalog, user } = createWorkRepos(db);
+  const work = sampleWork("work-outside-root");
+  upsertTestWork(catalog, user, work);
+
+  await assertPersistentDataErrorAsync(
+    () => getTestWork(db, work.id, "/another-root"),
+    /works レコード "work-outside-root".*physical_path/,
   );
 });
 

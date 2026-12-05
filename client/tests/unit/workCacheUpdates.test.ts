@@ -13,6 +13,7 @@ import {
   type Work,
   type WorkEditSnapshot,
   type WorkSourceMutationResult,
+  workspacePath,
 } from "@mimimilli/shared";
 import { smartFolderCountsQueryOptions } from "../../src/entities/smart-folder/queryOptions";
 import { libraryTotalQueryOptions } from "../../src/entities/work/libraryTotalQueryOptions";
@@ -55,6 +56,7 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     status: "ok",
     placementKind: "folder",
     physicalPath: "/lib/w1",
+    relativePath: workspacePath("w1"),
     totalDurationSec: 120,
     addedAt: "2025-01-01T00:00:00.000Z",
     errorMessage: null,
@@ -76,6 +78,7 @@ function makeSnapshot(id: string, title = "新タイトル"): WorkEditSnapshot {
     sourceRevision: "rev-2",
     id,
     physicalPath: `/lib/${id}`,
+    relativePath: workspacePath(id),
     title,
     tags: [],
     urls: [],

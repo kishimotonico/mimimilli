@@ -1,4 +1,4 @@
-import type { Cover, CoverKind, Work, WorkSummary } from "@mimimilli/shared";
+import type { Cover, CoverKind, WorkRecord, WorkSummary } from "@mimimilli/shared";
 import {
   META_FILE_NAME,
   emptyDlsiteState,
@@ -15,7 +15,9 @@ import type { ListSummariesResult } from "../../src/adapters/real/workRowMapping
 import type { FixtureSeedWork } from "../../src/adapters/fixture/index.ts";
 import { validateResumeRequest } from "../../src/core/resumeValidation.ts";
 
-export function makeWork(overrides: Partial<Work> & Pick<Work, "id">): Work {
+export const TEST_LIBRARY_ROOT = "/library";
+
+export function makeWork(overrides: Partial<WorkRecord> & Pick<WorkRecord, "id">): WorkRecord {
   const playlistId = crypto.randomUUID();
   const trackId = crypto.randomUUID();
   const { id, ...rest } = overrides;
@@ -27,7 +29,7 @@ export function makeWork(overrides: Partial<Work> & Pick<Work, "id">): Work {
     coverImage: null,
     status: "ok",
     placementKind: "folder",
-    physicalPath: `/library/${id}`,
+    physicalPath: `${TEST_LIBRARY_ROOT}/${id}`,
     totalDurationSec: 10,
     addedAt: "2026-07-19T00:00:00.000Z",
     errorMessage: null,
@@ -89,9 +91,10 @@ export function saveTestResume(
   return user.saveResume(id, body);
 }
 
-export async function getTestWork(db: Db, id: string) {
+/** root は作品を置いたルート。makeWork の既定（/library 配下）と同じ値を既定にする */
+export async function getTestWork(db: Db, id: string, root = TEST_LIBRARY_ROOT) {
   const { query } = createWorkRepos(db);
-  return getWorkFromCatalog(query, id);
+  return getWorkFromCatalog(query, id, root);
 }
 
 export function createWorkRepos(db: Db) {
@@ -119,7 +122,7 @@ export function coverFieldsFromCover(cover: Cover): {
 export function upsertTestWork(
   catalog: CatalogWorkRepository,
   user: UserWorkStateRepository,
-  work: Work,
+  work: WorkRecord,
   metaPath?: string,
 ): void {
   const { coverKind, coverImage } = coverFieldsFromCover(work.cover);

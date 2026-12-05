@@ -1,7 +1,7 @@
 import { sep } from "node:path";
 import { asc, eq } from "drizzle-orm";
 import {
-  relativeToRoot,
+  relativeWithinRoot,
   isCoverUnmeasured,
   projectCoverKind,
   withNormalizeTagBatchCache,
@@ -19,7 +19,6 @@ import type {
   WorkspacePath,
   WorksPage,
 } from "@mimimilli/shared";
-import { isPathWithin } from "../../lib/path.ts";
 import type {
   ConditionGroupQuery,
   ConditionWorkIdsQuery,
@@ -98,7 +97,7 @@ const WORK_LIST_ROW_SELECT = `
         LEFT JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id`;
 
 function previousPathOf(root: string, physicalPath: string): WorkspacePath | null {
-  return isPathWithin(root, physicalPath) ? relativeToRoot(physicalPath, root) : null;
+  return relativeWithinRoot(physicalPath, root);
 }
 
 export class WorkQueryRepository {

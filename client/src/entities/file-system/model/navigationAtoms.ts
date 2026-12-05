@@ -1,6 +1,5 @@
 import { atom } from "jotai";
 import {
-  relativeToRoot,
   workspacePath,
   type WorkPlacementKind,
   type WorkspacePath,
@@ -24,27 +23,22 @@ export function toSelectedRelPath(path: string | null): string[] | null {
 }
 
 export interface OpenPathInFilesArgs {
-  /** ライブラリルート絶対パス（root相対のportable pathでも渡してよい。relativeToRootは
-   *  すでにroot相対な入力に対しては素通りする） */
-  path: string;
-  /** ライブラリルートの絶対パス（settings.rootFolder） */
-  root: string;
+  /** ライブラリルートからの相対パス */
+  path: WorkspacePath;
 }
 
-/** 絶対パス・root相対パスのどちらで渡されてもFilesモードで開き、当該エントリを選択する
- *  （要対応タブ・エラー作品の「Filesで開く」導線が共有する）。 */
+/** root 相対パスをFilesモードで開き、当該エントリを選択する（スキャンの要対応の「Filesで開く」導線）。 */
 export function openPathInFiles(
   route: AppRoute,
-  { path, root }: OpenPathInFilesArgs,
+  { path }: OpenPathInFilesArgs,
 ): RouteTransition<AppRoute> {
-  const relativePath = relativeToRoot(path, root);
-  const segments = relativePath.split("/").filter(Boolean);
+  const segments = path.split("/").filter(Boolean);
   return {
     route: {
       mode: "files",
       library: route.library,
       layer: route.layer,
-      files: { relPath: segments.slice(0, -1), selectedRelPath: toSelectedRelPath(relativePath) },
+      files: { relPath: segments.slice(0, -1), selectedRelPath: toSelectedRelPath(path) },
     },
   };
 }

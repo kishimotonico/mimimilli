@@ -113,7 +113,7 @@ export function createDlsiteMethods(deps: {
       force = false,
       options?: { signal?: AbortSignal },
     ): Promise<DlsiteWorkFetchResult> {
-      const work = getWorkFromCatalog(query, workId);
+      const work = getWorkFromCatalog(query, workId, deps.requireRoot());
       if (!work)
         return { ok: false, kind: "not_found", message: `作品が見つかりません: ${workId}` };
       if (!hasRjCode(work.dlsite)) {

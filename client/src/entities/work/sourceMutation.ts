@@ -1,9 +1,4 @@
-import {
-  relativeToRoot,
-  type WorkEditSnapshot,
-  type WorkProjection,
-  type WorkspacePath,
-} from "@mimimilli/shared";
+import type { WorkProjection } from "@mimimilli/shared";
 import { ApiRequestError, ApiTransportError } from "../../shared/api/http";
 
 export const SOURCE_MUTATION_TRANSPORT_MESSAGE =
@@ -33,11 +28,4 @@ export function canRetryProjection(projection: WorkProjection | null | undefined
     projection?.status === "pending" &&
     (projection.reason === "source_changed" || projection.reason === "error")
   );
-}
-
-export function projectionWorkspacePath(
-  snapshot: Pick<WorkEditSnapshot, "physicalPath">,
-  root: string,
-): WorkspacePath {
-  return relativeToRoot(snapshot.physicalPath, root);
 }

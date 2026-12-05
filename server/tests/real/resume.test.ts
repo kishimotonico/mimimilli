@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
-import type { Work } from "@mimimilli/shared";
+import type { WorkRecord } from "@mimimilli/shared";
 import { eq } from "drizzle-orm";
 import { InvalidResumeError } from "../../src/errors.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
@@ -19,7 +19,7 @@ import {
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 
-function sampleWork(id: string): Work {
+function sampleWork(id: string): WorkRecord {
   const playlistId = crypto.randomUUID();
   return makeWork({
     id,
@@ -164,14 +164,14 @@ test("end省略Trackは音声ファイルを300秒から60秒へ差し替えた�
     }),
     true,
   );
-  assert.equal((await getTestWork(db, work.id))?.resume?.offsetSec, 200);
+  assert.equal((await getTestWork(db, work.id, dirname(directory.path)))?.resume?.offsetSec, 200);
 
   writeWav(cachePath, 60);
   assert.deepEqual(await probeDurationSec(db.catalog, cachePath, new Map()), {
     kind: "resolved",
     durationSec: 60,
   });
-  assert.equal((await getTestWork(db, work.id))?.resume, null);
+  assert.equal((await getTestWork(db, work.id, dirname(directory.path)))?.resume, null);
   assert.throws(
     () =>
       saveTestResume(catalog, user, work.id, {
@@ -201,10 +201,11 @@ test("end省略Trackのファイル差し替え後もgetWorkはprobe cacheを書
   const cachePath = join(work.physicalPath, track.file);
   writeWav(cachePath, 300);
 
-  assert.equal((await getTestWork(db, work.id))?.playlists[0]?.tracks[0]?.durationSec, null);
+  const root = dirname(directory.path);
+  assert.equal((await getTestWork(db, work.id, root))?.playlists[0]?.tracks[0]?.durationSec, null);
   assert.equal(fetchProbeCache(db, [cachePath]).size, 0);
 
-  const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id);
+  const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id, root);
   assert.equal(prepared?.playlists[0]?.tracks[0]?.durationSec, 300);
   const cached = fetchProbeCache(db, [cachePath]).get(cachePath);
   assert.ok(cached);
@@ -212,7 +213,7 @@ test("end省略Trackのファイル差し替え後もgetWorkはprobe cacheを書
   const cachedMtime = cached.mtimeMs;
 
   writeWav(cachePath, 60);
-  const afterGet = await getTestWork(db, work.id);
+  const afterGet = await getTestWork(db, work.id, root);
   assert.equal(afterGet?.playlists[0]?.tracks[0]?.durationSec, 300);
   const afterCache = fetchProbeCache(db, [cachePath]).get(cachePath);
   assert.equal(afterCache?.size, cachedSize);
@@ -237,11 +238,12 @@ test("end省略Trackのファイル差し替え後、prepareWorkPlaybackはprobe
   upsertTestWork(catalog, user, work);
   const cachePath = join(work.physicalPath, track.file);
   writeWav(cachePath, 300);
-  await getWorkWithLiveProbe(db, query, catalog, work.id);
+  const root = dirname(directory.path);
+  await getWorkWithLiveProbe(db, query, catalog, work.id, root);
 
   writeWav(cachePath, 60);
-  const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id);
+  const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id, root);
   assert.equal(prepared?.playlists[0]?.tracks[0]?.durationSec, 60);
   assert.equal(fetchProbeCache(db, [cachePath]).get(cachePath)?.durationSec, 60);
-  assert.equal((await getTestWork(db, work.id))?.playlists[0]?.tracks[0]?.durationSec, 60);
+  assert.equal((await getTestWork(db, work.id, root))?.playlists[0]?.tracks[0]?.durationSec, 60);
 });
