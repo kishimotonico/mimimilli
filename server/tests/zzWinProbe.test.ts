@@ -268,3 +268,76 @@ test("sharp probe", async () => {
     sharp.cache(true);
   }
 });
+
+test("drizzle probe", async () => {
+  const { drizzle } = await import("drizzle-orm/bun-sqlite");
+  const catalogSchema = await import("../src/adapters/real/catalogSchema.ts");
+  const open = (name: string) => {
+    const dir = tmp(name);
+    const db = openDb({
+      kind: "files",
+      catalogPath: join(dir, "catalog.db"),
+      userPath: join(dir, "user.db"),
+    });
+    return { dir, db };
+  };
+  // L: openDb + drizzle query, close
+  {
+    const { dir, db } = open("l");
+    db.catalog.select().from(catalogSchema.works).all();
+    db.close();
+    tryRm("L openDb drizzle select close", dir);
+  }
+  // L2: openDb + drizzle query, gc before close
+  {
+    const { dir, db } = open("l2");
+    db.catalog.select().from(catalogSchema.works).all();
+    Bun.gc(true);
+    db.close();
+    tryRm("L2 openDb drizzle select gc close", dir);
+  }
+  // L3: openDb + drizzle query, close, then gc
+  {
+    const { dir, db } = open("l3");
+    db.catalog.select().from(catalogSchema.works).all();
+    db.close();
+    Bun.gc(true);
+    await new Promise((r) => setTimeout(r, 200));
+    tryRm("L3 openDb drizzle select close gc", dir);
+  }
+  // N: prepare no finalize, close(true)
+  {
+    const dir = tmp("n");
+    const db = new Database(join(dir, "n.db"), { create: true });
+    db.exec("PRAGMA journal_mode = WAL");
+    db.exec("CREATE TABLE t(x)");
+    db.prepare("SELECT * FROM t").all();
+    let threw = "";
+    try {
+      db.close(true);
+    } catch (error) {
+      threw = String(error);
+    }
+    console.log(`PROBE N close(true) threw: ${threw}`);
+    tryRm("N WAL prepare.all nofinalize close(true)", dir);
+  }
+  // V2: weakref tracking
+  {
+    const dir = tmp("v2");
+    const sqlite = new Database(join(dir, "v2.db"), { create: true });
+    sqlite.exec("PRAGMA journal_mode = WAL");
+    sqlite.exec("CREATE TABLE works(id text)");
+    const live = new Set<WeakRef<{ finalize(): void }>>();
+    const original = sqlite.prepare.bind(sqlite);
+    sqlite.prepare = ((sql: string) => {
+      const stmt = original(sql);
+      live.add(new WeakRef(stmt));
+      return stmt;
+    }) as typeof sqlite.prepare;
+    const d = drizzle(sqlite, { schema: catalogSchema });
+    d.select().from(catalogSchema.works).all();
+    for (const ref of live) ref.deref()?.finalize();
+    sqlite.close();
+    tryRm("V2 weakref finalize drizzle close", dir);
+  }
+});
