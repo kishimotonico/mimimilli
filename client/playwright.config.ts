@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { SMOKE_BROWSER_ARGS } from "./tests/smoke/browserArgs.ts";
 import { SMOKE_WORKERS } from "./tests/smoke/workerCount.ts";
 
 // fixture アダプタの可変状態はworkerごとに起動するBun+Viteサーバーペア（tests/smoke/fixtures.ts）
@@ -20,6 +21,7 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 960 },
         trace: "retain-on-failure",
+        launchOptions: { args: SMOKE_BROWSER_ARGS },
       },
     },
   ],

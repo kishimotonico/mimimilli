@@ -6,6 +6,7 @@ import { loadavg } from "node:os";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, test as base } from "@playwright/test";
+import { SMOKE_BROWSER_ARGS } from "./browserArgs.ts";
 import {
   appendNetworkChangeNotice,
   NETWORK_CHANGE_NOTICE,
@@ -153,7 +154,7 @@ async function warmUp(baseURL: string, timeoutMs: number): Promise<void> {
   try {
     await withDeadline(
       async () => {
-        browser = await chromium.launch({ timeout: remaining() });
+        browser = await chromium.launch({ timeout: remaining(), args: SMOKE_BROWSER_ARGS });
         const page = await browser.newPage();
         sawNetworkChange = watchNetworkChange(page.context());
         await page.goto(baseURL, { waitUntil: "domcontentloaded", timeout: remaining() });

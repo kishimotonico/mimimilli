@@ -165,7 +165,11 @@ smokeテストの注意:
 
 ### ⚠ 自動検証の限界（音声）
 
-headless Chromium（agent-browser / Playwright）は fixture の合成 8bit WAV の**メタデータをデコードしない**。そのため自動環境では duration/currentTime が 0:00 のままで、**シークバーが実時間で動く様子・続きから再生の位置seek は自動では確認できない**（通常再生も同様＝resume固有ではない）。トラック選択・UI状態までは確認可能。**実時間の再生／シークの手触りは実ブラウザ（Chrome で `mimi.localhost:1355`）で人が確認する**必要がある。
+smoke は Chromium を `--disable-audio-output` で起動するので、再生クロックは実時間で進む（定数は `client/tests/smoke/browserArgs.ts`）。
+
+agent-browser や手元の Chrome など、実デバイスへ音声を出力する自動環境では、再生クロックが数秒〜十数秒止まることがある（audio の currentTime 自体が進まず、アプリの store は追従している）。原因は実音声出力の経路で、Chromium 側か WSLg 側のシンクかは未切り分け。アプリの再生制御ではない。
+
+再生位置を自動で確認するテストは、シークキーで位置を進めるなど、再生クロックに頼らない形にする。実時間の再生・シークの手触りは、実ブラウザ（Chrome で `mimi.localhost:1355`）で人が確認する。
 
 ## 開発上のルール
 
