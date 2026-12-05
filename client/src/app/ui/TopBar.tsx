@@ -1,10 +1,11 @@
 import WithTooltip from "../../shared/ui/tooltip/WithTooltip";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NO_AUTOFILL_PROPS } from "../../shared/ui/noAutofill";
 import { I } from "../../shared/ui/Icon";
 import IconButton from "../../shared/ui/IconButton";
 import ToolButton from "../../shared/ui/ToolButton";
-import { useAtomValue, useSetAtom } from "jotai";
+import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { libraryRouteAtom } from "../../entities/library/model/navigationAtoms";
 import { activeModalAtom } from "../../shared/model/activeModalAtom";
 import { useLibraryNavigation } from "../../features/library/model/useLibraryNavigation";
 import { appModeAtom, setAppModeAtom } from "../../entities/navigation/model/appRouteStore";
@@ -22,6 +23,18 @@ import { hasDialogLayer } from "../../shared/ui/layer/layerDom";
 import { useScanEntryStatus } from "../../features/scan/model/useScanEntryStatus";
 import ScanEntryButton from "./ScanEntryButton";
 
+const librarySearchQueryAtom = atom((get) => get(libraryRouteAtom).q);
+
+// 検索欄の表示は遷移（transition）に遅れさせない。useAtomValue は transition の中の更新に追従するため、
+// 描画が間に合わないうちに次の遷移が来ると、検索語が変わらない遷移で表示が取り残される
+function useUrgentSearchQuery(): string {
+  const store = useStore();
+  return useSyncExternalStore(
+    (onChange) => store.sub(librarySearchQueryAtom, onChange),
+    () => store.get(librarySearchQueryAtom),
+  );
+}
+
 function PulseDot({ status }: { status: PlaybackStatus }) {
   return (
     <span
@@ -37,7 +50,8 @@ export default function TopBar() {
   const setAppMode = useSetAtom(setAppModeAtom);
   const nav = useLibraryNavigation();
   const onSearchChange = nav.setSearchQuery;
-  const searchQuery = nav.foldersStatus === "ready" ? nav.view.q : "";
+  const routeQuery = useUrgentSearchQuery();
+  const searchQuery = nav.foldersStatus === "ready" ? routeQuery : "";
   // 一覧が来るまでは検索の行き先（その一覧か「すべて」か）が決まらないので入力させない
   const isSearchDisabled = nav.foldersStatus !== "ready" || mode === "files";
   const isPlaying = useAtomValue(playerIsActiveAtom);
@@ -50,20 +64,15 @@ export default function TopBar() {
 
   const placeholder = "ライブラリを検索（タイトル · CV · タグ · RJ ...）";
 
-  // 検索入力はローカル draft を即時表示し、親への通知は IME composition 中は保留する
-  // （composition 中間文字列でのリクエスト乱発を防ぐ）
-  const [draft, setDraft] = useState(searchQuery);
-  const composingRef = useRef(false);
+  // 検索欄の値は route の検索語そのもの。IME の変換中だけ、変換中の文字列を持って表示し、
+  // 確定まで route へ書かない（中間文字列でのリクエスト乱発を防ぐ）
+  const [composingText, setComposingText] = useState<string | null>(null);
+  const value = composingText ?? searchQuery;
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Escapeで空欄からblurするとき、直前にフォーカスしていた要素へ戻すための記憶。
   // フォーカスは検索欄へ移った時点ですでに切り替わっているため、
   // FocusEvent.relatedTarget（移る前にフォーカスしていた要素）から取る。
   const previousFocusRef = useRef<HTMLElement | null>(null);
-
-  // クリアボタンやナビゲーション復元など、親側の値が外部要因で変わったときは draft を追従させる
-  useEffect(() => {
-    setDraft(searchQuery);
-  }, [searchQuery]);
 
   // ⌘K / Ctrl+K で検索ボックスへ移す。グループ値の検索欄以外ではテキスト入力を横取りしない。
   useEffect(() => {
@@ -129,19 +138,22 @@ export default function TopBar() {
           <input
             {...NO_AUTOFILL_PROPS}
             ref={searchInputRef}
-            value={draft}
+            value={value}
             onChange={(e) => {
-              setDraft(e.target.value);
-              if (!composingRef.current) onSearchChange(e.target.value);
+              if (e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing) {
+                setComposingText(e.target.value);
+              } else {
+                onSearchChange(e.target.value);
+              }
             }}
             onFocus={(e) => {
               previousFocusRef.current = resolveFocusReturnTarget(e.relatedTarget);
             }}
-            onCompositionStart={() => {
-              composingRef.current = true;
+            onCompositionStart={(e) => {
+              setComposingText(e.currentTarget.value);
             }}
             onCompositionEnd={(e) => {
-              composingRef.current = false;
+              setComposingText(null);
               onSearchChange(e.currentTarget.value);
             }}
             onKeyDown={(e) => {
@@ -160,8 +172,7 @@ export default function TopBar() {
               // 一段だけ閉じる: 値があればクリアに留め、空のときだけblurして直前の
               // フォーカスへ戻す
               e.preventDefault();
-              if (draft) {
-                setDraft("");
+              if (value) {
                 onSearchChange("");
                 return;
               }
@@ -171,13 +182,12 @@ export default function TopBar() {
             placeholder={placeholder}
             disabled={isSearchDisabled}
           />
-          {draft ? (
+          {value ? (
             <IconButton
               size="sm"
               icon={I.x}
               label="検索をクリア"
               onClick={() => {
-                setDraft("");
                 onSearchChange("");
               }}
             />
