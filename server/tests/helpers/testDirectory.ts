@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll } from "bun:test";
+import { afterAll, afterEach, beforeEach } from "bun:test";
 import { appendSuppressedError } from "../../src/lib/suppressedError.ts";
 
 export interface TestResourceScope {
@@ -57,13 +57,44 @@ export interface TestDirectoryOptions {
   manual?: boolean;
 }
 
+let testRunning = false;
+let testDirectories: TestDirectory[] = [];
+
+/**
+ * テストの中で作ったディレクトリを、そのテストの終了時に作成の逆順で片付ける。
+ * t.after は登録順に全部走り終わってから動くので、t.after で閉じる資源より後に消える。
+ * node:test のテストの中で afterAll を登録しても await を含む後始末が完了しないため、テスト単位のフックで片付ける。
+ * tests/preload.ts から1回だけ呼ぶ。
+ */
+export function installTestDirectoryHooks(): void {
+  beforeEach(() => {
+    testRunning = true;
+  });
+  afterEach(async () => {
+    testRunning = false;
+    const pending = testDirectories.splice(0).reverse();
+    const errors: unknown[] = [];
+    for (const directory of pending) {
+      try {
+        await directory.cleanup();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) {
+      throw errors.length === 1
+        ? errors[0]
+        : new AggregateError(errors, "テストディレクトリの後始末に失敗");
+    }
+  });
+}
+
 /**
  * os.tmpdir() 配下にテスト専用ディレクトリを作る。
- * 呼び出したスコープの終わりに自動で消す。登録する afterAll の順序はスコープで違う。
- * - テスト本体の中: 後に登録したものが先に走る（t.after と同じスタック）。資源より先にディレクトリを作る
- * - ファイル直下・describe 直下: 登録順（FIFO）。close より先に削除が走ることがあるので、資源を持つなら cleanup() で閉じる順序を揃える
- * - beforeAll・beforeEach の中: その直後（beforeEach ならそのテストの後、beforeAll ならテストより前）に走る。フックの中では manual: true にして自分で cleanup() を呼ぶ
- * 後始末の失敗は、同じスコープの残りの afterAll を止めないよう microtask から再送出する（直列でも --parallel でもプロセスが失敗で終わる）。
+ * 自動で消えるタイミングは作った場所で決まる。
+ * - テストの中: そのテストの終了時（t.after の後、作成の逆順）。資源は directory.own で登録すると、削除の前に閉じる
+ * - ファイル直下: ファイルの最後（afterAll）。登録順なので、資源を持つなら cleanup() で閉じる順序を揃える
+ * - beforeAll・beforeEach の中: manual: true にして自分で cleanup() を呼ぶ
  * cleanup() は何度呼んでもよい（2回目以降は何もしない）。
  */
 export function makeTestDirectory(name: string, options: TestDirectoryOptions = {}): TestDirectory {
@@ -76,7 +107,10 @@ export function makeTestDirectory(name: string, options: TestDirectoryOptions = 
     ownFn: scope.ownFn.bind(scope),
     cleanup: scope.cleanup.bind(scope),
   };
-  if (!options.manual) {
+  if (options.manual) return directory;
+  if (testRunning) {
+    testDirectories.push(directory);
+  } else {
     afterAll(async () => {
       try {
         await directory.cleanup();

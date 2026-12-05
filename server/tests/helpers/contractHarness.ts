@@ -1,8 +1,8 @@
 // HTTP routeテストを fixture と real の両 adapter で同じ期待値に通すためのハーネス。
 // 同一の論理ライブラリ（作品・タグ・候補フォルダー）を、fixture はシード、real は一時ディレクトリの
 // 実ファイル＋scanで用意し、createApp を通した HTTP レスポンスだけを検証する。
-import { describe, test } from "node:test";
-import { afterAll, beforeAll } from "bun:test";
+import { test } from "node:test";
+import { afterAll } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emptyMetaDlsiteState, META_FILE_NAME, type MetaFile } from "@mimimilli/shared";
@@ -211,7 +211,7 @@ function collectErrors(errors: readonly unknown[], summary: string): unknown {
   return new AggregateError(errors, `${summary}\n${detail}`);
 }
 
-/** shared 構築（DB・マイグレーション・seed）専用の上限。テスト本体のタイムアウトとは別に数える。構築はそれを使うテストが選ばれたときだけ、最初の beforeAll で走る */
+/** shared のテストのタイムアウト。構築（DB・マイグレーション・seed）は、それを使うテストが選ばれたときだけ最初のテスト内で走る */
 export const SHARED_BUILD_TIMEOUT_MS = 120_000;
 
 export interface ContractOptions {
@@ -222,7 +222,7 @@ export interface ContractOptions {
 
 /**
  * ライブラリ定義から、両adapter向けのテスト登録関数を返す。
- * `contract(name, run)` は adapter ごとに `name (kind)` のテストを登録する。`shared` のときは `name (kind)` の describe と、その中の `shared` テストになる。
+ * `contract(name, run)` は adapter ごとに `name (kind)` のテストを登録する。`shared` のときは全ケースで1つのハーネスを共有し、最初に実行されたテストが構築する。
  */
 export function defineContract(library: ContractLibrary, defaults: ContractOptions = {}) {
   const sharedBuilt = new Map<AdapterKind, Promise<BuiltHarness>>();
@@ -264,14 +264,8 @@ export function defineContract(library: ContractLibrary, defaults: ContractOptio
     };
     for (const kind of kinds) {
       if (shared) {
-        describe(`${name} (${kind})`, () => {
-          let harness: ContractHarness;
-          beforeAll(async () => {
-            harness = (await sharedHarness(kind)).harness;
-          }, SHARED_BUILD_TIMEOUT_MS);
-          test("shared", async () => {
-            await run(harness);
-          });
+        test(`${name} (${kind})`, { timeout: SHARED_BUILD_TIMEOUT_MS }, async () => {
+          await run((await sharedHarness(kind)).harness);
         });
         continue;
       }
