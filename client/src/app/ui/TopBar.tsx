@@ -140,7 +140,7 @@ export default function TopBar() {
             ref={searchInputRef}
             value={value}
             onChange={(e) => {
-              if (e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing) {
+              if (composingText !== null) {
                 setComposingText(e.target.value);
               } else {
                 onSearchChange(e.target.value);
