@@ -10,7 +10,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { openDb } from "../src/adapters/real/db.ts";
 
 const HARNESS = join(import.meta.dir, "real/helpers/openDbHarness.ts");
 
@@ -46,7 +45,6 @@ test("kill probe", async () => {
   const userPath = join(dir, "db", "user.sqlite");
   const backupDir = join(dir, "backup");
   mkdirSync(join(dir, "db"), { recursive: true });
-  openDb({ kind: "files", catalogPath, userPath }).close();
   const marker = join(dir, "marker");
   const proc = Bun.spawn(["bun", HARNESS, catalogPath, userPath, backupDir, marker], {
     stdout: "pipe",
