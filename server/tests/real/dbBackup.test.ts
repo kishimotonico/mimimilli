@@ -80,7 +80,7 @@ function seedLegacyUserDb(userPath: string, migrationsDir: string): void {
   const sqlite = new Database(userPath, { create: true });
   sqlite.exec("PRAGMA journal_mode = WAL");
   migrate(drizzle(sqlite), { migrationsFolder: migrationsDir });
-  sqlite.close();
+  sqlite.close(true);
 }
 
 test("AC1: user migration 0004までの旧スキーマはopenDbで0005まで適用され開ける", () => {
@@ -95,7 +95,7 @@ test("AC1: user migration 0004までの旧スキーマはopenDbで0005まで適�
   const legacy = new Database(userPath, { readonly: true });
   assert.equal(tableExists(legacy, "scan_candidate_exclusions"), false);
   assert.equal(hasPendingSqliteMigrations(legacy, USER_MIGRATIONS_DIR), true);
-  legacy.close();
+  legacy.close(true);
 
   const db = openDb({ kind: "files", catalogPath, userPath }, { backupDir });
   try {
@@ -208,7 +208,7 @@ test("AC3: PRAGMA foreign_keysを含むmigrationはトランザクション外�
   executeSqliteMigrations(sqlite, migrationsDir);
   const foreignKeys = sqlite.query("PRAGMA foreign_keys").get() as { foreign_keys: number };
   assert.equal(foreignKeys.foreign_keys, 1);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("AC3: FK違反データではforeign_key_checkによりmigrationが失敗する", () => {
@@ -249,7 +249,7 @@ test("AC3: FK違反データではforeign_key_checkによりmigrationが失敗�
   const foreignKeys = sqlite.query("PRAGMA foreign_keys").get() as { foreign_keys: number };
   assert.equal(foreignKeys.foreign_keys, 1);
   assert.equal(appliedMigrationCount(sqlite), 0);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 function journalTimes(migrationsDir: string): number[] {
@@ -276,7 +276,7 @@ test("AC4: ledgerにjournalより新しい未知の履歴があるDBはバック
     "future",
     Number.MAX_SAFE_INTEGER,
   ]);
-  sqlite.close();
+  sqlite.close(true);
 
   assert.throws(
     () => openDb({ kind: "files", catalogPath, userPath }, { backupDir }),
@@ -306,7 +306,7 @@ test("AC4: journalにない新しいledgerエントリでもfail-fastする", ()
     () => assertMigrationHistoryConsistent(sqlite, USER_MIGRATIONS_DIR),
     /アプリ未対応のmigration履歴/,
   );
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("AC4: journalにない古いledgerエントリはfail-fastする", () => {
@@ -317,7 +317,7 @@ test("AC4: journalにない古いledgerエントリはfail-fastする", () => {
     () => assertMigrationHistoryConsistent(sqlite, USER_MIGRATIONS_DIR),
     /アプリ未対応のmigration履歴があります（created_at: 1）/,
   );
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("AC4: ledgerのcreated_atが重複しているとfail-fastする", () => {
@@ -329,7 +329,7 @@ test("AC4: ledgerのcreated_atが重複しているとfail-fastする", () => {
     () => assertMigrationHistoryConsistent(sqlite, USER_MIGRATIONS_DIR),
     /migration履歴が重複しています/,
   );
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("AC4: ledgerに履歴の穴があるとfail-fastし、末尾の未適用はpendingとみなす", () => {
@@ -350,7 +350,7 @@ test("AC4: ledgerに履歴の穴があるとfail-fastし、末尾の未適用は
     () => executeSqliteMigrations(sqlite, USER_MIGRATIONS_DIR),
     /migration履歴に欠けがあります/,
   );
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("AC5: migration失敗時は旧スキーマのまま起動失敗しpre-migrationバックアップが残る", async () => {
@@ -402,7 +402,7 @@ test("AC5: VACUUM INTO失敗・検証NGの出力ファイルは残らない", ()
 
   assert.throws(() => verifyDatabaseBackup(backupPath));
   assert.equal(existsSync(backupPath), false);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("AC6: 新規DBではバックアップ・検証がスキップされる", () => {
@@ -456,7 +456,7 @@ test("createDatabaseBackupはWALを含むDBから一貫した論理スナップ�
   const backupDir = join(directory.path, "backup");
 
   const backupPath = createDatabaseBackup(sqlite, backupDir, "user");
-  sqlite.close();
+  sqlite.close(true);
 
   assert.ok(backupPath.includes("pre-migration.sqlite"));
   assert.equal(existsSync(`${backupPath}-wal`), false);
@@ -475,7 +475,7 @@ test("verifyDatabaseBackupはintegrity_checkのみを検査する", () => {
   const sqlite = new Database(dbPath, { create: true });
   sqlite.exec("CREATE TABLE work_states (work_id TEXT PRIMARY KEY)");
   const backupPath = createDatabaseBackup(sqlite, join(directory.path, "backup"), "user");
-  sqlite.close();
+  sqlite.close(true);
   assert.doesNotThrow(() => verifyDatabaseBackup(backupPath));
 });
 
@@ -525,7 +525,7 @@ test("createDatabaseBackupは同一タイムスタンプで衝突した場合に
   const first = createDatabaseBackup(sqlite, backupDir, "user", fixedDate);
   sqlite.run("UPDATE entries SET value = ?", ["user-v2"]);
   const second = createDatabaseBackup(sqlite, backupDir, "user", fixedDate);
-  sqlite.close();
+  sqlite.close(true);
 
   assert.notEqual(first, second);
   const firstSnapshot = new Database(first, { readonly: true });
@@ -546,7 +546,7 @@ test("createDatabaseBackupは同一タイムスタンプで衝突した場合に
 test("hasPendingSqliteMigrationsは__drizzle_migrations未存在を全件未適用として判定する", () => {
   const sqlite = new Database(":memory:");
   assert.equal(hasPendingSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), true);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("hasPendingSqliteMigrationsは全件適用済みならfalse", () => {
@@ -555,7 +555,7 @@ test("hasPendingSqliteMigrationsは全件適用済みならfalse", () => {
   const sqlite = new Database(dbPath, { create: true });
   executeSqliteMigrations(sqlite, USER_MIGRATIONS_DIR);
   assert.equal(hasPendingSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), false);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("hasPendingSqliteMigrationsは最新エントリが未適用ならpendingとみなす", () => {
@@ -567,7 +567,7 @@ test("hasPendingSqliteMigrationsは最新エントリが未適用ならpending�
   sqlite.run("DELETE FROM __drizzle_migrations WHERE created_at = ?", [times[times.length - 1]!]);
 
   assert.equal(hasPendingSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), true);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("マイグレーション済みの再起動ではpre-migrationバックアップを増やさない", () => {
@@ -613,7 +613,7 @@ test("Windows実ファイルでmigration executorは成功後にDBを解放す�
   const sqlite = new Database(dbPath, { create: true });
 
   executeSqliteMigrations(sqlite, USER_MIGRATIONS_DIR);
-  sqlite.close();
+  sqlite.close(true);
 
   assert.doesNotThrow(() => rmSync(dbPath));
 });
@@ -625,7 +625,7 @@ test("Windows実ファイルでmigration executorは失敗後にもDBを解放�
   sqlite.exec("CREATE TABLE app_settings (key TEXT PRIMARY KEY)");
 
   assert.throws(() => executeSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), /already exists/);
-  sqlite.close();
+  sqlite.close(true);
 
   assert.doesNotThrow(() => rmSync(dbPath));
 });

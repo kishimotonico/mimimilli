@@ -73,7 +73,7 @@ test("tags: 0014まで適用済みの既存DBはpendingと判定され、openDb�
     `INSERT INTO tags (name, search_key, facet_sort_key) VALUES ('cv/a', 'key-a', 'sort-a'), ('cv/b', 'key-b', 'sort-b')`,
   );
   assert.equal(hasPendingSqliteMigrations(legacy, CATALOG_MIGRATIONS_DIR), true);
-  legacy.close();
+  legacy.close(true);
 
   const db = directory.own(
     openDb({ kind: "files", catalogPath, userPath: join(dbDir, "user.sqlite") }),

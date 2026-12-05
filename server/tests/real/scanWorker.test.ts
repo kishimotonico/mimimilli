@@ -194,9 +194,9 @@ test("terminateScanWorkersはエラーログなしでAbortErrorとしてscanを�
   );
   await workerReady;
 
-  terminateScanWorkers();
-
-  await assert.rejects(scan, { name: "AbortError" });
+  const rejected = assert.rejects(scan, { name: "AbortError" });
+  await terminateScanWorkers();
+  await rejected;
 });
 
 test("file scan Workerはfull:trueをscannerへ伝播し全件再処理する", async () => {

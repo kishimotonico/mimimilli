@@ -69,7 +69,7 @@ async function setup(cover?: CoverTransport, cachedCover?: Uint8Array) {
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
   );
-  const adapter = lib.own(
+  const adapter = outside.own(
     createTestRealAdapter({
       database: { kind: "memory" },
       dlsiteCache: { path: cachePath },

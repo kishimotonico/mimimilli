@@ -48,7 +48,7 @@ export async function performGracefulShutdown(options: {
   server?: { stop: (closeActiveConnections?: boolean) => void };
   app?: { shutdown(): Promise<void> };
   adapter?: DataAdapter;
-  terminateWorkers?: () => void;
+  terminateWorkers?: () => void | Promise<void>;
   timeoutMs?: number;
 }): Promise<ShutdownResult> {
   const { terminateWorkers, timeoutMs = DEFAULT_SHUTDOWN_TIMEOUT_MS } = options;
@@ -65,7 +65,7 @@ export async function performGracefulShutdown(options: {
 
   console.error(`終了処理が${timeoutMs}ms以内に完了しなかったため強制終了します`);
   try {
-    terminateWorkers?.();
+    await terminateWorkers?.();
   } catch (terminateError) {
     console.error(terminateError);
   }

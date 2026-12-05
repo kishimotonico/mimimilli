@@ -84,7 +84,7 @@ test("migration 0006: 旧実装が0秒で保存したaudio_probe_cacheをNULLへ
   sqlite.exec(
     `INSERT INTO audio_probe_cache (path, size, mtime_ms, duration_sec) VALUES ('/lib/ok.wav', 200, 2000, 30.5)`,
   );
-  sqlite.close();
+  sqlite.close(true);
 
   const userPath = join(directory.path, "db", "user.sqlite");
   const db = directory.own(openDb({ kind: "files", catalogPath, userPath }));
@@ -132,7 +132,7 @@ test("migration 0006: 既存作品のfingerprintを無効化し次回スキャ�
     fingerprint: string | null;
   };
   assert.equal(row.fingerprint, null);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 /**
@@ -214,7 +214,7 @@ test("migration 0008: 旧0006（データ補正なし）を適用済みのDBで�
     fingerprint: string | null;
   };
   assert.equal(workRow.fingerprint, null);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 test("migration 0011: playlists_jsonを削除し関係表を再構築用に空にする", () => {
@@ -251,5 +251,5 @@ test("migration 0011: playlists_jsonを削除し関係表を再構築用に空�
   };
   assert.equal(playlistsJsonColumn.count, 0);
   assert.equal(relationCount.count, 0);
-  sqlite.close();
+  sqlite.close(true);
 });
