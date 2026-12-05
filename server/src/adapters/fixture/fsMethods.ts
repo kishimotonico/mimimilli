@@ -132,7 +132,7 @@ export function createFsMethods(
         location,
         ...result,
         validators: createWorkspaceValidators({
-          size: location.size,
+          size: node.size,
           mtimeMs: FIXTURE_FILE_MTIME_MS,
         }),
         maxBytes: result.mediaKind === "text" ? TEXT_PREVIEW_LIMIT_BYTES : undefined,
