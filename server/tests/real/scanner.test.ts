@@ -22,7 +22,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { workspacePath } from "@mimimilli/shared";
 import { listWorks } from "../helpers/workList.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
@@ -36,9 +36,8 @@ import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
-async function setup(t: TestContext) {
+async function setup() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
@@ -58,8 +57,8 @@ function countWorkStates(db: Db): number {
   return row.total;
 }
 
-test("初回スキャン: 登録済みmimimilli.jsonを投影し、候補を自動登録しない", async (t) => {
-  const { adapter, candidateWorkId, existingWorkId, root } = await setup(t);
+test("初回スキャン: 登録済みmimimilli.jsonを投影し、候補を自動登録しない", async () => {
+  const { adapter, candidateWorkId, existingWorkId, root } = await setup();
   const result = await runScan(adapter);
 
   assert.equal(result.registered, 1);
@@ -113,8 +112,8 @@ test("初回スキャン: 登録済みmimimilli.jsonを投影し、候補を自�
   assert.equal(existing.dlsite.rjCode, "RJ900002");
 });
 
-test("DLsite状態: mimimilli.jsonのdlsite.statusに取得失敗の一時値が残っていると丸めず投影を更新しない", async (t) => {
-  const { adapter, existingWorkId, root } = await setup(t);
+test("DLsite状態: mimimilli.jsonのdlsite.statusに取得失敗の一時値が残っていると丸めず投影を更新しない", async () => {
+  const { adapter, existingWorkId, root } = await setup();
   await runScan(adapter);
   const before = await adapter.getWork(existingWorkId);
   const metaPath = join(root, "dlsite", "RJ900002_既存メタ", "mimimilli.json");
@@ -145,8 +144,8 @@ test("DLsite状態: mimimilli.jsonのdlsite.statusに取得失敗の一時値が
   assert.equal(rawMeta.dlsite.status, "error");
 });
 
-test("移動追従: フォルダー移動後も同一 ID で path 更新・DB固有情報を保持", async (t) => {
-  const { adapter, existingWorkId, root } = await setup(t);
+test("移動追従: フォルダー移動後も同一 ID で path 更新・DB固有情報を保持", async () => {
+  const { adapter, existingWorkId, root } = await setup();
   await runScan(adapter);
   await adapter.patchWorkBookmark(existingWorkId, { bookmarked: true });
 
@@ -163,8 +162,8 @@ test("移動追従: フォルダー移動後も同一 ID で path 更新・DB固
   assert.equal(work.bookmarked, true);
 });
 
-test("行方不明: フォルダー削除後の再スキャンで missing になる", async (t) => {
-  const { adapter, existingWorkId, root } = await setup(t);
+test("行方不明: フォルダー削除後の再スキャンで missing になる", async () => {
+  const { adapter, existingWorkId, root } = await setup();
   await runScan(adapter);
 
   rmSync(join(root, "dlsite", "RJ900002_既存メタ"), { recursive: true });
@@ -175,9 +174,8 @@ test("行方不明: フォルダー削除後の再スキャンで missing にな
   assert.equal(work?.status, "missing");
 });
 
-test("UUID 重複: 後に検出された方が再採番されメタファイルへ書き戻される", async (t) => {
+test("UUID 重複: 後に検出された方が再採番されメタファイルへ書き戻される", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const root = join(lib.baseDir, "lib-dup");
   const id = "22222222-2222-4222-8222-222222222222";
   const playlistId = "33333333-3333-4333-8333-333333333333";
@@ -215,8 +213,8 @@ test("UUID 重複: 後に検出された方が再採番されメタファイル�
   assert.equal(works.total, 0);
 });
 
-test("メタ不正: 壊れた JSON は errors にカウントされスキャン自体は成功する", async (t) => {
-  const { adapter, root } = await setup(t);
+test("メタ不正: 壊れた JSON は errors にカウントされスキャン自体は成功する", async () => {
+  const { adapter, root } = await setup();
   const brokenDir = join(root, "broken-work");
   mkdirSync(brokenDir, { recursive: true });
   writeWav(join(brokenDir, "track.wav"), 1);
@@ -238,8 +236,8 @@ test("メタ不正: 壊れた JSON は errors にカウントされスキャン�
   );
 });
 
-test("メタ不正: mimimilli.jsonのdlsite.statusに取得失敗の一時値（not_found/error）が残っていると丸めず invalidMetaFiles として診断する", async (t) => {
-  const { adapter, root } = await setup(t);
+test("メタ不正: mimimilli.jsonのdlsite.statusに取得失敗の一時値（not_found/error）が残っていると丸めず invalidMetaFiles として診断する", async () => {
+  const { adapter, root } = await setup();
   const staleDir = join(root, "stale-dlsite-status");
   mkdirSync(staleDir, { recursive: true });
   writeWav(join(staleDir, "track.wav"), 1);
@@ -267,9 +265,8 @@ test("メタ不正: mimimilli.jsonのdlsite.statusに取得失敗の一時値（
   );
 });
 
-test("大量ディレクトリの走査中、walking フェーズの進捗イベントが複数回発火する（同期walkの詰まり修正の検証）", async (t) => {
+test("大量ディレクトリの走査中、walking フェーズの進捗イベントが複数回発火する（同期walkの詰まり修正の検証）", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const root = join(lib.baseDir, "lib-many-dirs");
   const dirCount = 120;
   for (let i = 0; i < dirCount; i++) {
@@ -305,8 +302,8 @@ test("大量ディレクトリの走査中、walking フェーズの進捗イベ
   );
 });
 
-test("登録済み作品のメタが壊れた場合は missing ではなく error にする", async (t) => {
-  const { adapter, existingWorkId, root } = await setup(t);
+test("登録済み作品のメタが壊れた場合は missing ではなく error にする", async () => {
+  const { adapter, existingWorkId, root } = await setup();
   await runScan(adapter);
   const metaPath = join(root, "dlsite", "RJ900002_既存メタ", "mimimilli.json");
   writeFileSync(metaPath, "{ broken");
@@ -322,8 +319,8 @@ test("登録済み作品のメタが壊れた場合は missing ではなく erro
 
 // ── 増分スキャン ─────────────────────────────────────────────────
 
-test("増分スキャン: 完全未変更の作品は2回目以降スキップされる", async (t) => {
-  const { adapter } = await setup(t);
+test("増分スキャン: 完全未変更の作品は2回目以降スキップされる", async () => {
+  const { adapter } = await setup();
   const first = await runScan(adapter);
   assert.equal(first.skipped, 1);
   assert.equal(first.registered, 1);
@@ -337,8 +334,8 @@ test("増分スキャン: 完全未変更の作品は2回目以降スキップ�
   assert.equal(second.errors, 0);
 });
 
-test("増分スキャン: スキップした作品もPlaylist/Trackとresumeを維持する", async (t) => {
-  const { adapter, candidateWorkId } = await setup(t);
+test("増分スキャン: スキップした作品もPlaylist/Trackとresumeを維持する", async () => {
+  const { adapter, candidateWorkId } = await setup();
   const workId = candidateWorkId;
   const before = await adapter.getWork(workId);
   assert.ok(before);
@@ -357,8 +354,8 @@ test("増分スキャン: スキップした作品もPlaylist/Trackとresumeを�
   });
 });
 
-test("増分スキャン: source revisionが変わった不正mimimilli.jsonはerrorとして検出する", async (t) => {
-  const { adapter, root } = await setup(t);
+test("増分スキャン: source revisionが変わった不正mimimilli.jsonはerrorとして検出する", async () => {
+  const { adapter, root } = await setup();
   await runScan(adapter);
   const metaPath = join(root, "dlsite", "RJ900001_テスト作品", "mimimilli.json");
   const meta = JSON.parse(readFileSync(metaPath, "utf-8")) as Record<string, unknown>;
@@ -374,9 +371,8 @@ test("増分スキャン: source revisionが変わった不正mimimilli.jsonはe
   );
 });
 
-test("増分スキャン: mimimilli.json bytesが変われば未知キーだけでも再投影する", async (t) => {
+test("増分スキャン: mimimilli.json bytesが変われば未知キーだけでも再投影する", async () => {
   const directory = makeTestDirectory("raw-fingerprint-projection");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "work");
   const workId = "12345678-1234-4234-8234-123456789012";
@@ -455,8 +451,8 @@ test("増分スキャン: mimimilli.json bytesが変われば未知キーだけ�
   assert.equal(probeCacheQueryCount, 1);
 });
 
-test("増分スキャン: 音声削除時は fingerprint 不一致で再処理され error になる", async (t) => {
-  const { adapter, candidateWorkId, root } = await setup(t);
+test("増分スキャン: 音声削除時は fingerprint 不一致で再処理され error になる", async () => {
+  const { adapter, candidateWorkId, root } = await setup();
   const generatedId = candidateWorkId;
 
   const before = await adapter.getWork(generatedId);
@@ -473,8 +469,8 @@ test("増分スキャン: 音声削除時は fingerprint 不一致で再処理�
   assert.match(after?.errorMessage ?? "", /01_intro\.wav/);
 });
 
-test("増分スキャン: 音声 mtime/size 変更時は duration が再計算される", async (t) => {
-  const { adapter, candidateWorkId, root } = await setup(t);
+test("増分スキャン: 音声 mtime/size 変更時は duration が再計算される", async () => {
+  const { adapter, candidateWorkId, root } = await setup();
   const generatedId = candidateWorkId;
 
   const before = await adapter.getWork(generatedId);
@@ -497,8 +493,8 @@ test("増分スキャン: 音声 mtime/size 変更時は duration が再計算�
   );
 });
 
-test("増分スキャン: 音声のmtimeだけが変わっても再処理する", async (t) => {
-  const { adapter, root } = await setup(t);
+test("増分スキャン: 音声のmtimeだけが変わっても再処理する", async () => {
+  const { adapter, root } = await setup();
   await runScan(adapter);
   const audioPath = join(root, "dlsite", "RJ900001_テスト作品", "mp3", "01_intro.wav");
   utimesSync(audioPath, new Date(), new Date(Date.now() + 2_000));
@@ -508,8 +504,8 @@ test("増分スキャン: 音声のmtimeだけが変わっても再処理する"
   assert.equal(second.registered, 2);
 });
 
-test("増分スキャン: カバー画像の更新でも再処理する", async (t) => {
-  const { adapter, root } = await setup(t);
+test("増分スキャン: カバー画像の更新でも再処理する", async () => {
+  const { adapter, root } = await setup();
   await runScan(adapter);
   const coverPath = join(root, "dlsite", "RJ900001_テスト作品", "cover.jpg");
   writeFileSync(coverPath, "updated cover image");
@@ -519,8 +515,8 @@ test("増分スキャン: カバー画像の更新でも再処理する", async 
   assert.equal(second.registered, 2);
 });
 
-test("カバー計測失敗: 画像が読めない場合は寸法NULLでcoverErrorsに計上され、DTOはcover:nullになる", async (t) => {
-  const { adapter, candidateWorkId, root } = await setup(t);
+test("カバー計測失敗: 画像が読めない場合は寸法NULLでcoverErrorsに計上され、DTOはcover:nullになる", async () => {
+  const { adapter, candidateWorkId, root } = await setup();
   const coverPath = join(root, "dlsite", "RJ900001_テスト作品", "cover.jpg");
   writeFileSync(coverPath, "not an image");
 
@@ -538,8 +534,8 @@ test("カバー計測失敗: 画像が読めない場合は寸法NULLでcoverErr
   assert.equal(second.coverErrors, 1);
 });
 
-test("増分スキャン: ディレクトリ移動を同一 UUID で追跡し fingerprint を再計算する", async (t) => {
-  const { adapter, existingWorkId, root } = await setup(t);
+test("増分スキャン: ディレクトリ移動を同一 UUID で追跡し fingerprint を再計算する", async () => {
+  const { adapter, existingWorkId, root } = await setup();
   await runScan(adapter);
   await adapter.patchWorkBookmark(existingWorkId, { bookmarked: true });
 
@@ -565,8 +561,8 @@ function collectProgress(events: Array<{ phase: string; processed: number; total
   };
 }
 
-test("増分スキャン: 作品情報の読み込みが reading フェーズで全作品数まで進み、登録は変更のある作品だけを数える", async (t) => {
-  const { adapter } = await setup(t);
+test("増分スキャン: 作品情報の読み込みが reading フェーズで全作品数まで進み、登録は変更のある作品だけを数える", async () => {
+  const { adapter } = await setup();
   await runScan(adapter);
 
   const events: Array<{ phase: string; processed: number; total: number }> = [];
@@ -593,8 +589,8 @@ test("増分スキャン: 作品情報の読み込みが reading フェーズで
   });
 });
 
-test("増分スキャン: 変更のある作品が無いときは registering フェーズを出さない", async (t) => {
-  const { adapter, root } = await setup(t);
+test("増分スキャン: 変更のある作品が無いときは registering フェーズを出さない", async () => {
+  const { adapter, root } = await setup();
   writeWav(join(root, "dlsite", "RJ900002_既存メタ", "missing.wav"), 1);
   await runScan(adapter);
 
@@ -606,8 +602,8 @@ test("増分スキャン: 変更のある作品が無いときは registering �
   assert.ok(events.every((e) => e.phase !== "registering"));
 });
 
-test("増分スキャン: 変更のない作品を同じIDでコピーすると、両方が重複として登録対象に残り元の作品は missing にならない", async (t) => {
-  const { adapter, root, existingWorkId } = await setup(t);
+test("増分スキャン: 変更のない作品を同じIDでコピーすると、両方が重複として登録対象に残り元の作品は missing にならない", async () => {
+  const { adapter, root, existingWorkId } = await setup();
   writeWav(join(root, "dlsite", "RJ900002_既存メタ", "missing.wav"), 1);
   await runScan(adapter);
   cpSync(join(root, "dlsite", "RJ900002_既存メタ"), join(root, "dlsite", "RJ900002_コピー"), {
@@ -625,8 +621,8 @@ test("増分スキャン: 変更のない作品を同じIDでコピーすると�
   assert.equal((await adapter.listScanDiagnostics()).identityConflicts.length, 1);
 });
 
-test("作品情報の読み込み中も中止の要求に応じる", async (t) => {
-  const { adapter } = await setup(t);
+test("作品情報の読み込み中も中止の要求に応じる", async () => {
+  const { adapter } = await setup();
   await runScan(adapter);
 
   const controller = new AbortController();
@@ -641,8 +637,8 @@ test("作品情報の読み込み中も中止の要求に応じる", async (t) =
   );
 });
 
-test("増分スキャン: error状態の作品はfingerprint一致でも再評価される", async (t) => {
-  const { adapter, existingWorkId, root } = await setup(t);
+test("増分スキャン: error状態の作品はfingerprint一致でも再評価される", async () => {
+  const { adapter, existingWorkId, root } = await setup();
   await runScan(adapter);
   const before = await adapter.getWork(existingWorkId);
   assert.equal(before?.status, "error");
@@ -657,8 +653,8 @@ test("増分スキャン: error状態の作品はfingerprint一致でも再評�
   assert.equal(after?.errorMessage, null);
 });
 
-test("強制フルスキャン: fingerprint一致作品も含め全件再処理する", async (t) => {
-  const { adapter } = await setup(t);
+test("強制フルスキャン: fingerprint一致作品も含め全件再処理する", async () => {
+  const { adapter } = await setup();
   await runScan(adapter);
 
   const second = await runScan(adapter, { full: true });
@@ -666,9 +662,8 @@ test("強制フルスキャン: fingerprint一致作品も含め全件再処理�
   assert.equal(second.registered, 2);
 });
 
-test("error作品の再評価時はprobe cacheをバイパスし誤durationから回復する", async (t) => {
+test("error作品の再評価時はprobe cacheをバイパスし誤durationから回復する", async () => {
   const directory = makeTestDirectory("probe-cache-bypass-error");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "work");
   const workId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -723,8 +718,8 @@ test("error作品の再評価時はprobe cacheをバイパスし誤durationか�
   assert.equal(recovered!.errorMessage, null);
 });
 
-test("増分スキャン: 2回目に検出したduplicate UUIDはidentity conflictとして公開しない", async (t) => {
-  const { adapter, root } = await setup(t);
+test("増分スキャン: 2回目に検出したduplicate UUIDはidentity conflictとして公開しない", async () => {
+  const { adapter, root } = await setup();
   await runScan(adapter);
   const sourceDir = join(root, "dlsite", "RJ900001_テスト作品");
   const duplicateDir = join(root, "duplicate-work");
@@ -779,9 +774,8 @@ function metaWithSingleTrack(id: string, title: string): unknown {
   };
 }
 
-test("probe cache は一括取得され作品数に比例しない", async (t) => {
+test("probe cache は一括取得され作品数に比例しない", async () => {
   const directory = makeTestDirectory("probe-cache");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workCount = 50;
   for (let i = 0; i < workCount; i++) {
@@ -850,9 +844,8 @@ test("probe cache一括取得は空集合を問い合わせず、重複排除し
   assert.equal(queryCount, 2);
 });
 
-test("変更済みの複数resume作品でもprobe cache SELECTは一括取得だけで済む", async (t) => {
+test("変更済みの複数resume作品でもprobe cache SELECTは一括取得だけで済む", async () => {
   const directory = makeTestDirectory("scan-existing-state-map");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workIds = Array.from(
     { length: 3 },
@@ -904,9 +897,8 @@ test("変更済みの複数resume作品でもprobe cache SELECTは一括取得�
   assert.equal(queryCount, 1);
 });
 
-test("scanのpublishは件数にかかわらず単一catalog transactionで処理される", async (t) => {
+test("scanのpublishは件数にかかわらず単一catalog transactionで処理される", async () => {
   const directory = makeTestDirectory("batch-transaction");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workCount = 5;
   for (let i = 0; i < workCount; i++) {
@@ -957,9 +949,8 @@ test("upsertBatchSizeは有限の正整数だけを受け付ける", (t) => {
   }
 });
 
-test("staging後にmimimilli.jsonが変わった作品はpublishせず旧投影を維持する", async (t) => {
+test("staging後にmimimilli.jsonが変わった作品はpublishせず旧投影を維持する", async () => {
   const directory = makeTestDirectory("scan-source-changed-before-publish");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "work");
   const id = "77777777-7777-4777-8777-777777777777";
@@ -1001,9 +992,8 @@ test("staging後にmimimilli.jsonが変わった作品はpublishせず旧投影�
   assert.equal(row.status, "unverified");
 });
 
-test("単一作品再投影は他作品のpresenceとidentity conflict診断を変更しない", async (t) => {
+test("単一作品再投影は他作品のpresenceとidentity conflict診断を変更しない", async () => {
   const directory = makeTestDirectory("single-work-publish-isolated");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workA = join(root, "a");
   const workB = join(root, "b");
@@ -1038,9 +1028,8 @@ test("単一作品再投影は他作品のpresenceとidentity conflict診断を�
   ]);
 });
 
-test("バッチ途中のcatalog書込失敗はcatalogのみロールバックされ、再スキャンできる", async (t) => {
+test("バッチ途中のcatalog書込失敗はcatalogのみロールバックされ、再スキャンできる", async () => {
   const directory = makeTestDirectory("batch-rollback");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   for (let index = 0; index < 2; index++) {
     const workDir = join(root, `work-${index}`);
@@ -1079,9 +1068,8 @@ test("バッチ途中のcatalog書込失敗はcatalogのみロールバックさ
   assert.equal(countWorkStates(db), 2);
 });
 
-test("user先コミット後のcatalog失敗はuser孤児を残すがopenDbは拒否せず再スキャンで収束する", async (t) => {
+test("user先コミット後のcatalog失敗はuser孤児を残すがopenDbは拒否せず再スキャンで収束する", async () => {
   const directory = makeTestDirectory("user-orphan-recovery");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.sqlite");
   const userPath = join(directory.path, "user.sqlite");
   const root = join(directory.path, "lib");
@@ -1126,8 +1114,8 @@ test("user先コミット後のcatalog失敗はuser孤児を残すがopenDbは�
   assert.equal(countWorkStates(reopened), 2);
 });
 
-test("formatVersionが未対応のmimimilli.jsonはinvalidMetaFilesに未対応として載る", async (t) => {
-  const { adapter, existingWorkId, root } = await setup(t);
+test("formatVersionが未対応のmimimilli.jsonはinvalidMetaFilesに未対応として載る", async () => {
+  const { adapter, existingWorkId, root } = await setup();
   const metaPath = join(root, "dlsite", "RJ900002_既存メタ", "mimimilli.json");
   const meta = JSON.parse(readFileSync(metaPath, "utf-8"));
   meta.formatVersion = 2;

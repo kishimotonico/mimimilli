@@ -80,12 +80,11 @@ function seedLegacyUserDb(userPath: string, migrationsDir: string): void {
   const sqlite = new Database(userPath, { create: true });
   sqlite.exec("PRAGMA journal_mode = WAL");
   migrate(drizzle(sqlite), { migrationsFolder: migrationsDir });
-  sqlite.close();
+  sqlite.close(true);
 }
 
-test("AC1: user migration 0004までの旧スキーマはopenDbで0005まで適用され開ける", (t) => {
+test("AC1: user migration 0004までの旧スキーマはopenDbで0005まで適用され開ける", () => {
   const directory = makeTestDirectory("db-inplace-user-0004");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "db", "catalog.sqlite");
   const userPath = join(directory.path, "db", "user.sqlite");
   const backupDir = join(directory.path, "backup");
@@ -96,7 +95,7 @@ test("AC1: user migration 0004までの旧スキーマはopenDbで0005まで適�
   const legacy = new Database(userPath, { readonly: true });
   assert.equal(tableExists(legacy, "scan_candidate_exclusions"), false);
   assert.equal(hasPendingSqliteMigrations(legacy, USER_MIGRATIONS_DIR), true);
-  legacy.close();
+  legacy.close(true);
 
   const db = openDb({ kind: "files", catalogPath, userPath }, { backupDir });
   try {
@@ -121,9 +120,8 @@ async function waitForPath(path: string, timeoutMs = 5000): Promise<void> {
   }
 }
 
-test("AC2: migration途中kill後の再openは完了境界のいずれかの一貫状態になる", async (t) => {
+test("AC2: migration途中kill後の再openは完了境界のいずれかの一貫状態になる", async () => {
   const directory = makeTestDirectory("db-inplace-kill");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "db", "catalog.sqlite");
   const userPath = join(directory.path, "db", "user.sqlite");
   const backupDir = join(directory.path, "backup");
@@ -136,20 +134,23 @@ test("AC2: migration途中kill後の再openは完了境界のいずれかの一�
 
   const startedMarker = join(directory.path, "user-migration-started");
   const proc = Bun.spawn(
-    ["bun", OPEN_DB_HARNESS, catalogPath, userPath, backupDir, startedMarker],
+    [process.execPath, OPEN_DB_HARNESS, catalogPath, userPath, backupDir, startedMarker],
     {
       stdout: "pipe",
       stderr: "pipe",
     },
   );
-  await waitForPath(startedMarker);
-  proc.kill(9);
-  await proc.exited;
+  try {
+    await waitForPath(startedMarker);
+  } finally {
+    proc.kill(9);
+    await proc.exited;
+  }
 
   const reopened = new Database(userPath, { readonly: true });
   const migrationCount = appliedMigrationCount(reopened);
   const hasExclusions = tableExists(reopened, "scan_candidate_exclusions");
-  reopened.close();
+  reopened.close(true);
 
   assert.ok(migrationCount === 5 || migrationCount === 6);
   if (migrationCount === 5) assert.equal(hasExclusions, false);
@@ -160,9 +161,8 @@ test("AC2: migration途中kill後の再openは完了境界のいずれかの一�
   );
 });
 
-test("AC3: PRAGMA foreign_keysを含むmigrationはトランザクション外で適用され終了後にONへ戻る", (t) => {
+test("AC3: PRAGMA foreign_keysを含むmigrationはトランザクション外で適用され終了後にONへ戻る", () => {
   const directory = makeTestDirectory("db-inplace-fk-pragma");
-  t.after(directory.cleanup);
   const migrationsDir = join(directory.path, "migrations");
   mkdirSync(join(migrationsDir, "meta"), { recursive: true });
   cpSync(
@@ -211,12 +211,11 @@ test("AC3: PRAGMA foreign_keysを含むmigrationはトランザクション外�
   executeSqliteMigrations(sqlite, migrationsDir);
   const foreignKeys = sqlite.query("PRAGMA foreign_keys").get() as { foreign_keys: number };
   assert.equal(foreignKeys.foreign_keys, 1);
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("AC3: FK違反データではforeign_key_checkによりmigrationが失敗する", (t) => {
+test("AC3: FK違反データではforeign_key_checkによりmigrationが失敗する", () => {
   const directory = makeTestDirectory("db-inplace-fk-violation");
-  t.after(directory.cleanup);
   const migrationsDir = join(directory.path, "migrations");
   mkdirSync(join(migrationsDir, "meta"), { recursive: true });
   writeFileSync(
@@ -253,7 +252,7 @@ test("AC3: FK違反データではforeign_key_checkによりmigrationが失敗�
   const foreignKeys = sqlite.query("PRAGMA foreign_keys").get() as { foreign_keys: number };
   assert.equal(foreignKeys.foreign_keys, 1);
   assert.equal(appliedMigrationCount(sqlite), 0);
-  sqlite.close();
+  sqlite.close(true);
 });
 
 function journalTimes(migrationsDir: string): number[] {
@@ -269,9 +268,8 @@ function openFullyMigratedUserDb(path: string): Database {
   return sqlite;
 }
 
-test("AC4: ledgerにjournalより新しい未知の履歴があるDBはバックアップも書換えもせずfail-fastする", (t) => {
+test("AC4: ledgerにjournalより新しい未知の履歴があるDBはバックアップも書換えもせずfail-fastする", () => {
   const directory = makeTestDirectory("db-inplace-newer-db");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "db", "catalog.sqlite");
   const userPath = join(directory.path, "db", "user.sqlite");
   const backupDir = join(directory.path, "backup");
@@ -281,7 +279,7 @@ test("AC4: ledgerにjournalより新しい未知の履歴があるDBはバック
     "future",
     Number.MAX_SAFE_INTEGER,
   ]);
-  sqlite.close();
+  sqlite.close(true);
 
   assert.throws(
     () => openDb({ kind: "files", catalogPath, userPath }, { backupDir }),
@@ -290,12 +288,11 @@ test("AC4: ledgerにjournalより新しい未知の履歴があるDBはバック
   assert.equal(existsSync(backupDir), false);
   const reopened = new Database(userPath, { readonly: true });
   assert.equal(appliedMigrationCount(reopened), journalTimes(USER_MIGRATIONS_DIR).length + 1);
-  reopened.close();
+  reopened.close(true);
 });
 
-test("AC4: journalにない新しいledgerエントリでもfail-fastする", (t) => {
+test("AC4: journalにない新しいledgerエントリでもfail-fastする", () => {
   const directory = makeTestDirectory("db-inplace-unknown-ledger");
-  t.after(directory.cleanup);
   const sqlite = new Database(join(directory.path, "user.sqlite"), { create: true });
   sqlite.exec(`
     CREATE TABLE __drizzle_migrations (
@@ -312,24 +309,22 @@ test("AC4: journalにない新しいledgerエントリでもfail-fastする", (t
     () => assertMigrationHistoryConsistent(sqlite, USER_MIGRATIONS_DIR),
     /アプリ未対応のmigration履歴/,
   );
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("AC4: journalにない古いledgerエントリはfail-fastする", (t) => {
+test("AC4: journalにない古いledgerエントリはfail-fastする", () => {
   const directory = makeTestDirectory("db-inplace-unknown-old-ledger");
-  t.after(directory.cleanup);
   const sqlite = openFullyMigratedUserDb(join(directory.path, "user.sqlite"));
   sqlite.run("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)", ["old", 1]);
   assert.throws(
     () => assertMigrationHistoryConsistent(sqlite, USER_MIGRATIONS_DIR),
     /アプリ未対応のmigration履歴があります（created_at: 1）/,
   );
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("AC4: ledgerのcreated_atが重複しているとfail-fastする", (t) => {
+test("AC4: ledgerのcreated_atが重複しているとfail-fastする", () => {
   const directory = makeTestDirectory("db-inplace-duplicate-ledger");
-  t.after(directory.cleanup);
   const sqlite = openFullyMigratedUserDb(join(directory.path, "user.sqlite"));
   const [first] = journalTimes(USER_MIGRATIONS_DIR);
   sqlite.run("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)", ["dup", first!]);
@@ -337,12 +332,11 @@ test("AC4: ledgerのcreated_atが重複しているとfail-fastする", (t) => {
     () => assertMigrationHistoryConsistent(sqlite, USER_MIGRATIONS_DIR),
     /migration履歴が重複しています/,
   );
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("AC4: ledgerに履歴の穴があるとfail-fastし、末尾の未適用はpendingとみなす", (t) => {
+test("AC4: ledgerに履歴の穴があるとfail-fastし、末尾の未適用はpendingとみなす", () => {
   const directory = makeTestDirectory("db-inplace-ledger-gap");
-  t.after(directory.cleanup);
   const sqlite = openFullyMigratedUserDb(join(directory.path, "user.sqlite"));
   const times = journalTimes(USER_MIGRATIONS_DIR);
 
@@ -359,12 +353,11 @@ test("AC4: ledgerに履歴の穴があるとfail-fastし、末尾の未適用は
     () => executeSqliteMigrations(sqlite, USER_MIGRATIONS_DIR),
     /migration履歴に欠けがあります/,
   );
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("AC5: migration失敗時は旧スキーマのまま起動失敗しpre-migrationバックアップが残る", async (t) => {
+test("AC5: migration失敗時は旧スキーマのまま起動失敗しpre-migrationバックアップが残る", async () => {
   const directory = makeTestDirectory("db-inplace-migration-failure");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "db", "catalog.sqlite");
   const userPath = join(directory.path, "db", "user.sqlite");
   const backupDir = join(directory.path, "backup");
@@ -375,7 +368,7 @@ test("AC5: migration失敗時は旧スキーマのまま起動失敗しpre-migra
   const backupsBeforeFailure = countPreMigrationBackups(backupDir, "user");
   const user = new Database(userPath);
   user.exec("DELETE FROM __drizzle_migrations");
-  user.close();
+  user.close(true);
 
   await captureLogs(
     async (records) => {
@@ -394,14 +387,13 @@ test("AC5: migration失敗時は旧スキーマのまま起動失敗しpre-migra
   const retained = new Database(userPath, { readonly: true });
   assert.equal(appliedMigrationCount(retained), 0);
   assert.ok(tableExists(retained, "work_states"));
-  retained.close();
+  retained.close(true);
   assert.equal(countPreMigrationBackups(backupDir, "user"), backupsBeforeFailure + 1);
   assert.doesNotThrow(() => rmSync(userPath));
 });
 
-test("AC5: VACUUM INTO失敗・検証NGの出力ファイルは残らない", (t) => {
+test("AC5: VACUUM INTO失敗・検証NGの出力ファイルは残らない", () => {
   const directory = makeTestDirectory("db-inplace-backup-cleanup");
-  t.after(directory.cleanup);
   const dbPath = join(directory.path, "user.sqlite");
   const backupDir = join(directory.path, "backup");
   mkdirSync(backupDir, { recursive: true });
@@ -413,12 +405,11 @@ test("AC5: VACUUM INTO失敗・検証NGの出力ファイルは残らない", (t
 
   assert.throws(() => verifyDatabaseBackup(backupPath));
   assert.equal(existsSync(backupPath), false);
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("AC6: 新規DBではバックアップ・検証がスキップされる", (t) => {
+test("AC6: 新規DBではバックアップ・検証がスキップされる", () => {
   const directory = makeTestDirectory("db-inplace-new-db-skip-backup");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "db", "catalog.sqlite");
   const userPath = join(directory.path, "db", "user.sqlite");
   const backupDir = join(directory.path, "backup");
@@ -428,9 +419,8 @@ test("AC6: 新規DBではバックアップ・検証がスキップされる", (
   assert.equal(existsSync(backupDir), false);
 });
 
-test("AC6: purgeOldBackupsは連番付きも生成順で世代管理する", (t) => {
+test("AC6: purgeOldBackupsは連番付きも生成順で世代管理する", () => {
   const directory = makeTestDirectory("db-inplace-purge-sequence");
-  t.after(directory.cleanup);
   const backupDir = join(directory.path, "backup");
   mkdirSync(backupDir, { recursive: true });
   const timestamp = "2026-03-01T00-00-00-000";
@@ -458,9 +448,8 @@ test("AC6: purgeOldBackupsは連番付きも生成順で世代管理する", (t)
   ]);
 });
 
-test("createDatabaseBackupはWALを含むDBから一貫した論理スナップショットを作成する", (t) => {
+test("createDatabaseBackupはWALを含むDBから一貫した論理スナップショットを作成する", () => {
   const directory = makeTestDirectory("db-backup-copy");
-  t.after(directory.cleanup);
   const dbPath = join(directory.path, "db", "user.sqlite");
   mkdirSync(join(directory.path, "db"), { recursive: true });
   const sqlite = new Database(dbPath, { create: true });
@@ -470,7 +459,7 @@ test("createDatabaseBackupはWALを含むDBから一貫した論理スナップ�
   const backupDir = join(directory.path, "backup");
 
   const backupPath = createDatabaseBackup(sqlite, backupDir, "user");
-  sqlite.close();
+  sqlite.close(true);
 
   assert.ok(backupPath.includes("pre-migration.sqlite"));
   assert.equal(existsSync(`${backupPath}-wal`), false);
@@ -480,17 +469,16 @@ test("createDatabaseBackupはWALを含むDBから一貫した論理スナップ�
     snapshot.query<{ value: string }, []>("SELECT value FROM entries").get()?.value,
     "user",
   );
-  snapshot.close();
+  snapshot.close(true);
 });
 
-test("verifyDatabaseBackupはintegrity_checkのみを検査する", (t) => {
+test("verifyDatabaseBackupはintegrity_checkのみを検査する", () => {
   const directory = makeTestDirectory("db-backup-integrity-only");
-  t.after(directory.cleanup);
   const dbPath = join(directory.path, "user.sqlite");
   const sqlite = new Database(dbPath, { create: true });
   sqlite.exec("CREATE TABLE work_states (work_id TEXT PRIMARY KEY)");
   const backupPath = createDatabaseBackup(sqlite, join(directory.path, "backup"), "user");
-  sqlite.close();
+  sqlite.close(true);
   assert.doesNotThrow(() => verifyDatabaseBackup(backupPath));
 });
 
@@ -527,9 +515,8 @@ test("migration rollback失敗は元のmigration例外を保持する", () => {
   assert.deepEqual((thrown as Error & { suppressed?: unknown[] }).suppressed, [rollbackError]);
 });
 
-test("createDatabaseBackupは同一タイムスタンプで衝突した場合に上書きせず連番サフィックスを付ける", (t) => {
+test("createDatabaseBackupは同一タイムスタンプで衝突した場合に上書きせず連番サフィックスを付ける", () => {
   const directory = makeTestDirectory("db-backup-collision");
-  t.after(directory.cleanup);
   const dbPath = join(directory.path, "db", "user.sqlite");
   mkdirSync(join(directory.path, "db"), { recursive: true });
   const sqlite = new Database(dbPath, { create: true });
@@ -541,7 +528,7 @@ test("createDatabaseBackupは同一タイムスタンプで衝突した場合に
   const first = createDatabaseBackup(sqlite, backupDir, "user", fixedDate);
   sqlite.run("UPDATE entries SET value = ?", ["user-v2"]);
   const second = createDatabaseBackup(sqlite, backupDir, "user", fixedDate);
-  sqlite.close();
+  sqlite.close(true);
 
   assert.notEqual(first, second);
   const firstSnapshot = new Database(first, { readonly: true });
@@ -554,30 +541,28 @@ test("createDatabaseBackupは同一タイムスタンプで衝突した場合に
     secondSnapshot.query<{ value: string }, []>("SELECT value FROM entries").get()?.value,
     "user-v2",
   );
-  firstSnapshot.close();
-  secondSnapshot.close();
+  firstSnapshot.close(true);
+  secondSnapshot.close(true);
   assert.match(second, /-1\.sqlite$/);
 });
 
 test("hasPendingSqliteMigrationsは__drizzle_migrations未存在を全件未適用として判定する", () => {
   const sqlite = new Database(":memory:");
   assert.equal(hasPendingSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), true);
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("hasPendingSqliteMigrationsは全件適用済みならfalse", (t) => {
+test("hasPendingSqliteMigrationsは全件適用済みならfalse", () => {
   const directory = makeTestDirectory("db-pending-migrations");
-  t.after(directory.cleanup);
   const dbPath = join(directory.path, "user.sqlite");
   const sqlite = new Database(dbPath, { create: true });
   executeSqliteMigrations(sqlite, USER_MIGRATIONS_DIR);
   assert.equal(hasPendingSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), false);
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("hasPendingSqliteMigrationsは最新エントリが未適用ならpendingとみなす", (t) => {
+test("hasPendingSqliteMigrationsは最新エントリが未適用ならpendingとみなす", () => {
   const directory = makeTestDirectory("db-pending-latest-missing");
-  t.after(directory.cleanup);
   const sqlite = openFullyMigratedUserDb(join(directory.path, "user.sqlite"));
   assert.equal(hasPendingSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), false);
 
@@ -585,12 +570,11 @@ test("hasPendingSqliteMigrationsは最新エントリが未適用ならpending�
   sqlite.run("DELETE FROM __drizzle_migrations WHERE created_at = ?", [times[times.length - 1]!]);
 
   assert.equal(hasPendingSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), true);
-  sqlite.close();
+  sqlite.close(true);
 });
 
-test("マイグレーション済みの再起動ではpre-migrationバックアップを増やさない", (t) => {
+test("マイグレーション済みの再起動ではpre-migrationバックアップを増やさない", () => {
   const directory = makeTestDirectory("db-no-pre-migration-on-restart");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "db", "catalog.sqlite");
   const userPath = join(directory.path, "db", "user.sqlite");
   const backupDir = join(directory.path, "backup");
@@ -611,9 +595,8 @@ test("マイグレーション済みの再起動ではpre-migrationバックア�
   assert.equal(afterFirst, 1);
 });
 
-test("既存データを持つDBで初回migration時のみpre-migrationバックアップを作成する", (t) => {
+test("既存データを持つDBで初回migration時のみpre-migrationバックアップを作成する", () => {
   const directory = makeTestDirectory("db-pre-migration-backup-existing");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "db", "catalog.sqlite");
   const userPath = join(directory.path, "db", "user.sqlite");
   const backupDir = join(directory.path, "backup");
@@ -627,27 +610,25 @@ test("既存データを持つDBで初回migration時のみpre-migrationバッ�
   assert.equal(countPreMigrationBackups(backupDir, "user"), 1);
 });
 
-test("Windows実ファイルでmigration executorは成功後にDBを解放する", (t) => {
+test("Windows実ファイルでmigration executorは成功後にDBを解放する", () => {
   const directory = makeTestDirectory("db-migration-executor-success");
-  t.after(directory.cleanup);
   const dbPath = join(directory.path, "user.sqlite");
   const sqlite = new Database(dbPath, { create: true });
 
   executeSqliteMigrations(sqlite, USER_MIGRATIONS_DIR);
-  sqlite.close();
+  sqlite.close(true);
 
   assert.doesNotThrow(() => rmSync(dbPath));
 });
 
-test("Windows実ファイルでmigration executorは失敗後にもDBを解放する", (t) => {
+test("Windows実ファイルでmigration executorは失敗後にもDBを解放する", () => {
   const directory = makeTestDirectory("db-migration-executor-failure");
-  t.after(directory.cleanup);
   const dbPath = join(directory.path, "user.sqlite");
   const sqlite = new Database(dbPath, { create: true });
   sqlite.exec("CREATE TABLE app_settings (key TEXT PRIMARY KEY)");
 
   assert.throws(() => executeSqliteMigrations(sqlite, USER_MIGRATIONS_DIR), /already exists/);
-  sqlite.close();
+  sqlite.close(true);
 
   assert.doesNotThrow(() => rmSync(dbPath));
 });

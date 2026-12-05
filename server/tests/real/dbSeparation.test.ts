@@ -8,9 +8,8 @@ import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
 
-test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JOINで作品を読める", async (t) => {
+test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JOINで作品を読める", async () => {
   const library = makeSampleLibrary();
-  t.after(library.cleanup);
   const catalogPath = join(library.baseDir, "data", "db", "catalog.sqlite");
   const userPath = join(library.baseDir, "data", "db", "user.sqlite");
   const database = { kind: "files" as const, catalogPath, userPath };
@@ -94,7 +93,7 @@ test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JO
     false,
   );
   assert.equal(catalog.query("PRAGMA user.foreign_key_list(work_states)").all().length, 0);
-  catalog.close();
+  catalog.close(true);
 
   rmSync(catalogPath);
   const rebuilt = library.own(createTestRealAdapter({ database }));

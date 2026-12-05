@@ -647,6 +647,6 @@ export class DlsiteCache {
   }
 
   close(): void {
-    this.sqlite.close();
+    this.sqlite.close(true);
   }
 }

@@ -1,5 +1,6 @@
 // listDescendantWorkRefs / listFsWorkRefs の LIKE 子孫判定（アンダースコア境界）の回帰テスト。
 import assert from "node:assert/strict";
+import { join, sep } from "node:path";
 import { test } from "node:test";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { createWorkRepos, makeWork, upsertTestWork } from "../helpers/workTestUtils.ts";
@@ -10,9 +11,9 @@ test("listDescendantWorkRefs: アンダースコア入りフォルダ名は別�
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
-  const parentPath = "/library/A_B";
-  const trueChildPath = "/library/A_B/child";
-  const falseMatchPath = "/library/AXB/child";
+  const parentPath = join(sep, "library", "A_B");
+  const trueChildPath = join(parentPath, "child");
+  const falseMatchPath = join(sep, "library", "AXB", "child");
 
   upsertTestWork(catalog, user, makeWork({ id: "true-child", physicalPath: trueChildPath }));
   upsertTestWork(catalog, user, makeWork({ id: "false-match", physicalPath: falseMatchPath }));
@@ -27,9 +28,9 @@ test("listFsWorkRefs: アンダースコア入り祖先パスは別パスの作�
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
-  const ancestorPath = "/library/A_B";
-  const trueChildPath = "/library/A_B/child";
-  const falseMatchPath = "/library/AXB/child";
+  const ancestorPath = join(sep, "library", "A_B");
+  const trueChildPath = join(ancestorPath, "child");
+  const falseMatchPath = join(sep, "library", "AXB", "child");
 
   upsertTestWork(catalog, user, makeWork({ id: "true-child", physicalPath: trueChildPath }));
   upsertTestWork(catalog, user, makeWork({ id: "false-match", physicalPath: falseMatchPath }));

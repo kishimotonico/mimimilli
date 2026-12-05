@@ -46,7 +46,7 @@ function getSharedDirectory(): TestDirectory {
   sharedDirectory ??= makeTestDirectory("condition-contract", { manual: true });
   return sharedDirectory;
 }
-const libraryRoot = (): string => join(getSharedDirectory().path, "works");
+const libraryRoot = (): string => join(getSharedDirectory().path, "lib");
 
 const titles = ["ＡＳＭＲ カタカナ", "asmr かたかな", "École", "Alpha", "耳かき", "ヴォイス", ""];
 const durations = [null, 0, 600, 3599, 3600, 3601, 7200, null];
@@ -233,7 +233,7 @@ async function createAdapters(): Promise<Adapters> {
   const directory = getSharedDirectory();
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
-  const root = join(directory.path, "lib");
+  const root = libraryRoot();
   mkdirSync(root, { recursive: true });
   const real = directory.own(
     createTestRealAdapter({ database: { kind: "files", catalogPath, userPath } }),
@@ -249,6 +249,8 @@ async function createAdapters(): Promise<Adapters> {
     .run("orphan-user-work", iso(NOW));
   db.close();
   const fixture = createFixtureAdapter({ works: datasetItems().map(folderFixtureWork) });
+  await fixture.beginRootReconfiguration(await fixture.resolveRootFolder(root));
+  await fixture.completeRootReconfiguration();
   return { fixture, real };
 }
 

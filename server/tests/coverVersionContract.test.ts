@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import sharp from "sharp";
 import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
@@ -38,9 +38,8 @@ test("fixture: カバー内容が変わると version が変わる", async () =>
   assert.notEqual(after.cover.version, previousVersion);
 });
 
-test("real: カバーファイル差し替えで version と describeCover ETag が変わる", async (t) => {
+test("real: カバーファイル差し替えで version と describeCover ETag が変わる", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const coverPath = join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg");
   await sharp({
     create: { width: 120, height: 120, channels: 3, background: { r: 10, g: 20, b: 30 } },
@@ -87,9 +86,8 @@ test("real: カバーファイル差し替えで version と describeCover ETag 
   );
 });
 
-async function setupRealCoverRoute(t: TestContext) {
+async function setupRealCoverRoute() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const coverPath = join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg");
   writeSampleCover(coverPath);
   const adapter = lib.own(
@@ -109,8 +107,8 @@ async function setupRealCoverRoute(t: TestContext) {
   return { app, adapter, work };
 }
 
-test("real: v付きカバーは immutable Cache-Control、v無しは must-revalidate", async (t) => {
-  const { app, work } = await setupRealCoverRoute(t);
+test("real: v付きカバーは immutable Cache-Control、v無しは must-revalidate", async () => {
+  const { app, work } = await setupRealCoverRoute();
   const version = work.cover!.version;
 
   const immutable = await app.request(`/api/media/cover/${work.id}?v=${version}`);
@@ -122,8 +120,8 @@ test("real: v付きカバーは immutable Cache-Control、v無しは must-revali
   assert.equal(revalidate.headers.get("cache-control"), "private, max-age=0, must-revalidate");
 });
 
-test("real: v無しは ETag 一致で 304、v付きは 304 にしない", async (t) => {
-  const { app, adapter, work } = await setupRealCoverRoute(t);
+test("real: v無しは ETag 一致で 304、v付きは 304 にしない", async () => {
+  const { app, adapter, work } = await setupRealCoverRoute();
   const version = work.cover!.version;
   const descriptor = await adapter.describeCover(work.id);
   assert.ok(descriptor);

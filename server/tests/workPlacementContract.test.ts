@@ -1,7 +1,7 @@
 // 配置形式の不整合（ADR-0032）: scan の境界で作品が error になり、文言が real/fixture で一致する。
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { test } from "node:test";
 import {
   emptyMetaDlsiteState,
@@ -92,9 +92,8 @@ async function assertPlacementErrors(
   }
 }
 
-test("配置形式の不整合はscanでerrorになり、文言がreal/fixtureで一致する（real）", async (t) => {
+test("配置形式の不整合はscanでerrorになり、文言がreal/fixtureで一致する（real）", async () => {
   const directory = makeTestDirectory("work-placement-contract");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   mkdirSync(root, { recursive: true });
   for (const { stem, playlists } of META_CASES) {
@@ -199,9 +198,8 @@ test("ルート直下の単一ファイル形式の作品は、scanで整合し�
   assert.equal(work?.playlists[0]?.tracks[0]?.file, "single.wav");
 });
 
-test("単一ファイル形式のメタが壊れると、既存の作品がerrorになる（real）", async (t) => {
+test("単一ファイル形式のメタが壊れると、既存の作品がerrorになる（real）", async () => {
   const directory = makeTestDirectory("work-placement-broken-meta");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   mkdirSync(root, { recursive: true });
   writeWav(join(root, "single.wav"), 1);
@@ -222,9 +220,8 @@ test("単一ファイル形式のメタが壊れると、既存の作品がerror
   assert.equal(after?.physicalPath, metaPath);
 });
 
-test("単一ファイル形式の壊れたメタのコピーはメタファイルのパスでidentity_conflictになる（real）", async (t) => {
+test("単一ファイル形式の壊れたメタのコピーはメタファイルのパスでidentity_conflictになる（real）", async () => {
   const directory = makeTestDirectory("work-placement-identity-conflict");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const meta = metaOf("single", [{ name: "default", files: ["single.wav"] }]);
   for (const dir of ["a", "b"]) {
@@ -253,9 +250,8 @@ test("単一ファイル形式の壊れたメタのコピーはメタファイ�
   assert.equal(owner?.physicalPath, join(root, "a", "single.wav"));
 });
 
-test("音声拡張子で終わる名前のフォルダーはフォルダー作品としてトラックを解決する（real）", async (t) => {
+test("音声拡張子で終わる名前のフォルダーはフォルダー作品としてトラックを解決する（real）", async () => {
   const directory = makeTestDirectory("work-placement-audio-named-folder");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const folder = join(root, "album.mp3");
   mkdirSync(folder, { recursive: true });
@@ -275,7 +271,7 @@ test("音声拡張子で終わる名前のフォルダーはフォルダー作�
 async function registerSingleFileWork(
   name: string,
   dirs: string[],
-): Promise<{ root: string; meta: MetaFile; adapter: DataAdapter; cleanup: () => void }> {
+): Promise<{ root: string; meta: MetaFile; adapter: DataAdapter }> {
   const directory = makeTestDirectory(name);
   const root = join(directory.path, "library");
   const meta = metaOf("single", [{ name: "default", files: ["single.wav"] }]);
@@ -287,23 +283,21 @@ async function registerSingleFileWork(
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, root);
   await runScan(adapter);
-  return { root, meta, adapter, cleanup: directory.cleanup };
+  return { root, meta, adapter };
 }
 
 test("identity_conflictのパスからのメタファイル解決は名前だけで決まる", () => {
-  assert.equal(
-    identityConflictMetaPath("/nowhere/b/single.mimimilli.json"),
-    "/nowhere/b/single.mimimilli.json",
-  );
-  assert.equal(identityConflictMetaPath("/nowhere/b/work"), `/nowhere/b/work/${META_FILE_NAME}`);
+  const single = join(sep, "nowhere", "b", "single.mimimilli.json");
+  const folder = join(sep, "nowhere", "b", "work");
+  assert.equal(identityConflictMetaPath(single), single);
+  assert.equal(identityConflictMetaPath(folder), join(folder, META_FILE_NAME));
 });
 
-test("単一ファイル形式の重複は、メタファイルのパスで再採番できる（real）", async (t) => {
-  const { root, meta, adapter, cleanup } = await registerSingleFileWork("work-placement-reassign", [
+test("単一ファイル形式の重複は、メタファイルのパスで再採番できる（real）", async () => {
+  const { root, meta, adapter } = await registerSingleFileWork("work-placement-reassign", [
     "a",
     "b",
   ]);
-  t.after(cleanup);
   const copyPath = join(root, "b", "single.mimimilli.json");
   writeMetaFile(copyPath, meta);
   await runScan(adapter);
@@ -317,12 +311,11 @@ test("単一ファイル形式の重複は、メタファイルのパスで再�
   assert.deepEqual((await adapter.listScanDiagnostics()).identityConflicts, []);
 });
 
-test("再採番の前にメタが消えていても、単一ファイル形式はフォルダーとして読まない（real）", async (t) => {
-  const { root, meta, adapter, cleanup } = await registerSingleFileWork(
-    "work-placement-reassign-missing",
-    ["a", "b"],
-  );
-  t.after(cleanup);
+test("再採番の前にメタが消えていても、単一ファイル形式はフォルダーとして読まない（real）", async () => {
+  const { root, meta, adapter } = await registerSingleFileWork("work-placement-reassign-missing", [
+    "a",
+    "b",
+  ]);
   const copyPath = join(root, "b", "single.mimimilli.json");
   writeMetaFile(copyPath, meta);
   await runScan(adapter);
@@ -343,12 +336,10 @@ test("再採番の前にメタが消えていても、単一ファイル形式�
   assert.equal(untouched.id, meta.id);
 });
 
-test("壊れた単一ファイル形式のメタを直して反映すると、競合にならず投影される（real）", async (t) => {
-  const { root, meta, adapter, cleanup } = await registerSingleFileWork(
-    "work-placement-project-repaired",
-    ["a"],
-  );
-  t.after(cleanup);
+test("壊れた単一ファイル形式のメタを直して反映すると、競合にならず投影される（real）", async () => {
+  const { root, meta, adapter } = await registerSingleFileWork("work-placement-project-repaired", [
+    "a",
+  ]);
   const metaPath = join(root, "a", "single.mimimilli.json");
   const original = readFileSync(metaPath);
   writeFileSync(metaPath, "{ broken");
@@ -364,9 +355,8 @@ test("壊れた単一ファイル形式のメタを直して反映すると、�
   assert.deepEqual((await adapter.listScanDiagnostics()).identityConflicts, []);
 });
 
-test("メタファイルを単一ファイル形式の名前に改名すると、増分scanでも配置を検査し直す（real）", async (t) => {
+test("メタファイルを単一ファイル形式の名前に改名すると、増分scanでも配置を検査し直す（real）", async () => {
   const directory = makeTestDirectory("work-placement-renamed-meta");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const folder = join(root, "album");
   mkdirSync(folder, { recursive: true });
@@ -399,7 +389,6 @@ interface ReassignHarness {
   /** 配置ごとの作品のphysicalPath。dir は "a"（登録側）/"b"（コピー側） */
   physicalPathOf(dir: string): string;
   conflictPathOf(dir: string): string;
-  cleanup(): void;
 }
 
 const REASSIGN_OWNER_ID = workIdOf("single");
@@ -433,7 +422,6 @@ async function realReassignHarness(
     ownerId: meta.id,
     physicalPathOf: (dir) => join(root, dir, ...(layout === "file" ? ["single.wav"] : [])),
     conflictPathOf: (dir) => (layout === "file" ? `${dir}/${metaName}` : dir),
-    cleanup: directory.cleanup,
   };
 }
 
@@ -491,15 +479,14 @@ function fixtureReassignHarness(
       },
     ],
   });
-  return { adapter, ownerId: REASSIGN_OWNER_ID, physicalPathOf, conflictPathOf, cleanup: () => {} };
+  return { adapter, ownerId: REASSIGN_OWNER_ID, physicalPathOf, conflictPathOf };
 }
 
 for (const layout of ["folder", "file"] as const) {
   for (const adapterKind of ["real", "fixture"] as const) {
-    test(`ID重複は登録側のパスでも再採番できる（${layout}・${adapterKind}）`, async (t) => {
+    test(`ID重複は登録側のパスでも再採番できる（${layout}・${adapterKind}）`, async () => {
       const harness =
         adapterKind === "real" ? await realReassignHarness(layout) : fixtureReassignHarness(layout);
-      t.after(harness.cleanup);
       const result = await harness.adapter.reassignIdentityConflict({
         path: harness.conflictPathOf("a") as never,
       });
@@ -518,10 +505,9 @@ for (const layout of ["folder", "file"] as const) {
       );
     });
 
-    test(`ID重複はコピー側のパスでも再採番でき、登録側の作品は変わらない（${layout}・${adapterKind}）`, async (t) => {
+    test(`ID重複はコピー側のパスでも再採番でき、登録側の作品は変わらない（${layout}・${adapterKind}）`, async () => {
       const harness =
         adapterKind === "real" ? await realReassignHarness(layout) : fixtureReassignHarness(layout);
-      t.after(harness.cleanup);
       const result = await harness.adapter.reassignIdentityConflict({
         path: harness.conflictPathOf("b") as never,
       });
@@ -540,10 +526,9 @@ for (const layout of ["folder", "file"] as const) {
 
 for (const layout of ["folder", "file"] as const) {
   for (const adapterKind of ["real", "fixture"] as const) {
-    test(`登録側を再採番すると、ブックマークとレジュームは旧IDに残り、新IDは空で始まる（${layout}・${adapterKind}）`, async (t) => {
+    test(`登録側を再採番すると、ブックマークとレジュームは旧IDに残り、新IDは空で始まる（${layout}・${adapterKind}）`, async () => {
       const harness =
         adapterKind === "real" ? await realReassignHarness(layout) : fixtureReassignHarness(layout);
-      t.after(harness.cleanup);
       const before = await harness.adapter.getWork(harness.ownerId);
       const playlist = before!.playlists[0]!;
       await harness.adapter.patchWorkBookmark(harness.ownerId, { bookmarked: true });
@@ -565,13 +550,12 @@ for (const layout of ["folder", "file"] as const) {
       assert.equal(created?.resume, null);
     });
 
-    test(`登録側を再採番して、旧IDを宣言する残りのメタファイルが無いと、旧IDの作品は行方不明になる（${layout}・${adapterKind}）`, async (t) => {
+    test(`登録側を再採番して、旧IDを宣言する残りのメタファイルが無いと、旧IDの作品は行方不明になる（${layout}・${adapterKind}）`, async () => {
       const options = { remainingDeclarer: false };
       const harness =
         adapterKind === "real"
           ? await realReassignHarness(layout, options)
           : fixtureReassignHarness(layout, options);
-      t.after(harness.cleanup);
 
       const result = await harness.adapter.reassignIdentityConflict({
         path: harness.conflictPathOf("a") as never,

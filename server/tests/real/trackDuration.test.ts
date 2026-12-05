@@ -13,9 +13,8 @@ import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
-test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外playlist / probe失敗", async (t) => {
+test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外playlist / probe失敗", async () => {
   const directory = makeTestDirectory("track-duration-combo");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900010_区間テスト");
   mkdirSync(workDir, { recursive: true });
@@ -138,9 +137,8 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
   );
 });
 
-test("startがファイル全体長以上のトラックは作品をerror状態にし、durationSecは0でなくnullになる", async (t) => {
+test("startがファイル全体長以上のトラックは作品をerror状態にし、durationSecは0でなくnullになる", async () => {
   const directory = makeTestDirectory("track-duration-invalid-start");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900011_不正start");
   mkdirSync(workDir, { recursive: true });
@@ -196,9 +194,8 @@ test("startがファイル全体長以上のトラックは作品をerror状態�
   assert.equal(work.totalDurationSec, null);
 });
 
-test("end指定トラックでもstartがファイル全体長を超えていれば作品をerror状態にする", async (t) => {
+test("end指定トラックでもstartがファイル全体長を超えていれば作品をerror状態にする", async () => {
   const directory = makeTestDirectory("track-duration-invalid-start-with-end");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900012_end指定不正start");
   mkdirSync(workDir, { recursive: true });
@@ -255,9 +252,8 @@ test("end指定トラックでもstartがファイル全体長を超えていれ
   assert.equal(track?.durationKind, "invalid-start");
 });
 
-test("endがファイル実測長をわずかに超えるだけの正常データはerrorにしない", async (t) => {
+test("endがファイル実測長をわずかに超えるだけの正常データはerrorにしない", async () => {
   const directory = makeTestDirectory("track-duration-end-slightly-over");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900014_end微小超過");
   mkdirSync(workDir, { recursive: true });
@@ -306,9 +302,8 @@ test("endがファイル実測長をわずかに超えるだけの正常デー�
   assert.equal(track?.durationSec, 5.04);
 });
 
-test("rescan無しのファイル差し替え後、getWorkはcatalogの総時間を変えずprobe cacheも書かない", async (t) => {
+test("rescan無しのファイル差し替え後、getWorkはcatalogの総時間を変えずprobe cacheも書かない", async () => {
   const directory = makeTestDirectory("track-duration-get-no-sync");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900013_総時間同期");
   mkdirSync(workDir, { recursive: true });
@@ -363,9 +358,8 @@ test("rescan無しのファイル差し替え後、getWorkはcatalogの総時間
   assert.equal(afterPage.items.find((item) => item.id === id)?.totalDurationSec, 5);
 });
 
-test("rescan無しのファイル差し替え後、prepareWorkPlaybackは総時間を公開し一覧と一致する", async (t) => {
+test("rescan無しのファイル差し替え後、prepareWorkPlaybackは総時間を公開し一覧と一致する", async () => {
   const directory = makeTestDirectory("track-duration-prepare-sync");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900013_総時間再生準備");
   mkdirSync(workDir, { recursive: true });
@@ -420,9 +414,8 @@ test("rescan無しのファイル差し替え後、prepareWorkPlaybackは総時�
   );
 });
 
-test("createWorkの応答取得は登録時の投影総時間を変えない", async (t) => {
+test("createWorkの応答取得は登録時の投影総時間を変えない", async () => {
   const directory = makeTestDirectory("track-duration-create-no-sync");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900015_登録総時間");
   mkdirSync(workDir, { recursive: true });

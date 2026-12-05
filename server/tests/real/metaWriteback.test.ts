@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { emptyDlsiteState } from "@mimimilli/shared";
 import { SourceChangedError, SourceConflictError } from "../../src/errors.ts";
 import { CatalogWorkRepository } from "../../src/adapters/real/catalogWorkRepository.ts";
@@ -14,9 +14,8 @@ import { nts } from "../helpers/tag.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
 
-async function setup(t: TestContext) {
+async function setup() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   // スキーマ外のユーザー定義フィールドを仕込む
   const metaPath = join(lib.root, "dlsite", "RJ900002_既存メタ", "mimimilli.json");
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
@@ -35,8 +34,8 @@ async function sourceOf(adapter: Awaited<ReturnType<typeof setup>>["adapter"], i
   return snapshot;
 }
 
-test("patchWork の title / tags がメタファイルへ反映され、スキーマ外フィールドは保持される", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("patchWork の title / tags がメタファイルへ反映され、スキーマ外フィールドは保持される", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
 
   const snapshot = await sourceOf(adapter, existingWorkId);
   const updated = await adapter.patchWorkSource(existingWorkId, {
@@ -53,8 +52,8 @@ test("patchWork の title / tags がメタファイルへ反映され、スキ�
   assert.equal(meta.id, existingWorkId);
 });
 
-test("mimimilli.jsonの外部更新後は古いsourceRevisionで上書きしない", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("mimimilli.jsonの外部更新後は古いsourceRevisionで上書きしない", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const snapshot = await sourceOf(adapter, existingWorkId);
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
   raw.title = "外部で変更したタイトル";
@@ -89,8 +88,8 @@ test("Windows互換置換でinstallと復元が失敗してもrollbackを保持�
   assert.ok(files.has("rollback"));
 });
 
-test("catalog再投影に失敗しても確定済みmimimilli.jsonは残り、scanで収束する", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("catalog再投影に失敗しても確定済みmimimilli.jsonは残り、scanで収束する", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const snapshot = await sourceOf(adapter, existingWorkId);
   const originalUpsert = CatalogWorkRepository.prototype.upsertWorkCatalog;
   CatalogWorkRepository.prototype.upsertWorkCatalog = () => {
@@ -113,8 +112,8 @@ test("catalog再投影に失敗しても確定済みmimimilli.jsonは残り、sc
   assert.equal((await adapter.getWork(existingWorkId))?.title, "mimimilli.jsonだけは確定する");
 });
 
-test("patchWork の urls がメタファイルへ反映される", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("patchWork の urls がメタファイルへ反映される", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const urls = [{ label: "公式", url: "https://example.com/work" }];
   const snapshot = await sourceOf(adapter, existingWorkId);
   const updated = await adapter.patchWorkSource(existingWorkId, {
@@ -127,8 +126,8 @@ test("patchWork の urls がメタファイルへ反映される", async (t) => 
   assert.equal(meta.myNote, "ユーザーの手書きメモ");
 });
 
-test("bookmarked の PATCH はメタファイルを変更しない（DB 固有情報）", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("bookmarked の PATCH はメタファイルを変更しない（DB 固有情報）", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const before = readFileSync(metaPath, "utf-8");
 
   const updated = await adapter.patchWorkBookmark(existingWorkId, { bookmarked: true });
@@ -136,16 +135,16 @@ test("bookmarked の PATCH はメタファイルを変更しない（DB 固有�
   assert.equal(readFileSync(metaPath, "utf-8"), before);
 });
 
-test("存在しない作品の patchWork は null", async (t) => {
-  const { adapter } = await setup(t);
+test("存在しない作品の patchWork は null", async () => {
+  const { adapter } = await setup();
   assert.equal(
     await adapter.patchWorkSource("no-such-id", { sourceRevision: "x", title: "x" }),
     null,
   );
 });
 
-test("メタ書き戻し失敗時は DB の title / tags もロールバックされる", async (t) => {
-  const { adapter, existingWorkId, metaPath } = await setup(t);
+test("メタ書き戻し失敗時は DB の title / tags もロールバックされる", async () => {
+  const { adapter, existingWorkId, metaPath } = await setup();
   const before = await adapter.getWork(existingWorkId);
   rmSync(metaPath);
 
@@ -163,9 +162,8 @@ test("メタ書き戻し失敗時は DB の title / tags もロールバック�
   assert.deepEqual(after?.tags, before?.tags);
 });
 
-test("単一ファイル形式作品の patch が同居する mimimilli.json を書き換えない", async (t) => {
+test("単一ファイル形式作品の patch が同居する mimimilli.json を書き換えない", async () => {
   const dir = makeTestDirectory("coexisting-meta");
-  t.after(dir.cleanup);
   const sharedDir = join(dir.path, "shared");
   mkdirSync(sharedDir, { recursive: true });
 

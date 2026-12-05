@@ -35,9 +35,8 @@ const SAMPLE_INFO = (() => {
   return parsed.info;
 })();
 
-function setup(t: { after: (callback: () => void) => void }) {
+function setup() {
   const directory = makeTestDirectory("dlsite-product-resolve");
-  t.after(directory.cleanup);
   const path = join(directory.path, "cache.sqlite");
   let clock = 1_000;
   const open = () => directory.own(new DlsiteCache({ path, clock: () => clock, ttlsMs: TTL }));
@@ -73,8 +72,8 @@ function record(
   return parsed.info;
 }
 
-test("取得時に解析結果を保存すると、候補の導出は何度でも・再起動後でも解析しない", (t) => {
-  const { open, countingParse } = setup(t);
+test("取得時に解析結果を保存すると、候補の導出は何度でも・再起動後でも解析しない", () => {
+  const { open, countingParse } = setup();
   const first = open();
   const info = record(first);
   const { state, parse } = countingParse();
@@ -98,8 +97,8 @@ test("取得時に解析結果を保存すると、候補の導出は何度で�
   assert.equal(state.calls, 0);
 });
 
-test("解析結果が無いsnapshotは1回だけ解析して書き戻し、以後は解析しない", (t) => {
-  const { open, countingParse } = setup(t);
+test("解析結果が無いsnapshotは1回だけ解析して書き戻し、以後は解析しない", () => {
+  const { open, countingParse } = setup();
   const cache = open();
   const info = record(cache, { withParsed: false });
   const { state, parse } = countingParse();
@@ -113,8 +112,8 @@ test("解析結果が無いsnapshotは1回だけ解析して書き戻し、以�
   assert.equal(state.calls, 1);
 });
 
-test("パーサーの版が違う解析結果は解析し直される", (t) => {
-  const { open, countingParse } = setup(t);
+test("パーサーの版が違う解析結果は解析し直される", () => {
+  const { open, countingParse } = setup();
   const cache = open();
   const info = record(cache);
   const head = cache.resolveHead({ productCode: CODE });
@@ -136,8 +135,8 @@ test("パーサーの版が違う解析結果は解析し直される", (t) => {
   assert.equal(state.calls, 1);
 });
 
-test("snapshotが取り直されると、古い解析結果は使われず新しい内容を返す", (t) => {
-  const { open, setClock } = setup(t);
+test("snapshotが取り直されると、古い解析結果は使われず新しい内容を返す", () => {
+  const { open, setClock } = setup();
   const cache = open();
   const source = createCandidateDlsiteSource(
     cache,
@@ -154,8 +153,8 @@ test("snapshotが取り直されると、古い解析結果は使われず新し
   });
 });
 
-test("状態の導出: ok=取得済み、parse_error=失敗、失敗の記録、TTL切れ=未取得", (t) => {
-  const { open, setClock } = setup(t);
+test("状態の導出: ok=取得済み、parse_error=失敗、失敗の記録、TTL切れ=未取得", () => {
+  const { open, setClock } = setup();
   const cache = open();
   const source = createCandidateDlsiteSource(
     cache,
@@ -191,8 +190,8 @@ test("状態の導出: ok=取得済み、parse_error=失敗、失敗の記録、
   assert.equal(stateOf("RJ000002"), "none");
 });
 
-test("outcomeがokでも解析できなくなったsnapshotは失敗になる", (t) => {
-  const { open } = setup(t);
+test("outcomeがokでも解析できなくなったsnapshotは失敗になる", () => {
+  const { open } = setup();
   const cache = open();
   cache.recordSuccess({
     productCode: CODE,
@@ -211,8 +210,8 @@ test("outcomeがokでも解析できなくなったsnapshotは失敗になる", 
   );
 });
 
-test("カバーの状態: 画像が無ければnone、未取得ならmissing、入れればcached、失敗の記録はTTLのあいだfailed", (t) => {
-  const { open, setClock } = setup(t);
+test("カバーの状態: 画像が無ければnone、未取得ならmissing、入れればcached、失敗の記録はTTLのあいだfailed", () => {
+  const { open, setClock } = setup();
   const cache = open();
   const source = createCandidateDlsiteSource(
     cache,
@@ -250,8 +249,8 @@ test("カバーの状態: 画像が無ければnone、未取得ならmissing、�
   });
 });
 
-test("RJコードが無い候補は未取得", (t) => {
-  const { open } = setup(t);
+test("RJコードが無い候補は未取得", () => {
+  const { open } = setup();
   const cache = open();
   const source = createCandidateDlsiteSource(
     cache,
@@ -260,8 +259,8 @@ test("RJコードが無い候補は未取得", (t) => {
   assert.deepEqual(deriveDlsiteProductSummary(source, null), { state: "none" });
 });
 
-test("resolveHead は resolve と同じ判断を、本文を読まずに返す", (t) => {
-  const { open, setClock } = setup(t);
+test("resolveHead は resolve と同じ判断を、本文を読まずに返す", () => {
+  const { open, setClock } = setup();
   const cache = open();
   const key = { productCode: CODE };
   const withoutHtml = (resolution: ReturnType<DlsiteCache["resolve"]>) => {
@@ -283,8 +282,8 @@ test("resolveHead は resolve と同じ判断を、本文を読まずに返す",
   assertSame();
 });
 
-test("cleanupExpired は対応するsnapshotが無い解析結果の行も消す", (t) => {
-  const { open, setClock } = setup(t);
+test("cleanupExpired は対応するsnapshotが無い解析結果の行も消す", () => {
+  const { open, setClock } = setup();
   const cache = open();
   record(cache);
   assert.ok(cache.readParsed({ productCode: CODE }));
@@ -293,8 +292,8 @@ test("cleanupExpired は対応するsnapshotが無い解析結果の行も消す
   assert.equal(cache.readParsed({ productCode: CODE }), null);
 });
 
-test("parse_errorで取り直すと、前の解析結果は失敗の記録に置き換わる", (t) => {
-  const { open, setClock } = setup(t);
+test("parse_errorで取り直すと、前の解析結果は失敗の記録に置き換わる", () => {
+  const { open, setClock } = setup();
   const cache = open();
   record(cache);
   setClock(1_005);
@@ -307,8 +306,8 @@ test("parse_errorで取り直すと、前の解析結果は失敗の記録に置
   assert.equal(cache.readParsed({ productCode: CODE })?.info, null);
 });
 
-test("カバーの状態: 許可外ホストのcoverUrlはfailedになる", (t) => {
-  const { open } = setup(t);
+test("カバーの状態: 許可外ホストのcoverUrlはfailedになる", () => {
+  const { open } = setup();
   const cache = open();
   const source = createCandidateDlsiteSource(
     cache,
@@ -321,10 +320,9 @@ test("カバーの状態: 許可外ホストのcoverUrlはfailedになる", (t) 
 });
 
 function prefetchSetup(
-  t: Parameters<typeof setup>[0],
   options: { offline?: boolean; transport?: (init: RequestInit) => Promise<Response> } = {},
 ) {
-  const { open } = setup(t);
+  const { open } = setup();
   const cache = open();
   const config = {
     ...DEFAULT_DLSITE_REQUEST_CONFIG,
@@ -356,22 +354,22 @@ const waitsForAbort = (init: RequestInit) =>
     });
   });
 
-test("prefetchCover: スケジューラ自身の時間切れ（AbortError）は取得失敗として記録する", async (t) => {
-  const { cache, fetch, coverUrl, key } = prefetchSetup(t, {
+test("prefetchCover: スケジューラ自身の時間切れ（AbortError）は取得失敗として記録する", async () => {
+  const { cache, fetch, coverUrl, key } = prefetchSetup({
     transport: () => Promise.reject(new DOMException("timeout", "AbortError")),
   });
   await fetch.prefetchCover(coverUrl);
   assert.equal(cache.hasCoverFailure(key), true);
 });
 
-test("prefetchCover: オフライン設定では失敗を記録しない", async (t) => {
-  const { cache, fetch, coverUrl, key } = prefetchSetup(t, { offline: true });
+test("prefetchCover: オフライン設定では失敗を記録しない", async () => {
+  const { cache, fetch, coverUrl, key } = prefetchSetup({ offline: true });
   await fetch.prefetchCover(coverUrl);
   assert.equal(cache.hasCoverFailure(key), false);
 });
 
-test("prefetchCover: 呼び出し元の中止は再送出し、失敗を記録しない", async (t) => {
-  const { cache, fetch, coverUrl, key } = prefetchSetup(t, { transport: waitsForAbort });
+test("prefetchCover: 呼び出し元の中止は再送出し、失敗を記録しない", async () => {
+  const { cache, fetch, coverUrl, key } = prefetchSetup({ transport: waitsForAbort });
   const controller = new AbortController();
   const pending = fetch.prefetchCover(coverUrl, { signal: controller.signal });
   controller.abort();
@@ -382,8 +380,8 @@ test("prefetchCover: 呼び出し元の中止は再送出し、失敗を記録�
 const SAMPLE_COVER = new Uint8Array(Buffer.from(SAMPLE_COVER_JPEG_BASE64, "base64"));
 const BROKEN_COVER = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x01, 0x02]);
 
-test("prefetchCover: 画像として読めない本体は保存せず、取得失敗として記録する", async (t) => {
-  const { cache, fetch, coverUrl, key } = prefetchSetup(t, {
+test("prefetchCover: 画像として読めない本体は保存せず、取得失敗として記録する", async () => {
+  const { cache, fetch, coverUrl, key } = prefetchSetup({
     transport: () => Promise.resolve(jpegResponse(BROKEN_COVER)),
   });
   await fetch.prefetchCover(coverUrl);
@@ -391,9 +389,9 @@ test("prefetchCover: 画像として読めない本体は保存せず、取得�
   assert.equal(cache.hasCoverFailure(key), true);
 });
 
-test("prefetchCover: forceでも読めるキャッシュは通信せず使い、読めないキャッシュだけ取り直して置き換える", async (t) => {
+test("prefetchCover: forceでも読めるキャッシュは通信せず使い、読めないキャッシュだけ取り直して置き換える", async () => {
   let requests = 0;
-  const { cache, fetch, coverUrl, key } = prefetchSetup(t, {
+  const { cache, fetch, coverUrl, key } = prefetchSetup({
     transport: () => {
       requests += 1;
       return Promise.resolve(jpegResponse(SAMPLE_COVER));
@@ -413,8 +411,8 @@ test("prefetchCover: forceでも読めるキャッシュは通信せず使い、
   assert.deepEqual(cache.getCover(key)?.body, SAMPLE_COVER);
 });
 
-test("読み直して結果が変わると、snapshotのoutcomeと有効期限も更新される", (t) => {
-  const { open, setClock } = setup(t);
+test("読み直して結果が変わると、snapshotのoutcomeと有効期限も更新される", () => {
+  const { open, setClock } = setup();
   const cache = open();
   const html = sampleWorkHtml(CODE, { cover: false });
   cache.recordSuccess({
@@ -442,8 +440,8 @@ test("読み直して結果が変わると、snapshotのoutcomeと有効期限�
   assert.equal(cache.cleanupExpired(), 0);
 });
 
-test("okだったsnapshotが新しい版で解析失敗になっても期限は縮まず、次の版で読めれば通信なしでokに戻る", (t) => {
-  const { open, setClock } = setup(t);
+test("okだったsnapshotが新しい版で解析失敗になっても期限は縮まず、次の版で読めれば通信なしでokに戻る", () => {
+  const { open, setClock } = setup();
   const cache = open();
   cache.recordSuccess({
     productCode: CODE,
@@ -470,8 +468,8 @@ test("okだったsnapshotが新しい版で解析失敗になっても期限は�
   assert.equal(fixed.expiresAt, 1_000 + TTL.ok);
 });
 
-test("parse_errorのsnapshotは、記録したパーサー版が違えば通信せず読み直し、読めれば成功になる", (t) => {
-  const { open, countingParse } = setup(t);
+test("parse_errorのsnapshotは、記録したパーサー版が違えば通信せず読み直し、読めれば成功になる", () => {
+  const { open, countingParse } = setup();
   const cache = open();
   const html = sampleWorkHtml(CODE, { cover: false });
   const info = parseDlsiteHtml(html, CODE);
@@ -492,8 +490,8 @@ test("parse_errorのsnapshotは、記録したパーサー版が違えば通信�
   assert.equal(state.calls, 1);
 });
 
-test("parse_errorのsnapshotは、同じパーサー版では読み直さず失敗を返す", (t) => {
-  const { open, countingParse } = setup(t);
+test("parse_errorのsnapshotは、同じパーサー版では読み直さず失敗を返す", () => {
+  const { open, countingParse } = setup();
   const cache = open();
   const html = "<html>解析できない</html>";
   cache.recordSuccess({

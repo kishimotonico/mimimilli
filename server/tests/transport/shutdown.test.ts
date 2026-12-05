@@ -279,7 +279,7 @@ const STARTUP_FAILURE_TIMEOUT_MS = 10_000;
 test("index.ts: 起動途中の失敗で exit code 1 に到達する", async () => {
   const indexPath = join(import.meta.dir, "../../src/index.ts");
   const proc = Bun.spawn({
-    cmd: ["bun", indexPath],
+    cmd: [process.execPath, indexPath],
     cwd: join(import.meta.dir, ".."),
     env: {
       ...process.env,

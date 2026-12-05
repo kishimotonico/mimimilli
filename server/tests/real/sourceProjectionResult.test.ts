@@ -2,7 +2,7 @@ import { NO_DLSITE, runScan } from "../helpers/scanLibrary.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { spyOn } from "bun:test";
 import { emptyDlsiteState, workspacePath } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
@@ -44,9 +44,8 @@ function writeWork(workDir: string, id: string, title: string) {
   );
 }
 
-async function setupLibrary(t: TestContext, name: string) {
+async function setupLibrary(name: string) {
   const directory = makeTestDirectory(name);
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "work");
   writeWork(workDir, OWNER_ID, "before");
@@ -80,7 +79,7 @@ function wrapBatchAdd(onCall: (metaPath: string) => void) {
 }
 
 test("PATCH後にcatalog書込みが失敗しても正本は確定しpending/errorになる", async (t) => {
-  const { app, adapter, workDir } = await setupLibrary(t, "projection-catalog-fail");
+  const { app, adapter, workDir } = await setupLibrary("projection-catalog-fail");
   const source = await adapter.getWorkEditSnapshot(OWNER_ID);
   assert.ok(source);
 
@@ -116,7 +115,7 @@ test("PATCH後にcatalog書込みが失敗しても正本は確定しpending/err
 });
 
 test("PATCH中に正本が変わるとpending/source_changedになり再投影で現行正本が載る", async (t) => {
-  const { app, adapter, workDir } = await setupLibrary(t, "projection-unpublished-patch");
+  const { app, adapter, workDir } = await setupLibrary("projection-unpublished-patch");
   const source = await adapter.getWorkEditSnapshot(OWNER_ID);
   assert.ok(source);
 
@@ -160,7 +159,6 @@ test("PATCH中に正本が変わるとpending/source_changedになり再投影�
 
 test("新規登録がunpublishedでも201になり同じpathの再投影でcatalogに出る", async (t) => {
   const directory = makeTestDirectory("projection-register-unpublished");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "new-work");
   mkdirSync(workDir, { recursive: true });
@@ -204,8 +202,8 @@ test("新規登録がunpublishedでも201になり同じpathの再投影でcatal
   assert.equal((await adapter.getWork(body.snapshot.id))?.title, "changed-during-project");
 });
 
-test("POST /works/projection の path は root 外・不存在なら invalid_request", async (t) => {
-  const { app } = await setupLibrary(t, "projection-path-validation");
+test("POST /works/projection の path は root 外・不存在なら invalid_request", async () => {
+  const { app } = await setupLibrary("projection-path-validation");
 
   const outside = await app.request("/api/works/projection", {
     method: "POST",
@@ -224,8 +222,8 @@ test("POST /works/projection の path は root 外・不存在なら invalid_req
   assert.equal((await missing.json()).error.code, "invalid_request");
 });
 
-test("投影先のWork IDが別pathのcatalogにあればidentity_conflictで既存行を上書きしない", async (t) => {
-  const { app, adapter, root } = await setupLibrary(t, "projection-identity-conflict");
+test("投影先のWork IDが別pathのcatalogにあればidentity_conflictで既存行を上書きしない", async () => {
+  const { app, adapter, root } = await setupLibrary("projection-identity-conflict");
   const copyDir = join(root, "work-copy");
   writeWork(copyDir, OWNER_ID, "複製側");
 
@@ -256,7 +254,6 @@ test("投影先のWork IDが別pathのcatalogにあればidentity_conflictで既
 
 test("登録がpendingで終わった作品がprojectionでpublishedになっても、DLsite取得ジョブは作られない", async (t) => {
   const directory = makeTestDirectory("projection-register-enqueue");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "new-work");
   mkdirSync(workDir, { recursive: true });
@@ -304,7 +301,7 @@ test("登録がpendingで終わった作品がprojectionでpublishedになって
 });
 
 test("projectionの再試行はDLsiteのHTTP取得を呼ばない", async (t) => {
-  const { app, adapter, workDir } = await setupLibrary(t, "projection-no-dlsite-http");
+  const { app, adapter, workDir } = await setupLibrary("projection-no-dlsite-http");
   const metaPath = join(workDir, "mimimilli.json");
   const meta = JSON.parse(readFileSync(metaPath, "utf-8")) as {
     dlsite: { rjCode: string | null };

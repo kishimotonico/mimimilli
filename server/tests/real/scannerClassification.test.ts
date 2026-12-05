@@ -16,9 +16,8 @@ import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
-test("スキャン分類: 初回は新規挿入、変更なし再スキャンはスキップ、メタ更新は再投影", async (t) => {
+test("スキャン分類: 初回は新規挿入、変更なし再スキャンはスキップ、メタ更新は再投影", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, lib.root);
 
@@ -47,9 +46,8 @@ test("スキャン分類: 初回は新規挿入、変更なし再スキャンは
   ]);
 });
 
-test("候補登録: RJコード省略時はフォルダー名から自動検出する", async (t) => {
+test("候補登録: RJコード省略時はフォルダー名から自動検出する", async () => {
   const directory = makeTestDirectory("scan-candidate-rj-auto");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ123456_自動検出作品");
   mkdirSync(workDir, { recursive: true });
@@ -70,9 +68,8 @@ test("候補登録: RJコード省略時はフォルダー名から自動検出�
   assert.equal(meta.dlsite.rjCode, "RJ123456");
 });
 
-test("候補登録: RJコード指定をmimimilli.jsonへ書き込む", async (t) => {
+test("候補登録: RJコード指定をmimimilli.jsonへ書き込む", async () => {
   const directory = makeTestDirectory("scan-candidate-rj-code");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ123456_指定作品");
   mkdirSync(workDir, { recursive: true });
@@ -94,9 +91,8 @@ test("候補登録: RJコード指定をmimimilli.jsonへ書き込む", async (t
   assert.equal(meta.dlsite.rjCode, "RJ999999");
 });
 
-test("候補登録: RJコード空文字は自動検出せずRJコードなしで書き込む", async (t) => {
+test("候補登録: RJコード空文字は自動検出せずRJコードなしで書き込む", async () => {
   const directory = makeTestDirectory("scan-candidate-rj-empty");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ123456_誤検出を消す作品");
   mkdirSync(workDir, { recursive: true });
@@ -120,9 +116,8 @@ test("候補登録: RJコード空文字は自動検出せずRJコードなし�
   assert.ok(meta.dlsite.rjCode === null || meta.dlsite.rjCode === "");
 });
 
-test("候補除外の一覧取得と解除で次回スキャンに候補が戻る", async (t) => {
+test("候補除外の一覧取得と解除で次回スキャンに候補が戻る", async () => {
   const directory = makeTestDirectory("scan-candidate-exclusion-restore");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   mkdirSync(join(root, "除外対象"), { recursive: true });
   writeWav(join(root, "除外対象", "track.wav"), 1);

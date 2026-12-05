@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { utimes } from "node:fs/promises";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import sharp from "sharp";
 import type { WorksPage } from "@mimimilli/shared";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
@@ -23,9 +23,8 @@ async function writeCoverJpeg(
     .toFile(path);
 }
 
-async function setup(t: TestContext) {
+async function setup() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const cacheDir = join(lib.baseDir, "cache");
   const coverPath = join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg");
   await writeCoverJpeg(coverPath, 800, { r: 255, g: 0, b: 0 });
@@ -46,8 +45,8 @@ async function setup(t: TestContext) {
   return { app, adapter, work, coverPath, cacheDir };
 }
 
-test("カバーサムネイル: w=256 で webp・幅256に縮小され、ディスクにキャッシュされる", async (t) => {
-  const { app, work, cacheDir } = await setup(t);
+test("カバーサムネイル: w=256 で webp・幅256に縮小され、ディスクにキャッシュされる", async () => {
+  const { app, work, cacheDir } = await setup();
 
   const res = await app.request(`/api/media/cover/${work.id}?w=256`);
   assert.equal(res.status, 200);
@@ -61,8 +60,8 @@ test("カバーサムネイル: w=256 で webp・幅256に縮小され、ディ�
   assert.equal(readdirSync(cacheDir).length, 1);
 });
 
-test("カバーサムネイル: 2回目のリクエストは再生成されない（キャッシュファイルの mtime 不変）", async (t) => {
-  const { app, work, cacheDir } = await setup(t);
+test("カバーサムネイル: 2回目のリクエストは再生成されない（キャッシュファイルの mtime 不変）", async () => {
+  const { app, work, cacheDir } = await setup();
 
   await app.request(`/api/media/cover/${work.id}?w=256`);
   const filesBefore = readdirSync(cacheDir);
@@ -82,8 +81,8 @@ test("カバーサムネイル: 2回目のリクエストは再生成されな�
   assert.equal(statSync(join(cacheDir, cacheFileAfter)).mtimeMs, mtimeBefore);
 });
 
-test("カバーサムネイル: ETag一致なら生成前に304を返し、bodyを返さない", async (t) => {
-  const { app, adapter, work, cacheDir } = await setup(t);
+test("カバーサムネイル: ETag一致なら生成前に304を返し、bodyを返さない", async () => {
+  const { app, adapter, work, cacheDir } = await setup();
   const descriptor = await adapter.describeCover(work.id, 256);
   assert.ok(descriptor);
 
@@ -112,8 +111,8 @@ test("カバーサムネイル: ETag一致なら生成前に304を返し、body�
   assert.equal(modifiedSince.status, 304);
 });
 
-test("カバーサムネイル: weak ETagのlistと*に対応し、INMはIMSより優先する", async (t) => {
-  const { app, work } = await setup(t);
+test("カバーサムネイル: weak ETagのlistと*に対応し、INMはIMSより優先する", async () => {
+  const { app, work } = await setup();
   const first = await app.request(`/api/media/cover/${work.id}?w=256`);
   const etag = first.headers.get("etag");
   assert.ok(etag);
@@ -135,8 +134,8 @@ test("カバーサムネイル: weak ETagのlistと*に対応し、INMはIMSよ�
   assert.equal(priority.status, 200);
 });
 
-test("カバーサムネイル: 許可されない幅は最近傍の許可幅へ正規化される（w=200→256）", async (t) => {
-  const { app, work } = await setup(t);
+test("カバーサムネイル: 許可されない幅は最近傍の許可幅へ正規化される（w=200→256）", async () => {
+  const { app, work } = await setup();
 
   const res = await app.request(`/api/media/cover/${work.id}?w=200`);
   assert.equal(res.status, 200);
@@ -144,8 +143,8 @@ test("カバーサムネイル: 許可されない幅は最近傍の許可幅へ
   assert.equal(meta.width, 256);
 });
 
-test("カバーサムネイル: 許可されない幅は最近傍の許可幅へ正規化される（w=400→512、512に近い側）", async (t) => {
-  const { app, work } = await setup(t);
+test("カバーサムネイル: 許可されない幅は最近傍の許可幅へ正規化される（w=400→512、512に近い側）", async () => {
+  const { app, work } = await setup();
 
   const res = await app.request(`/api/media/cover/${work.id}?w=400`);
   assert.equal(res.status, 200);
@@ -153,8 +152,8 @@ test("カバーサムネイル: 許可されない幅は最近傍の許可幅へ
   assert.equal(meta.width, 512);
 });
 
-test("カバーサムネイル: 元カバー更新（mtime変化）で別キャッシュが生成され、内容も更新される", async (t) => {
-  const { app, work, coverPath, cacheDir } = await setup(t);
+test("カバーサムネイル: 元カバー更新（mtime変化）で別キャッシュが生成され、内容も更新される", async () => {
+  const { app, work, coverPath, cacheDir } = await setup();
 
   const before = await app.request(`/api/media/cover/${work.id}?w=256`);
   const statsBefore = await sharp(Buffer.from(await before.arrayBuffer())).stats();
@@ -180,8 +179,8 @@ test("カバーサムネイル: 元カバー更新（mtime変化）で別キャ�
   assert.equal(readdirSync(cacheDir).length, 2);
 });
 
-test("カバーサムネイル: 元画像のsizeまたはmtime変更でETagが変わる", async (t) => {
-  const { app, work, coverPath } = await setup(t);
+test("カバーサムネイル: 元画像のsizeまたはmtime変更でETagが変わる", async () => {
+  const { app, work, coverPath } = await setup();
   const before = await app.request(`/api/media/cover/${work.id}?w=256`);
   const beforeEtag = before.headers.get("etag");
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -190,8 +189,8 @@ test("カバーサムネイル: 元画像のsizeまたはmtime変更でETagが�
   assert.notEqual(after.headers.get("etag"), beforeEtag);
 });
 
-test("カバーサムネイル: 同じHTTP秒内の更新は旧IMSで304にしない", async (t) => {
-  const { app, work, coverPath } = await setup(t);
+test("カバーサムネイル: 同じHTTP秒内の更新は旧IMSで304にしない", async () => {
+  const { app, work, coverPath } = await setup();
   const second = Math.floor(Date.now() / 1000) * 1000;
   await utimes(coverPath, new Date(second + 100), new Date(second + 100));
   const before = await app.request(`/api/media/cover/${work.id}?w=256`);
@@ -209,15 +208,15 @@ test("カバーサムネイル: 同じHTTP秒内の更新は旧IMSで304にし�
   assert.notEqual(after.headers.get("etag"), oldEtag);
 });
 
-test("カバーサムネイル: 幅指定なしは原寸(jpeg)のまま返す", async (t) => {
-  const { app, work } = await setup(t);
+test("カバーサムネイル: 幅指定なしは原寸(jpeg)のまま返す", async () => {
+  const { app, work } = await setup();
   const res = await app.request(`/api/media/cover/${work.id}`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("content-type"), "image/jpeg");
 });
 
-test("カバーサムネイル: 不正な w（数値でない）は 400", async (t) => {
-  const { app, work } = await setup(t);
+test("カバーサムネイル: 不正な w（数値でない）は 400", async () => {
+  const { app, work } = await setup();
   const res = await app.request(`/api/media/cover/${work.id}?w=abc`);
   assert.equal(res.status, 400);
 });

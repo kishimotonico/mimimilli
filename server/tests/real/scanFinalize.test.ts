@@ -44,14 +44,13 @@ function makeSummary(
   };
 }
 
-function setupCacheDir(t: { after: (fn: () => void) => void }): string {
+function setupCacheDir(): string {
   const directory = makeTestDirectory("scan-finalize");
-  t.after(directory.cleanup);
   return join(directory.path, "thumbnails");
 }
 
-test("finalizeScan: サムネイルGC後に last_scan_time を記録する", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: サムネイルGC後に last_scan_time を記録する", async () => {
+  const thumbnailCacheDir = setupCacheDir();
 
   const scanStates = new Map<string, string | null>();
   const catalog = {
@@ -76,8 +75,8 @@ test("finalizeScan: サムネイルGC後に last_scan_time を記録する", asy
   assert.ok(scanStates.get(LAST_SCAN_TIME_KEY));
 });
 
-test("finalizeScan: throwIfCancelled が呼ばれたら last_scan_time を記録しない", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: throwIfCancelled が呼ばれたら last_scan_time を記録しない", async () => {
+  const thumbnailCacheDir = setupCacheDir();
 
   const scanStates = new Map<string, string | null>();
   const catalog = {
@@ -107,10 +106,9 @@ test("finalizeScan: throwIfCancelled が呼ばれたら last_scan_time を記録
   assert.equal(scanStates.size, 0);
 });
 
-test("finalizeScan: 作品0件でも既存キャッシュは削除されず、メタ修正後の再スキャン後も残る", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: 作品0件でも既存キャッシュは削除されず、メタ修正後の再スキャン後も残る", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   const workDirectory = makeTestDirectory("scan-finalize-work");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
   const coverPath = join(workDir, "cover.jpg");
   await sharp({
@@ -167,14 +165,13 @@ test("finalizeScan: 作品0件でも既存キャッシュは削除されず、�
   assert.ok(existsSync(cachedFile), "メタ修正後の再スキャン後も既存キャッシュが残る");
 });
 
-test("finalizeScan: listSummaries の skipped がある場合は削除されない", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: listSummaries の skipped がある場合は削除されない", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   mkdirSync(thumbnailCacheDir, { recursive: true });
   const cachedFile = join(thumbnailCacheDir, "orphan.webp");
   writeFileSync(cachedFile, "orphan");
 
   const workDirectory = makeTestDirectory("scan-finalize-work");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
 
   await finalizeScan({
@@ -193,14 +190,13 @@ test("finalizeScan: listSummaries の skipped がある場合は削除されな�
   assert.ok(existsSync(cachedFile));
 });
 
-test("finalizeScan: resolveWithin 失敗がある場合は削除されない", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: resolveWithin 失敗がある場合は削除されない", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   mkdirSync(thumbnailCacheDir, { recursive: true });
   const cachedFile = join(thumbnailCacheDir, "orphan.webp");
   writeFileSync(cachedFile, "orphan");
 
   const workDirectory = makeTestDirectory("scan-finalize-work");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
 
   await finalizeScan({
@@ -229,8 +225,8 @@ test("finalizeScan: resolveWithin 失敗がある場合は削除されない", a
   assert.ok(existsSync(cachedFile));
 });
 
-test("finalizeScan: GCスキップ時も last_scan_time を更新する", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: GCスキップ時も last_scan_time を更新する", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   const scanStates = new Map<string, string | null>();
   const catalog = {
     setScanState: (key: string, value: string | null) => scanStates.set(key, value),
@@ -248,10 +244,9 @@ test("finalizeScan: GCスキップ時も last_scan_time を更新する", async 
   assert.ok(scanStates.has(LAST_SCAN_TIME_KEY));
 });
 
-test("finalizeScan: GCスキップ時に reason・件数・cacheDir を含む warn を出す", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: GCスキップ時に reason・件数・cacheDir を含む warn を出す", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   const workDirectory = makeTestDirectory("scan-finalize-work-warn");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
   await captureLogs(async (records) => {
     await finalizeScan({
@@ -280,14 +275,13 @@ test("finalizeScan: GCスキップ時に reason・件数・cacheDir を含む wa
   });
 });
 
-test("finalizeScan: 作品あり・全作品カバーなしの場合はGCが実行される", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: 作品あり・全作品カバーなしの場合はGCが実行される", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   mkdirSync(thumbnailCacheDir, { recursive: true });
   const orphan = join(thumbnailCacheDir, "orphan.webp");
   writeFileSync(orphan, "orphan");
 
   const workDirectory = makeTestDirectory("scan-finalize-work");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
 
   await finalizeScan({
@@ -306,14 +300,13 @@ test("finalizeScan: 作品あり・全作品カバーなしの場合はGCが実�
   assert.ok(!existsSync(orphan), "カバーなし作品のみでも孤児キャッシュは削除される");
 });
 
-test("finalizeScan: 寸法未計測カバーがある場合は削除されない", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: 寸法未計測カバーがある場合は削除されない", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   mkdirSync(thumbnailCacheDir, { recursive: true });
   const cachedFile = join(thumbnailCacheDir, "orphan.webp");
   writeFileSync(cachedFile, "orphan");
 
   const workDirectory = makeTestDirectory("scan-finalize-work");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
 
   await finalizeScan({
@@ -332,10 +325,9 @@ test("finalizeScan: 寸法未計測カバーがある場合は削除されない
   assert.ok(existsSync(cachedFile));
 });
 
-test("finalizeScan: 寸法未計測カバーでGCスキップ時に unmeasured-covers warn を出す", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: 寸法未計測カバーでGCスキップ時に unmeasured-covers warn を出す", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   const workDirectory = makeTestDirectory("scan-finalize-unmeasured-warn");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
   await captureLogs(async (records) => {
     await finalizeScan({
@@ -365,14 +357,13 @@ test("finalizeScan: 寸法未計測カバーでGCスキップ時に unmeasured-c
   });
 });
 
-test("finalizeScan: 寸法未計測カバーでGCスキップ時も last_scan_time を更新する", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: 寸法未計測カバーでGCスキップ時も last_scan_time を更新する", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   const scanStates = new Map<string, string | null>();
   const catalog = {
     setScanState: (key: string, value: string | null) => scanStates.set(key, value),
   };
   const workDirectory = makeTestDirectory("scan-finalize-work");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
 
   await finalizeScan({
@@ -391,14 +382,13 @@ test("finalizeScan: 寸法未計測カバーでGCスキップ時も last_scan_ti
   assert.ok(scanStates.has(LAST_SCAN_TIME_KEY));
 });
 
-test("finalizeScan: カバーを通常ファイルに解決できない場合は削除されない", async (t) => {
-  const thumbnailCacheDir = setupCacheDir(t);
+test("finalizeScan: カバーを通常ファイルに解決できない場合は削除されない", async () => {
+  const thumbnailCacheDir = setupCacheDir();
   mkdirSync(thumbnailCacheDir, { recursive: true });
   const cachedFile = join(thumbnailCacheDir, "orphan.webp");
   writeFileSync(cachedFile, "orphan");
 
   const workDirectory = makeTestDirectory("scan-finalize-work");
-  t.after(workDirectory.cleanup);
   const workDir = workDirectory.path;
   const coverPath = join(workDir, "cover.jpg");
   mkdirSync(coverPath);
@@ -430,9 +420,8 @@ test("finalizeScan: カバーを通常ファイルに解決できない場合は
 });
 
 for (const kind of ["memory", "files"] as const) {
-  test(`scan: DB種別 ${kind} でも同じ完了後処理（孤児サムネイルGC・生成中tmp保持・last_scan_time記録）を通る`, async (t) => {
+  test(`scan: DB種別 ${kind} でも同じ完了後処理（孤児サムネイルGC・生成中tmp保持・last_scan_time記録）を通る`, async () => {
     const library = makeSampleLibrary();
-    t.after(library.cleanup);
     const dataRoot = join(library.baseDir, "data");
     const thumbnailCacheDir = join(dataRoot, "thumbnails");
     const database =

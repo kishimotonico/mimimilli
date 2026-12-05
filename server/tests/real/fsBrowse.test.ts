@@ -1,8 +1,8 @@
 // 物理 FS ブラウズ（/api/fs）の結合テスト: ルート外遮断・作品対応付け・管理ファイル非表示。
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { test, type TestContext } from "node:test";
+import { join, resolve, sep } from "node:path";
+import { test } from "node:test";
 import type { FsListing, Work, WorksPage } from "@mimimilli/shared";
 import type { Hono } from "hono";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
@@ -28,9 +28,8 @@ function sampleWork(id: string, physicalPath: string): Work {
   });
 }
 
-async function setup(t: TestContext, prepare?: (root: string) => void) {
+async function setup(prepare?: (root: string) => void) {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   prepare?.(lib.root);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
@@ -59,16 +58,16 @@ async function listing(app: Hono<AppEnv>, path?: string): Promise<FsListing> {
   return (await res.json()) as FsListing;
 }
 
-test("ルート外のパス指定は 404", async (t) => {
-  const { app } = await setup(t);
+test("ルート外のパス指定は 404", async () => {
+  const { app } = await setup();
   for (const path of ["/etc", "../etc", join("data", "..")]) {
     const res = await app.request(`/api/fs?path=${encodeURIComponent(path)}`);
     assert.equal(res.status, 404, `should block: ${path}`);
   }
 });
 
-test("作品ディレクトリには workId、作品配下のファイルには workId + workRelPath が付く", async (t) => {
-  const { app, existingWorkId } = await setup(t);
+test("作品ディレクトリには workId、作品配下のファイルには workId + workRelPath が付く", async () => {
+  const { app, existingWorkId } = await setup();
 
   const dlsite = await listing(app, "dlsite");
   const workDir = dlsite.entries.find((e) => e.name === "RJ900002_既存メタ");
@@ -90,8 +89,8 @@ test("作品ディレクトリには workId、作品配下のファイルには 
   assert.ok((file?.size ?? 0) > 0);
 });
 
-test("listing 自身の workId と parent、mimimilli.json の非表示", async (t) => {
-  const { app, existingWorkId } = await setup(t);
+test("listing 自身の workId と parent、mimimilli.json の非表示", async () => {
+  const { app, existingWorkId } = await setup();
 
   const workListing = await listing(app, "dlsite/RJ900002_既存メタ");
   assert.equal(workListing.workId, existingWorkId);
@@ -106,9 +105,8 @@ test("listing 自身の workId と parent、mimimilli.json の非表示", async 
   assert.equal(rootListing.parent, null);
 });
 
-test("ID重複の対象になっているメタファイルだけが一覧に出て、再採番すると隠れる", async (t) => {
+test("ID重複の対象になっているメタファイルだけが一覧に出て、再採番すると隠れる", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
   await configureRoot(adapter, lib.root);
@@ -153,9 +151,9 @@ test("ID重複の対象になっているメタファイルだけが一覧に出
   assert.ok(!(await names("dup-b")).includes("single.mimimilli.json"));
 });
 
-test("ネストした作品ルートではファイルを最も深い作品へ対応付ける", async (t) => {
+test("ネストした作品ルートではファイルを最も深い作品へ対応付ける", async () => {
   const nestedId = "22222222-2222-4222-8222-222222222222";
-  const { app, existingWorkId } = await setup(t, (libraryRoot) => {
+  const { app, existingWorkId } = await setup((libraryRoot) => {
     const nested = join(libraryRoot, "dlsite", "RJ900002_既存メタ", "nested-work");
     mkdirSync(nested, { recursive: true });
     writeWav(join(nested, "nested.wav"), 1);
@@ -220,21 +218,21 @@ test("listFsWorkRefs は対象ディレクトリと祖先・子孫の作品だ�
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
 
-  const base = "/library/dlsite";
-  upsertTestWork(catalog, user, sampleWork("w-root", `${base}/RJ900001`));
-  upsertTestWork(catalog, user, sampleWork("w-nested", `${base}/RJ900001/nested`));
-  upsertTestWork(catalog, user, sampleWork("w-other", `${base}/RJ900002`));
+  const base = join(sep, "library", "dlsite");
+  upsertTestWork(catalog, user, sampleWork("w-root", join(base, "RJ900001")));
+  upsertTestWork(catalog, user, sampleWork("w-nested", join(base, "RJ900001", "nested")));
+  upsertTestWork(catalog, user, sampleWork("w-other", join(base, "RJ900002")));
 
-  const atNested = query.listFsWorkRefs(`${base}/RJ900001/nested`);
+  const atNested = query.listFsWorkRefs(join(base, "RJ900001", "nested"));
   assert.deepEqual(atNested.map((w) => w.id).sort(), ["w-nested", "w-root"], "子孫と祖先のみ");
 
-  const atSibling = query.listFsWorkRefs(`${base}/RJ900002`);
+  const atSibling = query.listFsWorkRefs(join(base, "RJ900002"));
   assert.deepEqual(
     atSibling.map((w) => w.id),
     ["w-other"],
   );
 
-  const unrelated = query.listFsWorkRefs("/elsewhere");
+  const unrelated = query.listFsWorkRefs(join(sep, "elsewhere"));
   assert.equal(unrelated.length, 0);
 });
 
@@ -244,18 +242,19 @@ test("listFsWorkRefs は末尾区切りでも子孫を取りこぼさない", (t
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
 
-  upsertTestWork(catalog, user, sampleWork("w-under-lib", "/library/work"));
+  const library = join(sep, "library");
+  upsertTestWork(catalog, user, sampleWork("w-under-lib", join(library, "work")));
   assert.deepEqual(
-    query.listFsWorkRefs("/library/").map((w) => w.id),
+    query.listFsWorkRefs(library + sep).map((w) => w.id),
     ["w-under-lib"],
   );
 
-  const base = "/library/dlsite";
-  upsertTestWork(catalog, user, sampleWork("w-root", `${base}/RJ900001`));
-  upsertTestWork(catalog, user, sampleWork("w-nested", `${base}/RJ900001/nested`));
+  const base = join(library, "dlsite");
+  upsertTestWork(catalog, user, sampleWork("w-root", join(base, "RJ900001")));
+  upsertTestWork(catalog, user, sampleWork("w-nested", join(base, "RJ900001", "nested")));
   assert.deepEqual(
     query
-      .listFsWorkRefs(`${base}/RJ900001/`)
+      .listFsWorkRefs(join(base, "RJ900001") + sep)
       .map((w) => w.id)
       .sort(),
     ["w-nested", "w-root"],

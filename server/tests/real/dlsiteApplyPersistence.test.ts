@@ -37,9 +37,8 @@ const FAST_DLSITE_REQUEST_CONFIG = {
   timeoutMs: 1_000,
 };
 
-test("title: 単発適用は applyTitle に従い、一括取得は作品情報を変更しない", async (t) => {
+test("title: 単発適用は applyTitle に従い、一括取得は作品情報を変更しない", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(
     createTestRealAdapter({
       database: { kind: "memory" },
@@ -101,11 +100,9 @@ test("title: 単発適用は applyTitle に従い、一括取得は作品情報�
   assert.equal(generatedAfterApply?.title, generatedAfterBulk?.title);
 });
 
-test("cover: 単発適用は先取りしたカバーを適用し、一括取得は変更せず、キャッシュに無いカバーは取りに行かない", async (t) => {
+test("cover: 単発適用は先取りしたカバーを適用し、一括取得は変更せず、キャッシュに無いカバーは取りに行かない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-cover-behavior");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let coverHttpCalls = 0;
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
@@ -157,9 +154,8 @@ test("cover: 単発適用は先取りしたカバーを適用し、一括取得�
   assert.equal((await adapter.getWork(lib.existingWorkId))?.cover?.image, firstCoverImage);
 });
 
-test("Filesの作品登録はキャッシュのDLsite情報を使い、タイトルは入力のまま、bodyのinfoは使わない", async (t) => {
+test("Filesの作品登録はキャッシュのDLsite情報を使い、タイトルは入力のまま、bodyのinfoは使わない", async () => {
   const directory = makeTestDirectory("work-register-dlsite-title");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const folder = join(root, "RJ900020_manual");
   mkdirSync(folder, { recursive: true });
@@ -214,11 +210,9 @@ test("Filesの作品登録はキャッシュのDLsite情報を使い、タイト
   assert.deepEqual(meta.urls, [{ label: "DLsite", url: cachedUrl }]);
 });
 
-test("取得はカバーをキャッシュへ先取りし、明示適用はキャッシュのカバーを使ってHTTPしない", async (t) => {
+test("取得はカバーをキャッシュへ先取りし、明示適用はキャッシュのカバーを使ってHTTPしない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-shared-cache");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let coverHttpCalls = 0;
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
@@ -250,11 +244,9 @@ test("取得はカバーをキャッシュへ先取りし、明示適用はキ�
   assert.equal(existsSync(join(workDir, "dlsite_cover.jpg")), true);
 });
 
-async function setupSampleAdapter(t: { after: (fn: () => void) => void }, html: () => Response) {
+async function setupSampleAdapter(html: () => Response) {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-apply-state");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
@@ -274,8 +266,8 @@ async function setupSampleAdapter(t: { after: (fn: () => void) => void }, html: 
   };
 }
 
-test("取得失敗のあとも作品情報ファイルは書き換わらず、dlsiteのstatusとerrorKindがnot_foundで残る", async (t) => {
-  const { adapter, id, metaPath } = await setupSampleAdapter(t, () =>
+test("取得失敗のあとも作品情報ファイルは書き換わらず、dlsiteのstatusとerrorKindがnot_foundで残る", async () => {
+  const { adapter, id, metaPath } = await setupSampleAdapter(() =>
     htmlResponse("<html>404</html>", 404),
   );
   const bytesBefore = readFileSync(metaPath);
@@ -300,8 +292,8 @@ async function applyBodyOf(
   };
 }
 
-test("単体適用: 作品情報ファイルが壊れていればエラーになり何も書かれない", async (t) => {
-  const { adapter, id, metaPath } = await setupSampleAdapter(t, () =>
+test("単体適用: 作品情報ファイルが壊れていればエラーになり何も書かれない", async () => {
+  const { adapter, id, metaPath } = await setupSampleAdapter(() =>
     htmlResponse(sampleWorkHtml("RJ900002", { cover: false })),
   );
   const body = await applyBodyOf(adapter, id);
@@ -312,8 +304,8 @@ test("単体適用: 作品情報ファイルが壊れていればエラーにな
   assert.equal(readFileSync(metaPath, "utf-8"), "{ not json");
 });
 
-test("単体適用: 作品情報ファイルのidが食い違えばエラーになり何も書かれない", async (t) => {
-  const { adapter, id, metaPath } = await setupSampleAdapter(t, () =>
+test("単体適用: 作品情報ファイルのidが食い違えばエラーになり何も書かれない", async () => {
+  const { adapter, id, metaPath } = await setupSampleAdapter(() =>
     htmlResponse(sampleWorkHtml("RJ900002", { cover: false })),
   );
   const body = await applyBodyOf(adapter, id);
@@ -329,9 +321,7 @@ test("単体適用: 作品情報ファイルのidが食い違えばエラーに�
 
 test("パーサー版だけが変わった再起動後は、起動前に確認した版での適用がdlsite_refetch_requiredになる", async (t) => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const dir = makeTestDirectory("dlsite-parser-version");
-  t.after(dir.cleanup);
   const database = {
     kind: "files",
     catalogPath: join(dir.path, "catalog.db"),
@@ -368,7 +358,6 @@ test("パーサー版だけが変わった再起動後は、起動前に確認�
 
 test("メタの書き込みが失敗する適用では、同名の旧カバーの内容が残り、退避ファイルも残らない", async (t) => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
   );

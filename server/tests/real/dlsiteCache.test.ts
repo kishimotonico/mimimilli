@@ -40,9 +40,8 @@ const OK_PARSE = {
 };
 const PARSE_ERROR = { parserVersion: DLSITE_PARSER_VERSION, info: null };
 
-function createCache(t: { after: (callback: () => void) => void }, now = 1_000) {
+function createCache(now = 1_000) {
   const directory = makeTestDirectory("dlsite-cache");
-  t.after(directory.cleanup);
   let clock = now;
   const cache = directory.own(
     new DlsiteCache({
@@ -56,8 +55,8 @@ function createCache(t: { after: (callback: () => void) => void }, now = 1_000) 
   return { cache, directory, setClock: (value: number) => (clock = value) };
 }
 
-test("DLsiteキャッシュ: hit/miss、RJ/VJ正規化、gzip BLOBを扱う", (t) => {
-  const { cache, directory } = createCache(t);
+test("DLsiteキャッシュ: hit/miss、RJ/VJ正規化、gzip BLOBを扱う", () => {
+  const { cache, directory } = createCache();
   assert.deepEqual(cache.resolve({ productCode: "RJ123456" }), {
     kind: "miss",
     reason: "not_cached",
@@ -79,14 +78,14 @@ test("DLsiteキャッシュ: hit/miss、RJ/VJ正規化、gzip BLOBを扱う", (t
   const row = sqlite.query("SELECT html_gzip FROM dlsite_html_snapshots").get() as {
     html_gzip: Uint8Array;
   };
-  sqlite.close();
+  sqlite.close(true);
   assert.notDeepEqual(Buffer.from(row.html_gzip), Buffer.from(VALID_HTML));
   assert.equal(normalizeDlsiteProductCode("vj123456").store, "pro");
   assert.throws(() => normalizeDlsiteProductCode("RJ123"), /形式が不正/);
 });
 
-test("DLsiteキャッシュ: TTL境界とoutcome別TTLでは期限切れを返さない", (t) => {
-  const { cache, setClock } = createCache(t);
+test("DLsiteキャッシュ: TTL境界とoutcome別TTLでは期限切れを返さない", () => {
+  const { cache, setClock } = createCache();
   cache.recordSuccess({
     productCode: "RJ123456",
     parse: OK_PARSE,
@@ -135,8 +134,8 @@ test("DLsiteキャッシュ: TTL境界とoutcome別TTLでは期限切れを返�
   });
 });
 
-test("DLsiteキャッシュ: exportHtmlはTTL切れでもsnapshotを読み出す", (t) => {
-  const { cache, setClock } = createCache(t);
+test("DLsiteキャッシュ: exportHtmlはTTL切れでもsnapshotを読み出す", () => {
+  const { cache, setClock } = createCache();
   cache.recordSuccess({
     productCode: "RJ123456",
     parse: PARSE_ERROR,
@@ -151,8 +150,8 @@ test("DLsiteキャッシュ: exportHtmlはTTL切れでもsnapshotを読み出す
   assert.equal(cache.exportHtml({ productCode: "RJ123456" }), VALID_HTML);
 });
 
-test("DLsiteキャッシュ: 成功記録は既存の失敗記録を消す", (t) => {
-  const { cache, setClock } = createCache(t);
+test("DLsiteキャッシュ: 成功記録は既存の失敗記録を消す", () => {
+  const { cache, setClock } = createCache();
   cache.recordFailure({ productCode: "RJ123456", outcome: "error" });
   assert.equal(cache.resolve({ productCode: "RJ123456" }).kind, "failure");
   setClock(1_001);
@@ -165,8 +164,8 @@ test("DLsiteキャッシュ: 成功記録は既存の失敗記録を消す", (t)
   assert.equal(cache.resolve({ productCode: "RJ123456" }).kind, "html");
 });
 
-test("DLsiteキャッシュ: 失敗記録はHTML snapshotを消さずDBに残す", (t) => {
-  const { cache, directory, setClock } = createCache(t);
+test("DLsiteキャッシュ: 失敗記録はHTML snapshotを消さずDBに残す", () => {
+  const { cache, directory, setClock } = createCache();
   cache.recordSuccess({
     productCode: "RJ123456",
     parse: OK_PARSE,
@@ -182,12 +181,12 @@ test("DLsiteキャッシュ: 失敗記録はHTML snapshotを消さずDBに残す
   const row = sqlite
     .query("SELECT outcome FROM dlsite_html_snapshots WHERE product_code = ?")
     .get("RJ123456") as { outcome: string } | null;
-  sqlite.close();
+  sqlite.close(true);
   assert.equal(row?.outcome, "ok");
 });
 
-test("DLsiteキャッシュ: Content-Typeとサイズ上限で保存前に拒否する", (t) => {
-  const { cache } = createCache(t);
+test("DLsiteキャッシュ: Content-Typeとサイズ上限で保存前に拒否する", () => {
+  const { cache } = createCache();
   assert.throws(
     () =>
       cache.recordSuccess({
@@ -237,9 +236,8 @@ test("DLsiteキャッシュ: 転送上限と展開上限を独立して検証す
   validateDlsiteHtmlInput({ contentType: "text/html", expandedSize: 5_000 }, 1_000, 10_000);
 });
 
-test("DLsiteキャッシュ: 改ざんされた過大gzip BLOBを展開上限で拒否する", (t) => {
+test("DLsiteキャッシュ: 改ざんされた過大gzip BLOBを展開上限で拒否する", () => {
   const directory = makeTestDirectory("dlsite-cache-gzip-limit");
-  t.after(directory.cleanup);
   const path = join(directory.path, "cache.sqlite");
   const cache = directory.own(
     new DlsiteCache({ path, maxTransferBytes: 1_000, maxExpandedBytes: 256 }),
@@ -255,13 +253,12 @@ test("DLsiteキャッシュ: 改ざんされた過大gzip BLOBを展開上限で
   sqlite
     .query("UPDATE dlsite_html_snapshots SET html_gzip = ?, html_size = ? WHERE product_code = ?")
     .run(gzipSync("x".repeat(512)), 512, "RJ123456");
-  sqlite.close();
+  sqlite.close(true);
   assert.throws(() => cache.resolve({ productCode: "RJ123456" }), /gzip展開に失敗/);
 });
 
-test("DLsiteキャッシュ: close後に同じDBを開き直してHTMLを読める", (t) => {
+test("DLsiteキャッシュ: close後に同じDBを開き直してHTMLを読める", () => {
   const directory = makeTestDirectory("dlsite-cache-persistence");
-  t.after(directory.cleanup);
   const path = join(directory.path, "cache.sqlite");
   const first = new DlsiteCache({ path });
   first.recordSuccess({
@@ -277,9 +274,8 @@ test("DLsiteキャッシュ: close後に同じDBを開き直してHTMLを読め�
   if (hit.kind === "html") assert.equal(hit.html, VALID_HTML);
 });
 
-test("DLsiteキャッシュ: fetched_atとTTLの加算が安全な整数を超えると保存しない", (t) => {
+test("DLsiteキャッシュ: fetched_atとTTLの加算が安全な整数を超えると保存しない", () => {
   const directory = makeTestDirectory("dlsite-cache-clock-overflow");
-  t.after(directory.cleanup);
   const cache = directory.own(
     new DlsiteCache({
       path: join(directory.path, "cache.sqlite"),
@@ -297,8 +293,8 @@ test("DLsiteキャッシュ: fetched_atとTTLの加算が安全な整数を超�
   });
 });
 
-test("DLsiteキャッシュ: cleanupは期限切れだけを明示的に消し、statusはDB容量を返す", (t) => {
-  const { cache, setClock } = createCache(t);
+test("DLsiteキャッシュ: cleanupは期限切れだけを明示的に消し、statusはDB容量を返す", () => {
+  const { cache, setClock } = createCache();
   cache.recordFailure({ productCode: "RJ123456", outcome: "error" });
   setClock(1_041);
   assert.equal(cache.cleanupExpired(), 1);
@@ -323,9 +319,8 @@ test("DLsiteキャッシュ設定: 環境変数を厳格に解釈する", () => 
   );
 });
 
-test("DLsiteキャッシュCLI: status、import、cleanupと同一キー上書き", (t) => {
+test("DLsiteキャッシュCLI: status、import、cleanupと同一キー上書き", () => {
   const directory = makeTestDirectory("dlsite-cache-cli");
-  t.after(directory.cleanup);
   const cachePath = join(directory.path, "cache.sqlite");
   const htmlPath = join(directory.path, "work.html");
   writeFileSync(htmlPath, VALID_HTML);
@@ -364,9 +359,8 @@ test("DLsiteキャッシュCLI: status、import、cleanupと同一キー上書�
   assert.equal(JSON.parse(runDlsiteCacheCli(["cleanup"], env, overrides)).deleted, 2);
 });
 
-test("DLsiteキャッシュCLI: exportで有効なHTML snapshotを書き出す", (t) => {
+test("DLsiteキャッシュCLI: exportで有効なHTML snapshotを書き出す", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-export");
-  t.after(directory.cleanup);
   const env = {
     MIMIMILLI_DATA_DIR: directory.path,
     MIMIMILLI_DLSITE_CACHE_DB: join(directory.path, "cache.sqlite"),
@@ -382,9 +376,8 @@ test("DLsiteキャッシュCLI: exportで有効なHTML snapshotを書き出す",
   assert.equal(readFileSync(out, "utf8"), VALID_HTML);
 });
 
-test("DLsiteキャッシュCLI: exportは未存在・不正product codeで失敗する", (t) => {
+test("DLsiteキャッシュCLI: exportは未存在・不正product codeで失敗する", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-export-fail");
-  t.after(directory.cleanup);
   const env = {
     MIMIMILLI_DATA_DIR: directory.path,
     MIMIMILLI_DLSITE_CACHE_DB: join(directory.path, "cache.sqlite"),
@@ -400,9 +393,8 @@ test("DLsiteキャッシュCLI: exportは未存在・不正product codeで失敗
   );
 });
 
-test("DLsiteキャッシュCLI: exportはTTL切れのsnapshotでも読み出せる", (t) => {
+test("DLsiteキャッシュCLI: exportはTTL切れのsnapshotでも読み出せる", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-export-expired");
-  t.after(directory.cleanup);
   const env = {
     MIMIMILLI_DATA_DIR: directory.path,
     MIMIMILLI_DLSITE_CACHE_DB: join(directory.path, "cache.sqlite"),
@@ -429,9 +421,8 @@ test("DLsiteキャッシュCLI: exportはTTL切れのsnapshotでも読み出せ�
 test(
   "DLsiteキャッシュCLI: symlinkを拒否し、magic byteでgzip入力を受け入れる",
   { skip: process.platform === "win32" && "Windows の symlink 作成には特権が要る" },
-  (t) => {
+  () => {
     const directory = makeTestDirectory("dlsite-cache-cli-input");
-    t.after(directory.cleanup);
     const source = join(directory.path, "source.html");
     const symlink = join(directory.path, "link.html");
     const gzip = join(directory.path, "compressed.html");
@@ -454,9 +445,8 @@ test(
   },
 );
 
-test("DLsiteキャッシュCLI: gzip展開サイズが上限を超えると拒否する", (t) => {
+test("DLsiteキャッシュCLI: gzip展開サイズが上限を超えると拒否する", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-gzip-limit");
-  t.after(directory.cleanup);
   const gzip = join(directory.path, "huge.html");
   writeFileSync(gzip, gzipSync("x".repeat(1_000)));
   const env = {
@@ -472,9 +462,8 @@ test("DLsiteキャッシュCLI: gzip展開サイズが上限を超えると拒�
   );
 });
 
-test("DLsiteキャッシュCLI: ディレクトリを一括importし、成功・失敗件数を返す", (t) => {
+test("DLsiteキャッシュCLI: ディレクトリを一括importし、成功・失敗件数を返す", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-dir");
-  t.after(directory.cleanup);
   const sourceDir = join(directory.path, "bulk");
   mkdirSync(sourceDir);
   writeFileSync(join(sourceDir, "RJ123456.html"), VALID_HTML);
@@ -502,9 +491,8 @@ test("DLsiteキャッシュCLI: ディレクトリを一括importし、成功・
   assert.equal(status.entries, 2);
 });
 
-test("DLsiteキャッシュCLI: export --dir と import --dir の往復で全件を復元する", (t) => {
+test("DLsiteキャッシュCLI: export --dir と import --dir の往復で全件を復元する", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-export-dir");
-  t.after(directory.cleanup);
   const largeHtml = `<html><h1 id="work_name">大きい作品</h1><span class="maker_name"><a href="#">サークル</a></span><table><th>年齢指定</th></table><!--${"a".repeat(65536)}--></html>`;
   const sourceDir = join(directory.path, "source");
   mkdirSync(sourceDir);
@@ -560,9 +548,8 @@ test("DLsiteキャッシュCLI: export --dir と import --dir の往復で全件
   assert.equal(readFileSync(out, "utf8"), largeHtml);
 });
 
-test("DLsiteキャッシュCLI: 展開後が上限内ならgzipが元より大きくてもimportできる", (t) => {
+test("DLsiteキャッシュCLI: 展開後が上限内ならgzipが元より大きくてもimportできる", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-incompressible");
-  t.after(directory.cleanup);
   const raw = Buffer.from(VALID_HTML);
   const file = join(directory.path, "RJ123456.html.gz");
   // level 0（無圧縮）はgzip枠の分だけ本文より大きくなる。圧縮できないHTMLと同じ形。
@@ -584,9 +571,8 @@ test("DLsiteキャッシュCLI: 展開後が上限内ならgzipが元より大�
   assert.equal(readFileSync(out, "utf8"), VALID_HTML);
 });
 
-test("DLsiteキャッシュCLI: export --dir はTTL切れも書き出し、非空ディレクトリを拒む", (t) => {
+test("DLsiteキャッシュCLI: export --dir はTTL切れも書き出し、非空ディレクトリを拒む", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-export-dir-guard");
-  t.after(directory.cleanup);
   const source = join(directory.path, "work.html");
   writeFileSync(source, VALID_HTML);
   const env = {
@@ -612,9 +598,8 @@ test("DLsiteキャッシュCLI: export --dir はTTL切れも書き出し、非�
   );
 });
 
-test("DLsiteキャッシュCLI: export --dir は1件の失敗で全体を止めない", (t) => {
+test("DLsiteキャッシュCLI: export --dir は1件の失敗で全体を止めない", () => {
   const directory = makeTestDirectory("dlsite-cache-cli-export-dir-partial");
-  t.after(directory.cleanup);
   const source = join(directory.path, "work.html");
   writeFileSync(source, VALID_HTML);
   const cachePath = join(directory.path, "cache.sqlite");
@@ -632,7 +617,7 @@ test("DLsiteキャッシュCLI: export --dir は1件の失敗で全体を止め�
        FROM dlsite_html_snapshots`,
     )
     .run();
-  sqlite.close();
+  sqlite.close(true);
 
   const archiveDir = join(directory.path, "archive");
   const result = JSON.parse(runDlsiteCacheCli(["export", "--dir", archiveDir], env)) as {
@@ -646,9 +631,8 @@ test("DLsiteキャッシュCLI: export --dir は1件の失敗で全体を止め�
   assert.deepEqual(readdirSync(archiveDir), ["RJ123456.html.gz"]);
 });
 
-test("DLsiteキャッシュ: 相対パスでも生成に成功する", (t) => {
+test("DLsiteキャッシュ: 相対パスでも生成に成功する", () => {
   const directory = makeTestDirectory("dlsite-cache-relative");
-  t.after(directory.cleanup);
   const previousCwd = process.cwd();
   process.chdir(directory.path);
   directory.ownFn(previousCwd, (cwd) => process.chdir(cwd));
@@ -656,18 +640,16 @@ test("DLsiteキャッシュ: 相対パスでも生成に成功する", (t) => {
   assert.equal(cache.resolve({ productCode: "RJ123456" }).kind, "miss");
 });
 
-test("DLsiteキャッシュ: 既存ディレクトリを出力先に指定しても成功する", (t) => {
+test("DLsiteキャッシュ: 既存ディレクトリを出力先に指定しても成功する", () => {
   const directory = makeTestDirectory("dlsite-cache-existing-dir");
-  t.after(directory.cleanup);
   const cachePath = join(directory.path, "cache.sqlite");
   mkdirSync(directory.path, { recursive: true });
   const cache = directory.own(new DlsiteCache({ path: cachePath }));
   assert.equal(cache.resolve({ productCode: "RJ123456" }).kind, "miss");
 });
 
-test("DLsiteキャッシュ: 同一相対パスへ連続生成しても成功する", (t) => {
+test("DLsiteキャッシュ: 同一相対パスへ連続生成しても成功する", () => {
   const directory = makeTestDirectory("dlsite-cache-repeated-relative");
-  t.after(directory.cleanup);
   const previousCwd = process.cwd();
   process.chdir(directory.path);
   directory.ownFn(previousCwd, (cwd) => process.chdir(cwd));
@@ -677,9 +659,8 @@ test("DLsiteキャッシュ: 同一相対パスへ連続生成しても成功す
   }
 });
 
-test("DLsiteキャッシュ: 相対パスは絶対パスとして保持する", (t) => {
+test("DLsiteキャッシュ: 相対パスは絶対パスとして保持する", () => {
   const directory = makeTestDirectory("dlsite-cache-absolute-path");
-  t.after(directory.cleanup);
   const previousCwd = process.cwd();
   process.chdir(directory.path);
   directory.ownFn(previousCwd, (cwd) => process.chdir(cwd));
@@ -705,8 +686,8 @@ test("DLsiteキャッシュ: :memory: はファイルシステム上にDBファ�
   assert.ok(!existsSync(memoryFile));
 });
 
-test("DLsiteカバーキャッシュ: 正規化URLのhashごとに非圧縮バイト列を保持する", (t) => {
-  const { cache } = createCache(t);
+test("DLsiteカバーキャッシュ: 正規化URLのhashごとに非圧縮バイト列を保持する", () => {
+  const { cache } = createCache();
   const firstUrl = "https://img.dlsite.jp/modpub/images2/work/a.jpg";
   const changedUrl = "https://img.dlsite.jp/modpub/images2/work/b.jpg";
   const first = new Uint8Array([1, 2, 3]);
