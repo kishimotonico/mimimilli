@@ -12,6 +12,7 @@ import {
   isGeneratedLayerOverride,
   listFeatureNames,
 } from "./layer-boundary-rules.mjs";
+import { runOxlint } from "./lib/runOxlint.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..");
@@ -23,13 +24,6 @@ function runBoundaryCheck(root = repoRoot) {
     cwd: repoRoot,
     encoding: "utf8",
     env: { ...process.env, LAYER_BOUNDARY_ROOT: root },
-  });
-}
-
-function runOxlint(targets) {
-  return spawnSync("pnpm", ["exec", "oxlint", "-c", oxlintrcPath, "--format", "unix", ...targets], {
-    cwd: repoRoot,
-    encoding: "utf8",
   });
 }
 
