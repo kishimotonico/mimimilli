@@ -66,10 +66,10 @@ function describeMissingWorks(state: FixtureState, rjCode: string | null) {
 function availabilityOf(state: FixtureState): CandidateAvailability {
   const excluded = new Set(state.scanCandidateExclusions);
   const rootAbs = normalizeFsPath(requireFixtureRoot(state));
-  const workPaths = state.works.map((work) => normalizeFsPath(work.physicalPath));
+  const workPaths = state.works.map((work) => work.physicalPath);
   return (folder) => {
     if (excluded.has(folder.path)) return false;
-    const folderAbs = normalizeFsPath(`${rootAbs}/${folder.path}`);
+    const folderAbs = `${rootAbs}/${folder.path}`;
     return !workPaths.some((workPath) => isWithinRoot(folderAbs, workPath));
   };
 }
@@ -77,9 +77,9 @@ function availabilityOf(state: FixtureState): CandidateAvailability {
 /** 作品（自分自身か祖先フォルダー）に覆われたフォルダーは候補プールに入らない（realの走査と同じ） */
 function candidatePoolOf(state: FixtureState): ScanCandidateFolder[] {
   const rootAbs = normalizeFsPath(requireFixtureRoot(state));
-  const workPaths = state.works.map((work) => normalizeFsPath(work.physicalPath));
+  const workPaths = state.works.map((work) => work.physicalPath);
   return state.scanCandidatePool.filter((folder) => {
-    const folderAbs = normalizeFsPath(`${rootAbs}/${folder.path}`);
+    const folderAbs = `${rootAbs}/${folder.path}`;
     return !workPaths.some((workPath) => isWithinRoot(folderAbs, workPath));
   });
 }

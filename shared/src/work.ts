@@ -240,13 +240,13 @@ export function relativeWithinRoot(physicalPath: string, root: string): Workspac
 
 /**
  * 絶対パス path が root 自身か配下かを、正規化済みの文字列で判定する（API・DB・fixture の文字列用）。
- * 区切りは "/" に揃え、境界は区切りで見る。ドライブ文字つきの root は大文字小文字を区別しない。
+ * 区切りは "/" に揃え、境界は区切りで見る。ドライブ文字つきと UNC（\\ 始まり）の root は大文字小文字を区別しない。
  * 実ファイルシステムのパスで .. や大文字小文字の解決が要るときは server の isPathWithin を使う。
  */
 export function isWithinRoot(path: string, root: string): boolean {
   if (!/^(?:[\\/]|[A-Za-z]:)/.test(path)) return false;
   const normalizedRoot = toSlashPathWithoutTrailingSlash(root);
-  const fold = /^[A-Za-z]:/.test(normalizedRoot)
+  const fold = /^(?:[A-Za-z]:|\/\/)/.test(normalizedRoot)
     ? (value: string) => value.toLowerCase()
     : (value: string) => value;
   const comparedPath = fold(toSlashPathWithoutTrailingSlash(path));
@@ -383,9 +383,8 @@ export function refineWorkCoverFields(
 export const workSchema = workSummarySchema
   .omit({ trackCount: true })
   .extend({
-    /** 作品自身のライブラリルートからの相対パス（WorkListItem.relativePath と同じ形）。
-     *  サーバーがルートとセットで計算する。ルートの外にある作品（旧ルートの行方不明など）は null */
-    relativePath: workspacePathSchema.nullable(),
+    /** 作品自身のライブラリルートからの相対パス（WorkListItem.relativePath と同じ形）。サーバーがルートとセットで計算する */
+    relativePath: workspacePathSchema,
     coverKind: coverKindSchema,
     coverImage: z.string().nullable(),
     defaultPlaylistId: uuidV4Schema.nullable(),

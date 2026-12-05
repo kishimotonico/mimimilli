@@ -5,6 +5,7 @@ import {
   probeResultFromCache,
   resolveTrackDurationSec,
   workPlacementOf,
+  isWithinRoot,
   workspacePath,
 } from "@mimimilli/shared";
 import type {
@@ -17,7 +18,6 @@ import type {
   WorkspacePath,
 } from "@mimimilli/shared";
 import { japaneseSortKey } from "../../core/japaneseSortKey.ts";
-import { isPathWithin } from "../../lib/path.ts";
 import type { Db } from "./db.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 import {
@@ -205,7 +205,7 @@ export class CatalogWorkRepository {
       .select({ id: works.id, physicalPath: works.physicalPath })
       .from(works)
       .all()
-      .filter((row) => !isPathWithin(root, row.physicalPath))
+      .filter((row) => !isWithinRoot(row.physicalPath, root))
       .map((row) => row.id);
     if (outside.length === 0) return 0;
     this.db.transaction(() => {

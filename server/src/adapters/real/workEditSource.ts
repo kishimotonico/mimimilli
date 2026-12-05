@@ -1,6 +1,6 @@
 import {
   errorMessage,
-  relativeWithinRoot,
+  relativeToRoot,
   resolveWorkPlacement,
   type WorkEditSnapshot,
   type WorkSourceMutationResult,
@@ -101,7 +101,7 @@ export function toEditSnapshot(
     sourceRevision: source.sourceRevision,
     id: source.meta.id,
     physicalPath,
-    relativePath: relativeWithinRoot(physicalPath, root),
+    relativePath: relativeToRoot(physicalPath, root),
     title: source.meta.title,
     tags: source.meta.tags,
     urls: source.meta.urls,

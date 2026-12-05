@@ -7,6 +7,7 @@ import {
   TEXT_PREVIEW_LIMIT_BYTES,
   DEFAULT_DLSITE_CACHE_TTLS_MS,
   isSidecarMetaFileName,
+  isWithinRoot,
   META_SIDECAR_SUFFIX,
   workPlacementOf,
 } from "@mimimilli/shared";
@@ -20,7 +21,6 @@ import type {
   WorkspacePath,
 } from "@mimimilli/shared";
 import { posix } from "node:path";
-import { isPathWithin } from "../../lib/path.ts";
 import { fixtureCoverFromColumns } from "./coverDto.ts";
 
 /** fixture 内部のカバー列（real の cover_image / cover_width / cover_height に相当） */
@@ -674,7 +674,7 @@ export function buildFsRoot(
   ]);
 
   for (const work of looseFolderWorks) {
-    if (!isPathWithin(rootAbs, work.physicalPath, posix)) continue;
+    if (!isWithinRoot(work.physicalPath, rootAbs)) continue;
     const segments = work.physicalPath.slice(rootAbs.length).split("/").filter(Boolean);
     const name = segments.at(-1);
     if (name === undefined) continue;
@@ -683,7 +683,7 @@ export function buildFsRoot(
   }
 
   for (const work of fileWorks) {
-    if (!isPathWithin(rootAbs, work.physicalPath, posix)) continue;
+    if (!isWithinRoot(work.physicalPath, rootAbs)) continue;
     const segments = work.physicalPath.slice(rootAbs.length).split("/").filter(Boolean);
     placeFileWorkAudio(root, segments, work);
   }

@@ -61,16 +61,12 @@ export function WorkPage({
   const editor = useWorkPageEditor(work);
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const statusLabel = getWorkStatusLabel(work.status);
-  const { relativePath } = work;
-  const openFiles =
-    relativePath === null
-      ? null
-      : () =>
-          openWorkInFiles({
-            relativePath,
-            status: work.status,
-            placementKind: work.placementKind,
-          });
+  const openFiles = () =>
+    openWorkInFiles({
+      relativePath: work.relativePath,
+      status: work.status,
+      placementKind: work.placementKind,
+    });
 
   return (
     <div ref={setScrollRoot} className="mle-wp">

@@ -1,7 +1,7 @@
 import {
   coverFieldsFromColumns,
   pathBaseName,
-  relativeWithinRoot,
+  relativeToRoot,
   resolveWorkPlacement,
   toTrackDurationFieldsFromSec,
   workPlacementOf,
@@ -20,7 +20,7 @@ import { SEED_TRACK_NAMES, type FixtureCoverColumns, type SeedPlaylistSpec } fro
 import { fixtureCoverFromColumns } from "./coverDto.ts";
 import type { FixtureWorkRecord } from "./data.ts";
 import type { FixtureState, PlaybackIds } from "./state.ts";
-import { composeWork, coverColumnsOf } from "./state.ts";
+import { composeWork, coverColumnsOf, requireFixtureRoot } from "./state.ts";
 
 /** totalDurationSec を trackCount で等分した決定的な durationSec（端数は最終トラックに寄せる） */
 function splitDurationSec(totalDurationSec: number, trackCount: number, index: number): number {
@@ -53,16 +53,20 @@ function ensurePlaybackIds(
   return ids;
 }
 
+function buildWorkRecordFromState(state: FixtureState, record: FixtureWorkRecord): WorkRecord {
+  return buildFullWork(
+    composeWork(state, record),
+    workPlacementOf(record.metaPath),
+    state.playlistSpecs.get(record.id),
+    coverColumnsOf(state, record.id),
+    state.resumes,
+    state.playbackIds,
+  );
+}
+
 export function buildFullWorkFromState(state: FixtureState, record: FixtureWorkRecord): Work {
   return {
-    ...buildFullWork(
-      composeWork(state, record),
-      workPlacementOf(record.metaPath),
-      state.playlistSpecs.get(record.id),
-      coverColumnsOf(state, record.id),
-      state.resumes,
-      state.playbackIds,
-    ),
+    ...buildWorkRecordFromState(state, record),
     relativePath: fixtureRelativePath(state, record),
   };
 }
@@ -70,13 +74,11 @@ export function buildFullWorkFromState(state: FixtureState, record: FixtureWorkR
 export function fixtureRelativePath(
   state: FixtureState,
   record: Pick<FixtureWorkRecord, "physicalPath">,
-): WorkspacePath | null {
-  return state.rootFolder === null
-    ? null
-    : relativeWithinRoot(record.physicalPath, state.rootFolder);
+): WorkspacePath {
+  return relativeToRoot(record.physicalPath, requireFixtureRoot(state));
 }
 
-export function buildFullWork(
+function buildFullWork(
   summary: WorkSummary,
   placement: WorkPlacement,
   specPlaylists: SeedPlaylistSpec[] | undefined,
@@ -159,7 +161,7 @@ export function checkWorkPlacement(
   state: FixtureState,
   record: FixtureWorkRecord,
 ): FixtureWorkRecord {
-  const resolution = resolveWorkPlacement(record.metaPath, buildFullWorkFromState(state, record));
+  const resolution = resolveWorkPlacement(record.metaPath, buildWorkRecordFromState(state, record));
   if (resolution.ok) return record;
   return {
     ...record,

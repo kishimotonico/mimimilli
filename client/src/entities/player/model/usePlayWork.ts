@@ -32,7 +32,7 @@ export function usePlayWork() {
   );
 
   const playWork = useCallback(
-    (work: WorkListItem, trackIndex: number) =>
+    (work: WorkListItem | Work, trackIndex: number) =>
       request(work, (prepared) => {
         const playlist =
           prepared.playlists.find((p) => p.id === prepared.defaultPlaylistId) ??

@@ -1,4 +1,4 @@
-import { getDefaultPlaylistTrackCount, toWorkListItem, type Work } from "@mimimilli/shared";
+import type { Work } from "@mimimilli/shared";
 import { usePlayWork } from "../../../../entities/player/model/usePlayWork";
 import { usePlayerActions } from "../../../../entities/player/model/usePlayerActions";
 import { computeResumeProgressRatio } from "../../../../entities/work/resumeProgress";
@@ -38,16 +38,7 @@ export function useWorkPlayback(
     isPlaying: isLoaded && Boolean(isPlaybackActive),
     togglePlay,
     resume: () => resumeWork(work),
-    play: (trackIndex: number) => {
-      if (work.relativePath === null) return;
-      playWork(
-        toWorkListItem(
-          { ...work, trackCount: getDefaultPlaylistTrackCount(work) },
-          work.relativePath,
-        ),
-        trackIndex,
-      );
-    },
+    play: (trackIndex: number) => playWork(work, trackIndex),
   };
 }
 

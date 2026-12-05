@@ -106,8 +106,8 @@ test(
     const scanner = new Scanner(db, repos);
     await scanner.scan(root);
 
-    assert.equal((await getTestWork(db, accessibleId))?.status, "ok");
-    assert.equal((await getTestWork(db, blockedId))?.status, "ok");
+    assert.equal((await getTestWork(db, accessibleId, root))?.status, "ok");
+    assert.equal((await getTestWork(db, blockedId, root))?.status, "ok");
 
     const blockedRoot = join(root, "blocked");
     const blockedMode = statSync(blockedRoot).mode & 0o777;
@@ -115,8 +115,8 @@ test(
     await withRestoredMode(blockedRoot, blockedMode, async () => {
       const { result } = await scanner.scan(root);
       assert.ok(result.unreadablePaths.includes(workspacePath("blocked")));
-      assert.equal((await getTestWork(db, blockedId))?.status, "ok");
-      assert.equal((await getTestWork(db, accessibleId))?.status, "ok");
+      assert.equal((await getTestWork(db, blockedId, root))?.status, "ok");
+      assert.equal((await getTestWork(db, accessibleId, root))?.status, "ok");
     })();
   },
 );
@@ -157,9 +157,9 @@ test(
     await withRestoredMode(blockedDir, blockedMode, async () => {
       const { result } = await scanner.scan(root);
       assert.ok(result.unreadablePaths.includes(workspacePath("blocked")));
-      assert.equal((await getTestWork(db, blockedId))?.status, "ok");
-      assert.equal((await getTestWork(db, removedId))?.status, "missing");
-      assert.equal((await getTestWork(db, accessibleId))?.status, "ok");
+      assert.equal((await getTestWork(db, blockedId, root))?.status, "ok");
+      assert.equal((await getTestWork(db, removedId, root))?.status, "missing");
+      assert.equal((await getTestWork(db, accessibleId, root))?.status, "ok");
       assert.equal(result.missing, 1);
     })();
   },

@@ -51,7 +51,6 @@ export function WorkPane({
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
   const statusLabel = getWorkStatusLabel(work.status);
-  const { relativePath } = work;
 
   return (
     <div className="mle-prv__body">
@@ -91,15 +90,12 @@ export function WorkPane({
         work={work}
         surface="pane"
         onDelete={unregister.request}
-        onOpenFiles={
-          relativePath === null
-            ? null
-            : () =>
-                openWorkInFiles({
-                  relativePath,
-                  status: work.status,
-                  placementKind: work.placementKind,
-                })
+        onOpenFiles={() =>
+          openWorkInFiles({
+            relativePath: work.relativePath,
+            status: work.status,
+            placementKind: work.placementKind,
+          })
         }
       />
 

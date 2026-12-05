@@ -2,8 +2,10 @@ import { posix } from "node:path";
 import {
   META_FILE_NAME,
   isAudioFileName,
+  isWithinRoot,
   META_SIDECAR_SUFFIX,
   planDlsiteRegistration,
+  relativeWithinRoot,
   sidecarMetaFileName,
   tagEquals,
   unresolvedWorkPhysicalPath,
@@ -42,7 +44,6 @@ import {
   queryWorksByCondition,
 } from "../../core/conditionQuery.ts";
 import { toWorksPage } from "../../core/worksQuery.ts";
-import { isPathWithin } from "../../lib/path.ts";
 import { buildFullWorkFromState, checkWorkPlacement, fixtureRelativePath } from "./playback.ts";
 import { normalizeFsPath } from "./fsResolve.ts";
 import { metaPathOfTarget } from "./identityConflictPaths.ts";
@@ -108,10 +109,9 @@ export function fixtureSourceMutation(
 function removeIdentityConflictForWork(state: FixtureState, workId: string): void {
   const work = state.works.find((candidate) => candidate.id === workId);
   if (!work) return;
-  const rootAbs = normalizeFsPath(requireFixtureRoot(state));
   const workPath = unresolvedWorkPhysicalPath(workPlacementOf(work.metaPath));
-  if (!isPathWithin(rootAbs, workPath, posix)) return;
-  const path = workPath.slice(rootAbs.length + 1);
+  const path = relativeWithinRoot(workPath, requireFixtureRoot(state));
+  if (path === null) return;
   state.identityConflicts = removeIdentityConflictPath(state.identityConflicts, workId, path);
 }
 
@@ -127,7 +127,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
   async function getWorkRegisterPreview(path: WorkspacePath): Promise<WorkRegisterPreview | null> {
     const rootAbs = normalizeFsPath(requireFixtureRoot(state));
     const target = normalizeFsPath(`${rootAbs}/${path}`);
-    if (!isPathWithin(rootAbs, target, posix)) return null;
+    if (!isWithinRoot(target, rootAbs)) return null;
     const name = target.split("/").filter(Boolean).pop() ?? target;
     const isFile = workPlacementOf(registrationMetaPath(target)).kind === "audio-file";
     const descendants = isFile
@@ -345,7 +345,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
     async projectWorkSource(path: WorkspacePath): Promise<WorkSourceMutationResult | null> {
       const rootAbs = normalizeFsPath(requireFixtureRoot(state));
       const target = normalizeFsPath(`${rootAbs}/${path}`);
-      if (!isPathWithin(rootAbs, target, posix)) return null;
+      if (!isWithinRoot(target, rootAbs)) return null;
       const work = state.works.find((candidate) => candidate.physicalPath === target);
       if (!work) return null;
       return { snapshot: fixtureEditSnapshot(state, work), projection: { status: "published" } };
