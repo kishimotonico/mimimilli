@@ -1,10 +1,10 @@
 import WithTooltip from "../../shared/ui/tooltip/WithTooltip";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NO_AUTOFILL_PROPS } from "../../shared/ui/noAutofill";
 import { I } from "../../shared/ui/Icon";
 import IconButton from "../../shared/ui/IconButton";
 import ToolButton from "../../shared/ui/ToolButton";
-import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { libraryRouteAtom } from "../../entities/library/model/navigationAtoms";
 import { activeModalAtom } from "../../shared/model/activeModalAtom";
 import { useLibraryNavigation } from "../../features/library/model/useLibraryNavigation";
@@ -23,16 +23,15 @@ import { hasDialogLayer } from "../../shared/ui/layer/layerDom";
 import { useScanEntryStatus } from "../../features/scan/model/useScanEntryStatus";
 import ScanEntryButton from "./ScanEntryButton";
 
-const librarySearchQueryAtom = atom((get) => get(libraryRouteAtom).q);
-
-// 検索欄の表示は遷移（transition）に遅れさせない。useAtomValue は transition の中の更新に追従するため、
-// 描画が間に合わないうちに次の遷移が来ると、検索語が変わらない遷移で表示が取り残される
+// useAtomValue は transition に遅れるので、検索語が変わらない遷移に追い越されると表示が取り残される
 function useUrgentSearchQuery(): string {
   const store = useStore();
-  return useSyncExternalStore(
-    (onChange) => store.sub(librarySearchQueryAtom, onChange),
-    () => store.get(librarySearchQueryAtom),
+  const subscribe = useCallback(
+    (onChange: () => void) => store.sub(libraryRouteAtom, onChange),
+    [store],
   );
+  const getSnapshot = useCallback(() => store.get(libraryRouteAtom).q, [store]);
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 function PulseDot({ status }: { status: PlaybackStatus }) {
@@ -67,6 +66,7 @@ export default function TopBar() {
   // 検索欄の値は route の検索語そのもの。IME の変換中だけ、変換中の文字列を持って表示し、
   // 確定まで route へ書かない（中間文字列でのリクエスト乱発を防ぐ）
   const [composingText, setComposingText] = useState<string | null>(null);
+  if (isSearchDisabled && composingText !== null) setComposingText(null);
   const value = composingText ?? searchQuery;
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Escapeで空欄からblurするとき、直前にフォーカスしていた要素へ戻すための記憶。
