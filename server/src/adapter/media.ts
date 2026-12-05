@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { CacheValidators } from "../lib/httpCache.ts";
 import type { MediaKind, PreviewCapability, WorkspaceResourceRef } from "@mimimilli/shared";
 
 export type CatalogMediaKind = "audio";
@@ -7,10 +8,7 @@ export type CatalogMediaKind = "audio";
  * カバーの条件付きGETを、実体の生成・読み込みより先に判定するための情報。
  * materialize は304を返さない場合だけ呼ばれる。
  */
-export interface CoverDescriptor {
-  etag: string;
-  /** 元ファイルの更新時刻。HTTP-dateへの秒丸めはルートでだけ行う。 */
-  lastModifiedMs: number;
+export interface CoverDescriptor extends CacheValidators {
   materialize(): Promise<MediaLocation>;
 }
 
@@ -38,16 +36,28 @@ export function deriveCoverVersion(
   return createHash("sha256").update(canonical).digest("base64url");
 }
 
-/** カバーrepresentationのvalidator。mtimeはHTTP-dateの精度へ丸める。 */
+/** カバーrepresentationのvalidator。 */
 export function createCoverValidators(
   workId: string,
   width: number | undefined,
   source: { size: number; mtimeMs: number },
-): Pick<CoverDescriptor, "etag" | "lastModifiedMs"> {
+): CacheValidators {
   const digest = deriveCoverVersion(workId, width, source);
   return {
     etag: `W/"mimimilli-cover-v1-${digest}"`,
     lastModifiedMs: source.mtimeMs,
+  };
+}
+
+/** ワークスペースのファイル用の strong ETag。サイズと更新時刻（整数ms）だけから作り、内容は読まない。 */
+export function createWorkspaceValidators(source: {
+  size: number;
+  mtimeMs: number;
+}): CacheValidators {
+  const mtimeMs = Math.floor(source.mtimeMs);
+  return {
+    etag: `"${source.size.toString(36)}-${mtimeMs.toString(36)}"`,
+    lastModifiedMs: mtimeMs,
   };
 }
 
@@ -67,6 +77,7 @@ export interface WorkspaceMedia {
   location: MediaLocation;
   mediaKind: MediaKind;
   preview: PreviewCapability;
+  validators: CacheValidators;
   /** textのプレビューのみ先頭に制限する。 */
   maxBytes?: number;
 }

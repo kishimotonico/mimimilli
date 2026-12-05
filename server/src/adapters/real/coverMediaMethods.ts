@@ -3,6 +3,7 @@ import { TEXT_PREVIEW_LIMIT_BYTES, type WorkspaceResourceRef } from "@mimimilli/
 import type { FsListing } from "@mimimilli/shared";
 import {
   createCoverValidators,
+  createWorkspaceValidators,
   type CatalogMediaKind,
   type CoverDescriptor,
   type MediaLocation,
@@ -79,6 +80,7 @@ export function createCoverMediaMethods(deps: {
           size: file.size,
         },
         ...metadata,
+        validators: createWorkspaceValidators(file),
         maxBytes: metadata.mediaKind === "text" ? TEXT_PREVIEW_LIMIT_BYTES : undefined,
       };
     },

@@ -42,7 +42,7 @@ async function invalidateRegistrationViews(
 ): Promise<ScanCandidatesResponse | null> {
   const [, , , , candidates] = await Promise.all([
     invalidateLibraryViews(queryClient),
-    invalidateFresh(queryClient, { queryKey: FILE_SYSTEM_QUERY_KEYS.all() }),
+    invalidateFresh(queryClient, { queryKey: FILE_SYSTEM_QUERY_KEYS.directories() }),
     invalidateFresh(queryClient, { queryKey: SCAN_QUERY_KEYS.diagnostics() }),
     invalidateFresh(queryClient, { queryKey: SCAN_QUERY_KEYS.last() }),
     refreshScanCandidatesQuietly(queryClient),

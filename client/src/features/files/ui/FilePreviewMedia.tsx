@@ -3,7 +3,9 @@ import { AnimatePresence } from "motion/react";
 import { I } from "../../../shared/ui/Icon";
 import Lightbox from "../../../shared/ui/dialog/Lightbox";
 import { formatFileSize } from "../../../shared/lib/format";
-import { getWorkspaceMediaUrl } from "../../../entities/file-system/api";
+import { useQuery } from "@tanstack/react-query";
+import { fetchWorkspaceText, getWorkspaceMediaUrl } from "../../../entities/file-system/api";
+import { FILE_SYSTEM_QUERY_KEYS } from "../../../entities/file-system/queryKeys";
 import { getWorkFolderDisplay } from "../model/workFolderDisplay";
 import type { MediaKind, PreviewCapability } from "@mimimilli/shared";
 import { FILE_KIND_ICON, FILE_KIND_LABEL, type FileKind, type FsEntry } from "../model/types";
@@ -83,7 +85,7 @@ export function WorkspaceMedia({
     case "pdf":
       return <PdfMedia entry={entry} src={src} />;
     case "text":
-      return <TextMedia entry={entry} src={src} truncated={preview.kind === "truncated"} />;
+      return <TextMedia entry={entry} truncated={preview.kind === "truncated"} />;
     case "video":
       return <VideoMedia entry={entry} src={src} />;
     default:
@@ -246,30 +248,18 @@ function VideoMedia({ entry, src }: { entry: FsEntry; src: string }) {
   );
 }
 
-function TextMedia({ entry, src, truncated }: { entry: FsEntry; src: string; truncated: boolean }) {
-  const [state, setState] = useState<{ text: string; error: boolean }>({ text: "", error: false });
+function TextMedia({ entry, truncated }: { entry: FsEntry; truncated: boolean }) {
+  const query = useQuery({
+    queryKey: FILE_SYSTEM_QUERY_KEYS.text(entry.path),
+    queryFn: ({ signal }) => fetchWorkspaceText(entry.path, { signal }),
+    staleTime: 0,
+  });
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ text: "", error: false });
-    fetch(src, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("text preview failed");
-        return response.text();
-      })
-      .then((text) => setState({ text, error: false }))
-      .catch((error: unknown) => {
-        if (error instanceof Error && error.name === "AbortError") return;
-        setState({ text: "", error: true });
-      });
-    return () => controller.abort();
-  }, [src]);
-
-  if (state.error) return <MediaError entry={entry} kind="text" />;
+  if (query.isError) return <MediaError entry={entry} kind="text" />;
   return (
     <>
       <div className="mle-fprev__media is-text">
-        <pre className="mle-fprev__text">{state.text}</pre>
+        <pre className="mle-fprev__text">{query.data ?? ""}</pre>
       </div>
       {truncated && <p className="mle-fprev__note">サイズ上限のため先頭のみ表示</p>}
       <MediaCaption entry={entry} />

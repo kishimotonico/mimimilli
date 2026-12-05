@@ -104,6 +104,7 @@ const KEYS = {
   smartFolders: SMART_FOLDER_QUERY_KEYS.all(),
   smartFolderCounts: SMART_FOLDER_QUERY_KEYS.counts(),
   fs: FILE_SYSTEM_QUERY_KEYS.directory("dlsite"),
+  fsText: FILE_SYSTEM_QUERY_KEYS.text("dlsite/readme.txt"),
   diagnostics: SCAN_QUERY_KEYS.diagnostics(),
   scanRecord: SCAN_QUERY_KEYS.last(),
   candidates: SCAN_QUERY_KEYS.candidates(),
@@ -128,6 +129,7 @@ function seededClient(): QueryClient {
   queryClient.setQueryData(KEYS.smartFolders, []);
   queryClient.setQueryData(KEYS.smartFolderCounts, {});
   queryClient.setQueryData(KEYS.fs, { entries: [] });
+  queryClient.setQueryData(KEYS.fsText, "text");
   queryClient.setQueryData(KEYS.diagnostics, buildScanDiagnostics());
   queryClient.setQueryData(KEYS.scanRecord, { finishedAt: null });
   queryClient.setQueryData(KEYS.candidates, []);

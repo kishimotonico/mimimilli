@@ -14,7 +14,13 @@ import {
   normalizeThumbnailWidth,
   workspaceMediaQuerySchema,
 } from "@mimimilli/shared";
-import type { CoverDescriptor, DataAdapter, MediaLocation } from "../adapter/index.ts";
+import type { DataAdapter, MediaLocation } from "../adapter/index.ts";
+import {
+  ifRangeAllowsRange,
+  isNotModified,
+  validatorHeaders,
+  type CacheValidators,
+} from "../lib/httpCache.ts";
 import { invalidRequest, notFound } from "../lib/httpError.ts";
 
 /** Range判定で416等になりうる経路は、ストリーミング応答（200/206）が確定した場合にだけ idle timeout を無効化する。 */
@@ -93,10 +99,24 @@ export function mediaRoute(adapter: DataAdapter, options: MediaRouteOptions = {}
     const media = await adapter.locateWorkspaceMedia({ kind: "workspace", path: parsed.data.path });
     if (!media) notFound(`ファイルが見つかりません: ${parsed.data.path}`);
     if (media.preview.kind === "unavailable") notFound(`プレビューできません: ${parsed.data.path}`);
-    return disableIdleTimeoutForStream(
-      c,
-      await streamWithRange(media.location, c.req.header("Range"), chunkSizeBytes, media.maxBytes),
-    );
+    const headers = { ...validatorHeaders(media.validators), "Cache-Control": "private, no-cache" };
+    if (
+      isNotModified(
+        c.req.header("If-None-Match"),
+        c.req.header("If-Modified-Since"),
+        media.validators,
+      )
+    ) {
+      return new Response(null, { status: 304, headers });
+    }
+    const range = ifRangeAllowsRange(c.req.header("If-Range"), media.validators.etag)
+      ? c.req.header("Range")
+      : undefined;
+    const response = await streamWithRange(media.location, range, chunkSizeBytes, media.maxBytes);
+    if (response.status === 200 || response.status === 206) {
+      for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+    }
+    return disableIdleTimeoutForStream(c, response);
   });
 
   app.get("/media/audio/:id/:path{.+}", async (c) => {
@@ -148,43 +168,16 @@ async function streamWhole(
   });
 }
 
-type CoverValidators = Pick<CoverDescriptor, "etag" | "lastModifiedMs">;
-
 function coverCacheHeaders(
-  descriptor: CoverValidators,
+  descriptor: CacheValidators,
   immutable: boolean,
 ): Record<string, string> {
   return {
-    ETag: descriptor.etag,
-    "Last-Modified": new Date(Math.floor(descriptor.lastModifiedMs / 1000) * 1000).toUTCString(),
+    ...validatorHeaders(descriptor),
     "Cache-Control": immutable
       ? "private, max-age=31536000, immutable"
       : "private, max-age=0, must-revalidate",
   };
-}
-
-/** If-None-Matchはweak比較。ヘッダーが存在する場合はIMSを評価しない。 */
-function isNotModified(
-  ifNoneMatch: string | undefined,
-  ifModifiedSince: string | undefined,
-  descriptor: CoverValidators,
-): boolean {
-  if (ifNoneMatch !== undefined) return etagMatches(ifNoneMatch, descriptor.etag);
-  if (ifModifiedSince === undefined) return false;
-  const modifiedSince = Date.parse(ifModifiedSince);
-  return !Number.isNaN(modifiedSince) && descriptor.lastModifiedMs <= modifiedSince;
-}
-
-function etagMatches(header: string, current: string): boolean {
-  const currentOpaque = stripWeakPrefix(current);
-  return header.split(",").some((candidate) => {
-    const trimmed = candidate.trim();
-    return trimmed === "*" || stripWeakPrefix(trimmed) === currentOpaque;
-  });
-}
-
-function stripWeakPrefix(etag: string): string {
-  return etag.replace(/^W\//i, "");
 }
 
 /** HTTP Range 対応のストリーミング（Range ヘッダーがあれば 206、無ければ 200） */
