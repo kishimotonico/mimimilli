@@ -194,10 +194,11 @@ describe("DialogLayer の戻し先", () => {
   function Host({ withFallback }: { withFallback: boolean }) {
     const [open, setOpen] = useState(false);
     const [openerShown, setOpenerShown] = useState(true);
+    const [openerDisabled, setOpenerDisabled] = useState(false);
     return (
       <>
         {openerShown && (
-          <button type="button" onClick={() => setOpen(true)}>
+          <button type="button" disabled={openerDisabled} onClick={() => setOpen(true)}>
             開く
           </button>
         )}
@@ -213,6 +214,9 @@ describe("DialogLayer の戻し先", () => {
             >
               <button type="button" onClick={() => setOpenerShown(false)}>
                 元を消す
+              </button>
+              <button type="button" onClick={() => setOpenerDisabled(true)}>
+                元を無効にする
               </button>
             </DialogLayer>
           )}
@@ -238,6 +242,18 @@ describe("DialogLayer の戻し先", () => {
     fireEvent.click(opener);
     const remove = await screen.findByRole("button", { name: "元を消す", hidden: true });
     fireEvent.click(remove);
+    await pressEscape();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.getElementById("fallback")).toHaveFocus();
+  });
+
+  it("開いた元が無効になっていれば fallbackFocus へ戻り、BODY に落ちない", async () => {
+    render(<Host withFallback />);
+    const opener = screen.getByRole("button", { name: "開く" });
+    opener.focus();
+    fireEvent.click(opener);
+    const disable = await screen.findByRole("button", { name: "元を無効にする", hidden: true });
+    fireEvent.click(disable);
     await pressEscape();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.getElementById("fallback")).toHaveFocus();
