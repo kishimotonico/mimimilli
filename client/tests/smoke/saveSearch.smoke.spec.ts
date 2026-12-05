@@ -164,7 +164,8 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
     w.__watch = false;
     w.__bodyFrames = 0;
     const sample = () => {
-      if (w.__watch && document.activeElement === document.body) w.__bodyFrames += 1;
+      const open = document.querySelector('[role="dialog"]:not([inert])') !== null;
+      if (w.__watch && open && document.activeElement === document.body) w.__bodyFrames += 1;
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);

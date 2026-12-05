@@ -26,6 +26,10 @@ export interface DialogLayerProps {
   children: ReactNode;
 }
 
+function focusable(el: HTMLElement | null | undefined): HTMLElement | null {
+  return el?.isConnected && !el.matches(":disabled") && !el.closest("[inert]") ? el : null;
+}
+
 /**
  * Ark UI の Dialog の共通層。寿命は呼び出し側の AnimatePresence で決め、退出の開始（useIsPresent）で
  * Ark の open を閉じる。入れ子のダイアログは親の children の中に、自分の AnimatePresence で描く。
@@ -59,18 +63,11 @@ export default function DialogLayer({
     openerRef.current = resolveFocusReturnLater(document.activeElement);
   }, []);
 
-  const resolveReturnTarget = () => {
-    const usable = (el: HTMLElement | null | undefined) =>
-      el?.isConnected && !el.closest("[inert]") ? el : null;
-    return usable(openerRef.current()) ?? usable(fallbackFocus?.());
-  };
+  const resolveReturnTarget = () => focusable(openerRef.current()) ?? focusable(fallbackFocus?.());
 
   const keepFocus = () => {
     if (document.activeElement !== document.body) return;
-    const last = lastFocusRef.current;
-    if (last?.isConnected && !last.matches(":disabled") && !last.closest("[inert]")) {
-      last.focus({ preventScroll: true });
-    }
+    focusable(lastFocusRef.current)?.focus({ preventScroll: true });
     if (document.activeElement === document.body)
       contentRef.current?.focus({ preventScroll: true });
   };
