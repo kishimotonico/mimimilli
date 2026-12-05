@@ -4,7 +4,7 @@ title: ライブラリ結果面のデータ不整合バナーがスマートフ�
 status: To Do
 assignee: []
 created_date: '2026-09-09 15:32'
-updated_date: '2026-10-08 03:39'
+updated_date: '2026-12-05 16:03'
 labels:
   - ui
   - bug
@@ -31,3 +31,9 @@ TASK-205 は隔離した作品を「件数と対象をログに記録し、UI �
 - [ ] #2 除外が無い場合に余計な表示が出ない
 - [ ] #3 errors シナリオの fixture で実機確認できる
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-06 確認: 前提が無くなっている。TASK-513.1 でデータ不整合の件数は GET /api/scan/diagnostics から読む形になり、一覧の応答（queryWorks）は dataIntegrityWarning を返さなくなった（残るのはエクスポートの応答のみ）。DataIntegrityWarningBanner はライブラリのエラーの行（isErrorRow）で診断を読んで出す設計で、データ不整合の作品はエラーの行に集約されている。スマートフォルダー表示だけに出るという現象も、現行コードには無い。対応不要として閉じる。
+<!-- SECTION:NOTES:END -->
