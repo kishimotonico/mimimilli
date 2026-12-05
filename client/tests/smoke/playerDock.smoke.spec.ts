@@ -10,6 +10,10 @@ async function playFirstWork(page: Page) {
   await expect(page.locator(".mle-bar1")).toBeVisible();
 }
 
+function parseClock(text: string): number {
+  return text.split(":").reduce((sec, part) => sec * 60 + Number(part), 0);
+}
+
 async function backToLibrary(page: Page) {
   await page.goBack();
   await expect(page).toHaveURL(/\/library\//);
@@ -66,9 +70,17 @@ test("再生オプションで A-B を設定するとボタンが点灯しシー
   const menu = page.getByRole("menu");
   await expect(menu.getByText("A-B リピート")).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "解除" })).toHaveAttribute("data-disabled", "");
-  await menu.getByRole("menuitem", { name: /A を設定/ }).click();
+  const itemA = menu.getByRole("menuitem", { name: /A を設定/ });
+  await itemA.click();
   await expect(menu).toBeVisible();
-  await page.waitForTimeout(1200);
+  await expect(itemA).toHaveText(/\d+:\d{2}$/);
+  const pointA = parseClock((await itemA.innerText()).match(/(\d+(?::\d{2})+)$/)?.[1] ?? "");
+  await expect
+    .poll(
+      async () => parseClock(await popup.locator(".mle-popup__time-row span").first().innerText()),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(pointA);
   await menu.getByRole("menuitem", { name: /B を設定/ }).click();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
