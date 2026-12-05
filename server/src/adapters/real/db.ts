@@ -224,8 +224,8 @@ export function openDb(location: DbLocation, options?: DbOpenOptions): Db {
     transaction: (callback) => catalog.transaction(callback),
     userTransaction: (callback) => user.transaction(callback),
     close(): void {
-      catalogOpened.sqlite.close();
-      userOpened.sqlite.close();
+      catalogOpened.sqlite.close(true);
+      userOpened.sqlite.close(true);
     },
   };
 }
