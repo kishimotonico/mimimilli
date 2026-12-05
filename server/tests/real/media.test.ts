@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import type { WorksPage } from "@mimimilli/shared";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { WorkQueryRepository } from "../../src/adapters/real/workQueryRepository.ts";
@@ -12,9 +12,8 @@ import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
-async function setup(t: TestContext, chunkSizeBytes?: number) {
+async function setup(chunkSizeBytes?: number) {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   // ルート直下（作品フォルダー外）に「秘密ファイル」を置き、トラバーサルの検証に使う
   writeFileSync(join(lib.root, "secret.txt"), "library-secret");
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -29,8 +28,8 @@ async function setup(t: TestContext, chunkSizeBytes?: number) {
   return { app, generated, existing };
 }
 
-test("音声配信: 200 全体取得と Range 206", async (t) => {
-  const { app, generated } = await setup(t);
+test("音声配信: 200 全体取得と Range 206", async () => {
+  const { app, generated } = await setup();
 
   const whole = await app.request(`/api/media/audio/${generated.id}/mp3/01_intro.wav`);
   assert.equal(whole.status, 200);
@@ -45,10 +44,10 @@ test("音声配信: 200 全体取得と Range 206", async (t) => {
   assert.equal((await part.arrayBuffer()).byteLength, 100);
 });
 
-test("音声配信: 開放端Rangeは上限チャンクサイズで打ち切った206を返す（サーバー側読み取り量が有界）", async (t) => {
+test("音声配信: 開放端Rangeは上限チャンクサイズで打ち切った206を返す（サーバー側読み取り量が有界）", async () => {
   // 01_intro.wav は 32044 バイト。チャンク上限を1000バイトに絞り、要求の残り全体（32000バイト）ではなく
   // 上限どおりに打ち切られることを確認する。
-  const { app, generated } = await setup(t, 1000);
+  const { app, generated } = await setup(1000);
 
   const res = await app.request(`/api/media/audio/${generated.id}/mp3/01_intro.wav`, {
     headers: { Range: "bytes=44-" },
@@ -59,8 +58,8 @@ test("音声配信: 開放端Rangeは上限チャンクサイズで打ち切っ�
   assert.equal((await res.arrayBuffer()).byteLength, 1000);
 });
 
-test("音声配信: 閉区間Range（bytes=N-M）は上限を超えても指定範囲全体を返す", async (t) => {
-  const { app, generated } = await setup(t, 1000);
+test("音声配信: 閉区間Range（bytes=N-M）は上限を超えても指定範囲全体を返す", async () => {
+  const { app, generated } = await setup(1000);
 
   const res = await app.request(`/api/media/audio/${generated.id}/mp3/01_intro.wav`, {
     headers: { Range: "bytes=44-30043" },
@@ -71,8 +70,8 @@ test("音声配信: 閉区間Range（bytes=N-M）は上限を超えても指定�
   assert.equal((await res.arrayBuffer()).byteLength, 30000);
 });
 
-test("音声配信: 末尾指定Range（bytes=-N）は上限を超えても指定量全体を返す", async (t) => {
-  const { app, generated } = await setup(t, 1000);
+test("音声配信: 末尾指定Range（bytes=-N）は上限を超えても指定量全体を返す", async () => {
+  const { app, generated } = await setup(1000);
 
   const res = await app.request(`/api/media/audio/${generated.id}/mp3/01_intro.wav`, {
     headers: { Range: "bytes=-30000" },
@@ -83,8 +82,8 @@ test("音声配信: 末尾指定Range（bytes=-N）は上限を超えても指�
   assert.equal((await res.arrayBuffer()).byteLength, 30000);
 });
 
-test("パストラバーサル: ../ を含む相対パスは 404", async (t) => {
-  const { app, generated } = await setup(t);
+test("パストラバーサル: ../ を含む相対パスは 404", async () => {
+  const { app, generated } = await setup();
   for (const rel of [
     "..%2Fsecret.txt",
     "..%2F..%2F..%2Fetc%2Fpasswd",
@@ -95,8 +94,8 @@ test("パストラバーサル: ../ を含む相対パスは 404", async (t) => 
   }
 });
 
-test("カバー画像: coverImage あり 200 / なし 404 / 作品なし 404", async (t) => {
-  const { app, generated, existing } = await setup(t);
+test("カバー画像: coverImage あり 200 / なし 404 / 作品なし 404", async () => {
+  const { app, generated, existing } = await setup();
 
   const ok = await app.request(`/api/media/cover/${generated.id}`);
   assert.equal(ok.status, 200);
@@ -106,9 +105,8 @@ test("カバー画像: coverImage あり 200 / なし 404 / 作品なし 404", a
   assert.equal((await app.request("/api/media/cover/no-such-work")).status, 404);
 });
 
-test("メディア解決: getWork・probe cache問い合わせを伴わない", async (t) => {
+test("メディア解決: getWork・probe cache問い合わせを伴わない", async () => {
   const directory = makeTestDirectory("media-locate-lightweight");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900020_多トラック");
   mkdirSync(workDir, { recursive: true });

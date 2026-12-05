@@ -25,9 +25,8 @@ async function waitForTerminal(
   return snapshot;
 }
 
-test("file scan Workerの同期停止中もworks/Range mediaへ応答し、cancel後に再scanできる", async (t) => {
+test("file scan Workerの同期停止中もworks/Range mediaへ応答し、cancel後に再scanできる", async () => {
   const library = makeSampleLibrary();
-  t.after(library.cleanup);
   const database = {
     kind: "files" as const,
     catalogPath: join(library.baseDir, "data", "db", "catalog.sqlite"),
@@ -123,9 +122,8 @@ test("file scan Workerの同期停止中もworks/Range mediaへ応答し、cance
   assert.equal((await waitForTerminal(app, restarted.job.id)).status, "completed");
 });
 
-test("app shutdown は同期停止中のfile scan Workerを終了まで待機する", async (t) => {
+test("app shutdown は同期停止中のfile scan Workerを終了まで待機する", async () => {
   const library = makeSampleLibrary();
-  t.after(library.cleanup);
   const database = {
     kind: "files" as const,
     catalogPath: join(library.baseDir, "data", "db", "catalog.sqlite"),
@@ -166,9 +164,8 @@ test("app shutdown は同期停止中のfile scan Workerを終了まで待機す
   assert.equal((await waitForTerminal(app, started.job.id)).status, "cancelled");
 });
 
-test("terminateScanWorkersはエラーログなしでAbortErrorとしてscanを終える", async (t) => {
+test("terminateScanWorkersはエラーログなしでAbortErrorとしてscanを終える", async () => {
   const library = makeSampleLibrary();
-  t.after(library.cleanup);
   const dataRoot = join(library.baseDir, "data");
   const database = {
     kind: "files" as const,
@@ -202,9 +199,8 @@ test("terminateScanWorkersはエラーログなしでAbortErrorとしてscanを�
   await assert.rejects(scan, { name: "AbortError" });
 });
 
-test("file scan Workerはfull:trueをscannerへ伝播し全件再処理する", async (t) => {
+test("file scan Workerはfull:trueをscannerへ伝播し全件再処理する", async () => {
   const library = makeSampleLibrary();
-  t.after(library.cleanup);
   const database = {
     kind: "files" as const,
     catalogPath: join(library.baseDir, "data", "db", "catalog.sqlite"),
@@ -226,9 +222,8 @@ test("file scan Workerはfull:trueをscannerへ伝播し全件再処理する", 
   assert.equal(second.registered, 2);
 });
 
-test("file scan WorkerはMIMIMILLI_DLSITE_CACHE_DBで解決したDLsiteキャッシュを取得処理と共有する", async (t) => {
+test("file scan WorkerはMIMIMILLI_DLSITE_CACHE_DBで解決したDLsiteキャッシュを取得処理と共有する", async () => {
   const library = makeSampleLibrary();
-  t.after(library.cleanup);
   const dataRoot = join(library.baseDir, "data");
   const database = {
     kind: "files" as const,

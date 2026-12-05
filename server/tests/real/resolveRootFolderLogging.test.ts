@@ -35,9 +35,8 @@ test("存在しないパスを resolveRootFolder に渡すと server カテゴ�
   );
 });
 
-test("resolveRootFolder 成功時に requestedPath と resolvedPath を INFO で記録する", async (t) => {
+test("resolveRootFolder 成功時に requestedPath と resolvedPath を INFO で記録する", async () => {
   const directory = makeTestDirectory("settings-logging-root");
-  t.after(directory.cleanup);
   const rootDir = join(directory.path, "root");
   mkdirSync(rootDir, { recursive: true });
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { errorMessage, workspacePath } from "@mimimilli/shared";
 import type { DataAdapter } from "../src/adapter/index.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
@@ -61,11 +61,8 @@ function fixtureResumeAdapter(): DataAdapter {
   });
 }
 
-async function realResumeAdapter(
-  t: TestContext,
-): Promise<{ adapter: DataAdapter; workId: string }> {
+async function realResumeAdapter(): Promise<{ adapter: DataAdapter; workId: string }> {
   const dir = makeTestDirectory("resume-contract");
-  t.after(dir.cleanup);
   const root = join(dir.path, "library");
   const workDir = join(root, "resume-contract-work");
   mkdirSync(workDir, { recursive: true });
@@ -144,8 +141,8 @@ test("saveResume: 検証条件とエラーメッセージがreal/fixtureで一�
   await assertResumeContract(adapter, RESUME_WORK_ID, "fixture");
 });
 
-test("saveResume: 検証条件とエラーメッセージがreal/fixtureで一致する（real）", async (t) => {
-  const { adapter, workId } = await realResumeAdapter(t);
+test("saveResume: 検証条件とエラーメッセージがreal/fixtureで一致する（real）", async () => {
+  const { adapter, workId } = await realResumeAdapter();
   await assertResumeContract(adapter, workId, "real");
 });
 
@@ -203,9 +200,8 @@ test("dlsiteApply: tags/title/urlのパッチ構築がreal/fixtureで一致す�
   await assertDlsiteApplyContract(adapter, workId, "fixture");
 });
 
-test("dlsiteApply: tags/title/urlのパッチ構築がreal/fixtureで一致する（real）", async (t) => {
+test("dlsiteApply: tags/title/urlのパッチ構築がreal/fixtureで一致する（real）", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(
     createTestRealAdapter({
       database: { kind: "memory" },
@@ -296,9 +292,8 @@ test("createWork: 重複登録の拒否メッセージがreal/fixtureで一致�
   );
 });
 
-test("createWork: 重複登録の拒否メッセージがreal/fixtureで一致する（フォルダー・real）", async (t) => {
+test("createWork: 重複登録の拒否メッセージがreal/fixtureで一致する（フォルダー・real）", async () => {
   const dir = makeTestDirectory("register-dup-folder");
-  t.after(dir.cleanup);
   const root = join(dir.path, "library");
   const workDir = join(root, "existing-folder");
   mkdirSync(workDir, { recursive: true });
@@ -351,9 +346,8 @@ test("createWork: 配下に登録済み作品がある親の登録拒否がreal/
   await assertDescendantsRegisteredContract(adapter, "parent", "fixture descendants");
 });
 
-test("createWork: 配下に登録済み作品がある親の登録拒否がreal/fixtureで一致する（real）", async (t) => {
+test("createWork: 配下に登録済み作品がある親の登録拒否がreal/fixtureで一致する（real）", async () => {
   const dir = makeTestDirectory("register-dup-descendant");
-  t.after(dir.cleanup);
   const root = join(dir.path, "library");
   const parent = join(root, "parent");
   const child = join(parent, "child");
@@ -378,10 +372,7 @@ interface CandidateSubject {
   pathB: string;
 }
 
-async function candidateSubject(
-  kind: "fixture" | "real",
-  t: TestContext,
-): Promise<CandidateSubject> {
+async function candidateSubject(kind: "fixture" | "real"): Promise<CandidateSubject> {
   if (kind === "fixture") {
     const folder = (path: string) => ({
       path: workspacePath(path),
@@ -397,7 +388,6 @@ async function candidateSubject(
     return { adapter, pathA: "候補A", pathB: "RJ123456_候補B" };
   }
   const dir = makeTestDirectory("candidate-override-contract");
-  t.after(dir.cleanup);
   const root = join(dir.path, "library");
   for (const name of ["候補A", "RJ123456_候補B"]) {
     mkdirSync(join(root, name), { recursive: true });
@@ -413,8 +403,8 @@ const rjCodeOf = async (adapter: DataAdapter, path: string) =>
   (await listCandidates(adapter)).find((candidate) => candidate.path === path);
 
 for (const kind of ["fixture", "real"] as const) {
-  test(`候補のRJコードの直しは、再スキャンしても候補に残る（${kind}）`, async (t) => {
-    const { adapter, pathA, pathB } = await candidateSubject(kind, t);
+  test(`候補のRJコードの直しは、再スキャンしても候補に残る（${kind}）`, async () => {
+    const { adapter, pathA, pathB } = await candidateSubject(kind);
     await setCandidateRjCode(adapter, pathA, "RJ999999");
     await setCandidateRjCode(adapter, pathB, null);
 
@@ -428,8 +418,8 @@ for (const kind of ["fixture", "real"] as const) {
     assert.equal(b?.rjCodeEdited, true);
   });
 
-  test(`候補から登録すると直しは消え、登録解除して候補に戻ると検出値で出る（${kind}）`, async (t) => {
-    const { adapter, pathA } = await candidateSubject(kind, t);
+  test(`候補から登録すると直しは消え、登録解除して候補に戻ると検出値で出る（${kind}）`, async () => {
+    const { adapter, pathA } = await candidateSubject(kind);
     await setCandidateRjCode(adapter, pathA, "RJ999999");
     const { registered } = await registerCandidates(adapter, [pathA], REGISTER_ALL);
     assert.equal(registered.length, 1);
@@ -443,8 +433,8 @@ for (const kind of ["fixture", "real"] as const) {
     assert.equal(back?.rjCodeEdited, false);
   });
 
-  test(`次のスキャン完了で候補プールから外れると直しは消え、戻っても検出値で出る（${kind}）`, async (t) => {
-    const { adapter, pathA } = await candidateSubject(kind, t);
+  test(`次のスキャン完了で候補プールから外れると直しは消え、戻っても検出値で出る（${kind}）`, async () => {
+    const { adapter, pathA } = await candidateSubject(kind);
     await setCandidateRjCode(adapter, pathA, "RJ999999");
     const created = await adapter.createWork({
       path: pathA as never,
@@ -466,7 +456,7 @@ for (const kind of ["fixture", "real"] as const) {
 }
 
 for (const kind of ["fixture", "real"] as const) {
-  test(`登録済み作品の配下のフォルダーは候補プールに入らない（${kind}）`, async (t) => {
+  test(`登録済み作品の配下のフォルダーは候補プールに入らない（${kind}）`, async () => {
     let adapter: DataAdapter;
     if (kind === "fixture") {
       const folder = (path: string) => ({
@@ -479,7 +469,6 @@ for (const kind of ["fixture", "real"] as const) {
       adapter = await buildFixtureAdapterWithCandidates([folder("親"), folder("親/子")]);
     } else {
       const dir = makeTestDirectory("candidate-pool-ancestor-contract");
-      t.after(dir.cleanup);
       const root = join(dir.path, "library");
       mkdirSync(join(root, "親", "子"), { recursive: true });
       writeWav(join(root, "親", "子", "track.wav"), 1);

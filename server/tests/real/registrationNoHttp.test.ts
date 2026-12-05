@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spyOn } from "bun:test";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { Scanner } from "../../src/adapters/real/scanner.ts";
 import {
   emptyMetaDlsiteState,
@@ -38,9 +38,8 @@ interface Options {
   html?: (code: string) => Response;
 }
 
-async function setup(t: TestContext, options: Options = {}) {
+async function setup(options: Options = {}) {
   const directory = makeTestDirectory("registration-no-http");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   for (const name of [CANDIDATE, FILES_DIR]) {
     mkdirSync(join(root, name), { recursive: true });
@@ -127,8 +126,8 @@ async function setup(t: TestContext, options: Options = {}) {
   return { adapter, root, counts, control, registerCandidate, registerFiles };
 }
 
-test("追加はキャッシュだけを読み、候補・Filesのどちらもtransportを呼ばない", async (t) => {
-  const subject = await setup(t);
+test("追加はキャッシュだけを読み、候補・Filesのどちらもtransportを呼ばない", async () => {
+  const subject = await setup();
   assert.equal((await subject.adapter.dlsiteFetchByCode(CODE)).ok, true);
   const before = { ...subject.counts };
   assert.equal(before.cover, 1);
@@ -145,8 +144,8 @@ test("追加はキャッシュだけを読み、候補・Filesのどちらもtra
   assert.deepEqual(subject.counts, before);
 });
 
-test("カバーの先取りに失敗していても、カバー以外を反映して追加し、取り直さない", async (t) => {
-  const subject = await setup(t, { coverFails: true });
+test("カバーの先取りに失敗していても、カバー以外を反映して追加し、取り直さない", async () => {
+  const subject = await setup({ coverFails: true });
   assert.equal((await subject.adapter.dlsiteFetchByCode(CODE)).ok, true);
   const before = { ...subject.counts };
 
@@ -197,8 +196,8 @@ const unusableCases: Array<{
 ];
 
 for (const { name, options, prepare } of unusableCases) {
-  test(`DLsite情報が使えない（${name}）候補とFilesは、フォルダー名・入力のまま追加され、HTTPを出さない`, async (t) => {
-    const subject = await setup(t, options);
+  test(`DLsite情報が使えない（${name}）候補とFilesは、フォルダー名・入力のまま追加され、HTTPを出さない`, async () => {
+    const subject = await setup(options);
     await prepare(subject);
     const before = { ...subject.counts };
 
@@ -219,8 +218,8 @@ for (const { name, options, prepare } of unusableCases) {
   });
 }
 
-test("孤立メタの復元は、DLsite情報が使えるときだけ連携状態を更新し、使えないときはメタの連携状態を残す", async (t) => {
-  const subject = await setup(t);
+test("孤立メタの復元は、DLsite情報が使えるときだけ連携状態を更新し、使えないときはメタの連携状態を残す", async () => {
+  const subject = await setup();
   const metaPath = join(subject.root, FILES_DIR, META_FILE_NAME);
   const writeOrphan = () =>
     writeMetaFile(metaPath, {
@@ -258,7 +257,7 @@ test("孤立メタの復元は、DLsite情報が使えるときだけ連携状�
     { rjCode: "RJ900101", status: "skipped" },
   );
 
-  const second = await setup(t);
+  const second = await setup();
   assert.equal((await second.adapter.dlsiteFetchByCode(CODE)).ok, true);
   const secondMetaPath = join(second.root, FILES_DIR, META_FILE_NAME);
   writeFileSync(secondMetaPath, readFileSync(metaPath));
@@ -283,9 +282,8 @@ test("孤立メタの復元は、DLsite情報が使えるときだけ連携状�
   );
 });
 
-test("上限を超える件数の候補は、分割した追加で全件が作品になり、DLsite情報つきでも通信しない", async (t) => {
+test("上限を超える件数の候補は、分割した追加で全件が作品になり、DLsite情報つきでも通信しない", async () => {
   const directory = makeTestDirectory("registration-chunks");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const total = SCAN_CANDIDATE_REGISTER_MAX_PATHS + 5;
   const folders = Array.from(
@@ -344,7 +342,6 @@ test("上限を超える件数の候補は、分割した追加で全件が作�
 
 test("候補の一括追加で一部が失敗しても、失敗した候補にカバーが残らない", async (t) => {
   const directory = makeTestDirectory("registration-failure-cover");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const folders = ["RJ900201_成功", "RJ900202_失敗"];
   for (const name of folders) {

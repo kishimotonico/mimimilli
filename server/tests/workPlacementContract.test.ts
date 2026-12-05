@@ -92,9 +92,8 @@ async function assertPlacementErrors(
   }
 }
 
-test("配置形式の不整合はscanでerrorになり、文言がreal/fixtureで一致する（real）", async (t) => {
+test("配置形式の不整合はscanでerrorになり、文言がreal/fixtureで一致する（real）", async () => {
   const directory = makeTestDirectory("work-placement-contract");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   mkdirSync(root, { recursive: true });
   for (const { stem, playlists } of META_CASES) {
@@ -199,9 +198,8 @@ test("ルート直下の単一ファイル形式の作品は、scanで整合し�
   assert.equal(work?.playlists[0]?.tracks[0]?.file, "single.wav");
 });
 
-test("単一ファイル形式のメタが壊れると、既存の作品がerrorになる（real）", async (t) => {
+test("単一ファイル形式のメタが壊れると、既存の作品がerrorになる（real）", async () => {
   const directory = makeTestDirectory("work-placement-broken-meta");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   mkdirSync(root, { recursive: true });
   writeWav(join(root, "single.wav"), 1);
@@ -222,9 +220,8 @@ test("単一ファイル形式のメタが壊れると、既存の作品がerror
   assert.equal(after?.physicalPath, metaPath);
 });
 
-test("単一ファイル形式の壊れたメタのコピーはメタファイルのパスでidentity_conflictになる（real）", async (t) => {
+test("単一ファイル形式の壊れたメタのコピーはメタファイルのパスでidentity_conflictになる（real）", async () => {
   const directory = makeTestDirectory("work-placement-identity-conflict");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const meta = metaOf("single", [{ name: "default", files: ["single.wav"] }]);
   for (const dir of ["a", "b"]) {
@@ -253,9 +250,8 @@ test("単一ファイル形式の壊れたメタのコピーはメタファイ�
   assert.equal(owner?.physicalPath, join(root, "a", "single.wav"));
 });
 
-test("音声拡張子で終わる名前のフォルダーはフォルダー作品としてトラックを解決する（real）", async (t) => {
+test("音声拡張子で終わる名前のフォルダーはフォルダー作品としてトラックを解決する（real）", async () => {
   const directory = makeTestDirectory("work-placement-audio-named-folder");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const folder = join(root, "album.mp3");
   mkdirSync(folder, { recursive: true });
@@ -364,9 +360,8 @@ test("壊れた単一ファイル形式のメタを直して反映すると、�
   assert.deepEqual((await adapter.listScanDiagnostics()).identityConflicts, []);
 });
 
-test("メタファイルを単一ファイル形式の名前に改名すると、増分scanでも配置を検査し直す（real）", async (t) => {
+test("メタファイルを単一ファイル形式の名前に改名すると、増分scanでも配置を検査し直す（real）", async () => {
   const directory = makeTestDirectory("work-placement-renamed-meta");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const folder = join(root, "album");
   mkdirSync(folder, { recursive: true });

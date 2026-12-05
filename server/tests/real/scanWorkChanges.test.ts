@@ -8,9 +8,8 @@ import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
 
-async function scannedLibrary(t: import("node:test").TestContext) {
+async function scannedLibrary() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
@@ -18,16 +17,16 @@ async function scannedLibrary(t: import("node:test").TestContext) {
   return { lib, adapter, workDir, metaPath: join(workDir, "mimimilli.json") };
 }
 
-async function healthyLibrary(t: import("node:test").TestContext) {
-  const scanned = await scannedLibrary(t);
+async function healthyLibrary() {
+  const scanned = await scannedLibrary();
   writeWav(join(scanned.workDir, "missing.wav"), 1);
   const recovered = await runScan(scanned.adapter);
   assert.deepEqual(recovered.updatedWorks, []);
   return scanned;
 }
 
-test("変化の種類: エラー状態の再読み込みと全件読み直しは変化に入れない", async (t) => {
-  const { adapter } = await scannedLibrary(t);
+test("変化の種類: エラー状態の再読み込みと全件読み直しは変化に入れない", async () => {
+  const { adapter } = await scannedLibrary();
 
   const incremental = await runScan(adapter);
   assert.deepEqual(incremental.updatedWorks, []);
@@ -36,8 +35,8 @@ test("変化の種類: エラー状態の再読み込みと全件読み直しは
   assert.deepEqual(full.updatedWorks, []);
 });
 
-test("変化の種類: フォルダー移動は旧パスと新パスを持つ", async (t) => {
-  const { lib, adapter, workDir } = await healthyLibrary(t);
+test("変化の種類: フォルダー移動は旧パスと新パスを持つ", async () => {
+  const { lib, adapter, workDir } = await healthyLibrary();
   mkdirSync(join(lib.root, "moved"), { recursive: true });
   renameSync(workDir, join(lib.root, "moved", "RJ900002_既存メタ"));
 
@@ -56,17 +55,16 @@ test("変化の種類: フォルダー移動は旧パスと新パスを持つ", 
   ]);
 });
 
-test("変化の種類: エラーからの復帰はファイルが復活しても変化に入れない", async (t) => {
-  const { adapter, workDir } = await scannedLibrary(t);
+test("変化の種類: エラーからの復帰はファイルが復活しても変化に入れない", async () => {
+  const { adapter, workDir } = await scannedLibrary();
   writeWav(join(workDir, "missing.wav"), 1);
 
   const result = await runScan(adapter);
   assert.deepEqual(result.updatedWorks, []);
 });
 
-async function errorSingleAudioWork(t: import("node:test").TestContext) {
+async function errorSingleAudioWork() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, lib.root);
   const dir = join(lib.root, "single");
@@ -91,16 +89,16 @@ async function errorSingleAudioWork(t: import("node:test").TestContext) {
   return { lib, adapter, dir };
 }
 
-test("変化の種類: 単体音声作品のエラーからの復帰は移動に見えない", async (t) => {
-  const { adapter, dir } = await errorSingleAudioWork(t);
+test("変化の種類: 単体音声作品のエラーからの復帰は移動に見えない", async () => {
+  const { adapter, dir } = await errorSingleAudioWork();
   writeWav(join(dir, "single.wav"), 1);
 
   const recovered = await runScan(adapter);
   assert.deepEqual(recovered.updatedWorks, []);
 });
 
-test("変化の種類: エラーから行方不明を経て同じ場所に戻っても移動に見えない", async (t) => {
-  const { lib, adapter, dir } = await errorSingleAudioWork(t);
+test("変化の種類: エラーから行方不明を経て同じ場所に戻っても移動に見えない", async () => {
+  const { lib, adapter, dir } = await errorSingleAudioWork();
   const away = join(lib.baseDir, "away");
   renameSync(dir, away);
   await runScan(adapter);
@@ -112,8 +110,8 @@ test("変化の種類: エラーから行方不明を経て同じ場所に戻っ
   assert.deepEqual(kinds, ["files"]);
 });
 
-test("変化の種類: エラーから行方不明を経て別の場所で見つかると移動", async (t) => {
-  const { lib, adapter, dir } = await errorSingleAudioWork(t);
+test("変化の種類: エラーから行方不明を経て別の場所で見つかると移動", async () => {
+  const { lib, adapter, dir } = await errorSingleAudioWork();
   const away = join(lib.baseDir, "away");
   renameSync(dir, away);
   await runScan(adapter);
@@ -128,8 +126,8 @@ test("変化の種類: エラーから行方不明を経て別の場所で見つ
   assert.equal(change?.kind === "moved" && change.to, workspacePath("elsewhere/single.wav"));
 });
 
-test("変化の種類: トラック追加は作品情報とファイル構成の複合", async (t) => {
-  const { lib, adapter, workDir, metaPath } = await healthyLibrary(t);
+test("変化の種類: トラック追加は作品情報とファイル構成の複合", async () => {
+  const { lib, adapter, workDir, metaPath } = await healthyLibrary();
   writeWav(join(workDir, "extra.wav"), 1);
   const meta = JSON.parse(readFileSync(metaPath, "utf-8"));
   meta.playlists[0].tracks.push({

@@ -55,9 +55,8 @@ function makeWork(root: string, name: string, title: string, workId = WORK_ID): 
   return metaPath;
 }
 
-test("重複Work IDはmimimilli.jsonを変更せず、catalog公開せずに全pathを診断する", async (t) => {
+test("重複Work IDはmimimilli.jsonを変更せず、catalog公開せずに全pathを診断する", async () => {
   const directory = makeTestDirectory("identity-conflict-new");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const first = makeWork(root, "work-a", "A");
   const second = makeWork(root, "work-z", "Z");
@@ -93,9 +92,8 @@ test("重複Work IDはmimimilli.jsonを変更せず、catalog公開せずに全p
   );
 });
 
-test("既存投影は競合pathの順序にかかわらず保持し、解消後に一意なmimimilli.jsonを投影する", async (t) => {
+test("既存投影は競合pathの順序にかかわらず保持し、解消後に一意なmimimilli.jsonを投影する", async () => {
   const directory = makeTestDirectory("identity-conflict-existing");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const owner = makeWork(root, "work-z-owner", "既存投影");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -119,9 +117,8 @@ test("既存投影は競合pathの順序にかかわらず保持し、解消後�
   assert.equal(readFileSync(owner, "utf-8").includes(WORK_ID), true);
 });
 
-test("identity_conflictの指定pathだけを別の作品として取り込み、Work ID以外を維持する", async (t) => {
+test("identity_conflictの指定pathだけを別の作品として取り込み、Work ID以外を維持する", async () => {
   const directory = makeTestDirectory("identity-conflict-reassign");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   makeWork(root, "work-owner", "元作品");
   const copy = makeWork(root, "work-copy", "複製側");
@@ -160,9 +157,8 @@ test("identity_conflictの指定pathだけを別の作品として取り込み�
   assert.equal(work.physicalPath, join(root, "work-copy"));
 });
 
-test("壊れたコピーのcandidateIdで既存作品の投影を乗っ取らない", async (t) => {
+test("壊れたコピーのcandidateIdで既存作品の投影を乗っ取らない", async () => {
   const directory = makeTestDirectory("broken-copy-identity-conflict");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   makeWork(root, "work-owner", "元作品");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -215,9 +211,8 @@ test("壊れたコピーのcandidateIdで既存作品の投影を乗っ取らな
   );
 });
 
-test("root変更後、旧rootの作品IDと衝突する壊れたメタがあってもスキャン全体は失敗せず他作品は登録される", async (t) => {
+test("root変更後、旧rootの作品IDと衝突する壊れたメタがあってもスキャン全体は失敗せず他作品は登録される", async () => {
   const directory = makeTestDirectory("stale-root-identity-conflict");
-  t.after(directory.cleanup);
   const rootA = join(directory.path, "library-a");
   const rootB = join(directory.path, "library-b");
   const OTHER_WORK_ID = "22222222-2222-4222-8222-222222222222";
@@ -267,9 +262,8 @@ test("root変更後、旧rootの作品IDと衝突する壊れたメタがあっ�
   assert.deepEqual((await response.json()).identityConflicts, []);
 });
 
-test("登録解除すると該当pathがidentity_conflict診断から消え、残り1pathなら診断ごと消える", async (t) => {
+test("登録解除すると該当pathがidentity_conflict診断から消え、残り1pathなら診断ごと消える", async () => {
   const directory = makeTestDirectory("identity-conflict-unregister");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   makeWork(root, "work-z-owner", "既存投影");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -297,9 +291,8 @@ test("登録解除すると該当pathがidentity_conflict診断から消え、�
   assert.deepEqual((await diagnosticsResponse.json()).identityConflicts, []);
 });
 
-test("登録解除しても残りpathが2以上なら診断は残り、該当pathだけが消える", async (t) => {
+test("登録解除しても残りpathが2以上なら診断は残り、該当pathだけが消える", async () => {
   const directory = makeTestDirectory("identity-conflict-unregister-keep");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   makeWork(root, "work-owner", "既存投影");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -334,9 +327,8 @@ test("登録解除しても残りpathが2以上なら診断は残り、該当pat
   ]);
 });
 
-test("root外を指すmissing作品を単体登録解除しても成功し、他の診断は壊れない", async (t) => {
+test("root外を指すmissing作品を単体登録解除しても成功し、他の診断は壊れない", async () => {
   const directory = makeTestDirectory("identity-conflict-unregister-stale-root");
-  t.after(directory.cleanup);
   const rootA = join(directory.path, "library-a");
   const rootB = join(directory.path, "library-b");
   const OTHER_WORK_ID = "22222222-2222-4222-8222-222222222222";
@@ -372,9 +364,8 @@ test("root外を指すmissing作品を単体登録解除しても成功し、他
   );
 });
 
-test("root外を指すmissing作品はunregister-missing一括でも成功扱いになる", async (t) => {
+test("root外を指すmissing作品はunregister-missing一括でも成功扱いになる", async () => {
   const directory = makeTestDirectory("identity-conflict-unregister-missing-stale-root");
-  t.after(directory.cleanup);
   const rootA = join(directory.path, "library-a");
   const rootB = join(directory.path, "library-b");
   makeWork(rootA, "work-owner", "旧root作品");
@@ -394,9 +385,8 @@ test("root外を指すmissing作品はunregister-missing一括でも成功扱い
   assert.equal(await adapter.getWork(WORK_ID), null);
 });
 
-test("reassign対象のmimimilli.jsonが削除・破損していると構造化エラーを返す", async (t) => {
+test("reassign対象のmimimilli.jsonが削除・破損していると構造化エラーを返す", async () => {
   const directory = makeTestDirectory("identity-conflict-reassign-broken-meta");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   makeWork(root, "work-owner", "元作品");
   const copy = makeWork(root, "work-copy", "複製側");
@@ -427,9 +417,8 @@ test("reassign対象のmimimilli.jsonが削除・破損していると構造化�
   assert.equal(brokenBody.error.code, "parse_error");
 });
 
-test("同一ディレクトリの壊れたメタは従来どおり作品をerrorにする", async (t) => {
+test("同一ディレクトリの壊れたメタは従来どおり作品をerrorにする", async () => {
   const directory = makeTestDirectory("broken-meta-same-dir");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const metaPath = makeWork(root, "work-a", "作品A");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -456,9 +445,8 @@ test("同一ディレクトリの壊れたメタは従来どおり作品をerror
   assert.deepEqual((await adapter.listScanDiagnostics()).identityConflicts, []);
 });
 
-test("scanは1つのメタファイルを1回しか読まない", async (t) => {
+test("scanは1つのメタファイルを1回しか読まない", async () => {
   const directory = makeTestDirectory("identity-conflict-single-read");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const valid = makeWork(root, "work-a", "A", "22222222-2222-4222-8222-222222222222");
   const duplicateA = makeWork(root, "work-b", "B");
@@ -484,9 +472,8 @@ test("scanは1つのメタファイルを1回しか読まない", async (t) => {
   assert.equal(readCount(valid), 2);
 });
 
-test("有効な同IDが2つある状態で壊れた3つ目のコピーはinvalidMetaFilesに載る", async (t) => {
+test("有効な同IDが2つある状態で壊れた3つ目のコピーはinvalidMetaFilesに載る", async () => {
   const directory = makeTestDirectory("identity-conflict-broken-third");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   makeWork(root, "work-a", "A");
   makeWork(root, "work-b", "B");
@@ -513,9 +500,8 @@ test("有効な同IDが2つある状態で壊れた3つ目のコピーはinvalid
   );
 });
 
-test("読めないmimimilli.jsonは現在の診断として返り、再スキャンで直ったものは消える", async (t) => {
+test("読めないmimimilli.jsonは現在の診断として返り、再スキャンで直ったものは消える", async () => {
   const directory = makeTestDirectory("invalid-meta-diagnostics");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const brokenPath = makeWork(root, "broken", "壊れる作品");
   writeFileSync(brokenPath, "{");
@@ -538,9 +524,8 @@ test("読めないmimimilli.jsonは現在の診断として返り、再スキャ
   assert.deepEqual(second.invalidMetaFiles, []);
 });
 
-test("読めない作品情報を持つ作品を登録解除すると、診断からも消える", async (t) => {
+test("読めない作品情報を持つ作品を登録解除すると、診断からも消える", async () => {
   const directory = makeTestDirectory("invalid-meta-unregister");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const metaPath = makeWork(root, "work", "作品");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -558,9 +543,8 @@ test("読めない作品情報を持つ作品を登録解除すると、診断�
   assert.deepEqual((await adapter.listScanDiagnostics()).invalidMetaFiles, []);
 });
 
-test("読めなかったmimimilli.jsonを直してFilesから投影すると、診断から消える", async (t) => {
+test("読めなかったmimimilli.jsonを直してFilesから投影すると、診断から消える", async () => {
   const directory = makeTestDirectory("invalid-meta-project");
-  t.after(directory.cleanup);
   const root = join(directory.path, "library");
   const metaPath = makeWork(root, "broken", "直す作品");
   writeFileSync(metaPath, "{");
@@ -576,9 +560,8 @@ test("読めなかったmimimilli.jsonを直してFilesから投影すると、�
   assert.deepEqual((await adapter.listScanDiagnostics()).invalidMetaFiles, []);
 });
 
-test("root変更の開始で旧rootの診断が消え、再スキャン前に別rootの相対パスとして残らない", async (t) => {
+test("root変更の開始で旧rootの診断が消え、再スキャン前に別rootの相対パスとして残らない", async () => {
   const directory = makeTestDirectory("diagnostics-root-change");
-  t.after(directory.cleanup);
   const rootA = join(directory.path, "library-a");
   const rootB = join(directory.path, "library-b");
   mkdirSync(rootB, { recursive: true });

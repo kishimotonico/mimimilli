@@ -86,9 +86,8 @@ test("resolveRootFolder / beginRootReconfiguration は receiver なしで呼び�
   }
 });
 
-test("同一rootの再保存（正規化後一致）では候補除外を破棄しない", async (t) => {
+test("同一rootの再保存（正規化後一致）では候補除外を破棄しない", async () => {
   const directory = makeTestDirectory("settings-same-root-keep-exclusions");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const target = join(root, "候補");
   mkdirSync(target, { recursive: true });
@@ -105,9 +104,8 @@ test("同一rootの再保存（正規化後一致）では候補除外を破棄�
   assert.deepEqual(await adapter.listScanCandidateExclusions(), ["候補"]);
 });
 
-test("異なるrootへの変更で候補除外とスキャン結果の候補を破棄する", async (t) => {
+test("異なるrootへの変更で候補除外とスキャン結果の候補を破棄する", async () => {
   const directory = makeTestDirectory("settings-root-change-discards-exclusions");
-  t.after(directory.cleanup);
   const rootA = join(directory.path, "lib-a");
   const rootB = join(directory.path, "lib-b");
   const targetA = join(rootA, "候補A");
@@ -134,9 +132,8 @@ test("異なるrootへの変更で候補除外とスキャン結果の候補を�
   assert.deepEqual(await listCandidates(adapter), []);
 });
 
-test("失敗したroot変更では候補除外を破棄しない", async (t) => {
+test("失敗したroot変更では候補除外を破棄しない", async () => {
   const directory = makeTestDirectory("settings-failed-root-change-keeps-exclusions");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const target = join(root, "候補");
   mkdirSync(target, { recursive: true });

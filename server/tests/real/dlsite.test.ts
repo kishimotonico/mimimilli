@@ -286,11 +286,9 @@ test("listDlsiteMissingFields: 任意フィールドの欠落を検出する", (
   );
 });
 
-test("DLsite: パース成功時の欠落フィールドをwarnイベントとして記録する", async (t) => {
+test("DLsite: パース成功時の欠落フィールドをwarnイベントとして記録する", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-parse-missing-fields");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const logs: Array<Record<string, unknown>> = [];
   const adapter = dir.own(
     createRealAdapter({
@@ -318,11 +316,9 @@ test("DLsite: パース成功時の欠落フィールドをwarnイベントと�
   assert.equal(missing[0]?.productCode, "RJ900002");
 });
 
-test("DLsite: キャッシュ判定ログに理由を含める", async (t) => {
+test("DLsite: キャッシュ判定ログに理由を含める", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-cache-reason-log");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let now = 1_000;
   const logs: Array<Record<string, unknown>> = [];
   const adapter = dir.own(
@@ -359,11 +355,9 @@ test("DLsite: キャッシュ判定ログに理由を含める", async (t) => {
   assert.equal(forceHit?.reason, "ttl_valid");
 });
 
-test("fetchDlsiteHtml: HTTP 404 / 通信エラーを分類する", async (t) => {
+test("fetchDlsiteHtml: HTTP 404 / 通信エラーを分類する", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const dir = makeTestDirectory("dlsite-html-classify");
-  t.after(dir.cleanup);
 
   const notFoundAdapter = createTestRealAdapter({
     database: { kind: "memory" },
@@ -516,9 +510,8 @@ test("mergeAppliedDlsiteTags: 単一値prefix（サークル・rating）は既�
   );
 });
 
-test("dlsiteApply: タグマージとメタ書き戻し（カバー DL なし）", async (t) => {
+test("dlsiteApply: タグマージとメタ書き戻し（カバー DL なし）", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(
     createTestRealAdapter({
       database: { kind: "memory" },
@@ -577,9 +570,8 @@ test("dlsiteApply: タグマージとメタ書き戻し（カバー DL なし）
   assert.equal("errorKind" in metaDlsite, false);
 });
 
-test("updateDlsiteState: RJコード修正とskipped切替をメタへ保存する", async (t) => {
+test("updateDlsiteState: RJコード修正とskipped切替をメタへ保存する", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
@@ -603,9 +595,8 @@ test("updateDlsiteState: RJコード修正とskipped切替をメタへ保存す�
   assert.equal(enabled?.snapshot.dlsite.status, "none");
 });
 
-test("updateDlsiteState: 同じRJコードの再送信ではcache由来の取得失敗表示を保持する", async (t) => {
+test("updateDlsiteState: 同じRJコードの再送信ではcache由来の取得失敗表示を保持する", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(
     createTestRealAdapter({
       database: { kind: "memory" },
@@ -644,9 +635,8 @@ test("updateDlsiteState: 同じRJコードの再送信ではcache由来の取得
   assert.ok(after?.dlsite.error);
 });
 
-test("updateDlsiteState: RJコード変更で旧状態をリセットし一括取得対象に戻す", async (t) => {
+test("updateDlsiteState: RJコード変更で旧状態をリセットし一括取得対象に戻す", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(
     createTestRealAdapter({
       database: { kind: "memory" },
@@ -693,9 +683,8 @@ test("updateDlsiteState: RJコード変更で旧状態をリセットし一括�
   assert.equal(bulk.skipped, 0);
 });
 
-test("dlsiteFetch: 存在しない作品はnot_found", async (t) => {
+test("dlsiteFetch: 存在しない作品はnot_found", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
@@ -710,9 +699,8 @@ test("dlsiteFetch: 存在しない作品はnot_found", async (t) => {
   if (!generatedFree.ok) assert.equal(generatedFree.kind, "not_found");
 });
 
-test("DLsite取得はタイトル・タグを自動適用せず、mimimilli.jsonのexact bytesとcatalogを維持する", async (t) => {
+test("DLsite取得はタイトル・タグを自動適用せず、mimimilli.jsonのexact bytesとcatalogを維持する", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const calls: number[] = [];
   let clock = 0;
   const adapter = lib.own(
@@ -767,11 +755,9 @@ test("DLsite取得はタイトル・タグを自動適用せず、mimimilli.json
   assert.deepEqual(generated?.tags, beforeCandidate?.tags);
 });
 
-test("DLsite取得はcache TTLとskipped状態を利用し、mimimilli.jsonを変更しない", async (t) => {
+test("DLsite取得はcache TTLとskipped状態を利用し、mimimilli.jsonを変更しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-target-ttl");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let calls = 0;
   let now = 1_000;
   const adapter = dir.own(
@@ -834,11 +820,9 @@ test("DLsite取得はcache TTLとskipped状態を利用し、mimimilli.jsonを�
   assert.deepEqual(readFileSync(metaPath), bytesBefore);
 });
 
-test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flightを扱い、forceでもokのsnapshotは使う", async (t) => {
+test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flightを扱い、forceでもokのsnapshotは使う", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-cache-integration");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let calls = 0;
   let resolveFetch!: () => void;
   const pending = new Promise<void>((resolve) => (resolveFetch = resolve));
@@ -869,11 +853,9 @@ test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flight
   assert.equal(calls, 1);
 });
 
-test("offline結果はcache-onlyで、mimimilli.jsonのexact bytesを変更しない", async (t) => {
+test("offline結果はcache-onlyで、mimimilli.jsonのexact bytesを変更しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-offline");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const cache = { path: join(dir.path, "cache.sqlite") };
   let calls = 0;
   const offline = createRealAdapter({
@@ -966,11 +948,9 @@ test("offline結果はcache-onlyで、mimimilli.jsonのexact bytesを変更し�
   assert.equal(calls, 1);
 });
 
-test("DLsite HTMLキャッシュ: hitは取得時の解析結果を使い、解析結果が無いときだけ保存HTMLを解析する", async (t) => {
+test("DLsite HTMLキャッシュ: hitは取得時の解析結果を使い、解析結果が無いときだけ保存HTMLを解析する", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-parser-cache");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let httpCalls = 0;
   const adapter = dir.own(
     createRealAdapter({
@@ -1018,11 +998,9 @@ test("DLsite HTMLキャッシュ: hitは取得時の解析結果を使い、解�
   assert.equal(third.ok && third.info.title, "キャッシュ差し替えタイトル");
 });
 
-test("DLsite HTMLキャッシュ: parse_errorは同じHTTPをretryしない", async (t) => {
+test("DLsite HTMLキャッシュ: parse_errorは同じHTTPをretryしない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-parse-no-retry");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let calls = 0;
   const adapter = dir.own(
     createRealAdapter({
@@ -1052,11 +1030,9 @@ test("DLsite HTMLキャッシュ: parse_errorは同じHTTPをretryしない", as
   assert.equal(calls, 1);
 });
 
-test("DLsite: parse_errorは実HTTP時だけdlsite_parse_errorをログする", async (t) => {
+test("DLsite: parse_errorは実HTTP時だけdlsite_parse_errorをログする", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-parse-error-log");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const logs: Array<Record<string, unknown>> = [];
   const adapter = dir.own(
     createRealAdapter({
@@ -1089,11 +1065,9 @@ test("DLsite: parse_errorは実HTTP時だけdlsite_parse_errorをログする", 
   assert.equal(logs.filter((event) => event.event === "dlsite_parse_error").length, 0);
 });
 
-test("parse_errorはcacheに保存し、mimimilli.jsonへ状態を書かない", async (t) => {
+test("parse_errorはcacheに保存し、mimimilli.jsonへ状態を書かない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-parse-error");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
@@ -1126,11 +1100,9 @@ test("parse_errorはcacheに保存し、mimimilli.jsonへ状態を書かない",
   assert.deepEqual(readFileSync(metaPath), bytesBefore);
 });
 
-test("DLsite HTMLキャッシュ: cache missのforceは実行中の非force flightに合流しない", async (t) => {
+test("DLsite HTMLキャッシュ: cache missのforceは実行中の非force flightに合流しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-force-flight");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let calls = 0;
   let release!: () => void;
   const pending = new Promise<void>((resolve) => (release = resolve));
@@ -1158,11 +1130,9 @@ test("DLsite HTMLキャッシュ: cache missのforceは実行中の非force flig
   assert.equal(calls, 2);
 });
 
-test("DLsite HTMLキャッシュ: 相乗り中の先着abortはその呼び出し元だけ失敗し他方は完了できる", async (t) => {
+test("DLsite HTMLキャッシュ: 相乗り中の先着abortはその呼び出し元だけ失敗し他方は完了できる", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-flight-abort-first");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let release!: () => void;
   const pending = new Promise<void>((resolve) => (release = resolve));
   let started!: () => void;
@@ -1196,11 +1166,9 @@ test("DLsite HTMLキャッシュ: 相乗り中の先着abortはその呼び出�
   assert.equal((await promiseB).ok, true);
 });
 
-test("DLsite HTMLキャッシュ: 相乗り中の後着abortはその呼び出し元だけ失敗し先着は完了できる", async (t) => {
+test("DLsite HTMLキャッシュ: 相乗り中の後着abortはその呼び出し元だけ失敗し先着は完了できる", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-flight-abort-second");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let release!: () => void;
   const pending = new Promise<void>((resolve) => (release = resolve));
   let started!: () => void;
@@ -1234,11 +1202,9 @@ test("DLsite HTMLキャッシュ: 相乗り中の後着abortはその呼び出�
   assert.equal((await promiseA).ok, true);
 });
 
-test("DLsite取得: 2回目はHTML cache hitでHTTPしない", async (t) => {
+test("DLsite取得: 2回目はHTML cache hitでHTTPしない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-html-cache");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let httpCalls = 0;
   let coverCalls = 0;
   const coverBody = new Uint8Array(
@@ -1268,11 +1234,9 @@ test("DLsite取得: 2回目はHTML cache hitでHTTPしない", async (t) => {
   assert.equal(httpCalls, 1);
 });
 
-test("DLsite取得: 同一RJコードは同じ実行・別実行・adapter再オープン後もHTTPを1回に集約する", async (t) => {
+test("DLsite取得: 同一RJコードは同じ実行・別実行・adapter再オープン後もHTTPを1回に集約する", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-rj-dedup");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const database = {
     kind: "files" as const,
     catalogPath: join(dir.path, "db", "catalog.sqlite"),
@@ -1317,11 +1281,9 @@ test("DLsite取得: 同一RJコードは同じ実行・別実行・adapter再オ
   await reopened.close();
 });
 
-test("DLsiteカバー: キャッシュから各作品フォルダーへコピーし、catalog再登録後もHTTPしない", async (t) => {
+test("DLsiteカバー: キャッシュから各作品フォルダーへコピーし、catalog再登録後もHTTPしない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-cover-reregister");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const database = {
     kind: "files" as const,
     catalogPath: join(dir.path, "db", "catalog.sqlite"),
@@ -1379,11 +1341,9 @@ test("DLsiteカバー: キャッシュから各作品フォルダーへコピー
   await reregistered.close();
 });
 
-test("DLsite HTMLキャッシュ: fresh DBでmimimilli.jsonを削除して同じ作品を再登録してもHTTPせず、キャッシュのDLsite情報で登録される", async (t) => {
+test("DLsite HTMLキャッシュ: fresh DBでmimimilli.jsonを削除して同じ作品を再登録してもHTTPせず、キャッシュのDLsite情報で登録される", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-html-reregister");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const cachePath = join(dir.path, "dlsite-cache.sqlite");
   let htmlHttpCalls = 0;
   const makeAdapter = (database: { kind: "files"; catalogPath: string; userPath: string }) =>
@@ -1438,11 +1398,9 @@ test("DLsite HTMLキャッシュ: fresh DBでmimimilli.jsonを削除して同じ
   await second.close();
 });
 
-test("DLsite HTMLキャッシュ: 期限切れの再取得失敗はstaleへ戻さず、force失敗はokを保持する", async (t) => {
+test("DLsite HTMLキャッシュ: 期限切れの再取得失敗はstaleへ戻さず、force失敗はokを保持する", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-cache-expired");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let now = 1_000;
   let fail = false;
   const adapter = dir.own(
@@ -1482,11 +1440,9 @@ test("DLsite HTMLキャッシュ: 期限切れの再取得失敗はstaleへ戻�
   assert.equal((await adapter.dlsiteFetch(lib.existingWorkId)).ok, false);
 });
 
-test("DLsite HTMLキャッシュ: forceはTTL内のokを使い、期限切れで失敗しても次回の通常取得は抑制される", async (t) => {
+test("DLsite HTMLキャッシュ: forceはTTL内のokを使い、期限切れで失敗しても次回の通常取得は抑制される", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-force-failure-suppress");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let calls = 0;
   let now = 1_000;
   let succeed = true;
@@ -1525,11 +1481,9 @@ test("DLsite HTMLキャッシュ: forceはTTL内のokを使い、期限切れで
   assert.equal(calls, 2);
 });
 
-test("DLsite取得のlastAttemptAtはmimimilli.jsonへ保存しない", async (t) => {
+test("DLsite取得のlastAttemptAtはmimimilli.jsonへ保存しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-no-op-write");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
@@ -1553,11 +1507,9 @@ test("DLsite取得のlastAttemptAtはmimimilli.jsonへ保存しない", async (t
   assert.equal(after!.dlsite.lastAttemptAt, before!.dlsite.lastAttemptAt);
 });
 
-test("DLsiteカバー: 先取りしたカバーを2作品へ同時適用しても、適用でHTTPせず両方にファイルができる", async (t) => {
+test("DLsiteカバー: 先取りしたカバーを2作品へ同時適用しても、適用でHTTPせず両方にファイルができる", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-cover-concurrent-two-works");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let coverCalls = 0;
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
@@ -1723,11 +1675,9 @@ test("DLsite HTML: Content-Lengthが無い場合は実読込量がtransferMaxを
   );
 });
 
-test("DLsite apply: カバーはキャッシュから読み、適用でHTTPしない", async (t) => {
+test("DLsite apply: カバーはキャッシュから読み、適用でHTTPしない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-apply-cover-cache");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let coverCalls = 0;
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
@@ -1758,11 +1708,9 @@ test("DLsite apply: カバーはキャッシュから読み、適用でHTTPし�
   assert.equal(coverCalls, 1);
 });
 
-test("DLsite取得はカバーをキャッシュへ先取りし、作品フォルダーへは適用しない", async (t) => {
+test("DLsite取得はカバーをキャッシュへ先取りし、作品フォルダーへは適用しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-cover-cache");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let coverCalls = 0;
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
@@ -1794,11 +1742,9 @@ test("DLsite取得はカバーをキャッシュへ先取りし、作品フォ�
   assert.equal(coverCalls, 1);
 });
 
-test("DLsite取得はカバー失敗に依存せず、mimimilli.jsonを変更しない", async (t) => {
+test("DLsite取得はカバー失敗に依存せず、mimimilli.jsonを変更しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-cover-failure");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let coverCalls = 0;
   const adapter = dir.own(
     createRealAdapter({
@@ -1835,11 +1781,9 @@ test("DLsite取得はカバー失敗に依存せず、mimimilli.jsonを変更し
   assert.deepEqual(readFileSync(metaPath), bytesBefore);
 });
 
-test("DLsite取得はmimimilli.json書込み権限に依存しない", async (t) => {
+test("DLsite取得はmimimilli.json書込み権限に依存しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-meta-write-failure");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const coverBody = new Uint8Array(
     readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
   );
@@ -1874,11 +1818,9 @@ test("DLsite取得はmimimilli.json書込み権限に依存しない", async (t)
   assert.deepEqual(result, { fetched: 2, failed: 0, skipped: 0 });
 });
 
-test("取得の打ち切り後の再取得はcache結果を使い、mimimilli.jsonを変更しない", async (t) => {
+test("取得の打ち切り後の再取得はcache結果を使い、mimimilli.jsonを変更しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-cancel-resume");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const duplicateDir = join(lib.root, "dlsite", "RJ900002_複製");
   cpSync(join(lib.root, "dlsite", "RJ900002_既存メタ"), duplicateDir, { recursive: true });
   const duplicateMetaPath = join(duplicateDir, "mimimilli.json");
@@ -1923,11 +1865,9 @@ test("取得の打ち切り後の再取得はcache結果を使い、mimimilli.js
   assert.ok(completed.every((work) => work?.dlsite.status === "none"));
 });
 
-test("dlsiteFetch: request signalがscheduler.fetchまで伝播する", async (t) => {
+test("dlsiteFetch: request signalがscheduler.fetchまで伝播する", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-signal-propagation");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let receivedSignal: AbortSignal | null | undefined;
   const adapter = dir.own(
     createRealAdapter({
@@ -1955,11 +1895,9 @@ test("dlsiteFetch: request signalがscheduler.fetchまで伝播する", async (t
   assert.equal(receivedSignal.aborted, true);
 });
 
-test("dlsiteFetch: abortでDLsite HTTP取得が中断される", async (t) => {
+test("dlsiteFetch: abortでDLsite HTTP取得が中断される", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-signal-abort");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
   let transportCalls = 0;
@@ -2007,9 +1945,8 @@ test("dlsiteFetch: abortでDLsite HTTP取得が中断される", async (t) => {
   release();
 });
 
-test("DLsite適用後は作品のdlsite.statusがappliedになる", async (t) => {
+test("DLsite適用後は作品のdlsite.statusがappliedになる", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(
     createTestRealAdapter({
       database: { kind: "memory" },
@@ -2034,11 +1971,9 @@ test("DLsite適用後は作品のdlsite.statusがappliedになる", async (t) =>
   assert.equal((await adapter.getWork(lib.existingWorkId))?.dlsite.status, "applied");
 });
 
-test("DLsiteの取得失敗は作品のdlsiteに取得失敗として残る", async (t) => {
+test("DLsiteの取得失敗は作品のdlsiteに取得失敗として残る", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-fetch-failed-state");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
@@ -2058,11 +1993,9 @@ test("DLsiteの取得失敗は作品のdlsiteに取得失敗として残る", as
   assert.equal(isDlsiteFetchFailed(after!.dlsite), true);
 });
 
-test("DLsiteのパース失敗は作品のdlsiteにパース失敗として残る", async (t) => {
+test("DLsiteのパース失敗は作品のdlsiteにパース失敗として残る", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-parse-failed-state");
-  t.after(lib.cleanup);
-  t.after(dir.cleanup);
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },

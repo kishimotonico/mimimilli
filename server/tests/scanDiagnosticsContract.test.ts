@@ -149,9 +149,8 @@ test("fixture: 候補一覧は未スキャンと0件を区別し、記録は完�
   }
 });
 
-test("real: 診断は行方不明をすべて返し、ライブラリの一覧と一致して、ID重複は登録済みの作品名を持つ", async (t) => {
+test("real: 診断は行方不明をすべて返し、ライブラリの一覧と一致して、ID重複は登録済みの作品名を持つ", async () => {
   const directory = makeTestDirectory("scan-diagnostics-real");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   writeWork(root, "a", ID_A, "作品A");
   writeWork(root, "b", ID_B, "作品B");
@@ -186,9 +185,8 @@ test("real: 診断は行方不明をすべて返し、ライブラリの一覧�
   }
 });
 
-test("real: 候補一覧は未スキャンと0件を区別し、記録は完了時刻と更新済みだけ", async (t) => {
+test("real: 候補一覧は未スキャンと0件を区別し、記録は完了時刻と更新済みだけ", async () => {
   const directory = makeTestDirectory("scan-diagnostics-unscanned");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   writeWork(root, "a", ID_A, "作品A");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -204,9 +202,8 @@ test("real: 候補一覧は未スキャンと0件を区別し、記録は完了�
 test(
   "real: アクセス不可はスキャン完了で全置換され、中止では置き換わらず、再起動後も同じ内容を返す",
   { skip: process.platform === "win32" && "Windows の chmod は読取拒否にならない" },
-  async (t) => {
+  async () => {
     const directory = makeTestDirectory("scan-diagnostics-unreadable");
-    t.after(directory.cleanup);
     const root = join(directory.path, "lib");
     writeWork(root, "a", ID_A, "作品A");
     const locked = join(root, "locked");
@@ -259,9 +256,8 @@ test(
   },
 );
 
-test("real: 読めない作品は、要対応のデータ不整合とライブラリの一覧から外れる作品が同じで、読み直しでも直らなければ残る", async (t) => {
+test("real: 読めない作品は、要対応のデータ不整合とライブラリの一覧から外れる作品が同じで、読み直しでも直らなければ残る", async () => {
   const directory = makeTestDirectory("scan-diagnostics-integrity");
-  t.after(directory.cleanup);
   const database = {
     kind: "files" as const,
     catalogPath: join(directory.path, "catalog.sqlite"),
@@ -315,9 +311,8 @@ test("real: 読めない作品は、要対応のデータ不整合とライブ�
   }
 });
 
-test("real: rootの外を指す行方不明の作品は previousPath が null で、診断は500にならない", async (t) => {
+test("real: rootの外を指す行方不明の作品は previousPath が null で、診断は500にならない", async () => {
   const directory = makeTestDirectory("scan-diagnostics-outside-root");
-  t.after(directory.cleanup);
   const database = {
     kind: "files" as const,
     catalogPath: join(directory.path, "catalog.sqlite"),

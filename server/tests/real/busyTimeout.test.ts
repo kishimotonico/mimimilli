@@ -105,9 +105,8 @@ async function runContendedWrite(input: BusyTimeoutWriteInput): Promise<{
   }
 }
 
-test("openDb接続にbusy_timeoutが設定される", (t) => {
+test("openDb接続にbusy_timeoutが設定される", () => {
   const directory = makeTestDirectory("busy-timeout-pragma");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.sqlite");
   const userPath = join(directory.path, "user.sqlite");
   const db = directory.own(openDb({ kind: "files", catalogPath, userPath }));
@@ -115,9 +114,8 @@ test("openDb接続にbusy_timeoutが設定される", (t) => {
   assert.equal(catalog.timeout, SQLITE_BUSY_TIMEOUT_MS);
 });
 
-test("別接続が書き込みロックを保持中でもbusy_timeoutにより書き込みが待機して成功する", async (t) => {
+test("別接続が書き込みロックを保持中でもbusy_timeoutにより書き込みが待機して成功する", async () => {
   const directory = makeTestDirectory("busy-timeout-write");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.sqlite");
   const userPath = join(directory.path, "user.sqlite");
   const input = { catalogPath, userPath, workId: WORK_ID };

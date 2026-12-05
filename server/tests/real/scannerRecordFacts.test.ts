@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { workspacePath } from "@mimimilli/shared";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { Scanner } from "../../src/adapters/real/scanner.ts";
@@ -45,9 +45,8 @@ const ID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const ID_C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-test("catalogが空で始まったスキャンだけ startedWithEmptyCatalog になり、insertedWorkIds は常に新規挿入を積む", async (t) => {
+test("catalogが空で始まったスキャンだけ startedWithEmptyCatalog になり、insertedWorkIds は常に新規挿入を積む", async () => {
   const directory = makeTestDirectory("scan-record-facts-empty");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   writeWork(root, "a", ID_A, "A");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -63,9 +62,8 @@ test("catalogが空で始まったスキャンだけ startedWithEmptyCatalog に
   assert.deepEqual(second.insertedWorkIds, [ID_B]);
 });
 
-test("診断の行方不明は、状態がmissingの作品すべてで、旧パスとタイトルを持つ", async (t) => {
+test("診断の行方不明は、状態がmissingの作品すべてで、旧パスとタイトルを持つ", async () => {
   const directory = makeTestDirectory("scan-record-facts-missing");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   writeWork(root, "sub/a", ID_A, "作品A");
   writeWork(root, "b", ID_B, "作品B");
@@ -94,9 +92,8 @@ test("診断の行方不明は、状態がmissingの作品すべてで、旧パ�
   assert.equal((await adapter.listScanDiagnostics()).missingWorks.length, 2);
 });
 
-test("スキャン中に登録された作品は missing にならず、診断の行方不明にも入らない", async (t) => {
+test("スキャン中に登録された作品は missing にならず、診断の行方不明にも入らない", async () => {
   const directory = makeTestDirectory("scan-record-facts-mid-scan");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   writeWork(root, "a", ID_A, "A");
   const db = directory.own(openDb({ kind: "memory" }));
@@ -121,9 +118,8 @@ const CHAIN_LENGTH = 130;
  * 1ディレクトリずつ辿る鎖を作り、鎖の `depth` 番目のフォルダーを50個目のdirを辿った時点で登録する。
  * 浅い depth は走査が通過済み、深い depth は未通過のフォルダーを登録することになる。
  */
-async function scanRegisteringAtDepth(t: TestContext, depth: number) {
+async function scanRegisteringAtDepth(depth: number) {
   const directory = makeTestDirectory("scan-register-during-walk");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const segments = Array.from({ length: CHAIN_LENGTH }, (_, index) => `c${index}`);
   mkdirSync(join(root, ...segments), { recursive: true });
@@ -159,8 +155,8 @@ async function scanRegisteringAtDepth(t: TestContext, depth: number) {
   return { adapter, result, workId };
 }
 
-test("走査が通過した後のフォルダーに走査中に登録した作品は、行方不明にならず、開始時の空判定も崩れない", async (t) => {
-  const { adapter, result, workId } = await scanRegisteringAtDepth(t, 1);
+test("走査が通過した後のフォルダーに走査中に登録した作品は、行方不明にならず、開始時の空判定も崩れない", async () => {
+  const { adapter, result, workId } = await scanRegisteringAtDepth(1);
   assert.equal(result.missing, 0);
   assert.deepEqual((await adapter.listScanDiagnostics()).missingWorks, []);
   assert.equal(result.startedWithEmptyCatalog, true);
@@ -169,8 +165,8 @@ test("走査が通過した後のフォルダーに走査中に登録した作�
   assert.equal(work?.bookmarked, true);
 });
 
-test("走査がまだ通過していないフォルダーに走査中に登録した作品は、重複行・競合・状態の初期化を起こさない", async (t) => {
-  const { adapter, result, workId } = await scanRegisteringAtDepth(t, CHAIN_LENGTH - 2);
+test("走査がまだ通過していないフォルダーに走査中に登録した作品は、重複行・競合・状態の初期化を起こさない", async () => {
+  const { adapter, result, workId } = await scanRegisteringAtDepth(CHAIN_LENGTH - 2);
   assert.deepEqual((await adapter.listScanDiagnostics()).missingWorks, []);
   assert.deepEqual((await adapter.listScanDiagnostics()).identityConflicts, []);
   const work = await adapter.getWork(workId);

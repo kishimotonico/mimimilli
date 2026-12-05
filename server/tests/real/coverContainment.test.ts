@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import type { WorksPage } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
@@ -15,11 +15,9 @@ import { makeTestDirectory } from "../helpers/testDirectory.ts";
 const FIFO_SUPPORTED = process.platform !== "win32";
 const TEST_TIMEOUT_MS = 10_000;
 
-async function setup(t: TestContext) {
+async function setup() {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const outside = makeTestDirectory("cover-containment-outside");
-  t.after(outside.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
   await configureRoot(adapter, lib.root);
@@ -91,8 +89,8 @@ for (const escapeCase of ESCAPE_CASES) {
   test(
     `real: coverImageが${escapeCase.name}のとき、計測されずカバーなしになる`,
     { timeout: TEST_TIMEOUT_MS },
-    async (t) => {
-      const ctx = await setup(t);
+    async () => {
+      const ctx = await setup();
       const coverImage = escapeCase.prepare(ctx);
       rewriteCoverImage(ctx.workDir, coverImage);
 
@@ -110,8 +108,8 @@ for (const escapeCase of ESCAPE_CASES) {
   );
 }
 
-test("real: mediaRoot内の通常ファイルはこれまでどおり計測される", async (t) => {
-  const ctx = await setup(t);
+test("real: mediaRoot内の通常ファイルはこれまでどおり計測される", async () => {
+  const ctx = await setup();
   mkdirSync(join(ctx.workDir, "art"));
   writeSampleCover(join(ctx.workDir, "art", "inner.jpg"));
   rewriteCoverImage(ctx.workDir, "art/inner.jpg");
@@ -124,8 +122,8 @@ test("real: mediaRoot内の通常ファイルはこれまでどおり計測さ�
 
 const REGISTERED_AUDIO = "mp3/01_intro.wav";
 
-test("real: audio配信は登録済みトラックがディレクトリに差し替わっていたら404", async (t) => {
-  const { app, workId, workDir } = await setup(t);
+test("real: audio配信は登録済みトラックがディレクトリに差し替わっていたら404", async () => {
+  const { app, workId, workDir } = await setup();
   rmSync(join(workDir, REGISTERED_AUDIO));
   mkdirSync(join(workDir, REGISTERED_AUDIO));
 
@@ -136,8 +134,8 @@ test("real: audio配信は登録済みトラックがディレクトリに差し
 test(
   "real: audio配信は登録済みトラックがFIFOに差し替わっていても404でハングしない",
   { skip: !FIFO_SUPPORTED, timeout: TEST_TIMEOUT_MS },
-  async (t) => {
-    const { app, workId, workDir } = await setup(t);
+  async () => {
+    const { app, workId, workDir } = await setup();
     rmSync(join(workDir, REGISTERED_AUDIO));
     execFileSync("mkfifo", [join(workDir, REGISTERED_AUDIO)]);
 
@@ -146,8 +144,8 @@ test(
   },
 );
 
-test("real: audio配信は登録済みトラックがルート外へのsymlinkなら404", async (t) => {
-  const { app, workId, workDir, outsideDir } = await setup(t);
+test("real: audio配信は登録済みトラックがルート外へのsymlinkなら404", async () => {
+  const { app, workId, workDir, outsideDir } = await setup();
   const target = join(outsideDir, "outside.wav");
   writeFileSync(target, "outside");
   rmSync(join(workDir, REGISTERED_AUDIO));

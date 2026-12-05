@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { groupValueListSchema, emptyDlsiteState, type WorksPage } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
@@ -76,9 +76,8 @@ function seedWorkWithCoverFile(root: string) {
   });
 }
 
-async function setupMissingCoverListQuery(t: TestContext) {
+async function setupMissingCoverListQuery() {
   const directory = makeTestDirectory("cover-dto-missing-file");
-  t.after(directory.cleanup);
   const catalogPath = join(directory.path, "catalog.db");
   const userPath = join(directory.path, "user.db");
   const root = join(directory.path, "lib");
@@ -109,8 +108,8 @@ async function setupMissingCoverListQuery(t: TestContext) {
   return { app, work, presentWork };
 }
 
-test("real: カバー実体欠損作品を含む一覧は成功し cover は null", async (t) => {
-  const { app, work } = await setupMissingCoverListQuery(t);
+test("real: カバー実体欠損作品を含む一覧は成功し cover は null", async () => {
+  const { app, work } = await setupMissingCoverListQuery();
 
   const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
   assert.equal(res.status, 200);
@@ -120,8 +119,8 @@ test("real: カバー実体欠損作品を含む一覧は成功し cover は nul
   assert.equal(item.cover, null);
 });
 
-test("real: カバー実体欠損作品は値一覧の covers から除外される", async (t) => {
-  const { app, work, presentWork } = await setupMissingCoverListQuery(t);
+test("real: カバー実体欠損作品は値一覧の covers から除外される", async () => {
+  const { app, work, presentWork } = await setupMissingCoverListQuery();
 
   const res = await app.request(
     "/api/smart-folders/all/groups?groupBy=addedYear&groupSort=count-desc",

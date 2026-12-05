@@ -65,9 +65,8 @@ function appendCatalogMigrations(destDir: string, tags: readonly string[]): void
   for (const tag of tags) appendCatalogMigration(destDir, tag);
 }
 
-test("migration 0006: 旧実装が0秒で保存したaudio_probe_cacheをNULLへ変換する", (t) => {
+test("migration 0006: 旧実装が0秒で保存したaudio_probe_cacheをNULLへ変換する", () => {
   const directory = makeTestDirectory("catalog-migration-probe-cache");
-  t.after(directory.cleanup);
   const preMigrationsDir = join(directory.path, "pre-migrations");
   mkdirSync(preMigrationsDir, { recursive: true });
   buildPreTask92MigrationsDir(preMigrationsDir);
@@ -102,9 +101,8 @@ test("migration 0006: 旧実装が0秒で保存したaudio_probe_cacheをNULLへ
   assert.equal(metaPathColumn.count, 1);
 });
 
-test("migration 0006: 既存作品のfingerprintを無効化し次回スキャンで全playlistを再処理させる", (t) => {
+test("migration 0006: 既存作品のfingerprintを無効化し次回スキャンで全playlistを再処理させる", () => {
   const directory = makeTestDirectory("catalog-migration-fingerprint-invalidation");
-  t.after(directory.cleanup);
   const preMigrationsDir = join(directory.path, "pre-migrations");
   mkdirSync(preMigrationsDir, { recursive: true });
   buildPreTask92MigrationsDir(preMigrationsDir);
@@ -176,9 +174,8 @@ PRAGMA foreign_keys=ON;`;
   writeFileSync(journalPath, JSON.stringify(journal, null, 2));
 }
 
-test("migration 0008: 旧0006（データ補正なし）を適用済みのDBでも0秒probe cacheとfingerprintの補正が当たる", (t) => {
+test("migration 0008: 旧0006（データ補正なし）を適用済みのDBでも0秒probe cacheとfingerprintの補正が当たる", () => {
   const directory = makeTestDirectory("catalog-migration-legacy-0006-applied");
-  t.after(directory.cleanup);
   const preMigrationsDir = join(directory.path, "pre-migrations");
   mkdirSync(preMigrationsDir, { recursive: true });
   buildLegacyVanilla0006AppliedMigrationsDir(preMigrationsDir);
@@ -220,9 +217,8 @@ test("migration 0008: 旧0006（データ補正なし）を適用済みのDBで�
   sqlite.close();
 });
 
-test("migration 0011: playlists_jsonを削除し関係表を再構築用に空にする", (t) => {
+test("migration 0011: playlists_jsonを削除し関係表を再構築用に空にする", () => {
   const directory = makeTestDirectory("catalog-migration-playlists-projection");
-  t.after(directory.cleanup);
   const migrationsDir = join(directory.path, "migrations");
   mkdirSync(migrationsDir, { recursive: true });
   buildPreTask92MigrationsDir(migrationsDir);

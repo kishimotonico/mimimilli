@@ -8,9 +8,8 @@ import { createWorkRepos } from "../helpers/workTestUtils.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
-test("複数のdiscフォルダーを一つの未登録候補へ統合し、mimimilli.jsonを書き込まない", async (t) => {
+test("複数のdiscフォルダーを一つの未登録候補へ統合し、mimimilli.jsonを書き込まない", async () => {
   const directory = makeTestDirectory("candidate-multidisc");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const work = join(root, "作品");
   mkdirSync(join(work, "disc 1"), { recursive: true });
@@ -35,9 +34,8 @@ test("複数のdiscフォルダーを一つの未登録候補へ統合し、mimi
   assert.equal(existsSync(join(work, "mimimilli.json")), false);
 });
 
-test("ルート直下の音声は親フォルダー候補へ昇格しない", async (t) => {
+test("ルート直下の音声は親フォルダー候補へ昇格しない", async () => {
   const directory = makeTestDirectory("candidate-root-audio");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   mkdirSync(root, { recursive: true });
   writeWav(join(root, "track.wav"), 1);
@@ -50,9 +48,8 @@ test("ルート直下の音声は親フォルダー候補へ昇格しない", as
   assert.equal(existsSync(join(root, "mimimilli.json")), false);
 });
 
-test("mimimilli.jsonがある既存作品は未登録候補として再判定しない", async (t) => {
+test("mimimilli.jsonがある既存作品は未登録候補として再判定しない", async () => {
   const directory = makeTestDirectory("candidate-existing");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const work = join(root, "既存作品");
   mkdirSync(work, { recursive: true });

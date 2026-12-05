@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import type { FsListing, Work, WorksPage } from "@mimimilli/shared";
 import type { Hono } from "hono";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
@@ -28,9 +28,8 @@ function sampleWork(id: string, physicalPath: string): Work {
   });
 }
 
-async function setup(t: TestContext, prepare?: (root: string) => void) {
+async function setup(prepare?: (root: string) => void) {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   prepare?.(lib.root);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
@@ -59,16 +58,16 @@ async function listing(app: Hono<AppEnv>, path?: string): Promise<FsListing> {
   return (await res.json()) as FsListing;
 }
 
-test("ルート外のパス指定は 404", async (t) => {
-  const { app } = await setup(t);
+test("ルート外のパス指定は 404", async () => {
+  const { app } = await setup();
   for (const path of ["/etc", "../etc", join("data", "..")]) {
     const res = await app.request(`/api/fs?path=${encodeURIComponent(path)}`);
     assert.equal(res.status, 404, `should block: ${path}`);
   }
 });
 
-test("作品ディレクトリには workId、作品配下のファイルには workId + workRelPath が付く", async (t) => {
-  const { app, existingWorkId } = await setup(t);
+test("作品ディレクトリには workId、作品配下のファイルには workId + workRelPath が付く", async () => {
+  const { app, existingWorkId } = await setup();
 
   const dlsite = await listing(app, "dlsite");
   const workDir = dlsite.entries.find((e) => e.name === "RJ900002_既存メタ");
@@ -90,8 +89,8 @@ test("作品ディレクトリには workId、作品配下のファイルには 
   assert.ok((file?.size ?? 0) > 0);
 });
 
-test("listing 自身の workId と parent、mimimilli.json の非表示", async (t) => {
-  const { app, existingWorkId } = await setup(t);
+test("listing 自身の workId と parent、mimimilli.json の非表示", async () => {
+  const { app, existingWorkId } = await setup();
 
   const workListing = await listing(app, "dlsite/RJ900002_既存メタ");
   assert.equal(workListing.workId, existingWorkId);
@@ -106,9 +105,8 @@ test("listing 自身の workId と parent、mimimilli.json の非表示", async 
   assert.equal(rootListing.parent, null);
 });
 
-test("ID重複の対象になっているメタファイルだけが一覧に出て、再採番すると隠れる", async (t) => {
+test("ID重複の対象になっているメタファイルだけが一覧に出て、再採番すると隠れる", async () => {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
   await configureRoot(adapter, lib.root);
@@ -153,9 +151,9 @@ test("ID重複の対象になっているメタファイルだけが一覧に出
   assert.ok(!(await names("dup-b")).includes("single.mimimilli.json"));
 });
 
-test("ネストした作品ルートではファイルを最も深い作品へ対応付ける", async (t) => {
+test("ネストした作品ルートではファイルを最も深い作品へ対応付ける", async () => {
   const nestedId = "22222222-2222-4222-8222-222222222222";
-  const { app, existingWorkId } = await setup(t, (libraryRoot) => {
+  const { app, existingWorkId } = await setup((libraryRoot) => {
     const nested = join(libraryRoot, "dlsite", "RJ900002_既存メタ", "nested-work");
     mkdirSync(nested, { recursive: true });
     writeWav(join(nested, "nested.wav"), 1);

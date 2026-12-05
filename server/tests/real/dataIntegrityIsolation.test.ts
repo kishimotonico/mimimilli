@@ -50,9 +50,8 @@ function fileAdapter(directory: ReturnType<typeof makeTestDirectory>) {
   );
 }
 
-test("export は壊れた作品を除外し dataIntegrityWarning を返す", async (t) => {
+test("export は壊れた作品を除外し dataIntegrityWarning を返す", async () => {
   const directory = makeTestDirectory("export-integrity");
-  t.after(directory.cleanup);
   const db = directory.own(openFileDb(directory.path));
   const { catalog, user } = createWorkRepos(db);
   const { goodId, badId } = seedCorruptedPair(catalog, user, db);
@@ -147,7 +146,6 @@ test("スキャン finalize は壊れた作品があっても例外にならず�
   const repos = createWorkRepos(db);
   const { badId } = seedCorruptedPair(repos.catalog, repos.user, db);
   const scanRoot = makeTestDirectory("scan-integrity");
-  t.after(scanRoot.cleanup);
   const scanner = new Scanner(db, repos);
   const { result } = await scanner.scan(scanRoot.path, { full: true });
   assert.equal(result.registered, 0);
@@ -157,9 +155,8 @@ test("スキャン finalize は壊れた作品があっても例外にならず�
   );
 });
 
-test("HTTP smart folder は壊れた作品を除外する", async (t) => {
+test("HTTP smart folder は壊れた作品を除外する", async () => {
   const directory = makeTestDirectory("sf-integrity");
-  t.after(directory.cleanup);
   const db = directory.own(openFileDb(directory.path));
   const { catalog, user } = createWorkRepos(db);
   const { goodId } = seedCorruptedPair(catalog, user, db);
@@ -186,9 +183,8 @@ test("HTTP smart folder は壊れた作品を除外する", async (t) => {
   );
 });
 
-test("GET /api/works は不正な status の作品を除外し、診断のデータ不整合に載る", async (t) => {
+test("GET /api/works は不正な status の作品を除外し、診断のデータ不整合に載る", async () => {
   const directory = makeTestDirectory("works-query-integrity");
-  t.after(directory.cleanup);
   const db = directory.own(openFileDb(directory.path));
   const { catalog, user } = createWorkRepos(db);
   const goodId = "work-good";
@@ -225,9 +221,8 @@ test("GET /api/works は不正な status の作品を除外し、診断のデー
   );
 });
 
-test("データ不整合の作品名が文字列でなくても診断は読めて、作品名は null になる", async (t) => {
+test("データ不整合の作品名が文字列でなくても診断は読めて、作品名は null になる", async () => {
   const directory = makeTestDirectory("works-query-integrity-blob-title");
-  t.after(directory.cleanup);
   const db = directory.own(openFileDb(directory.path));
   const { catalog, user } = createWorkRepos(db);
   const badId = "work-bad";

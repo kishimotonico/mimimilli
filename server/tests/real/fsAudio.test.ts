@@ -2,16 +2,15 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { createApp } from "../helpers/testApp.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
-async function setup(t: TestContext) {
+async function setup() {
   const directory = makeTestDirectory("workspace-media");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const unregisteredDir = join(root, "unregistered");
   const audioPath = join(unregisteredDir, "sample.wav");
@@ -33,8 +32,8 @@ async function setup(t: TestContext) {
   return { app, root, audioPath, secretPath: join(root, "secret.wav") };
 }
 
-test("workspace media: 200 全体取得と Range 206", async (t) => {
-  const { app } = await setup(t);
+test("workspace media: 200 全体取得と Range 206", async () => {
+  const { app } = await setup();
   const query = "?path=unregistered%2Fsample.wav";
 
   const whole = await app.request(`/api/media/workspace${query}`);
@@ -50,27 +49,27 @@ test("workspace media: 200 全体取得と Range 206", async (t) => {
   assert.equal((await part.arrayBuffer()).byteLength, 100);
 });
 
-test("workspace media: root外の絶対パスは 400", async (t) => {
-  const { app } = await setup(t);
+test("workspace media: root外の絶対パスは 400", async () => {
+  const { app } = await setup();
   const res = await app.request(`/api/media/workspace?path=${encodeURIComponent("/outside.wav")}`);
   assert.equal(res.status, 400);
 });
 
-test("workspace media: パストラバーサルは 400", async (t) => {
-  const { app } = await setup(t);
+test("workspace media: パストラバーサルは 400", async () => {
+  const { app } = await setup();
   const res = await app.request(`/api/media/workspace?path=unregistered%2F..%2Fsecret.wav`);
   assert.equal(res.status, 400);
 });
 
-test("workspace media: textは配信できる", async (t) => {
-  const { app } = await setup(t);
+test("workspace media: textは配信できる", async () => {
+  const { app } = await setup();
   const res = await app.request(`/api/media/workspace?path=readme.txt`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("content-type"), "text/plain; charset=utf-8");
 });
 
-test("workspace media: image/PDF/videoのMIMEとRangeをserverが判定する", async (t) => {
-  const { app } = await setup(t);
+test("workspace media: image/PDF/videoのMIMEとRangeをserverが判定する", async () => {
+  const { app } = await setup();
   for (const [path, mime] of [
     ["image.png", "image/png"],
     ["document.pdf", "application/pdf"],
@@ -85,8 +84,8 @@ test("workspace media: image/PDF/videoのMIMEとRangeをserverが判定する", 
   }
 });
 
-test("workspace media: 不正Rangeは416、textは1MiBで切り詰める", async (t) => {
-  const { app } = await setup(t);
+test("workspace media: 不正Rangeは416、textは1MiBで切り詰める", async () => {
+  const { app } = await setup();
   const invalid = await app.request("/api/media/workspace?path=unregistered%2Fsample.wav", {
     headers: { Range: "bytes=999999999-" },
   });
@@ -97,8 +96,8 @@ test("workspace media: 不正Rangeは416、textは1MiBで切り詰める", async
   assert.equal((await text.arrayBuffer()).byteLength, 1024 * 1024);
 });
 
-test("workspace media: image/PDFの上限超過は拒否する", async (t) => {
-  const { app } = await setup(t);
+test("workspace media: image/PDFの上限超過は拒否する", async () => {
+  const { app } = await setup();
   assert.equal((await app.request("/api/media/workspace?path=large.png")).status, 404);
   assert.equal((await app.request("/api/media/workspace?path=large.pdf")).status, 404);
 });

@@ -45,9 +45,8 @@ function buildMigrationsDirBefore(destDir: string, fromTag: string): void {
   writeFileSync(journalPath, JSON.stringify(journal, null, 2));
 }
 
-test("unreadable_paths: 新規DBはopenDbでテーブルが作られる", (t) => {
+test("unreadable_paths: 新規DBはopenDbでテーブルが作られる", () => {
   const directory = makeTestDirectory("catalog-migration-fresh");
-  t.after(directory.cleanup);
   const db = directory.own(
     openDb({
       kind: "files",
@@ -60,9 +59,8 @@ test("unreadable_paths: 新規DBはopenDbでテーブルが作られる", (t) =>
   assert.equal(tableExists(db.sqlite, "unreadable_paths"), true);
 });
 
-test("tags: 0014まで適用済みの既存DBはpendingと判定され、openDbで列が value_sort_key に改名されデータは保たれる", (t) => {
+test("tags: 0014まで適用済みの既存DBはpendingと判定され、openDbで列が value_sort_key に改名されデータは保たれる", () => {
   const directory = makeTestDirectory("catalog-migration-existing");
-  t.after(directory.cleanup);
   const previousDir = join(directory.path, "previous-migrations");
   buildMigrationsDirBefore(previousDir, TAG_RENAME_MIGRATION);
 

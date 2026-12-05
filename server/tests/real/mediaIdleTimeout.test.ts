@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import type { DataAdapter } from "../../src/adapter/index.ts";
 import { mediaRoute } from "../../src/routes/media.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
@@ -46,9 +46,8 @@ function fifoAdapter(fifoPath: string): DataAdapter {
 test(
   "音声配信: 配信中に無通信期間が続いても切断されず全量受信できる（defer再現）",
   { timeout: 15_000 },
-  async (t: TestContext) => {
+  async () => {
     const dir = makeTestDirectory("media-idle-timeout");
-    t.after(dir.cleanup);
     const fifoPath = join(dir.path, "stream.fifo");
     execFileSync("mkfifo", [fifoPath]);
 

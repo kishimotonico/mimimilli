@@ -7,9 +7,8 @@ import { DEFAULT_TAG_PREFIXES } from "@mimimilli/shared";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
-test("初回起動で DEFAULT_TAG_PREFIXES が seed され、全削除後の再起動で再 seed されない", async (t) => {
+test("初回起動で DEFAULT_TAG_PREFIXES が seed され、全削除後の再起動で再 seed されない", async () => {
   const directory = makeTestDirectory("tagprefix");
-  t.after(directory.cleanup);
   const database = {
     kind: "files" as const,
     catalogPath: join(directory.path, "catalog.sqlite"),
@@ -34,9 +33,8 @@ test("初回起動で DEFAULT_TAG_PREFIXES が seed され、全削除後の再�
   assert.deepEqual(await reopened.listTagPrefixes(), []);
 });
 
-test("real アダプタで prefix 定義の CRUD が動く", async (t) => {
+test("real アダプタで prefix 定義の CRUD が動く", async () => {
   const directory = makeTestDirectory("tagprefix-crud");
-  t.after(directory.cleanup);
   const adapter = directory.own(
     createTestRealAdapter({
       database: {
@@ -73,9 +71,8 @@ test("real アダプタで prefix 定義の CRUD が動く", async (t) => {
   assert.equal(await adapter.updateTagPrefix("気分", { label: "x" }), null);
 });
 
-test("real アダプタ: reorderTagPrefixes は一致しない集合を null で拒否し、状態を変えない", async (t) => {
+test("real アダプタ: reorderTagPrefixes は一致しない集合を null で拒否し、状態を変えない", async () => {
   const directory = makeTestDirectory("tagprefix-reorder");
-  t.after(directory.cleanup);
   const adapter = directory.own(
     createTestRealAdapter({
       database: {

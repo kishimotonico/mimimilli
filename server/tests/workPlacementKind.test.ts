@@ -3,7 +3,7 @@ import { NO_DLSITE } from "./helpers/scanLibrary.ts";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { workspacePath } from "@mimimilli/shared";
 import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
@@ -53,9 +53,8 @@ test("placementKind: fixtureアダプタはmetaPathから配置形式を返す",
   assert.deepEqual(await placementKindsOf(app, { folder: folder.id, file: file.id }), EXPECTED);
 });
 
-test("placementKind: realアダプタは登録した形式を返す", async (t: TestContext) => {
+test("placementKind: realアダプタは登録した形式を返す", async () => {
   const directory = makeTestDirectory("work-placement-kind");
-  t.after(directory.cleanup);
   const root = join(directory.path, "lib");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import type { Work } from "@mimimilli/shared";
 import { createApp, type App } from "../helpers/testApp.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
@@ -15,13 +15,12 @@ import { runScan } from "../helpers/scanLibrary.ts";
 const EXISTING_PLAYLIST_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const EXISTING_TRACK_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-async function setup(t: TestContext): Promise<{
+async function setup(): Promise<{
   app: App;
   existingWorkId: string;
   metaPath: string;
 }> {
   const lib = makeSampleLibrary();
-  t.after(lib.cleanup);
   const metaPath = join(lib.root, "dlsite", "RJ900002_既存メタ", "mimimilli.json");
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
   raw.myNote = "ユーザーの手書きメモ";
@@ -52,8 +51,8 @@ function jsonRequest(
   );
 }
 
-test("POST /api/works/:id/resume は正当な resume で 204 を返し GET で永続化を確認する", async (t) => {
-  const { app, existingWorkId } = await setup(t);
+test("POST /api/works/:id/resume は正当な resume で 204 を返し GET で永続化を確認する", async () => {
+  const { app, existingWorkId } = await setup();
   const resume = {
     playlistId: EXISTING_PLAYLIST_ID,
     trackId: EXISTING_TRACK_ID,
@@ -78,8 +77,8 @@ test("POST /api/works/:id/resume は正当な resume で 204 を返し GET で�
   });
 });
 
-test("POST /api/works/:id/resume は不正ボディを 400 invalid_request で拒否する", async (t) => {
-  const { app, existingWorkId } = await setup(t);
+test("POST /api/works/:id/resume は不正ボディを 400 invalid_request で拒否する", async () => {
+  const { app, existingWorkId } = await setup();
 
   const schemaInvalid = await jsonRequest(app, `/api/works/${existingWorkId}/resume`, {
     method: "POST",
@@ -100,8 +99,8 @@ test("POST /api/works/:id/resume は不正ボディを 400 invalid_request で�
   assert.equal((await domainInvalid.json()).error.code, "invalid_request");
 });
 
-test("POST /api/works/:id/resume は存在しない作品を 404 で返す", async (t) => {
-  const { app } = await setup(t);
+test("POST /api/works/:id/resume は存在しない作品を 404 で返す", async () => {
+  const { app } = await setup();
   const missingId = "00000000-0000-4000-8000-000000000099";
 
   const res = await jsonRequest(app, `/api/works/${missingId}/resume`, {
@@ -116,8 +115,8 @@ test("POST /api/works/:id/resume は存在しない作品を 404 で返す", asy
   assert.equal((await res.json()).error.code, "not_found");
 });
 
-test("PATCH /api/works/:id は title/tags を mimimilli.json へ書き戻す", async (t) => {
-  const { app, existingWorkId, metaPath } = await setup(t);
+test("PATCH /api/works/:id は title/tags を mimimilli.json へ書き戻す", async () => {
+  const { app, existingWorkId, metaPath } = await setup();
 
   const sourceRes = await app.request(`/api/works/${existingWorkId}/source`);
   assert.equal(sourceRes.status, 200);
@@ -147,8 +146,8 @@ test("PATCH /api/works/:id は title/tags を mimimilli.json へ書き戻す", a
   assert.equal(meta.id, existingWorkId);
 });
 
-test("トラックIDが変わって指す先のない再開位置でも、履歴を消して戻すと最後に再生した日時が戻る", async (t) => {
-  const { app, existingWorkId, metaPath } = await setup(t);
+test("トラックIDが変わって指す先のない再開位置でも、履歴を消して戻すと最後に再生した日時が戻る", async () => {
+  const { app, existingWorkId, metaPath } = await setup();
   const resume = {
     playlistId: EXISTING_PLAYLIST_ID,
     trackId: EXISTING_TRACK_ID,
