@@ -73,17 +73,19 @@ test("再生オプションで A-B を設定するとボタンが点灯しシー
   const itemA = menu.getByRole("menuitem", { name: /A を設定/ });
   await itemA.click();
   await expect(menu).toBeVisible();
-  await expect(itemA).toHaveText(/\d+:\d{2}$/);
-  const pointA = parseClock((await itemA.innerText()).match(/(\d+(?::\d{2})+)$/)?.[1] ?? "");
+  await expect(itemA.locator("svg")).toBeVisible();
+  const clockA = (await itemA.innerText()).trim().match(/(\d+(?::\d{2})+)$/)?.[1];
+  expect(clockA).toBeDefined();
+  const pointA = parseClock(clockA!);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  await popup.locator(".mle-popup__seek").focus();
+  const seek = popup.getByRole("slider", { name: "再生位置" });
+  await seek.focus();
+  await expect(seek).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect
-    .poll(async () =>
-      parseClock(await popup.locator(".mle-popup__time-row span").first().innerText()),
-    )
-    .toBeGreaterThan(pointA);
+    .poll(async () => Number(await seek.getAttribute("aria-valuenow")))
+    .toBeGreaterThan(pointA + 1);
   await options.click();
   await menu.getByRole("menuitem", { name: /B を設定/ }).click();
   await page.keyboard.press("Escape");
