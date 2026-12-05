@@ -2,7 +2,7 @@
 
 export interface CacheValidators {
   etag: string;
-  /** 元ファイルの更新時刻。HTTP-dateへ出すときと If-Modified-Since との比較では秒に切り捨てる。 */
+  /** 元ファイルの更新時刻。HTTP-dateへ出すときは秒に切り捨てる。If-Modified-Sinceとは切り捨て前の値で比べ、同じ秒内の更新を304にしない。 */
   lastModifiedMs: number;
 }
 
@@ -26,7 +26,7 @@ export function isNotModified(
   if (ifNoneMatch !== undefined) return etagMatches(ifNoneMatch, validators.etag);
   if (ifModifiedSince === undefined) return false;
   const modifiedSince = Date.parse(ifModifiedSince);
-  return !Number.isNaN(modifiedSince) && toHttpDateMs(validators.lastModifiedMs) <= modifiedSince;
+  return !Number.isNaN(modifiedSince) && validators.lastModifiedMs <= modifiedSince;
 }
 
 /** If-Range が無ければ Range をそのまま使う。ETag形のときだけ strong 比較し、日付形は不一致として Range を無視させる。 */

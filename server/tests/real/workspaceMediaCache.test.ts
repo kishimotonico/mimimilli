@@ -42,14 +42,6 @@ test("workspace media: If-None-Matchが一致すると304（Range付きでも）
   assert.equal((await res.arrayBuffer()).byteLength, 0);
 });
 
-test("workspace media: 端数ミリ秒のmtimeでもIf-Modified-Sinceだけで304になる", async (t) => {
-  const { app, file } = await setup(t);
-  utimesSync(file, 1_700_000_000.789, 1_700_000_000.789);
-  const lastModified = (await app.request(URL_PATH)).headers.get("last-modified")!;
-  const res = await app.request(URL_PATH, { headers: { "If-Modified-Since": lastModified } });
-  assert.equal(res.status, 304);
-});
-
 test("workspace media: ファイルを書き換えるとETagが変わり200で再取得される", async (t) => {
   const { app, file } = await setup(t);
   const etag = (await app.request(URL_PATH)).headers.get("etag")!;
