@@ -57,8 +57,18 @@ export interface TestDirectoryOptions {
   manual?: boolean;
 }
 
+/** bun のテスト失敗出力は AggregateError の子を表示しないため、全エラーの stack をメッセージへ埋め込む。1件ならそのまま投げる */
+export function collectErrors(errors: readonly unknown[], summary: string): unknown {
+  if (errors.length === 1) return errors[0];
+  const detail = errors
+    .map((error) => (error instanceof Error ? (error.stack ?? error.message) : String(error)))
+    .join("\n\n");
+  return new AggregateError(errors, `${summary}\n${detail}`);
+}
+
+let hooksInstalled = false;
 let testRunning = false;
-let testDirectories: TestDirectory[] = [];
+const testDirectories: TestDirectory[] = [];
 
 /**
  * テストの中で作ったディレクトリを、そのテストの終了時に作成の逆順で片付ける。
@@ -67,33 +77,29 @@ let testDirectories: TestDirectory[] = [];
  * tests/preload.ts から1回だけ呼ぶ。
  */
 export function installTestDirectoryHooks(): void {
+  hooksInstalled = true;
   beforeEach(() => {
     testRunning = true;
   });
   afterEach(async () => {
     testRunning = false;
-    const pending = testDirectories.splice(0).reverse();
     const errors: unknown[] = [];
-    for (const directory of pending) {
+    for (const directory of testDirectories.splice(0).reverse()) {
       try {
         await directory.cleanup();
       } catch (error) {
         errors.push(error);
       }
     }
-    if (errors.length > 0) {
-      throw errors.length === 1
-        ? errors[0]
-        : new AggregateError(errors, "テストディレクトリの後始末に失敗");
-    }
+    if (errors.length > 0) throw collectErrors(errors, "テストディレクトリの後始末に失敗");
   });
 }
 
 /**
- * os.tmpdir() 配下にテスト専用ディレクトリを作る。
+ * os.tmpdir() 配下にテスト専用ディレクトリを作る。tests/preload.ts を読んだ `bun test`（server/ から実行）が前提。
  * 自動で消えるタイミングは作った場所で決まる。
  * - テストの中: そのテストの終了時（t.after の後、作成の逆順）。資源は directory.own で登録すると、削除の前に閉じる
- * - ファイル直下: ファイルの最後（afterAll）。登録順なので、資源を持つなら cleanup() で閉じる順序を揃える
+ * - ファイル直下: ファイルの最後（afterAll）。登録順に消えるので、資源を持つなら cleanup() で閉じる順序を揃える
  * - beforeAll・beforeEach の中: manual: true にして自分で cleanup() を呼ぶ
  * cleanup() は何度呼んでもよい（2回目以降は何もしない）。
  */
@@ -108,6 +114,12 @@ export function makeTestDirectory(name: string, options: TestDirectoryOptions = 
     cleanup: scope.cleanup.bind(scope),
   };
   if (options.manual) return directory;
+  if (!hooksInstalled) {
+    directory.cleanup().catch(() => {});
+    throw new Error(
+      "テストディレクトリのフックが未登録です。tests/preload.ts を読むため、server/ から bun test を実行してください",
+    );
+  }
   if (testRunning) {
     testDirectories.push(directory);
   } else {

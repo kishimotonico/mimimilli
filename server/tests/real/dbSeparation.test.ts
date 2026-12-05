@@ -93,7 +93,7 @@ test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JO
     false,
   );
   assert.equal(catalog.query("PRAGMA user.foreign_key_list(work_states)").all().length, 0);
-  catalog.close();
+  catalog.close(true);
 
   rmSync(catalogPath);
   const rebuilt = library.own(createTestRealAdapter({ database }));

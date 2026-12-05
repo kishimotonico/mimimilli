@@ -983,7 +983,7 @@ test("DLsite HTMLキャッシュ: hitは取得時の解析結果を使い、解�
     "UPDATE dlsite_html_snapshots SET html_gzip = ?, html_size = ? WHERE product_code = ?",
     [updatedGzip, updatedBytes.byteLength, "RJ900002"],
   );
-  sqlite.close();
+  sqlite.close(true);
 
   const second = await adapter.dlsiteFetch(lib.existingWorkId);
   assert.equal(httpCalls, 1);
@@ -991,7 +991,7 @@ test("DLsite HTMLキャッシュ: hitは取得時の解析結果を使い、解�
 
   const reopened = new Database(join(dir.path, "cache.sqlite"));
   reopened.run("DELETE FROM dlsite_parsed_products WHERE product_code = ?", ["RJ900002"]);
-  await reopened.close();
+  reopened.close(true);
 
   const third = await adapter.dlsiteFetch(lib.existingWorkId);
   assert.equal(httpCalls, 1);
@@ -1430,7 +1430,7 @@ test("DLsite HTMLキャッシュ: 期限切れの再取得失敗はstaleへ戻�
   const row = sqlite
     .query("SELECT outcome, html_gzip FROM dlsite_html_snapshots WHERE product_code = ?")
     .get("RJ900002") as { outcome: string; html_gzip: Uint8Array } | null;
-  sqlite.close();
+  sqlite.close(true);
   assert.equal(row?.outcome, "ok");
   assert.ok(gunzipSync(row!.html_gzip).toString("utf8").includes("耳元ささやきの夜"));
 

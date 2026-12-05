@@ -19,7 +19,7 @@ import { configureRoot } from "./rootFolder.ts";
 import { nts } from "./tag.ts";
 import { createTestRealAdapter } from "./realAdapter.ts";
 import { writeWav } from "./sampleLibrary.ts";
-import { makeTestDirectory } from "./testDirectory.ts";
+import { collectErrors, makeTestDirectory } from "./testDirectory.ts";
 import { runScan } from "./scanLibrary.ts";
 
 export type AdapterKind = "fixture" | "real";
@@ -200,15 +200,6 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
     }
     throw collectErrors(errors, "harness の構築と後始末に失敗");
   }
-}
-
-/** bun のテスト失敗出力は AggregateError の子を表示しないため、全エラーの stack をメッセージへ埋め込む。1件ならそのまま投げる */
-function collectErrors(errors: readonly unknown[], summary: string): unknown {
-  if (errors.length === 1) return errors[0];
-  const detail = errors
-    .map((error) => (error instanceof Error ? (error.stack ?? error.message) : String(error)))
-    .join("\n\n");
-  return new AggregateError(errors, `${summary}\n${detail}`);
 }
 
 /** shared のテストのタイムアウト。構築（DB・マイグレーション・seed）は、それを使うテストが選ばれたときだけ最初のテスト内で走る */

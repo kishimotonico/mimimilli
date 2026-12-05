@@ -78,7 +78,7 @@ test("DLsiteキャッシュ: hit/miss、RJ/VJ正規化、gzip BLOBを扱う", ()
   const row = sqlite.query("SELECT html_gzip FROM dlsite_html_snapshots").get() as {
     html_gzip: Uint8Array;
   };
-  sqlite.close();
+  sqlite.close(true);
   assert.notDeepEqual(Buffer.from(row.html_gzip), Buffer.from(VALID_HTML));
   assert.equal(normalizeDlsiteProductCode("vj123456").store, "pro");
   assert.throws(() => normalizeDlsiteProductCode("RJ123"), /形式が不正/);
@@ -181,7 +181,7 @@ test("DLsiteキャッシュ: 失敗記録はHTML snapshotを消さずDBに残す
   const row = sqlite
     .query("SELECT outcome FROM dlsite_html_snapshots WHERE product_code = ?")
     .get("RJ123456") as { outcome: string } | null;
-  sqlite.close();
+  sqlite.close(true);
   assert.equal(row?.outcome, "ok");
 });
 
@@ -253,7 +253,7 @@ test("DLsiteキャッシュ: 改ざんされた過大gzip BLOBを展開上限で
   sqlite
     .query("UPDATE dlsite_html_snapshots SET html_gzip = ?, html_size = ? WHERE product_code = ?")
     .run(gzipSync("x".repeat(512)), 512, "RJ123456");
-  sqlite.close();
+  sqlite.close(true);
   assert.throws(() => cache.resolve({ productCode: "RJ123456" }), /gzip展開に失敗/);
 });
 
@@ -617,7 +617,7 @@ test("DLsiteキャッシュCLI: export --dir は1件の失敗で全体を止め�
        FROM dlsite_html_snapshots`,
     )
     .run();
-  sqlite.close();
+  sqlite.close(true);
 
   const archiveDir = join(directory.path, "archive");
   const result = JSON.parse(runDlsiteCacheCli(["export", "--dir", archiveDir], env)) as {
