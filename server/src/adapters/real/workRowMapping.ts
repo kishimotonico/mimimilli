@@ -173,6 +173,22 @@ export function parseRecord<T>(
   throw new PersistentDataError(table, recordId, detail);
 }
 
+/** 行の physical_path を root 相対へ変える。root 配下でない行は不正な行として扱う */
+function relativePathOfRow(
+  row: { id: string; physicalPath: string },
+  root: string,
+): ReturnType<typeof relativeToRoot> {
+  try {
+    return relativeToRoot(row.physicalPath, root);
+  } catch (error) {
+    throw new PersistentDataError(
+      "works",
+      row.id,
+      `physical_path: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 export function coverColumnsFromWork(work: Pick<Work, "cover" | "coverImage">): CoverColumns {
   return {
     image: work.coverImage,
@@ -257,7 +273,7 @@ export function rowToWorkListItem(
       bookmarked: row.bookmarked !== 0,
       lastPlayedAt: row.lastPlayedAt,
       circleName: extractCircleName(tagNames),
-      relativePath: relativeToRoot(row.physicalPath, root),
+      relativePath: relativePathOfRow(row, root),
       dlsite: toWorkListItemDlsite(dlsite),
     },
     "works",
@@ -348,7 +364,7 @@ export function rowToWork(
       status: row.status,
       placementKind: placement.kind,
       physicalPath: row.physicalPath,
-      relativePath: relativeToRoot(row.physicalPath, root),
+      relativePath: relativePathOfRow(row, root),
       totalDurationSec,
       addedAt: row.addedAt,
       errorMessage: row.errorMessage,

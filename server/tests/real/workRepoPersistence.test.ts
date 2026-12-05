@@ -111,6 +111,20 @@ test("defaultPlaylistが関係表にない場合はgetWorkが不正データと�
   );
 });
 
+test("root の配下にない作品の行は、getWork が不正データとして扱う", async (t) => {
+  const scope = makeTestScope();
+  t.after(scope.cleanup);
+  const db = scope.own(openDb({ kind: "memory" }));
+  const { catalog, user } = createWorkRepos(db);
+  const work = sampleWork("work-outside-root");
+  upsertTestWork(catalog, user, work);
+
+  await assertPersistentDataErrorAsync(
+    () => getTestWork(db, work.id, "/another-root"),
+    /works レコード "work-outside-root".*physical_path/,
+  );
+});
+
 test("PlaylistとTrackのIDはWorkごとに同じ値を使える", async (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
