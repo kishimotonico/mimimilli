@@ -256,10 +256,10 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
       await dialog.getByLabel("名前").press("Enter");
       await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
       await expect(dialog.getByLabel("名前")).toBeFocused();
+      await setWatch(false);
       releaseSuccess();
       await expect(dialog).toHaveCount(0);
       await expect(scenario.returned(), scenario.name).toBeFocused();
-      await setWatch(false);
       await page.unroute("**/api/smart-folders");
       await scenario.cleanup?.();
     }
