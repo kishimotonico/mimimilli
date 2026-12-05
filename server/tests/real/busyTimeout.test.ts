@@ -84,22 +84,25 @@ async function runContendedWrite(input: BusyTimeoutWriteInput): Promise<{
     await opened;
 
     const locker = new Database(input.userPath);
-    locker.exec("BEGIN IMMEDIATE");
-    locker.run("UPDATE work_states SET bookmarked = 0 WHERE work_id = ?", [input.workId]);
+    try {
+      locker.exec("BEGIN IMMEDIATE");
+      locker.run("UPDATE work_states SET bookmarked = 0 WHERE work_id = ?", [input.workId]);
 
-    const resultPromise = waitForWorkerMessage(worker, ["result"], "write").then((event) => ({
-      ok: event.ok === true,
-      elapsedMs: event.elapsedMs ?? 0,
-      message: event.message,
-    }));
-    const attempting = waitForWorkerMessage(worker, ["attempting"], "attempt write");
-    worker.postMessage({ type: "write" });
-    await attempting;
-    await new Promise((resolve) => setTimeout(resolve, LOCK_HOLD_MS));
-    locker.exec("COMMIT");
-    locker.close(true);
+      const resultPromise = waitForWorkerMessage(worker, ["result"], "write").then((event) => ({
+        ok: event.ok === true,
+        elapsedMs: event.elapsedMs ?? 0,
+        message: event.message,
+      }));
+      const attempting = waitForWorkerMessage(worker, ["attempting"], "attempt write");
+      worker.postMessage({ type: "write" });
+      await attempting;
+      await new Promise((resolve) => setTimeout(resolve, LOCK_HOLD_MS));
+      locker.exec("COMMIT");
 
-    return await resultPromise;
+      return await resultPromise;
+    } finally {
+      locker.close(true);
+    }
   } finally {
     worker.terminate();
   }

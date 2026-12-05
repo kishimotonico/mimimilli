@@ -140,9 +140,12 @@ test("AC2: migration途中kill後の再openは完了境界のいずれかの一�
       stderr: "pipe",
     },
   );
-  await waitForPath(startedMarker);
-  proc.kill(9);
-  await proc.exited;
+  try {
+    await waitForPath(startedMarker);
+  } finally {
+    proc.kill(9);
+    await proc.exited;
+  }
 
   const reopened = new Database(userPath, { readonly: true });
   const migrationCount = appliedMigrationCount(reopened);
