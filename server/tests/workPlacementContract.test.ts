@@ -1,7 +1,7 @@
 // 配置形式の不整合（ADR-0032）: scan の境界で作品が error になり、文言が real/fixture で一致する。
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { test } from "node:test";
 import {
   emptyMetaDlsiteState,
@@ -291,11 +291,10 @@ async function registerSingleFileWork(
 }
 
 test("identity_conflictのパスからのメタファイル解決は名前だけで決まる", () => {
-  assert.equal(
-    identityConflictMetaPath("/nowhere/b/single.mimimilli.json"),
-    "/nowhere/b/single.mimimilli.json",
-  );
-  assert.equal(identityConflictMetaPath("/nowhere/b/work"), `/nowhere/b/work/${META_FILE_NAME}`);
+  const single = join(sep, "nowhere", "b", "single.mimimilli.json");
+  const folder = join(sep, "nowhere", "b", "work");
+  assert.equal(identityConflictMetaPath(single), single);
+  assert.equal(identityConflictMetaPath(folder), join(folder, META_FILE_NAME));
 });
 
 test("単一ファイル形式の重複は、メタファイルのパスで再採番できる（real）", async (t) => {

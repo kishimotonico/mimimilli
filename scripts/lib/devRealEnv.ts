@@ -57,8 +57,13 @@ export function resolveExtraEnv(
 
   const productionRoot = resolveDataPaths(env, platform, userHome).root;
   const pathHash = createHash("sha256").update(toplevel).digest("hex").slice(0, 8);
-  const dirName = `${path.basename(toplevel)}-${pathHash}`;
-  const dataDir = path.join(path.dirname(productionRoot), "mimimilli-worktrees", dirName);
+  const platformPath = platform === "win32" ? path.win32 : path.posix;
+  const dirName = `${platformPath.basename(toplevel)}-${pathHash}`;
+  const dataDir = platformPath.join(
+    platformPath.dirname(productionRoot),
+    "mimimilli-worktrees",
+    dirName,
+  );
   console.error(
     `[dev-real] linked worktree を検出しました（${toplevel}）。専用データディレクトリを使用します: MIMIMILLI_DATA_DIR=${dataDir}`,
   );

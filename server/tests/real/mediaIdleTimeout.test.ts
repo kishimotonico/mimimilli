@@ -45,7 +45,12 @@ function fifoAdapter(fifoPath: string): DataAdapter {
 // テストランナーの既定タイムアウト（5000ms）は起動オーバーヘッド込みで薄いためここだけ明示的に広げる。
 test(
   "音声配信: 配信中に無通信期間が続いても切断されず全量受信できる（defer再現）",
-  { timeout: 15_000 },
+  {
+    timeout: 15_000,
+    skip:
+      process.platform === "win32" &&
+      "Windows には mkfifo がなく、無通信を再現する FIFO を作れない",
+  },
   async (t: TestContext) => {
     const dir = makeTestDirectory("media-idle-timeout");
     t.after(dir.cleanup);

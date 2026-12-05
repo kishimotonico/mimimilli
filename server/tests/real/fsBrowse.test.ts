@@ -1,7 +1,7 @@
 // 物理 FS ブラウズ（/api/fs）の結合テスト: ルート外遮断・作品対応付け・管理ファイル非表示。
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { test, type TestContext } from "node:test";
 import type { FsListing, Work, WorksPage } from "@mimimilli/shared";
 import type { Hono } from "hono";
@@ -220,21 +220,21 @@ test("listFsWorkRefs は対象ディレクトリと祖先・子孫の作品だ�
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
 
-  const base = "/library/dlsite";
-  upsertTestWork(catalog, user, sampleWork("w-root", `${base}/RJ900001`));
-  upsertTestWork(catalog, user, sampleWork("w-nested", `${base}/RJ900001/nested`));
-  upsertTestWork(catalog, user, sampleWork("w-other", `${base}/RJ900002`));
+  const base = join(sep, "library", "dlsite");
+  upsertTestWork(catalog, user, sampleWork("w-root", join(base, "RJ900001")));
+  upsertTestWork(catalog, user, sampleWork("w-nested", join(base, "RJ900001", "nested")));
+  upsertTestWork(catalog, user, sampleWork("w-other", join(base, "RJ900002")));
 
-  const atNested = query.listFsWorkRefs(`${base}/RJ900001/nested`);
+  const atNested = query.listFsWorkRefs(join(base, "RJ900001", "nested"));
   assert.deepEqual(atNested.map((w) => w.id).sort(), ["w-nested", "w-root"], "子孫と祖先のみ");
 
-  const atSibling = query.listFsWorkRefs(`${base}/RJ900002`);
+  const atSibling = query.listFsWorkRefs(join(base, "RJ900002"));
   assert.deepEqual(
     atSibling.map((w) => w.id),
     ["w-other"],
   );
 
-  const unrelated = query.listFsWorkRefs("/elsewhere");
+  const unrelated = query.listFsWorkRefs(join(sep, "elsewhere"));
   assert.equal(unrelated.length, 0);
 });
 
@@ -244,18 +244,19 @@ test("listFsWorkRefs は末尾区切りでも子孫を取りこぼさない", (t
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
 
-  upsertTestWork(catalog, user, sampleWork("w-under-lib", "/library/work"));
+  const library = join(sep, "library");
+  upsertTestWork(catalog, user, sampleWork("w-under-lib", join(library, "work")));
   assert.deepEqual(
-    query.listFsWorkRefs("/library/").map((w) => w.id),
+    query.listFsWorkRefs(library + sep).map((w) => w.id),
     ["w-under-lib"],
   );
 
-  const base = "/library/dlsite";
-  upsertTestWork(catalog, user, sampleWork("w-root", `${base}/RJ900001`));
-  upsertTestWork(catalog, user, sampleWork("w-nested", `${base}/RJ900001/nested`));
+  const base = join(library, "dlsite");
+  upsertTestWork(catalog, user, sampleWork("w-root", join(base, "RJ900001")));
+  upsertTestWork(catalog, user, sampleWork("w-nested", join(base, "RJ900001", "nested")));
   assert.deepEqual(
     query
-      .listFsWorkRefs(`${base}/RJ900001/`)
+      .listFsWorkRefs(join(base, "RJ900001") + sep)
       .map((w) => w.id)
       .sort(),
     ["w-nested", "w-root"],

@@ -14,8 +14,9 @@ function linkedWorktreeDataDir(
 ) {
   const productionRoot = resolveDataPaths(env, platform, userHome).root;
   const pathHash = createHash("sha256").update(toplevel).digest("hex").slice(0, 8);
-  const dirName = `${path.basename(toplevel)}-${pathHash}`;
-  return path.join(path.dirname(productionRoot), "mimimilli-worktrees", dirName);
+  const platformPath = platform === "win32" ? path.win32 : path.posix;
+  const dirName = `${platformPath.basename(toplevel)}-${pathHash}`;
+  return platformPath.join(platformPath.dirname(productionRoot), "mimimilli-worktrees", dirName);
 }
 
 test("MIMIMILLI_DATA_DIR明示時はdetectWorktreeを呼ばない", (t) => {
