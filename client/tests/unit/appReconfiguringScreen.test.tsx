@@ -16,7 +16,7 @@ import {
   openPathInFilesAtom,
 } from "../../src/entities/file-system/model/navigationAtoms";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import type { Settings } from "@mimimilli/shared";
+import { workspacePath, type Settings } from "@mimimilli/shared";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { buildScanRecord, buildSettings } from "../helpers/builders";
@@ -258,7 +258,7 @@ describe("root再設定とナビゲーションの既定化", () => {
     );
     await waitFor(() => expect(screen.queryByRole("navigation")).toBeInTheDocument());
 
-    act(() => store.set(openPathInFilesAtom, { path: "dlsite/work.mp3", root: "/audio/library" }));
+    act(() => store.set(openPathInFilesAtom, { path: workspacePath("dlsite/work.mp3") }));
     expect(store.get(appModeAtom)).toBe("files");
     expect(currentUrl()).toBe("/files/dlsite?sel=dlsite%2Fwork.mp3");
 

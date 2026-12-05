@@ -56,7 +56,7 @@ export function WorkPageActions({
           tooltipDetail={work.physicalPath}
           size="sm"
           disabled={onOpenFiles === null}
-          disabledReason="ライブラリルートの外にあるためファイルで開けません"
+          disabledReason="ルートフォルダーの外の作品"
           onClick={onOpenFiles ?? undefined}
         />
         <MotionMenuRoot handle={menu}>

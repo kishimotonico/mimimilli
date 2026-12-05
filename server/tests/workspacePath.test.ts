@@ -54,31 +54,32 @@ test("relativeToRoot: Windows区切りと末尾スラッシュ付きrootを相�
 });
 
 test("relativeToRoot: 区切りの境界で root 配下を判定する", () => {
-  assert.throws(() => relativeToRoot("/library/x", "/lib"), /ライブラリルートの外/);
-  assert.throws(() => relativeToRoot("C:\\library\\x", "C:\\lib"), /ライブラリルートの外/);
   assert.equal(relativeToRoot("/lib/x", "/lib"), "x");
   assert.equal(relativeToRoot("/x", "/"), "x");
   assert.equal(relativeToRoot("c:\\Lib\\x", "C:\\lib"), "x");
 });
 
-test("relativeToRoot: root 外の絶対パスは throw し、root 相対の入力は素通りする", () => {
-  assert.throws(() => relativeToRoot("/elsewhere/x", "/lib"), /ライブラリルートの外/);
-  assert.throws(() => relativeToRoot("D:\\x", "C:\\lib"), /ライブラリルートの外/);
-  assert.equal(relativeToRoot("RJ1/a.wav", "/lib"), "RJ1/a.wav");
-  assert.equal(relativeToRoot("RJ1\\a.wav", "C:\\lib"), "RJ1/a.wav");
+test("relativeToRoot: root 外の絶対パスと相対パスは throw する", () => {
+  assert.throws(
+    () => relativeToRoot("/library/x", "/lib"),
+    /ライブラリルート配下の絶対パスではありません/,
+  );
+  assert.throws(() => relativeToRoot("C:\\library\\x", "C:\\lib"), /絶対パスではありません/);
+  assert.throws(() => relativeToRoot("D:\\x", "C:\\lib"), /絶対パスではありません/);
+  assert.throws(() => relativeToRoot("RJ1/a.wav", "/lib"), /絶対パスではありません/);
 });
 
-test("relativeWithinRoot: root 外の絶対パスは null、root 配下は relativeToRoot と同じ", () => {
+test("relativeWithinRoot: root 外の絶対パスと相対パスは null、root 配下は relativeToRoot と同じ", () => {
   assert.equal(relativeWithinRoot("/library/x", "/lib"), null);
   assert.equal(relativeWithinRoot("D:\\x", "C:\\lib"), null);
+  assert.equal(relativeWithinRoot("RJ1/a.wav", "/lib"), null);
   assert.equal(relativeWithinRoot("C:\\lib\\x\\y", "C:\\lib"), "x/y");
-  assert.equal(relativeWithinRoot("RJ1/a.wav", "/lib"), "RJ1/a.wav");
 });
 
 test("relativeToRoot: 末尾一致しない長いスラッシュ列を線形時間で処理する", () => {
-  const input = `a${"/".repeat(200_000)}a`;
+  const input = `/lib/a${"/".repeat(200_000)}a`;
   const startedAt = performance.now();
-  assert.equal(relativeToRoot(input, "/lib"), input);
-  assert.equal(relativeToRoot(`a${"/".repeat(200_000)}`, `/lib${"/".repeat(200_000)}`), "a");
+  assert.equal(relativeToRoot(input, "/lib"), input.slice("/lib/".length));
+  assert.equal(relativeToRoot(`/lib/a${"/".repeat(200_000)}`, `/lib${"/".repeat(200_000)}`), "a");
   assert.ok(performance.now() - startedAt < 1000);
 });

@@ -219,34 +219,39 @@ export function toWorkListItemDlsite(dlsite: DlsiteState): WorkListItemDlsite {
   return { rjCode: dlsite.rjCode, status: dlsite.status };
 }
 
-/** 絶対パス physicalPath をライブラリルート root からの相対パスへ変換する。
- *  区切り文字はどちらも "/" へ正規化し、root 自身か root 配下（区切りの境界で判定）のときだけ root を剥がす。
- *  root 外の絶対パスは throw する。root 相対の入力はそのまま返す。
- *  ドライブ文字つきの root は大文字小文字を区別せずに比べる。 */
+/** 絶対パス physicalPath をライブラリルート root からの相対パスへ変換する。root 外と相対パスは throw する。 */
 export function relativeToRoot(physicalPath: string, root: string): WorkspacePath {
   const relative = relativeWithinRoot(physicalPath, root);
   if (relative === null) {
-    throw new Error(`ライブラリルートの外のパスです: ${physicalPath}（root: ${root}）`);
+    throw new Error(
+      `ライブラリルート配下の絶対パスではありません: ${physicalPath}（root: ${root}）`,
+    );
   }
   return relative;
 }
 
-/** relativeToRoot と同じ判定で、root 外の絶対パスを throw せず null にする */
+/** relativeToRoot と同じ変換で、root 外と相対パスを throw せず null にする */
 export function relativeWithinRoot(physicalPath: string, root: string): WorkspacePath | null {
+  if (!isWithinRoot(physicalPath, root)) return null;
   const normalizedPath = toSlashPathWithoutTrailingSlash(physicalPath);
-  if (!isAbsoluteSlashPath(normalizedPath)) return workspacePath(normalizedPath);
+  const normalizedRoot = toSlashPathWithoutTrailingSlash(root);
+  return workspacePath(normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, ""));
+}
+
+/**
+ * 絶対パス path が root 自身か配下かを、正規化済みの文字列で判定する（API・DB・fixture の文字列用）。
+ * 区切りは "/" に揃え、境界は区切りで見る。ドライブ文字つきの root は大文字小文字を区別しない。
+ * 実ファイルシステムのパスで .. や大文字小文字の解決が要るときは server の isPathWithin を使う。
+ */
+export function isWithinRoot(path: string, root: string): boolean {
+  if (!/^(?:[\\/]|[A-Za-z]:)/.test(path)) return false;
   const normalizedRoot = toSlashPathWithoutTrailingSlash(root);
   const fold = /^[A-Za-z]:/.test(normalizedRoot)
     ? (value: string) => value.toLowerCase()
     : (value: string) => value;
-  const comparedPath = fold(normalizedPath);
+  const comparedPath = fold(toSlashPathWithoutTrailingSlash(path));
   const comparedRoot = fold(normalizedRoot);
-  if (comparedPath !== comparedRoot && !comparedPath.startsWith(`${comparedRoot}/`)) return null;
-  return workspacePath(normalizedPath.slice(normalizedRoot.length).replace(/^\/+/, ""));
-}
-
-function isAbsoluteSlashPath(value: string): boolean {
-  return /^(?:\/|[A-Za-z]:)/.test(value);
+  return comparedPath === comparedRoot || comparedPath.startsWith(`${comparedRoot}/`);
 }
 
 const CIRCLE_TAG_PREFIXES = ["サークル/", "circle/"];

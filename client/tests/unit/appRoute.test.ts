@@ -1,6 +1,7 @@
 import { pendingWrites } from "../helpers/route";
 import { afterEach, describe, expect, it } from "vitest";
 import { createStore } from "jotai";
+import { workspacePath } from "@mimimilli/shared";
 import {
   appRouteCodec,
   createInitialAppRoute,
@@ -86,7 +87,7 @@ describe("複数の項目を変える操作は1回の遷移になる", () => {
     history.replaceState(null, "", "/files/dlsite");
     const store = createStore();
 
-    store.set(openPathInFilesAtom, { path: "other/a.mp3", root: "/library" });
+    store.set(openPathInFilesAtom, { path: workspacePath("other/a.mp3") });
 
     expect(store.get(filesRelPathAtom)).toEqual(["other"]);
     expect(pendingWrites(store)).toEqual(["push"]);

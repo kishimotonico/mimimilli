@@ -4,17 +4,16 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Work, WorkEditSnapshot } from "@mimimilli/shared";
+import type { Work } from "@mimimilli/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WorkPage } from "../../src/features/library/ui/preview/WorkPage";
-import { buildWork, buildWorkEditSnapshotOf, testUuid } from "../helpers/builders";
+import { buildWork, testUuid } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
 
-const { playWork, resumeWork, togglePlay, rootState } = vi.hoisted(() => ({
+const { playWork, resumeWork, togglePlay } = vi.hoisted(() => ({
   playWork: vi.fn(),
   resumeWork: vi.fn(),
   togglePlay: vi.fn(),
-  rootState: { folder: "/library", snapshot: null as WorkEditSnapshot | null },
 }));
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
@@ -46,13 +45,9 @@ vi.mock("../../src/features/library/ui/preview/WorkInfoPanel", () => ({
 vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
   WorkStatusWarnings: () => null,
 }));
-vi.mock("../../src/entities/settings/useSettingsQuery", () => ({
-  useRootFolder: () => rootState.folder,
-  useRootFolderOrNull: () => rootState.folder,
-}));
 vi.mock("../../src/features/library/ui/preview/useWorkPageEditor", () => ({
   useWorkPageEditor: (work: Work) => ({
-    snapshot: rootState.snapshot,
+    snapshot: null,
     blockedMessage: null,
     canEditSource: false,
     projection: null,
@@ -66,8 +61,6 @@ vi.mock("../../src/features/library/ui/preview/useWorkPageEditor", () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  rootState.folder = "/library";
-  rootState.snapshot = null;
 });
 
 const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -177,17 +170,6 @@ describe("WorkPage: 再生ボタンの状態導出", () => {
     renderDetail({ work, playingTrackIndex: null });
     const bar = screen.getByRole("progressbar", { name: "再開位置" });
     expect(bar.getAttribute("aria-valuenow")).toBe("1");
-  });
-});
-
-describe("WorkPage: ルートの再設定直後の描画", () => {
-  it("設定のルートだけが先に替わっても、旧ルート配下の作品と編集 snapshot を例外なく描画する", () => {
-    const work = makeWork();
-    rootState.folder = "/another-root";
-    rootState.snapshot = buildWorkEditSnapshotOf(work);
-
-    expect(() => renderDetail({ work })).not.toThrow();
-    expect(screen.getByRole("button", { name: "最初から再生" })).toBeInTheDocument();
   });
 });
 

@@ -33,11 +33,7 @@ import { useDownloadLibraryExport } from "../features/library/useDownloadLibrary
 import { startRootReconfiguration } from "../entities/settings/api";
 import { runStartRootReconfiguration } from "./model/runStartRootReconfiguration";
 import { useRootReconfigurationController } from "./model/useRootReconfigurationController";
-import {
-  useSettingsQuery,
-  useRootFolderOrNull,
-  requireRootFolder,
-} from "../entities/settings/useSettingsQuery";
+import { useSettingsQuery } from "../entities/settings/useSettingsQuery";
 import { openPathInFilesAtom } from "../entities/file-system/model/navigationAtoms";
 import { openWorkPageAtom } from "../entities/work/model/navigationActions";
 
@@ -51,7 +47,6 @@ export default function App() {
   // ── Settings ─────────────────────────────────────────────
   const settingsQuery = useSettingsQuery();
   const settings = settingsQuery.data;
-  const rootFolderOrNull = useRootFolderOrNull();
   // 再試行中（isPending===true・error===null に巻き戻る）でも起動エラー画面の文脈を保つため、
   // 直近のエラーを保持する。成功したら破棄する
   const [lastStartupError, setLastStartupError] = useState<unknown>(undefined);
@@ -107,10 +102,10 @@ export default function App() {
 
   const handleOpenScanProblemInFiles = useCallback(
     (path: WorkspacePath) => {
-      openPathInFiles({ path, root: requireRootFolder(rootFolderOrNull) });
+      openPathInFiles({ path });
       setActiveModal(null);
     },
-    [openPathInFiles, rootFolderOrNull, setActiveModal],
+    [openPathInFiles, setActiveModal],
   );
 
   const handleOpenScanWorkPage = useCallback(
