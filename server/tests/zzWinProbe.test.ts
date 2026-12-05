@@ -155,8 +155,17 @@ test("openDb probe", () => {
       userPath: join(dir, "user.db"),
     });
     db.close();
-    const files = ["catalog.db", "catalog.db-wal", "catalog.db-shm", "user.db", "user.db-wal", "user.db-shm"];
-    console.log(`PROBE K files after close: ${files.filter((f) => existsSync(join(dir, f))).join(",")}`);
+    const files = [
+      "catalog.db",
+      "catalog.db-wal",
+      "catalog.db-shm",
+      "user.db",
+      "user.db-wal",
+      "user.db-shm",
+    ];
+    console.log(
+      `PROBE K files after close: ${files.filter((f) => existsSync(join(dir, f))).join(",")}`,
+    );
     for (const f of files) {
       try {
         rmSync(join(dir, f));
