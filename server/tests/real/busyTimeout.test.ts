@@ -97,7 +97,7 @@ async function runContendedWrite(input: BusyTimeoutWriteInput): Promise<{
     await attempting;
     await new Promise((resolve) => setTimeout(resolve, LOCK_HOLD_MS));
     locker.exec("COMMIT");
-    locker.close();
+    locker.close(true);
 
     return await resultPromise;
   } finally {
