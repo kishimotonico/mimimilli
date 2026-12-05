@@ -75,12 +75,16 @@ test("再生オプションで A-B を設定するとボタンが点灯しシー
   await expect(menu).toBeVisible();
   await expect(itemA).toHaveText(/\d+:\d{2}$/);
   const pointA = parseClock((await itemA.innerText()).match(/(\d+(?::\d{2})+)$/)?.[1] ?? "");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await popup.locator(".mle-popup__seek").focus();
+  await page.keyboard.press("ArrowRight");
   await expect
-    .poll(
-      async () => parseClock(await popup.locator(".mle-popup__time-row span").first().innerText()),
-      { timeout: 20_000 },
+    .poll(async () =>
+      parseClock(await popup.locator(".mle-popup__time-row span").first().innerText()),
     )
     .toBeGreaterThan(pointA);
+  await options.click();
   await menu.getByRole("menuitem", { name: /B を設定/ }).click();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
