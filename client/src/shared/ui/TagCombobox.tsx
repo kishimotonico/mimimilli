@@ -196,11 +196,17 @@ export default function TagCombobox({
     return () => window.removeEventListener("keydown", handle, true);
   }, [latest]);
 
+  const initialFocusDone = useRef(false);
   useEffect(() => {
-    if (!focusOnMount || disabled) return;
+    if (!focusOnMount || disabled || initialFocusDone.current) return;
 
     const frameId = requestAnimationFrame(() => {
-      inputRef.current?.focus({ preventScroll: true });
+      const input = inputRef.current;
+      if (!input) return;
+      initialFocusDone.current = true;
+      input.focus({ preventScroll: true });
+      // 一部はみ出した入力欄に打つとキャレット調整で祖先がスクロールし、リストが閉じるため先に収める
+      input.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
 
     return () => cancelAnimationFrame(frameId);
