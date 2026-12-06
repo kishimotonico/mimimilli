@@ -69,7 +69,7 @@ MIMIMILLI_ADAPTER=fixture PORT=18099 pnpm --filter @mimimilli/server start
 
 unit テストの約束:
 
-- client は API を fetch 境界でモックする（`client/tests/helpers/api.ts` の `mockApi`）。応答は shared のスキーマを parse する `client/tests/helpers/builders.ts` で作る。`entities/*/api` などのモジュールを `vi.mock` で差し替えない。未モックの fetch はテストを失敗させる（`client/tests/unit/setup.ts`）
+- client は API を fetch 境界でモックする（`client/tests/helpers/api.ts` の `mockApi`）。応答は shared のスキーマを parse する `client/tests/helpers/builders.ts` で作る。`entities/*/api` などのモジュールを `vi.mock` でも `vi.spyOn` でも差し替えない。止める必要がある応答は、ルートのハンドラーが手動で解放する promise を返す。未モックの fetch はテストを失敗させる（`client/tests/unit/setup.ts`）
 - server の HTTP の振る舞いは、`server/tests/helpers/contractHarness.ts` の `defineContract` で fixture と real の両 adapter に同じ期待値を通す。adapter の戻り値を差し替えないと作れない状況だけ fixture ベースのスタブで書く
 
 smokeテストの注意:
