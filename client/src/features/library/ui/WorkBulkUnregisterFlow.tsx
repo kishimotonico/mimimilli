@@ -6,7 +6,7 @@ import { useLatest } from "../../../shared/lib/useLatest";
 import { viewSelectionScopeKey } from "../../../entities/library/model/folderWorksRequest";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useWorkSelection } from "../../../entities/library/model/useWorkSelection";
-import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
+import { useLibraryBulkActions } from "../../../widgets/work-list/ui/WorkBulkActionsProvider";
 import { useUnregisterAftermath } from "./useUnregisterAftermath";
 
 interface WorkBulkUnregisterFlowProps {

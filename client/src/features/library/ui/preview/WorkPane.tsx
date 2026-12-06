@@ -9,15 +9,18 @@ import { getWorkStatusLabel } from "../../../../entities/work/workStatusLabel";
 import { cn } from "../../../../shared/lib/cn";
 import Button from "../../../../shared/ui/Button";
 import { I } from "../../../../shared/ui/Icon";
-import { useWorkPlayback } from "./useWorkPlayback";
-import { useWorkUnregisterConfirm } from "./useWorkUnregisterConfirm";
-import { workTitleScale } from "./workTitleScale";
-import { WorkBookmarkButton, WorkBookmarkError } from "./WorkBookmarkButton";
-import { WorkHeroCover } from "./WorkHeroCover";
-import { WorkStatusWarnings } from "./WorkStatusWarnings";
-import { WorkSummaryRow } from "./WorkSummaryRow";
-import { WorkTags } from "./WorkTags";
-import { WorkTrackList } from "./WorkTrackList";
+import { useWorkPlayback } from "../../../../widgets/work-detail/ui/useWorkPlayback";
+import { useWorkUnregisterConfirm } from "../../../../widgets/work-detail/ui/useWorkUnregisterConfirm";
+import { workTitleScale } from "../../../../widgets/work-detail/ui/workTitleScale";
+import {
+  WorkBookmarkButton,
+  WorkBookmarkError,
+} from "../../../../widgets/work-detail/ui/WorkBookmarkButton";
+import { WorkHeroCover } from "../../../../widgets/work-detail/ui/WorkHeroCover";
+import { WorkStatusWarnings } from "../../../../widgets/work-detail/ui/WorkStatusWarnings";
+import { WorkSummaryRow } from "../../../../widgets/work-detail/ui/WorkSummaryRow";
+import { WorkTags } from "../../../../widgets/work-detail/ui/WorkTags";
+import { WorkTrackList } from "../../../../widgets/work-detail/ui/WorkTrackList";
 
 interface WorkPaneProps {
   work: Work;

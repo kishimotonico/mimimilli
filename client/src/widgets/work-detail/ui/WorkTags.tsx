@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import type { NormalizedTag, Work } from "@mimimilli/shared";
-import { sortTagsForDisplay } from "../../../../entities/work/sortTagsForDisplay";
-import Tag from "../../../../entities/work/ui/Tag";
-import { useTagPrefixes } from "../../../../entities/tag/useTagPrefixes";
-import { tagPrefixDefinition } from "../../../../entities/tag/tagPrefixDefinition";
-import ConfirmDialog from "../../../../shared/ui/dialog/ConfirmDialog";
+import { sortTagsForDisplay } from "../../../entities/work/sortTagsForDisplay";
+import Tag from "../../../entities/work/ui/Tag";
+import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
+import { tagPrefixDefinition } from "../../../entities/tag/tagPrefixDefinition";
+import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { TagAddPopover } from "./TagAddPopover";
 
 // 先頭に出すタグの数。残りは「+N」を押すと全部出る。

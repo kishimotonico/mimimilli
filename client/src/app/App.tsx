@@ -24,7 +24,7 @@ import StartupErrorScreen from "./ui/StartupErrorScreen";
 import SmartFolderDialogHost from "../features/library/ui/SmartFolderDialogHost";
 import LibrarySidebar from "../features/library/ui/LibrarySidebar";
 import { LibraryNavigationProvider } from "../entities/library/model/LibraryNavigationProvider";
-import { LibraryBulkActionsProvider } from "../features/library/ui/LibraryBulkActionsProvider";
+import { LibraryBulkActionsProvider } from "../widgets/work-list/ui/WorkBulkActionsProvider";
 import GlobalToast from "./ui/GlobalToast";
 import AppModals from "./ui/AppModals";
 import { activeModalAtom } from "../shared/model/activeModalAtom";

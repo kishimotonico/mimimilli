@@ -1,16 +1,16 @@
 // 詳細パネルの再生スプリットボタン。主ボタン1つに再生アクションを集約し、
 // 隣の▾から「最初から再生」を選べる（履歴あり/再生中のときのみ意味を持つ）。
 
-import WithTooltip from "../../../../shared/ui/tooltip/WithTooltip";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { Menu } from "@ark-ui/react/menu";
-import { I, type IconFC } from "../../../../shared/ui/Icon";
+import { I, type IconFC } from "../../../shared/ui/Icon";
 import {
   MenuPopup,
   MotionMenuRoot,
   MotionMenuTrigger,
   useMotionMenu,
-} from "../../../../shared/ui/menu/MotionMenu";
-import { MENU_LABEL_CLASS, menuItemClass } from "../../../../shared/ui/menu/menuStyles";
+} from "../../../shared/ui/menu/MotionMenu";
+import { MENU_LABEL_CLASS, menuItemClass } from "../../../shared/ui/menu/menuStyles";
 
 interface WorkPlayButtonProps {
   hasResume: boolean;

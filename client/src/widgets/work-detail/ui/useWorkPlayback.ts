@@ -1,8 +1,8 @@
 import type { Work } from "@mimimilli/shared";
-import { usePlayWork } from "../../../../entities/player/model/usePlayWork";
-import { usePlayerActions } from "../../../../entities/player/model/usePlayerActions";
-import { computeResumeProgressRatio } from "../../../../entities/work/resumeProgress";
-import { formatTime } from "../../../../shared/lib/format";
+import { usePlayWork } from "../../../entities/player/model/usePlayWork";
+import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
+import { computeResumeProgressRatio } from "../../../entities/work/resumeProgress";
+import { formatTime } from "../../../shared/lib/format";
 
 /** 作品ページと右ペインが共有する、再生まわりの導出値と操作。 */
 export function useWorkPlayback(

@@ -6,7 +6,7 @@ import {
   LibraryBulkActionsProvider,
   useLibraryBulkActions,
   type LibraryBulkActions,
-} from "../../src/features/library/ui/LibraryBulkActionsProvider";
+} from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 
 const mocks = vi.hoisted(() => ({
   bookmark: vi.fn(),

@@ -1,14 +1,14 @@
 import { useRef, useState, type Ref } from "react";
 import { normalizeTag } from "@mimimilli/shared";
-import { I } from "../../../../shared/ui/Icon";
-import IconButton from "../../../../shared/ui/IconButton";
-import TagCombobox from "../../../../shared/ui/TagCombobox";
+import { I } from "../../../shared/ui/Icon";
+import IconButton from "../../../shared/ui/IconButton";
+import TagCombobox from "../../../shared/ui/TagCombobox";
 import {
   MotionPopoverRoot,
   MotionPopoverTrigger,
   PopoverPopup,
   useMotionPopover,
-} from "../../../../shared/ui/popover/MotionPopover";
+} from "../../../shared/ui/popover/MotionPopover";
 
 interface TagAddPopoverProps {
   suggestions: string[];

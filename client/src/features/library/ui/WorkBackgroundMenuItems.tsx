@@ -11,7 +11,7 @@ import {
 import { libraryViewModeAtom } from "../model/atoms";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useSaveSearch } from "../model/useSaveSearch";
-import type { WorkBackgroundMenuContext } from "./workResultsProps";
+import type { WorkBackgroundMenuContext } from "../../../widgets/work-list/ui/workResultsProps";
 
 const VIEW_MODES: { value: ViewMode; label: string }[] = [
   { value: "list", label: "リスト" },

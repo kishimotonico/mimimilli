@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useRevealSelectedWork } from "../../src/features/library/ui/useRevealSelectedWork";
+import { useRevealSelectedWork } from "../../src/widgets/work-list/ui/useRevealSelectedWork";
 
 type Props = Parameters<typeof useRevealSelectedWork>[0];
 

@@ -16,7 +16,10 @@ import {
   MENU_SEPARATOR_CLASS,
   menuItemClass,
 } from "../../../../shared/ui/menu/menuStyles";
-import { WorkBookmarkButton, WorkBookmarkError } from "./WorkBookmarkButton";
+import {
+  WorkBookmarkButton,
+  WorkBookmarkError,
+} from "../../../../widgets/work-detail/ui/WorkBookmarkButton";
 
 interface WorkPageActionsProps {
   work: Work;

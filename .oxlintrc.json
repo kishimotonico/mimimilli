@@ -186,6 +186,114 @@
       }
     },
     {
+      "files": ["**/client/src/widgets/work-detail/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/features/**",
+                  "../features/**",
+                  "../../features/**",
+                  "../../../features/**",
+                  "../../../../features/**",
+                  "../../../../../features/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/work-list/**",
+                  "../work-list/**",
+                  "../../work-list/**",
+                  "../../../work-list/**",
+                  "../../../../work-list/**",
+                  "../../../../../work-list/**"
+                ],
+                "message": "widgets/work-detail から widgets/work-list への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/client/src/widgets/work-list/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/features/**",
+                  "../features/**",
+                  "../../features/**",
+                  "../../../features/**",
+                  "../../../../features/**",
+                  "../../../../../features/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/work-detail/**",
+                  "../work-detail/**",
+                  "../../work-detail/**",
+                  "../../../work-detail/**",
+                  "../../../../work-detail/**",
+                  "../../../../../work-detail/**"
+                ],
+                "message": "widgets/work-list から widgets/work-detail への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/client/src/features/dlsite/**"],
       "rules": {
         "no-restricted-imports": [

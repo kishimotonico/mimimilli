@@ -9,7 +9,7 @@ import {
   formatDlsiteSummary,
   formatLastPlayed,
 } from "../../src/features/library/ui/preview/workInfoFormat";
-import { workTitleScale } from "../../src/features/library/ui/preview/workTitleScale";
+import { workTitleScale } from "../../src/widgets/work-detail/ui/workTitleScale";
 import { apiError, mockApi } from "../helpers/api";
 import { buildSettings, buildWork } from "../helpers/builders";
 

@@ -6,7 +6,7 @@ import { NO_AUTOFILL_PROPS } from "../../../../shared/ui/noAutofill";
 import { isComposingKey } from "../../../../shared/ui/layer/keys";
 import { useInlineEditKeyDown } from "../../../../shared/ui/useInlineEditKeyDown";
 import { SAVING_BUSY_MESSAGE, type WorkPageEditor } from "./useWorkPageEditor";
-import { workTitleScale } from "./workTitleScale";
+import { workTitleScale } from "../../../../widgets/work-detail/ui/workTitleScale";
 
 interface WorkTitleEditorProps {
   title: string;

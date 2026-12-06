@@ -6,8 +6,8 @@ import {
   isDlsiteParseFailed,
   isRjCodeMissing,
 } from "@mimimilli/shared";
-import { I } from "../../../../shared/ui/Icon";
-import Button from "../../../../shared/ui/Button";
+import { I } from "../../../shared/ui/Icon";
+import Button from "../../../shared/ui/Button";
 
 interface WorkStatusWarningsProps {
   work: Work;

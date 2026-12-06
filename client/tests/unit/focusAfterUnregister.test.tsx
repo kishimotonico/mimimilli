@@ -1,12 +1,12 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { afterEach, describe, expect, it } from "vitest";
-import { focusListOnReturnAtom } from "../../src/features/library/model/focusListOnReturnAtom";
-import { useFocusListOnReturn } from "../../src/features/library/ui/useFocusListOnReturn";
+import { focusListOnReturnAtom } from "../../src/widgets/work-list/model/focusListOnReturnAtom";
+import { useFocusListOnReturn } from "../../src/widgets/work-list/ui/useFocusListOnReturn";
 import {
   focusListAfterFailedRemoval,
   focusListAfterRemoval,
-} from "../../src/features/library/ui/focusListEntry";
+} from "../../src/widgets/work-list/ui/focusListEntry";
 import { deselectLibraryWorkIfSelected } from "../../src/entities/library/model/libraryRouteTransitions";
 import type { AppRoute } from "../../src/entities/navigation/model/appRoute";
 

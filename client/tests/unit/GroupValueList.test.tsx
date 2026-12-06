@@ -5,7 +5,7 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import type { GroupBy, GroupValueItem } from "@mimimilli/shared";
 import GroupValueList from "../../src/features/library/ui/GroupValueList";
 import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
-import { workTileSizeAtom } from "../../src/features/library/model/workGridAtoms";
+import { workTileSizeAtom } from "../../src/widgets/work-list/model/workGridAtoms";
 import { buildGroupValueItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 

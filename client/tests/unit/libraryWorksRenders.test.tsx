@@ -6,10 +6,10 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LibraryView from "../../src/features/library/ui/LibraryView";
-import { LibraryBulkActionsProvider } from "../../src/features/library/ui/LibraryBulkActionsProvider";
+import { LibraryBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
 import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
-import { workGridLayoutModeAtom } from "../../src/features/library/model/workGridAtoms";
+import { workGridLayoutModeAtom } from "../../src/widgets/work-list/model/workGridAtoms";
 import type { GridLayoutMode, ViewMode } from "../../src/entities/library/types";
 import { mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
@@ -24,9 +24,9 @@ const spies = vi.hoisted(() => ({
   coverRenders: new Map<string, number>(),
 }));
 
-vi.mock(import("../../src/features/library/model/justifiedLayout"), async (importOriginal) => {
+vi.mock(import("../../src/widgets/work-list/model/justifiedLayout"), async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("../../src/features/library/model/justifiedLayout")>();
+    await importOriginal<typeof import("../../src/widgets/work-list/model/justifiedLayout")>();
   return {
     ...actual,
     computeJustifiedLayout: (...args: Parameters<typeof actual.computeJustifiedLayout>) => {

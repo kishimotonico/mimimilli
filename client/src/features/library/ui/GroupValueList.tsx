@@ -6,7 +6,7 @@ import { getGroupByIcon, getGroupByLabel } from "../../../entities/library/smart
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
 import { buildGroupValueDisplayRows } from "../model/groupValueDisplayRows";
 import { libraryViewModeAtom } from "../model/atoms";
-import { workTileSizeAtom } from "../model/workGridAtoms";
+import { workTileSizeAtom } from "../../../widgets/work-list/model/workGridAtoms";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import GroupValueRows, { GroupValueRowsHeader } from "./GroupValueRows";
 import GroupValueGrid from "./GroupValueGrid";

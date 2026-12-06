@@ -14,7 +14,7 @@ import {
   useLibraryViewSelect,
 } from "../../../entities/library/model/useLibraryNavigation";
 import { shallowEqual } from "../../../shared/lib/shallowEqual";
-import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
+import { useLibraryBulkActions } from "../../../widgets/work-list/ui/WorkBulkActionsProvider";
 import LibrarySidebarPanel, { type SidebarFolders } from "./LibrarySidebarPanel";
 
 type SidebarViewState =

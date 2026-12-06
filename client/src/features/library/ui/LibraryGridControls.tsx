@@ -3,7 +3,10 @@ import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import Slider from "../../../shared/ui/Slider";
 import { libraryViewModeAtom } from "../model/atoms";
-import { workGridLayoutModeAtom, workTileSizeAtom } from "../model/workGridAtoms";
+import {
+  workGridLayoutModeAtom,
+  workTileSizeAtom,
+} from "../../../widgets/work-list/model/workGridAtoms";
 import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
 import { useLibraryViewSelect } from "../../../entities/library/model/useLibraryNavigation";
 import { clampTileSize, MAX_TILE_SIZE, MIN_TILE_SIZE } from "../../../shared/lib/gridSizing";

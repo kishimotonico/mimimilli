@@ -20,7 +20,7 @@ import { useUnregisterWorkMutation } from "../../../entities/work/model/workMuta
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { WorkPage } from "./preview/WorkPage";
 import { neighborInCachedWorks } from "../../../entities/library/model/neighborInCachedWorks";
-import { focusListOnReturnAtom } from "../model/focusListOnReturnAtom";
+import { focusListOnReturnAtom } from "../../../widgets/work-list/model/focusListOnReturnAtom";
 
 export default function WorkPageView() {
   const workId = useAtomValue(workPageIdAtom);

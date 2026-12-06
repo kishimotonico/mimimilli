@@ -32,7 +32,7 @@ import {
   type CommandResult,
   type WorkPageEditor,
 } from "./useWorkPageEditor";
-import type { SaveResult } from "./WorkTags";
+import type { SaveResult } from "../../../../widgets/work-detail/ui/WorkTags";
 
 const DLSITE_UNDO_LOST_MESSAGE =
   "DLsite情報の適用のあとに作品データが変わったため元に戻せませんでした。";

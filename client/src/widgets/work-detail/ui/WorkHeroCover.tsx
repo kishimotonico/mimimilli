@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import type { Work } from "@mimimilli/shared";
-import CoverImg from "../../../../entities/work/ui/CoverImg";
-import { getCoverImageUrl } from "../../../../entities/work/api";
-import { selectFixedCoverThumbnailWidth } from "../../../../entities/work/ui/coverThumbnailWidth";
-import { resumeProgressBarWidth } from "../../../../entities/work/resumeProgress";
-import Lightbox from "../../../../shared/ui/dialog/Lightbox";
+import CoverImg from "../../../entities/work/ui/CoverImg";
+import { getCoverImageUrl } from "../../../entities/work/api";
+import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
+import { resumeProgressBarWidth } from "../../../entities/work/resumeProgress";
+import Lightbox from "../../../shared/ui/dialog/Lightbox";
 import type { WorkPlayback } from "./useWorkPlayback";
 import { WorkPlayButton } from "./WorkPlayButton";
 

@@ -5,7 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { deselectUnregisteredWorkAtom } from "../../../entities/library/model/navigationActions";
 import { neighborInCachedWorks } from "../../../entities/library/model/neighborInCachedWorks";
-import { focusListAfterFailedRemoval, focusListAfterRemoval } from "./focusListEntry";
+import {
+  focusListAfterFailedRemoval,
+  focusListAfterRemoval,
+} from "../../../widgets/work-list/ui/focusListEntry";
 
 /**
  * 登録解除した作品の後始末（単体・一括で共通）。繰り上がる隣の作品を確定時に決め、返した関数を成功の直後に呼ぶと、

@@ -1,14 +1,14 @@
 import { useRef, useState, type ReactNode } from "react";
 import type { ResolvedTrack } from "@mimimilli/shared";
-import { I } from "../../../../shared/ui/Icon";
-import { formatTime } from "../../../../shared/lib/format";
-import { formatTrackDuration, trackDurationAriaLabel } from "../../../../shared/lib/trackDuration";
-import { cn } from "../../../../shared/lib/cn";
+import { I } from "../../../shared/ui/Icon";
+import { formatTime } from "../../../shared/lib/format";
+import { formatTrackDuration, trackDurationAriaLabel } from "../../../shared/lib/trackDuration";
+import { cn } from "../../../shared/lib/cn";
 import {
   getNextGridIndex,
   isGridArrowKey,
   LIST_ARROW_KEYS,
-} from "../../../../shared/lib/gridNavigation";
+} from "../../../shared/lib/gridNavigation";
 
 interface WorkTrackListProps {
   tracks: ResolvedTrack[];

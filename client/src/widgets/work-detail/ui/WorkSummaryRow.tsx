@@ -1,5 +1,5 @@
 import type { Work } from "@mimimilli/shared";
-import { formatDuration } from "../../../../shared/lib/format";
+import { formatDuration } from "../../../shared/lib/format";
 
 interface WorkSummaryRowProps {
   work: Work;

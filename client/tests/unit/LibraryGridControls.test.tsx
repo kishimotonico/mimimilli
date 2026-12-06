@@ -7,7 +7,7 @@ import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
 import {
   workGridLayoutModeAtom,
   workTileSizeAtom,
-} from "../../src/features/library/model/workGridAtoms";
+} from "../../src/widgets/work-list/model/workGridAtoms";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
 import { seedSmartFolders } from "../helpers/smartFolders";

@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import type { Work } from "@mimimilli/shared";
-import { apiErrorMessage } from "../../../../shared/lib/apiError";
-import ConfirmDialog from "../../../../shared/ui/dialog/ConfirmDialog";
-import { useToast } from "../../../../shared/ui/useToast";
-import type { UnregisterWorkMutation } from "../../../../entities/work/model/workMutations";
+import { apiErrorMessage } from "../../../shared/lib/apiError";
+import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
+import { useToast } from "../../../shared/ui/useToast";
+import type { UnregisterWorkMutation } from "../../../entities/work/model/workMutations";
 
 interface UseWorkUnregisterConfirmOptions {
   work: Work;

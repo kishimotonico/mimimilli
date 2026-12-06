@@ -9,7 +9,7 @@ import { buildScanDiagnostics, buildWorkListItem } from "../helpers/builders";
 import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 
-vi.mock(import("../../src/features/library/ui/LibraryBulkActionsProvider"), () => ({
+vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 

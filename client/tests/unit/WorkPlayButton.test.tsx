@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipHostWrapper } from "../helpers/tooltip";
-import { WorkPlayButton } from "../../src/features/library/ui/preview/WorkPlayButton";
+import { WorkPlayButton } from "../../src/widgets/work-detail/ui/WorkPlayButton";
 
 afterEach(cleanup);
 

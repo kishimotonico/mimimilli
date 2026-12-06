@@ -11,19 +11,22 @@ import { selectFixedCoverThumbnailWidth } from "../../../../entities/work/ui/cov
 import { getWorkStatusLabel } from "../../../../entities/work/workStatusLabel";
 import { cn } from "../../../../shared/lib/cn";
 import { I } from "../../../../shared/ui/Icon";
-import { useWorkPlayback, type WorkPlayback } from "./useWorkPlayback";
+import {
+  useWorkPlayback,
+  type WorkPlayback,
+} from "../../../../widgets/work-detail/ui/useWorkPlayback";
 import { useWorkPlayHistoryClear } from "./useWorkPlayHistoryClear";
-import { useWorkUnregisterConfirm } from "./useWorkUnregisterConfirm";
+import { useWorkUnregisterConfirm } from "../../../../widgets/work-detail/ui/useWorkUnregisterConfirm";
 import { useWorkPageEditor } from "./useWorkPageEditor";
-import { WorkHeroCover } from "./WorkHeroCover";
+import { WorkHeroCover } from "../../../../widgets/work-detail/ui/WorkHeroCover";
 import { WorkInfoPanel } from "./WorkInfoPanel";
 import { WorkPageActions } from "./WorkPageActions";
-import { WorkPlayButton } from "./WorkPlayButton";
-import { WorkStatusWarnings } from "./WorkStatusWarnings";
-import { WorkSummaryRow } from "./WorkSummaryRow";
-import { WorkTags } from "./WorkTags";
+import { WorkPlayButton } from "../../../../widgets/work-detail/ui/WorkPlayButton";
+import { WorkStatusWarnings } from "../../../../widgets/work-detail/ui/WorkStatusWarnings";
+import { WorkSummaryRow } from "../../../../widgets/work-detail/ui/WorkSummaryRow";
+import { WorkTags } from "../../../../widgets/work-detail/ui/WorkTags";
 import { WorkTitleEditor } from "./WorkTitleEditor";
-import { WorkTrackList } from "./WorkTrackList";
+import { WorkTrackList } from "../../../../widgets/work-detail/ui/WorkTrackList";
 import { WorkSourcePatchBlockedNotice } from "./WorkSourcePatchBlockedNotice";
 import { SourceProjectionNotice } from "../../../../entities/work/ui/SourceProjectionNotice";
 

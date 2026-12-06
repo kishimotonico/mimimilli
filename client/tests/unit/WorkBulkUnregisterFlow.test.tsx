@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LibraryResultsPane from "../../src/features/library/ui/LibraryResultsPane";
 import WorkBulkUnregisterFlow from "../../src/features/library/ui/WorkBulkUnregisterFlow";
 import { useUnregisterAftermath } from "../../src/features/library/ui/useUnregisterAftermath";
-import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
+import type { WorkResultsProps } from "../../src/widgets/work-list/ui/workResultsProps";
 import { buildWorkListItem } from "../helpers/builders";
 import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
@@ -19,13 +19,13 @@ const mocks = vi.hoisted(() => ({
   focusListAfterFailedRemoval: vi.fn(),
 }));
 
-vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+vi.mock("../../src/widgets/work-list/ui/WorkBulkActionsProvider", () => ({
   useLibraryBulkActions: () => ({ unregister: mocks.unregister }),
 }));
 vi.mock("../../src/entities/library/model/useWorkSelection", () => ({
   useWorkSelection: () => ({ moveCursorTo: mocks.moveCursorTo }),
 }));
-vi.mock(import("../../src/features/library/ui/focusListEntry"), () => ({
+vi.mock(import("../../src/widgets/work-list/ui/focusListEntry"), () => ({
   focusListAfterRemoval: mocks.focusListAfterRemoval,
   focusListAfterFailedRemoval: mocks.focusListAfterFailedRemoval,
 }));
@@ -41,10 +41,10 @@ function StubResults({ unregister, label }: WorkResultsProps & { label: string }
     </button>
   );
 }
-vi.mock(import("../../src/features/library/ui/WorkGrid"), () => ({
+vi.mock(import("../../src/widgets/work-list/ui/WorkGrid"), () => ({
   default: (props: WorkResultsProps) => <StubResults {...props} label="grid" />,
 }));
-vi.mock(import("../../src/features/library/ui/WorkListPane"), () => ({
+vi.mock(import("../../src/widgets/work-list/ui/WorkListPane"), () => ({
   default: (props: WorkResultsProps) => <StubResults {...props} label="list" />,
 }));
 

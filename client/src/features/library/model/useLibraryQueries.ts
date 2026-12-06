@@ -22,7 +22,7 @@ import {
   folderWorksKey,
   folderWorksParams,
 } from "../../../entities/library/model/folderWorksRequest";
-import type { WorkIdsSource } from "../ui/workResultsProps";
+import type { WorkIdsSource } from "../../../widgets/work-list/ui/workResultsProps";
 import { NO_GROUP_VALUES, useGroupValuesQuery } from "./useGroupValuesQuery";
 
 interface WorksPageParam {

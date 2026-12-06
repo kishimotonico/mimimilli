@@ -1,8 +1,8 @@
 import type { Work } from "@mimimilli/shared";
-import { I } from "../../../../shared/ui/Icon";
-import IconButton from "../../../../shared/ui/IconButton";
-import { apiErrorMessage } from "../../../../shared/lib/apiError";
-import type { BookmarkWorkMutation } from "../../../../entities/work/model/workMutations";
+import { I } from "../../../shared/ui/Icon";
+import IconButton from "../../../shared/ui/IconButton";
+import { apiErrorMessage } from "../../../shared/lib/apiError";
+import type { BookmarkWorkMutation } from "../../../entities/work/model/workMutations";
 
 interface WorkBookmarkButtonProps {
   work: Work;

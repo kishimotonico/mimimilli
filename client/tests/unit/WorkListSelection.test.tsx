@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import userEvent from "@testing-library/user-event";
 import { CancelledError } from "@tanstack/react-query";
-import WorkListPane from "../../src/features/library/ui/WorkListPane";
+import WorkListPane from "../../src/widgets/work-list/ui/WorkListPane";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
 import type { ResolvedLibraryView, WorksView } from "../../src/entities/library/resolveLibraryView";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
@@ -14,7 +14,7 @@ import {
   folderWorksParams,
   viewSelectionScopeKey,
 } from "../../src/entities/library/model/folderWorksRequest";
-import type { WorkIdsSource } from "../../src/features/library/ui/workResultsProps";
+import type { WorkIdsSource } from "../../src/widgets/work-list/ui/workResultsProps";
 import { workSelectionAtom } from "../../src/entities/library/model/workSelectionAtoms";
 import { useReconcileWorkSelection } from "../../src/entities/library/model/useWorkSelection";
 import { buildWorksView } from "./fixtures/libraryNav";
@@ -31,7 +31,7 @@ vi.mock("../../src/shared/ui/useMediaQuery", async (importOriginal) => ({
   useMediaQuery: () => mobile.value,
 }));
 
-vi.mock(import("../../src/features/library/ui/LibraryBulkActionsProvider"), () => ({
+vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 

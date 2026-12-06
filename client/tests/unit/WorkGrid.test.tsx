@@ -3,12 +3,12 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider, createStore } from "jotai";
 import type { WorkListItem } from "@mimimilli/shared";
-import WorkGrid from "../../src/features/library/ui/WorkGrid";
-import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
+import WorkGrid from "../../src/widgets/work-list/ui/WorkGrid";
+import type { WorkResultsProps } from "../../src/widgets/work-list/ui/workResultsProps";
 import {
   workGridLayoutModeAtom,
   workTileSizeAtom,
-} from "../../src/features/library/model/workGridAtoms";
+} from "../../src/widgets/work-list/model/workGridAtoms";
 import type { GridLayoutMode } from "../../src/entities/library/types";
 import { seedLibraryRoute } from "../helpers/route";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
@@ -18,7 +18,7 @@ import { buildWorkListItem } from "../helpers/builders";
 
 const playWork = vi.hoisted(() => vi.fn());
 
-vi.mock(import("../../src/features/library/ui/LibraryBulkActionsProvider"), () => ({
+vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 

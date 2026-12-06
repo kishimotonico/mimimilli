@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { TagAddPopover } from "../../src/features/library/ui/preview/TagAddPopover";
+import { TagAddPopover } from "../../src/widgets/work-detail/ui/TagAddPopover";
 
 describe("TagAddPopover", () => {
   it("候補のクリックで確定する", async () => {

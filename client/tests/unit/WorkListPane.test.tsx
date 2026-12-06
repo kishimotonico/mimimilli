@@ -2,13 +2,13 @@ import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { WorkListItem } from "@mimimilli/shared";
-import WorkListPane from "../../src/features/library/ui/WorkListPane";
-import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
+import WorkListPane from "../../src/widgets/work-list/ui/WorkListPane";
+import type { WorkResultsProps } from "../../src/widgets/work-list/ui/workResultsProps";
 import { seedLibraryRoute } from "../helpers/route";
 import { buildWorkListItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
-vi.mock(import("../../src/features/library/ui/LibraryBulkActionsProvider"), () => ({
+vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 
