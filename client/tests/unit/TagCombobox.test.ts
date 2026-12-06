@@ -107,14 +107,14 @@ describe("getTagComboboxOptions", () => {
   });
 
   it("does not show create option when the input cannot be normalized to a tag", () => {
-    expect(getTagComboboxOptions("a//b", ["ASMR"])).toEqual([]);
+    expect(getTagComboboxOptions("a/", ["ASMR"])).toEqual([]);
   });
 });
 
 describe("buildTagIndex / matchTagOptions", () => {
   it("索引は正規化済みで、空・重複・正規化できない候補を除く（先に出た表記を残す）", () => {
     expect(
-      buildTagIndex(["ASMR", " asmr ", "", "睡眠用", "a//b"]).map(({ tag, normalized }) => ({
+      buildTagIndex(["ASMR", " ASMR ", "", "睡眠用", "a/"]).map(({ tag, normalized }) => ({
         tag,
         normalized,
       })),
@@ -126,9 +126,10 @@ describe("buildTagIndex / matchTagOptions", () => {
 
   it("同じ索引で入力だけを替えて照合でき、除外タグの集合は正規化して照合する", () => {
     const index = buildTagIndex(["ASMR", "Relax ASMR", "睡眠用"]);
-    const excluded = normalizedTagSet(["asmr"]);
+    const excluded = normalizedTagSet(["ASMR", "a/"]);
+    expect([...excluded]).toEqual(["ASMR"]);
 
-    expect(matchTagOptions(index, excluded, "asmr")).toEqual([
+    expect(matchTagOptions(index, excluded, "ASMR")).toEqual([
       { kind: "suggestion", value: "Relax ASMR" },
     ]);
     expect(matchTagOptions(index, excluded, "睡眠")).toEqual([
