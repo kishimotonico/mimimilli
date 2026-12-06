@@ -16,7 +16,9 @@ async function audioUrl(harness: ContractHarness): Promise<string> {
 async function totalSize(harness: ContractHarness, url: string): Promise<number> {
   const whole = await harness.request(url);
   assert.equal(whole.status, 200);
-  return Number(whole.headers.get("content-length"));
+  const size = Number(whole.headers.get("content-length"));
+  await whole.body?.cancel();
+  return size;
 }
 
 contract("開放端Rangeは上限チャンクサイズで打ち切った206を返す", async (harness) => {

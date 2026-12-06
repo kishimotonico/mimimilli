@@ -4,7 +4,7 @@ title: 重複して同じ振る舞いを検査しているテストと、低価�
 status: To Do
 assignee: []
 created_date: '2026-12-06 01:38'
-updated_date: '2026-12-06 12:17'
+updated_date: '2026-12-06 12:31'
 labels:
   - test
   - cleanup
@@ -35,4 +35,6 @@ doc-17 の T1・T2・T3・T6・T7・T11。ページングを real の約210件�
 TASK-561 の統合で行番号がずれた: check-layer-boundaries.test.mjs:214 → :241、GroupValueList.test.tsx:82 → :83。features/library の多くは widgets/work-list・widgets/work-detail・features/work-page・entities/library へ移った
 
 server 分の計測（cd server && bun test tests --parallel を3回、Ran の中央値）: 削除前 21.54s（21.72/21.54/20.59、1527 pass・168 files）、削除後 23.30s（23.30/23.57/21.38、1517 pass・171 files）。件数は減ったが所要は誤差の範囲で増えた。ページングを小さな limit にした分は軽くなったが、DLsite の実体は :memory: 化でも総時間に出なかった。client 分は 567 の後に足す。
+
+削ったテストと残す先（server）: DLsite の「mimimilli.json 書込み権限に依存しない」の1本は残す先が無い。残さない（取得が meta を書かないことは dlsite.test.ts の bytes 比較が縛る）。ほかの重複（カバー先取り・カバー失敗・apply のカバーキャッシュ）の残す先は dlsiteFetchProduct.test.ts:111・143 と dlsiteNoImplicitFetch.test.ts:226。
 <!-- SECTION:NOTES:END -->

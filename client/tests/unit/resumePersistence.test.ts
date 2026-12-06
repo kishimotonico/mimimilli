@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useResumePersistenceController } from "../../src/features/player/model/useResumePersistence";
 import { PlayerController } from "../../src/entities/player/model/playerController";
@@ -144,15 +144,30 @@ describe("resume persistence port", () => {
     });
   });
 
-  it("5秒ごとの interval 保存は成功しても詳細を書かず、pause の保存は書く", async () => {
+  it("5秒ごとの interval 保存は成功しても詳細を差し替えず stale にするだけで、描き直さない。pause の保存は差し替える", async () => {
     const { queryClient, wrapper } = queryWrapper();
     const detail = buildWork({ id: "work-1", resume: null });
     queryClient.setQueryData(WORK_QUERY_KEYS.detail("work-1"), detail);
+    let renders = 0;
+    renderHook(
+      () => {
+        renders += 1;
+        return useQuery({
+          queryKey: WORK_QUERY_KEYS.detail("work-1"),
+          queryFn: () => detail,
+          staleTime: Infinity,
+        }).data?.title;
+      },
+      { wrapper },
+    );
     const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
     const resume = { playlistId, trackId: track.id, offsetSec: 12 };
+    const rendersBefore = renders;
 
     await act(() => result.current.enqueueResumeSave("work-1", resume, "interval"));
     expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail("work-1"))).toBe(detail);
+    expect(queryClient.getQueryState(WORK_QUERY_KEYS.detail("work-1"))?.isInvalidated).toBe(true);
+    expect(renders).toBe(rendersBefore);
     expect(api.requestsTo(RESUME_ROUTE)).toHaveLength(1);
 
     await act(() => result.current.enqueueResumeSave("work-1", resume, "pause"));

@@ -2,7 +2,10 @@ import { useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ResumeBody } from "@mimimilli/shared";
 import { saveResumePosition } from "../../../entities/work/api";
-import { updateCachesAfterResumeSave } from "../../../entities/work/model/workCacheUpdates";
+import {
+  markWorkDetailStaleAfterResumeSave,
+  updateCachesAfterResumeSave,
+} from "../../../entities/work/model/workCacheUpdates";
 import { isResolvedTrack, toTrackRelativeTime } from "../../../entities/player/model/trackTime";
 import type { LoadedTrack } from "../../../entities/player/model/loadedTrack";
 import type {
@@ -19,8 +22,8 @@ interface UseResumePersistenceOptions {
 /** 保存のきっかけ。completed は聴了、flush は離脱時などの明示的な保存 */
 export type ResumeSaveTrigger = ResumeSaveReason | "completed" | "flush";
 
-/** 5秒ごとの保存で詳細を入れ替えると、再生中に作品ページ全体が描き直される。節目の保存だけキャッシュへ書く */
-function writesCache(trigger: ResumeSaveTrigger): boolean {
+/** 5秒ごとの保存で詳細を入れ替えると、再生中に作品ページ全体が描き直される。節目の保存だけ詳細を差し替え、定期の保存は stale にするだけ */
+function replacesDetail(trigger: ResumeSaveTrigger): boolean {
   return trigger !== "interval";
 }
 
@@ -37,7 +40,8 @@ export function useResumePersistenceController({
       const save = () =>
         saveResumePosition(workId, resume)
           .then(() => {
-            if (writesCache(trigger)) updateCachesAfterResumeSave(queryClient, workId, resume);
+            if (replacesDetail(trigger)) updateCachesAfterResumeSave(queryClient, workId, resume);
+            else markWorkDetailStaleAfterResumeSave(queryClient, workId);
           })
           .catch(() => {});
       const currentSave = savePromiseRef.current;

@@ -59,6 +59,17 @@ smallLibrary(
   },
 );
 
+smallLibrary(
+  "added-desc（追加日時が同順位）でも、ページの連結で重複・欠落がない",
+  async (harness) => {
+    const pages = await allPages(harness, "added-desc");
+
+    const ids = pages.flatMap((page) => page.items.map((work) => work.id));
+    assert.equal(ids.length, SMALL_TOTAL);
+    assert.equal(new Set(ids).size, SMALL_TOTAL);
+  },
+);
+
 smallLibrary("random の並びも、seed が同じならページの連結で重複・欠落がない", async (harness) => {
   const pages = await allPages(harness, "random", "&seed=3", "random");
 

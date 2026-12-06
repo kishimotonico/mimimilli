@@ -237,6 +237,15 @@ export function updateCachesAfterResumeSave(
   });
 }
 
+/** 再生中の定期的な再開位置の保存が成功した後。詳細は差し替えず stale にするだけで、開いている作品ページを描き直さない（次の表示で取り直す） */
+export function markWorkDetailStaleAfterResumeSave(queryClient: QueryClient, workId: string): void {
+  void queryClient.invalidateQueries({
+    queryKey: WORK_QUERY_KEYS.detail(workId),
+    exact: true,
+    refetchType: "none",
+  });
+}
+
 /** 最終再生の更新が成功した後。詳細の lastPlayedAt をサーバーが決めた値へ差し替え、件数を取り直す。
  *  一覧とグループの値は取り直さず stale にするだけで、再生中に開いている並びを動かさない（次の表示で取り直す） */
 export async function updateCachesAfterLastPlayed(
@@ -244,7 +253,7 @@ export async function updateCachesAfterLastPlayed(
   workId: string,
   lastPlayedAt: string,
 ): Promise<void> {
-  // 応答の順序が入れ替わっても、古い時刻で上書きしない（ISO 文字列は辞書順が時刻順）
+  // 応答の順序が入れ替わっても、古い時刻で上書きしない。サーバーは toISOString で書くので、文字列の辞書順が時刻順になる
   queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
     prev && (prev.lastPlayedAt === null || lastPlayedAt > prev.lastPlayedAt)
       ? { ...prev, lastPlayedAt }
