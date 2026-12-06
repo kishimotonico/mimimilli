@@ -5,7 +5,6 @@ import {
   isCoverUnmeasured,
   projectCoverKind,
   withNormalizeTagBatchCache,
-  workPlacementOf,
 } from "@mimimilli/shared";
 import type {
   GroupSortId,
@@ -31,7 +30,7 @@ import { compileCondition } from "./conditionSql.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
 import { logDataIntegritySkips } from "./dataIntegrity.ts";
 import type { Db } from "./db.ts";
-import { tags, workDlsite, workTags, works } from "./catalogSchema.ts";
+import { tags, workTags, works } from "./catalogSchema.ts";
 import {
   likeDescendantsPrefix,
   likeStrictDescendantPrefixSql,
@@ -49,58 +48,27 @@ import {
   groupValueSql,
   chunk,
   inClausePlaceholders,
-  JOINED_WORKS_SELECT,
   SQLITE_IN_CHUNK_SIZE,
+  WORK_DETAIL_SELECT,
+  WORK_LIST_SELECT,
   WORKS_QUERY_FROM,
   worksOrderSql,
 } from "./workQuerySql.ts";
 import {
-  type GroupValueRow,
+  groupValueRowsSchema,
   type ListSummariesResult,
-  mapRawWorkRows,
-  parseDlsiteStateJson,
-  type RawPlaylistRow,
-  type RawSummaryListRow,
-  type RawWorkListRow,
-  type RawWorkRow,
-  type SummaryRow,
-  validateWorkRow,
-  rowToWorkListItem,
-  type WorkDetailParts,
-  type WorkRow,
+  parseStoredWorkDetailRow,
+  parseStoredWorkRow,
   PersistentDataError,
+  type RawPlaylistRow,
+  toWorkListItem,
+  toWorkSummary,
+  type WorkDetailParts,
+  workRowIdOf,
 } from "./workRowMapping.ts";
 import { deriveCoverVersion } from "../../adapter/media.ts";
 
-type GroupValueCoverJson = Omit<GroupValueItem["covers"][number], "version"> & {
-  sourceSize: number;
-  sourceMtimeMs: number;
-};
-
 const queryWorksLogger = getCategoryLogger("http");
-
-const WORK_LIST_ROW_SELECT = `
-        SELECT
-          works.id,
-          works.title,
-          works.cover_image AS coverImage,
-          works.cover_width AS coverWidth,
-          works.cover_height AS coverHeight,
-          works.cover_source_size AS coverSourceSize,
-          works.cover_source_mtime_ms AS coverSourceMtimeMs,
-          works.status,
-          works.total_duration_sec AS totalDurationSec,
-          works.track_count AS trackCount,
-          works.physical_path AS physicalPath,
-          works.meta_path AS metaPath,
-          works.error_message AS errorMessage,
-          works.urls_json AS urlsJson,
-          work_states.added_at AS addedAt,
-          work_states.bookmarked,
-          work_states.last_played_at AS lastPlayedAt,
-          work_dlsite.state_json AS dlsiteStateJson
-        ${WORKS_QUERY_FROM}
-        LEFT JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id`;
 
 function previousPathOf(root: string, physicalPath: string): WorkspacePath | null {
   return relativeWithinRoot(physicalPath, root);
@@ -138,24 +106,6 @@ export class WorkQueryRepository {
       else map.set(r.workId, [r.name]);
     }
     return map;
-  }
-
-  private joinedWorks(whereSql = "", ...parameters: string[]): WorkRow[] {
-    const sql = `${JOINED_WORKS_SELECT} ${whereSql}`;
-    const rows =
-      parameters.length > 0
-        ? this.db.sqlite.query(sql).all(...parameters)
-        : this.db.sqlite.query(sql).all();
-    return mapRawWorkRows(rows as RawWorkRow[]);
-  }
-
-  private dlsiteState(workId: string) {
-    const row = this.db.catalog
-      .select()
-      .from(workDlsite)
-      .where(eq(workDlsite.workId, workId))
-      .get();
-    return parseDlsiteStateJson(workId, row?.stateJson ?? null);
   }
 
   private playlistsForWork(workId: string): RawPlaylistRow[] {
@@ -224,54 +174,24 @@ export class WorkQueryRepository {
   }
 
   fetchWorkDetail(id: string): WorkDetailParts | null {
-    const row = this.joinedWorks("WHERE works.id = ?", id)[0];
-    if (!row) return null;
+    const raw = this.db.sqlite.query(`${WORK_DETAIL_SELECT} WHERE works.id = ?`).all(id).at(0);
+    if (raw === undefined) return null;
     return {
-      row,
+      row: parseStoredWorkDetailRow(raw, this.tagMap([id]).get(id) ?? []),
       rawPlaylists: this.playlistsForWork(id),
-      tagNames: this.tagMap([id]).get(id) ?? [],
-      dlsite: this.dlsiteState(id),
     };
   }
 
-  private loadSummaryRows(workIds: string[] | undefined): {
-    rows: RawSummaryListRow[];
-    tagsByWork: ReturnType<WorkQueryRepository["tagMap"]>;
-  } {
-    const baseSql = `
-      SELECT
-        works.id,
-        works.title,
-        works.cover_image AS coverImage,
-        works.cover_width AS coverWidth,
-        works.cover_height AS coverHeight,
-        works.cover_source_size AS coverSourceSize,
-        works.cover_source_mtime_ms AS coverSourceMtimeMs,
-        works.status,
-        works.physical_path AS physicalPath,
-        works.meta_path AS metaPath,
-        works.total_duration_sec AS totalDurationSec,
-        works.track_count AS trackCount,
-        works.error_message AS errorMessage,
-        works.urls_json AS urlsJson,
-        work_states.added_at AS addedAt,
-        work_states.bookmarked,
-        work_states.last_played_at AS lastPlayedAt,
-        work_dlsite.state_json AS dlsiteStateJson
-      FROM main.works
-      INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
-      LEFT JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id
-    `;
-    const rows: RawSummaryListRow[] =
-      workIds === undefined
-        ? (this.db.sqlite.query(baseSql).all() as RawSummaryListRow[])
-        : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap(
-            (idsChunk) =>
-              this.db.sqlite
-                .query(`${baseSql} WHERE works.id IN (${inClausePlaceholders(idsChunk.length)})`)
-                .all(...idsChunk) as RawSummaryListRow[],
-          );
-    return { rows, tagsByWork: this.tagMap(workIds) };
+  private loadListRows(workIds: string[] | undefined): unknown[] {
+    return workIds === undefined
+      ? this.db.sqlite.query(WORK_LIST_SELECT).all()
+      : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap((idsChunk) =>
+          this.db.sqlite
+            .query(
+              `${WORK_LIST_SELECT} WHERE works.id IN (${inClausePlaceholders(idsChunk.length)})`,
+            )
+            .all(...idsChunk),
+        );
   }
 
   listSummaries(workIds?: string[]): ListSummariesResult {
@@ -279,32 +199,26 @@ export class WorkQueryRepository {
       if (workIds !== undefined && workIds.length === 0) {
         return { summaries: [], skipped: [], unmeasuredCovers: [], placements: new Map() };
       }
-      const { rows, tagsByWork } = this.loadSummaryRows(workIds);
+      const rows = this.loadListRows(workIds);
+      const tagsByWork = this.tagMap(workIds);
       const summaries: ListSummariesResult["summaries"] = [];
       const skipped: ListSummariesResult["skipped"] = [];
       const unmeasuredCovers: string[] = [];
       const placements = new Map<string, WorkPlacement>();
-      for (const rawRow of rows) {
+      for (const raw of rows) {
+        const id = workRowIdOf(raw);
         try {
-          const row: SummaryRow = { ...rawRow, bookmarked: rawRow.bookmarked !== 0 };
-          summaries.push(
-            validateWorkRow(
-              row,
-              tagsByWork.get(row.id) ?? [],
-              parseDlsiteStateJson(row.id, rawRow.dlsiteStateJson),
-            ),
-          );
-          placements.set(row.id, workPlacementOf(row.metaPath));
+          const row = parseStoredWorkRow(raw, tagsByWork.get(id) ?? []);
+          summaries.push(toWorkSummary(row));
+          placements.set(row.id, row.placement);
           if (
-            isCoverUnmeasured(
-              projectCoverKind(rawRow.coverImage, rawRow.coverWidth, rawRow.coverHeight),
-            )
+            isCoverUnmeasured(projectCoverKind(row.coverImage, row.coverWidth, row.coverHeight))
           ) {
-            unmeasuredCovers.push(rawRow.id);
+            unmeasuredCovers.push(row.id);
           }
         } catch (error) {
           if (error instanceof PersistentDataError) {
-            skipped.push({ workId: rawRow.id, reason: error.message });
+            skipped.push({ workId: id, reason: error.message });
             continue;
           }
           throw error;
@@ -393,13 +307,13 @@ export class WorkQueryRepository {
     return this.db.transaction(() => {
       const rows = this.db.sqlite
         .query(
-          `${WORK_LIST_ROW_SELECT} ${whereSql}${
+          `${WORK_LIST_SELECT} ${whereSql}${
             order.sort === "random" ? "" : ` ORDER BY ${worksOrderSql(order.sort)}`
           }`,
         )
-        .all(...bindings) as RawWorkListRow[];
+        .all(...bindings);
       const ordered =
-        order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows;
+        order.sort === "random" ? sortByRandomOrder(rows, order.seed, workRowIdOf) : rows;
       const { items, skipped } = this.mapWorkListRows(ordered, root);
       logDataIntegritySkips(queryWorksLogger, "query-work-ids", skipped);
       return {
@@ -453,14 +367,14 @@ export class WorkQueryRepository {
       const rows =
         order.sort === "random"
           ? this.queryRandomOrderedRows(whereSql, bindings, order.seed, limit, offset)
-          : (this.db.sqlite
+          : this.db.sqlite
               .query(`
-        ${WORK_LIST_ROW_SELECT}
+        ${WORK_LIST_SELECT}
         ${whereSql}
         ORDER BY ${worksOrderSql(order.sort)}
         LIMIT ? OFFSET ?
       `)
-              .all(...bindings, limit, offset) as RawWorkListRow[]);
+              .all(...bindings, limit, offset);
       const { items, skipped } = this.mapWorkListRows(rows, root);
       logDataIntegritySkips(queryWorksLogger, "query-works", skipped);
       const stats = { trackCount: statsRow.trackCount, durationSec: statsRow.durationSec };
@@ -475,7 +389,7 @@ export class WorkQueryRepository {
     seed: number,
     limit: number,
     offset: number,
-  ): RawWorkListRow[] {
+  ): unknown[] {
     const ids = sortByRandomOrder(
       (
         this.db.sqlite
@@ -487,39 +401,35 @@ export class WorkQueryRepository {
     ).slice(offset, offset + limit);
     if (ids.length === 0) return [];
     const rows = this.db.sqlite
-      .query(`${WORK_LIST_ROW_SELECT} WHERE works.id IN (SELECT value FROM json_each(?))`)
-      .all(JSON.stringify(ids)) as RawWorkListRow[];
+      .query(`${WORK_LIST_SELECT} WHERE works.id IN (SELECT value FROM json_each(?))`)
+      .all(JSON.stringify(ids));
     const position = new Map(ids.map((id, index) => [id, index]));
-    return rows.sort((a, b) => position.get(a.id)! - position.get(b.id)!);
+    return rows.sort((a, b) => position.get(workRowIdOf(a))! - position.get(workRowIdOf(b))!);
   }
 
-  /** 一覧の行を作品に変換する。保存された値を読めない作品は skipped に分ける。行が読めるかの検証は validateWorkRow を通る */
+  /** 一覧の行を作品に変換する。保存された値を読めない作品は skipped に分ける。行の検証は行スキーマの1回だけ */
   private mapWorkListRows(
-    rows: RawWorkListRow[],
+    rows: unknown[],
     root: string,
   ): { items: WorksPage["items"]; skipped: ListSummariesResult["skipped"] } {
-    const tagsByWork = this.tagMap(rows.map((row) => row.id));
-    const items: WorksPage["items"] = [];
-    const skipped: ListSummariesResult["skipped"] = [];
-    for (const row of rows) {
-      try {
-        items.push(
-          rowToWorkListItem(
-            row,
-            tagsByWork.get(row.id) ?? [],
-            parseDlsiteStateJson(row.id, row.dlsiteStateJson),
-            root,
-          ),
-        );
-      } catch (error) {
-        if (error instanceof PersistentDataError) {
-          skipped.push({ workId: row.id, reason: error.message });
-          continue;
+    return withNormalizeTagBatchCache(() => {
+      const tagsByWork = this.tagMap(rows.map(workRowIdOf));
+      const items: WorksPage["items"] = [];
+      const skipped: ListSummariesResult["skipped"] = [];
+      for (const raw of rows) {
+        const id = workRowIdOf(raw);
+        try {
+          items.push(toWorkListItem(parseStoredWorkRow(raw, tagsByWork.get(id) ?? []), root));
+        } catch (error) {
+          if (error instanceof PersistentDataError) {
+            skipped.push({ workId: id, reason: error.message });
+            continue;
+          }
+          throw error;
         }
-        throw error;
       }
-    }
-    return { items, skipped };
+      return { items, skipped };
+    });
   }
 
   /** 保存された値を読めず、作品一覧・スマートフォルダー・エクスポートから外れる作品。listSummaries と同じ検証で決まる */
@@ -629,7 +539,7 @@ export class WorkQueryRepository {
   ): GroupValueItem[] {
     const filterWhere = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    let rows: GroupValueRow[];
+    let rows: unknown[];
 
     if (groupBy.kind === "addedYear") {
       rows = this.db.sqlite
@@ -654,7 +564,7 @@ export class WorkQueryRepository {
             groupSort,
           ),
         )
-        .all(...bindings) as GroupValueRow[];
+        .all(...bindings);
     } else if (groupBy.kind === "tag") {
       rows = this.db.sqlite
         .query(
@@ -680,7 +590,7 @@ export class WorkQueryRepository {
             groupSort,
           ),
         )
-        .all(...bindings) as GroupValueRow[];
+        .all(...bindings);
     } else {
       const prefixConditions = [
         "substr(tags.name, 1, instr(tags.name, '/') - 1) = ?",
@@ -710,25 +620,23 @@ export class WorkQueryRepository {
             groupSort,
           ),
         )
-        .all(groupBy.prefix, ...bindings) as GroupValueRow[];
+        .all(groupBy.prefix, ...bindings);
     }
 
-    return rows.map((row) => ({
+    return groupValueRowsSchema.parse(rows).map((row) => ({
       value: row.value,
       sortKey: row.sortKey,
       lastAddedAt: row.lastAddedAt,
       lastPlayedAt: row.lastPlayedAt,
       count: row.count,
       durationSec: row.durationSec,
-      covers: (JSON.parse(row.coversJson) as GroupValueCoverJson[]).map(
-        ({ sourceSize, sourceMtimeMs, ...cover }) => ({
-          ...cover,
-          version: deriveCoverVersion(cover.workId, undefined, {
-            size: sourceSize,
-            mtimeMs: sourceMtimeMs,
-          }),
+      covers: row.coversJson.map(({ sourceSize, sourceMtimeMs, ...cover }) => ({
+        ...cover,
+        version: deriveCoverVersion(cover.workId, undefined, {
+          size: sourceSize,
+          mtimeMs: sourceMtimeMs,
         }),
-      ),
+      })),
     }));
   }
 

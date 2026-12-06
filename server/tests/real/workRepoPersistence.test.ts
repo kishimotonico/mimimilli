@@ -159,3 +159,37 @@ test("tags.name が正規化されていなければ listSummaries は当該作�
   assert.equal(result.skipped[0]!.workId, bad.id);
   assert.match(result.skipped[0]!.reason, /タグが正規化されていません/);
 });
+
+test("works.meta_path がメタファイル名でなければ、一覧と listSummaries は当該作品を隔離して続行する", (t) => {
+  const scope = makeTestScope();
+  t.after(scope.cleanup);
+  const db = scope.own(openDb({ kind: "memory" }));
+  const { query, catalog, user } = createWorkRepos(db);
+  const good = sampleWork("work-good-meta-path");
+  const bad = sampleWork("work-bad-meta-path");
+  upsertTestWork(catalog, user, good);
+  upsertTestWork(catalog, user, bad);
+  db.catalog
+    .update(works)
+    .set({ metaPath: "/library/broken/not-a-meta.txt" })
+    .where(eq(works.id, bad.id))
+    .run();
+
+  const result = query.listSummaries();
+  assert.deepEqual(
+    result.summaries.map((summary) => summary.id),
+    [good.id],
+  );
+  assert.equal(result.skipped[0]?.workId, bad.id);
+  assert.match(result.skipped[0]!.reason, /metaPath/);
+
+  const page = query.queryWorksByCondition(
+    { condition: { type: "and", children: [] }, sort: "id-asc", page: 1, limit: 200 },
+    "/library",
+    { now: Date.now() },
+  );
+  assert.deepEqual(
+    page.items.map((item) => item.id),
+    [good.id],
+  );
+});

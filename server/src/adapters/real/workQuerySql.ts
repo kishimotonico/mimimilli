@@ -1,5 +1,6 @@
 import type { GroupSortId, SortId } from "@mimimilli/shared";
 import { normalizeRjCode } from "../../core/worksQuery.ts";
+import { selectList, WORK_DETAIL_COLUMNS, WORK_ROW_COLUMNS } from "./workRowColumns.ts";
 
 /** SQLite の IN 句パラメータ上限を避けるため、配列を一定件数ごとに分割する */
 export function chunk<T>(items: T[], size: number): T[][] {
@@ -88,39 +89,23 @@ export const RESUME_RESOLVED_CASE = `
       AND (resume_tracks.end IS NULL OR work_states.resume_offset_sec <= resume_tracks.end - COALESCE(resume_tracks.start, 0))
   ) THEN 1 ELSE 0 END AS resumeResolved`;
 
-export const JOINED_WORKS_SELECT = `
-  SELECT
-    works.id,
-    works.title,
-    works.title_sort_key AS titleSortKey,
-    works.cover_image AS coverImage,
-    works.cover_width AS coverWidth,
-    works.cover_height AS coverHeight,
-    works.cover_source_size AS coverSourceSize,
-    works.cover_source_mtime_ms AS coverSourceMtimeMs,
-    works.default_playlist_id AS defaultPlaylistId,
-    works.created_at AS createdAt,
-    works.status,
-    works.physical_path AS physicalPath,
-    works.meta_path AS metaPath,
-    works.total_duration_sec AS totalDurationSec,
-    works.track_count AS trackCount,
-    works.error_message AS errorMessage,
-    works.urls_json AS urlsJson,
-    work_states.work_id AS workId,
-    work_states.added_at AS addedAt,
-    work_states.bookmarked,
-    work_states.last_played_at AS lastPlayedAt,
-    work_states.resume_playlist_id AS resumePlaylistId,
-    work_states.resume_track_id AS resumeTrackId,
-    work_states.resume_offset_sec AS resumeOffsetSec,
-    ${RESUME_RESOLVED_CASE}
-  FROM main.works
-  INNER JOIN user.work_states ON work_states.work_id = works.id`;
-
 export const WORKS_QUERY_FROM = `
   FROM main.works
   INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id`;
+
+const WORK_DLSITE_JOIN =
+  "LEFT JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id";
+
+/** 一覧・要約の行。列は WORK_ROW_COLUMNS が決める */
+export const WORK_LIST_SELECT = `
+  SELECT ${selectList(WORK_ROW_COLUMNS)}
+  ${WORKS_QUERY_FROM}
+  ${WORK_DLSITE_JOIN}`;
+
+export const WORK_DETAIL_SELECT = `
+  SELECT ${selectList(WORK_DETAIL_COLUMNS)}, ${RESUME_RESOLVED_CASE}
+  ${WORKS_QUERY_FROM}
+  ${WORK_DLSITE_JOIN}`;
 
 const NAME_ASC = "sortKey COLLATE BINARY ASC, value COLLATE BINARY ASC";
 const NAME_DESC = "sortKey COLLATE BINARY DESC, value COLLATE BINARY DESC";

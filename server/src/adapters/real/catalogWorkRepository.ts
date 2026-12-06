@@ -33,7 +33,7 @@ import {
   workTags,
   works,
 } from "./catalogSchema.ts";
-import { defaultPlaylistOf, type CoverColumns, type WorkRow } from "./workRowMapping.ts";
+import { defaultPlaylistOf, type CoverColumns } from "./workRowMapping.ts";
 
 export class CatalogWorkRepository {
   private readonly db: Db;
@@ -136,7 +136,10 @@ export class CatalogWorkRepository {
     return [...grouped].map(([workId, paths]) => ({ kind: "identity_conflict", workId, paths }));
   }
 
-  syncTotalDurationSec(row: WorkRow, liveTotalDurationSec: number | null): void {
+  syncTotalDurationSec(
+    row: { id: string; totalDurationSec: number | null },
+    liveTotalDurationSec: number | null,
+  ): void {
     if (row.totalDurationSec === liveTotalDurationSec) return;
     this.db.catalog
       .update(works)
