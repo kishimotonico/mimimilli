@@ -17,6 +17,7 @@ import type {
   WorkspacePath,
 } from "@mimimilli/shared";
 import { japaneseSortKey } from "../../core/japaneseSortKey.ts";
+import { refreshIntegrity } from "./catalogIntegrity.ts";
 import type { Db } from "./db.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 import {
@@ -74,6 +75,14 @@ export class CatalogWorkRepository {
         set: { stateJson: JSON.stringify(state) },
       })
       .run();
+  }
+
+  /** DLsite 状態だけを書き直す投影更新。書いたあとに保存値を再検証する */
+  publishDlsiteState(workId: string, state: DlsiteState): void {
+    this.db.transaction(() => {
+      this.setDlsiteState(workId, state);
+      refreshIntegrity(this.db, [workId]);
+    });
   }
 
   replaceIdentityConflicts(diagnostics: IdentityConflict[]): void {
@@ -140,11 +149,14 @@ export class CatalogWorkRepository {
     liveTotalDurationSec: number | null,
   ): void {
     if (row.totalDurationSec === liveTotalDurationSec) return;
-    this.db.catalog
-      .update(works)
-      .set({ totalDurationSec: liveTotalDurationSec })
-      .where(eq(works.id, row.id))
-      .run();
+    this.db.transaction(() => {
+      this.db.catalog
+        .update(works)
+        .set({ totalDurationSec: liveTotalDurationSec })
+        .where(eq(works.id, row.id))
+        .run();
+      refreshIntegrity(this.db, [row.id]);
+    });
   }
 
   getWorkMetaPath(id: string): string | null {
