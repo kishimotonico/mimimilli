@@ -10,14 +10,14 @@ describe("SidebarScroll", () => {
     const ref = createRef<HTMLDivElement>();
     const onContextMenu = vi.fn();
     render(
-      <SidebarScroll ref={ref} onContextMenu={onContextMenu} data-testid="scroll">
+      <SidebarScroll ref={ref} onContextMenu={onContextMenu} className="extra" data-testid="scroll">
         中身
       </SidebarScroll>,
     );
 
     const element = screen.getByTestId("scroll");
     expect(ref.current).toBe(element);
-    expect(element).toHaveClass("mll-sidebar__scroll");
+    expect(element).toHaveClass("mll-sidebar__scroll", "extra");
     fireEvent.contextMenu(element);
     expect(onContextMenu).toHaveBeenCalledTimes(1);
   });
