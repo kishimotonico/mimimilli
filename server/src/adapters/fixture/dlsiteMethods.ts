@@ -1,9 +1,11 @@
 import {
   DEFAULT_DLSITE_CACHE_TTLS_MS,
   applyDlsiteStatePatch,
+  canonicalDlsiteProductCode,
   planDlsiteApply,
   hasRjCode,
 } from "@mimimilli/shared";
+import { dlsiteFetchResultOfProductResolution } from "../../core/dlsiteCacheResolution.ts";
 import { DlsiteRefetchRequiredError } from "../../errors.ts";
 import type {
   DlsiteApplyBody,
@@ -19,13 +21,12 @@ import type {
 import type { DlsiteAdapter } from "../../adapter/dlsite.ts";
 import {
   applyFixtureCachedCover,
-  dlsiteFetchFailureFor,
   fixtureDlsiteCoverCached,
   fixtureDlsiteCoverKey,
+  fixtureDlsiteProductResolution,
   fixtureDlsiteSummary,
   fixtureUsableDlsite,
   dlsiteLinkageOf,
-  normalizeDlsiteCacheKey,
   setDlsiteLinkage,
   type FixtureState,
 } from "./state.ts";
@@ -82,7 +83,7 @@ export function createDlsiteMethods(
     signal?: AbortSignal,
   ): Promise<DlsiteFetchResult> {
     const result = await fetchInfo(rjCode, force, signal);
-    if (result.ok) prefetchCover(normalizeDlsiteCacheKey(rjCode), result.info, force);
+    if (result.ok) prefetchCover(canonicalDlsiteProductCode(rjCode), result.info, force);
     return result;
   }
 
@@ -111,19 +112,12 @@ export function createDlsiteMethods(
     force: boolean,
     signal?: AbortSignal,
   ): Promise<DlsiteFetchResult> {
-    const key = normalizeDlsiteCacheKey(rjCode);
-    if (!force) {
-      const failure = dlsiteFetchFailureFor(state, key);
-      if (failure?.kind === "failure") {
-        return {
-          ok: false,
-          kind: failure.outcome,
-          message: `fixture: キャッシュ済みの取得失敗（${key}）`,
-        };
-      }
-    }
-    const fetched = state.dlsiteFetched.get(key);
-    if (fetched && fetched.expiresAt > Date.now()) return { ok: true, info: fetched.info };
+    const key = canonicalDlsiteProductCode(rjCode);
+    const cached = dlsiteFetchResultOfProductResolution(
+      fixtureDlsiteProductResolution(state, key, { ignoreFailure: force }),
+      key,
+    );
+    if (cached) return cached;
     if (fetchDelayMs > 0) await sleep(fetchDelayMs, signal);
     else if (signal?.aborted) throw new DOMException("取得はキャンセルされました", "AbortError");
     const now = Date.now();

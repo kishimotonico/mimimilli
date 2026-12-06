@@ -13,7 +13,8 @@ import {
 } from "@mimimilli/shared";
 import type {
   CoverValueBase,
-  DlsiteCacheResolution,
+  DlsiteCacheResolutionHead,
+  DlsiteWorkInfo,
   InvalidMetaFile,
   MetaDlsiteState,
   IdentityConflict,
@@ -22,6 +23,16 @@ import type {
 } from "@mimimilli/shared";
 import { posix } from "node:path";
 import { fixtureCoverFromColumns } from "./coverDto.ts";
+
+/** 取得失敗の記録（real の dlsite_fetch_failures の行に相当）。期限は記録が持ち、判定は core が行う */
+export type FixtureDlsiteFailure = Extract<DlsiteCacheResolutionHead, { kind: "failure" }>;
+
+/** 取得済みの情報（real の dlsite_html_snapshots と解析結果の行に相当）。info が null なら解析できなかった（parse_error） */
+export interface FixtureDlsiteFetched {
+  info: DlsiteWorkInfo | null;
+  fetchedAt: number;
+  expiresAt: number;
+}
 
 /** fixture 内部のカバー列（real の cover_image / cover_width / cover_height に相当） */
 export interface FixtureCoverColumns {
@@ -384,7 +395,7 @@ export const SEED_DLSITE_LINKAGES: ReadonlyMap<string, MetaDlsiteState> = new Ma
 
 /** シードのDLsite取得キャッシュ相当（rjCode→取得失敗）。realのDlsiteCacheに対応する。
  *  nowMsは状態生成時刻（呼び出し側が決める）を使い、モジュール読込時刻には依存しない。 */
-export function buildSeedDlsiteFailures(nowMs: number): Map<string, DlsiteCacheResolution> {
+export function buildSeedDlsiteFailures(nowMs: number): Map<string, FixtureDlsiteFailure> {
   return new Map([
     [
       "RJ501003",

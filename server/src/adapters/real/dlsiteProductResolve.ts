@@ -1,23 +1,12 @@
-import {
-  canonicalDlsiteProductCode,
-  type DlsiteFetchResult,
-  type DlsiteWorkInfo,
-} from "@mimimilli/shared";
+import { canonicalDlsiteProductCode, type DlsiteWorkInfo } from "@mimimilli/shared";
 import {
   dlsiteInfoRevision,
+  dlsiteParseErrorResult,
   usableDlsiteOf,
   type DlsiteProductResolution,
 } from "../../core/dlsiteCacheResolution.ts";
 import type { DlsiteParser } from "./dlsite.ts";
 import type { DlsiteCache } from "./dlsiteCache.ts";
-
-function parseErrorResult(key: string): DlsiteFetchResult {
-  return {
-    ok: false,
-    kind: "parse_error",
-    message: `DLsiteのHTMLを解析できませんでした（${key}）`,
-  };
-}
 
 export type DlsiteProductResolver = (productCode: string) => DlsiteProductResolution;
 
@@ -43,7 +32,7 @@ export function createDlsiteProductResolver(
       return {
         ...head,
         revision,
-        result: stored.info ? { ok: true, info: stored.info } : parseErrorResult(key),
+        result: stored.info ? { ok: true, info: stored.info } : dlsiteParseErrorResult(key),
       };
     }
     const resolution = cache.resolve({ productCode: key });

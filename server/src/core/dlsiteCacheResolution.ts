@@ -41,6 +41,15 @@ export function resolveDlsiteCacheHead(
   return snapshot;
 }
 
+/** snapshot を解析できなかったときの取得結果 */
+export function dlsiteParseErrorResult(productCode: string): DlsiteFetchResult {
+  return {
+    ok: false,
+    kind: "parse_error",
+    message: `DLsiteのHTMLを解析できませんでした（${productCode}）`,
+  };
+}
+
 /** 解析結果の取得時刻とパーサー版の組。適用の照合値 */
 export function dlsiteInfoRevision(fetchedAt: number, parserVersion: number): string {
   return `${fetchedAt}:${parserVersion}`;

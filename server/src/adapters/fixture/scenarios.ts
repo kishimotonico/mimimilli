@@ -2,7 +2,6 @@
 // 開発サーバー・Playwright ビジュアルテストでのデータ切替に使う。
 import {
   workspacePath,
-  type DlsiteCacheResolution,
   type DataIntegrityWarning,
   type IdentityConflict,
   type InvalidMetaFile,
@@ -19,6 +18,8 @@ import {
   SEED_WORKS,
   SINGLE_FILE_SEED_IDENTITY_CONFLICT,
   SINGLE_FILE_SEED_WORK,
+  type FixtureDlsiteFailure,
+  type FixtureDlsiteFetched,
   type FixtureWorkRecord,
 } from "./data.ts";
 
@@ -61,7 +62,9 @@ export interface FixtureScenario {
   id: FixtureScenarioId;
   works: FixtureWorkRecord[];
   dlsiteLinkages: Map<string, MetaDlsiteState>;
-  dlsiteFetchFailures: Map<string, DlsiteCacheResolution>;
+  dlsiteFetchFailures: Map<string, FixtureDlsiteFailure>;
+  /** 取得済みの情報の初期値。省略時は空 */
+  dlsiteFetched?: Map<string, FixtureDlsiteFetched>;
   rootFolder: string | null;
   lastScanTime: string;
   /** scan() が insertedWorkIds として返す、新規に見つかった作品ID */
@@ -91,7 +94,7 @@ function cloneDlsiteLinkages(): Map<string, MetaDlsiteState> {
   return new Map(SEED_DLSITE_LINKAGES);
 }
 
-function cloneDlsiteFailures(nowMs: number): Map<string, DlsiteCacheResolution> {
+function cloneDlsiteFailures(nowMs: number): Map<string, FixtureDlsiteFailure> {
   return buildSeedDlsiteFailures(nowMs);
 }
 
@@ -258,6 +261,7 @@ export function createFixtureScenario(rawId: string | undefined, now: string): F
       works: [...cloneWorks(SEED_WORKS), ...bulk.works],
       dlsiteLinkages,
       dlsiteFetchFailures,
+      dlsiteFetched: bulk.fetched,
       rootFolder: "/library",
       lastScanTime: now,
       scanInsertedWorkIds: [],

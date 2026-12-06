@@ -7,15 +7,12 @@ import {
   dedupeTags,
   normalizeTags,
 } from "@mimimilli/shared";
-import type {
-  CoverValueBase,
-  DlsiteCacheResolution,
-  MetaDlsiteState,
-  WorkSummary,
-} from "@mimimilli/shared";
+import type { CoverValueBase, MetaDlsiteState, WorkSummary } from "@mimimilli/shared";
 import {
   fixtureCoverColumnsForWork,
   fixtureCoverFromColumns,
+  type FixtureDlsiteFailure,
+  type FixtureDlsiteFetched,
   type FixtureWorkRecord,
 } from "./data.ts";
 
@@ -201,7 +198,11 @@ function buildDlsiteLinkageAndFailure(
   nowMs: number,
   id: string,
   tags: string[],
-): { linkage: MetaDlsiteState; failure?: DlsiteCacheResolution } {
+): {
+  linkage: MetaDlsiteState;
+  failure?: FixtureDlsiteFailure;
+  fetched?: FixtureDlsiteFetched;
+} {
   const roll = random();
   if (roll < 0.62) {
     return {
@@ -236,12 +237,10 @@ function buildDlsiteLinkageAndFailure(
     const fetchedAt = nowMs - random() * DEFAULT_DLSITE_CACHE_TTLS_MS.parse_error * 0.9;
     return {
       linkage: { rjCode: id, status: "none", appliedTags: [] },
-      failure: {
-        kind: "html",
-        outcome: "parse_error",
+      fetched: {
+        info: null,
         fetchedAt,
         expiresAt: fetchedAt + DEFAULT_DLSITE_CACHE_TTLS_MS.parse_error,
-        html: "",
       },
     };
   }
@@ -251,7 +250,8 @@ function buildDlsiteLinkageAndFailure(
 export interface BulkWorks {
   works: FixtureWorkRecord[];
   linkages: Map<string, MetaDlsiteState>;
-  failures: Map<string, DlsiteCacheResolution>;
+  failures: Map<string, FixtureDlsiteFailure>;
+  fetched: Map<string, FixtureDlsiteFetched>;
 }
 
 /** 大量件数シナリオ用の作品を count 件生成する。
@@ -261,7 +261,8 @@ export function createBulkWorks(count: number, nowMs: number): BulkWorks {
   const random = createRandom(20260811);
   const works: FixtureWorkRecord[] = [];
   const linkages = new Map<string, MetaDlsiteState>();
-  const failures = new Map<string, DlsiteCacheResolution>();
+  const failures = new Map<string, FixtureDlsiteFailure>();
+  const fetchedInfos = new Map<string, FixtureDlsiteFetched>();
 
   for (let i = 0; i < count; i++) {
     const id = `RJ${600000 + i}`;
@@ -333,10 +334,11 @@ export function createBulkWorks(count: number, nowMs: number): BulkWorks {
     };
 
     works.push({ ...raw, cover: fixtureCoverFromColumns(raw, fixtureCoverColumnsForWork(raw)) });
-    const { linkage, failure } = buildDlsiteLinkageAndFailure(random, nowMs, id, tags);
+    const { linkage, failure, fetched } = buildDlsiteLinkageAndFailure(random, nowMs, id, tags);
     linkages.set(id, linkage);
     if (failure) failures.set(id, failure);
+    if (fetched) fetchedInfos.set(id, fetched);
   }
 
-  return { works, linkages, failures };
+  return { works, linkages, failures, fetched: fetchedInfos };
 }

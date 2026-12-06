@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   DEFAULT_TAG_PREFIXES,
-  dlsiteFetchStateOfResolution,
+  canonicalDlsiteProductCode,
   dlsiteProductSummaryOf,
   projectDlsiteState,
   toDlsiteLinkageStatus,
@@ -11,8 +11,6 @@ import type {
   DlsiteWorkInfo,
   SmartFolder,
   DataIntegrityWarning,
-  DlsiteCacheResolution,
-  DlsiteCacheResolutionHead,
   DlsiteCoverSkipReason,
   DlsiteProductSummary,
   InvalidMetaFile,
@@ -30,17 +28,22 @@ import {
   fixtureCoverColumnsForWork,
   fixtureCoverFromColumns,
   type FixtureCoverColumns,
+  type FixtureDlsiteFailure,
+  type FixtureDlsiteFetched,
   type FixtureWorkRecord,
   type SeedPlaylistSpec,
 } from "./data.ts";
+import {
+  dlsiteFetchStateOfProductResolution,
+  dlsiteInfoRevision,
+  dlsiteParseErrorResult,
+  resolveDlsiteCacheHead,
+  usableDlsiteOf,
+  type DlsiteProductResolution,
+} from "../../core/dlsiteCacheResolution.ts";
 import { initialSmartFolders } from "../../core/smartFolderInitialRows.ts";
 import { requireConfiguredRoot } from "../../core/rootFolder.ts";
 import { createFixtureScenario, type FixtureRootReconfiguration } from "./scenarios.ts";
-
-/** rjCodeをDLsite取得キャッシュのキーとして正規化する（realのnormalizeDlsiteProductCodeに合わせ大文字化）。 */
-export function normalizeDlsiteCacheKey(rjCode: string): string {
-  return rjCode.trim().toUpperCase();
-}
 
 const EMPTY_META_DLSITE_STATE: MetaDlsiteState = { rjCode: null, status: "none", appliedTags: [] };
 
@@ -55,12 +58,6 @@ export function requireFixtureRoot(state: FixtureState): string {
 
 /** fixtureのパーサー版。realと違い、取得ごとの記録も差し替えもない固定値 */
 const FIXTURE_DLSITE_PARSER_VERSION = 1;
-
-export interface FixtureDlsiteFetched {
-  info: DlsiteWorkInfo;
-  fetchedAt: number;
-  expiresAt: number;
-}
 
 export interface FixtureDlsiteCover {
   body: Uint8Array;
@@ -84,7 +81,7 @@ export interface FixtureState {
   /** workIdごとのDLsite連携分類（meta linkage相当）。realのmimimilli.json.dlsiteに対応する。 */
   dlsiteLinkages: Map<string, MetaDlsiteState>;
   /** rjCodeごとのDLsite取得キャッシュ相当。realのDlsiteCacheに対応する。 */
-  dlsiteFetchFailures: Map<string, DlsiteCacheResolution>;
+  dlsiteFetchFailures: Map<string, FixtureDlsiteFailure>;
   /** rjCodeごとの取得済み情報（realのDlsiteCacheのHTML snapshotと解析結果相当）。 */
   dlsiteFetched: Map<string, FixtureDlsiteFetched>;
   /** カバーキャッシュのキーごとのカバー画像（realのdlsite_cover_entries相当）。 */
@@ -151,46 +148,44 @@ export function copyWorkState(state: FixtureState, fromId: string, toId: string)
   if (cover) state.coverColumns.set(toId, cover);
 }
 
-/** rjCodeに対応するDLsite取得キャッシュの解決結果。realのDlsiteCache.resolveと同じくTTL切れはmiss扱い。 */
-export function dlsiteFetchFailureFor(
-  state: FixtureState,
-  rjCode: string | null,
-): DlsiteCacheResolution | null {
-  if (rjCode === null || rjCode === "") return null;
-  const entry = state.dlsiteFetchFailures.get(normalizeDlsiteCacheKey(rjCode));
-  if (!entry || entry.kind === "miss") return null;
-  return entry.expiresAt > Date.now() ? entry : null;
-}
-
-/** realのDlsiteCache.resolveHeadと同じ順（有効な失敗の記録→TTL内の取得済み→miss）で判断する。 */
-export function fixtureDlsiteResolutionHead(
+/** rjCodeに対応するDLsite取得キャッシュの解決結果。2つの記録を core の規則で解決する。
+ *  ignoreFailure は強制取得用で、失敗の記録を無いものとして扱う */
+export function fixtureDlsiteProductResolution(
   state: FixtureState,
   rjCode: string,
-): DlsiteCacheResolutionHead {
-  const key = normalizeDlsiteCacheKey(rjCode);
-  const failure = dlsiteFetchFailureFor(state, key);
-  if (failure) return failure;
+  options: { ignoreFailure?: boolean } = {},
+): DlsiteProductResolution {
+  const key = canonicalDlsiteProductCode(rjCode);
   const fetched = state.dlsiteFetched.get(key);
-  if (!fetched) return { kind: "miss", reason: "not_cached" };
-  if (fetched.expiresAt <= Date.now()) return { kind: "miss", reason: "ttl_expired" };
+  const head = resolveDlsiteCacheHead(
+    {
+      failure: options.ignoreFailure ? null : (state.dlsiteFetchFailures.get(key) ?? null),
+      snapshot: fetched
+        ? {
+            kind: "html",
+            outcome: fetched.info ? "ok" : "parse_error",
+            fetchedAt: fetched.fetchedAt,
+            expiresAt: fetched.expiresAt,
+          }
+        : null,
+    },
+    Date.now(),
+  );
+  if (head.kind !== "html") return head;
+  if (!fetched) throw new Error(`fixtureのDLsite取得済み情報がありません: ${key}`);
   return {
-    kind: "html",
-    outcome: "ok",
-    fetchedAt: fetched.fetchedAt,
-    expiresAt: fetched.expiresAt,
+    ...head,
+    revision: dlsiteInfoRevision(head.fetchedAt, FIXTURE_DLSITE_PARSER_VERSION),
+    result: fetched.info ? { ok: true, info: fetched.info } : dlsiteParseErrorResult(key),
   };
 }
 
-/** realのreadUsableDlsiteと同じ判断。TTL内で取得済みのときだけ情報と版を返す */
+/** 追加・適用で使えるDLsite情報。TTL内で取得済みのときだけ情報と版を返す */
 export function fixtureUsableDlsite(
   state: FixtureState,
   rjCode: string,
 ): { info: DlsiteWorkInfo; revision: string } | null {
-  if (fixtureDlsiteResolutionHead(state, rjCode).kind !== "html") return null;
-  const fetched = state.dlsiteFetched.get(normalizeDlsiteCacheKey(rjCode));
-  return fetched
-    ? { info: fetched.info, revision: `${fetched.fetchedAt}:${FIXTURE_DLSITE_PARSER_VERSION}` }
-    : null;
+  return usableDlsiteOf(fixtureDlsiteProductResolution(state, rjCode));
 }
 
 /** RJコードのDLsite取得状態の表示用の要約。スキャン候補と取得ジョブの終端が同じ規則で導く */
@@ -199,11 +194,11 @@ export function fixtureDlsiteSummary(
   rjCode: string | null,
 ): DlsiteProductSummary {
   if (!rjCode) return { state: "none" };
-  const fetchState = dlsiteFetchStateOfResolution(fixtureDlsiteResolutionHead(state, rjCode));
+  const resolution = fixtureDlsiteProductResolution(state, rjCode);
+  const fetchState = dlsiteFetchStateOfProductResolution(resolution);
   if (fetchState !== "fetched") return { state: fetchState };
-  const fetched = state.dlsiteFetched.get(normalizeDlsiteCacheKey(rjCode));
-  if (!fetched) return { state: "none" };
-  return dlsiteProductSummaryOf(fetched.info, (coverUrl) => {
+  if (resolution.kind !== "html" || !resolution.result.ok) return { state: "failed" };
+  return dlsiteProductSummaryOf(resolution.result.info, (coverUrl) => {
     const key = fixtureDlsiteCoverKey(coverUrl);
     const cover = state.dlsiteCovers.get(key);
     return {
@@ -257,7 +252,10 @@ export function composeWork(state: FixtureState, record: FixtureWorkRecord): Wor
   return {
     ...summary,
     placementKind: workPlacementOf(metaPath).kind,
-    dlsite: projectDlsiteState(linkage, dlsiteFetchFailureFor(state, linkage.rjCode)),
+    dlsite: projectDlsiteState(
+      linkage,
+      linkage.rjCode ? fixtureDlsiteProductResolution(state, linkage.rjCode) : null,
+    ),
   };
 }
 
@@ -279,7 +277,7 @@ export interface FixtureAdapterOptions {
    *  （linkage相当）だけを取り出して使い、lastAttemptAt/error/errorKindは読まない。 */
   works?: FixtureSeedWork[];
   /** works差し替え時に、rjCodeごとのDLsite取得キャッシュ相当を明示的に与える（省略時は空）。 */
-  dlsiteFetchFailures?: ReadonlyArray<{ rjCode: string; resolution: DlsiteCacheResolution }>;
+  dlsiteFetchFailures?: ReadonlyArray<{ rjCode: string; resolution: FixtureDlsiteFailure }>;
   /** 作品IDごとのプレイリスト定義（meta の playlists に相当）。シードの定義に上書きで足す */
   playlistSpecs?: Readonly<Record<string, SeedPlaylistSpec[]>>;
   /** works差し替え時に、ID重複の診断を明示的に与える（省略時はシナリオ既定） */
@@ -292,7 +290,7 @@ export function createInitialState(options: FixtureAdapterOptions): FixtureState
   let works: FixtureWorkRecord[];
   let detachedWorks: FixtureWorkRecord[];
   let dlsiteLinkages: Map<string, MetaDlsiteState>;
-  let dlsiteFetchFailures: Map<string, DlsiteCacheResolution>;
+  let dlsiteFetchFailures: Map<string, FixtureDlsiteFailure>;
   if (options.works) {
     works = options.works.map(({ dlsite: _dlsite, ...record }) => record);
     detachedWorks = [];
@@ -308,7 +306,7 @@ export function createInitialState(options: FixtureAdapterOptions): FixtureState
     );
     dlsiteFetchFailures = new Map(
       (options.dlsiteFetchFailures ?? []).map((entry) => [
-        normalizeDlsiteCacheKey(entry.rjCode),
+        canonicalDlsiteProductCode(entry.rjCode),
         entry.resolution,
       ]),
     );
@@ -332,7 +330,7 @@ export function createInitialState(options: FixtureAdapterOptions): FixtureState
     detachedWorks,
     dlsiteLinkages,
     dlsiteFetchFailures,
-    dlsiteFetched: new Map(),
+    dlsiteFetched: options.works ? new Map() : new Map(scenario.dlsiteFetched),
     dlsiteCovers: new Map(),
     dlsiteCoverFailures: new Map(),
     coverColumns,
