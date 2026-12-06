@@ -183,6 +183,7 @@ describe("route の正規化（normalizeLibraryFolderAtom）", () => {
 
     const valid = setup({ folderId: "by-year", group: "2024" });
     valid.set(normalizeLibraryFolderAtom, byYear);
+    expect(pendingWrites(valid)).toEqual(["replace"]);
     clearPendingOps(valid);
     valid.set(normalizeLibraryFolderAtom, byYear);
     expect(lib(valid).group).toBe("2024");
@@ -193,6 +194,7 @@ describe("route の正規化（normalizeLibraryFolderAtom）", () => {
     const store = setup({ folderId: "by-cv", group: "藤田茜" });
     setNormalized(store);
     expect(lib(store).groupByKey).toBe("prefix:cv");
+    expect(pendingWrites(store)).toEqual(["replace"]);
     clearPendingOps(store);
     setNormalized(store);
     expect(pendingWrites(store)).toEqual([]);

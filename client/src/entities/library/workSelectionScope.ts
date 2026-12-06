@@ -7,7 +7,7 @@ interface WorkSelectionScope {
   group: string | null;
   selectedTags: readonly NormalizedTag[];
   q: string;
-  /** スマートフォルダーのグループ分け。route は持たない（route では dropLibraryGroup が保持した選択を捨てる） */
+  /** スマートフォルダーのグループ分け。route の範囲は持たない（別クライアントでの変更は、normalizeLibraryFolder が route の groupByKey と比べて保持した選択を捨てる） */
   groupBy?: GroupBy | null;
 }
 

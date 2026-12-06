@@ -114,8 +114,7 @@ export function normalizeLibraryFolder(
   }
   const key = groupByKey(folder.groupBy);
   if (next.groupByKey !== key) {
-    const changed = next.groupByKey !== null;
-    next = { ...next, groupByKey: key, workSelection: changed ? null : next.workSelection };
+    next = { ...next, groupByKey: key, workSelection: null };
   }
   return next === library ? null : next;
 }
