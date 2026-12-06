@@ -223,6 +223,23 @@ export class RootReconfigurationInProgressError extends DomainError {
   }
 }
 
+/** 作品情報ファイルの書き込みロックを待っても取れなかった（別の操作が使用中）。応答は固定文言で、ファイル名はログにだけ出す */
+export class MetaLockTimeoutError extends DomainError {
+  readonly code = "conflict";
+  readonly fileName: string;
+
+  constructor(fileName: string) {
+    super(
+      "作品情報ファイルが別の操作で使用中のため、続けられません。少し待ってからやり直してください",
+    );
+    this.fileName = fileName;
+  }
+
+  override logContext(): Record<string, unknown> {
+    return { fileName: this.fileName };
+  }
+}
+
 /**
  * 登録解除でメタファイルの退避・復元ができない（退避状態の矛盾・ファイル単位の操作の失敗）。
  * 応答の message は固定文言で、パスを含む詳細は detail に持ってログにだけ出す

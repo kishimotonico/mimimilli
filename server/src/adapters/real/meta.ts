@@ -5,7 +5,7 @@ import { closeSync, openSync, readFileSync, statSync, unlinkSync } from "node:fs
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { META_FILE_NAME, metaFileSchema, type MetaFile } from "@mimimilli/shared";
-import { SourceChangedError } from "../../errors.ts";
+import { MetaLockTimeoutError, SourceChangedError } from "../../errors.ts";
 import { installBytes } from "./atomicFile.ts";
 import {
   describeMetaDiagnostic,
@@ -186,7 +186,7 @@ function withMetaPathLock<T>(filePath: string, fn: () => T): T {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       if (stealStaleMetaLock(lockPath)) continue;
       if (Date.now() >= deadline) {
-        throw new Error(`作品情報の書き込みロックを取得できません（${basename(filePath)}）`);
+        throw new MetaLockTimeoutError(basename(filePath));
       }
       waitMs(10);
     }

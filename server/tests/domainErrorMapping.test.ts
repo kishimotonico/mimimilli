@@ -12,6 +12,7 @@ import {
   DomainError,
   InvalidResumeError,
   InvalidRootFolderError,
+  MetaLockTimeoutError,
   NotConfiguredError,
   RootReconfigurationInProgressError,
   RootReconfiguringError,
@@ -44,6 +45,7 @@ const cases: Array<[DomainError, number, string]> = [
   [new DlsiteRefetchRequiredError(), 409, "dlsite_refetch_required"],
   [new DlsiteOfflineError(), 503, "offline"],
   [new RootReconfigurationInProgressError(), 409, "conflict"],
+  [new MetaLockTimeoutError("mimimilli.json"), 409, "conflict"],
   [new UnregisterStagingConflictError("退避できません", "詳細"), 409, "conflict"],
 ];
 
