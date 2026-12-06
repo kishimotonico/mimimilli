@@ -13,10 +13,8 @@ import { DlsiteCache } from "../../src/adapters/real/dlsiteCache.ts";
 import { DEFAULT_DLSITE_REQUEST_CONFIG } from "../../src/adapters/real/dlsiteConfig.ts";
 import { createDlsiteFetch } from "../../src/adapters/real/dlsiteFetch.ts";
 import { DlsiteScheduler } from "../../src/adapters/real/dlsiteScheduler.ts";
-import {
-  createDlsiteProductResolver,
-  dlsiteFetchStateOfProductResolution,
-} from "../../src/adapters/real/dlsiteProductResolve.ts";
+import { dlsiteFetchStateOfProductResolution } from "../../src/core/dlsiteCacheResolution.ts";
+import { createDlsiteProductResolver } from "../../src/adapters/real/dlsiteProductResolve.ts";
 import {
   createCandidateDlsiteSource,
   deriveDlsiteProductSummary,

@@ -48,7 +48,6 @@ test("projectDlsiteState: cache の parse_error を投影する", () => {
       outcome: "parse_error",
       fetchedAt: 1_700_000_000_000,
       expiresAt: 1_800_000_000_000,
-      html: "<html></html>",
     },
   );
   assert.equal(projected.status, "error");
@@ -82,7 +81,6 @@ test("projectDlsiteState: cache ok は none のまま", () => {
       outcome: "ok",
       fetchedAt: 1_000,
       expiresAt: 9_000,
-      html: "<html>ok</html>",
     },
   );
   assert.equal(projected.status, "none");

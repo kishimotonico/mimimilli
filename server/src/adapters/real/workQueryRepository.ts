@@ -1,7 +1,11 @@
 import { sep } from "node:path";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { relativeWithinRoot, withNormalizeTagBatchCache } from "@mimimilli/shared";
+import {
+  canonicalDlsiteProductCode,
+  relativeWithinRoot,
+  withNormalizeTagBatchCache,
+} from "@mimimilli/shared";
 import type {
   GroupSortId,
   GroupValueItem,
@@ -501,7 +505,7 @@ export class WorkQueryRepository {
         `SELECT work_id AS workId FROM main.work_dlsite
          WHERE upper(json_extract(state_json, '$.rjCode')) = ?`,
       )
-      .all(productCode.trim().toUpperCase()) as Array<{ workId: string }>;
+      .all(canonicalDlsiteProductCode(productCode)) as Array<{ workId: string }>;
     return rows.map((row) => row.workId);
   }
 
