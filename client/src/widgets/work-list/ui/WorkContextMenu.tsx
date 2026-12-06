@@ -25,7 +25,7 @@ import {
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { findListEntry } from "./focusListEntry";
-import { useLibraryBulkActions } from "./WorkBulkActionsProvider";
+import { useWorkBulkActions } from "./WorkBulkActionsProvider";
 import { useWorkSelection } from "../../../entities/library/model/useWorkSelection";
 import { targetWorkIds } from "../../../entities/library/workSelection";
 import WorkBulkTagDialog from "./WorkBulkTagDialog";
@@ -67,7 +67,7 @@ function DesktopWorkContextMenu({
 }: WorkContextMenuProps) {
   const selectionApi = useWorkSelection();
   const latest = useLatest({ selectionApi });
-  const bulk = useLibraryBulkActions();
+  const bulk = useWorkBulkActions();
   const { playWork } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);

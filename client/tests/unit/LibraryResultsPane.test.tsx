@@ -10,7 +10,7 @@ import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/lib
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 
 vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
-  useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
+  useWorkBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({

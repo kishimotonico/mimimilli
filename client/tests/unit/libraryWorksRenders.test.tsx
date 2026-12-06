@@ -6,7 +6,7 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LibraryView from "../../src/features/library/ui/LibraryView";
-import { LibraryBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
+import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
 import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
 import { workGridLayoutModeAtom } from "../../src/widgets/work-list/model/workGridAtoms";
@@ -98,11 +98,11 @@ async function renderLibrary(options: { viewMode: ViewMode; layout: GridLayoutMo
   render(
     <QueryClientProvider client={createSmartFolderQueryClient()}>
       <JotaiProvider store={store}>
-        <LibraryBulkActionsProvider>
+        <WorkBulkActionsProvider>
           <LibraryNavigationProvider>
             <LibraryView dockedBarActive={false} />
           </LibraryNavigationProvider>
-        </LibraryBulkActionsProvider>
+        </WorkBulkActionsProvider>
       </JotaiProvider>
     </QueryClientProvider>,
   );

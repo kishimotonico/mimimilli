@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../src/widgets/work-list/ui/WorkBulkActionsProvider", () => ({
-  useLibraryBulkActions: () => ({ unregister: mocks.unregister }),
+  useWorkBulkActions: () => ({ unregister: mocks.unregister }),
 }));
 vi.mock("../../src/entities/library/model/useWorkSelection", () => ({
   useWorkSelection: () => ({ moveCursorTo: mocks.moveCursorTo }),

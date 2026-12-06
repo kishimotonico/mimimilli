@@ -6,7 +6,7 @@ import { useLatest } from "../../../shared/lib/useLatest";
 import { viewSelectionScopeKey } from "../../../entities/library/model/folderWorksRequest";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useWorkSelection } from "../../../entities/library/model/useWorkSelection";
-import { useLibraryBulkActions } from "../../../widgets/work-list/ui/WorkBulkActionsProvider";
+import { useWorkBulkActions } from "../../../widgets/work-list/ui/WorkBulkActionsProvider";
 import { useUnregisterAftermath } from "./useUnregisterAftermath";
 
 interface WorkBulkUnregisterFlowProps {
@@ -37,7 +37,7 @@ export default function WorkBulkUnregisterFlow({
       mounted.current = false;
     };
   }, []);
-  const bulk = useLibraryBulkActions();
+  const bulk = useWorkBulkActions();
   const { moveCursorTo } = useWorkSelection();
   const afterUnregister = useUnregisterAftermath(view, view.q);
   const latest = useLatest({ view });

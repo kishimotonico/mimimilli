@@ -14,7 +14,7 @@ import {
   useLibraryViewSelect,
 } from "../../../entities/library/model/useLibraryNavigation";
 import { shallowEqual } from "../../../shared/lib/shallowEqual";
-import { useLibraryBulkActions } from "../../../widgets/work-list/ui/WorkBulkActionsProvider";
+import { useWorkBulkActions } from "../../../widgets/work-list/ui/WorkBulkActionsProvider";
 import LibrarySidebarPanel, { type SidebarFolders } from "./LibrarySidebarPanel";
 
 type SidebarViewState =
@@ -44,7 +44,7 @@ function selectSidebarState(state: LibraryViewState): SidebarViewState {
 export default function LibrarySidebar() {
   const sidebar = useLibraryViewSelect(selectSidebarState, shallowEqual);
   const actions = useLibraryActions();
-  const bulk = useLibraryBulkActions();
+  const bulk = useWorkBulkActions();
   const openSaveDialog = useOpenSaveDialog(useGetLibraryView());
   const mode = useAtomValue(appModeAtom);
   const setAppMode = useSetAtom(setAppModeAtom);

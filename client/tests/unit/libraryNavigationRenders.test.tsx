@@ -27,7 +27,7 @@ import { seedLibraryRoute } from "../helpers/route";
 import { seedSmartFolders } from "../helpers/smartFolders";
 
 vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
-  useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
+  useWorkBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 
 afterEach(cleanup);

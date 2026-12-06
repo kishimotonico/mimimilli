@@ -21,7 +21,7 @@ import {
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
 
-export interface LibraryBulkActions {
+export interface WorkBulkActions {
   /** お気に入りにする・外す。値が変わった作品があれば「元に戻す」付きのトーストを出す */
   setBookmark: (ids: readonly string[], bookmarked: boolean) => Promise<void>;
   /** タグを付ける。値が変わった作品があれば「元に戻す」付きのトーストを出す */
@@ -30,11 +30,11 @@ export interface LibraryBulkActions {
   unregister: (ids: readonly string[]) => Promise<{ failedIds: readonly string[] }>;
 }
 
-const LibraryBulkActionsContext = createContext<LibraryBulkActions | null>(null);
+const WorkBulkActionsContext = createContext<WorkBulkActions | null>(null);
 
-export function useLibraryBulkActions(): LibraryBulkActions {
-  const actions = useContext(LibraryBulkActionsContext);
-  if (!actions) throw new Error("LibraryBulkActionsProvider の中で使う");
+export function useWorkBulkActions(): WorkBulkActions {
+  const actions = useContext(WorkBulkActionsContext);
+  if (!actions) throw new Error("WorkBulkActionsProvider の中で使う");
   return actions;
 }
 
@@ -42,7 +42,7 @@ function countLabel(count: number, single: string, multiple: (n: number) => stri
   return count === 1 ? single : multiple(count);
 }
 
-export function LibraryBulkActionsProvider({ children }: { children: ReactNode }) {
+export function WorkBulkActionsProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const inLibrary = useAtomValue(appModeAtom) === "library";
   // ライブラリを離れるたびに進める。操作を始めたときの番号から変わっていたら、成功のトーストを出さない
@@ -80,7 +80,7 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
     [toast],
   );
 
-  const setBookmark = useCallback<LibraryBulkActions["setBookmark"]>(
+  const setBookmark = useCallback<WorkBulkActions["setBookmark"]>(
     async (ids, bookmarked) => {
       const generation = generationRef.current;
       let result;
@@ -131,7 +131,7 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
     [bookmarkWorks, toast, reportUndo],
   );
 
-  const addTag = useCallback<LibraryBulkActions["addTag"]>(
+  const addTag = useCallback<WorkBulkActions["addTag"]>(
     async (ids, tag) => {
       const generation = generationRef.current;
       let result;
@@ -180,7 +180,7 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
     [addWorkTag, removeWorkTag, toast, reportUndo],
   );
 
-  const unregister = useCallback<LibraryBulkActions["unregister"]>(
+  const unregister = useCallback<WorkBulkActions["unregister"]>(
     async (ids) => {
       const generation = generationRef.current;
       let result;
@@ -211,9 +211,7 @@ export function LibraryBulkActionsProvider({ children }: { children: ReactNode }
     [setBookmark, addTag, unregister],
   );
   return (
-    <LibraryBulkActionsContext.Provider value={actions}>
-      {children}
-    </LibraryBulkActionsContext.Provider>
+    <WorkBulkActionsContext.Provider value={actions}>{children}</WorkBulkActionsContext.Provider>
   );
 }
 

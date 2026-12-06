@@ -3,9 +3,9 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appModeAtom } from "../../src/entities/navigation/model/appRouteStore";
 import {
-  LibraryBulkActionsProvider,
-  useLibraryBulkActions,
-  type LibraryBulkActions,
+  WorkBulkActionsProvider,
+  useWorkBulkActions,
+  type WorkBulkActions,
 } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 
 const mocks = vi.hoisted(() => ({
@@ -28,9 +28,9 @@ vi.mock("../../src/entities/work/model/workMutations", () => ({
 }));
 vi.mock("../../src/shared/ui/useToast", () => ({ useToast: () => mocks.toast }));
 
-let actions: LibraryBulkActions;
+let actions: WorkBulkActions;
 function Probe() {
-  actions = useLibraryBulkActions();
+  actions = useWorkBulkActions();
   return null;
 }
 
@@ -38,9 +38,9 @@ function setup() {
   const store = createStore();
   render(
     <JotaiProvider store={store}>
-      <LibraryBulkActionsProvider>
+      <WorkBulkActionsProvider>
         <Probe />
-      </LibraryBulkActionsProvider>
+      </WorkBulkActionsProvider>
     </JotaiProvider>,
   );
   return store;
@@ -184,9 +184,9 @@ describe("Provider が外れたとき", () => {
   it("通知を取り下げ、進行中の操作の成功トーストを出さない", async () => {
     const view = render(
       <JotaiProvider store={createStore()}>
-        <LibraryBulkActionsProvider>
+        <WorkBulkActionsProvider>
           <Probe />
-        </LibraryBulkActionsProvider>
+        </WorkBulkActionsProvider>
       </JotaiProvider>,
     );
     let resolve: (value: unknown) => void = () => {};

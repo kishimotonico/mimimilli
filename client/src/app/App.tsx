@@ -24,7 +24,7 @@ import StartupErrorScreen from "./ui/StartupErrorScreen";
 import SmartFolderDialogHost from "../features/library/ui/SmartFolderDialogHost";
 import LibrarySidebar from "../features/library/ui/LibrarySidebar";
 import { LibraryNavigationProvider } from "../entities/library/model/LibraryNavigationProvider";
-import { LibraryBulkActionsProvider } from "../widgets/work-list/ui/WorkBulkActionsProvider";
+import { WorkBulkActionsProvider } from "../widgets/work-list/ui/WorkBulkActionsProvider";
 import GlobalToast from "./ui/GlobalToast";
 import AppModals from "./ui/AppModals";
 import { activeModalAtom } from "../shared/model/activeModalAtom";
@@ -170,7 +170,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <LibraryNavigationProvider>
-        <LibraryBulkActionsProvider>
+        <WorkBulkActionsProvider>
           <AppShell
             topBar={<TopBar />}
             addressBar={<AddressBar />}
@@ -194,7 +194,7 @@ export default function App() {
               </>
             }
           />
-        </LibraryBulkActionsProvider>
+        </WorkBulkActionsProvider>
       </LibraryNavigationProvider>
     </MotionConfig>
   );
