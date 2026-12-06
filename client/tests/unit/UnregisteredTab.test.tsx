@@ -1151,7 +1151,11 @@ describe("UnregisteredTab 追加", () => {
     });
   });
 
-  it("1件も追加できないまま止まったときは失敗を表示し、0件の結果をonRegisteredへ渡す", async () => {
+  it("1件も追加できないまま止まったときは失敗を表示し、取り直した候補とともに0件の結果をonRegisteredへ渡す", async () => {
+    mockApi({
+      "GET /api/scan/candidates": { scanCompleted: true, candidates: [candidateA] },
+      "GET /api/scan/candidates/exclusions": { exclusions: [] },
+    });
     vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
       registered: [],
       failures: [],
@@ -1166,7 +1170,7 @@ describe("UnregisteredTab 追加", () => {
       registeredTitles: [],
       coverSkipped: [],
       failedCount: 0,
-      remainingCandidates: null,
+      remainingCandidates: 1,
       interrupted: true,
     });
   });
