@@ -5,8 +5,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import { test } from "node:test";
 import { Database } from "bun:sqlite";
-import { drizzle } from "drizzle-orm/bun-sqlite";
-import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import { executeSqliteMigrations } from "../../src/adapters/real/sqliteMigrationExecutor.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 
 const CATALOG_MIGRATIONS_DIR = join(import.meta.dir, "../../drizzle/catalog");
@@ -31,13 +30,19 @@ test("migration 0017: 既存の寸法を NULL に戻し、新しい列を NULL �
   buildMigrationsDirBefore(beforeDir);
 
   const sqlite = new Database(join(directory.path, "catalog.sqlite"), { create: true });
-  migrate(drizzle(sqlite), { migrationsFolder: beforeDir });
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  executeSqliteMigrations(sqlite, beforeDir);
   sqlite.exec(
     `INSERT INTO works (id, title, title_sort_key, cover_image, cover_width, cover_height, status, physical_path, meta_path, track_count, urls_json)
-     VALUES ('w-1', '作品', 'sakuhin', 'cover.jpg', 6, 4, 'ok', '/lib/w-1', '/lib/w-1/mimimilli.json', 2, '[]')`,
+     VALUES ('w-1', '作品', 'sakuhin', 'cover.jpg', 6, 4, 'ok', '/lib/w-1', '/lib/w-1/mimimilli.json', 2, '[]');
+     INSERT INTO playlists (id, work_id, position, name) VALUES ('p-1', 'w-1', 0, 'default');
+     INSERT INTO tracks (id, playlist_id, work_id, position, title, file) VALUES ('t-1', 'p-1', 'w-1', 0, 'track', 'track.wav');`,
   );
 
-  migrate(drizzle(sqlite), { migrationsFolder: CATALOG_MIGRATIONS_DIR });
+  executeSqliteMigrations(sqlite, CATALOG_MIGRATIONS_DIR);
+
+  assert.deepEqual(sqlite.query("SELECT id FROM playlists").all(), [{ id: "p-1" }]);
+  assert.deepEqual(sqlite.query("SELECT id FROM tracks").all(), [{ id: "t-1" }]);
 
   const row = sqlite
     .query(
