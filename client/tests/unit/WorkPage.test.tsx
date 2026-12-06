@@ -115,6 +115,17 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}
   );
 }
 
+describe("WorkPage: 主ボタンへの再生状態の受け渡し", () => {
+  it("ロード済みで再生中なら「一時停止」、一時停止中なら「再生を再開」になる", () => {
+    const view = renderDetail({ playingTrackIndex: 0, isPlaybackActive: true });
+    expect(screen.getByRole("button", { name: "一時停止" })).toBeInTheDocument();
+    view.unmount();
+
+    renderDetail({ playingTrackIndex: 0, isPlaybackActive: false });
+    expect(screen.getByRole("button", { name: "再生を再開" })).toBeInTheDocument();
+  });
+});
+
 describe("WorkPage: 進捗バー", () => {
   it("履歴があるときだけカバーに進捗バーを表示する（role=progressbar）", () => {
     const withResume = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 50 } });

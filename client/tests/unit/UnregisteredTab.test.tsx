@@ -20,6 +20,7 @@ import { dlsiteJobStoreAtom } from "../../src/entities/dlsite/model/dlsiteJobSto
 import {
   apiError,
   apiNoContent,
+  apiResponse,
   mockApi,
   type ApiMock,
   type ApiRequest,
@@ -49,6 +50,8 @@ interface ServerModel {
   exclusions: ScanCandidateExclusion[];
   excluded: Map<string, ScanCandidate>;
   rjCodeResult: ScanCandidate | null;
+  /** スキャン時に検出した RJ コード。これと同じ値に直すと「直した記録」は残らない */
+  detectedRjCodes: Map<string, string | null>;
 }
 let server: ServerModel;
 let api: ApiMock;
@@ -60,7 +63,12 @@ function pathsOf(request: ApiRequest): string[] {
 function rjCodeRoute(request: ApiRequest) {
   const { path, rjCode } = request.body as { path: string; rjCode: string };
   const base = server.candidates.find((candidate) => candidate.path === path)!;
-  const candidate = server.rjCodeResult ?? { ...base, rjCode: rjCode === "" ? null : rjCode };
+  const next = rjCode === "" ? null : rjCode;
+  const candidate = server.rjCodeResult ?? {
+    ...base,
+    rjCode: next,
+    rjCodeEdited: next !== (server.detectedRjCodes.get(path) ?? null),
+  };
   server.candidates = server.candidates.map((entry) => (entry.path === path ? candidate : entry));
   return { candidate };
 }
@@ -84,6 +92,7 @@ function defaultRoutes(): ApiRoutes {
       server.candidates = server.candidates.filter((entry) => !paths.includes(entry.path));
       return apiNoContent();
     },
+    // 戻した候補は末尾に付く（実サーバーの並び順とは違う）
     [RESTORE]: (request) => {
       const paths = pathsOf(request);
       server.exclusions = server.exclusions.filter((entry) => !paths.includes(entry.path));
@@ -113,8 +122,17 @@ function registerReply(reply: ReturnType<typeof buildScanCandidatesRegisterRespo
   };
 }
 
+/** 実サーバーは登録の応答を 201 で返す。route が返した応答の本体はそのまま 201 にする */
+function asCreated(handler: ApiRoutes[string]): ApiRoutes[string] {
+  return async (request) => {
+    const reply = typeof handler === "function" ? await handler(request) : handler;
+    return reply instanceof Response ? reply : apiResponse(reply, 201);
+  };
+}
+
 function useServer(overrides: ApiRoutes = {}): ApiMock {
-  api = mockApi({ ...defaultRoutes(), ...overrides });
+  const routes = { ...defaultRoutes(), ...overrides };
+  api = mockApi({ ...routes, [REGISTER]: asCreated(routes[REGISTER]!) });
   return api;
 }
 
@@ -127,6 +145,7 @@ beforeEach(() => {
     exclusions: [],
     excluded: new Map(),
     rjCodeResult: null,
+    detectedRjCodes: new Map(),
   };
   useServer();
 });
@@ -194,6 +213,9 @@ async function renderTab(
   options: { status?: "ready" | "notScanned" | "error" } = {},
 ) {
   server.candidates = candidates;
+  server.detectedRjCodes = new Map(
+    candidates.map((candidate) => [candidate.path, candidate.rjCode]),
+  );
   server.scanCompleted = options.status !== "notScanned";
   const queryClient = createTestQueryClient();
   const store = createStore();
@@ -385,6 +407,14 @@ describe("UnregisteredTab RJコード編集", () => {
 
   it("正しい値を確定すると修正APIを呼び、応答の候補で一覧の行を置き換える", async () => {
     server.rjCodeResult = { ...candidateA, rjCode: "RJ200002" };
+    // 取り直しの応答は止めておき、行が応答の候補の差し替えだけで変わることを見る
+    const refreshGate = Promise.withResolvers<void>();
+    useServer({
+      [GET_CANDIDATES]: async () => {
+        await refreshGate.promise;
+        return { scanCompleted: true, candidates: [candidateA, candidateB] };
+      },
+    });
     await renderTab([candidateA, candidateB]);
 
     fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
@@ -396,6 +426,7 @@ describe("UnregisteredTab RJコード編集", () => {
     expect(api.requestsTo(RJ_CODE)[0]!.body).toEqual({ path: candidateA.path, rjCode: "RJ200002" });
     await waitFor(() => expect(screen.queryByPlaceholderText("RJコード")).toBeNull());
     expect(screen.getByText("RJ200002")).toBeInTheDocument();
+    refreshGate.resolve();
   });
 
   it("形式エラーの行は未チェックの無効状態で数に入らず、すべて外すと全部外れてヘッダーも戻る", async () => {
@@ -1156,15 +1187,17 @@ describe("UnregisteredTab 追加", () => {
     // 登録は20件ずつ送る。1回目で追加できたあと、2回目が候補の更新（409）で止まる
     let registerCalls = 0;
     useServer({
-      [REGISTER]: () => {
+      [REGISTER]: (request) => {
         registerCalls += 1;
-        return registerCalls === 1
-          ? registerReply(
-              buildScanCandidatesRegisterResponse({
-                registered: [{ path: candidateA.path, workId: "w-a", coverSkipped: null }],
-              }),
-            )()
-          : apiError(409, "conflict", "候補が更新されました");
+        if (registerCalls > 1) return apiError(409, "conflict", "候補が更新されました");
+        // 実サーバーと同じく、送った全パスを追加できたか失敗かのどちらかで返す
+        const [, ...rest] = pathsOf(request);
+        return registerReply(
+          buildScanCandidatesRegisterResponse({
+            registered: [{ path: candidateA.path, workId: "w-a", coverSkipped: null }],
+            failures: rest.map((path) => ({ path, message: "失敗" })),
+          }),
+        )();
       },
     });
     const fillers = Array.from({ length: SCAN_CANDIDATE_REGISTER_MAX_PATHS - 1 }, (_, index) =>
@@ -1182,7 +1215,7 @@ describe("UnregisteredTab 追加", () => {
     expect(onRegistered).toHaveBeenCalledWith({
       registeredTitles: [candidateA.inferredTitle],
       coverSkipped: [],
-      failedCount: 0,
+      failedCount: SCAN_CANDIDATE_REGISTER_MAX_PATHS - 1,
       remainingCandidates: SCAN_CANDIDATE_REGISTER_MAX_PATHS,
       interrupted: true,
     });
