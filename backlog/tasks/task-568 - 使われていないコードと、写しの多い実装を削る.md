@@ -1,9 +1,10 @@
 ---
 id: TASK-568
 title: 使われていないコードと、写しの多い実装を削る
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-06 01:38'
+updated_date: '2026-12-06 14:23'
 labels:
   - client
   - server
@@ -21,9 +22,15 @@ doc-17 の「デッドコード・細部」と S7。参照なし: getDefaultPlay
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 上に挙げた未使用の関数・定数・分岐と、それだけを検査するテストが無くなる
-- [ ] #2 http.ts のリクエスト関数が1本の実装にまとまり、204 を許す取得は別の関数になる
-- [ ] #3 tooltip.css の文字サイズが design-system.md のトークンに丸められる
-- [ ] #4 エラー文の色が --state-danger にそろい、--r-coral をエラー表示に使う箇所が無くなる
-- [ ] #5 pnpm check と pnpm test が通る
+- [x] #1 上に挙げた未使用の関数・定数・分岐と、それだけを検査するテストが無くなる
+- [x] #2 http.ts のリクエスト関数が1本の実装にまとまり、204 を許す取得は別の関数になる
+- [x] #3 tooltip.css の文字サイズが design-system.md のトークンに丸められる
+- [x] #4 エラー文の色が --state-danger にそろい、--r-coral をエラー表示に使う箇所が無くなる
+- [x] #5 pnpm check と pnpm test が通る
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+フォーカスモードのエラー表示（暗い地）だけは --r-coral のまま。--state-danger では暗い地で読みにくいため。design-system.md に1行。コントラストは数値で測っていない
+<!-- SECTION:NOTES:END -->

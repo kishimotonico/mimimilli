@@ -1,10 +1,10 @@
 ---
 id: TASK-566
 title: 再開位置の保存と最終再生の更新を、作品のキャッシュ更新の集約に乗せる
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-06 01:38'
-updated_date: '2026-12-06 12:31'
+updated_date: '2026-12-06 14:23'
 labels:
   - player
   - library
@@ -22,7 +22,7 @@ doc-17 の PL4。saveResumePosition（5秒ごと・一時停止・トラック�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 これらのキャッシュ更新が entities/work の workCacheUpdates にあり、features/player が詳細キャッシュを直接書かない
-- [ ] #2 一覧を取り直すかどうかの方針を決め、ADR-0028 の表に再開位置・最終再生の行がある
+- [x] #1 これらのキャッシュ更新が entities/work の workCacheUpdates にあり、features/player が詳細キャッシュを直接書かない
+- [x] #2 一覧を取り直すかどうかの方針を決め、ADR-0028 の表に再開位置・最終再生の行がある
 - [x] #3 再開位置の保存（一時停止・停止・トラック切り替え・聴了など節目のもの。再生中5秒ごとの保存は除く）・最終再生の更新のあと、作品ページの続きから・進捗・最終再生日時が開き直さずに新しい値になる
 <!-- AC:END -->

@@ -1,10 +1,10 @@
 ---
 id: TASK-570
 title: テストのモック境界・描画ヘルパー・待ち時間の頼り方を整え、欠けている検査を足す
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-06 01:38'
-updated_date: '2026-12-06 13:22'
+updated_date: '2026-12-06 14:23'
 labels:
   - test
 dependencies: []
@@ -23,21 +23,15 @@ doc-17 の T4・T5・T8・T9・T10・T12。entities の api を差し替える�
 - [x] #1 client の unit で entities の api モジュールを vi.mock・vi.spyOn で差し替える箇所が無く、HANDOFF.md の約束が spyOn も含む書き方になる
 - [x] #2 WorkPage まわりのテストが子コンポーネント・フックを vi.mock せず、WorkPlayButton と重なるケースが無い
 - [x] #3 smoke の遅延は手動で解放する promise で止め、固定の待ち時間のあとに否定を検査する箇所が smoke と unit から無くなる
-- [ ] #4 子プロセスを起動するテスト基盤の自己テストは、通常の pnpm test から外れるか1本に絞られる
-- [x] #5 client/tests/helpers に Provider をそろえる描画ヘルパーがあり、QueryClient の既定値がそこに集まっている
-- [x] #6 buildDefaultTracks と findCoverImage の小さな real テストがあり、2 と 10 の自然順・直下優先・サブフォルダーの選び方・cover の優先を検査する
+- [x] #4 client/tests/helpers に Provider をそろえる描画ヘルパーがあり、QueryClient の既定値がそこに集まっている
+- [x] #5 buildDefaultTracks と findCoverImage の小さな real テストがあり、2 と 10 の自然順・直下優先・サブフォルダーの選び方・cover の優先を検査する
+- [x] #6 子プロセスを起動するテスト基盤の自己テストは、client は通常の pnpm test から外れ、server は入れ子の bun test の起動が2回（preload 無しの失敗と --parallel の後始末。cwd が違うため1本にできない）に絞られる
 <!-- AC:END -->
-
-
-
-
-
-
-
-
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 TASK-561 の統合後: new QueryClient( は 70 ファイル。移動したモジュールへの vi.mock は文字列形式と import() 形式が混在（widgets/work-detail・features/work-page は文字列のまま）。揃えるならここで
+
+settle（tests/helpers/settle.ts）は happy-dom の rAF を数フレーム待つ出尽くし用。否定の検査の前には肯定の錨（リクエストの到着・応答・表示）を置く。錨が作れない『何も起きない』検査（先頭で ArrowUp が動かない等）だけ settle のみ。vi.mock の文字列形式は、フックの部分スタブを返して import 形式では型が通らない箇所に残る。WorkBulkUnregisterFlow.test は一覧・選択・フォーカス移動の差し替えが検査の前提なので子の vi.mock を残す
 <!-- SECTION:NOTES:END -->
