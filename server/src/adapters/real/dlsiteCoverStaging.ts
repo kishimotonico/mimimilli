@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { CoverSaveError } from "../../errors.ts";
+import { isPerFileFsError } from "../../lib/fsError.ts";
 import {
   commitTempFile,
   removeTempFile,
@@ -25,6 +26,12 @@ import {
 import type { CoverColumns } from "./workRowMapping.ts";
 
 const dlsiteLogger = getCategoryLogger("dlsite");
+
+/** カバーの保存で包むのはそのファイルだけの失敗。ディスク全体の失敗やバグはそのまま投げ、internal として扱う */
+function coverSaveFailure(error: unknown): Error {
+  if (isPerFileFsError(error)) return new CoverSaveError({ cause: error });
+  return error instanceof Error ? error : new Error(String(error));
+}
 
 export interface StagedCover {
   fileName: string;
@@ -120,7 +127,7 @@ async function stageCachedDlsiteCover(
   try {
     tmpPath = writeTempFile(realWorkDir, baseName, cached.body);
   } catch (error) {
-    throw new CoverSaveError({ cause: error });
+    throw coverSaveFailure(error);
   }
   const finalPath = join(realWorkDir, fileName);
   let placed = false;
@@ -135,7 +142,7 @@ async function stageCachedDlsiteCover(
           placed = true;
           commitTempFile(tmpPath, finalPath);
         } catch (error) {
-          throw new CoverSaveError({ cause: error });
+          throw coverSaveFailure(error);
         }
       },
     },

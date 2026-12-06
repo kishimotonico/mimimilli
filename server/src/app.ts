@@ -140,6 +140,7 @@ export function createApp(adapter: DataAdapter, options: CreateAppOptions = {}):
         status,
         code: err.code,
         message: err.message,
+        ...(err.cause === undefined ? {} : { cause: formatError(err.cause) }),
         ...err.logContext(),
       };
       if (err.code === "internal") httpLogger.error("ドメインエラーが発生しました", properties);

@@ -4,8 +4,6 @@ import {
   type ScanConflictResponse,
   type ScanJobSnapshot,
 } from "@mimimilli/shared";
-import { formatError } from "./lib/logger.ts";
-
 /**
  * 呼び出し側が条件として扱えるドメインエラー。HTTP への写像は app.ts の onError だけが持ち、
  * ステータスは code から決まる（lib/httpError.ts の STATUS_BY_CODE）
@@ -24,7 +22,7 @@ export abstract class DomainError extends Error {
 
   /** onError のログに足す情報 */
   logContext(): Record<string, unknown> {
-    return this.cause === undefined ? {} : { cause: formatError(this.cause) };
+    return {};
   }
 }
 
@@ -239,6 +237,6 @@ export class UnregisterStagingConflictError extends DomainError {
   }
 
   override logContext(): Record<string, unknown> {
-    return { ...super.logContext(), detail: this.detail };
+    return { detail: this.detail };
   }
 }

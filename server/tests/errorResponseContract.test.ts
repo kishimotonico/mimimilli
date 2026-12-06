@@ -50,7 +50,7 @@ contract(
     assert.equal(res.status, 404);
     assert.equal(res.body.error.code, "not_found");
   },
-  // fixture の作品登録はパスの実在を検証しない
+  // fixture のファイルシステムは作品から作る合成のツリーで、実在を検証する正本ではない
   { kinds: ["real"] },
 );
 
