@@ -101,7 +101,7 @@ async function setupRegisteredWork() {
   const lastPlayedRes = await app.request(`/api/works/${work.id}/last-played`, {
     method: "POST",
   });
-  assert.equal(lastPlayedRes.status, 204);
+  assert.equal(lastPlayedRes.status, 200);
 
   const beforeDelete = (await (await app.request(`/api/works/${work.id}`)).json()) as Work;
   assert.deepEqual(beforeDelete.tags, ["ジャンル/テスト", "サークル/解除用"]);
