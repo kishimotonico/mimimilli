@@ -1,4 +1,4 @@
-// 作品の選択・検索語の入力で、ナビゲーションの状態を読む部品が描き直される範囲（TASK-560）。
+// 作品の選択・検索語の入力で、ナビゲーションの状態を読む部品が描き直される範囲。
 import { act, Profiler, type ReactNode } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";

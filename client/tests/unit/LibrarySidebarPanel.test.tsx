@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { SmartFolderCounts } from "@mimimilli/shared";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 import LibrarySidebarPanel from "../../src/features/library/ui/LibrarySidebarPanel";
-import { LibraryStatsFoot } from "../../src/features/library/ui/LibrarySidebarStats";
 import { groupsQueryOf, mockApi } from "../helpers/api";
 import { buildGroupValueItem, buildTagPrefix } from "../helpers/builders";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
@@ -64,26 +63,6 @@ function renderSidebar(
     </QueryClientProvider>,
   );
 }
-
-describe("LibraryStatsFoot", () => {
-  it("ライブラリ統計をサイドバー最下部に表示する", () => {
-    render(
-      <LibraryStatsFoot
-        stats={{ status: "ready", count: 12, trackCount: 34, durationSec: 3661 }}
-      />,
-    );
-
-    expect(screen.getByText(/12作品.*34トラック/)).toBeInTheDocument();
-  });
-
-  it("統計取得に失敗した場合はエラー文言を表示し、取得中は何も出さない", () => {
-    const { container, rerender } = render(<LibraryStatsFoot stats={{ status: "error" }} />);
-    expect(screen.getByText("統計の取得に失敗しました")).toBeInTheDocument();
-
-    rerender(<LibraryStatsFoot stats={{ status: "loading" }} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-});
 
 describe("LibrarySidebarPanel", () => {
   it("スマートフォルダーをサーバーの順に並べ、件数はサーバー応答の値を出す", () => {

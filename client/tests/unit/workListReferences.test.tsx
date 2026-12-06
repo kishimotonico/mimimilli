@@ -1,4 +1,4 @@
-// 参照が変わる原因を断つ変更の確認（TASK-559）。変わっていない部分は同じ参照のまま残る。
+// 参照が変わる原因を断つ変更の確認。変わっていない部分は同じ参照のまま残る。
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";

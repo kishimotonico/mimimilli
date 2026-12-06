@@ -1,4 +1,4 @@
-// 作品一覧の件数と0件状態は、表示している一覧と同じキーのキャッシュから導く（TASK-560）。
+// 作品一覧の件数と0件状態は、表示している一覧と同じキーのキャッシュから導く。
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";

@@ -1,4 +1,4 @@
-// 作品一覧（グリッド・リスト）の描き直しの範囲（TASK-559）。fixture large 相当の件数で、
+// 作品一覧（グリッド・リスト）の描き直しの範囲。fixture large 相当の件数で、
 // レイアウト計算の回数と、行・タイルが描き直された回数を数える。
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -1,4 +1,4 @@
-// Files のカラムで矢印キーを1回押したときの描き直しの範囲（TASK-559）。
+// Files のカラムで矢印キーを1回押したときの描き直しの範囲。
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
