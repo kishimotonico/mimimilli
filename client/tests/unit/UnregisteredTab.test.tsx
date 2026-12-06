@@ -26,6 +26,7 @@ import {
   type ApiRoutes,
 } from "../helpers/api";
 import { buildScanCandidate, buildScanCandidatesRegisterResponse } from "../helpers/builders";
+import { settle } from "../helpers/settle";
 import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 import { createFakeDlsiteJobStore } from "../helpers/fakeJobStores";
 import { clearResizeObservers } from "./setup";
@@ -1402,9 +1403,7 @@ describe("UnregisteredTab 取り直し中のRJコード修正", () => {
 
     firstGate.resolve();
     await refreshing;
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await settle();
     expect(screen.getByText("RJ200002")).toBeInTheDocument();
     expect(calls).toBe(2);
   });

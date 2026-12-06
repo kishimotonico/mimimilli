@@ -161,6 +161,7 @@ describe("FilePreview ID重複（単一ファイル形式）", () => {
       paths: [workspacePath("a/single.mimimilli.json"), workspacePath(metaPath)],
     };
     let reassigned = false;
+    const scanRecordGate = Promise.withResolvers<void>();
     // 再取得に時間のかかる購読者を置き、フック側の onSuccess の待ちを延ばす
     // （プレビューは先にアンマウントされる）
     function SlowScanRecordObserver() {
@@ -173,7 +174,7 @@ describe("FilePreview ID重複（単一ファイル形式）", () => {
       [conflict],
       {
         "GET /api/scan/last": async () => {
-          if (reassigned) await new Promise((resolve) => setTimeout(resolve, 400));
+          if (reassigned) await scanRecordGate.promise;
           return buildScanRecord();
         },
         "POST /api/works/identity-conflicts/reassign": () => {
@@ -193,6 +194,7 @@ describe("FilePreview ID重複（単一ファイル形式）", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "別の作品として取り込む" })).toBeNull(),
     );
+    scanRecordGate.resolve();
     await waitFor(() => expect(store.get(filesSelectedPathAtom)).toBeNull());
   });
 

@@ -6,6 +6,7 @@ import NewWorksTab from "../../src/features/scan/ui/scanModal/newWorks/NewWorksT
 import UpdatedWorksTab from "../../src/features/scan/ui/scanModal/updated/UpdatedWorksTab";
 import { workspacePath } from "@mimimilli/shared";
 import { apiError, apiResponse, mockApi } from "../helpers/api";
+import { settle } from "../helpers/settle";
 import {
   buildScanRecord,
   buildSettings,
@@ -119,10 +120,8 @@ describe("スキャン記録タブの次ページ取得の失敗", () => {
     const retry = await screen.findByRole("button", { name: "再試行" });
     expect(screen.getByRole("table", { name: "新規作品" })).toBeInTheDocument();
     const failedCalls = works.calls.filter((page) => page === 2).length;
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      flushUnregisteredListSize();
-    });
+    await settle();
+    act(() => flushUnregisteredListSize());
     expect(works.calls.filter((page) => page === 2)).toHaveLength(failedCalls);
 
     works.state.hold = true;

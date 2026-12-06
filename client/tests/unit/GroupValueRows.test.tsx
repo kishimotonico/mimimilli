@@ -6,6 +6,7 @@ import GroupValueRows from "../../src/features/library/ui/GroupValueRows";
 import { flattenGroupValueRows } from "../../src/features/library/model/groupValueHierarchy";
 import { buildGroupValueItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
+import { settle } from "../helpers/settle";
 
 afterEach(() => {
   cleanup();
@@ -22,12 +23,6 @@ async function flush(size = { width: 400, height: 400 }) {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
     flushAllResizeObservers(size);
-  });
-}
-
-async function settle() {
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 50));
   });
 }
 

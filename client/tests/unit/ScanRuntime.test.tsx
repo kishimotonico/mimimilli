@@ -11,6 +11,7 @@ import { scanJobStoreAtom } from "../../src/entities/scan/model/scanJobStore";
 import { scanEntrySeenAtom } from "../../src/features/scan/model/scanEntrySeen";
 import { activeModalAtom } from "../../src/shared/model/activeModalAtom";
 import { toastRequests } from "../helpers/toasts";
+import { settle } from "../helpers/settle";
 import type { ScanJobEvent } from "@mimimilli/shared";
 import { apiError, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
@@ -338,9 +339,7 @@ describe("ScanRuntime", () => {
           "スキャンできませんでした（フォルダーが見つかりません）",
         ),
       );
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
+      await settle();
       expect(getErrorToastMessage()).toBe("スキャンできませんでした（フォルダーが見つかりません）");
     });
 
@@ -376,9 +375,7 @@ describe("ScanRuntime", () => {
         await store.get(scanJobStoreAtom).start();
       });
       releaseLast();
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
+      await settle();
 
       expect(screen.queryByText(/^スキャン完了/)).toBeNull();
     });

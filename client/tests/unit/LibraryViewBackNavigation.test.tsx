@@ -8,6 +8,7 @@ import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulk
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { mockApi } from "../helpers/api";
+import { settle } from "../helpers/settle";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { buildWork, buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
@@ -50,7 +51,7 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
       await screen.findByRole("button", { name: "検索をクリア" });
 
       act(() => seedLibraryRoute(store, { q: "", selectedWorkId: "w1" }));
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settle();
 
       expect(store.get(libraryRouteAtom).selectedWorkId).toBe("w1");
     } finally {

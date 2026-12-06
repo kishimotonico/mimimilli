@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRouteAtom } from "../../src/entities/navigation/model/appRouteStore";
 import WorkPageView from "../../src/features/work-page/ui/WorkPageView";
 import { apiError, mockApi } from "../helpers/api";
+import { settle } from "../helpers/settle";
 import { seedAppMode } from "../helpers/route";
 
 vi.mock("../../src/entities/library/model/libraryNavigationHooks", () => ({
@@ -47,7 +48,7 @@ describe("存在しない作品の詳細", () => {
   it("5xx では作品ページに留まる", async () => {
     const store = renderPage(apiError(500, "internal"));
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settle();
     expect(store.get(appRouteAtom)).toMatchObject({ mode: "workPage", workId: "work-a" });
   });
 });

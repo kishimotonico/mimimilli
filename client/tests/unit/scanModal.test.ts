@@ -29,6 +29,7 @@ import {
   mockUnregisteredListSize,
 } from "../helpers/unregisteredListSize";
 import { createFakeScanJobStore } from "../helpers/fakeJobStores";
+import { settle } from "../helpers/settle";
 import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
 import { apiError, apiNoContent, mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
 import {
@@ -1236,14 +1237,9 @@ describe("ScanModal", () => {
     const input = screen.getByDisplayValue(newWork.title);
     input.focus();
 
-    await act(async () => {
-      release();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
+    act(() => release());
     await waitFor(() => expect(screen.getByText(/を追加しました/)).toBeInTheDocument());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
+    await settle();
 
     expect(input).toHaveFocus();
   });
@@ -1270,14 +1266,9 @@ describe("ScanModal", () => {
     const attention = screen.getByRole("tab", { name: /^要対応/ });
     attention.focus();
 
-    await act(async () => {
-      release();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
+    act(() => release());
     await waitFor(() => expect(screen.getByText(/を追加しました/)).toBeInTheDocument());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
+    await settle();
 
     expect(attention).toHaveAttribute("aria-selected", "true");
     expect(attention).toHaveFocus();

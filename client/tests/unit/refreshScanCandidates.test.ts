@@ -1,3 +1,4 @@
+import { settle } from "../helpers/settle";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { ScanCandidate, ScanCandidatesResponse } from "@mimimilli/shared";
@@ -88,7 +89,7 @@ describe("refreshScanCandidates", () => {
     mockApi({
       "GET /api/scan/candidates": async () => {
         callCount += 1;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise(() => {});
         return { scanCompleted: true, candidates: [candidateA] };
       },
     });
@@ -132,7 +133,7 @@ describe("refreshScanCandidates", () => {
     expect(readCache(queryClient)).toEqual([fixed, candidateB]);
 
     firstGate.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await settle();
     expect(readCache(queryClient)).toEqual([fixed, candidateB]);
     expect(firstSettled).toBe(false);
 

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Menu } from "@ark-ui/react/menu";
 import { describe, expect, it, vi } from "vitest";
+import { settle } from "../helpers/settle";
 import {
   MenuPopup,
   MotionContextMenu,
@@ -103,7 +104,7 @@ describe("MotionContextMenu", () => {
   it("確定できない場所では閉じたまま開かない", async () => {
     render(<TestMenu resolve={() => false} />);
     fireEvent.contextMenu(screen.getByTestId("row"), { clientX: 10, clientY: 10 });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settle();
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
