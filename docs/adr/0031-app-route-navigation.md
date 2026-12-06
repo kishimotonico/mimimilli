@@ -52,7 +52,7 @@ route atomの書き込み口は `navigate` と、ブラウザー履歴からの�
 ```ts
 navigate(
   next: AppRoute | ((current: AppRoute) => AppRoute),
-  options?: { replace?: boolean; direction?: "forward" | "back" },
+  options?: { replace?: boolean; direction?: "forward" | "back"; keepDirection?: boolean },
 ): void
 ```
 
@@ -60,7 +60,7 @@ navigate(
 - `next` が現在のrouteと同一なら何もしない。
 - `navigate` と履歴からの適用は、結果の route を補正（normalize）に通す。補正は route の不変条件（例: 複数選択は選択作品が無く、選択の範囲が同じ間だけ持つ）を保ち、変更が無ければ同じ参照を返す。
 - `navigate` 1回が履歴の操作1回になる。同期は描画を待たず、呼ばれた順に1つずつ履歴へ反映する。まとめない。直前の `replace` の内容が、続く `push` の前のエントリーに残るようにするため。
-- `direction` は遷移の向きで、既定は `"forward"`。Filesのカラム遷移アニメーションが使う（後述）。
+- `direction` は遷移の向きで、既定は `"forward"`。Filesのカラム遷移アニメーションが使う（後述）。`keepDirection: true` の遷移は向きを今のまま残す。画面を動かさない補正と、履歴を積まない作品選択の置き換えが使う。
 - 各操作（軸の切り替え、タグの追加・置換・解除、作品選択、sort、検索語、Filesの移動と選択、作品詳細を開く、Filesで開く、画面modeの切り替え）は、「現在のrouteから次のrouteとpush/replaceを計算する純粋関数」と、その結果で `navigate` を呼ぶwrite atomの組にする。push/replaceの規則は純粋関数の側に置く。
   - Library: 軸の切り替え・タグの追加/置換/解除・作品の新規選択はpush。選択中の作品の切り替えと解除、sort、検索語はreplace（ADR-0012・ADR-0013の操作規則をそのまま保つ）。
   - Files: フォルダーを開く・パンくずで戻る・1つ上へはpush、エントリの選択と解除はreplace。
@@ -106,4 +106,4 @@ TASK-469.2の3点（URLを直接書き換える `resetLibraryNavigationUrl`、`r
 - 画面をまたいだLibrary・Filesの状態の保持は続く。その分 `AppRoute` はURLより情報が多く、URLからの適用は「現在のrouteに重ねる」操作になる。
 - 「Filesで開く」は、Files表示中に呼んでもpushになる。以前は画面modeが変わるときだけpushだった。
 - root再設定の突入時にsortも既定へ戻る。以前はsortだけ残っていた。
-- 遷移方向は、方向を指定しない遷移のたびに `"forward"` へ戻る。Filesのカラムは表示中のフォルダーが変わるときにしか向きを使わないので、見た目の差は「Filesで開く」の遷移が常に前進向きになる点だけ。
+- 遷移方向は、方向を指定せず `keepDirection` も付かない遷移のたびに `"forward"` へ戻る（補正と作品選択の置き換えは向きを残す）。Filesのカラムは表示中のフォルダーが変わるときにしか向きを使わないので、見た目の差は「Filesで開く」の遷移が常に前進向きになる点だけ。
