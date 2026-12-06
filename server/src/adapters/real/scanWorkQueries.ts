@@ -29,12 +29,12 @@ interface ScanWorkRow {
   resumeOffsetSec: number | null;
 }
 
-type KeysMatch<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
-const scanWorkRowKeysMatch: KeysMatch<
-  keyof ScanWorkRow,
-  keyof typeof SCAN_WORK_COLUMNS | "audioFileCount"
-> = true;
-void scanWorkRowKeysMatch;
+type KeysMatch<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type MustBeTrue<T extends true> = T;
+/** SCAN_WORK_COLUMNS と audioFileCount の過不足を、型だけで確かめる */
+export type ScanWorkRowKeysMatch = MustBeTrue<
+  KeysMatch<keyof ScanWorkRow, keyof typeof SCAN_WORK_COLUMNS | "audioFileCount">
+>;
 
 const SCAN_WORK_SELECT = `
   SELECT
@@ -78,19 +78,25 @@ function toStateMap(rows: ScanWorkRow[]): Map<string, ScanWorkState> {
   return new Map(rows.map((row) => [row.id, toScanWorkState(row)]));
 }
 
+/** bun の .all() は行の型を持たない。SCAN_WORK_SELECT が返す形への cast はここだけ */
+function scanWorkRows(rows: unknown[]): ScanWorkRow[] {
+  return rows as ScanWorkRow[];
+}
+
 /** 全作品のスキャン状態。フルスキャンだけが使う */
 export function getAllScanWorkStates(db: Db): Map<string, ScanWorkState> {
-  return toStateMap(db.sqlite.query(SCAN_WORK_SELECT).all() as ScanWorkRow[]);
+  return toStateMap(scanWorkRows(db.sqlite.query(SCAN_WORK_SELECT).all()));
 }
 
 /** 指定した作品のスキャン状態。登録されていない ID は含まれない */
 export function getScanWorkStates(db: Db, ids: readonly string[]): Map<string, ScanWorkState> {
   return toStateMap(
-    chunk([...ids], SQLITE_IN_CHUNK_SIZE).flatMap(
-      (idsChunk) =>
+    chunk([...ids], SQLITE_IN_CHUNK_SIZE).flatMap((idsChunk) =>
+      scanWorkRows(
         db.sqlite
           .query(`${SCAN_WORK_SELECT} WHERE works.id IN (${inClausePlaceholders(idsChunk.length)})`)
-          .all(...idsChunk) as ScanWorkRow[],
+          .all(...idsChunk),
+      ),
     ),
   );
 }

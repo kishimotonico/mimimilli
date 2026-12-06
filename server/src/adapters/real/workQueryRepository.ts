@@ -525,7 +525,6 @@ export class WorkQueryRepository {
     }));
   }
 
-  /** 全作品のスキャン状態。フルスキャンだけが使う */
   getAllScanWorkStates() {
     return getAllScanWorkStatesFromDb(this.db);
   }
