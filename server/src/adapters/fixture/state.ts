@@ -148,18 +148,16 @@ export function copyWorkState(state: FixtureState, fromId: string, toId: string)
   if (cover) state.coverColumns.set(toId, cover);
 }
 
-/** rjCodeに対応するDLsite取得キャッシュの解決結果。2つの記録を core の規則で解決する。
- *  ignoreFailure は強制取得用で、失敗の記録を無いものとして扱う */
+/** rjCodeに対応するDLsite取得キャッシュの解決結果。2つの記録を core の規則で解決する */
 export function fixtureDlsiteProductResolution(
   state: FixtureState,
   rjCode: string,
-  options: { ignoreFailure?: boolean } = {},
 ): DlsiteProductResolution {
   const key = canonicalDlsiteProductCode(rjCode);
   const fetched = state.dlsiteFetched.get(key);
   const head = resolveDlsiteCacheHead(
     {
-      failure: options.ignoreFailure ? null : (state.dlsiteFetchFailures.get(key) ?? null),
+      failure: state.dlsiteFetchFailures.get(key) ?? null,
       snapshot: fetched
         ? {
             kind: "html",
@@ -278,6 +276,8 @@ export interface FixtureAdapterOptions {
   works?: FixtureSeedWork[];
   /** works差し替え時に、rjCodeごとのDLsite取得キャッシュ相当を明示的に与える（省略時は空）。 */
   dlsiteFetchFailures?: ReadonlyArray<{ rjCode: string; resolution: FixtureDlsiteFailure }>;
+  /** works差し替え時に、rjCodeごとの取得済み情報（info が null なら parse_error）を明示的に与える（省略時は空）。 */
+  dlsiteFetched?: ReadonlyArray<{ rjCode: string; fetched: FixtureDlsiteFetched }>;
   /** 作品IDごとのプレイリスト定義（meta の playlists に相当）。シードの定義に上書きで足す */
   playlistSpecs?: Readonly<Record<string, SeedPlaylistSpec[]>>;
   /** works差し替え時に、ID重複の診断を明示的に与える（省略時はシナリオ既定） */
@@ -330,7 +330,14 @@ export function createInitialState(options: FixtureAdapterOptions): FixtureState
     detachedWorks,
     dlsiteLinkages,
     dlsiteFetchFailures,
-    dlsiteFetched: options.works ? new Map() : new Map(scenario.dlsiteFetched),
+    dlsiteFetched: options.works
+      ? new Map(
+          (options.dlsiteFetched ?? []).map((entry) => [
+            canonicalDlsiteProductCode(entry.rjCode),
+            entry.fetched,
+          ]),
+        )
+      : new Map(scenario.dlsiteFetched),
     dlsiteCovers: new Map(),
     dlsiteCoverFailures: new Map(),
     coverColumns,

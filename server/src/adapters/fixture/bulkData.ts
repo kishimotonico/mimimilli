@@ -190,8 +190,8 @@ function pickMany<T>(random: () => number, items: readonly T[], count: number): 
 const START_MS = Date.UTC(2021, 0, 1);
 const END_MS = Date.UTC(2026, 5, 1);
 
-/** 作品ごとのmeta linkageと、あれば取得キャッシュ相当の失敗記録を組み立てる。
- *  取得失敗（not_found/parse_error）はlinkageではなくfailureへ持たせる。
+/** 作品ごとのmeta linkageと、あれば取得キャッシュ相当の記録を組み立てる。
+ *  取得失敗（not_found）は失敗の記録、解析失敗（parse_error）は取得済み情報（info: null）へ持たせ、linkageには持たせない。
  *  attemptedAt/fetchedAtはnowMs（状態生成時刻）基準からTTL未満だけ過去へずらし、常に未失効に保つ。 */
 function buildDlsiteLinkageAndFailure(
   random: () => number,

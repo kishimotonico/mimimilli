@@ -5,7 +5,10 @@ import {
   planDlsiteApply,
   hasRjCode,
 } from "@mimimilli/shared";
-import { dlsiteFetchResultOfProductResolution } from "../../core/dlsiteCacheResolution.ts";
+import {
+  dlsiteFetchResultOfProductResolution,
+  dlsiteForceRefetches,
+} from "../../core/dlsiteCacheResolution.ts";
 import { DlsiteRefetchRequiredError } from "../../errors.ts";
 import type {
   DlsiteApplyBody,
@@ -113,11 +116,11 @@ export function createDlsiteMethods(
     signal?: AbortSignal,
   ): Promise<DlsiteFetchResult> {
     const key = canonicalDlsiteProductCode(rjCode);
-    const cached = dlsiteFetchResultOfProductResolution(
-      fixtureDlsiteProductResolution(state, key, { ignoreFailure: force }),
-      key,
-    );
-    if (cached) return cached;
+    const resolution = fixtureDlsiteProductResolution(state, key);
+    if (!(force && dlsiteForceRefetches(resolution))) {
+      const cached = dlsiteFetchResultOfProductResolution(resolution, key);
+      if (cached) return cached;
+    }
     if (fetchDelayMs > 0) await sleep(fetchDelayMs, signal);
     else if (signal?.aborted) throw new DOMException("取得はキャンセルされました", "AbortError");
     const now = Date.now();

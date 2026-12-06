@@ -71,6 +71,14 @@ export function dlsiteFetchStateOfProductResolution(
   return dlsiteFetchStateOfResolution(resolution);
 }
 
+/** 強制取得がキャッシュを使わず取り直す解決結果。失敗の記録と、解析に失敗した snapshot が対象 */
+export function dlsiteForceRefetches(resolution: DlsiteProductResolution): boolean {
+  return (
+    resolution.kind === "failure" ||
+    (resolution.kind === "html" && dlsiteFetchStateOfProductResolution(resolution) === "failed")
+  );
+}
+
 /** キャッシュから返せる取得結果。missのときはnull（通信が要る） */
 export function dlsiteFetchResultOfProductResolution(
   resolution: DlsiteProductResolution,

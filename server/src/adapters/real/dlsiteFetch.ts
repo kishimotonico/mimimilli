@@ -19,7 +19,7 @@ import { type DlsiteRequestConfig } from "./dlsiteConfig.ts";
 import { inspectDlsiteCover } from "./dlsiteCoverImage.ts";
 import {
   dlsiteFetchResultOfProductResolution,
-  dlsiteFetchStateOfProductResolution,
+  dlsiteForceRefetches,
 } from "../../core/dlsiteCacheResolution.ts";
 import { createDlsiteProductResolver } from "./dlsiteProductResolve.ts";
 import {
@@ -150,12 +150,7 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
   ): DlsiteFetchAttempt | null {
     const key = canonicalDlsiteProductCode(productCode);
     const resolution = resolveDlsiteProduct(key);
-    if (
-      force &&
-      (resolution.kind === "failure" ||
-        (resolution.kind === "html" &&
-          dlsiteFetchStateOfProductResolution(resolution) === "failed"))
-    ) {
+    if (force && dlsiteForceRefetches(resolution)) {
       logDlsiteEvent({
         event: "dlsite_cache_miss",
         resource: "html",
