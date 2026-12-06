@@ -3,10 +3,10 @@ import type { Work } from "@mimimilli/shared";
 import {
   useClearPlayHistoryMutation,
   useRestorePlayHistoryMutation,
-} from "../../../../entities/work/model/workMutations";
-import { apiErrorMessage } from "../../../../shared/lib/apiError";
-import { useLatest } from "../../../../shared/lib/useLatest";
-import { useToast } from "../../../../shared/ui/useToast";
+} from "../../../entities/work/model/workMutations";
+import { apiErrorMessage } from "../../../shared/lib/apiError";
+import { useLatest } from "../../../shared/lib/useLatest";
+import { useToast } from "../../../shared/ui/useToast";
 
 export interface WorkPlayHistoryClear {
   /** 消せる履歴があり、プレイヤーに読み込まれておらず、消している途中でもない */

@@ -10,21 +10,21 @@ import {
   type Work,
   type WorkEditSnapshot,
 } from "@mimimilli/shared";
-import { ApiRequestError } from "../../../../shared/api/http";
+import { ApiRequestError } from "../../../shared/api/http";
 import {
   dlsiteApplyErrorMessage,
   dlsiteFetchErrorMessage,
   isDlsiteApplyStale,
-} from "../../../../entities/work/dlsiteFetchError";
+} from "../../../entities/work/dlsiteFetchError";
 import {
   useApplyDlsiteInfoMutation,
   useFetchDlsitePreviewMutation,
   usePatchWorkSourceMutation,
   useUpdateDlsiteLinkageMutation,
-} from "../../../../entities/work/model/workMutations";
-import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMutation";
-import { useToast } from "../../../../shared/ui/useToast";
-import { coverSkipMessage } from "../../../../entities/dlsite/coverSkip";
+} from "../../../entities/work/model/workMutations";
+import { sourceMutationErrorMessage } from "../../../entities/work/sourceMutation";
+import { useToast } from "../../../shared/ui/useToast";
+import { coverSkipMessage } from "../../../entities/dlsite/coverSkip";
 import {
   BACKGROUND_VIEWS,
   SAVING_BUSY_MESSAGE,
@@ -32,7 +32,7 @@ import {
   type CommandResult,
   type WorkPageEditor,
 } from "./useWorkPageEditor";
-import type { SaveResult } from "../../../../widgets/work-detail/ui/WorkTags";
+import type { SaveResult } from "../../../widgets/work-detail/ui/WorkTags";
 
 const DLSITE_UNDO_LOST_MESSAGE =
   "DLsite情報の適用のあとに作品データが変わったため元に戻せませんでした。";

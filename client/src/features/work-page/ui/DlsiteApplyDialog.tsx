@@ -5,20 +5,20 @@ import type {
   DlsiteWorkDiff,
   Work,
 } from "@mimimilli/shared";
-import { getDlsiteCoverUrl } from "../../../../entities/dlsite/dlsiteCoverUrl";
-import { useTagPrefixes } from "../../../../entities/tag/useTagPrefixes";
-import { tagPrefixDefinition } from "../../../../entities/tag/tagPrefixDefinition";
-import CoverImg from "../../../../entities/work/ui/CoverImg";
-import Tag from "../../../../entities/work/ui/Tag";
-import { cn } from "../../../../shared/lib/cn";
-import Button from "../../../../shared/ui/Button";
-import Modal, { ModalFooter, ModalHeader } from "../../../../shared/ui/dialog/Modal";
+import { getDlsiteCoverUrl } from "../../../entities/dlsite/dlsiteCoverUrl";
+import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
+import { tagPrefixDefinition } from "../../../entities/tag/tagPrefixDefinition";
+import CoverImg from "../../../entities/work/ui/CoverImg";
+import Tag from "../../../entities/work/ui/Tag";
+import { cn } from "../../../shared/lib/cn";
+import Button from "../../../shared/ui/Button";
+import Modal, { ModalFooter, ModalHeader } from "../../../shared/ui/dialog/Modal";
 import {
   buildDlsiteDiffView,
   countDlsiteSelection,
   type DlsiteChangeRow,
   type DlsiteFixedRow,
-} from "../../model/dlsiteDiffView";
+} from "../model/dlsiteDiffView";
 
 interface DlsiteApplyDialogProps {
   work: Work;

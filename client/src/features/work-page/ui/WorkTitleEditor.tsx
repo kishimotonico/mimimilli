@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { cn } from "../../../../shared/lib/cn";
-import { I } from "../../../../shared/ui/Icon";
-import IconButton from "../../../../shared/ui/IconButton";
-import { NO_AUTOFILL_PROPS } from "../../../../shared/ui/noAutofill";
-import { isComposingKey } from "../../../../shared/ui/layer/keys";
-import { useInlineEditKeyDown } from "../../../../shared/ui/useInlineEditKeyDown";
+import { cn } from "../../../shared/lib/cn";
+import { I } from "../../../shared/ui/Icon";
+import IconButton from "../../../shared/ui/IconButton";
+import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
+import { isComposingKey } from "../../../shared/ui/layer/keys";
+import { useInlineEditKeyDown } from "../../../shared/ui/useInlineEditKeyDown";
 import { SAVING_BUSY_MESSAGE, type WorkPageEditor } from "./useWorkPageEditor";
-import { workTitleScale } from "../../../../widgets/work-detail/ui/workTitleScale";
+import { workTitleScale } from "../../../widgets/work-detail/ui/workTitleScale";
 
 interface WorkTitleEditorProps {
   title: string;

@@ -5,13 +5,13 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UrlEntry, Work, WorkEditSnapshot } from "@mimimilli/shared";
-import { WorkPage } from "../../src/features/library/ui/preview/WorkPage";
+import { WorkPage } from "../../src/features/work-page/ui/WorkPage";
 import {
   SAVING_BUSY_MESSAGE,
   SOURCE_CHANGED_MESSAGE,
-} from "../../src/features/library/ui/preview/useWorkPageEditor";
+} from "../../src/features/work-page/ui/useWorkPageEditor";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
-import WorkPageView from "../../src/features/library/ui/WorkPageView";
+import WorkPageView from "../../src/features/work-page/ui/WorkPageView";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { seedAppMode } from "../helpers/route";
 import { toaster } from "../../src/shared/ui/toaster";

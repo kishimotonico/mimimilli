@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { useAtomValue } from "jotai";
 import { appModeAtom } from "../entities/navigation/model/appRouteStore";
 import LibraryView from "../features/library/ui/LibraryView";
-import WorkPageView from "../features/library/ui/WorkPageView";
+import WorkPageView from "../features/work-page/ui/WorkPageView";
 import { playerDockBarVisibleAtom } from "../features/player/model/playerPresentationAtoms";
 
 const FilesView = lazy(() => import("../features/files/ui/FilesView"));

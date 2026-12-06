@@ -1,18 +1,18 @@
 import { useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import type { Work } from "@mimimilli/shared";
-import { DLSITE_LINKAGE_STATUS_LABEL } from "../../../../entities/work/workStatusLabel";
-import { cn } from "../../../../shared/lib/cn";
-import Button from "../../../../shared/ui/Button";
-import { I } from "../../../../shared/ui/Icon";
-import TextInput from "../../../../shared/ui/TextInput";
-import { isComposingKey } from "../../../../shared/ui/layer/keys";
+import { DLSITE_LINKAGE_STATUS_LABEL } from "../../../entities/work/workStatusLabel";
+import { cn } from "../../../shared/lib/cn";
+import Button from "../../../shared/ui/Button";
+import { I } from "../../../shared/ui/Icon";
+import TextInput from "../../../shared/ui/TextInput";
+import { isComposingKey } from "../../../shared/ui/layer/keys";
 import {
   MotionPopoverRoot,
   MotionPopoverTrigger,
   PopoverPopup,
   useMotionPopover,
-} from "../../../../shared/ui/popover/MotionPopover";
+} from "../../../shared/ui/popover/MotionPopover";
 import { DlsiteApplyDialog } from "./DlsiteApplyDialog";
 import { useDlsiteLink, type DlsiteLinkEditor } from "./useDlsiteLink";
 import { formatDlsiteSummary } from "./workInfoFormat";

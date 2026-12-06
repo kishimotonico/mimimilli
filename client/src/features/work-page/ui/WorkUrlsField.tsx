@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { toSafeExternalUrlHref, type UrlEntry } from "@mimimilli/shared";
-import { I } from "../../../../shared/ui/Icon";
-import IconButton from "../../../../shared/ui/IconButton";
-import TextInput from "../../../../shared/ui/TextInput";
-import { useInlineEditKeyDown } from "../../../../shared/ui/useInlineEditKeyDown";
-import { readUrlDraft } from "../../model/workInlineEdit";
+import { I } from "../../../shared/ui/Icon";
+import IconButton from "../../../shared/ui/IconButton";
+import TextInput from "../../../shared/ui/TextInput";
+import { useInlineEditKeyDown } from "../../../shared/ui/useInlineEditKeyDown";
+import { readUrlDraft } from "../model/workInlineEdit";
 import { SAVING_BUSY_MESSAGE, type WorkPageEditor } from "./useWorkPageEditor";
 
 interface WorkUrlsFieldProps {

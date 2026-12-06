@@ -1,5 +1,5 @@
 import { hasRjCode, type DlsiteState } from "@mimimilli/shared";
-import { DLSITE_LINKAGE_STATUS_LABEL } from "../../../../entities/work/workStatusLabel";
+import { DLSITE_LINKAGE_STATUS_LABEL } from "../../../entities/work/workStatusLabel";
 
 const pad2 = (value: number) => String(value).padStart(2, "0");
 

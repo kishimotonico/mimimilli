@@ -3,7 +3,7 @@ import { computeDlsiteWorkDiff, defaultDlsiteApplySelection } from "@mimimilli/s
 import {
   buildDlsiteDiffView,
   countDlsiteSelection,
-} from "../../src/features/library/model/dlsiteDiffView";
+} from "../../src/features/work-page/model/dlsiteDiffView";
 import { buildDlsitePreview } from "../helpers/builders";
 
 const current = { title: "現在", tags: [], urls: [], hasCover: true } as const;

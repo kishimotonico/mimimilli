@@ -1,34 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { useSetAtom } from "jotai";
 import type { NormalizedTag, Work } from "@mimimilli/shared";
-import { openWorkInFilesAtom } from "../../../../entities/file-system/model/navigationAtoms";
+import { openWorkInFilesAtom } from "../../../entities/file-system/model/navigationAtoms";
 import type {
   BookmarkWorkMutation,
   UnregisterWorkMutation,
-} from "../../../../entities/work/model/workMutations";
-import CoverImg from "../../../../entities/work/ui/CoverImg";
-import { selectFixedCoverThumbnailWidth } from "../../../../entities/work/ui/coverThumbnailWidth";
-import { getWorkStatusLabel } from "../../../../entities/work/workStatusLabel";
-import { cn } from "../../../../shared/lib/cn";
-import { I } from "../../../../shared/ui/Icon";
+} from "../../../entities/work/model/workMutations";
+import CoverImg from "../../../entities/work/ui/CoverImg";
+import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
+import { getWorkStatusLabel } from "../../../entities/work/workStatusLabel";
+import { cn } from "../../../shared/lib/cn";
+import { I } from "../../../shared/ui/Icon";
 import {
   useWorkPlayback,
   type WorkPlayback,
-} from "../../../../widgets/work-detail/ui/useWorkPlayback";
+} from "../../../widgets/work-detail/ui/useWorkPlayback";
 import { useWorkPlayHistoryClear } from "./useWorkPlayHistoryClear";
-import { useWorkUnregisterConfirm } from "../../../../widgets/work-detail/ui/useWorkUnregisterConfirm";
+import { useWorkUnregisterConfirm } from "../../../widgets/work-detail/ui/useWorkUnregisterConfirm";
 import { useWorkPageEditor } from "./useWorkPageEditor";
-import { WorkHeroCover } from "../../../../widgets/work-detail/ui/WorkHeroCover";
+import { WorkHeroCover } from "../../../widgets/work-detail/ui/WorkHeroCover";
 import { WorkInfoPanel } from "./WorkInfoPanel";
 import { WorkPageActions } from "./WorkPageActions";
-import { WorkPlayButton } from "../../../../widgets/work-detail/ui/WorkPlayButton";
-import { WorkStatusWarnings } from "../../../../widgets/work-detail/ui/WorkStatusWarnings";
-import { WorkSummaryRow } from "../../../../widgets/work-detail/ui/WorkSummaryRow";
-import { WorkTags } from "../../../../widgets/work-detail/ui/WorkTags";
+import { WorkPlayButton } from "../../../widgets/work-detail/ui/WorkPlayButton";
+import { WorkStatusWarnings } from "../../../widgets/work-detail/ui/WorkStatusWarnings";
+import { WorkSummaryRow } from "../../../widgets/work-detail/ui/WorkSummaryRow";
+import { WorkTags } from "../../../widgets/work-detail/ui/WorkTags";
 import { WorkTitleEditor } from "./WorkTitleEditor";
-import { WorkTrackList } from "../../../../widgets/work-detail/ui/WorkTrackList";
+import { WorkTrackList } from "../../../widgets/work-detail/ui/WorkTrackList";
 import { WorkSourcePatchBlockedNotice } from "./WorkSourcePatchBlockedNotice";
-import { SourceProjectionNotice } from "../../../../entities/work/ui/SourceProjectionNotice";
+import { SourceProjectionNotice } from "../../../entities/work/ui/SourceProjectionNotice";
 
 const BAND_COVER_PX = 26;
 

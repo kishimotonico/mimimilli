@@ -1,25 +1,25 @@
 import type { Work } from "@mimimilli/shared";
-import { I } from "../../../../shared/ui/Icon";
-import IconButton from "../../../../shared/ui/IconButton";
-import type { BookmarkWorkMutation } from "../../../../entities/work/model/workMutations";
+import { I } from "../../../shared/ui/Icon";
+import IconButton from "../../../shared/ui/IconButton";
+import type { BookmarkWorkMutation } from "../../../entities/work/model/workMutations";
 import { Menu } from "@ark-ui/react/menu";
-import { MenuLayerItem } from "../../../../shared/ui/menu/MenuLayerItem";
+import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
 import {
   MenuPopup,
   MotionMenuRoot,
   MotionMenuTrigger,
   useMotionMenu,
-} from "../../../../shared/ui/menu/MotionMenu";
+} from "../../../shared/ui/menu/MotionMenu";
 import {
   MENU_HINT_CLASS,
   MENU_LABEL_CLASS,
   MENU_SEPARATOR_CLASS,
   menuItemClass,
-} from "../../../../shared/ui/menu/menuStyles";
+} from "../../../shared/ui/menu/menuStyles";
 import {
   WorkBookmarkButton,
   WorkBookmarkError,
-} from "../../../../widgets/work-detail/ui/WorkBookmarkButton";
+} from "../../../widgets/work-detail/ui/WorkBookmarkButton";
 
 interface WorkPageActionsProps {
   work: Work;

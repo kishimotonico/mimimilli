@@ -1,4 +1,4 @@
-import { ApiRequestError } from "../../../../shared/api/http";
+import { ApiRequestError } from "../../../shared/api/http";
 
 interface WorkSourcePatchBlockedNoticeProps {
   message: string | null;

@@ -3,7 +3,7 @@ import { appModeAtom, setAppModeAtom } from "../../entities/navigation/model/app
 import { libraryViewModeAtom } from "../../features/library/model/atoms";
 import LibraryGridControls from "../../features/library/ui/LibraryGridControls";
 import LibraryBreadcrumbs from "../../features/library/ui/LibraryBreadcrumbs";
-import WorkPageBreadcrumbs from "../../features/library/ui/WorkPageBreadcrumbs";
+import WorkPageBreadcrumbs from "../../features/work-page/ui/WorkPageBreadcrumbs";
 import LibrarySortMenu from "../../features/library/ui/LibrarySortMenu";
 import FilesBreadcrumbs from "../../features/files/ui/FilesBreadcrumbs";
 import FilesAddressBarMenu from "../../features/files/ui/FilesAddressBarMenu";

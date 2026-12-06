@@ -4,7 +4,7 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRouteAtom } from "../../src/entities/navigation/model/appRouteStore";
-import WorkPageView from "../../src/features/library/ui/WorkPageView";
+import WorkPageView from "../../src/features/work-page/ui/WorkPageView";
 import { apiError, mockApi } from "../helpers/api";
 import { seedAppMode } from "../helpers/route";
 

@@ -18,7 +18,7 @@ import {
 import { useLibraryBookmarkMutation } from "../../../entities/library/model/useLibraryBookmarkMutation";
 import { useUnregisterWorkMutation } from "../../../entities/work/model/workMutations";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
-import { WorkPage } from "./preview/WorkPage";
+import { WorkPage } from "./WorkPage";
 import { neighborInCachedWorks } from "../../../entities/library/model/neighborInCachedWorks";
 import { focusListOnReturnAtom } from "../../../widgets/work-list/model/focusListOnReturnAtom";
 

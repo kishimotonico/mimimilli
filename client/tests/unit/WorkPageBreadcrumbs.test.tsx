@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import WorkPageBreadcrumbs from "../../src/features/library/ui/WorkPageBreadcrumbs";
+import WorkPageBreadcrumbs from "../../src/features/work-page/ui/WorkPageBreadcrumbs";
 import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
 import { navigateAtom, appModeAtom } from "../../src/entities/navigation/model/appRouteStore";
 import { createInitialAppRoute } from "../../src/entities/navigation/model/appRoute";

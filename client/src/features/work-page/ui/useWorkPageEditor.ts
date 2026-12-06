@@ -10,19 +10,19 @@ import {
   type WorkProjection,
   type WorkSourceMutationResult,
 } from "@mimimilli/shared";
-import { ApiRequestError } from "../../../../shared/api/http";
-import { useToast } from "../../../../shared/ui/useToast";
-import { getWorkEditSnapshot } from "../../../../entities/work/api";
-import { WORK_QUERY_KEYS } from "../../../../entities/work/queryKeys";
-import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMutation";
+import { ApiRequestError } from "../../../shared/api/http";
+import { useToast } from "../../../shared/ui/useToast";
+import { getWorkEditSnapshot } from "../../../entities/work/api";
+import { WORK_QUERY_KEYS } from "../../../entities/work/queryKeys";
+import { sourceMutationErrorMessage } from "../../../entities/work/sourceMutation";
 import {
   useAddWorkTagMutation,
   usePatchWorkSourceMutation,
   useRemoveWorkTagMutation,
-} from "../../../../entities/work/model/workMutations";
-import { allTagsQueryOptions } from "../../../../entities/tag/allTagsQueryOptions";
-import { isProtectedTag } from "../../../../entities/tag/isProtectedTag";
-import { useTagPrefixes } from "../../../../entities/tag/useTagPrefixes";
+} from "../../../entities/work/model/workMutations";
+import { allTagsQueryOptions } from "../../../entities/tag/allTagsQueryOptions";
+import { isProtectedTag } from "../../../entities/tag/isProtectedTag";
+import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import {
   applyUrlOperation,
   reinsertTag,
@@ -31,9 +31,9 @@ import {
   TITLE_CHANGED_MESSAGE,
   urlOperationMessage,
   type UrlOperation,
-} from "../../model/workInlineEdit";
+} from "../model/workInlineEdit";
 import { sourceCommandBlockMessage } from "./WorkSourcePatchBlockedNotice";
-import type { SaveResult, WorkTagsEditing } from "../../../../widgets/work-detail/ui/WorkTags";
+import type { SaveResult, WorkTagsEditing } from "../../../widgets/work-detail/ui/WorkTags";
 
 export const SOURCE_CHANGED_MESSAGE =
   "作品データが他で更新されました。最新の内容を読み込んだので、もう一度保存してください。";

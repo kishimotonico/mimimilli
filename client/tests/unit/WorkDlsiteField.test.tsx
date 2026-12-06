@@ -6,8 +6,8 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyDlsiteState, type Work } from "@mimimilli/shared";
 import { SCAN_CANDIDATES_QUERY_KEY } from "../../src/entities/scan/scanCandidatesCache";
-import { WorkDlsiteField } from "../../src/features/library/ui/preview/WorkDlsiteField";
-import { useWorkPageEditor } from "../../src/features/library/ui/preview/useWorkPageEditor";
+import { WorkDlsiteField } from "../../src/features/work-page/ui/WorkDlsiteField";
+import { useWorkPageEditor } from "../../src/features/work-page/ui/useWorkPageEditor";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import { apiError, mockApi, type ApiRequest } from "../helpers/api";
 import {
