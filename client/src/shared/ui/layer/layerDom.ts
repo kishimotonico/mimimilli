@@ -4,10 +4,6 @@ export const POPOVER_CONTENT_SELECTOR = '[data-scope="popover"][data-part="conte
 export const MENU_CONTENT_SELECTOR = '[data-scope="menu"][data-part="content"]';
 export const MENU_TRIGGER_SELECTOR = '[data-scope="menu"][data-part="trigger"]';
 
-/** インラインのパネルなど、中で開く層のポータル先になる要素に付ける属性 */
-export const LAYER_HOST_PROPS = { "data-layer-host": "" } as const;
-export const LAYER_HOST_SELECTOR = "[data-layer-host]";
-
 export const COMBOBOX_CONTENT_SELECTOR = '[data-scope="combobox"][data-part="content"]';
 
 export const SELECT_CONTENT_SELECTOR = '[data-scope="select"][data-part="content"]';
@@ -37,11 +33,9 @@ export function findLayerTrigger(contentId: string): Element | null {
   return document.querySelector(`[aria-controls="${CSS.escape(contentId)}"]`);
 }
 
-/** 所属するポップオーバー・インラインのパネルの内側へポータルする。インラインのパネルは data-layer-host で示す */
+/** 所属するポップオーバーの内側へポータルする */
 export function layerContainer(anchor: Element | null): HTMLElement | null {
-  return (
-    anchor?.closest<HTMLElement>(`${POPOVER_CONTENT_SELECTOR}, ${LAYER_HOST_SELECTOR}`) ?? null
-  );
+  return anchor?.closest<HTMLElement>(POPOVER_CONTENT_SELECTOR) ?? null;
 }
 
 const contextMenuReturnTargets = new Map<string, () => HTMLElement | null>();

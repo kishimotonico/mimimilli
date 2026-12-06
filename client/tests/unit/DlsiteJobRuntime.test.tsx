@@ -130,7 +130,9 @@ describe("DlsiteJobRuntime", () => {
 
   it("実ストアとつなぐと、アンマウントで追跡中の接続を閉じる", async () => {
     const closes: boolean[] = [];
-    const source = new EventTarget() as unknown as EventSource;
+    const source = Object.assign(new EventTarget(), {
+      close: () => closes.push(true),
+    }) as unknown as EventSource;
     const store = createDlsiteJobStore({
       startJob: vi.fn(),
       cancel: vi.fn(),
@@ -143,7 +145,7 @@ describe("DlsiteJobRuntime", () => {
           progress: { processed: 0, total: 0 },
         },
       })),
-      connect: () => ({ source, close: () => closes.push(true) }),
+      connect: () => source,
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const jotai = createStore();

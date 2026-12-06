@@ -84,7 +84,7 @@ function createHarness(overrides: Partial<DlsiteJobDeps> = {}) {
     connect: () => {
       const source = new FakeEventSource();
       sources.push(source);
-      return { source: source as unknown as EventSource, close: () => source.close() };
+      return source as unknown as EventSource;
     },
     ...overrides,
   };

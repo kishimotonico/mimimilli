@@ -6,7 +6,6 @@ import {
   bindTypedSseEvents,
   connectSse,
   createSseGeneration,
-  type SseConnection,
 } from "../../../shared/api/sseTransport";
 import {
   createEventEmitter,
@@ -36,7 +35,7 @@ export interface ScanJobDeps {
   getActiveScan: typeof getActiveScan;
   getScanJob: typeof getScanJob;
   cancelScan: typeof cancelScan;
-  connect: (url: string) => SseConnection;
+  connect: (url: string) => EventSource;
 }
 
 const DEFAULT_DEPS: ScanJobDeps = {
@@ -90,7 +89,7 @@ export function createScanJobStore(
   const events = createEventEmitter<ScanJobEvent>();
   const generation = createSseGeneration();
   const terminalHandled = new Set<string>();
-  let connection: SseConnection | null = null;
+  let connection: EventSource | null = null;
   let attachedJobId: string | null = null;
 
   const closeConnection = (): void => {
@@ -119,7 +118,7 @@ export function createScanJobStore(
   const applyOwned = (
     token: number,
     jobId: string,
-    localConnection: SseConnection | null,
+    localConnection: EventSource | null,
     next: ScanJobSnapshot,
     previous: ScanJobSnapshot | null = store.getState().job,
   ): void => {
@@ -141,7 +140,7 @@ export function createScanJobStore(
   const detachWithError = (
     token: number,
     jobId: string,
-    localConnection: SseConnection,
+    localConnection: EventSource,
     cause: unknown,
   ): void => {
     if (!owns(token, jobId)) return;
@@ -180,7 +179,7 @@ export function createScanJobStore(
     };
 
     bindTypedSseEvents({
-      source: local.source,
+      source: local,
       eventNames: ["state", "progress", "completed", "failed", "cancelled"],
       schema: scanJobEventSchema,
       messages: EVENT_MESSAGES,
@@ -206,7 +205,7 @@ export function createScanJobStore(
       },
     });
 
-    bindSseTransportError({ source: local.source, onConnectionError: refresh });
+    bindSseTransportError({ source: local, onConnectionError: refresh });
   };
 
   return {

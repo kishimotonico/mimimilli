@@ -16,7 +16,7 @@ export interface AudioEngineCallbacks {
   /** ファイル全体長が判明した時点で発火する。登録トラックは DTO の durationSec を使うため無視する。 */
   onDurationChange: (duration: number) => void;
   /** トラック再生終了時。自動送りするか、ループするかはフック側が判断する。 */
-  onEnded: (looping: boolean) => void;
+  onEnded: () => void;
   onError: (error: AudioEngineError) => void;
 }
 
@@ -40,11 +40,8 @@ export interface AudioEngine {
   setVolume: (vol: number) => void; // 0-100
   setPlaybackRate: (rate: number) => void;
   setChannelSwap: (enabled: boolean) => void;
-  resumeAudioContext: () => void;
   getCurrentTime: () => number;
   getDuration: () => number;
-  /** 既に再生中（play()を呼んでもplayイベントが再発火しない）かどうか。 */
-  isPlaying: () => boolean;
   destroy: () => void;
 }
 
@@ -60,7 +57,6 @@ export function createAudioEngine(
   let sourceNode: MediaElementAudioSourceNode | null = null;
   let splitterNode: ChannelSplitterNode | null = null;
   let mergerNode: ChannelMergerNode | null = null;
-  let channelSwapEnabled = false;
 
   // load/play の世代トークン。トラック切替後に古い play() Promise や media error が届いても無視する。
   let loadGeneration = 0;
@@ -78,7 +74,7 @@ export function createAudioEngine(
   };
   const onTimeUpdate = () => callbacks.onTimeUpdate(audio.currentTime);
   const onDurationChange = () => callbacks.onDurationChange(audio.duration || 0);
-  const onEnded = () => callbacks.onEnded(false); // ループ判定はフック側
+  const onEnded = () => callbacks.onEnded();
 
   audio.addEventListener("play", onPlay);
   audio.addEventListener("pause", onPause);
@@ -254,7 +250,6 @@ export function createAudioEngine(
     },
 
     setChannelSwap(enabled) {
-      channelSwapEnabled = enabled;
       if (!audioCtx) {
         if (enabled) {
           setupChannelSwap();
@@ -266,11 +261,8 @@ export function createAudioEngine(
       applyChannelSwapInternal(enabled);
     },
 
-    resumeAudioContext,
-
     getCurrentTime: () => audio.currentTime,
     getDuration: () => audio.duration || 0,
-    isPlaying: () => !audio.paused,
 
     destroy() {
       loadErrorCleanup?.();
@@ -284,8 +276,6 @@ export function createAudioEngine(
       audio.removeEventListener("durationchange", onDurationChange);
       audio.removeEventListener("ended", onEnded);
       audioCtx?.close().catch(() => {});
-      // channelSwapEnabled は GC に任せる
-      void channelSwapEnabled;
     },
   };
 }

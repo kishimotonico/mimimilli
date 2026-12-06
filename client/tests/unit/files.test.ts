@@ -3,7 +3,6 @@ import {
   classifyFile,
   sortEntries,
   summarizeKinds,
-  relSegments,
   joinPath,
   rootLabel,
   type FsEntry,
@@ -84,23 +83,10 @@ describe("summarizeKinds", () => {
 describe("path helpers", () => {
   const root = "/mock/library";
 
-  it("relSegments returns [] for the root itself", () => {
-    expect(relSegments(root, "/mock/library")).toEqual([]);
-    expect(relSegments(root + "/", "/mock/library")).toEqual([]);
-  });
-
-  it("relSegments splits a descendant path", () => {
-    expect(relSegments(root, "/mock/library/asmr/2024/12月")).toEqual(["asmr", "2024", "12月"]);
-  });
-
-  it("relSegments returns [] for paths outside the root", () => {
-    expect(relSegments(root, "/etc/passwd")).toEqual([]);
-  });
-
-  it("joinPath round-trips with relSegments", () => {
-    const abs = "/mock/library/_未整理/download";
-    expect(joinPath(root, relSegments(root, abs))).toBe(abs);
+  it("joinPath joins segments under the root", () => {
+    expect(joinPath(root, ["_未整理", "download"])).toBe("/mock/library/_未整理/download");
     expect(joinPath(root, [])).toBe(root);
+    expect(joinPath(root + "/", ["asmr"])).toBe("/mock/library/asmr");
   });
 
   it("rootLabel returns the last segment", () => {
@@ -111,13 +97,11 @@ describe("path helpers", () => {
   it("handles Windows absolute paths without changing separators", () => {
     const windowsRoot = "C:\\Users\\nico\\Music";
     const windowsPath = "C:\\Users\\nico\\Music\\ASMR\\RJ123456";
-    expect(relSegments(windowsRoot, windowsPath)).toEqual(["ASMR", "RJ123456"]);
     expect(joinPath(windowsRoot, ["ASMR", "RJ123456"])).toBe(windowsPath);
     expect(rootLabel(windowsRoot)).toBe("Music");
   });
 
   it("handles a Windows drive root explicitly", () => {
-    expect(relSegments("D:\\", "D:\\library\\work")).toEqual(["library", "work"]);
     expect(joinPath("D:\\", ["library", "work"])).toBe("D:\\library\\work");
     expect(joinPath("D:\\", [])).toBe("D:\\");
   });

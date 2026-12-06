@@ -111,16 +111,6 @@ function trimTrailingSeparator(path: string, separator: "/" | "\\"): string {
   return path.slice(0, end);
 }
 
-/** 絶対パスをルート相対の segments に分解（root 自身 = []） */
-export function relSegments(root: string, abs: string): string[] {
-  const separator = pathSeparator(root);
-  const r = trimTrailingSeparator(root, separator);
-  if (abs === r) return [];
-  const prefix = r.endsWith(separator) ? r : r + separator;
-  if (!abs.startsWith(prefix)) return [];
-  return abs.slice(prefix.length).split(separator).filter(Boolean);
-}
-
 /** ルートと相対 segments から絶対パスを再構成 */
 export function joinPath(root: string, segments: string[]): string {
   const separator = pathSeparator(root);
