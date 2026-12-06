@@ -1,5 +1,5 @@
 import { sep } from "node:path";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { relativeWithinRoot, withNormalizeTagBatchCache } from "@mimimilli/shared";
 import type {
@@ -26,7 +26,7 @@ import type { CoverSnapshotInput } from "./coverSnapshot.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
 import { logDataIntegritySkips } from "./dataIntegrity.ts";
 import type { Db } from "./db.ts";
-import { tags, workTags, works } from "./catalogSchema.ts";
+import { works } from "./catalogSchema.ts";
 import {
   likeDescendantsPrefix,
   likeStrictDescendantPrefixSql,
@@ -66,6 +66,8 @@ import { deriveCoverVersion } from "../../adapter/media.ts";
 import { tagNamesByWork } from "./workTagQueries.ts";
 
 const queryWorksLogger = getCategoryLogger("http");
+
+const tagNameRowsSchema = z.array(z.object({ name: z.string() }));
 
 const workTagRowsSchema = z.array(z.object({ workId: z.string(), name: z.string() }));
 
@@ -501,7 +503,7 @@ export class WorkQueryRepository {
       .query(
         `SELECT upper(json_extract(work_dlsite.state_json, '$.rjCode')) AS rjCode,
                 works.id AS workId, works.title AS title, works.physical_path AS physicalPath
-         FROM main.works
+         ${WORKS_QUERY_FROM}
          INNER JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id
          WHERE works.status = 'missing'
            AND json_extract(work_dlsite.state_json, '$.rjCode') IS NOT NULL
@@ -704,12 +706,18 @@ export class WorkQueryRepository {
   }
 
   listAllTagNames(): string[] {
-    return this.db.catalog
-      .selectDistinct({ name: tags.name })
-      .from(tags)
-      .innerJoin(workTags, eq(workTags.tagId, tags.id))
-      .orderBy(asc(tags.name))
-      .all()
-      .map((r) => r.name);
+    return tagNameRowsSchema
+      .parse(
+        this.db.sqlite
+          .query(
+            `SELECT DISTINCT tags.name AS name
+             ${WORKS_QUERY_FROM}
+             INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
+             INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
+             ORDER BY tags.name`,
+          )
+          .all(),
+      )
+      .map((row) => row.name);
   }
 }
