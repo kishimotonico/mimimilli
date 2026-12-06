@@ -14,6 +14,7 @@ import { test } from "node:test";
 import { Database } from "bun:sqlite";
 import { isDlsiteFetchFailed, isDlsiteParseFailed } from "@mimimilli/shared";
 import { fetchDlsiteCover, fetchDlsiteHtml } from "../../src/adapters/real/dlsite.ts";
+import { DLSITE_CACHE_MEMORY_PATH } from "../../src/adapters/real/dlsiteCache.ts";
 import { SAMPLE_HTML } from "../helpers/dlsiteSampleHtml.ts";
 import {
   DEFAULT_DLSITE_REQUEST_CONFIG,
@@ -50,7 +51,7 @@ test("DLsite: パース成功時の欠落フィールドをwarnイベントと�
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
       dlsiteSchedulerDependencies: {
         logger: (event) => logs.push(event),
@@ -81,7 +82,7 @@ test("DLsite: キャッシュ判定ログに理由を含める", async () => {
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite"), ttlsMs: { ok: 10 }, clock: () => now },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH, ttlsMs: { ok: 10 }, clock: () => now },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
       dlsiteSchedulerDependencies: {
         logger: (event) => logs.push(event),
@@ -114,11 +115,10 @@ test("DLsite: キャッシュ判定ログに理由を含める", async () => {
 
 test("fetchDlsiteHtml: HTTP 404 / 通信エラーを分類する", async () => {
   const lib = makeSampleLibrary();
-  const dir = makeTestDirectory("dlsite-html-classify");
 
   const notFoundAdapter = createTestRealAdapter({
     database: { kind: "memory" },
-    dlsiteCache: { path: join(dir.path, "not-found.sqlite") },
+    dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
     dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
     dlsiteSchedulerDependencies: mockDlsiteTransport({
       html: () => htmlResponse("<html></html>", 404),
@@ -133,7 +133,7 @@ test("fetchDlsiteHtml: HTTP 404 / 通信エラーを分類する", async () => {
 
   const networkAdapter = createTestRealAdapter({
     database: { kind: "memory" },
-    dlsiteCache: { path: join(dir.path, "network.sqlite") },
+    dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
     dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
     dlsiteSchedulerDependencies: mockDlsiteTransport({
       html: () => {
@@ -506,7 +506,7 @@ test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flight
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "dlsite-cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: async () => {
           calls += 1;
@@ -680,7 +680,7 @@ test("DLsite HTMLキャッシュ: parse_errorは同じHTTPをretryしない", as
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteRequestConfig: {
         ...DEFAULT_DLSITE_REQUEST_CONFIG,
         offline: false,
@@ -712,7 +712,7 @@ test("DLsite: parse_errorは実HTTP時だけdlsite_parse_errorをログする", 
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteRequestConfig: {
         ...DEFAULT_DLSITE_REQUEST_CONFIG,
         offline: false,
@@ -746,7 +746,7 @@ test("parse_errorはcacheに保存し、mimimilli.jsonへ状態を書かない",
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteRequestConfig: {
         ...DEFAULT_DLSITE_REQUEST_CONFIG,
         offline: false,
@@ -785,7 +785,7 @@ test("DLsite HTMLキャッシュ: cache missのforceは実行中の非force flig
     createRealAdapter({
       database: { kind: "memory" },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: async () => {
           calls += 1;
@@ -816,7 +816,7 @@ test("DLsite HTMLキャッシュ: 相乗り中の先着abortはその呼び出�
     createRealAdapter({
       database: { kind: "memory" },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: async () => {
           started();
@@ -852,7 +852,7 @@ test("DLsite HTMLキャッシュ: 相乗り中の後着abortはその呼び出�
     createRealAdapter({
       database: { kind: "memory" },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: async () => {
           started();
@@ -889,7 +889,7 @@ test("DLsite取得: 2回目はHTML cache hitでHTTPしない", async () => {
     createRealAdapter({
       database: { kind: "memory" },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: () => {
           httpCalls += 1;
@@ -1125,7 +1125,7 @@ test("DLsite HTMLキャッシュ: 期限切れのforceが失敗しても、次�
     createRealAdapter({
       database: { kind: "memory" },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite"), ttlsMs: { ok: 10 }, clock: () => now },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH, ttlsMs: { ok: 10 }, clock: () => now },
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: () => {
           calls += 1;
@@ -1160,7 +1160,7 @@ test("DLsite取得のlastAttemptAtはmimimilli.jsonへ保存しない", async ()
     createRealAdapter({
       database: { kind: "memory" },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: () => htmlResponse(sampleWorkHtml("RJ900002", { cover: false })),
       }),
@@ -1190,7 +1190,7 @@ test("DLsiteカバー: 先取りしたカバーを2作品へ同時適用して�
     createRealAdapter({
       database: { kind: "memory" },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: (code) => htmlResponse(sampleWorkHtml(code, { cover: true })),
         cover: () => {
@@ -1391,7 +1391,7 @@ test("dlsiteFetch: request signalがscheduler.fetchまで伝播する", async ()
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: (code, _url, init) => {
@@ -1425,7 +1425,7 @@ test("dlsiteFetch: abortでDLsite HTTP取得が中断される", async () => {
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: async (_code, _url, init) => {
@@ -1496,7 +1496,7 @@ test("DLsiteの取得失敗は作品のdlsiteに取得失敗として残る", as
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: () => htmlResponse("<html>404</html>", 404),
@@ -1518,7 +1518,7 @@ test("DLsiteのパース失敗は作品のdlsiteにパース失敗として残�
   const adapter = dir.own(
     createRealAdapter({
       database: { kind: "memory" },
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
+      dlsiteCache: { path: DLSITE_CACHE_MEMORY_PATH },
       dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
       dlsiteSchedulerDependencies: mockDlsiteTransport({
         html: () => htmlResponse("<html></html>"),
