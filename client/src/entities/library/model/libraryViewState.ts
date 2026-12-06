@@ -9,7 +9,7 @@ import {
 } from "../resolveLibraryView";
 
 /** スマートフォルダー一覧の取得状況 */
-export type LibraryFoldersState =
+type LibraryFoldersState =
   | { status: "ready"; folders: SmartFolder[] }
   | { status: "pending" }
   | { status: "error"; message: string | null };
@@ -22,7 +22,7 @@ export interface ReadyLibraryViewState {
 }
 
 /** 一覧を取得中・取得失敗。「まだ分からない」ので view は作らない */
-export interface UnavailableLibraryViewState {
+interface UnavailableLibraryViewState {
   foldersStatus: "pending" | "error";
   /** 取得失敗のときのサーバーの文言 */
   foldersError: string | null;

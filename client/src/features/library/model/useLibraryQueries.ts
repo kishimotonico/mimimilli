@@ -67,7 +67,7 @@ function folderWorksInfiniteQueryOptions(view: WorksView, searchQuery: string) {
   });
 }
 
-export interface WorksSummary {
+interface WorksSummary {
   /** 絞り込み後の作品件数。キャッシュに無い間・取得に失敗している間は undefined */
   total: number | undefined;
   /** 読み込んだ作品が0件か。キャッシュに無い間は false */

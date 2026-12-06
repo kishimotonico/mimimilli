@@ -13,7 +13,7 @@ import {
 } from "./libraryNavigationContext";
 import type { LibraryViewState } from "./libraryViewState";
 
-export interface TagClickModifiers {
+interface TagClickModifiers {
   ctrlKey: boolean;
   metaKey: boolean;
 }
