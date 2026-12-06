@@ -9,6 +9,8 @@ export type NavigationDirection = "forward" | "back";
 export interface NavigateOptions {
   replace?: boolean;
   direction?: NavigationDirection;
+  /** 遷移の向きを今のまま残す（画面を動かさない補正用） */
+  keepDirection?: boolean;
 }
 
 export interface RouteTransition<R> extends NavigateOptions {
@@ -74,7 +76,7 @@ export function createRouteStore<R>(
       if (route === current) return;
       const write: HistoryWrite = options.replace ? "replace" : "push";
       set(pendingOpsAtom, [...get(pendingOpsAtom), { route, write }]);
-      set(directionAtom, options.direction ?? "forward");
+      if (!options.keepDirection) set(directionAtom, options.direction ?? "forward");
       set(baseRouteAtom, route);
     },
   );

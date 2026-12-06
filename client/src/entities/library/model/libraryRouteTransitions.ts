@@ -159,27 +159,29 @@ export function clearLibraryTags(route: AppRoute): Transition {
   return { route: withLibrary(route, { selectedTags: [], selectedWorkId: null }) };
 }
 
-/** 選択を next に合わせた library。1件なら `?work=` に載り、0件・2件以上なら外れる。2件以上は複数選択として route が持つ */
-function withWorkSelection(library: LibraryRoute, next: WorkSelection): LibraryRoute {
+type WorkSelectionPatch = Pick<LibraryRoute, "selectedWorkId" | "multiWorkSelection">;
+
+/** 選択を next にする library の差分。1件なら `?work=` に載り、0件・2件以上なら外れる。2件以上は複数選択として route が持つ。
+ *  今と同じなら null */
+function workSelectionPatch(library: LibraryRoute, next: WorkSelection): WorkSelectionPatch | null {
   const selectedWorkId = urlWorkIdOfSelection(next);
   const multiWorkSelection = next.ids.size >= 2 ? next : null;
   if (
     library.selectedWorkId === selectedWorkId &&
     library.multiWorkSelection === multiWorkSelection
   ) {
-    return library;
+    return null;
   }
-  return { ...library, selectedWorkId, multiWorkSelection };
+  return { selectedWorkId, multiWorkSelection };
 }
 
 /** 作品の選択の操作。履歴を積むのは、何も選んでいない状態から1件を選ぶときだけ（選択中の切り替え・解除・複数選択は置き換え） */
 export function selectLibraryWorks(route: AppRoute, next: WorkSelection): Transition | null {
-  const { library } = route;
-  const nextLibrary = withWorkSelection(library, next);
-  if (nextLibrary === library) return null;
+  const patch = workSelectionPatch(route.library, next);
+  if (!patch) return null;
   return {
-    route: { ...route, mode: "library", library: nextLibrary },
-    replace: !(library.selectedWorkId === null && nextLibrary.selectedWorkId !== null),
+    route: withLibrary(route, patch),
+    replace: !(route.library.selectedWorkId === null && patch.selectedWorkId !== null),
   };
 }
 
@@ -235,6 +237,6 @@ export function backToLibraryValueList(route: AppRoute): Transition | null {
 
 /** 作品の選択を next に合わせる（補正）。履歴は積まない */
 export function setLibraryWorkSelection(route: AppRoute, next: WorkSelection): LibraryRoute | null {
-  const nextLibrary = withWorkSelection(route.library, next);
-  return nextLibrary === route.library ? null : nextLibrary;
+  const patch = workSelectionPatch(route.library, next);
+  return patch && { ...route.library, ...patch };
 }

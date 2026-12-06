@@ -10,6 +10,8 @@ import {
 import {
   appRouteAtom,
   appRouteStore,
+  layerAtom,
+  navigationDirectionAtom,
   openFocusModeAtom,
   setAppModeAtom,
 } from "../../src/entities/navigation/model/appRouteStore";
@@ -21,8 +23,12 @@ import {
   settleLibraryFolderAtom,
 } from "../../src/entities/library/model/navigationActions";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { singleWorkSelection, toggleWork } from "../../src/entities/library/workSelection";
-import { seedLibraryRoute } from "../helpers/route";
+import {
+  EMPTY_WORK_SELECTION,
+  singleWorkSelection,
+  toggleWork,
+} from "../../src/entities/library/workSelection";
+import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
 import { nt } from "../helpers/tag";
 
 const multi = toggleWork(singleWorkSelection("a"), "b");
@@ -116,6 +122,46 @@ describe("複数選択の寿命（遷移）", () => {
       selectedWorkId: null,
       multiWorkSelection: null,
     });
+  });
+});
+
+describe("複数選択の増減と層・遷移の向き", () => {
+  it("層が開いていても、複数選択を作る・解除する操作は層も遷移の向きも動かさない", () => {
+    const store = createStore();
+    store.set(openFocusModeAtom);
+    store.set(
+      appRouteStore.sync.applyFromHistoryAtom,
+      (current: AppRoute) => ({ ...current }),
+      "back",
+    );
+
+    store.set(selectLibraryWorksAtom, multi);
+    expect(multiOf(store)).toBe(multi);
+    expect(store.get(layerAtom)).not.toBeNull();
+    expect(store.get(navigationDirectionAtom)).toBe("back");
+
+    store.set(selectLibraryWorksAtom, EMPTY_WORK_SELECTION);
+    expect(multiOf(store)).toBeNull();
+    expect(store.get(layerAtom)).not.toBeNull();
+    expect(store.get(navigationDirectionAtom)).toBe("back");
+  });
+
+  it("未選択から1件を選ぶ操作は、画面へ進む操作として層を落とす", () => {
+    const store = createStore();
+    store.set(openFocusModeAtom);
+
+    store.set(selectLibraryWorksAtom, singleWorkSelection("w1"));
+
+    expect(store.get(layerAtom)).toBeNull();
+  });
+
+  it("選択が変わらない操作では route も履歴も動かさない", () => {
+    const store = createStore();
+    clearPendingOps(store);
+
+    store.set(selectLibraryWorksAtom, EMPTY_WORK_SELECTION);
+
+    expect(pendingWrites(store)).toEqual([]);
   });
 });
 

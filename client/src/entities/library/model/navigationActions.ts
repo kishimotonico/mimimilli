@@ -4,7 +4,9 @@ import {
   appRouteAction,
   appRouteAtom,
   appRouteCorrection,
+  appRouteStore,
 } from "../../navigation/model/appRouteStore";
+import type { WorkSelection } from "../workSelection";
 import {
   addLibraryTag,
   clearLibraryTags,
@@ -35,7 +37,21 @@ export const openLibraryTagAtom = appRouteAction(openLibraryTag);
 export const addLibraryTagAtom = appRouteAction(addLibraryTag);
 export const removeLibraryTagAtom = appRouteAction(removeLibraryTag);
 export const clearLibraryTagsAtom = appRouteAction(clearLibraryTags);
-export const selectLibraryWorksAtom = appRouteAction(selectLibraryWorks);
+/** 作品の選択の操作。履歴を積む（未選択→1件）ときだけ画面へ進む操作として層を落とし、
+ *  置き換えになる増減・切り替え・解除は補正と同じく層と遷移の向きを動かさない */
+export const selectLibraryWorksAtom = appRouteStore.action(
+  (current: AppRoute, next: WorkSelection) => {
+    const transition = selectLibraryWorks(current, next);
+    if (!transition) return null;
+    return transition.replace
+      ? {
+          route: { ...current, library: transition.route.library },
+          replace: true,
+          keepDirection: true,
+        }
+      : { ...transition, route: { ...transition.route, layer: null } };
+  },
+);
 export const setLibrarySortAtom = appRouteAction(setLibrarySort);
 export const setLibraryGroupSortAtom = appRouteAction(setLibraryGroupSort);
 export const reshuffleLibrarySeedAtom = appRouteAction(reshuffleLibrarySeed);

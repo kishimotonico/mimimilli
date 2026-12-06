@@ -50,7 +50,7 @@ export function appRouteCorrection<A extends unknown[]>(
 ) {
   return appRouteStore.action((current: AppRoute, ...args: A) => {
     const library = compute(current, ...args);
-    return library && { route: { ...current, library }, replace: true };
+    return library && { route: { ...current, library }, replace: true, keepDirection: true };
   });
 }
 
