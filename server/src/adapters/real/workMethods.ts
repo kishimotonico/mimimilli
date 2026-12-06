@@ -50,7 +50,7 @@ import { validateResumeRequest } from "../../core/resumeValidation.ts";
 import { identityConflictMetaPath, identityConflictPathOf, resolveWithin } from "./paths.ts";
 import { Scanner } from "./scanner.ts";
 import { logDataIntegritySkips, toDataIntegrityWarning } from "./dataIntegrity.ts";
-import { getCategoryLogger } from "../../lib/logger.ts";
+import { formatError, getCategoryLogger } from "../../lib/logger.ts";
 import { createEventLoopYielder } from "../../lib/eventLoopYield.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
@@ -262,7 +262,7 @@ export function createWorkMethods(deps: {
         else failedIds.push(id);
       } catch (error) {
         if (!(error instanceof UnregisterStagingConflictError)) throw error;
-        scanLogger.warn("登録解除できませんでした", { workId: id, error: errorMessage(error) });
+        scanLogger.warn("登録解除できませんでした", { workId: id, ...formatError(error) });
         failedIds.push(id);
       }
     }

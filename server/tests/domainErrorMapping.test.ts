@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
+import { categoryRecords, captureLogs, recordMessage } from "./helpers/logCapture.ts";
 import {
   CandidatePoolChangedError,
   CoverSaveError,
@@ -43,7 +44,7 @@ const cases: Array<[DomainError, number, string]> = [
   [new DlsiteRefetchRequiredError(), 409, "dlsite_refetch_required"],
   [new DlsiteOfflineError(), 503, "offline"],
   [new RootReconfigurationInProgressError(), 409, "conflict"],
-  [new UnregisterStagingConflictError("退避できません"), 409, "conflict"],
+  [new UnregisterStagingConflictError("退避できません", "詳細"), 409, "conflict"],
 ];
 
 for (const [error, status, code] of cases) {
@@ -60,6 +61,53 @@ for (const [error, status, code] of cases) {
     assert.deepEqual(await res.json(), { error: { code, message: error.message } });
   });
 }
+
+async function logLevelsOf(error: DomainError): Promise<string[]> {
+  const adapter = createFixtureAdapter();
+  adapter.countMissingWorks = async () => {
+    throw error;
+  };
+  const app = createApp(adapter);
+  const levels: string[] = [];
+  await captureLogs(
+    async (records) => {
+      await app.request("/api/works/missing-count");
+      levels.push(
+        ...categoryRecords(records, "http")
+          .filter((record) => recordMessage(record) === "ドメインエラーが発生しました")
+          .map((record) => record.level),
+      );
+    },
+    { categories: ["http"] },
+  );
+  return levels;
+}
+
+test("ログの重大度は code が internal のときだけ error で、502 などは warning", async () => {
+  assert.deepEqual(await logLevelsOf(new UnreadableSmartFolderError([], "/db")), ["error"]);
+  assert.deepEqual(await logLevelsOf(new CoverSaveError()), ["warning"]);
+  assert.deepEqual(await logLevelsOf(new SourceParseError("壊れ")), ["warning"]);
+  assert.deepEqual(await logLevelsOf(new SourceChangedError()), ["warning"]);
+});
+
+test("DomainError の cause は errno つきでログに出る", async () => {
+  const adapter = createFixtureAdapter();
+  adapter.countMissingWorks = async () => {
+    throw new UnregisterStagingConflictError("退避できません", "詳細", {
+      cause: Object.assign(new Error("denied"), { code: "EACCES" }),
+    });
+  };
+  const app = createApp(adapter);
+  await captureLogs(
+    async (records) => {
+      await app.request("/api/works/missing-count");
+      const record = categoryRecords(records, "http")[0]!;
+      assert.equal(record.properties.detail, "詳細");
+      assert.match(JSON.stringify(record.properties.cause), /EACCES/);
+    },
+    { categories: ["http"] },
+  );
+});
 
 test("DomainError ではない例外は 500 internal で、本文に内部の文言を出さない", async () => {
   const adapter = createFixtureAdapter();

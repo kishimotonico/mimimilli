@@ -256,7 +256,7 @@ contract(
       );
     };
 
-    let spy = failOn(new UnregisterStagingConflictError("メタを退避できません"), b);
+    let spy = failOn(new UnregisterStagingConflictError("メタを退避できません", "詳細"), b);
     try {
       const res = await harness.send("POST", "/api/works/bulk/unregister", { ids: [a, b] });
       assert.deepEqual(res.body, { deletedIds: [a], failedIds: [b] });

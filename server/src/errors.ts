@@ -4,6 +4,7 @@ import {
   type ScanConflictResponse,
   type ScanJobSnapshot,
 } from "@mimimilli/shared";
+import { formatError } from "./lib/logger.ts";
 
 /**
  * 呼び出し側が条件として扱えるドメインエラー。HTTP への写像は app.ts の onError だけが持ち、
@@ -23,7 +24,7 @@ export abstract class DomainError extends Error {
 
   /** onError のログに足す情報 */
   logContext(): Record<string, unknown> {
-    return {};
+    return this.cause === undefined ? {} : { cause: formatError(this.cause) };
   }
 }
 
@@ -224,7 +225,20 @@ export class RootReconfigurationInProgressError extends DomainError {
   }
 }
 
-/** 登録解除でメタファイルの退避・復元・削除ができない（退避状態の矛盾・ファイル操作の失敗） */
+/**
+ * 登録解除でメタファイルの退避・復元ができない（退避状態の矛盾・ファイル単位の操作の失敗）。
+ * 応答の message は固定文言で、パスを含む詳細は detail に持ってログにだけ出す
+ */
 export class UnregisterStagingConflictError extends DomainError {
   readonly code = "conflict";
+  readonly detail: string;
+
+  constructor(message: string, detail: string, options?: ErrorOptions) {
+    super(message, options);
+    this.detail = detail;
+  }
+
+  override logContext(): Record<string, unknown> {
+    return { ...super.logContext(), detail: this.detail };
+  }
 }

@@ -1,9 +1,11 @@
 // 登録解除の退避の失敗（矛盾・ファイル操作の失敗）は、1件なら 409 conflict、一括なら failedIds になり、500 にならない。
 import { NO_DLSITE } from "../helpers/scanLibrary.ts";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { spyOn } from "bun:test";
+import { UserWorkStateRepository } from "../../src/adapters/real/userWorkStateRepository.ts";
 import { workspacePath } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
 import { metaStagingPath } from "../../src/adapters/real/metaStaging.ts";
@@ -57,9 +59,51 @@ test("正本と退避が同時にあると、単体は 409、一括は failedIds
 
   const single = await app.request(`/api/works/${workId}`, { method: "DELETE" });
   assert.equal(single.status, 409);
-  assert.equal((await single.json()).error.code, "conflict");
+  const body = await single.json();
+  assert.equal(body.error.code, "conflict");
+  assert.ok(!body.error.message.includes(folder), "応答に絶対パスを含めない");
   assert.deepEqual(await unregisterBulk(app, workId), { deletedIds: [], failedIds: [workId] });
   assert.ok(await adapter.getWork(workId));
+});
+
+test(
+  "DB の削除が確定した後に退避メタを消せなくても、登録解除は成功し、メタは正本に戻らない",
+  {
+    skip: skipChmod,
+  },
+  async (t) => {
+    const { app, adapter, folder, workId } = await setup("unregister-staging-unlink-fails");
+    const metaPath = folderMetaPath(folder);
+    const stagedPath = metaStagingPath(metaPath);
+    renameSync(metaPath, stagedPath);
+    chmodSync(folder, 0o555);
+    t.after(() => chmodSync(folder, 0o755));
+
+    const res = await app.request(`/api/works/${workId}`, { method: "DELETE" });
+
+    assert.equal(res.status, 204);
+    assert.equal(await adapter.getWork(workId), null);
+    assert.ok(!existsSync(metaPath));
+    assert.ok(existsSync(stagedPath));
+  },
+);
+
+test("登録解除の途中の DB エラーで、復元にも失敗しても、応答は元のエラー（500）で 409 にならない", async (t) => {
+  const { app, folder, workId } = await setup("unregister-restore-also-fails");
+  const metaPath = folderMetaPath(folder);
+  const spy = spyOn(UserWorkStateRepository.prototype, "deleteWorkUserState").mockImplementation(
+    () => {
+      // 復元先に別のファイルを置き、復元を失敗させる
+      writeFileSync(metaPath, "{}");
+      throw new Error("user DB が書けません");
+    },
+  );
+  t.after(() => spy.mockRestore());
+
+  const res = await app.request(`/api/works/${workId}`, { method: "DELETE" });
+
+  assert.equal(res.status, 500);
+  assert.equal((await res.json()).error.code, "internal");
 });
 
 test(

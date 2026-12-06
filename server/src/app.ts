@@ -142,7 +142,7 @@ export function createApp(adapter: DataAdapter, options: CreateAppOptions = {}):
         message: err.message,
         ...err.logContext(),
       };
-      if (status >= 500) httpLogger.error("ドメインエラーが発生しました", properties);
+      if (err.code === "internal") httpLogger.error("ドメインエラーが発生しました", properties);
       else httpLogger.warn("ドメインエラーが発生しました", properties);
       return c.json(err.responseBody(), status);
     }
