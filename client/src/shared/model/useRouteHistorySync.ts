@@ -27,6 +27,7 @@ export interface RouteCodec<R> {
 const HISTORY_STATE_KEY = "__mimimilliNavigation";
 const ENTRY_STATE_KEY = "__mimimilliRouteEntry";
 const MAX_INDEX_KEY = "mimimilli.navigation.maxIndex";
+const REPLACE_MIN_INTERVAL_MS = 100;
 
 function readMarkerIndex(state: unknown): number | null {
   if (!state || typeof state !== "object") return null;
@@ -123,6 +124,8 @@ export function useRouteHistorySync<R>(routeStore: RouteStore<R>, codec: RouteCo
     }
 
     const handlePopState = (event: PopStateEvent) => {
+      // 移動先は保留の replace が指すエントリーではないので、書き出さず捨てる
+      discardPending();
       const index = readMarkerIndex(event.state);
       const next = index ?? 0;
       const direction = next < indexRef.current ? "back" : "forward";
@@ -130,31 +133,72 @@ export function useRouteHistorySync<R>(routeStore: RouteStore<R>, codec: RouteCo
       applyLocation(next, index === null, direction, event.state);
     };
 
+    const replaceNow = (route: R) => {
+      const { url: nextUrl, entryState } = codec.serialize(route);
+      const urlChanged = nextUrl !== currentUrl();
+      const stateChanged = !sameEntryState(readHistoryEntryState(history.state), entryState);
+      if (!urlChanged && !stateChanged) return;
+      history.replaceState(stateWithMarker(indexRef.current, entryState), "", nextUrl);
+      lastReplaceAt = performance.now();
+    };
+
+    // replace は前回の書き込みから REPLACE_MIN_INTERVAL_MS 空いていれば即時、詰まっていれば末尾の1件だけを遅らせて書く
+    // （矢印キーの押しっぱなしで replaceState が Chrome の回数制限に当たると、URL が route からずれたままになる）
+    let lastReplaceAt = Number.NEGATIVE_INFINITY;
+    let pendingReplace: { route: R } | null = null;
+    let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const discardPending = () => {
+      pendingReplace = null;
+      if (pendingTimer !== null) clearTimeout(pendingTimer);
+      pendingTimer = null;
+    };
+
+    const flushPending = () => {
+      const pending = pendingReplace;
+      discardPending();
+      if (pending) replaceNow(pending.route);
+    };
+
+    const replaceOrDefer = (route: R) => {
+      const wait = lastReplaceAt + REPLACE_MIN_INTERVAL_MS - performance.now();
+      if (wait <= 0 && pendingReplace === null) {
+        replaceNow(route);
+        return;
+      }
+      pendingReplace = { route };
+      pendingTimer ??= setTimeout(flushPending, Math.max(wait, 0));
+    };
+
     // navigate ごとの履歴操作を、描画を待たずに呼ばれた順で1つずつ反映する。描画後の effect で
-    // まとめて書くと、直前の replace の内容が、続く push の前のエントリーに残らない
+    // まとめて書くと、直前の replace の内容が、続く push の前のエントリーに残らない。
+    // push の前には保留の replace を先に書く
     const writePending = () => {
       for (const { route, write } of store.set(sync.takePendingOpsAtom)) {
+        if (write === "replace") {
+          replaceOrDefer(route);
+          continue;
+        }
+        flushPending();
         const { url: nextUrl, entryState } = codec.serialize(route);
         const urlChanged = nextUrl !== currentUrl();
         const stateChanged = !sameEntryState(readHistoryEntryState(history.state), entryState);
         if (!urlChanged && !stateChanged) continue;
-
-        if (write === "push") {
-          const nextIndex = indexRef.current + 1;
-          moveTo(nextIndex, nextIndex);
-          history.pushState(stateWithMarker(nextIndex, entryState), "", nextUrl);
-        } else {
-          history.replaceState(stateWithMarker(indexRef.current, entryState), "", nextUrl);
-        }
+        const nextIndex = indexRef.current + 1;
+        moveTo(nextIndex, nextIndex);
+        history.pushState(stateWithMarker(nextIndex, entryState), "", nextUrl);
       }
     };
     const unsubscribe = store.sub(sync.pendingOpsAtom, writePending);
     writePending();
 
     window.addEventListener("popstate", handlePopState);
+    window.addEventListener("pagehide", flushPending);
     return () => {
+      flushPending();
       unsubscribe();
       window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("pagehide", flushPending);
     };
   }, [codec, routeStore, store]);
 }

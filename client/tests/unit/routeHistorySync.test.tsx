@@ -414,3 +414,98 @@ describe("useRouteHistorySync: 描画前に続けた操作の順序", () => {
     expect(history.state.__mimimilliRouteEntry.note).toBe("N");
   });
 });
+
+describe("useRouteHistorySync: replace の書き込み間隔", () => {
+  function setupNote() {
+    history.replaceState(null, "", "/home");
+    const routeStore = createRouteStore<NoteRoute>(() =>
+      noteCodec.parse(window.location.href, history.state?.__mimimilliRouteEntry).apply({
+        page: "home",
+        q: "",
+        note: "fresh",
+      }),
+    );
+    const store = mount(routeStore, noteCodec);
+    replaceState.mockClear();
+    pushState.mockClear();
+    return { routeStore, store };
+  }
+
+  const setNote = (
+    { routeStore, store }: ReturnType<typeof setupNote>,
+    note: string,
+    options?: { replace: boolean },
+  ) =>
+    act(() =>
+      store.set(routeStore.navigateAtom, (r) => ({ ...r, note }), options ?? { replace: true }),
+    );
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("前回の書き込みから間が空けば即時に書き、詰まったら末尾の1件だけを遅らせて書く", () => {
+    const ctx = setupNote();
+
+    setNote(ctx, "A");
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    setNote(ctx, "B");
+    setNote(ctx, "C");
+    expect(replaceState).toHaveBeenCalledTimes(1);
+
+    act(() => vi.advanceTimersByTime(100));
+    expect(replaceState).toHaveBeenCalledTimes(2);
+    expect(history.state.__mimimilliRouteEntry.note).toBe("C");
+
+    act(() => vi.advanceTimersByTime(100));
+    setNote(ctx, "D");
+    expect(replaceState).toHaveBeenCalledTimes(3);
+  });
+
+  it("push の前に、保留の replace を先に書く", () => {
+    const ctx = setupNote();
+    setNote(ctx, "A");
+    setNote(ctx, "B");
+    expect(history.state.__mimimilliRouteEntry.note).toBe("A");
+
+    setNote(ctx, "P", { replace: false });
+
+    expect(replaceState).toHaveBeenCalledTimes(2);
+    expect(replaceState.mock.calls[1]?.[0]).toMatchObject({ __mimimilliRouteEntry: { note: "B" } });
+    expect(pushState).toHaveBeenCalledTimes(1);
+    expect(replaceState.mock.invocationCallOrder[1]).toBeLessThan(
+      pushState.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("戻る・進むでは保留を書かずに捨てる", () => {
+    const { routeStore, store } = setupNote();
+    const setQuery = (q: string) =>
+      act(() => store.set(routeStore.navigateAtom, (r) => ({ ...r, q }), { replace: true }));
+    setQuery("a");
+    setQuery("b");
+    expect(currentUrl()).toBe("/home?q=a");
+
+    popTo("/home", 0);
+    act(() => vi.advanceTimersByTime(200));
+
+    expect(currentUrl()).toBe("/home");
+    expect(store.get(routeStore.routeAtom).q).toBe("");
+  });
+
+  it("pagehide で保留を書き出す", () => {
+    const ctx = setupNote();
+    setNote(ctx, "A");
+    setNote(ctx, "B");
+
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+
+    expect(history.state.__mimimilliRouteEntry.note).toBe("B");
+  });
+});
