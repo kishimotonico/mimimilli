@@ -21,7 +21,7 @@ import {
   defaultSmartFolders,
 } from "../helpers/smartFolders";
 
-vi.mock("../../src/entities/player/model/usePlayWork", () => ({
+vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
   usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
 }));
 

@@ -3,7 +3,7 @@ import { describe, expect, it, vi, type Mock } from "vitest";
 import { useListKeyboardNav } from "../../src/shared/ui/useListKeyboardNav";
 import * as gridNavigation from "../../src/shared/lib/gridNavigation";
 
-vi.mock("../../src/shared/lib/gridNavigation", async (importOriginal) => {
+vi.mock(import("../../src/shared/lib/gridNavigation"), async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/shared/lib/gridNavigation")>();
   return { ...actual, rowIndexOfFlatIndex: vi.fn(actual.rowIndexOfFlatIndex) };
 });
