@@ -227,7 +227,7 @@ export function useRegisterWorkMutation() {
 }
 
 export type ScanCandidatesRegisterResult = ScanCandidatesRegisterOutcome & {
-  /** 追加後に取り直した候補。追加できたものがない、または取り直せなかったときは null */
+  /** 追加後に取り直した候補。追加できたものがなく中断もしていない、または取り直せなかったときは null */
   refreshedCandidates: ScanCandidatesResponse | null;
 };
 
@@ -240,8 +240,12 @@ export function useRegisterScanCandidatesMutation() {
   >({
     mutationFn: async ({ paths, apply }) => {
       const outcome = await registerScanCandidates(paths, apply);
+      // 中断した分割の分は、サーバーが一部を登録していても応答が届かず registered に載らない。
+      // 中断したときも、候補と作品を取り直す
       const refreshedCandidates =
-        outcome.registered.length > 0 ? await updateCachesAfterRegistration(queryClient) : null;
+        outcome.registered.length > 0 || outcome.interruptedBy !== null
+          ? await updateCachesAfterRegistration(queryClient)
+          : null;
       return { ...outcome, refreshedCandidates };
     },
   });

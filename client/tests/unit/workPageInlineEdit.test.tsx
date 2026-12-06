@@ -607,6 +607,20 @@ describe("作品ページのタイトル", () => {
     expect(input).toHaveFocus();
   });
 
+  it("別の操作が使用中（busy）のときは入力を残し、サーバーの文言をエラーに出す", async () => {
+    installApi({
+      "PATCH /api/works/:id": () =>
+        apiError(409, "busy", "作品情報ファイルが別の操作で使用中のため、続けられません。"),
+    });
+    renderPage();
+    const input = await openTitleInput();
+    await userEvent.type(input, "!{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("別の操作で使用中");
+    expect(input).toHaveValue("元のタイトル!");
+    expect(input).toHaveFocus();
+    expect(screen.getByRole("button", { name: "ブックマークに追加" })).toBeEnabled();
+  });
+
   it("409 では入力を残して最新の source を取り直し、もう一度の保存は新しい revision で通る", async () => {
     renderPage();
     const input = await openTitleInput();

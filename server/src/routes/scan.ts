@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import {
-  scanConflictResponseSchema,
   scanDiagnosticsSchema,
   scanRecordSchema,
   scanCandidatesMutationSchema,
@@ -15,9 +14,7 @@ import {
   type ScanJobEvent,
   type ScanJobStatus,
 } from "@mimimilli/shared";
-import { CandidatePoolChangedError } from "../errors.ts";
-import { ActiveScanConflictError, ScanJobManager } from "../scanJobManager.ts";
-import { conflict } from "../lib/httpError.ts";
+import type { ScanJobManager } from "../scanJobManager.ts";
 import { streamJobEvents, SSE_HEARTBEAT_INTERVAL_MS } from "../lib/sseStream.ts";
 import { readJsonBody, readOptionalJsonBody } from "../lib/jsonBody.ts";
 
@@ -42,21 +39,10 @@ export function scanRoute(
       startScanRequestSchema,
       "スキャンのリクエスト内容が不正です",
     );
-    try {
-      const job = jobs.start({ full: data.full });
-      return c.json(startScanResponseSchema.parse({ job }), 202, {
-        Location: `/api/scan/${job.id}`,
-      });
-    } catch (error) {
-      if (!(error instanceof ActiveScanConflictError)) throw error;
-      return c.json(
-        scanConflictResponseSchema.parse({
-          error: { code: "conflict", message: error.message },
-          active: error.active,
-        }),
-        409,
-      );
-    }
+    const job = jobs.start({ full: data.full });
+    return c.json(startScanResponseSchema.parse({ job }), 202, {
+      Location: `/api/scan/${job.id}`,
+    });
   });
 
   app.get("/scan/active", (c) => {
@@ -90,30 +76,16 @@ export function scanRoute(
       scanCandidateRjCodeRequestSchema,
       "候補のRJコードの内容が不正です",
     );
-    try {
-      const dlsiteRevision = dlsite.revision();
-      const candidate = await jobs.session.setRjCode(data.path, data.rjCode || null);
-      return c.json(
-        scanCandidateRjCodeResponseSchema.parse({ candidate: { ...candidate, dlsiteRevision } }),
-      );
-    } catch (error) {
-      if (error instanceof CandidatePoolChangedError) {
-        conflict(error.message);
-      }
-      throw error;
-    }
+    const dlsiteRevision = dlsite.revision();
+    const candidate = await jobs.session.setRjCode(data.path, data.rjCode || null);
+    return c.json(
+      scanCandidateRjCodeResponseSchema.parse({ candidate: { ...candidate, dlsiteRevision } }),
+    );
   });
 
   app.post("/scan/candidates/exclude", async (c) => {
     const data = await readJsonBody(c, scanCandidatesMutationSchema, "候補の除外内容が不正です");
-    try {
-      await jobs.session.excludeCandidates(data.paths);
-    } catch (error) {
-      if (error instanceof CandidatePoolChangedError) {
-        conflict(error.message);
-      }
-      throw error;
-    }
+    await jobs.session.excludeCandidates(data.paths);
     return c.body(null, 204);
   });
 
@@ -138,15 +110,8 @@ export function scanRoute(
       scanCandidatesRegisterRequestSchema,
       "候補の登録内容が不正です",
     );
-    try {
-      const result = await jobs.session.registerCandidates(data.paths, data.apply);
-      return c.json(scanCandidatesRegisterResponseSchema.parse(result), 201);
-    } catch (error) {
-      if (error instanceof CandidatePoolChangedError) {
-        conflict(error.message);
-      }
-      throw error;
-    }
+    const result = await jobs.session.registerCandidates(data.paths, data.apply);
+    return c.json(scanCandidatesRegisterResponseSchema.parse(result), 201);
   });
 
   app.get("/scan/:id", (c) => {

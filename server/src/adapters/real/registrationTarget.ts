@@ -105,7 +105,7 @@ export function assertNoIdentityConflict(
   workId: string,
   physicalPath: string,
 ): void {
-  const existing = query.getScanWorkMap().get(workId);
+  const existing = query.getScanWorkStates([workId]).get(workId);
   if (existing && existing.physicalPath !== physicalPath && existing.status !== "missing") {
     throw restoreIdentityConflictError();
   }

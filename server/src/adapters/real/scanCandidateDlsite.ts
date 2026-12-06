@@ -7,10 +7,8 @@ import {
 } from "@mimimilli/shared";
 import { normalizeDlsiteCoverUrl } from "./dlsite.ts";
 import { DlsiteCache } from "./dlsiteCache.ts";
-import {
-  dlsiteFetchStateOfProductResolution,
-  type DlsiteProductResolver,
-} from "./dlsiteProductResolve.ts";
+import { dlsiteFetchStateOfProductResolution } from "../../core/dlsiteCacheResolution.ts";
+import type { DlsiteProductResolver } from "./dlsiteProductResolve.ts";
 
 /** 候補のDLsite状態を導くために読むキャッシュ */
 export interface CandidateDlsiteSource {

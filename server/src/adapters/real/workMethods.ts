@@ -43,21 +43,22 @@ import {
   SourceChangedError,
   SourceConflictError,
   SourceReloadUnresolvedError,
+  UnregisterStagingConflictError,
 } from "../../errors.ts";
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
 import { identityConflictMetaPath, identityConflictPathOf, resolveWithin } from "./paths.ts";
 import { Scanner } from "./scanner.ts";
 import { logDataIntegritySkips, toDataIntegrityWarning } from "./dataIntegrity.ts";
-import { getCategoryLogger } from "../../lib/logger.ts";
+import { formatError, getCategoryLogger } from "../../lib/logger.ts";
 import { createEventLoopYielder } from "../../lib/eventLoopYield.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
 import { getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
 import { naturalCompare } from "./naturalCompare.ts";
+import { isPerFileFsError } from "../../lib/fsError.ts";
 import {
-  isPerFileFsError,
   isWorkSourceError,
   mapMetaReadError,
   mutateVerifiedMetaSource,
@@ -68,12 +69,7 @@ import {
   type VerifiedMetaSource,
 } from "./workEditSource.ts";
 import { registrationTargetOfPath } from "./registrationTarget.ts";
-import {
-  buildWorkRegisterPreview,
-  createWorkFromPath,
-  MetaUnregisterError,
-  unregisterWork,
-} from "./workRegister.ts";
+import { buildWorkRegisterPreview, createWorkFromPath, unregisterWork } from "./workRegister.ts";
 import { chunk } from "./workQuerySql.ts";
 
 const scanLogger = getCategoryLogger("scan");
@@ -265,8 +261,12 @@ export function createWorkMethods(deps: {
         if (unregisterWork(catalog, user, root, id)) deletedIds.push(id);
         else failedIds.push(id);
       } catch (error) {
-        if (!(error instanceof MetaUnregisterError) && !isPerFileFsError(error)) throw error;
-        scanLogger.warn("登録解除できませんでした", { workId: id, error: errorMessage(error) });
+        if (!(error instanceof UnregisterStagingConflictError)) throw error;
+        scanLogger.warn("登録解除できませんでした", {
+          workId: id,
+          ...formatError(error),
+          ...error.logContext(),
+        });
         failedIds.push(id);
       }
     }
@@ -343,7 +343,7 @@ export function createWorkMethods(deps: {
       if (source.meta.id !== diagnostic.workId) return null;
 
       const reassignsOwnerRow =
-        query.getScanWorkMap().get(diagnostic.workId)?.metaPath === metaPath;
+        query.getScanWorkStates([diagnostic.workId]).get(diagnostic.workId)?.metaPath === metaPath;
       const updated = patchMetaFileCas(metaPath, source.sourceRevision, {
         id: crypto.randomUUID(),
       });
@@ -382,7 +382,7 @@ export function createWorkMethods(deps: {
         mapMetaReadError(error);
       }
       const physicalPath = resolveWorkPlacement(metaPath, source.meta).physicalPath;
-      const existing = query.getScanWorkMap().get(source.meta.id);
+      const existing = query.getScanWorkStates([source.meta.id]).get(source.meta.id);
       if (existing && existing.metaPath !== metaPath && existing.status !== "missing") {
         recordIdentityConflict(source.meta.id, existing.metaPath, metaPath);
         return {

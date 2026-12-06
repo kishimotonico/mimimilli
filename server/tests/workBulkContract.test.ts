@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { spyOn } from "bun:test";
 import { META_FILE_NAME } from "@mimimilli/shared";
 import { CatalogWorkRepository } from "../src/adapters/real/catalogWorkRepository.ts";
+import * as metaModule from "../src/adapters/real/meta.ts";
 import { Scanner } from "../src/adapters/real/scanner.ts";
+import { MetaLockTimeoutError } from "../src/errors.ts";
 import { nts } from "./helpers/tag.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 
@@ -192,6 +194,31 @@ contract(
 );
 
 contract(
+  "タグの一括付与は書き込みロックを取れない作品だけを failedIds にして残りを続ける",
+  async (harness) => {
+    if (harness.kind !== "real") return;
+    const [a, b, c] = ids(harness);
+    const { physicalPath: lockedFolder } = (await harness.json(`/api/works/${b}/source`)).body;
+    const original = metaModule.mutateMetaSource;
+    // b の作品情報ファイルだけ、書き込みロックを取れずに時間切れになったことにする
+    const spy = spyOn(metaModule, "mutateMetaSource").mockImplementation((metaPath, mutate) => {
+      if (metaPath.startsWith(lockedFolder)) throw new MetaLockTimeoutError("mimimilli.json");
+      return original(metaPath, mutate);
+    });
+    try {
+      const res = await harness.send("POST", "/api/works/bulk/tags/add", {
+        ids: [a, b, c],
+        tag: "z",
+      });
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body, { changedIds: [a, c], failedIds: [b], pendingIds: [] });
+    } finally {
+      spy.mockRestore();
+    }
+  },
+);
+
+contract(
   "タグの一括付与は一覧への反映が保留になった作品を pendingIds に入れ、changedIds にも含める",
   async (harness) => {
     if (harness.kind !== "real") return;
@@ -241,29 +268,17 @@ contract(
 );
 
 contract(
-  "一括の登録解除はファイル単位の失敗を作品ごとの失敗にし、全体の失敗は例外にする",
+  "一括の登録解除は、退避の失敗（real/workUnregisterStagingConflict.test.ts）以外の失敗を例外にする",
   async (harness) => {
     if (harness.kind !== "real") return;
-    const [a, b, c] = ids(harness);
+    const [, b, c] = ids(harness);
     const original = CatalogWorkRepository.prototype.getWorkDeleteTarget;
-    const failOn = (code: string, target: string) => {
-      return spyOn(CatalogWorkRepository.prototype, "getWorkDeleteTarget").mockImplementation(
-        function (this: CatalogWorkRepository, id: string) {
-          if (id === target) throw Object.assign(new Error(code), { code });
-          return original.call(this, id);
-        },
-      );
-    };
-
-    let spy = failOn("EBUSY", b);
-    try {
-      const res = await harness.send("POST", "/api/works/bulk/unregister", { ids: [a, b] });
-      assert.deepEqual(res.body, { deletedIds: [a], failedIds: [b] });
-    } finally {
-      spy.mockRestore();
-    }
-
-    spy = failOn("ENOSPC", b);
+    const spy = spyOn(CatalogWorkRepository.prototype, "getWorkDeleteTarget").mockImplementation(
+      function (this: CatalogWorkRepository, id: string) {
+        if (id === b) throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+        return original.call(this, id);
+      },
+    );
     try {
       await assert.rejects(harness.adapter.bulkUnregisterWorks([b, c]), /ENOSPC/);
     } finally {

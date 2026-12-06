@@ -144,7 +144,7 @@ function projectedDlsiteFetchFailure(
  */
 export function projectDlsiteState(
   metaDlsite: MetaDlsiteState,
-  cacheResolution: DlsiteCacheResolution | null,
+  cacheResolution: DlsiteCacheResolutionHead | null,
 ): DlsiteState {
   const base = { rjCode: metaDlsite.rjCode, appliedTags: metaDlsite.appliedTags };
   if (metaDlsite.status === "applied" || metaDlsite.status === "skipped") {

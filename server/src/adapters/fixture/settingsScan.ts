@@ -62,26 +62,26 @@ function describeMissingWorks(state: FixtureState, rjCode: string | null) {
     }));
 }
 
-/** 除外と、登録済み作品（自分自身か祖先フォルダー）の候補を除く。登録状況の正は作品一覧 */
-function availabilityOf(state: FixtureState): CandidateAvailability {
-  const excluded = new Set(state.scanCandidateExclusions);
+/** 作品（自分自身か祖先フォルダー）に覆われたフォルダーを見分ける。候補プールにも候補の可否にも使う（realの走査と同じ規則） */
+function coveredByWork(state: FixtureState): (folder: ScanCandidateFolder) => boolean {
   const rootAbs = normalizeFsPath(requireFixtureRoot(state));
   const workPaths = state.works.map((work) => work.physicalPath);
   return (folder) => {
-    if (excluded.has(folder.path)) return false;
     const folderAbs = `${rootAbs}/${folder.path}`;
-    return !workPaths.some((workPath) => isWithinRoot(folderAbs, workPath));
+    return workPaths.some((workPath) => isWithinRoot(folderAbs, workPath));
   };
 }
 
-/** 作品（自分自身か祖先フォルダー）に覆われたフォルダーは候補プールに入らない（realの走査と同じ） */
+/** 除外と、登録済み作品（自分自身か祖先フォルダー）の候補を除く。登録状況の正は作品一覧 */
+function availabilityOf(state: FixtureState): CandidateAvailability {
+  const excluded = new Set(state.scanCandidateExclusions);
+  const covered = coveredByWork(state);
+  return (folder) => !excluded.has(folder.path) && !covered(folder);
+}
+
 function candidatePoolOf(state: FixtureState): ScanCandidateFolder[] {
-  const rootAbs = normalizeFsPath(requireFixtureRoot(state));
-  const workPaths = state.works.map((work) => work.physicalPath);
-  return state.scanCandidatePool.filter((folder) => {
-    const folderAbs = `${rootAbs}/${folder.path}`;
-    return !workPaths.some((workPath) => isWithinRoot(folderAbs, workPath));
-  });
+  const covered = coveredByWork(state);
+  return state.scanCandidatePool.filter((folder) => !covered(folder));
 }
 
 /** シナリオが指定した作品を行方不明にする。 */

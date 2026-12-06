@@ -15,7 +15,7 @@ export function resolveMetaDlsiteProjection(
   cache: DlsiteCache | null | undefined,
 ): DlsiteState {
   if (!cache || !hasRjCode(metaDlsite)) return projectDlsiteState(metaDlsite, null);
-  return projectDlsiteState(metaDlsite, cache.resolve({ productCode: metaDlsite.rjCode }));
+  return projectDlsiteState(metaDlsite, cache.resolveHead({ productCode: metaDlsite.rjCode }));
 }
 
 export function refreshCatalogDlsiteProjection(

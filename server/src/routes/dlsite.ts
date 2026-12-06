@@ -14,7 +14,7 @@ import {
   workSourceMutationResultSchema,
 } from "@mimimilli/shared";
 import type { DataAdapter } from "../adapter/index.ts";
-import { apiError, invalidRequest, notFound, throwSourceCommandError } from "../lib/httpError.ts";
+import { apiError, invalidRequest, notFound } from "../lib/httpError.ts";
 import { readJsonBody } from "../lib/jsonBody.ts";
 import { getCategoryLogger } from "../lib/logger.ts";
 import type { DlsiteJobManager } from "../dlsiteJobManager.ts";
@@ -76,20 +76,16 @@ export function dlsiteRoute(
         signal: c.req.raw.signal,
       });
       if (!result.ok) throw apiError(result.kind, result.message);
-      try {
-        const snapshot = await adapter.getWorkEditSnapshot(workId);
-        if (!snapshot) notFound(`作品が見つかりません: ${workId}`);
-        return c.json(
-          dlsitePreviewSchema.parse({
-            info: result.info,
-            infoRevision: result.infoRevision,
-            cachedCover: result.cachedCover,
-            sourceRevision: snapshot.sourceRevision,
-          }),
-        );
-      } catch (error) {
-        throwSourceCommandError(error);
-      }
+      const snapshot = await adapter.getWorkEditSnapshot(workId);
+      if (!snapshot) notFound(`作品が見つかりません: ${workId}`);
+      return c.json(
+        dlsitePreviewSchema.parse({
+          info: result.info,
+          infoRevision: result.infoRevision,
+          cachedCover: result.cachedCover,
+          sourceRevision: snapshot.sourceRevision,
+        }),
+      );
     } catch (error) {
       if (isClientAbort(error)) {
         dlsiteLogger.info("クライアント切断によりDLsite取得を中断しました", { workId });
@@ -102,12 +98,7 @@ export function dlsiteRoute(
   app.post("/dlsite/:id/apply", async (c) => {
     const data = await readJsonBody(c, dlsiteApplyBodySchema, "DLsite適用内容が不正です");
     const workId = c.req.param("id");
-    let result;
-    try {
-      result = await adapter.dlsiteApply(workId, data);
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    const result = await adapter.dlsiteApply(workId, data);
     if (!result) notFound(`作品が見つかりません: ${workId}`);
     return c.json(dlsiteApplyResponseSchema.parse(result));
   });
@@ -118,13 +109,9 @@ export function dlsiteRoute(
       dlsiteStateUpdateBodySchema,
       (error) => error.issues[0]?.message ?? "DLsite状態が不正です",
     );
-    try {
-      const result = await adapter.updateDlsiteState(c.req.param("id"), data);
-      if (!result) notFound(`作品が見つかりません: ${c.req.param("id")}`);
-      return c.json(workSourceMutationResultSchema.parse(result));
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    const result = await adapter.updateDlsiteState(c.req.param("id"), data);
+    if (!result) notFound(`作品が見つかりません: ${c.req.param("id")}`);
+    return c.json(workSourceMutationResultSchema.parse(result));
   });
 
   app.post("/dlsite/jobs", async (c) => {

@@ -1,5 +1,6 @@
 import {
   detectRjCode,
+  errorMessage,
   pathBaseName,
   workspacePath,
   type DlsiteRegistrationApply,
@@ -10,8 +11,14 @@ import {
   type ScanRecord,
 } from "@mimimilli/shared";
 import type { DataAdapter, ScanExecution } from "./adapter/index.ts";
-import { CandidatePoolChangedError } from "./errors.ts";
+import { CandidatePoolChangedError, DomainError } from "./errors.ts";
+import { isPerFileFsError } from "./lib/fsError.ts";
+import { getCategoryLogger } from "./lib/logger.ts";
 import { ScanRecordStore } from "./scanRecord.ts";
+
+const scanLogger = getCategoryLogger("scan");
+const PER_FILE_FS_FAILURE_MESSAGE =
+  "ファイルの操作に失敗したため登録できませんでした。権限や使用中でないかを確認してください";
 
 type SessionAdapter = Pick<
   DataAdapter,
@@ -174,23 +181,33 @@ export class ScanSession {
     const selected = this.select(paths, isCandidate);
     const registered: ScanCandidatesRegisterResponse["registered"] = [];
     const failures: ScanCandidatesRegisterResponse["failures"] = [];
-    for (const folder of selected) {
-      try {
-        const { workId, coverSkipped } = await this.adapter.registerCandidateFolder(
-          folder,
-          this.registrationRjCode(folder),
-          apply,
-        );
-        registered.push({ path: folder.path, workId, coverSkipped });
-      } catch (error) {
-        failures.push({
-          path: folder.path,
-          message: error instanceof Error ? error.message : "候補の登録に失敗しました",
-        });
+    try {
+      for (const folder of selected) {
+        try {
+          const { workId, coverSkipped } = await this.adapter.registerCandidateFolder(
+            folder,
+            this.registrationRjCode(folder),
+            apply,
+          );
+          registered.push({ path: folder.path, workId, coverSkipped });
+        } catch (error) {
+          if (error instanceof DomainError && error.code !== "internal") {
+            failures.push({ path: folder.path, message: error.message });
+          } else if (isPerFileFsError(error)) {
+            scanLogger.warn("候補のファイル操作に失敗しました", {
+              path: folder.path,
+              error: errorMessage(error),
+            });
+            failures.push({ path: folder.path, message: PER_FILE_FS_FAILURE_MESSAGE });
+          } else {
+            throw error;
+          }
+        }
       }
+    } finally {
+      for (const { path } of registered) this.rjCodeOverrides.delete(path);
+      this.record.addNewWorks(registered.map((entry) => entry.workId));
     }
-    for (const { path } of registered) this.rjCodeOverrides.delete(path);
-    this.record.addNewWorks(registered.map((entry) => entry.workId));
     return { registered, failures };
   }
 

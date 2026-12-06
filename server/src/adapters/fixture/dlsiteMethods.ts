@@ -1,9 +1,14 @@
 import {
   DEFAULT_DLSITE_CACHE_TTLS_MS,
   applyDlsiteStatePatch,
+  canonicalDlsiteProductCode,
   planDlsiteApply,
   hasRjCode,
 } from "@mimimilli/shared";
+import {
+  dlsiteFetchResultOfProductResolution,
+  dlsiteForceRefetches,
+} from "../../core/dlsiteCacheResolution.ts";
 import { DlsiteRefetchRequiredError } from "../../errors.ts";
 import type {
   DlsiteApplyBody,
@@ -19,13 +24,12 @@ import type {
 import type { DlsiteAdapter } from "../../adapter/dlsite.ts";
 import {
   applyFixtureCachedCover,
-  dlsiteFetchFailureFor,
   fixtureDlsiteCoverCached,
   fixtureDlsiteCoverKey,
+  fixtureDlsiteProductResolution,
   fixtureDlsiteSummary,
   fixtureUsableDlsite,
   dlsiteLinkageOf,
-  normalizeDlsiteCacheKey,
   setDlsiteLinkage,
   type FixtureState,
 } from "./state.ts";
@@ -82,11 +86,11 @@ export function createDlsiteMethods(
     signal?: AbortSignal,
   ): Promise<DlsiteFetchResult> {
     const result = await fetchInfo(rjCode, force, signal);
-    if (result.ok) prefetchCover(normalizeDlsiteCacheKey(rjCode), result.info, force);
+    if (result.ok) prefetchCover(canonicalDlsiteProductCode(rjCode), result.info, force);
     return result;
   }
 
-  /** realのprefetchCoverと同じ規則。キャッシュ済み・失敗の記録がTTL内（forceなら無視）なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
+  /** カバーの先読み。キャッシュ済み・失敗の記録がTTL内（forceなら無視）なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
   function prefetchCover(key: string, info: DlsiteWorkInfo, force: boolean): void {
     if (info.coverUrl === null) return;
     const coverKey = fixtureDlsiteCoverKey(info.coverUrl);
@@ -105,25 +109,18 @@ export function createDlsiteMethods(
     });
   }
 
-  /** realのDlsiteCacheと同じく、失敗の記録→取得済み→通信の順に判断する。forceは失敗の記録を無視して取り直す */
+  /** キャッシュの判断（失敗の記録→取得済み→通信）は core の resolveDlsiteCacheHead に従う。forceは失敗の記録を無視して取り直す */
   async function fetchInfo(
     rjCode: string,
     force: boolean,
     signal?: AbortSignal,
   ): Promise<DlsiteFetchResult> {
-    const key = normalizeDlsiteCacheKey(rjCode);
-    if (!force) {
-      const failure = dlsiteFetchFailureFor(state, key);
-      if (failure?.kind === "failure") {
-        return {
-          ok: false,
-          kind: failure.outcome,
-          message: `fixture: キャッシュ済みの取得失敗（${key}）`,
-        };
-      }
+    const key = canonicalDlsiteProductCode(rjCode);
+    const resolution = fixtureDlsiteProductResolution(state, key);
+    if (!(force && dlsiteForceRefetches(resolution))) {
+      const cached = dlsiteFetchResultOfProductResolution(resolution, key);
+      if (cached) return cached;
     }
-    const fetched = state.dlsiteFetched.get(key);
-    if (fetched && fetched.expiresAt > Date.now()) return { ok: true, info: fetched.info };
     if (fetchDelayMs > 0) await sleep(fetchDelayMs, signal);
     else if (signal?.aborted) throw new DOMException("取得はキャンセルされました", "AbortError");
     const now = Date.now();

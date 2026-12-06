@@ -3,6 +3,7 @@
 import type { RootReconfigurationState, ScanProgressEvent } from "@mimimilli/shared";
 import type { DataAdapter } from "./adapter/index.ts";
 import type { DlsiteJobManager } from "./dlsiteJobManager.ts";
+import { RootReconfigurationInProgressError } from "./errors.ts";
 import { formatError, getCategoryLogger } from "./lib/logger.ts";
 import type { ScanJobManager } from "./scanJobManager.ts";
 
@@ -10,13 +11,6 @@ const serverLogger = getCategoryLogger("server");
 
 export const ROOT_RECONFIGURATION_INTERRUPTED_MESSAGE =
   "ルートフォルダーの再設定が中断されました。もう一度実行してください";
-
-export class RootReconfigurationInProgressError extends Error {
-  constructor() {
-    super("ルートフォルダーの再設定は既に実行中です。完了をお待ちください");
-    this.name = "RootReconfigurationInProgressError";
-  }
-}
 
 interface ActiveRun {
   rootFolder: string;

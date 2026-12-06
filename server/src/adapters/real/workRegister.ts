@@ -9,11 +9,13 @@ import type {
   WorkCreateResponse,
   WorkSourceMutationResult,
 } from "@mimimilli/shared";
+import { formatError, getCategoryLogger } from "../../lib/logger.ts";
+import { isPerFileFsError } from "../../lib/fsError.ts";
 import { isDlsiteUrl, planDlsiteRegistration } from "@mimimilli/shared";
 import { inspectMetaFile } from "./meta.ts";
 import { metaStagingPath } from "./metaStaging.ts";
 import { identityConflictPathOf, resolveWithin, toPortableRelativePath } from "./paths.ts";
-import { WorkRegisterError } from "../../errors.ts";
+import { UnregisterStagingConflictError, WorkRegisterError } from "../../errors.ts";
 import { assertRegistrationAllowed } from "../../core/workRegistrationGuard.ts";
 import { fileRegisterNaming, folderRegisterNaming } from "../../core/workRegisterPreview.ts";
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
@@ -55,11 +57,16 @@ function mutationResultFromProjectOutcome(
   );
 }
 
-export class MetaUnregisterError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "MetaUnregisterError";
-  }
+const workRegisterLogger = getCategoryLogger("scan");
+
+const STAGING_STATE_CONFLICT_MESSAGE = "メタファイルの退避状態が矛盾しているため登録解除できません";
+const STAGING_FAILED_MESSAGE = "メタファイルを退避できないため登録解除できません";
+const RESTORE_FAILED_MESSAGE = "退避したメタファイルを復元できないため登録解除できません";
+
+/** そのファイルだけの失敗は固定文言の登録解除の失敗にし、ディスク全体に効く失敗などはそのまま投げる */
+function throwStagingError(error: unknown, message: string, detail: string): never {
+  if (!isPerFileFsError(error)) throw error;
+  throw new UnregisterStagingConflictError(message, detail, { cause: error });
 }
 
 interface MetaDeletionPlan {
@@ -96,35 +103,76 @@ function resolveMetaDeletionPlan(workId: string, metaPath: string): MetaDeletion
 function stageMetaForDeletion(plan: MetaDeletionPlan): void {
   if (existsSync(plan.stagedPath)) {
     if (existsSync(plan.canonicalPath)) {
-      throw new MetaUnregisterError(
-        `メタの退避状態が矛盾しています: 正本と退避が同時に存在します (${plan.canonicalPath})`,
+      throw new UnregisterStagingConflictError(
+        STAGING_STATE_CONFLICT_MESSAGE,
+        `正本と退避が同時に存在します (${plan.canonicalPath})`,
       );
     }
     return;
   }
   if (!existsSync(plan.canonicalPath)) return;
-  renameSync(plan.canonicalPath, plan.stagedPath);
+  try {
+    renameSync(plan.canonicalPath, plan.stagedPath);
+  } catch (error) {
+    throwStagingError(
+      error,
+      STAGING_FAILED_MESSAGE,
+      `メタを退避できません: ${plan.canonicalPath} → ${plan.stagedPath}`,
+    );
+  }
 }
 
 function restoreStagedMeta(plan: MetaDeletionPlan): void {
   if (!existsSync(plan.stagedPath)) return;
   if (existsSync(plan.canonicalPath)) {
-    throw new MetaUnregisterError(
-      `退避したメタを復元できません: 正本パスが既に存在します (${plan.canonicalPath})`,
+    throw new UnregisterStagingConflictError(
+      RESTORE_FAILED_MESSAGE,
+      `正本パスが既に存在します (${plan.canonicalPath})`,
     );
   }
   try {
     renameSync(plan.stagedPath, plan.canonicalPath);
   } catch (error) {
-    throw new MetaUnregisterError(
+    throwStagingError(
+      error,
+      RESTORE_FAILED_MESSAGE,
       `退避したメタを復元できません: ${plan.stagedPath} → ${plan.canonicalPath}`,
-      { cause: error },
     );
   }
 }
 
-function deleteStagedMeta(plan: MetaDeletionPlan): void {
-  if (existsSync(plan.stagedPath)) unlinkSync(plan.stagedPath);
+/** 登録解除が確定した後の退避メタの削除。失敗しても作品は消えているので復元せず、残骸は次のスキャンが回収する */
+function deleteStagedMeta(plan: MetaDeletionPlan, workId: string): void {
+  if (!existsSync(plan.stagedPath)) return;
+  try {
+    unlinkSync(plan.stagedPath);
+  } catch (error) {
+    workRegisterLogger.warn(
+      "登録解除後の退避メタを削除できませんでした。次のスキャンで回収します",
+      {
+        workId,
+        stagedPath: plan.stagedPath,
+        ...formatError(error),
+      },
+    );
+  }
+}
+
+/** 登録解除の失敗後の復元。復元できなくても元の失敗を隠さないよう、ログに残して握りつぶす */
+function restoreStagedMetaAfterFailure(
+  plan: MetaDeletionPlan,
+  workId: string,
+  failure: unknown,
+): void {
+  try {
+    restoreStagedMeta(plan);
+  } catch (restoreError) {
+    workRegisterLogger.error("登録解除の失敗後に退避したメタを復元できませんでした", {
+      workId,
+      restoreError: formatError(restoreError),
+      cause: formatError(failure),
+    });
+  }
 }
 
 export function unregisterWork(
@@ -145,12 +193,19 @@ export function unregisterWork(
     ? identityConflictPathOf(root, target.metaPath)
     : null;
 
+  let deleted: boolean;
   try {
-    const deleted = catalog.deleteWorkCatalog(workId);
-    if (!deleted) {
-      if (metaPlan) restoreStagedMeta(metaPlan);
-      return false;
-    }
+    deleted = catalog.deleteWorkCatalog(workId);
+  } catch (error) {
+    if (metaPlan) restoreStagedMetaAfterFailure(metaPlan, workId, error);
+    throw error;
+  }
+  if (!deleted) {
+    if (metaPlan) restoreStagedMeta(metaPlan);
+    return false;
+  }
+
+  try {
     user.deleteWorkUserState(workId);
     if (isPathWithin(root, target.metaPath)) {
       catalog.removeInvalidMetaFile(toPortableRelativePath(root, target.metaPath));
@@ -160,12 +215,12 @@ export function unregisterWork(
         removeIdentityConflictPath(catalog.listIdentityConflicts(), workId, conflictPath),
       );
     }
-    if (metaPlan) deleteStagedMeta(metaPlan);
-    return true;
   } catch (error) {
-    if (metaPlan) restoreStagedMeta(metaPlan);
+    if (metaPlan) restoreStagedMetaAfterFailure(metaPlan, workId, error);
     throw error;
   }
+  if (metaPlan) deleteStagedMeta(metaPlan, workId);
+  return true;
 }
 
 export function buildWorkRegisterPreview(

@@ -39,6 +39,27 @@ export const WORK_DETAIL_COLUMNS = {
   resumeOffsetSec: workStates.resumeOffsetSec,
 } satisfies Record<string, AnyColumn>;
 
+/** スキャンが既存作品について読む列（audioFileCount は相関サブクエリなので別に書く） */
+export const SCAN_WORK_COLUMNS = {
+  id: works.id,
+  title: works.title,
+  sourceRevision: works.sourceRevision,
+  projectionRevision: works.projectionRevision,
+  mediaRevision: works.mediaRevision,
+  status: works.status,
+  physicalPath: works.physicalPath,
+  metaPath: works.metaPath,
+  coverImage: works.coverImage,
+  coverWidth: works.coverWidth,
+  coverHeight: works.coverHeight,
+  addedAt: workStates.addedAt,
+  bookmarked: workStates.bookmarked,
+  lastPlayedAt: workStates.lastPlayedAt,
+  resumePlaylistId: workStates.resumePlaylistId,
+  resumeTrackId: workStates.resumeTrackId,
+  resumeOffsetSec: workStates.resumeOffsetSec,
+} satisfies Record<string, AnyColumn>;
+
 /** `<テーブル名>.<列名> AS <キー>` の並び。SQL 内のテーブル別名は Drizzle のテーブル名と同じにする */
 export function selectList(columns: Record<string, AnyColumn>): string {
   return Object.entries(columns)

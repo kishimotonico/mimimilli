@@ -6,6 +6,7 @@ import { Database } from "bun:sqlite";
 import {
   DEFAULT_DLSITE_CACHE_TTLS_MS,
   RJ_CODE_PATTERN,
+  canonicalDlsiteProductCode,
   dlsiteWorkInfoSchema,
   type DlsiteCacheOutcome,
   type DlsiteCacheResolution,
@@ -14,6 +15,7 @@ import {
   type DlsiteHtmlOutcome,
   type DlsiteWorkInfo,
 } from "@mimimilli/shared";
+import { resolveDlsiteCacheHead } from "../../core/dlsiteCacheResolution.ts";
 import { applySqliteBusyTimeout } from "./sqliteConnection.ts";
 
 export type {
@@ -137,7 +139,7 @@ export function normalizeDlsiteProductCode(code: string): {
   productCode: string;
   store: DlsiteStore;
 } {
-  const productCode = code.trim().toUpperCase();
+  const productCode = canonicalDlsiteProductCode(code);
   const match = RJ_CODE_PATTERN.exec(productCode);
   if (!match) throw new Error(`DLsite product_codeの形式が不正です: ${code}`);
   return { productCode, store: match[1] === "RJ" ? "maniax" : "pro" };
@@ -470,25 +472,25 @@ export class DlsiteCache {
    */
   resolveHead(keyInput: DlsiteCacheKey): DlsiteCacheResolutionHead {
     const key = normalizeKey(keyInput);
-    const now = this.clock();
     const failure = this.readFailure(key);
-    if (failure && failure.failure_expires_at > now) {
-      return {
-        kind: "failure",
-        outcome: failure.failure_kind,
-        attemptedAt: failure.attempted_at,
-        expiresAt: failure.failure_expires_at,
-      };
-    }
     const meta = this.readSnapshotMeta(key);
-    if (!meta) return { kind: "miss", reason: "not_cached" };
-    if (meta.content_expires_at <= now) return { kind: "miss", reason: "ttl_expired" };
-    return {
-      kind: "html",
-      outcome: meta.outcome,
-      fetchedAt: meta.content_fetched_at,
-      expiresAt: meta.content_expires_at,
-    };
+    return resolveDlsiteCacheHead(
+      {
+        failure: failure && {
+          kind: "failure",
+          outcome: failure.failure_kind,
+          attemptedAt: failure.attempted_at,
+          expiresAt: failure.failure_expires_at,
+        },
+        snapshot: meta && {
+          kind: "html",
+          outcome: meta.outcome,
+          fetchedAt: meta.content_fetched_at,
+          expiresAt: meta.content_expires_at,
+        },
+      },
+      this.clock(),
+    );
   }
 
   /** resolveHeadの判断に、hit確定後のgzip本文の展開を足す。 */

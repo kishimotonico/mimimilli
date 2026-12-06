@@ -12,6 +12,7 @@ import {
   SOURCE_FORMAT_UNSUPPORTED_MESSAGE,
   SOURCE_IDENTITY_MISMATCH_MESSAGE,
   SOURCE_LOCATION_MISMATCH_MESSAGE,
+  MetaLockTimeoutError,
   SourceChangedError,
   SourceConflictError,
   SourceParseError,
@@ -41,29 +42,15 @@ export type VerifiedMetaSource = {
   physicalPath: string;
 };
 
-/** その作品の source だけの失敗（読み込み不能・競合・変更の衝突）。全体に効く例外は含まない */
+/** その作品の source だけの失敗（読み込み不能・競合・変更の衝突・書き込みロックの時間切れ）。全体に効く例外は含まない */
 export function isWorkSourceError(error: unknown): boolean {
   return (
+    error instanceof MetaLockTimeoutError ||
     error instanceof SourceChangedError ||
     error instanceof SourceConflictError ||
     error instanceof SourceParseError ||
     error instanceof SourceReloadUnresolvedError
   );
-}
-
-const PER_FILE_FS_ERROR_CODES = new Set([
-  "EACCES",
-  "EPERM",
-  "ENOENT",
-  "EISDIR",
-  "ENOTDIR",
-  "EBUSY",
-]);
-
-/** そのファイルだけの入出力の失敗。ディスクがいっぱい（ENOSPC）など全体に効くものは含まない */
-export function isPerFileFsError(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException | null)?.code;
-  return typeof code === "string" && PER_FILE_FS_ERROR_CODES.has(code);
 }
 
 export function mapMetaReadError(error: unknown): never {

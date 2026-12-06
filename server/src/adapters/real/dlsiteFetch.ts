@@ -1,4 +1,4 @@
-import { errorMessage } from "@mimimilli/shared";
+import { canonicalDlsiteProductCode, errorMessage } from "@mimimilli/shared";
 import type { DlsiteFetchResult } from "@mimimilli/shared";
 import { DlsiteOfflineError } from "../../errors.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
@@ -18,10 +18,10 @@ import {
 import { type DlsiteRequestConfig } from "./dlsiteConfig.ts";
 import { inspectDlsiteCover } from "./dlsiteCoverImage.ts";
 import {
-  createDlsiteProductResolver,
   dlsiteFetchResultOfProductResolution,
-  dlsiteFetchStateOfProductResolution,
-} from "./dlsiteProductResolve.ts";
+  dlsiteForceRefetches,
+} from "../../core/dlsiteCacheResolution.ts";
+import { createDlsiteProductResolver } from "./dlsiteProductResolve.ts";
 import {
   DlsiteScheduler,
   type DlsiteHttpLogContext,
@@ -148,14 +148,9 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
     productCode: string,
     force: boolean,
   ): DlsiteFetchAttempt | null {
-    const key = productCode.trim().toUpperCase();
+    const key = canonicalDlsiteProductCode(productCode);
     const resolution = resolveDlsiteProduct(key);
-    if (
-      force &&
-      (resolution.kind === "failure" ||
-        (resolution.kind === "html" &&
-          dlsiteFetchStateOfProductResolution(resolution) === "failed"))
-    ) {
+    if (force && dlsiteForceRefetches(resolution)) {
       logDlsiteEvent({
         event: "dlsite_cache_miss",
         resource: "html",
@@ -189,7 +184,7 @@ export function createDlsiteFetch(deps: DlsiteFetchDeps) {
     force: boolean,
     signal?: AbortSignal,
   ): Promise<DlsiteFetchAttempt> {
-    const key = productCode.trim().toUpperCase();
+    const key = canonicalDlsiteProductCode(productCode);
     try {
       dlsiteScheduler.assertOnline();
     } catch (error) {
