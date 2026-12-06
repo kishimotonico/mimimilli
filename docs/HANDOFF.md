@@ -118,11 +118,11 @@ smokeテストの注意:
 
 タグは `shared/src/work.ts` の `normalizeTag` で正規化する。Annotatedタグはprefixをtrimして小文字化し、値をtrimする。フラットタグは全体をtrimする。`shared/src/api.ts` の `workSourcePatchSchema` がPATCH契約の入口で正規化を適用する。
 
-作品ページのタグ編集は1タグずつの意図コマンド（`PUT` / `DELETE /api/works/:id/tags/:tag`）で送り、revision を持たない。編集フローと保護確認は `features/library/ui/preview/useWorkPageEditor.ts` を参照する。PATCHの `tags` は全置換で、作品の登録（`RegisterWorkDialog`。追加・削除は `entities/work/editableTags.ts`）のように変更後の全タグを送る場面で使う。
+作品ページのタグ編集は1タグずつの意図コマンド（`PUT` / `DELETE /api/works/:id/tags/:tag`）で送り、revision を持たない。編集フローと保護確認は `features/work-page/ui/useWorkPageEditor.ts` を参照する。PATCHの `tags` は全置換で、作品の登録（`RegisterWorkDialog`。追加・削除は `entities/work/editableTags.ts`）のように変更後の全タグを送る場面で使う。
 
 ## クライアントの状態管理
 
-- **Jotai atom**: API由来でない UI 操作状態。ナビゲーション（後述の AppRoute）、library 表示設定（`features/library/model/atoms.ts`: libraryViewMode/libraryTileSize/libraryGridLayoutMode/groupValueSort）、player（後述）
+- **Jotai atom**: API由来でない UI 操作状態。ナビゲーション（後述の AppRoute）、library 表示設定（`features/library/model/atoms.ts` の libraryViewMode・groupValueSort、作品のグリッドの `widgets/work-list/model/workGridAtoms.ts` の workTileSize・workGridLayoutMode。localStorage の key は `mimimilli:libraryTileSize` などのまま）、player（後述）
 - **TanStack Query**: サーバー状態。キーは `client/src/entities/<ドメイン>/queryKeys.ts` のファクトリで一元管理する（`WORK_QUERY_KEYS` / `TAG_QUERY_KEYS` / `SMART_FOLDER_QUERY_KEYS` / `SETTINGS_QUERY_KEYS` / `FILE_SYSTEM_QUERY_KEYS`）。広域 invalidate 用のプレフィックスキーも各ファクトリが持つ
 - **ナビゲーションとURL同期**: 画面mode・Libraryのスマートフォルダー/グループの値/チップ/選択作品/検索語・Filesの場所/選択・作品ページID・集中モードの層は `entities/navigation/model/appRouteStore.ts` の AppRoute 1つが正本で、各entityの `navigationAtoms.ts` はそこからの読み取り専用の派生。書き込みは各操作の write atom（次のrouteとpush/replaceを計算する純粋関数＋`navigate`）と履歴からの適用だけ。URLとの同期は `Providers` 直下の `NavigationHistorySync`（汎用の `shared/model/useRouteHistorySync.ts` に codec を渡す）が常時マウントで受け持つ（[ADR-0031](adr/0031-app-route-navigation.md)）。AddressBar の戻る/進む・パンくずも本物
 - **Libraryの今の並びと seed、層**: 今の並び（`sort`・`groupSort`。null は既定の並び）・ランダムの `seed`・集中モードの層は URL に出さず、履歴エントリーの状態（`history.state`）に書く。URL と同じ codec が読み書きし、戻る/進むでも保たれる。seed はクライアントだけが発行し、サイドバーから入り直すたび・並べ直すたびに新しくする。URL と定義の突き合わせは `entities/library/resolveLibraryView.ts` の `resolveLibraryView` が1か所で行い（値一覧・作品一覧のどちらかと、解決済みの並び・既定から外れているかを返す）、画面・クエリ・パンくず・遷移はその結果だけを読む。作品一覧の query key は解決済みの値だけで決まるので、並びや seed の違いは別のキャッシュになる（[ADR-0041](adr/0041-library-sidebar-shell-navigation.md)）

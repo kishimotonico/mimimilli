@@ -196,7 +196,7 @@ focus中・ページが隠れている間はタイマーを止め、戻ると残
 | ライブラリ・作品ページ | 出す（隠していれば隠したまま） | サイドバーの開閉ボタン、区切り線、戻る・進む |
 | ファイル               | 出さない（全幅のカラム表示）   | 「ライブラリへ戻る」、区切り線、戻る・進む   |
 
-サイドバー（`.mll-sidebar`、`features/library/ui/LibrarySidebar`）:
+サイドバー（`.mll-sidebar`。外枠は `shared/ui/sidebar/SidebarShell`、節は `features/library/ui/LibrarySidebarSection`）:
 
 - 幅は 208px 固定。幅の変更はない。背景は `--paper-1`、右辺に `--line`。上から見出し、行、最下部の統計
 - 見出しは「ライブラリ」1つ。Geist 10px・600・字間 0.08em・`--ink-2`。総称（スマートフォルダー・項目）は画面に出さない。右端に ＋（追加メニュー）と ✎（編集の状態へ入る）を `IconButton`（xs・20px）で置く

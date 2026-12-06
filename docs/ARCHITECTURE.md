@@ -27,7 +27,7 @@ adapters/      … データの出どころを差し替える境界
 
 pnpm workspace のモノレポで、`client/` / `server/` / `shared/` の3パッケージからなる。
 
-- `client/`: feature-first 構成（`app` → `features` → `entities` → `shared`）の React SPA
+- `client/`: 層構成（`app` → `features` → `widgets` → `entities` → `shared`）の React SPA。`features` は画面単位（FSD の pages に近い）で、複数の画面から使う UI の部品は `widgets` に置く
 - `server/`: `routes/`（HTTP層）・`core/`（ドメイン層）・`adapters/`（データ層）
 - `shared/`: API 契約（Zod スキーマ + 型）と `mimimilli.json` スキーマの正典。`client` / `server` / fixture アダプタが同じ型を参照する
 
@@ -36,14 +36,15 @@ pnpm workspace のモノレポで、`client/` / `server/` / `shared/` の3パッ
 依存方向は `scripts/layer-boundary-rules.mjs` を正として固定する。`pnpm check` に含まれる。
 
 - 境界スクリプト（`scripts/check-layer-boundaries.mjs`）は相対 import を解決して検査する（動的 import を含む）
-- oxlint の `no-restricted-imports` overrides は同じ定義から生成する（`node scripts/sync-oxlint-layer-overrides.mjs`）。feature を追加したらこのコマンドで `.oxlintrc.json` を更新する
+- oxlint の `no-restricted-imports` overrides は同じ定義から生成する（`node scripts/sync-oxlint-layer-overrides.mjs`）。feature・widget の slice を追加したらこのコマンドで `.oxlintrc.json` を更新する
 - App.tsx の Jotai read API 制限など、レイヤー境界以外のルールは手書きのまま `.oxlintrc.json` に残す
 
 **client**:
 
-- `features` 間の sibling import 禁止。複数 feature で共有する state・操作は `shared/model/` か `entities/` へ引き上げる
-- `features` → `app` の import 禁止（`app` → `feature` の composition は許可）
-- `entities`・`shared` への依存は許可。`shared` と `entities` は上位レイヤー（`features` / `app`）へ依存しない
+- 依存は下向きだけ（`shared` ← `entities` ← `widgets` ← `features` ← `app`）。上の層への import は禁止
+- `features` 同士、`widgets` 同士の sibling import 禁止（slice は直下のディレクトリ）。複数の feature・widget で共有する state・操作は `shared/model/` か `entities/` へ引き上げる
+- `widgets` は複数の feature が使う、状態を持つ UI の部品（`widgets/work-list`: 作品の行・タイル・右クリックメニュー・ドラッグ元・一括操作・グリッド表示設定、`widgets/work-detail`: 作品のカバー・再生・タグ・トラック・ブックマーク）。画面の文脈は持たず、props と entities の state だけで動く。作品の選択は `entities/library` の route に載る選択をそのまま使う。サイドバーの外枠は `shared/ui/sidebar` の `SidebarShell` で、中身の節は feature が持ち、`app` が組み合わせて渡す
+- `app` → `feature` の composition は許可
 - ナビゲーション状態は `entities/navigation` の AppRoute 1つを正本にし、書き込みは `navigate` とブラウザー履歴からの適用に限る。URL同期は `shared/model/useRouteHistorySync.ts` の項目を知らない汎用コードが行う（[ADR-0031](adr/0031-app-route-navigation.md)）。Libraryの今の並び・seed・層は URL ではなく履歴エントリーの状態に書き、URL と定義の突き合わせは `entities/library/resolveLibraryView.ts` の `resolveLibraryView` が1か所で行う（[ADR-0041](adr/0041-library-sidebar-shell-navigation.md)）
 - 作品を変更する操作は `entities/work/model/workMutations.ts` の hook（React 外は `workCacheUpdates.ts` の関数）を経由し、成功後の必須キャッシュ更新はそこが持つ。画面は選択解除・遷移・表示最適化だけを受け持つ（[ADR-0028](adr/0028-work-management-mutation-ownership.md)）
 
