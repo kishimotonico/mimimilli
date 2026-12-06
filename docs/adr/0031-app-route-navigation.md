@@ -58,7 +58,7 @@ navigate(
 
 - 既定はpush。`replace: true` で現在の履歴エントリを置き換える。
 - `next` が現在のrouteと同一なら何もしない。
-- 同期がURLへ書くまでに複数回呼ばれたら、1つの履歴エントリにまとめ、1回でもpushがあればpushにする。
+- `navigate` 1回が履歴の操作1回になる。同期は描画を待たず、呼ばれた順に1つずつ履歴へ反映する。まとめない。直前の `replace` の内容が、続く `push` の前のエントリーに残るようにするため。
 - `direction` は遷移の向きで、既定は `"forward"`。Filesのカラム遷移アニメーションが使う（後述）。
 - 各操作（軸の切り替え、タグの追加・置換・解除、作品選択、sort、検索語、Filesの移動と選択、作品詳細を開く、Filesで開く、画面modeの切り替え）は、「現在のrouteから次のrouteとpush/replaceを計算する純粋関数」と、その結果で `navigate` を呼ぶwrite atomの組にする。push/replaceの規則は純粋関数の側に置く。
   - Library: 軸の切り替え・タグの追加/置換/解除・作品の新規選択はpush。選択中の作品の切り替えと解除、sort、検索語はreplace（ADR-0012・ADR-0013の操作規則をそのまま保つ）。
@@ -71,7 +71,7 @@ navigate(
 
 - 同期は1か所に置き、`startupState` による画面の出し分けより外（`Providers`）で常時マウントする。root再設定の画面が出ている間もrouteとURLは一致し続ける。
 - 同期はroute型に対して汎用で、項目名を参照しない。
-  - routeが変わったら `serialize(route)` と現在のURLを比べ、違えば `navigate` が指定したpush/replaceで履歴へ書く。同じなら書かない。
+  - `navigate` ごとに `serialize(route)` から URL とエントリーの状態を作り、現在のURLとエントリーの状態のどちらも変わらなければ書かない。変わるなら `navigate` が指定したpush/replaceで履歴へ書く。
   - popstateと初回ロードでは、URLをparseしてrouteへ適用するだけにする。URLが正規形でなければ正規形へreplaceする。適用後のrouteをserializeするとURLと一致するので、履歴へは書かない。
   - 戻る/進むの可否（履歴エントリのindexとsessionStorageの最大index）も同期が持つ。
 - route項目を足すときは、`AppRoute`（`LibraryUrlState` などの部分型）とparse/serializeを変えれば済む。同期と派生atomの仕組みは変えない。
