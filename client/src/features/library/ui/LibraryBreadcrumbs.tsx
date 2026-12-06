@@ -62,6 +62,8 @@ export default function LibraryBreadcrumbs() {
   const getView = useGetLibraryView();
   const { tagPrefixes } = useTagPrefixes();
   const [siblingOpen, setSiblingOpen] = useState(false);
+  // 兄弟の値の母集団の検索語は、開くときの値で決める（打鍵のたびにパンくずを描き直さないため購読しない）
+  const [siblingQuery, setSiblingQuery] = useState("");
   const triggerId = useId();
   const group = state?.group ?? null;
   const groupBy = state?.groupBy ?? null;
@@ -77,7 +79,10 @@ export default function LibraryBreadcrumbs() {
         onNavigate={(index) => {
           if (index === 0) actions.openFolder(ALL_SMART_FOLDER_ID);
           else if (index === 1) actions.backToValueList();
-          else if (group !== null) setSiblingOpen((current) => !current);
+          else if (group !== null) {
+            setSiblingQuery(getView()?.q ?? "");
+            setSiblingOpen((current) => !current);
+          }
         }}
       />
       {state && (
@@ -91,7 +96,7 @@ export default function LibraryBreadcrumbs() {
                   scope: {
                     folderId: state.folderId,
                     tags: state.selectedTags,
-                    q: getView()?.q ?? "",
+                    q: siblingQuery,
                   },
                   groupBy,
                   groupSort,
