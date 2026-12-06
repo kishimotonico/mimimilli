@@ -3,9 +3,8 @@ import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyDlsiteState, workspacePath, type Work } from "@mimimilli/shared";
-import { apiError, mockApi } from "../helpers/api";
+import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { buildScanCandidatesRegisterResponse } from "../helpers/builders";
-import * as workApi from "../../src/entities/work/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import {
@@ -68,7 +67,7 @@ function setup() {
 
 describe("useBookmarkWorkMutation の表示最適化契約", () => {
   it("activeList を渡すと apply の完了後、その key だけを無効化から外す", async () => {
-    vi.spyOn(workApi, "patchWorkBookmark").mockResolvedValue({ bookmarked: true });
+    mockApi({ "PATCH /api/works/:id/bookmark": { bookmarked: true } });
     const { wrapper, isInvalidated } = setup();
     const apply = vi.fn<ActiveListCacheHandler["apply"]>(async () => {});
     const { result } = renderHook(
@@ -87,7 +86,7 @@ describe("useBookmarkWorkMutation の表示最適化契約", () => {
   });
 
   it("activeList を渡さなければすべての一覧を無効化する", async () => {
-    vi.spyOn(workApi, "patchWorkBookmark").mockResolvedValue({ bookmarked: true });
+    mockApi({ "PATCH /api/works/:id/bookmark": { bookmarked: true } });
     const { queryClient, wrapper, isInvalidated } = setup();
     const { result } = renderHook(() => useBookmarkWorkMutation(), { wrapper });
 
@@ -104,7 +103,7 @@ describe("useBookmarkWorkMutation の表示最適化契約", () => {
 
 describe("正本変更の失敗", () => {
   it("meta 編集が失敗したら詳細を無効化し、一覧は触らない", async () => {
-    vi.spyOn(workApi, "patchWorkSource").mockRejectedValue(new Error("conflict"));
+    mockApi({ "PATCH /api/works/:id": apiError(409, "conflict") });
     const { wrapper, isInvalidated } = setup();
     const { result } = renderHook(() => usePatchWorkSourceMutation(), { wrapper });
 
@@ -186,8 +185,10 @@ describe("候補の一括登録", () => {
 
 describe("画面の後処理の順序", () => {
   it("登録解除の mutate 単位の onSuccess は一覧の無効化の完了後に呼ばれ、作品の詳細は消えていない", async () => {
-    vi.spyOn(workApi, "deleteWork").mockResolvedValue(undefined);
-    mockApi({ "GET /api/scan/candidates": { scanCompleted: true, candidates: [] } });
+    mockApi({
+      "DELETE /api/works/:id": apiNoContent(),
+      "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
+    });
     const { queryClient, wrapper, isInvalidated } = setup();
     const { result } = renderHook(() => useUnregisterWorkMutation(), { wrapper });
     const observed: { detailRemoved: boolean; listInvalidated: boolean }[] = [];

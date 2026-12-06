@@ -7,6 +7,7 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider, type InfiniteData } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
+  SCAN_CANDIDATE_REGISTER_MAX_PATHS,
   type ScanCandidate,
   type ScanJobSnapshot,
   type ScanDiagnostics,
@@ -17,7 +18,6 @@ import {
   type WorksPage,
   workspacePath,
 } from "@mimimilli/shared";
-import * as workApi from "../../src/entities/work/api";
 import ScanModal from "../../src/features/scan/ui/ScanModal";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
@@ -50,6 +50,8 @@ let api: ApiMock;
 let worksByIdFails = false;
 let patchWorkSourceReply: (request: ApiRequest) => unknown;
 let registerReply: unknown;
+let registerCalls = 0;
+let registerFailsFromCall: number | null = null;
 let registerGate: Promise<void> | null = null;
 let serverCandidates: ScanCandidate[] = [];
 let appearedDuringRegister: ScanCandidate[] = [];
@@ -113,6 +115,8 @@ beforeEach(() => {
   worksByIdFails = false;
   patchWorkSourceReply = saveTitleReply;
   registerReply = buildScanCandidatesRegisterResponse();
+  registerCalls = 0;
+  registerFailsFromCall = null;
   serverCandidates = [];
   appearedDuringRegister = [];
   vanishedDuringRegister = [];
@@ -141,6 +145,10 @@ beforeEach(() => {
     "PATCH /api/works/:id": (request) => patchWorkSourceReply(request),
     "POST /api/scan/candidates/register": async () => {
       await registerGate;
+      registerCalls += 1;
+      if (registerFailsFromCall !== null && registerCalls > registerFailsFromCall) {
+        return apiError(500, "internal");
+      }
       const registered = new Set(
         (registerReply as { registered: { path: string }[] }).registered.map((entry) => entry.path),
       );
@@ -1368,12 +1376,7 @@ describe("ScanModal", () => {
   });
 
   it("1件も追加できなかったときは、中断でも全件失敗でも通知を出さず移動もしない", async () => {
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [],
-      failures: [],
-      interruptedBy: new Error("通信エラー"),
-    });
-    onTestFinished(() => registerSpy.mockRestore());
+    registerFailsFromCall = 0;
     renderModal({ candidates: [candidateDetected] });
     await showUnregisteredList();
     const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
@@ -1384,16 +1387,22 @@ describe("ScanModal", () => {
   });
 
   it("途中で止まったときは追加できた作品名つきの警告トーストを出して未登録タブにとどまる", async () => {
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
+    // 登録は20件ずつ送る。1回目で追加できたあと、2回目が通信で止まる
+    registerFailsFromCall = 1;
+    registerReply = buildScanCandidatesRegisterResponse({
       registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
-      failures: [],
-      interruptedBy: new Error("通信エラー"),
     });
-    onTestFinished(() => registerSpy.mockRestore());
-    renderModal({ candidates: [candidateDetected, candidateUndetected] });
+    const fillers = Array.from({ length: SCAN_CANDIDATE_REGISTER_MAX_PATHS - 1 }, (_, index) =>
+      buildScanCandidate({ path: `dlsite/補充-${index}`, inferredTitle: `補充-${index}` }),
+    );
+    renderModal({ candidates: [candidateDetected, candidateUndetected, ...fillers] });
     await showUnregisteredList();
     const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    fireEvent.click(within(unregistered).getByRole("button", { name: "2件を追加" }));
+    fireEvent.click(
+      within(unregistered).getByRole("button", {
+        name: `${SCAN_CANDIDATE_REGISTER_MAX_PATHS + 1}件を追加`,
+      }),
+    );
     await waitFor(() =>
       expect(
         screen.getByText("「検出済みDLsiteタイトル」を追加して止まりました。"),
