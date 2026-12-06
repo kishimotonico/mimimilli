@@ -128,6 +128,7 @@ export default function UnregisteredTab({ onRegistered, onOpenFiles }: Unregiste
   if (filterGone) setFilter(null);
   const activeFilter = filterGone ? null : filter;
   const visibleRows = activeFilter ? filteredRows : allRows;
+  const visibleRowsRef = useLatest(visibleRows);
   const selectedVisible = useMemo(
     () => visibleRows.filter((row) => isRowSelected(row, selection)),
     [visibleRows, selection],
@@ -240,7 +241,7 @@ export default function UnregisteredTab({ onRegistered, onOpenFiles }: Unregiste
       if (rows.length === 0) return;
       setErrorMessage(null);
       if (busy) return;
-      focusRequestRef.current = focusRequestFor(visibleRows, rows);
+      focusRequestRef.current = focusRequestFor(visibleRowsRef.current, rows);
       exclude(
         {
           paths: rows.map(({ candidate }) => candidate.path),
@@ -249,7 +250,7 @@ export default function UnregisteredTab({ onRegistered, onOpenFiles }: Unregiste
         { onError: () => (focusRequestRef.current = null) },
       );
     },
-    [exclude, visibleRows, busy],
+    [exclude, visibleRowsRef, busy],
   );
 
   const toggleRow = useCallback(
