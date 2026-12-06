@@ -1,33 +1,81 @@
-// GET /smart-folders/:id/works のサーバー側デフォルトページングと、ページ間の重複・欠落なしを fixture / real の両方で検証。
+// GET /smart-folders/:id/works のページングと応答の形を fixture / real の両方で検証。
+// 境界は少数の作品と小さな limit で見る。既定 limit だけは件数が要るので、境界の1件を超える作品数で1本だけ検査する。
 import assert from "node:assert/strict";
 import { WORKS_DEFAULT_PAGE_SIZE, type WorksPage } from "@mimimilli/shared";
 import { defineContract, numberedWorks, type ContractHarness } from "./helpers/contractHarness.ts";
 
-const TOTAL = WORKS_DEFAULT_PAGE_SIZE + 10;
-const contract = defineContract({ works: numberedWorks(TOTAL) }, { shared: true });
+const SMALL_TOTAL = 5;
+const smallLibrary = defineContract({ works: numberedWorks(SMALL_TOTAL) }, { shared: true });
+const defaultLimitLibrary = defineContract(
+  { works: numberedWorks(WORKS_DEFAULT_PAGE_SIZE + 1) },
+  { shared: true },
+);
 
 async function getWorks(
   harness: ContractHarness,
   query = "",
   sort = "added-desc",
+  folder = "all",
 ): Promise<WorksPage> {
   const { status, body } = await harness.json<WorksPage>(
-    `/api/smart-folders/all/works?sort=${sort}${query}`,
+    `/api/smart-folders/${folder}/works?sort=${sort}${query}`,
   );
   assert.equal(status, 200);
   return body;
 }
 
-contract(
-  "limit 未指定でも全件返さない（デフォルト page=1 + デフォルト limit）",
+async function allPages(
+  harness: ContractHarness,
+  sort: string,
+  extra = "",
+  folder = "all",
+): Promise<WorksPage[]> {
+  const pages: WorksPage[] = [];
+  for (let page = 1; page <= 3; page++) {
+    pages.push(await getWorks(harness, `&limit=2&page=${page}${extra}`, sort, folder));
+  }
+  return pages;
+}
+
+smallLibrary(
+  "limit=2 の3ページの連結で重複・欠落なく、最終ページは1件で、total は一定",
   async (harness) => {
-    const body = await getWorks(harness);
-    assert.equal(body.items.length, WORKS_DEFAULT_PAGE_SIZE);
-    assert.equal(body.total, TOTAL);
+    const pages = await allPages(harness, "id-asc");
+
+    assert.deepEqual(
+      pages.map((page) => page.items.length),
+      [2, 2, 1],
+    );
+    assert.deepEqual(
+      pages.map((page) => page.total),
+      [SMALL_TOTAL, SMALL_TOTAL, SMALL_TOTAL],
+    );
+    const ids = pages.flatMap((page) => page.items.map((work) => work.id));
+    assert.equal(new Set(ids).size, SMALL_TOTAL);
+    assert.deepEqual(
+      ids,
+      numberedWorks(SMALL_TOTAL).map((work) => harness.workId(work.key)),
+    );
   },
 );
 
-contract("一覧HTTPレスポンスは軽量DTOの許可キーだけを返す", async (harness) => {
+smallLibrary("random の並びも、seed が同じならページの連結で重複・欠落がない", async (harness) => {
+  const pages = await allPages(harness, "random", "&seed=3", "random");
+
+  const ids = pages.flatMap((page) => page.items.map((work) => work.id));
+  assert.equal(ids.length, SMALL_TOTAL);
+  assert.equal(new Set(ids).size, SMALL_TOTAL);
+});
+
+smallLibrary("limit のみ指定時は page=1 として動作する", async (harness) => {
+  const body = await getWorks(harness, "&limit=2", "id-asc");
+
+  assert.equal(body.items.length, 2);
+  assert.equal(body.total, SMALL_TOTAL);
+  assert.equal(body.items[0]!.id, harness.workId("work-0000"));
+});
+
+smallLibrary("一覧HTTPレスポンスは軽量DTOの許可キーだけを返す", async (harness) => {
   const body = await getWorks(harness, "&limit=1");
   const item = body.items[0]!;
   assert.deepEqual(Object.keys(item).sort(), [
@@ -49,50 +97,22 @@ contract("一覧HTTPレスポンスは軽量DTOの許可キーだけを返す", 
   assert.equal("playlists" in item, false);
 });
 
-contract("応答は items・stats・total だけで、seed を返さない", async (harness) => {
+smallLibrary("応答は items・stats・total だけで、seed を返さない", async (harness) => {
   const body = await getWorks(harness, "&limit=1");
   assert.deepEqual(Object.keys(body).sort(), ["items", "stats", "total"]);
-  const random = await harness.json<WorksPage>(
-    "/api/smart-folders/random/works?sort=random&seed=7&limit=1",
-  );
-  assert.equal(random.status, 200);
-  assert.deepEqual(Object.keys(random.body).sort(), ["items", "stats", "total"]);
+  const random = await getWorks(harness, "&seed=7&limit=1", "random", "random");
+  assert.deepEqual(Object.keys(random).sort(), ["items", "stats", "total"]);
 });
 
-contract("limit のみ指定時は page=1 として動作する", async (harness) => {
-  const body = await getWorks(harness, "&limit=5", "id-asc");
-  assert.equal(body.items.length, 5);
-  assert.equal(body.total, TOTAL);
-  assert.equal(body.items[0]!.id, harness.workId("work-0000"));
-});
+defaultLimitLibrary(
+  "limit を省くと既定の件数が1ページ目で、超えた分だけが2ページ目になる",
+  async (harness) => {
+    const first = await getWorks(harness);
+    assert.equal(first.items.length, WORKS_DEFAULT_PAGE_SIZE);
+    assert.equal(first.total, WORKS_DEFAULT_PAGE_SIZE + 1);
 
-contract("全件がページの連結で重複・欠落なく取得できる", async (harness) => {
-  const first = await getWorks(harness, `&limit=${WORKS_DEFAULT_PAGE_SIZE}&page=1`);
-  const second = await getWorks(harness, `&limit=${WORKS_DEFAULT_PAGE_SIZE}&page=2`);
-  const ids = [...first.items, ...second.items].map((work) => work.id);
-  assert.equal(new Set(ids).size, TOTAL, "ページ間で重複があります");
-  assert.equal(ids.length, TOTAL, "ページ間で欠落があります");
-  assert.equal(second.total, TOTAL);
-});
-
-contract("デフォルト limit を超えた分は次ページで取得できる", async (harness) => {
-  const second = await getWorks(harness, "&page=2");
-  assert.equal(second.items.length, TOTAL - WORKS_DEFAULT_PAGE_SIZE);
-  assert.equal(second.total, TOTAL);
-});
-
-for (const total of [WORKS_DEFAULT_PAGE_SIZE, WORKS_DEFAULT_PAGE_SIZE + 1]) {
-  const boundary = defineContract({ works: numberedWorks(total) }, { shared: true });
-
-  boundary(
-    `デフォルト limit に対して ${total} 件のとき、1ページ目は上限まで・超過分だけが2ページ目`,
-    async (harness) => {
-      const first = await getWorks(harness);
-      assert.equal(first.items.length, WORKS_DEFAULT_PAGE_SIZE);
-      assert.equal(first.total, total);
-      const second = await getWorks(harness, "&page=2");
-      assert.equal(second.items.length, total - WORKS_DEFAULT_PAGE_SIZE);
-      assert.equal(second.total, total);
-    },
-  );
-}
+    const second = await getWorks(harness, "&page=2");
+    assert.equal(second.items.length, 1);
+    assert.equal(second.total, WORKS_DEFAULT_PAGE_SIZE + 1);
+  },
+);
