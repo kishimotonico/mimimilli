@@ -492,11 +492,11 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return true;
     },
 
-    async touchLastPlayed(id: string): Promise<boolean> {
+    async touchLastPlayed(id: string): Promise<string | null> {
       const work = state.works.find((w) => w.id === id);
-      if (!work) return false;
+      if (!work) return null;
       work.lastPlayedAt = new Date().toISOString();
-      return true;
+      return work.lastPlayedAt;
     },
 
     async clearPlayHistory(id: string) {

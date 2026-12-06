@@ -106,14 +106,15 @@ export class UserWorkStateRepository {
     return r !== undefined;
   }
 
-  touchLastPlayed(id: string): boolean {
+  /** 最終再生日時を今にして、その値を返す。行が無ければ null */
+  touchLastPlayed(id: string): string | null {
     const r = this.db.user
       .update(workStates)
       .set({ lastPlayedAt: new Date().toISOString() })
       .where(eq(workStates.workId, id))
-      .returning({ id: workStates.workId })
+      .returning({ lastPlayedAt: workStates.lastPlayedAt })
       .get();
-    return r !== undefined;
+    return r?.lastPlayedAt ?? null;
   }
 
   /** 消す前の `lastPlayedAt` を返す。行が無ければ null */

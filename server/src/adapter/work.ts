@@ -75,7 +75,8 @@ export interface WorkAdapter {
   /** 対象の作品のうち、タグごとに付いている作品数 */
   countWorkTags(ids: readonly string[]): Promise<Record<string, number>>;
   saveResume(id: string, body: ResumeBody): Promise<boolean>;
-  touchLastPlayed(id: string): Promise<boolean>;
+  /** 最終再生日時を今にして、その値を返す。作品が無ければ null */
+  touchLastPlayed(id: string): Promise<string | null>;
   /** 再開位置と lastPlayedAt を消し、消す前の値を返す。存在しなければ null */
   clearPlayHistory(id: string): Promise<PlayHistory | null>;
   /** 再生履歴を指定の値へ書き戻す。存在しなければ false */
