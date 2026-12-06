@@ -1,6 +1,5 @@
 import type { Work } from "@mimimilli/shared";
 import type { Db } from "./db.ts";
-import { coverSourceOf } from "./coverDto.ts";
 import type { ScanWorkState } from "./workRowMapping.ts";
 
 export function getScanWorkMap(db: Db): Map<string, ScanWorkState> {
@@ -20,8 +19,6 @@ export function getScanWorkMap(db: Db): Map<string, ScanWorkState> {
             works.cover_image AS coverImage,
             works.cover_width AS coverWidth,
             works.cover_height AS coverHeight,
-            works.cover_source_size AS coverSourceSize,
-            works.cover_source_mtime_ms AS coverSourceMtimeMs,
             work_states.added_at AS addedAt,
             work_states.bookmarked AS bookmarked,
             work_states.last_played_at AS lastPlayedAt,
@@ -45,8 +42,6 @@ export function getScanWorkMap(db: Db): Map<string, ScanWorkState> {
     coverImage: string | null;
     coverWidth: number | null;
     coverHeight: number | null;
-    coverSourceSize: number | null;
-    coverSourceMtimeMs: number | null;
     addedAt: string;
     bookmarked: number;
     lastPlayedAt: string | null;
@@ -74,7 +69,6 @@ export function getScanWorkMap(db: Db): Map<string, ScanWorkState> {
           row.coverWidth !== null && row.coverHeight !== null
             ? { width: row.coverWidth, height: row.coverHeight }
             : null,
-        source: coverSourceOf(row),
       },
       resume:
         row.resumePlaylistId !== null && row.resumeTrackId !== null && row.resumeOffsetSec !== null

@@ -47,7 +47,7 @@ export interface ScanWorkState {
   bookmarked: boolean;
   lastPlayedAt: string | null;
   resume: Work["resume"];
-  cover: CoverColumns;
+  cover: Pick<CoverColumns, "image" | "dimensions">;
 }
 
 export interface CoverColumns {
@@ -175,10 +175,10 @@ function finishStoredRow<Row extends StoredWorkRowBase>({
   };
 }
 
-export const storedWorkRowSchema = z.object(storedWorkRowShape).transform(finishStoredRow);
+const storedWorkRowSchema = z.object(storedWorkRowShape).transform(finishStoredRow);
 export type StoredWorkRow = z.output<typeof storedWorkRowSchema>;
 
-export const storedWorkDetailRowSchema = z.object(storedWorkDetailShape).transform(finishStoredRow);
+const storedWorkDetailRowSchema = z.object(storedWorkDetailShape).transform(finishStoredRow);
 export type StoredWorkDetailRow = z.output<typeof storedWorkDetailRowSchema>;
 
 const rowIdSchema = z.object({ id: z.string() });

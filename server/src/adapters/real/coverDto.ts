@@ -1,7 +1,7 @@
 import { coverFieldsFromColumns, type Cover } from "@mimimilli/shared";
 import { deriveCoverVersion } from "../../adapter/media.ts";
 
-export interface CoverSourceStat {
+interface CoverSourceStat {
   size: number;
   mtimeMs: number;
 }

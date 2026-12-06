@@ -2,7 +2,7 @@ import { getTableName, type AnyColumn } from "drizzle-orm";
 import { workDlsite, works } from "./catalogSchema.ts";
 import { workStates } from "./userSchema.ts";
 
-/** catalog 側（works・work_dlsite）の保存値の列。integrity_error の検証はこの列だけを読む */
+/** catalog 側（works・work_dlsite）の列。キーは行のプロパティ名 */
 export const WORK_CATALOG_COLUMNS = {
   id: works.id,
   title: works.title,
