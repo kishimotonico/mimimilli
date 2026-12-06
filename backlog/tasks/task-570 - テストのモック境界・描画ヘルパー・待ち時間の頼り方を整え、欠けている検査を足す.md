@@ -4,7 +4,7 @@ title: テストのモック境界・描画ヘルパー・待ち時間の頼り�
 status: To Do
 assignee: []
 created_date: '2026-12-06 01:38'
-updated_date: '2026-12-06 09:22'
+updated_date: '2026-12-06 12:17'
 labels:
   - test
 dependencies: []
@@ -25,8 +25,10 @@ doc-17 の T4・T5・T8・T9・T10・T12。entities の api を差し替える�
 - [ ] #3 smoke の遅延は手動で解放する promise で止め、固定の待ち時間のあとに否定を検査する箇所が smoke と unit から無くなる
 - [ ] #4 子プロセスを起動するテスト基盤の自己テストは、通常の pnpm test から外れるか1本に絞られる
 - [ ] #5 client/tests/helpers に Provider をそろえる描画ヘルパーがあり、QueryClient の既定値がそこに集まっている
-- [ ] #6 buildDefaultTracks と findCoverImage の小さな real テストがあり、2 と 10 の自然順・直下優先・サブフォルダーの選び方・cover の優先を検査する
+- [x] #6 buildDefaultTracks と findCoverImage の小さな real テストがあり、2 と 10 の自然順・直下優先・サブフォルダーの選び方・cover の優先を検査する
 <!-- AC:END -->
+
+
 
 ## Implementation Notes
 
