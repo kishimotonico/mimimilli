@@ -7,6 +7,7 @@ import {
   workspacePath,
 } from "@mimimilli/shared";
 import type { DataAdapter } from "../src/adapter/index.ts";
+import { WorkRegisterError } from "../src/errors.ts";
 import { buildFixtureAdapterWithCandidates } from "./helpers/fixtureCandidates.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
 import { createApp } from "./helpers/testApp.ts";
@@ -334,7 +335,12 @@ test("候補登録はDLsite取得ジョブを作らない", async () => {
 
 test("候補登録APIは部分失敗と全失敗を201で返す", async () => {
   const app = await appWithRegister(["候補作品", "失敗作品"], async (folder) => {
-    if (folder.path === "失敗作品") throw new Error("catalogの投影に失敗しました");
+    if (folder.path === "失敗作品") {
+      throw new WorkRegisterError(
+        "already_registered",
+        "このフォルダーには既にメタファイルがあります",
+      );
+    }
     return { workId: "work-ok", coverSkipped: null };
   });
   try {
@@ -342,7 +348,7 @@ test("候補登録APIは部分失敗と全失敗を201で返す", async () => {
     assert.equal(partial.status, 201);
     assert.deepEqual(await partial.json(), {
       registered: [{ path: "候補作品", workId: "work-ok", coverSkipped: null }],
-      failures: [{ path: "失敗作品", message: "catalogの投影に失敗しました" }],
+      failures: [{ path: "失敗作品", message: "このフォルダーには既にメタファイルがあります" }],
     });
   } finally {
     await app.shutdown();
@@ -351,15 +357,48 @@ test("候補登録APIは部分失敗と全失敗を201で返す", async () => {
 
 test("候補登録APIは全失敗を成功なしの結果として201で返す", async () => {
   const app = await appWithRegister(["候補作品"], async () => {
-    throw new Error("mimimilli.jsonの生成に失敗しました");
+    throw new WorkRegisterError("invalid_meta", "メタファイルが不正なため復元できません");
   });
   try {
     const failed = await postRegister(app, ["候補作品"]);
     assert.equal(failed.status, 201);
     assert.deepEqual(await failed.json(), {
       registered: [],
-      failures: [{ path: "候補作品", message: "mimimilli.jsonの生成に失敗しました" }],
+      failures: [{ path: "候補作品", message: "メタファイルが不正なため復元できません" }],
     });
+  } finally {
+    await app.shutdown();
+  }
+});
+
+test("候補登録APIはファイル単位の FS エラーを固定文言の失敗にし、絶対パスを返さない", async () => {
+  const app = await appWithRegister(["候補作品"], async () => {
+    throw Object.assign(new Error("EACCES: permission denied, open '/secret/lib/候補作品/x'"), {
+      code: "EACCES",
+    });
+  });
+  try {
+    const failed = await postRegister(app, ["候補作品"]);
+    assert.equal(failed.status, 201);
+    const body = await failed.json();
+    assert.deepEqual(body.registered, []);
+    assert.equal(body.failures.length, 1);
+    assert.equal(body.failures[0].path, "候補作品");
+    assert.doesNotMatch(body.failures[0].message, /secret|EACCES/);
+  } finally {
+    await app.shutdown();
+  }
+});
+
+test("候補登録APIはドメインエラーでもファイル単位の FS エラーでもない例外を 500 にする", async () => {
+  const app = await appWithRegister(["候補作品", "バグ作品"], async (folder) => {
+    if (folder.path === "バグ作品") throw new TypeError("プログラムのバグ");
+    return { workId: "work-ok", coverSkipped: null };
+  });
+  try {
+    const failed = await postRegister(app, ["候補作品", "バグ作品"]);
+    assert.equal(failed.status, 500);
+    assert.equal((await failed.json()).error.code, "internal");
   } finally {
     await app.shutdown();
   }

@@ -11,7 +11,7 @@ import type {
 import { errorMessage, detectRjCode, workspacePath, type WorkspacePath } from "@mimimilli/shared";
 import type { Db } from "./db.ts";
 import type { ScanExecutionResult, ScanOptions } from "../../adapter/index.ts";
-import { descendantsRegisteredError } from "../../errors.ts";
+import { descendantsRegisteredError, WorkRegisterError } from "../../errors.ts";
 import {
   MetaParseError,
   inspectMetaFile,
@@ -634,7 +634,7 @@ export class Scanner {
   ): { meta: MetaFile; bytes: Buffer; sourceRevision: string } {
     const { metaPath } = target.placement;
     if (!existsSync(metaPath)) {
-      throw new Error("復元対象のメタファイルがありません");
+      throw new WorkRegisterError("invalid_meta", "復元対象のメタファイルがありません");
     }
     const source = readMetaSource(metaPath);
     assertNoIdentityConflict(this.query, source.meta.id, target.physicalPath);
@@ -674,7 +674,8 @@ export class Scanner {
     if (target.placement.kind === "folder") this.assertNoRegisteredDescendants(target.physicalPath);
     const { metaPath } = target.placement;
     if (existsSync(metaPath)) {
-      throw new Error(
+      throw new WorkRegisterError(
+        "already_registered",
         target.placement.kind === "folder"
           ? "このフォルダーには既にメタファイルがあります"
           : "このファイルには既にメタファイルがあります",

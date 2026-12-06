@@ -57,8 +57,8 @@ import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
 import { getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
 import { naturalCompare } from "./naturalCompare.ts";
+import { isPerFileFsError } from "../../lib/fsError.ts";
 import {
-  isPerFileFsError,
   isWorkSourceError,
   mapMetaReadError,
   mutateVerifiedMetaSource,

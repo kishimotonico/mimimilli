@@ -372,7 +372,9 @@ test("候補の一括追加で一部が失敗しても、失敗した候補に�
   const original = Scanner.prototype.writeNewWorkMeta;
   const writing = spyOn(Scanner.prototype, "writeNewWorkMeta").mockImplementation(
     function (this: Scanner, target, options) {
-      if (target.physicalPath.endsWith("RJ900202_失敗")) throw new Error("メタを書けません");
+      if (target.physicalPath.endsWith("RJ900202_失敗")) {
+        throw Object.assign(new Error("メタを書けません"), { code: "EACCES" });
+      }
       return original.call(this, target, options);
     },
   );

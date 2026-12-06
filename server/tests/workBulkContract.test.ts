@@ -7,6 +7,7 @@ import { spyOn } from "bun:test";
 import { META_FILE_NAME } from "@mimimilli/shared";
 import { CatalogWorkRepository } from "../src/adapters/real/catalogWorkRepository.ts";
 import { Scanner } from "../src/adapters/real/scanner.ts";
+import { UnregisterStagingConflictError } from "../src/errors.ts";
 import { nts } from "./helpers/tag.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 
@@ -241,21 +242,21 @@ contract(
 );
 
 contract(
-  "一括の登録解除はファイル単位の失敗を作品ごとの失敗にし、全体の失敗は例外にする",
+  "一括の登録解除は退避の失敗を作品ごとの失敗にし、それ以外の失敗は例外にする",
   async (harness) => {
     if (harness.kind !== "real") return;
     const [a, b, c] = ids(harness);
     const original = CatalogWorkRepository.prototype.getWorkDeleteTarget;
-    const failOn = (code: string, target: string) => {
+    const failOn = (error: Error, target: string) => {
       return spyOn(CatalogWorkRepository.prototype, "getWorkDeleteTarget").mockImplementation(
         function (this: CatalogWorkRepository, id: string) {
-          if (id === target) throw Object.assign(new Error(code), { code });
+          if (id === target) throw error;
           return original.call(this, id);
         },
       );
     };
 
-    let spy = failOn("EBUSY", b);
+    let spy = failOn(new UnregisterStagingConflictError("メタを退避できません"), b);
     try {
       const res = await harness.send("POST", "/api/works/bulk/unregister", { ids: [a, b] });
       assert.deepEqual(res.body, { deletedIds: [a], failedIds: [b] });
@@ -263,7 +264,7 @@ contract(
       spy.mockRestore();
     }
 
-    spy = failOn("ENOSPC", b);
+    spy = failOn(Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }), b);
     try {
       await assert.rejects(harness.adapter.bulkUnregisterWorks([b, c]), /ENOSPC/);
     } finally {
