@@ -244,6 +244,12 @@ export function backToLibraryValueList(route: AppRoute): Transition | null {
   return { route: withLibrary(route, { group: null, selectedWorkId: null }) };
 }
 
+/** 保持している作品の選択（アンカー・カーソル・2件以上）を外す（補正）。`?work=` の1件は残す */
+export function dropLibraryWorkSelection(route: AppRoute): LibraryRoute | null {
+  const { library } = route;
+  return library.workSelection === null ? null : { ...library, workSelection: null };
+}
+
 /** 作品の選択を next に合わせる（補正）。履歴は積まない */
 export function setLibraryWorkSelection(route: AppRoute, next: WorkSelection): LibraryRoute | null {
   const patch = workSelectionPatch(route.library, next);

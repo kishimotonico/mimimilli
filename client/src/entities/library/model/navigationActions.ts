@@ -12,6 +12,7 @@ import {
   clearLibraryTags,
   deselectLibraryWork,
   deselectLibraryWorkIfSelected,
+  dropLibraryWorkSelection,
   dropLibraryGroup,
   backToLibraryValueList,
   openLibraryFolder,
@@ -81,5 +82,7 @@ export const dropLibraryGroupAtom = appRouteCorrection(dropLibraryGroup);
 export const deselectLibraryWorkAtom = appRouteCorrection(deselectLibraryWork);
 /** 登録解除した作品が選択中のときだけ選択を外す */
 export const deselectUnregisteredWorkAtom = appRouteCorrection(deselectLibraryWorkIfSelected);
+/** 作品の一覧が出ない画面（値一覧）になったとき、保持している作品の選択を外す */
+export const dropLibraryWorkSelectionAtom = appRouteCorrection(dropLibraryWorkSelection);
 /** 作品の選択の補正（複数選択の増減・存在しない作品の除外）。履歴を積まず置き換え、層は動かさない */
 export const correctLibraryWorkSelectionAtom = appRouteCorrection(setLibraryWorkSelection);
