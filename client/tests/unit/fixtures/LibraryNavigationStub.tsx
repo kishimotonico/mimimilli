@@ -6,7 +6,7 @@ import {
   LibraryViewStateAtomContext,
 } from "../../../src/entities/library/model/libraryNavigationContext";
 import type { LibraryViewState } from "../../../src/entities/library/model/libraryViewState";
-import type { LibraryViewActions } from "../../../src/entities/library/model/useLibraryNavigation";
+import type { LibraryViewActions } from "../../../src/entities/library/model/libraryNavigationHooks";
 
 /** 状態と操作を固定値で配る。LibraryNavigationProvider を介さずに部品を単体で描くとき用 */
 export function LibraryNavigationStub({

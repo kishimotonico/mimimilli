@@ -42,7 +42,7 @@ vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
 vi.mock("../../src/widgets/work-detail/ui/WorkStatusWarnings", () => ({
   WorkStatusWarnings: () => null,
 }));
-vi.mock("../../src/entities/library/model/useLibraryNavigation", () => ({
+vi.mock("../../src/entities/library/model/libraryNavigationHooks", () => ({
   useLibraryActions: () => ({ clickTag: vi.fn() }),
   useLibraryView: () => null,
 }));

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import LibrarySidebarSection from "../../src/features/library/ui/LibrarySidebarSection";
 import LibraryView from "../../src/features/library/ui/LibraryView";
 import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { apiError, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { defaultSmartFolders } from "../helpers/smartFolders";

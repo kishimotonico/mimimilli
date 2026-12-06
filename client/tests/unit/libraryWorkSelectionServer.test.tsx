@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 import LibraryView from "../../src/features/library/ui/LibraryView";
 import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { selectLibraryWorksAtom } from "../../src/entities/library/model/navigationActions";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { toggleWork, singleWorkSelection } from "../../src/entities/library/workSelection";

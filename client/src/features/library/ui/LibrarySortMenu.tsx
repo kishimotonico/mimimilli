@@ -9,7 +9,7 @@ import { reshuffleLibrarySeedAtom } from "../../../entities/library/model/naviga
 import {
   useLibraryActions,
   useLibraryViewSelect,
-} from "../../../entities/library/model/useLibraryNavigation";
+} from "../../../entities/library/model/libraryNavigationHooks";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import { getGroupSortLabel, groupSortOptions } from "../model/groupValueSort";
 import { I } from "../../../shared/ui/Icon";

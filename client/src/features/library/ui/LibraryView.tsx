@@ -7,7 +7,7 @@ import {
   useLibraryPending,
   useLibraryViewState,
   type LibraryViewActions,
-} from "../../../entities/library/model/useLibraryNavigation";
+} from "../../../entities/library/model/libraryNavigationHooks";
 import { libraryViewModeAtom } from "../model/atoms";
 import { buildEmptyWorksMessage } from "../model/emptyWorks";
 import { useLibraryDebouncedSearchQuery } from "../../../entities/library/model/useLibraryDebouncedSearchQuery";

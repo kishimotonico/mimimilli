@@ -9,8 +9,8 @@ import {
   folderWorksKey,
   folderWorksParams,
 } from "../../src/entities/library/model/folderWorksRequest";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
-import { useLibraryViewState } from "../../src/entities/library/model/useLibraryNavigation";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
+import { useLibraryViewState } from "../../src/entities/library/model/libraryNavigationHooks";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
 import { mockApi } from "../helpers/api";
 import { buildWorksPage } from "../helpers/builders";

@@ -9,7 +9,7 @@ import type { LibraryViewState } from "../../../entities/library/model/libraryVi
 import {
   useLibraryActions,
   useLibraryViewSelect,
-} from "../../../entities/library/model/useLibraryNavigation";
+} from "../../../entities/library/model/libraryNavigationHooks";
 import { arrayEqual } from "../../../shared/lib/shallowEqual";
 import { LIBRARY_ROOT_LABEL } from "../../../entities/library/rootLabel";
 

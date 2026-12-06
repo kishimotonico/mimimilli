@@ -11,7 +11,7 @@ import {
   useGetLibraryView,
   useLibraryActions,
   useLibraryViewSelect,
-} from "../../../entities/library/model/useLibraryNavigation";
+} from "../../../entities/library/model/libraryNavigationHooks";
 import { LIBRARY_ROOT_LABEL } from "../../../entities/library/rootLabel";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";

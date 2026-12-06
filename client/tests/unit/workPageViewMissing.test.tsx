@@ -8,7 +8,7 @@ import WorkPageView from "../../src/features/work-page/ui/WorkPageView";
 import { apiError, mockApi } from "../helpers/api";
 import { seedAppMode } from "../helpers/route";
 
-vi.mock("../../src/entities/library/model/useLibraryNavigation", () => ({
+vi.mock("../../src/entities/library/model/libraryNavigationHooks", () => ({
   useLibraryActions: () => ({ clickTag: vi.fn() }),
   useLibraryView: () => null,
 }));

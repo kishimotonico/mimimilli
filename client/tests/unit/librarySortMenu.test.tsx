@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { SmartFolder } from "@mimimilli/shared";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import LibrarySortMenu from "../../src/features/library/ui/LibrarySortMenu";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { apiError, mockApi } from "../helpers/api";
 import { buildSmartFolder, defaultSmartFolders, seedSmartFolders } from "../helpers/smartFolders";

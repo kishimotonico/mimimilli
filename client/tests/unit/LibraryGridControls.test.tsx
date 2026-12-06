@@ -9,7 +9,7 @@ import {
   workTileSizeAtom,
 } from "../../src/widgets/work-list/model/workGridAtoms";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { seedSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
 

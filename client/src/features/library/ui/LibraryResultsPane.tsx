@@ -1,7 +1,7 @@
 import { useCallback, useState, type ComponentProps } from "react";
 import type { NormalizedTag } from "@mimimilli/shared";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
-import { useLibraryActions } from "../../../entities/library/model/useLibraryNavigation";
+import { useLibraryActions } from "../../../entities/library/model/libraryNavigationHooks";
 import { viewSelectionScopeKey } from "../../../entities/library/model/folderWorksRequest";
 import WorkGrid from "../../../widgets/work-list/ui/WorkGrid";
 import WorkListPane from "../../../widgets/work-list/ui/WorkListPane";

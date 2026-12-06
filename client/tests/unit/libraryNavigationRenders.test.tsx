@@ -10,7 +10,7 @@ import LibraryGridControls from "../../src/features/library/ui/LibraryGridContro
 import LibrarySortMenu from "../../src/features/library/ui/LibrarySortMenu";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import LibrarySidebarSection from "../../src/features/library/ui/LibrarySidebarSection";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import {
   openLibraryFolderAtom,
   selectLibraryWorksAtom,

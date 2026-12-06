@@ -25,7 +25,7 @@ import SmartFolderDialogHost from "../features/library/ui/SmartFolderDialogHost"
 import LibrarySidebarSection from "../features/library/ui/LibrarySidebarSection";
 import LibrarySidebarStats from "../features/library/ui/LibrarySidebarStats";
 import SidebarShell from "../shared/ui/sidebar/SidebarShell";
-import { LibraryNavigationProvider } from "../entities/library/model/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../entities/library/ui/LibraryNavigationProvider";
 import { WorkBulkActionsProvider } from "../widgets/work-list/ui/WorkBulkActionsProvider";
 import GlobalToast from "./ui/GlobalToast";
 import AppModals from "./ui/AppModals";

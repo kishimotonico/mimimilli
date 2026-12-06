@@ -6,8 +6,8 @@ import {
   useLibraryActions,
   useLibraryPending,
   useLibraryView,
-} from "../../src/entities/library/model/useLibraryNavigation";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+} from "../../src/entities/library/model/libraryNavigationHooks";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { buildWorksView } from "./fixtures/libraryNav";
 import { seedSmartFolders } from "../helpers/smartFolders";
 import { mockApi } from "../helpers/api";

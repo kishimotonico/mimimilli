@@ -6,8 +6,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LibraryView from "../../src/features/library/ui/LibraryView";
 import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
-import { useLibraryActions } from "../../src/entities/library/model/useLibraryNavigation";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
+import { useLibraryActions } from "../../src/entities/library/model/libraryNavigationHooks";
 import { openLibraryFolderAtom } from "../../src/entities/library/model/navigationActions";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
@@ -22,7 +22,7 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
   usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
 }));
 
-vi.mock("../../src/features/library/ui/preview/WorkPanePatchScope", () => ({
+vi.mock("../../src/features/library/ui/WorkPanePatchScope", () => ({
   WorkPanePatchScope: () => null,
 }));
 

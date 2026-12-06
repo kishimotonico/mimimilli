@@ -8,7 +8,7 @@ import {
   workTileSizeAtom,
 } from "../../../widgets/work-list/model/workGridAtoms";
 import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
-import { useLibraryViewSelect } from "../../../entities/library/model/useLibraryNavigation";
+import { useLibraryViewSelect } from "../../../entities/library/model/libraryNavigationHooks";
 import { clampTileSize, MAX_TILE_SIZE, MIN_TILE_SIZE } from "../../../shared/lib/gridSizing";
 
 const selectIsWorksView = (state: LibraryViewState): boolean =>

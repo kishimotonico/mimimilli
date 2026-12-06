@@ -10,7 +10,7 @@ import { activeModalAtom } from "../../shared/model/activeModalAtom";
 import {
   useLibraryActions,
   useLibraryFoldersReady,
-} from "../../entities/library/model/useLibraryNavigation";
+} from "../../entities/library/model/libraryNavigationHooks";
 import { appModeAtom, setAppModeAtom } from "../../entities/navigation/model/appRouteStore";
 import {
   playerIsActiveAtom,

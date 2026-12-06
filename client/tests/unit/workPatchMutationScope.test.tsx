@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
 import { buildWorksView } from "./fixtures/libraryNav";
-import { WorkPanePatchScope } from "../../src/features/library/ui/preview/WorkPanePatchScope";
+import { WorkPanePatchScope } from "../../src/features/library/ui/WorkPanePatchScope";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiResponse, mockApi } from "../helpers/api";
 import {

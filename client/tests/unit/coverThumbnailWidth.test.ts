@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkListItem } from "@mimimilli/shared";
 import { selectFixedCoverThumbnailWidth } from "../../src/entities/work/ui/coverThumbnailWidth";
-import { selectCoverThumbnailWidth } from "../../src/widgets/work-list/model/gridSizing";
+import { selectCoverThumbnailWidth } from "../../src/widgets/work-list/model/tileCoverThumbnailWidth";
 import WorkRow from "../../src/widgets/work-list/ui/WorkRow";
 import { buildWorkListItem } from "../helpers/builders";
 

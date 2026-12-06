@@ -5,7 +5,7 @@ import CoverImg from "../../../entities/work/ui/CoverImg";
 import { getWorkStatusLabel } from "../../../entities/work/workStatusLabel";
 import { I } from "../../../shared/ui/Icon";
 import { cn } from "../../../shared/lib/cn";
-import { selectCoverThumbnailWidth } from "../model/gridSizing";
+import { selectCoverThumbnailWidth } from "../model/tileCoverThumbnailWidth";
 import type { ListNavMoveOptions } from "../../../shared/ui/useListKeyboardNav";
 import type { WorkSelectModifiers } from "./useWorkListSelection";
 import { useWorkDraggable, type WorkDragSource } from "./useWorkDragSource";

@@ -7,7 +7,7 @@ import {
   type ResolvedLibraryView,
 } from "../../../src/entities/library/resolveLibraryView";
 import type { ReadyLibraryViewState } from "../../../src/entities/library/model/libraryViewState";
-import type { LibraryViewActions } from "../../../src/entities/library/model/useLibraryNavigation";
+import type { LibraryViewActions } from "../../../src/entities/library/model/libraryNavigationHooks";
 import { defaultSmartFolders } from "../../helpers/smartFolders";
 
 /** 一覧の部品が受け取る解決済みのview。デフォルトは「すべて」・未選択。 */

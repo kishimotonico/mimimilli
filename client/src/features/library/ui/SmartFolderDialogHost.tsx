@@ -4,7 +4,7 @@ import { ALL_SMART_FOLDER_ID, type SmartFolderWrite, type SortId } from "@mimimi
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { smartFolderDialogAtom } from "../model/atoms";
 import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
-import { useLibraryViewSelect } from "../../../entities/library/model/useLibraryNavigation";
+import { useLibraryViewSelect } from "../../../entities/library/model/libraryNavigationHooks";
 import { shallowEqual } from "../../../shared/lib/shallowEqual";
 import { changedColumns, type SmartFolderDialogTarget } from "../model/smartFolderEditing";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";

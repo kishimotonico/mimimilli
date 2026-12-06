@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createStore, Provider } from "jotai";
 import { smartFolderDialogAtom } from "../../src/features/library/model/atoms";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import SmartFolderDialogHost from "../../src/features/library/ui/SmartFolderDialogHost";
 import { apiError, mockApi } from "../helpers/api";
 import { pressBackdrop, pressEscape } from "./dialogTestUtils";

@@ -4,11 +4,11 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import {
   useLibraryActions,
   useLibraryViewState,
-} from "../../src/entities/library/model/useLibraryNavigation";
+} from "../../src/entities/library/model/libraryNavigationHooks";
 import { apiError, mockApi } from "../helpers/api";
 import { createSmartFolderQueryClient, defaultSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";

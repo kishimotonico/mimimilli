@@ -9,7 +9,7 @@ import {
   useGetLibraryView,
   useLibraryActions,
   useLibraryViewSelect,
-} from "../../../entities/library/model/useLibraryNavigation";
+} from "../../../entities/library/model/libraryNavigationHooks";
 import { shallowEqual } from "../../../shared/lib/shallowEqual";
 import { useWorkBulkActions } from "../../../widgets/work-list/ui/WorkBulkActionsProvider";
 import LibrarySidebarPanel, { type SidebarFolders } from "./LibrarySidebarPanel";

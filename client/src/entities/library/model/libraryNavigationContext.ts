@@ -1,7 +1,7 @@
 import { createContext } from "react";
 import type { Atom } from "jotai";
 import type { LibraryViewState } from "./libraryViewState";
-import type { LibraryViewActions } from "./useLibraryNavigation";
+import type { LibraryViewActions } from "./libraryNavigationHooks";
 
 /** 参照が変わらない。操作だけを使う部品は状態の変化で描き直されない */
 export const LibraryActionsContext = createContext<LibraryViewActions | null>(null);

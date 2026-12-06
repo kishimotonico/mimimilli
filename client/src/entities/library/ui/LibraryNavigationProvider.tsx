@@ -6,8 +6,8 @@ import {
   LibraryActionsContext,
   LibraryPendingContext,
   LibraryViewStateAtomContext,
-} from "./libraryNavigationContext";
-import { toLibraryFoldersState, toLibraryViewState } from "./libraryViewState";
+} from "../model/libraryNavigationContext";
+import { toLibraryFoldersState, toLibraryViewState } from "../model/libraryViewState";
 import {
   addLibraryTagAtom,
   backToLibraryValueListAtom,
@@ -22,9 +22,13 @@ import {
   setLibraryGroupSortAtom,
   setLibrarySearchQueryAtom,
   setLibrarySortAtom,
-} from "./navigationActions";
-import { libraryFolderIdAtom, libraryGroupAtom, libraryViewRouteAtom } from "./navigationAtoms";
-import type { LibraryViewActions } from "./useLibraryNavigation";
+} from "../model/navigationActions";
+import {
+  libraryFolderIdAtom,
+  libraryGroupAtom,
+  libraryViewRouteAtom,
+} from "../model/navigationAtoms";
+import type { LibraryViewActions } from "../model/libraryNavigationHooks";
 
 /** ライブラリの操作・遷移中・状態を配る。transition の持ち主はここの1つだけ */
 export function LibraryNavigationProvider({ children }: { children: ReactNode }) {

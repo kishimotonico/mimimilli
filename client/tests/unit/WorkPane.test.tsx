@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { WorkPane } from "../../src/features/library/ui/preview/WorkPane";
+import { WorkPane } from "../../src/features/library/ui/WorkPane";
 import { buildWork } from "../helpers/builders";
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
