@@ -1,13 +1,8 @@
 // GET/POST /root-reconfiguration（ADR-0029）
 import { Hono } from "hono";
 import { rootReconfigurationStartRequestSchema } from "@mimimilli/shared";
-import { InvalidRootFolderError } from "../errors.ts";
-import { conflict, invalidRequest } from "../lib/httpError.ts";
 import { readJsonBody } from "../lib/jsonBody.ts";
-import {
-  RootReconfigurationInProgressError,
-  type RootReconfigurationWorkflow,
-} from "../rootReconfiguration.ts";
+import type { RootReconfigurationWorkflow } from "../rootReconfiguration.ts";
 
 export function rootReconfigurationRoute(workflow: RootReconfigurationWorkflow): Hono {
   const app = new Hono();
@@ -20,13 +15,7 @@ export function rootReconfigurationRoute(workflow: RootReconfigurationWorkflow):
       rootReconfigurationStartRequestSchema,
       (error) => `ルートフォルダーの指定が不正です: ${error.issues[0]?.message ?? ""}`,
     );
-    try {
-      return c.json(await workflow.start(data.rootFolder), 202);
-    } catch (error) {
-      if (error instanceof InvalidRootFolderError) invalidRequest(error.message);
-      if (error instanceof RootReconfigurationInProgressError) conflict(error.message);
-      throw error;
-    }
+    return c.json(await workflow.start(data.rootFolder), 202);
   });
 
   return app;

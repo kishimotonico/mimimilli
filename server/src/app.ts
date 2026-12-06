@@ -3,13 +3,8 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ApiError } from "@mimimilli/shared";
-import {
-  CoverSaveError,
-  NotConfiguredError,
-  RootReconfiguringError,
-  UnreadableSmartFolderError,
-} from "./errors.ts";
-import { apiError } from "./lib/httpError.ts";
+import { DomainError } from "./errors.ts";
+import { STATUS_BY_CODE } from "./lib/httpError.ts";
 import type { DataAdapter } from "./adapter/index.ts";
 import { formatError, getCategoryLogger } from "./lib/logger.ts";
 import { InFlightRequestGate } from "./lib/inFlightRequestGate.ts";
@@ -137,33 +132,19 @@ export function createApp(adapter: DataAdapter, options: CreateAppOptions = {}):
       httpLogger.warn("HTTP例外が発生しました", { requestId, path, status: err.status });
       return err.getResponse();
     }
-    if (err instanceof RootReconfiguringError) {
-      httpLogger.warn("ルートフォルダーの再設定中のためリクエストを拒否しました", {
+    if (err instanceof DomainError) {
+      const status = STATUS_BY_CODE[err.code];
+      const properties = {
         requestId,
         path,
-        status: 409,
-      });
-      const body: ApiError = { error: { code: "root_reconfiguring", message: err.message } };
-      return c.json(body, 409);
-    }
-    if (err instanceof UnreadableSmartFolderError) {
-      httpLogger.error("保存済みの行を読めません", {
-        requestId,
-        path,
-        rows: err.rows,
+        status,
+        code: err.code,
         message: err.message,
-        dbPath: err.dbPath,
-      });
-      return apiError("internal", err.message).getResponse();
-    }
-    if (err instanceof NotConfiguredError) {
-      httpLogger.warn("未設定のためリクエストを拒否しました", { requestId, path, status: 409 });
-      const body: ApiError = { error: { code: "conflict", message: err.message } };
-      return c.json(body, 409);
-    }
-    if (err instanceof CoverSaveError) {
-      httpLogger.warn("DLsiteカバーを保存できませんでした", { requestId, path, status: 502 });
-      return apiError("error", err.message).getResponse();
+        ...err.logContext(),
+      };
+      if (status >= 500) httpLogger.error("ドメインエラーが発生しました", properties);
+      else httpLogger.warn("ドメインエラーが発生しました", properties);
+      return c.json(err.responseBody(), status);
     }
     httpLogger.error("リクエスト処理中にエラーが発生しました", { requestId, ...formatError(err) });
     const body: ApiError = {

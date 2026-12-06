@@ -233,7 +233,7 @@ async function assertAlreadyRegisteredContract(
     () => adapter.createWork({ path: path as never, title: "重複登録", tags: [], ...NO_DLSITE }),
     (error: unknown) => {
       assert.ok(error instanceof WorkRegisterError, label);
-      assert.equal((error as WorkRegisterError).code, "already_registered", label);
+      assert.equal((error as WorkRegisterError).reason, "already_registered", label);
       assert.equal((error as WorkRegisterError).message, expectedMessage, label);
       return true;
     },
@@ -249,7 +249,7 @@ async function assertDescendantsRegisteredContract(
     () => adapter.createWork({ path: path as never, title: "親作品", tags: [], ...NO_DLSITE }),
     (error: unknown) => {
       assert.ok(error instanceof WorkRegisterError, label);
-      assert.equal((error as WorkRegisterError).code, "descendants_registered", label);
+      assert.equal((error as WorkRegisterError).reason, "descendants_registered", label);
       return true;
     },
   );

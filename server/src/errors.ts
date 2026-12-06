@@ -1,25 +1,62 @@
-/** Workは存在するが、resumeのPlaylist/Track所属またはoffsetが不正。 */
-export class InvalidResumeError extends Error {}
+import {
+  scanConflictResponseSchema,
+  type ApiError,
+  type ScanConflictResponse,
+  type ScanJobSnapshot,
+} from "@mimimilli/shared";
 
-/** 前提条件（ルートフォルダー未設定等）を満たしていない操作。HTTP では 409 conflict */
-export class NotConfiguredError extends Error {}
+/**
+ * 呼び出し側が条件として扱えるドメインエラー。HTTP への写像は app.ts の onError だけが持ち、
+ * ステータスは code から決まる（lib/httpError.ts の STATUS_BY_CODE）
+ */
+export abstract class DomainError extends Error {
+  abstract readonly code: ApiError["error"]["code"];
 
-/** root再設定中・失敗中のため通常操作を受け付けない（ADR-0029）。HTTP では 409 root_reconfiguring */
-export class RootReconfiguringError extends Error {
-  constructor() {
-    super("ルートフォルダーの再設定中のため、この操作はできません");
-    this.name = "RootReconfiguringError";
+  constructor(message?: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = new.target.name;
+  }
+
+  responseBody(): ApiError {
+    return { error: { code: this.code, message: this.message } };
+  }
+
+  /** onError のログに足す情報 */
+  logContext(): Record<string, unknown> {
+    return {};
   }
 }
 
-/** ルートフォルダーとして指定されたパスが存在しない、またはディレクトリではない。HTTP では 400 invalid_request */
-export class InvalidRootFolderError extends Error {}
+/** Workは存在するが、resumeのPlaylist/Track所属またはoffsetが不正。 */
+export class InvalidResumeError extends DomainError {
+  readonly code = "invalid_request";
+}
+
+/** 前提条件（ルートフォルダー未設定等）を満たしていない操作 */
+export class NotConfiguredError extends DomainError {
+  readonly code = "conflict";
+}
+
+/** root再設定中・失敗中のため通常操作を受け付けない（ADR-0029） */
+export class RootReconfiguringError extends DomainError {
+  readonly code = "root_reconfiguring";
+
+  constructor() {
+    super("ルートフォルダーの再設定中のため、この操作はできません");
+  }
+}
+
+/** ルートフォルダーとして指定されたパスが存在しない、またはディレクトリではない */
+export class InvalidRootFolderError extends DomainError {
+  readonly code = "invalid_request";
+}
 
 /** DLsiteカバーを作品フォルダーへ保存できなかった。 */
-export class CoverSaveError extends Error {
+export class CoverSaveError extends DomainError {
+  readonly code = "error";
+
   constructor(options?: ErrorOptions) {
     super("DLsiteカバーの保存に失敗しました", options);
-    this.name = "CoverSaveError";
   }
 }
 
@@ -31,15 +68,19 @@ export interface UnreadableSmartFolderRow {
 
 /** 保存済みのスマートフォルダーの行が、保存と同じ検証を通らない。HTTP は 500 internal で、本文に行の ID・理由・直し方を出す。
  *  ユーザー向けの文言には総称を出さず、行を名前と ID で呼ぶ */
-export class UnreadableSmartFolderError extends Error {
+export class UnreadableSmartFolderError extends DomainError {
+  readonly code = "internal";
   readonly rows: UnreadableSmartFolderRow[];
   readonly dbPath: string;
 
   constructor(rows: UnreadableSmartFolderRow[], dbPath: string) {
     super(unreadableSmartFolderMessage(rows, dbPath));
-    this.name = "UnreadableSmartFolderError";
     this.rows = rows;
     this.dbPath = dbPath;
+  }
+
+  override logContext(): Record<string, unknown> {
+    return { rows: this.rows, dbPath: this.dbPath };
   }
 }
 
@@ -58,10 +99,11 @@ function unreadableSmartFolderMessage(rows: UnreadableSmartFolderRow[], dbPath: 
   return `保存済みの行を読めないため、ライブラリを開けません。次のコマンドで削除してください（「すべて」は削除しても次の起動で作り直されます）。\n${lines.join("\n")}`;
 }
 
-export class SourceChangedError extends Error {
+export class SourceChangedError extends DomainError {
+  readonly code = "source_changed";
+
   constructor() {
     super("作品データが外部で変更されました。再読み込みしてからやり直してください");
-    this.name = "SourceChangedError";
   }
 }
 
@@ -76,53 +118,52 @@ export const SOURCE_LOCATION_MISMATCH_MESSAGE =
 
 export const SOURCE_RELOAD_FAILED_MESSAGE = "作品を一覧へ反映できませんでした。";
 
-/** 作品情報ファイルを読み直して投影し直しても、保存された値がまだ検証を通らない。HTTP は reload_unresolved。 */
-export class SourceReloadUnresolvedError extends Error {
+/** 作品情報ファイルを読み直して投影し直しても、保存された値がまだ検証を通らない。 */
+export class SourceReloadUnresolvedError extends DomainError {
+  readonly code = "reload_unresolved";
+
   constructor() {
     super("作品情報ファイルを読み直しても、この作品の保存値を直せませんでした。");
-    this.name = "SourceReloadUnresolvedError";
   }
 }
 
-/** JSON 不正・スキーマ不正・formatVersion 非対応。HTTP は parse_error。 */
-export class SourceParseError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SourceParseError";
-  }
+/** JSON 不正・スキーマ不正・formatVersion 非対応。 */
+export class SourceParseError extends DomainError {
+  readonly code = "parse_error";
 }
 
-/** 作品情報ファイルが無い・identity/location 不一致。HTTP は conflict。 */
-export class SourceConflictError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SourceConflictError";
-  }
+/** 作品情報ファイルが無い・identity/location 不一致。 */
+export class SourceConflictError extends DomainError {
+  readonly code = "conflict";
 }
 
-export class CandidatePoolChangedError extends Error {
+export class CandidatePoolChangedError extends DomainError {
+  readonly code = "conflict";
+
   constructor() {
     super("候補が更新されています。再スキャンして選び直してください");
-    this.name = "CandidatePoolChangedError";
   }
 }
 
-export type WorkRegisterErrorCode =
+export type WorkRegisterErrorReason =
   | "already_registered"
   | "descendants_registered"
   | "identity_conflict"
   | "invalid_path"
   | "invalid_meta";
 
-export class WorkRegisterError extends Error {
-  readonly code: WorkRegisterErrorCode;
+export class WorkRegisterError extends DomainError {
+  readonly reason: WorkRegisterErrorReason;
   readonly descendantCount?: number;
 
-  constructor(code: WorkRegisterErrorCode, message: string, descendantCount?: number) {
+  constructor(reason: WorkRegisterErrorReason, message: string, descendantCount?: number) {
     super(message);
-    this.name = "WorkRegisterError";
-    this.code = code;
+    this.reason = reason;
     this.descendantCount = descendantCount;
+  }
+
+  get code(): ApiError["error"]["code"] {
+    return this.reason === "invalid_path" ? "not_found" : "conflict";
   }
 }
 
@@ -141,16 +182,49 @@ export function restoreIdentityConflictError(): WorkRegisterError {
   );
 }
 
-export class DlsiteRefetchRequiredError extends Error {
+export class DlsiteRefetchRequiredError extends DomainError {
+  readonly code = "dlsite_refetch_required";
+
   constructor() {
     super("DLsiteの取得結果が古くなりました。もう一度取得してから適用してください");
-    this.name = "DlsiteRefetchRequiredError";
   }
 }
 
-export class DlsiteOfflineError extends Error {
+export class DlsiteOfflineError extends DomainError {
+  readonly code = "offline";
+
   constructor() {
     super("DLsiteはオフライン設定のため取得しませんでした");
-    this.name = "DlsiteOfflineError";
   }
+}
+
+/** スキャンが実行中のため新しく始められない。本文に実行中のジョブを含める */
+export class ActiveScanConflictError extends DomainError {
+  readonly code = "conflict";
+  readonly active: ScanJobSnapshot;
+
+  constructor(active: ScanJobSnapshot) {
+    super("スキャンは既に実行中です。完了をお待ちください");
+    this.active = active;
+  }
+
+  override responseBody(): ScanConflictResponse {
+    return scanConflictResponseSchema.parse({
+      error: { code: "conflict", message: this.message },
+      active: this.active,
+    });
+  }
+}
+
+export class RootReconfigurationInProgressError extends DomainError {
+  readonly code = "conflict";
+
+  constructor() {
+    super("ルートフォルダーの再設定は既に実行中です。完了をお待ちください");
+  }
+}
+
+/** 登録解除でメタファイルの退避・復元・削除ができない（退避状態の矛盾・ファイル操作の失敗） */
+export class UnregisterStagingConflictError extends DomainError {
+  readonly code = "conflict";
 }

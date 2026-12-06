@@ -940,7 +940,7 @@ test("POST /works: 存在しないパスは invalid_path で拒否し、API は 
   };
   await assert.rejects(
     adapter.createWork(body),
-    (error) => error instanceof WorkRegisterError && error.code === "invalid_path",
+    (error) => error instanceof WorkRegisterError && error.reason === "invalid_path",
   );
   const res = await app.request("/api/works", {
     method: "POST",

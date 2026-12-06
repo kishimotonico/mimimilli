@@ -21,10 +21,9 @@ import {
   workSourceMutationResultSchema,
   workSourcePatchSchema,
 } from "@mimimilli/shared";
-import { InvalidResumeError, WorkRegisterError } from "../errors.ts";
 import type { DataAdapter } from "../adapter/index.ts";
 import { disableIdleTimeout } from "../lib/idleTimeout.ts";
-import { conflict, invalidRequest, notFound, throwSourceCommandError } from "../lib/httpError.ts";
+import { invalidRequest, notFound } from "../lib/httpError.ts";
 import { readJsonBody } from "../lib/jsonBody.ts";
 
 function parseWorkTagPath(c: {
@@ -65,31 +64,16 @@ export function worksRoute(adapter: DataAdapter): Hono {
 
   app.post("/works/projection", async (c) => {
     const data = await readJsonBody(c, workProjectionBodySchema, "projection のパスが不正です");
-    try {
-      const result = await adapter.projectWorkSource(data.path);
-      if (!result) invalidRequest("指定されたパスは存在しないか、ルート配下ではありません");
-      return c.json(workSourceMutationResultSchema.parse(result));
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    const result = await adapter.projectWorkSource(data.path);
+    if (!result) invalidRequest("指定されたパスは存在しないか、ルート配下ではありません");
+    return c.json(workSourceMutationResultSchema.parse(result));
   });
 
   app.post("/works", async (c) => {
     const data = await readJsonBody(c, workCreateBodySchema, "作品の登録内容が不正です");
-    try {
-      const result = await adapter.createWork(data);
-      if (!result) notFound("指定されたパスは存在しないか、ルート配下ではありません");
-      return c.json(workCreateResponseSchema.parse(result), 201);
-    } catch (error) {
-      if (error instanceof WorkRegisterError) {
-        if (error.code === "already_registered") conflict(error.message);
-        if (error.code === "descendants_registered") conflict(error.message);
-        if (error.code === "identity_conflict") conflict(error.message);
-        if (error.code === "invalid_meta") conflict(error.message);
-        if (error.code === "invalid_path") notFound(error.message);
-      }
-      throw error;
-    }
+    const result = await adapter.createWork(data);
+    if (!result) notFound("指定されたパスは存在しないか、ルート配下ではありません");
+    return c.json(workCreateResponseSchema.parse(result), 201);
   });
 
   app.post("/works/identity-conflicts/reassign", async (c) => {
@@ -98,13 +82,9 @@ export function worksRoute(adapter: DataAdapter): Hono {
       identityConflictReassignBodySchema,
       "再取り込み対象のパスが不正です",
     );
-    try {
-      const reassigned = await adapter.reassignIdentityConflict(data);
-      if (!reassigned) notFound("指定されたパスはidentity_conflict診断の対象ではありません");
-      return c.json(workSourceMutationResultSchema.parse(reassigned), 201);
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    const reassigned = await adapter.reassignIdentityConflict(data);
+    if (!reassigned) notFound("指定されたパスはidentity_conflict診断の対象ではありません");
+    return c.json(workSourceMutationResultSchema.parse(reassigned), 201);
   });
 
   app.post("/works/bulk/bookmark", async (c) => {
@@ -160,13 +140,9 @@ export function worksRoute(adapter: DataAdapter): Hono {
 
   app.get("/works/:id/source", async (c) => {
     const workId = c.req.param("id");
-    try {
-      const snapshot = await adapter.getWorkEditSnapshot(workId);
-      if (!snapshot) notFound(`作品が見つかりません: ${workId}`);
-      return c.json(snapshot);
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    const snapshot = await adapter.getWorkEditSnapshot(workId);
+    if (!snapshot) notFound(`作品が見つかりません: ${workId}`);
+    return c.json(snapshot);
   });
 
   app.get("/works/:id", async (c) => {
@@ -191,46 +167,30 @@ export function worksRoute(adapter: DataAdapter): Hono {
   app.patch("/works/:id", async (c) => {
     const data = await readJsonBody(c, workSourcePatchSchema, "作品の更新内容が不正です");
     const workId = c.req.param("id");
-    try {
-      const result = await adapter.patchWorkSource(workId, data);
-      if (!result) notFound(`作品が見つかりません: ${workId}`);
-      return c.json(result);
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    const result = await adapter.patchWorkSource(workId, data);
+    if (!result) notFound(`作品が見つかりません: ${workId}`);
+    return c.json(result);
   });
 
   app.put("/works/:id/tags/*", async (c) => {
     const workId = c.req.param("id");
     const tag = parseWorkTagPath(c);
-    try {
-      const result = await adapter.addWorkTag(workId, tag);
-      if (!result) notFound(`作品が見つかりません: ${workId}`);
-      return c.json(result);
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    const result = await adapter.addWorkTag(workId, tag);
+    if (!result) notFound(`作品が見つかりません: ${workId}`);
+    return c.json(result);
   });
 
   app.delete("/works/:id/tags/*", async (c) => {
     const workId = c.req.param("id");
     const tag = parseWorkTagPath(c);
-    try {
-      const result = await adapter.removeWorkTag(workId, tag);
-      if (!result) notFound(`作品が見つかりません: ${workId}`);
-      return c.json(result);
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    const result = await adapter.removeWorkTag(workId, tag);
+    if (!result) notFound(`作品が見つかりません: ${workId}`);
+    return c.json(result);
   });
 
   app.post("/works/:id/reload", async (c) => {
     const workId = c.req.param("id");
-    try {
-      if (!(await adapter.reloadWork(workId))) notFound(`作品が見つかりません: ${workId}`);
-    } catch (error) {
-      throwSourceCommandError(error);
-    }
+    if (!(await adapter.reloadWork(workId))) notFound(`作品が見つかりません: ${workId}`);
     return c.body(null, 204);
   });
 
@@ -242,10 +202,7 @@ export function worksRoute(adapter: DataAdapter): Hono {
 
   app.post("/works/:id/resume", async (c) => {
     const data = await readJsonBody(c, resumeBodySchema, "resume の内容が不正です");
-    const ok = await adapter.saveResume(c.req.param("id"), data).catch((error) => {
-      if (error instanceof InvalidResumeError) invalidRequest(error.message);
-      throw error;
-    });
+    const ok = await adapter.saveResume(c.req.param("id"), data);
     if (!ok) notFound(`作品が見つかりません: ${c.req.param("id")}`);
     return c.body(null, 204);
   });
@@ -264,10 +221,7 @@ export function worksRoute(adapter: DataAdapter): Hono {
 
   app.put("/works/:id/play-history", async (c) => {
     const data = await readJsonBody(c, playHistorySchema, "再生履歴の内容が不正です");
-    const ok = await adapter.restorePlayHistory(c.req.param("id"), data).catch((error) => {
-      if (error instanceof InvalidResumeError) invalidRequest(error.message);
-      throw error;
-    });
+    const ok = await adapter.restorePlayHistory(c.req.param("id"), data);
     if (!ok) notFound(`作品が見つかりません: ${c.req.param("id")}`);
     return c.body(null, 204);
   });

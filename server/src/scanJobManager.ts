@@ -7,6 +7,7 @@ import type {
   ScanResult,
 } from "@mimimilli/shared";
 import type { DataAdapter, ScanExecution } from "./adapter/index.ts";
+import { ActiveScanConflictError } from "./errors.ts";
 import { formatError, getCategoryLogger } from "./lib/logger.ts";
 import { ScanSession } from "./scanSession.ts";
 
@@ -20,15 +21,6 @@ interface Job {
   controller: AbortController;
   listeners: Set<Listener>;
   full: boolean;
-}
-
-export class ActiveScanConflictError extends Error {
-  readonly active: ScanJobSnapshot;
-
-  constructor(active: ScanJobSnapshot) {
-    super("スキャンは既に実行中です。完了をお待ちください");
-    this.active = active;
-  }
 }
 
 export interface ScanJobManagerOptions {
