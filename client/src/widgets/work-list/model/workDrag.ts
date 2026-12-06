@@ -1,8 +1,8 @@
 // 作品の行・タイルをドラッグして運ぶデータ（ADR-0045）。落とす側は、このデータを workDragIds で読む。
 
-export const WORK_DRAG_TYPE = "work";
+const WORK_DRAG_TYPE = "work";
 
-export type WorkDragData = {
+type WorkDragData = {
   type: typeof WORK_DRAG_TYPE;
   ids: readonly string[];
 };

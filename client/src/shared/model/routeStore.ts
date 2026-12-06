@@ -55,7 +55,7 @@ export interface RouteStore<R> {
 }
 
 /** route の遷移（navigate・履歴からの適用）の結果に常に通す補正。変更が無ければ next をそのまま返す */
-export type RouteNormalize<R> = (current: R, next: R) => R;
+type RouteNormalize<R> = (current: R, next: R) => R;
 
 export function createRouteStore<R>(
   readInitial: () => R,

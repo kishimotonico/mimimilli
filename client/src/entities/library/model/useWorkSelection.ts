@@ -8,7 +8,6 @@ import {
   extendWorkSelectionAtom,
   moveWorkSelectionCursorAtom,
   reconcileWorkSelectionAtom,
-  replaceWorkSelectionAtom,
   selectAllWorkSelectionAtom,
   selectOnlyWorkAtom,
   toggleWorkSelectionAtom,
@@ -20,8 +19,6 @@ export interface WorkSelectionApi {
   selection: WorkSelection;
   /** 選択している作品の数 */
   count: number;
-  /** 選択を丸ごと置き換える。1件なら `?work=` に載り、0件・2件以上なら外れる */
-  replace: (next: WorkSelection) => void;
   /** 解除する（`?work=` も外す） */
   clear: () => void;
   /** ids を全部選ぶ。focusedId はフォーカス中の作品で、カーソルとアンカーにする */
@@ -37,7 +34,6 @@ export interface WorkSelectionApi {
 
 export function useWorkSelection(): WorkSelectionApi {
   const selection = useAtomValue(workSelectionAtom);
-  const replace = useSetAtom(replaceWorkSelectionAtom);
   const clear = useSetAtom(clearWorkSelectionAtom);
   const selectAll = useSetAtom(selectAllWorkSelectionAtom);
   const selectOnly = useSetAtom(selectOnlyWorkAtom);
@@ -48,7 +44,6 @@ export function useWorkSelection(): WorkSelectionApi {
     () => ({
       selection,
       count: selection.ids.size,
-      replace: (next) => replace(next),
       clear,
       selectAll,
       selectOnly,
@@ -56,7 +51,7 @@ export function useWorkSelection(): WorkSelectionApi {
       extendTo,
       moveCursorTo,
     }),
-    [selection, replace, clear, selectAll, selectOnly, toggle, extendTo, moveCursorTo],
+    [selection, clear, selectAll, selectOnly, toggle, extendTo, moveCursorTo],
   );
 }
 

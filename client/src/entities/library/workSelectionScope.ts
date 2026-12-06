@@ -2,7 +2,7 @@ import { normalizeSearchQuery, type GroupBy, type NormalizedTag } from "@mimimil
 
 /** 作品の選択が属する一覧の範囲。複数選択の寿命、Ctrl/Cmd+A の取得、登録解除の後始末は、これが変わったら捨てる。
  *  並び（ソート・seed）と表示（リスト・グリッド）では一覧に入る作品の集合が変わらないので含めない */
-export interface WorkSelectionScope {
+interface WorkSelectionScope {
   folderId: string;
   group: string | null;
   selectedTags: readonly NormalizedTag[];

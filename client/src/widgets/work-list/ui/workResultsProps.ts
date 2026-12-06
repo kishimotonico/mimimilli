@@ -10,7 +10,7 @@ export interface WorkIdsSource {
 }
 
 /** 次ページ読み込み関連 */
-export interface WorkResultsPagination {
+interface WorkResultsPagination {
   hasNextPage?: boolean;
   worksTotal?: number;
   isFetchingNextPage?: boolean;
