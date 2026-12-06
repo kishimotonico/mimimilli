@@ -2,9 +2,10 @@
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { workspacePath, type WorkspacePath } from "@mimimilli/shared";
+import type { WorkspacePath } from "@mimimilli/shared";
 import FileColumn from "../../src/features/files/ui/FileColumn";
 import type { FsEntry } from "../../src/features/files/model/types";
+import { buildFsEntry } from "../helpers/builders";
 
 const spies = vi.hoisted(() => ({ sorts: vi.fn(), rowRenders: vi.fn() }));
 
@@ -35,15 +36,9 @@ afterEach(cleanup);
 
 const ENTRY_COUNT = 500;
 
-const entries: FsEntry[] = Array.from({ length: ENTRY_COUNT }, (_, i) => ({
-  path: workspacePath(`lib/file-${String(i).padStart(4, "0")}.txt`),
-  name: `file-${String(i).padStart(4, "0")}.txt`,
-  isDir: false,
-  size: 10,
-  childCount: 0,
-  workId: null,
-  workRelPath: null,
-})) as unknown as FsEntry[];
+const entries: FsEntry[] = Array.from({ length: ENTRY_COUNT }, (_, i) =>
+  buildFsEntry({ path: `lib/file-${String(i).padStart(4, "0")}.txt` }),
+);
 
 const identityConflictPaths = new Map();
 const matchPlaying = () => false;

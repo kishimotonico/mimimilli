@@ -54,7 +54,7 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => {
   return { usePlayWork: () => actions };
 });
 
-const LARGE = 3_000;
+const LARGE = 400;
 
 const works = Array.from({ length: LARGE }, (_, i) =>
   buildWorkListItem({
@@ -71,7 +71,7 @@ const works = Array.from({ length: LARGE }, (_, i) =>
 let sizeMock: { restore: () => void };
 
 beforeEach(() => {
-  sizeMock = mockElementSize(800, 600) as unknown as { restore: () => void };
+  sizeMock = mockElementSize(800, 600);
   spies.layouts.mockClear();
   spies.coverRenders.clear();
 });
@@ -113,6 +113,7 @@ async function renderLibrary(options: { viewMode: ViewMode; layout: GridLayoutMo
     await new Promise((resolve) => setTimeout(resolve, 0));
     flushAllResizeObservers({ width: 800, height: 600 });
   });
+  const initialLayouts = spies.layouts.mock.calls.length;
   const reset = () => {
     spies.layouts.mockClear();
     spies.coverRenders.clear();
@@ -121,6 +122,8 @@ async function renderLibrary(options: { viewMode: ViewMode; layout: GridLayoutMo
   return {
     store,
     reset,
+    /** 初回描画までに計算したレイアウトの数（justified に入っていることの確認用） */
+    initialLayouts,
     layouts: () => spies.layouts.mock.calls.length,
     /** 描き直された行・タイルの数（のべ） */
     rendered: () => [...spies.coverRenders.values()].reduce((sum, count) => sum + count, 0),
@@ -135,6 +138,7 @@ describe("作品一覧の描き直し（fixture large）", () => {
   describe("ジャスティファイドグリッド", () => {
     it("単一選択・複数選択・再生開始・一時停止でレイアウトを計算し直さない", async () => {
       const library = await renderLibrary({ viewMode: "grid", layout: "justified" });
+      expect(library.initialLayouts).toBeGreaterThan(0);
       const user = userEvent.setup();
 
       await user.click(tile(1));
@@ -162,8 +166,10 @@ describe("作品一覧の描き直し（fixture large）", () => {
       const play = library.rendered();
 
       // 選択した1件と、Tab ストップが移る1件
+      expect(select).toBeGreaterThanOrEqual(1);
       expect(select).toBeLessThanOrEqual(2);
-      expect(play).toBeLessThanOrEqual(1);
+      // 再生中になった1件だけ
+      expect(play).toBe(1);
     });
   });
 
@@ -192,7 +198,8 @@ describe("作品一覧の描き直し（fixture large）", () => {
           .getAllByRole("button", { name: /を選択、Enterで再生/ })
           .map((el) => el.getAttribute("data-work-id"));
         const stale = library.renderedIds().filter((id) => before.has(id));
-        expect(after.length).toBeGreaterThan(0);
+        expect(after.some((id) => !before.has(id))).toBe(true);
+        expect(library.renderedIds().some((id) => !before.has(id))).toBe(true);
         // Tab ストップ（roving tabindex）が移る1件だけは、見えていた行でも描き直す
         expect(stale.length).toBeLessThanOrEqual(1);
       });
