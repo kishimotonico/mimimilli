@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyDlsiteState, workspacePath, type Work } from "@mimimilli/shared";
 import { apiError, mockApi } from "../helpers/api";
+import { buildScanCandidatesRegisterResponse } from "../helpers/builders";
 import * as workApi from "../../src/entities/work/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
@@ -139,6 +140,47 @@ describe("候補の一括登録", () => {
     expect(outcome?.interruptedBy).not.toBeNull();
     expect(isInvalidated(activeKey)).toBe(true);
     expect(api.requestsTo("GET /api/scan/candidates")).toHaveLength(1);
+  });
+
+  const APPLY = { title: true, cover: true, tags: true, url: true };
+
+  it("1件でも追加できたら、一部が失敗していても作品と候補のキャッシュを取り直す", async () => {
+    const api = mockApi({
+      "POST /api/scan/candidates/register": buildScanCandidatesRegisterResponse({
+        registered: [{ path: "候補A", workId: "w-a", coverSkipped: null }],
+        failures: [{ path: "候補B", message: "失敗" }],
+      }),
+      "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
+    });
+    const { wrapper, isInvalidated } = setup();
+    const { result } = renderHook(() => useRegisterScanCandidatesMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ paths: ["候補A", "候補B"], apply: APPLY });
+    });
+
+    expect(isInvalidated(activeKey)).toBe(true);
+    expect(api.requestsTo("GET /api/scan/candidates")).toHaveLength(1);
+  });
+
+  it("追加できたものがなく中断もしていないときは、キャッシュを取り直さない", async () => {
+    const api = mockApi({
+      "POST /api/scan/candidates/register": buildScanCandidatesRegisterResponse({
+        failures: [{ path: "候補A", message: "失敗" }],
+      }),
+    });
+    const { wrapper, isInvalidated } = setup();
+    const { result } = renderHook(() => useRegisterScanCandidatesMutation(), { wrapper });
+
+    let refreshed: unknown;
+    await act(async () => {
+      refreshed = (await result.current.mutateAsync({ paths: ["候補A"], apply: APPLY }))
+        .refreshedCandidates;
+    });
+
+    expect(refreshed).toBeNull();
+    expect(isInvalidated(activeKey)).toBe(false);
+    expect(api.requestsTo("GET /api/scan/candidates")).toHaveLength(0);
   });
 });
 

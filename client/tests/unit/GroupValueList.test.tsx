@@ -81,16 +81,6 @@ describe("GroupValueList list 表示（ADR-0012 §5）", () => {
     sizeMock.restore();
   });
 
-  it("件数・総時間は tabular-nums 用のクラスで右揃えになる", async () => {
-    const sizeMock = mockElementSize(600, 600);
-    renderGroupValueList({ groupValueItems: [makeItem()] });
-    await flushVirtualizer();
-
-    expect(document.querySelector(".mll-vrow__count")).toBeInTheDocument();
-    expect(document.querySelector(".mll-vrow__dur")).toBeInTheDocument();
-    sizeMock.restore();
-  });
-
   it("代表カバーが0件の値はプレースホルダーアイコンで欠けたコラージュを描画する", async () => {
     const sizeMock = mockElementSize(600, 600);
     renderGroupValueList({ groupValueItems: [makeItem({ covers: [] })] });

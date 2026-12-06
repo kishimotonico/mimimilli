@@ -20,7 +20,6 @@ import {
 import * as workApi from "../../src/entities/work/api";
 import ScanModal from "../../src/features/scan/ui/ScanModal";
 import GlobalToast from "../../src/app/ui/GlobalToast";
-import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { refreshScanCandidates } from "../../src/entities/scan/scanCandidatesCache";
 import { scanResultsRefreshedAtom } from "../../src/entities/scan/model/atoms";
@@ -1404,42 +1403,20 @@ describe("ScanModal", () => {
     expect(screen.queryByRole("tabpanel", { name: /^新規作品/ })).toBeNull();
   });
 
-  it("候補登録に成功すると作品一覧・値一覧・DLsite通知・スマートフォルダーのクエリを無効化する", async () => {
-    registerReply = buildScanCandidatesRegisterResponse({
-      registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
-    });
-    const { queryClient } = renderModal({
-      candidates: [candidateDetected],
-    });
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
-
-    await showUnregisteredList();
-    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    await expect.poll(() => unregistered.textContent).toContain(candidateDetected.inferredTitle);
-    fireEvent.click(within(unregistered).getByRole("button", { name: "1件を追加" }));
-
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["works"] }));
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() });
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["smartFolderWorks"] });
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SCAN_QUERY_KEYS.last() });
-  });
-
-  it("候補登録が部分失敗しても、成功分がある限り作品一覧等を無効化する", async () => {
+  it("候補登録が一部失敗したときは、追加できた作品名つきの警告トーストを出して未登録タブにとどまる", async () => {
     registerReply = buildScanCandidatesRegisterResponse({
       registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
       failures: [{ path: candidateUndetected.path, message: "失敗" }],
     });
-    const { queryClient } = renderModal({
+    renderModal({
       candidates: [candidateDetected, candidateUndetected],
     });
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
 
     await showUnregisteredList();
     const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
     await expect.poll(() => unregistered.textContent).toContain(candidateDetected.inferredTitle);
     fireEvent.click(within(unregistered).getByRole("button", { name: "2件を追加" }));
 
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["works"] }));
     await waitFor(() =>
       expect(
         screen.getByText(
@@ -1481,118 +1458,6 @@ describe("ScanModal", () => {
       ),
     );
     expect(screen.queryByRole("tabpanel", { name: /^新規作品/ })).toBeNull();
-  });
-
-  it("候補の除外では作品一覧・値一覧・スマートフォルダーの再取得を行わない（AC#4）", async () => {
-    const { queryClient } = renderModal({
-      candidates: [candidateUndetected],
-    });
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
-
-    await showUnregisteredList();
-    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    await expect.poll(() => unregistered.textContent).toContain(candidateUndetected.inferredTitle);
-    await userEvent.click(
-      within(unregistered).getByRole("button", {
-        name: `「${candidateUndetected.inferredTitle}」の操作`,
-      }),
-    );
-    await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
-
-    await waitFor(() =>
-      expect(invalidateSpy).toHaveBeenCalledWith({
-        queryKey: SCAN_QUERY_KEYS.candidateExclusions(),
-      }),
-    );
-    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["works"] });
-    expect(invalidateSpy).not.toHaveBeenCalledWith({
-      queryKey: SMART_FOLDER_QUERY_KEYS.allGroups(),
-    });
-    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["smartFolderWorks"] });
-  });
-
-  it("未検出のRJコードをクリックで編集するとサーバーで直り、行の表示が更新され、登録はパスだけを送る", async () => {
-    registerReply = buildScanCandidatesRegisterResponse({
-      registered: [{ path: candidateUndetected.path, workId: "w-undetected", coverSkipped: null }],
-    });
-    renderModal({
-      candidates: [candidateDetected, candidateUndetected],
-    });
-
-    await showUnregisteredList();
-    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    fireEvent.click(within(unregistered).getByRole("button", { name: "—" }));
-    const input = within(unregistered).getByPlaceholderText("RJコード");
-    fireEvent.change(input, { target: { value: "RJ200002" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/scan/candidates/rj-code")[0]?.body).toEqual({
-        path: candidateUndetected.path,
-        rjCode: "RJ200002",
-      }),
-    );
-    await waitFor(() => expect(within(unregistered).getByText("RJ200002")).toBeInTheDocument());
-    expect(within(unregistered).queryByPlaceholderText("RJコード")).toBeNull();
-
-    fireEvent.click(
-      within(unregistered).getByRole("checkbox", {
-        name: `「${detectedDlsiteTitle}」を選択`,
-      }),
-    );
-    expect(
-      within(unregistered).getByRole("button", { name: "DLsiteから取得 1件" }),
-    ).toBeInTheDocument();
-    await userEvent.click(within(unregistered).getByRole("button", { name: "その他の操作" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "取得せずに追加" }));
-
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/scan/candidates/register")).toHaveLength(1),
-    );
-    expect(api.requestsTo("POST /api/scan/candidates/register")[0]?.body).toEqual({
-      paths: [candidateUndetected.path],
-      apply: { title: true, cover: true, tags: true, url: true },
-    });
-  });
-
-  it("選んだ候補を除外でき、「元に戻す」で取り消せる", async () => {
-    renderModal({
-      candidates: [candidateDetected, candidateUndetected],
-    });
-
-    await showUnregisteredList();
-    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    await expect.poll(() => unregistered.textContent).toContain(candidateUndetected.inferredTitle);
-
-    await userEvent.click(
-      within(unregistered).getByRole("button", {
-        name: `「${candidateUndetected.inferredTitle}」の操作`,
-      }),
-    );
-    await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
-
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/scan/candidates/exclude")[0]?.body).toEqual({
-        paths: [candidateUndetected.path],
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByText(`「${candidateUndetected.inferredTitle}」を除外しました`),
-      ).toBeInTheDocument(),
-    );
-    expect(screen.queryByText(candidateUndetected.inferredTitle)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "元に戻す", hidden: true }));
-
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/scan/candidates/exclusions/restore")[0]?.body).toEqual({
-        paths: [candidateUndetected.path],
-      }),
-    );
-    await waitFor(() =>
-      expect(screen.getByText(candidateUndetected.inferredTitle)).toBeInTheDocument(),
-    );
   });
 
   it("新規作品のパスでFilesを、詳細アイコンで作品ページを開く", async () => {

@@ -10,6 +10,8 @@ import type { ScanCandidatesRegisterOutcome } from "../../src/entities/work/api"
 import UnregisteredTab from "../../src/features/scan/ui/scanModal/unregistered/UnregisteredTab";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import * as scanApi from "../../src/features/scan/api";
+import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
+import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import * as workApi from "../../src/entities/work/api";
 import * as scanEntityApi from "../../src/entities/scan/api";
 import * as scanCandidatesCache from "../../src/entities/scan/scanCandidatesCache";
@@ -739,6 +741,30 @@ describe("UnregisteredTab 除外", () => {
     fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
     await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith([candidateA.path]));
     await waitFor(() => expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull());
+  });
+
+  it("候補の除外では作品一覧・値一覧・スマートフォルダーの再取得を行わない", async () => {
+    vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
+    vi.spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly").mockResolvedValue({
+      scanCompleted: true,
+      candidates: [],
+    });
+    const { queryClient } = await renderTab([candidateA, candidateB]);
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    await openRowMenu(candidateA.inferredTitle);
+    await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
+
+    await waitFor(() =>
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: SCAN_QUERY_KEYS.candidateExclusions(),
+      }),
+    );
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["works"] });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({
+      queryKey: SMART_FOLDER_QUERY_KEYS.allGroups(),
+    });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["smartFolderWorks"] });
   });
 
   it("行を除外してトリガーが消えたら、フォーカスは残った隣の行の︙へ移り、行が無くなればパネルへ移る", async () => {
