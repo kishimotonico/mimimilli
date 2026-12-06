@@ -1,6 +1,5 @@
 // 登録・解除・取り込みの状態を、プレビューの作り直しをまたいでパス単位で持つ。
 
-import { useMutationState, type MutationKey } from "@tanstack/react-query";
 import { atom } from "jotai";
 import type { WorkSourceMutationResult } from "@mimimilli/shared";
 import { projectionNoticeMessage } from "../../../entities/work/sourceMutation";
@@ -22,13 +21,7 @@ export const setPendingProjectionAtom = atom(
   },
 );
 
-/** 同じキーの mutation のうち、進行中のものの variables が条件に合うか */
-export function useHasPendingMutation(
-  mutationKey: MutationKey,
-  matches: (variables: unknown) => boolean,
-): boolean {
-  return useMutationState({
-    filters: { mutationKey, status: "pending" },
-    select: (mutation) => matches(mutation.state.variables),
-  }).some(Boolean);
-}
+export const clearPendingProjectionAtom = atom(null, (get, set, path: string) => {
+  const next = new Map(get(pendingProjectionsAtom));
+  if (next.delete(path)) set(pendingProjectionsAtom, next);
+});

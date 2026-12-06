@@ -64,6 +64,7 @@ export interface RootReconfigurationControllerDeps {
   scanJob: { reset: () => void };
   navigateToDefaultRoute: () => void;
   clearScanCandidateLocalState: () => void;
+  clearFilesPendingProjections: () => void;
 }
 
 export interface RootReconfigurationController {
@@ -102,6 +103,7 @@ export function createRootReconfigurationController(
     deps.scanJob.reset,
     deps.navigateToDefaultRoute,
     deps.clearScanCandidateLocalState,
+    deps.clearFilesPendingProjections,
     () => markReconfigurationAffectedQueriesStale(queryClient),
   ];
 

@@ -8,6 +8,7 @@ import { createInitialAppRoute } from "../../entities/navigation/model/appRoute"
 import { RESET } from "jotai/utils";
 import { clearScanCandidateLocalState } from "../../entities/scan/model/atoms";
 import { scanEntrySeenAtom } from "../../features/scan/model/scanEntrySeen";
+import { pendingProjectionsAtom } from "../../features/files/model/filesWorkActionState";
 import { scanJobStoreAtom } from "../../entities/scan/model/scanJobStore";
 import {
   createRootReconfigurationController,
@@ -32,6 +33,7 @@ export function useRootReconfigurationController(): RootReconfigurationControlle
           clearScanCandidateLocalState(store);
           store.set(scanEntrySeenAtom, RESET);
         },
+        clearFilesPendingProjections: () => store.set(pendingProjectionsAtom, new Map()),
       }),
     [queryClient, store, stop],
   );

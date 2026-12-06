@@ -3,12 +3,12 @@ import { AnimatePresence } from "motion/react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { dropFilesSelectionOfAtom } from "../model/filesNavigationActions";
 import {
+  clearPendingProjectionAtom,
   pendingProjectionsAtom,
   REGISTER_PREVIEW_MUTATION_KEY,
   setPendingProjectionAtom,
-  useHasPendingMutation,
 } from "../model/filesWorkActionState";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../../../shared/ui/useToast";
 import { I } from "../../../shared/ui/Icon";
 import Button from "../../../shared/ui/Button";
@@ -104,24 +104,26 @@ export default function FilePreviewWorkActions({
   const [showReassignConfirm, setShowReassignConfirm] = useState(false);
   const pendingProjection = useAtomValue(pendingProjectionsAtom).get(entry.path) ?? null;
   const setPendingProjection = useSetAtom(setPendingProjectionAtom);
-  const entryWorkId = entry.workId;
-  const previewBusy = useHasPendingMutation(
-    REGISTER_PREVIEW_MUTATION_KEY,
-    (path) => path === entry.path,
-  );
-  const createBusy = useHasPendingMutation(
-    WORK_MUTATION_KEYS.register,
-    (body) => (body as { path?: string }).path === entry.path,
-  );
-  const registerBusy = previewBusy || createBusy;
-  const unregisterBusy = useHasPendingMutation(
-    WORK_MUTATION_KEYS.unregister,
-    (workId) => entryWorkId != null && workId === entryWorkId,
-  );
-  const reassignBusy = useHasPendingMutation(
-    WORK_MUTATION_KEYS.reassign,
-    (path) => path === entry.path,
-  );
+  const clearPendingProjection = useSetAtom(clearPendingProjectionAtom);
+  const previewing = useIsMutating({
+    mutationKey: REGISTER_PREVIEW_MUTATION_KEY,
+    predicate: (mutation) => mutation.state.variables === entry.path,
+  });
+  const creating = useIsMutating({
+    mutationKey: WORK_MUTATION_KEYS.register,
+    predicate: (mutation) => (mutation.state.variables as { path?: string }).path === entry.path,
+  });
+  const unregistering = useIsMutating({
+    mutationKey: WORK_MUTATION_KEYS.unregister,
+    predicate: (mutation) => entry.workId != null && mutation.state.variables === entry.workId,
+  });
+  const reassigning = useIsMutating({
+    mutationKey: WORK_MUTATION_KEYS.reassign,
+    predicate: (mutation) => mutation.state.variables === entry.path,
+  });
+  const registerBusy = previewing + creating > 0;
+  const unregisterBusy = unregistering > 0;
+  const reassignBusy = reassigning > 0;
 
   const unregisterMutation = useUnregisterWorkMutation();
   const unregister = async (workId: string) => {
@@ -132,6 +134,7 @@ export default function FilePreviewWorkActions({
       return;
     }
     setShowUnregisterConfirm(false);
+    clearPendingProjection(entry.path);
     await onWorkRegistered?.();
   };
 
