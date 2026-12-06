@@ -52,8 +52,12 @@ class FakeAudio extends EventTarget {
     this.srcAssignments.push(value);
     // 実ブラウザの HTMLMediaElement は src 再代入（resource selection algorithm）で
     // 再生位置がリセットされ、pause イベントを発火せずに paused が true に戻る。
+    const positionChanged = this.currentTime !== 0;
     this.currentTime = 0;
     this.paused = true;
+    if (positionChanged) {
+      queueMicrotask(() => this.dispatchEvent(new Event("timeupdate")));
+    }
     queueMicrotask(() => {
       if (this.value === value) this.dispatchEvent(new Event("loadedmetadata"));
     });
@@ -545,6 +549,9 @@ describe("usePlayer adapters", () => {
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
     act(() => result.current.player.play(work, [track], 0, playlistId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
+    act(() => result.current.player.pause());
+    expect(resumeSaves().filter((save) => save.workId === work.id)).toHaveLength(1);
+    act(() => result.current.player.resume());
     act(() => latestAudio().playToEnd());
     api.clear();
 
@@ -554,7 +561,10 @@ describe("usePlayer adapters", () => {
     });
     act(() => result.current.player.stop());
 
-    expect(resumeSaves().filter((save) => save.workId === work.id)).toHaveLength(0);
+    const savedOffsets = resumeSaves()
+      .filter((save) => save.workId === work.id)
+      .map((save) => (save.body as { offsetSec: number }).offsetSec);
+    expect(savedOffsets.every((offsetSec) => offsetSec === 0)).toBe(true);
   });
 
   it("ロード失敗は再開位置を上書きせず、再試行は元の再開位置から始まる", async () => {
@@ -576,6 +586,30 @@ describe("usePlayer adapters", () => {
 
     await waitFor(() => expect(latestAudio().currentTime).toBe(15));
     expect(resumeSaves()).toHaveLength(0);
+  });
+
+  it("別作品の再生中に続きから開いて失敗しても、src差し替えのtimeupdateで再開位置が消えず再試行で復元される", async () => {
+    const resumableWork = buildWork({
+      id: "other-work",
+      defaultPlaylistId: playlistId,
+      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
+      resume: { playlistId, trackId: track.id, offsetSec: 15 },
+    });
+    const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
+    act(() => result.current.player.play(work, [track], 0, playlistId));
+    await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
+    latestAudio().currentTime = 30;
+
+    await act(async () => {
+      result.current.player.playWithResume(resumableWork);
+      latestAudio().dispatchEvent(new Event("error"));
+      await Promise.resolve();
+    });
+    expect(result.current.currentTime).toBe(15);
+
+    act(() => result.current.player.retryPlayback());
+
+    await waitFor(() => expect(latestAudio().currentTime).toBe(15));
   });
 
   it("end を持たないトラックが終端で次曲へ自動で進む", async () => {

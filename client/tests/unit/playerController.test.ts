@@ -468,6 +468,7 @@ describe("PlayerController scenarios", () => {
     it("最終トラックの仮想終端で停止し、重複した終端通知は無視する", () => {
       const last = scenario([
         { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
         { type: "audioPlaying" },
       ]).state;
       const ended = reducePlayer(last, { type: "audioTimeChanged", audioSec: 60 });
@@ -502,6 +503,7 @@ describe("PlayerController scenarios", () => {
     it("終端で止まったトラックを再生し直すと先頭へ戻す", () => {
       const last = scenario([
         { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
         { type: "audioPlaying" },
         { type: "audioTimeChanged", audioSec: 60 },
       ]).state;
@@ -520,6 +522,7 @@ describe("PlayerController scenarios", () => {
     it("終端に達していない時刻更新でtrackEndedを解除する", () => {
       const last = scenario([
         { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
         { type: "audioTimeChanged", audioSec: 60 },
         { type: "audioTimeChanged", audioSec: 40 },
       ]).state;
@@ -531,6 +534,7 @@ describe("PlayerController scenarios", () => {
     it("loop時の仮想終端はtrackEndedを立てず、区間先頭へ戻して再生を続ける", () => {
       const result = scenario([
         { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
         { type: "loopChanged", loop: true },
         { type: "audioTimeChanged", audioSec: 60 },
       ]);
@@ -546,6 +550,7 @@ describe("PlayerController scenarios", () => {
     it("A-Bリピートの戻り先シークを区間終端の終了判定より優先する", () => {
       const result = scenario([
         { type: "startRequested", item: item() },
+        { type: "audioReady" },
         { type: "abPointSet", point: "a", positionSec: 10 },
         { type: "abPointSet", point: "b", positionSec: 30 },
         { type: "audioTimeChanged", audioSec: 30 },
@@ -566,6 +571,7 @@ describe("PlayerController scenarios", () => {
       };
       const result = scenario([
         { type: "startRequested", item: fileItem },
+        { type: "audioReady" },
         { type: "audioDurationChanged", durationSec: 90 },
         { type: "audioTimeChanged", audioSec: 12 },
       ]);

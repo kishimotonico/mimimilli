@@ -311,7 +311,7 @@ function finishTrack(state: PlayerControllerState, virtualEnd: boolean): PlayerT
 
 function reduceAudioTimeChanged(state: PlayerControllerState, audioSec: number): PlayerTransition {
   const loaded = state.loaded;
-  if (!loaded) return { state, commands: [] };
+  if (!loaded || !state.engineReady) return { state, commands: [] };
   const durationSec = getTrackDurationSec(loaded.track, state.fileDurationSec);
   const reachedEnd = hasReachedTrackEnd(audioSec, loaded.track);
   const base = reduceTimeUpdate(
