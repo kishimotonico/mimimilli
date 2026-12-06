@@ -22,7 +22,9 @@ import { resolveAppStartupState } from "./model/resolveAppStartupState";
 import RootConfigurationScreen from "../features/setup/ui/RootConfigurationScreen";
 import StartupErrorScreen from "./ui/StartupErrorScreen";
 import SmartFolderDialogHost from "../features/library/ui/SmartFolderDialogHost";
-import LibrarySidebar from "../features/library/ui/LibrarySidebar";
+import LibrarySidebarSection from "../features/library/ui/LibrarySidebarSection";
+import LibrarySidebarStats from "../features/library/ui/LibrarySidebarStats";
+import SidebarShell from "../shared/ui/sidebar/SidebarShell";
 import { LibraryNavigationProvider } from "../entities/library/model/LibraryNavigationProvider";
 import { WorkBulkActionsProvider } from "../widgets/work-list/ui/WorkBulkActionsProvider";
 import GlobalToast from "./ui/GlobalToast";
@@ -174,7 +176,11 @@ export default function App() {
           <AppShell
             topBar={<TopBar />}
             addressBar={<AddressBar />}
-            sidebar={<LibrarySidebar />}
+            sidebar={
+              <SidebarShell label="ライブラリ" footer={<LibrarySidebarStats />}>
+                <LibrarySidebarSection />
+              </SidebarShell>
+            }
             body={<AppBody />}
             layer={<FocusMode />}
             transportBar={<PlayerDock />}

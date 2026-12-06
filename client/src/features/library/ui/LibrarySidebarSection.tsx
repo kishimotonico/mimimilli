@@ -1,9 +1,6 @@
 import { useAtomValue, useSetAtom } from "jotai";
-import { useQuery } from "@tanstack/react-query";
 import { appModeAtom, setAppModeAtom } from "../../../entities/navigation/model/appRouteStore";
-import { libraryTotalQueryOptions } from "../../../entities/work/libraryTotalQueryOptions";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
-import { computeCollectionStatsDisplay } from "../model/libraryPresentation";
 import { isRefined } from "../model/saveSearch";
 import { useOpenSaveDialog } from "../model/useSaveSearch";
 import type { SmartFolder } from "@mimimilli/shared";
@@ -40,8 +37,8 @@ function selectSidebarState(state: LibraryViewState): SidebarViewState {
   };
 }
 
-/** ライブラリ・作品ページの左に出るサイドバー1本（ADR-0041）。シェルのスロットへ渡す */
-export default function LibrarySidebar() {
+/** ライブラリ・作品ページの左に出るサイドバーの節（ADR-0041）。app が SidebarShell に入れて組み立てる */
+export default function LibrarySidebarSection() {
   const sidebar = useLibraryViewSelect(selectSidebarState, shallowEqual);
   const actions = useLibraryActions();
   const bulk = useWorkBulkActions();
@@ -49,13 +46,6 @@ export default function LibrarySidebar() {
   const mode = useAtomValue(appModeAtom);
   const setAppMode = useSetAtom(setAppModeAtom);
   const { tagPrefixes } = useTagPrefixes();
-  const totalQuery = useQuery(libraryTotalQueryOptions);
-  const stats = computeCollectionStatsDisplay(
-    totalQuery.isLoading,
-    totalQuery.isError,
-    totalQuery.data?.total,
-    totalQuery.data?.stats,
-  );
 
   const folders: SidebarFolders =
     sidebar.status === "ready"
@@ -72,7 +62,6 @@ export default function LibrarySidebar() {
       activeFolderId={activeFolderId}
       activeGroup={ready?.activeGroup ?? null}
       tagPrefixes={tagPrefixes}
-      stats={stats}
       filtered={ready?.filtered ?? false}
       onSaveSearch={openSaveDialog}
       onOpenFolder={(folderId) => {

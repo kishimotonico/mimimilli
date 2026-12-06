@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import LibrarySidebar from "../../src/features/library/ui/LibrarySidebar";
+import LibrarySidebarSection from "../../src/features/library/ui/LibrarySidebarSection";
 import LibraryView from "../../src/features/library/ui/LibraryView";
 import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
@@ -25,7 +25,7 @@ function renderLibrary() {
           createElement(
             LibraryNavigationProvider,
             null,
-            createElement(LibrarySidebar),
+            createElement(LibrarySidebarSection),
             createElement(LibraryView, { dockedBarActive: false }),
           ),
         ),

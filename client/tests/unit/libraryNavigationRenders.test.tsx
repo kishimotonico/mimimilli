@@ -9,7 +9,7 @@ import LibraryBreadcrumbs from "../../src/features/library/ui/LibraryBreadcrumbs
 import LibraryGridControls from "../../src/features/library/ui/LibraryGridControls";
 import LibrarySortMenu from "../../src/features/library/ui/LibrarySortMenu";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import LibrarySidebar from "../../src/features/library/ui/LibrarySidebar";
+import LibrarySidebarSection from "../../src/features/library/ui/LibrarySidebarSection";
 import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
 import {
   openLibraryFolderAtom,
@@ -59,7 +59,7 @@ async function renderParts() {
       <JotaiProvider store={store}>
         <LibraryNavigationProvider>
           {profiled("topBar", <TopBar />)}
-          {profiled("sidebar", <LibrarySidebar />)}
+          {profiled("sidebar", <LibrarySidebarSection />)}
           {profiled("breadcrumbs", <LibraryBreadcrumbs />)}
           {profiled("gridControls", <LibraryGridControls />)}
           {profiled("sortMenu", <LibrarySortMenu />)}
