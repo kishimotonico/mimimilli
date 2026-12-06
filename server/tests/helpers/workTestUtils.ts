@@ -119,17 +119,28 @@ export function coverFieldsFromCover(cover: Cover): {
   return { coverKind: "measured", coverImage: cover.image };
 }
 
+/** ファイルを伴わないテスト作品のカバー元ファイルの stat */
+export const TEST_COVER_SOURCE = { size: 1024, mtimeMs: 1_700_000_000_000 };
+
 export function upsertTestWork(
   catalog: CatalogWorkRepository,
   user: UserWorkStateRepository,
   work: WorkRecord,
   metaPath?: string,
+  coverSource: { size: number; mtimeMs: number } = TEST_COVER_SOURCE,
 ): void {
   const { coverKind, coverImage } = coverFieldsFromCover(work.cover);
   user.upsertWorkUserState({ ...work, coverKind, coverImage });
   catalog.upsertWorkCatalog(
     { ...work, coverKind, coverImage },
-    { metaPath: metaPath ?? folderMetaPath(work.physicalPath) },
+    {
+      metaPath: metaPath ?? folderMetaPath(work.physicalPath),
+      cover: {
+        image: coverImage,
+        dimensions: work.cover?.dimensions ?? null,
+        source: work.cover ? { size: coverSource.size, mtimeMs: coverSource.mtimeMs } : null,
+      },
+    },
   );
 }
 

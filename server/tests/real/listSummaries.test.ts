@@ -215,7 +215,7 @@ test("listSummaries: 寸法未計測カバーの作品IDを返す", (t) => {
   user.upsertWorkUserState(unmeasured);
   catalog.upsertWorkCatalog(unmeasured, {
     metaPath: folderMetaPath(unmeasured.physicalPath),
-    cover: { image: "cover.jpg", dimensions: null },
+    cover: { image: "cover.jpg", dimensions: null, source: null },
   });
   assert.deepEqual(query.listSummaries().unmeasuredCovers, ["w-unmeasured"]);
 });
@@ -229,7 +229,7 @@ test("listSummaries: skipped になる行は unmeasuredCovers に載らない", 
   user.upsertWorkUserState(unmeasured);
   catalog.upsertWorkCatalog(unmeasured, {
     metaPath: folderMetaPath(unmeasured.physicalPath),
-    cover: { image: "cover.jpg", dimensions: null },
+    cover: { image: "cover.jpg", dimensions: null, source: null },
   });
   db.catalog.update(works).set({ status: "unknown" }).where(eq(works.id, unmeasured.id)).run();
 

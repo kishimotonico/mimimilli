@@ -96,6 +96,8 @@ export const JOINED_WORKS_SELECT = `
     works.cover_image AS coverImage,
     works.cover_width AS coverWidth,
     works.cover_height AS coverHeight,
+    works.cover_source_size AS coverSourceSize,
+    works.cover_source_mtime_ms AS coverSourceMtimeMs,
     works.default_playlist_id AS defaultPlaylistId,
     works.created_at AS createdAt,
     works.status,
@@ -140,9 +142,11 @@ export function groupValueSql(baseSelect: string, groupSort: GroupSortId): strin
     WITH base AS (${baseSelect}),
     ranked_covers AS (
       SELECT value, work_id, cover_image, cover_width, cover_height,
+             cover_source_size, cover_source_mtime_ms,
              ROW_NUMBER() OVER (PARTITION BY value ORDER BY added_at DESC, work_id ASC) AS rn
       FROM base
       WHERE cover_image IS NOT NULL AND cover_width IS NOT NULL AND cover_height IS NOT NULL
+        AND cover_source_size IS NOT NULL AND cover_source_mtime_ms IS NOT NULL
     ),
     covers_agg AS (
       SELECT value,
@@ -150,7 +154,9 @@ export function groupValueSql(baseSelect: string, groupSort: GroupSortId): strin
                json_object(
                  'workId', work_id,
                  'image', cover_image,
-                 'dimensions', json_object('width', cover_width, 'height', cover_height)
+                 'dimensions', json_object('width', cover_width, 'height', cover_height),
+                 'sourceSize', cover_source_size,
+                 'sourceMtimeMs', cover_source_mtime_ms
                )
                ORDER BY rn
              ) AS covers_json

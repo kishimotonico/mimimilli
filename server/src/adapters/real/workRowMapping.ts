@@ -45,6 +45,8 @@ export type SummaryRow = Pick<
   | "coverImage"
   | "coverWidth"
   | "coverHeight"
+  | "coverSourceSize"
+  | "coverSourceMtimeMs"
   | "status"
   | "physicalPath"
   | "metaPath"
@@ -68,6 +70,8 @@ export type RawWorkListRow = {
   coverImage: string | null;
   coverWidth: number | null;
   coverHeight: number | null;
+  coverSourceSize: number | null;
+  coverSourceMtimeMs: number | null;
   status: WorkSummary["status"];
   totalDurationSec: number | null;
   trackCount: number;
@@ -100,6 +104,8 @@ export interface ScanWorkState {
 export interface CoverColumns {
   image: string | null;
   dimensions: { width: number; height: number } | null;
+  /** 寸法を測ったときの元ファイルの stat。dimensions と同時に null */
+  source: { size: number; mtimeMs: number } | null;
 }
 
 export interface CoverLocation {
@@ -189,13 +195,6 @@ function relativePathOfRow(
   }
 }
 
-export function coverColumnsFromWork(work: Pick<Work, "cover" | "coverImage">): CoverColumns {
-  return {
-    image: work.coverImage,
-    dimensions: work.cover?.dimensions ?? null,
-  };
-}
-
 export function defaultPlaylistOf<P extends { id: string; tracks: unknown[] }>(
   row: Pick<CatalogWorkRow, "id" | "defaultPlaylistId">,
   playlists: P[],
@@ -222,13 +221,7 @@ export function validateWorkRow(
     {
       id: row.id,
       title: row.title,
-      cover: coverDtoFromColumns(
-        row.id,
-        workPlacementOf(row.metaPath),
-        row.coverImage,
-        row.coverWidth,
-        row.coverHeight,
-      ),
+      cover: coverDtoFromColumns(row.id, row),
       status: row.status,
       placementKind: workPlacementOf(row.metaPath).kind,
       physicalPath: row.physicalPath,
@@ -259,13 +252,7 @@ export function rowToWorkListItem(
     {
       id: row.id,
       title: row.title,
-      cover: coverDtoFromColumns(
-        row.id,
-        workPlacementOf(row.metaPath),
-        row.coverImage,
-        row.coverWidth,
-        row.coverHeight,
-      ),
+      cover: coverDtoFromColumns(row.id, row),
       status: row.status,
       placementKind: workPlacementOf(row.metaPath).kind,
       totalDurationSec: row.totalDurationSec,
@@ -346,13 +333,7 @@ export function rowToWork(
     ? row.totalDurationSec
     : sumDefaultPlaylistDuration(row, playlists);
   const coverFields = coverFieldsFromColumns(row.coverImage, row.coverWidth, row.coverHeight);
-  const cover = coverDtoFromColumns(
-    row.id,
-    placement,
-    row.coverImage,
-    row.coverWidth,
-    row.coverHeight,
-  );
+  const cover = coverDtoFromColumns(row.id, row);
   return parseRecord(
     workSchema,
     {

@@ -140,22 +140,24 @@ async function assembleWorkForUpsert(
   const id = meta.id;
   checkAbort();
 
-  const cover: CoverColumns = { image: meta.coverImage, dimensions: null };
+  const cover: CoverColumns = { image: meta.coverImage, dimensions: null, source: null };
   let coverErrors = 0;
   if (meta.coverImage) {
     const file = resolveRegularFileWithin(mediaRoot, join(mediaRoot, meta.coverImage));
     const dimensions = file && (await measureCover(file.absolutePath));
     checkAbort();
-    if (dimensions) cover.dimensions = dimensions;
-    else coverErrors += 1;
+    if (file && dimensions) {
+      cover.dimensions = dimensions;
+      cover.source = { size: file.size, mtimeMs: file.mtimeMs };
+    } else coverErrors += 1;
   }
-  const workCover: Cover = coverDtoFromColumns(
-    id,
-    placement.placement,
-    cover.image,
-    cover.dimensions?.width ?? null,
-    cover.dimensions?.height ?? null,
-  );
+  const workCover: Cover = coverDtoFromColumns(id, {
+    coverImage: cover.image,
+    coverWidth: cover.dimensions?.width ?? null,
+    coverHeight: cover.dimensions?.height ?? null,
+    coverSourceSize: cover.source?.size ?? null,
+    coverSourceMtimeMs: cover.source?.mtimeMs ?? null,
+  });
   const { coverKind, coverImage } = coverFieldsFromColumns(
     cover.image,
     cover.dimensions?.width ?? null,

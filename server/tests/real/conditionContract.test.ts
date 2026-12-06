@@ -241,7 +241,11 @@ async function createAdapters(): Promise<Adapters> {
   await configureRoot(real, root);
   const db = openDb({ kind: "files", catalogPath, userPath });
   const { catalog, user } = createWorkRepos(db);
-  for (const item of datasetItems()) upsertTestWork(catalog, user, fullWork(item));
+  for (const item of datasetItems()) {
+    const work = fullWork(item);
+    const source = work.cover && statSync(join(work.physicalPath, work.cover.image));
+    upsertTestWork(catalog, user, work, undefined, source ?? undefined);
+  }
   db.sqlite
     .query(
       "INSERT INTO user.work_states (work_id, added_at, bookmarked, last_played_at) VALUES (?, ?, 1, NULL)",

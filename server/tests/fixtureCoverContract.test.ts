@@ -76,7 +76,7 @@ test("fixtureとreal: カバー列が unmeasured のとき編集用契約が同�
   user.upsertWorkUserState(work);
   catalog.upsertWorkCatalog(work, {
     metaPath: folderMetaPath(work.physicalPath),
-    cover: { image: "cover.jpg", dimensions: null },
+    cover: { image: "cover.jpg", dimensions: null, source: null },
   });
 
   const realWork = await getTestWork(db, REAL_UNMEASURED_ID);

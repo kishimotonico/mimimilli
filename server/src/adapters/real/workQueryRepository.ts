@@ -70,8 +70,12 @@ import {
   type WorkRow,
   PersistentDataError,
 } from "./workRowMapping.ts";
-import { statCoverSource } from "./coverDto.ts";
 import { deriveCoverVersion } from "../../adapter/media.ts";
+
+type GroupValueCoverJson = Omit<GroupValueItem["covers"][number], "version"> & {
+  sourceSize: number;
+  sourceMtimeMs: number;
+};
 
 const queryWorksLogger = getCategoryLogger("http");
 
@@ -82,6 +86,8 @@ const WORK_LIST_ROW_SELECT = `
           works.cover_image AS coverImage,
           works.cover_width AS coverWidth,
           works.cover_height AS coverHeight,
+          works.cover_source_size AS coverSourceSize,
+          works.cover_source_mtime_ms AS coverSourceMtimeMs,
           works.status,
           works.total_duration_sec AS totalDurationSec,
           works.track_count AS trackCount,
@@ -239,6 +245,8 @@ export class WorkQueryRepository {
         works.cover_image AS coverImage,
         works.cover_width AS coverWidth,
         works.cover_height AS coverHeight,
+        works.cover_source_size AS coverSourceSize,
+        works.cover_source_mtime_ms AS coverSourceMtimeMs,
         works.status,
         works.physical_path AS physicalPath,
         works.meta_path AS metaPath,
@@ -636,6 +644,8 @@ export class WorkQueryRepository {
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
+                   works.cover_source_size AS cover_source_size,
+                   works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    substr(work_states.added_at, 1, 4) AS sort_key
             FROM main.works
             INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
@@ -658,6 +668,8 @@ export class WorkQueryRepository {
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
+                   works.cover_source_size AS cover_source_size,
+                   works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    tags.search_key AS sort_key
             FROM main.works
             INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
@@ -686,6 +698,8 @@ export class WorkQueryRepository {
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
+                   works.cover_source_size AS cover_source_size,
+                   works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    tags.value_sort_key AS sort_key
             FROM main.works
             INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
@@ -699,12 +713,6 @@ export class WorkQueryRepository {
         .all(groupBy.prefix, ...bindings) as GroupValueRow[];
     }
 
-    const versions = this.groupValueCoverVersions(
-      rows.flatMap((row) =>
-        (JSON.parse(row.coversJson) as Array<{ workId: string }>).map((cover) => cover.workId),
-      ),
-    );
-
     return rows.map((row) => ({
       value: row.value,
       sortKey: row.sortKey,
@@ -712,36 +720,16 @@ export class WorkQueryRepository {
       lastPlayedAt: row.lastPlayedAt,
       count: row.count,
       durationSec: row.durationSec,
-      covers: (
-        JSON.parse(row.coversJson) as Array<Omit<GroupValueItem["covers"][number], "version">>
-      ).flatMap((cover) => {
-        const version = versions.get(cover.workId);
-        return version === undefined ? [] : [{ ...cover, version }];
-      }),
+      covers: (JSON.parse(row.coversJson) as GroupValueCoverJson[]).map(
+        ({ sourceSize, sourceMtimeMs, ...cover }) => ({
+          ...cover,
+          version: deriveCoverVersion(cover.workId, undefined, {
+            size: sourceSize,
+            mtimeMs: sourceMtimeMs,
+          }),
+        }),
+      ),
     }));
-  }
-
-  private groupValueCoverVersions(workIds: string[]): Map<string, string> {
-    const uniqueIds = [...new Set(workIds)];
-    const versions = new Map<string, string>();
-    if (uniqueIds.length === 0) return versions;
-
-    for (let i = 0; i < uniqueIds.length; i += SQLITE_IN_CHUNK_SIZE) {
-      const idsChunk = uniqueIds.slice(i, i + SQLITE_IN_CHUNK_SIZE);
-      const locationRows = this.db.sqlite
-        .query(
-          `SELECT id, meta_path AS metaPath, cover_image AS coverImage
-           FROM main.works WHERE id IN (${inClausePlaceholders(idsChunk.length)})`,
-        )
-        .all(...idsChunk) as Array<{ id: string; metaPath: string; coverImage: string }>;
-      for (const row of locationRows) {
-        const source = statCoverSource(workPlacementOf(row.metaPath), row.coverImage);
-        if (source) {
-          versions.set(row.id, deriveCoverVersion(row.id, undefined, source));
-        }
-      }
-    }
-    return versions;
   }
 
   getCoverLocation(id: string) {

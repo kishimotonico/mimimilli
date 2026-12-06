@@ -33,12 +33,7 @@ import {
   workTags,
   works,
 } from "./catalogSchema.ts";
-import {
-  coverColumnsFromWork,
-  defaultPlaylistOf,
-  type CoverColumns,
-  type WorkRow,
-} from "./workRowMapping.ts";
+import { defaultPlaylistOf, type CoverColumns, type WorkRow } from "./workRowMapping.ts";
 
 export class CatalogWorkRepository {
   private readonly db: Db;
@@ -219,13 +214,13 @@ export class CatalogWorkRepository {
     options: {
       metaPath: string;
       revisions?: { sourceRevision: string; projectionRevision: string; mediaRevision: string };
-      cover?: CoverColumns;
+      cover: CoverColumns;
     },
   ): void {
     const trackCount =
       defaultPlaylistOf({ id: work.id, defaultPlaylistId: work.defaultPlaylistId }, work.playlists)
         ?.tracks.length ?? 0;
-    const cover = options.cover ?? coverColumnsFromWork(work);
+    const { cover } = options;
     const values: typeof works.$inferInsert = {
       id: work.id,
       title: work.title,
@@ -233,6 +228,8 @@ export class CatalogWorkRepository {
       coverImage: cover.image,
       coverWidth: cover.dimensions?.width ?? null,
       coverHeight: cover.dimensions?.height ?? null,
+      coverSourceSize: cover.source?.size ?? null,
+      coverSourceMtimeMs: cover.source?.mtimeMs ?? null,
       defaultPlaylistId: work.defaultPlaylistId,
       createdAt: work.createdAt,
       status: work.status,
@@ -305,6 +302,8 @@ export class CatalogWorkRepository {
       set.coverImage = patch.cover.image;
       set.coverWidth = patch.cover.dimensions?.width ?? null;
       set.coverHeight = patch.cover.dimensions?.height ?? null;
+      set.coverSourceSize = patch.cover.source?.size ?? null;
+      set.coverSourceMtimeMs = patch.cover.source?.mtimeMs ?? null;
     }
     if (patch.urls !== undefined) set.urlsJson = JSON.stringify(patch.urls);
     if (Object.keys(set).length > 0) {
