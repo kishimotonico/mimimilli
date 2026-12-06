@@ -16,7 +16,7 @@ import {
 import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runScan } from "../helpers/scanLibrary.ts";
 
@@ -138,6 +138,9 @@ test("取得は取得ジョブ・fetch-by-code・作品の取得の3経路で、
   assert.equal(coverCalls.length, 3);
   await adapter.fetchDlsiteProduct("RJ000001", { force: false });
   assert.equal(coverCalls.length, 3);
+  // 先取りはキャッシュだけで、作品フォルダーへは適用しない
+  const workFolder = (await adapter.getWork(lib.existingWorkId))!.physicalPath;
+  assert.equal(existsSync(join(workFolder, "dlsite_cover.jpg")), false);
 });
 
 test("カバーの取得に失敗しても取得結果は成功のままで、同期経路もそのまま成功を返す", async (t) => {

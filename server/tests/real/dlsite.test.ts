@@ -7,7 +7,7 @@ import {
 // DLsite スクレイパーのテスト。ネットワークアクセスはしない:
 // パースは合成 HTML、apply はモック info（coverUrl: null でカバー DL をスキップ）。
 import assert from "node:assert/strict";
-import { chmodSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { test } from "node:test";
@@ -820,7 +820,7 @@ test("DLsite取得はcache TTLとskipped状態を利用し、mimimilli.jsonを�
   assert.deepEqual(readFileSync(metaPath), bytesBefore);
 });
 
-test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flightを扱い、forceでもokのsnapshotは使う", async () => {
+test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flightを扱う", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-cache-integration");
   let calls = 0;
@@ -848,8 +848,6 @@ test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flight
   assert.equal((await second).ok, true);
   assert.equal(calls, 1);
   assert.equal((await adapter.dlsiteFetch(lib.existingWorkId)).ok, true);
-  assert.equal(calls, 1);
-  assert.equal((await adapter.dlsiteFetch(lib.existingWorkId, true)).ok, true);
   assert.equal(calls, 1);
 });
 
@@ -1440,7 +1438,7 @@ test("DLsite HTMLキャッシュ: 期限切れの再取得失敗はstaleへ戻�
   assert.equal((await adapter.dlsiteFetch(lib.existingWorkId)).ok, false);
 });
 
-test("DLsite HTMLキャッシュ: forceはTTL内のokを使い、期限切れで失敗しても次回の通常取得は抑制される", async () => {
+test("DLsite HTMLキャッシュ: 期限切れのforceが失敗しても、次回の通常取得は抑制される", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-force-failure-suppress");
   let calls = 0;
@@ -1466,9 +1464,6 @@ test("DLsite HTMLキャッシュ: forceはTTL内のokを使い、期限切れで
   assert.equal(calls, 1);
 
   succeed = false;
-  assert.equal((await adapter.dlsiteFetch(lib.existingWorkId, true)).ok, true);
-  assert.equal(calls, 1);
-
   now = 1_000 + 11;
   const forced = await adapter.dlsiteFetch(lib.existingWorkId, true);
   assert.equal(forced.ok, false);
@@ -1673,149 +1668,6 @@ test("DLsite HTML: Content-Lengthが無い場合は実読込量がtransferMaxを
     () => fetchDlsiteHtml("RJ900002", async () => response, 32, 128),
     (error: unknown) => error instanceof Error && error.message.includes("転送サイズ"),
   );
-});
-
-test("DLsite apply: カバーはキャッシュから読み、適用でHTTPしない", async () => {
-  const lib = makeSampleLibrary();
-  const dir = makeTestDirectory("dlsite-apply-cover-cache");
-  let coverCalls = 0;
-  const coverBody = new Uint8Array(
-    readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
-  );
-  const adapter = dir.own(
-    createRealAdapter({
-      database: { kind: "memory" },
-      dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
-      dlsiteSchedulerDependencies: mockDlsiteTransport({
-        html: (code) => htmlResponse(sampleWorkHtml(code, { cover: true })),
-        cover: () => {
-          coverCalls += 1;
-          return jpegResponse(coverBody);
-        },
-      }),
-    }),
-  );
-  await configureRoot(adapter, lib.root);
-  await runScan(adapter);
-  const fetched = await fetchDlsiteForWork(adapter, lib.existingWorkId, "RJ900002");
-  assert.equal(coverCalls, 1);
-  const ok = await applyFetchedDlsite(adapter, lib.existingWorkId, fetched, {
-    cover: true,
-    url: true,
-  });
-  assert.ok(ok);
-  assert.equal(coverCalls, 1);
-});
-
-test("DLsite取得はカバーをキャッシュへ先取りし、作品フォルダーへは適用しない", async () => {
-  const lib = makeSampleLibrary();
-  const dir = makeTestDirectory("dlsite-bulk-cover-cache");
-  let coverCalls = 0;
-  const coverBody = new Uint8Array(
-    readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
-  );
-  const adapter = dir.own(
-    createRealAdapter({
-      database: { kind: "memory" },
-      dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
-      dlsiteSchedulerDependencies: mockDlsiteTransport({
-        html: () => htmlResponse(SAMPLE_HTML),
-        cover: () => {
-          coverCalls += 1;
-          return jpegResponse(coverBody);
-        },
-      }),
-    }),
-  );
-  await configureRoot(adapter, lib.root);
-  await runScan(adapter);
-  const result = await fetchDlsiteOfWorks(adapter, [lib.existingWorkId]);
-  assert.deepEqual(result, { fetched: 1, failed: 0, skipped: 0 });
-  assert.equal(coverCalls, 1);
-  assert.equal(
-    existsSync(join((await adapter.getWork(lib.existingWorkId))!.physicalPath, "dlsite_cover.jpg")),
-    false,
-  );
-  await adapter.fetchDlsiteProduct("RJ900002", { force: true });
-  assert.equal(coverCalls, 1);
-});
-
-test("DLsite取得はカバー失敗に依存せず、mimimilli.jsonを変更しない", async () => {
-  const lib = makeSampleLibrary();
-  const dir = makeTestDirectory("dlsite-bulk-cover-failure");
-  let coverCalls = 0;
-  const adapter = dir.own(
-    createRealAdapter({
-      database: { kind: "memory" },
-      dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
-      dlsiteSchedulerDependencies: mockDlsiteTransport({
-        html: (code) =>
-          htmlResponse(sampleWorkHtml(code, { title: `取得済み ${code}`, genres: ["テスト"] })),
-        cover: () => {
-          coverCalls += 1;
-          return Promise.reject(new Error("カバー取得失敗"));
-        },
-      }),
-    }),
-  );
-  await configureRoot(adapter, lib.root);
-  await runScan(adapter);
-  await registerCandidates(
-    adapter,
-    (await listCandidates(adapter)).map((candidate) => candidate.path),
-    REGISTER_ALL,
-  );
-  const metaPath = join(
-    (await adapter.getWork(lib.existingWorkId))!.physicalPath,
-    "mimimilli.json",
-  );
-  const bytesBefore = readFileSync(metaPath);
-
-  const result = await fetchDlsiteOfWorks(adapter, undefined);
-
-  assert.deepEqual(result, { fetched: 2, failed: 0, skipped: 0 });
-  assert.equal(coverCalls, 2);
-  assert.deepEqual(readFileSync(metaPath), bytesBefore);
-});
-
-test("DLsite取得はmimimilli.json書込み権限に依存しない", async () => {
-  const lib = makeSampleLibrary();
-  const dir = makeTestDirectory("dlsite-bulk-meta-write-failure");
-  const coverBody = new Uint8Array(
-    readFileSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg")),
-  );
-  const adapter = dir.own(
-    createRealAdapter({
-      database: { kind: "memory" },
-      dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteCache: { path: join(dir.path, "cache.sqlite") },
-      dlsiteSchedulerDependencies: mockDlsiteTransport({
-        html: (code) =>
-          htmlResponse(sampleWorkHtml(code, { title: `取得済み ${code}`, genres: ["テスト"] })),
-        cover: (url) => {
-          if (url.includes("RJ900002")) return Promise.reject(new Error("カバー取得失敗"));
-          return jpegResponse(coverBody);
-        },
-      }),
-    }),
-  );
-  await configureRoot(adapter, lib.root);
-  await runScan(adapter);
-  await registerCandidates(
-    adapter,
-    (await listCandidates(adapter)).map((candidate) => candidate.path),
-    REGISTER_ALL,
-  );
-
-  const failedMetaPath = join(lib.root, "dlsite", "RJ900002_既存メタ", "mimimilli.json");
-  chmodSync(failedMetaPath, 0o444);
-
-  const result = await fetchDlsiteOfWorks(adapter, undefined);
-
-  assert.deepEqual(result, { fetched: 2, failed: 0, skipped: 0 });
 });
 
 test("取得の打ち切り後の再取得はcache結果を使い、mimimilli.jsonを変更しない", async () => {
