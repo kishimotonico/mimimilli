@@ -66,8 +66,6 @@ interface WorksSummary {
   isEmpty: boolean;
 }
 
-const NO_SUMMARY: WorksSummary = { total: undefined, isEmpty: false };
-
 function summarizeWorks(cached: InfiniteData<WorksPage, WorksPageParam>): WorksSummary {
   return {
     total: cached.pages[cached.pages.length - 1]?.total,
@@ -89,10 +87,17 @@ export function useLibraryWorksSummary(view: WorksView | null, searchQuery: stri
       }),
     [queryClient, hash],
   );
-  const cached = useSyncExternalStore(subscribe, () =>
-    key ? queryClient.getQueryData<InfiniteData<WorksPage, WorksPageParam>>(key) : undefined,
-  );
-  return useMemo(() => (cached ? summarizeWorks(cached) : NO_SUMMARY), [cached]);
+  const read = () =>
+    key ? queryClient.getQueryData<InfiniteData<WorksPage, WorksPageParam>>(key) : undefined;
+  const total = useSyncExternalStore(subscribe, () => {
+    const cached = read();
+    return cached && summarizeWorks(cached).total;
+  });
+  const isEmpty = useSyncExternalStore(subscribe, () => {
+    const cached = read();
+    return cached ? summarizeWorks(cached).isEmpty : false;
+  });
+  return useMemo(() => ({ total, isEmpty }), [total, isEmpty]);
 }
 
 /** ページを1本の一覧にする。select に渡すので、キャッシュが変わらない限り同じ参照を返す

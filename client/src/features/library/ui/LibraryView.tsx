@@ -107,37 +107,35 @@ function LibraryViewBody({
   const summary = useLibraryWorksSummary(view.kind === "works" ? view : null, debouncedSearchQuery);
 
   return (
-    <>
-      <div className="mll-resultspane" data-results-pane tabIndex={-1}>
-        {
-          // チップ列は結果面の常設ヘッダーとして .mll-results の外に置く。
-          // .mll-results 内側の作品プレビューは絶対配置でスライドインするため、
-          // 同じ .mll-results に同居させるとプレビューの下に隠れて操作できなくなる。
-          // 結果の種類が替わっても DOM（フォーカス）を保つため、分岐の外に1つだけ置く
-          <SelectionChipBand
-            {...band}
-            {...(view.kind === "value-list"
-              ? {
-                  valueList: {
-                    label: getGroupByLabel(view.groupBy, supporting.tagPrefixes),
-                    count: supporting.groupValueItems.length,
-                  },
-                }
-              : { worksTotal: summary.total })}
-          />
-        }
-        {view.kind === "value-list" ? (
-          <ValueListResults view={view} supporting={supporting} />
-        ) : (
-          <WorksResults
-            view={view}
-            summary={summary}
-            debouncedSearchQuery={debouncedSearchQuery}
-            dockedBarActive={dockedBarActive}
-          />
-        )}
-      </div>
-    </>
+    <div className="mll-resultspane" data-results-pane tabIndex={-1}>
+      {
+        // チップ列は結果面の常設ヘッダーとして .mll-results の外に置く。
+        // .mll-results 内側の作品プレビューは絶対配置でスライドインするため、
+        // 同じ .mll-results に同居させるとプレビューの下に隠れて操作できなくなる。
+        // 結果の種類が替わっても DOM（フォーカス）を保つため、分岐の外に1つだけ置く
+        <SelectionChipBand
+          {...band}
+          {...(view.kind === "value-list"
+            ? {
+                valueList: {
+                  label: getGroupByLabel(view.groupBy, supporting.tagPrefixes),
+                  count: supporting.groupValueItems.length,
+                },
+              }
+            : { worksTotal: summary.total })}
+        />
+      }
+      {view.kind === "value-list" ? (
+        <ValueListResults view={view} supporting={supporting} />
+      ) : (
+        <WorksResults
+          view={view}
+          summary={summary}
+          debouncedSearchQuery={debouncedSearchQuery}
+          dockedBarActive={dockedBarActive}
+        />
+      )}
+    </div>
   );
 }
 
