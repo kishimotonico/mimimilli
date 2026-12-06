@@ -4,7 +4,7 @@ import { classifyFile, sortEntries } from "./types";
 
 /** 同一フォルダー内の音声ファイルを表示順でキュー化する */
 export function buildFolderAudioQueue(
-  folderEntries: FsEntry[],
+  folderEntries: readonly FsEntry[],
   startEntry: FsEntry,
 ): { tracks: Track[]; trackIndex: number } {
   const audioFiles = sortEntries(folderEntries).filter((e) => classifyFile(e) === "audio");

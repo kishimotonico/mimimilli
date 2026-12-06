@@ -10,12 +10,7 @@ import {
   useQueryClient,
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
-import {
-  WORKS_DEFAULT_PAGE_SIZE,
-  type GroupValueItem,
-  type WorkIdsResponse,
-  type WorksPage,
-} from "@mimimilli/shared";
+import { WORKS_DEFAULT_PAGE_SIZE, type WorkIdsResponse, type WorksPage } from "@mimimilli/shared";
 import { getSmartFolderWorkIds, getSmartFolderWorks } from "../../../entities/smart-folder/api";
 import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
 import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
@@ -27,7 +22,7 @@ import type { ResolvedLibraryView } from "../../../entities/library/resolveLibra
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
 import { folderWorksKey, folderWorksParams, viewListScopeKey } from "./folderWorksRequest";
 import { bookmarkActiveListHandler } from "./workPatchInvalidation";
-import { useGroupValuesQuery } from "./useGroupValuesQuery";
+import { NO_GROUP_VALUES, useGroupValuesQuery } from "./useGroupValuesQuery";
 
 /** 表示中の一覧の全件の作品IDと、そのうちお気に入りの作品ID */
 export interface WorkIdsSource {
@@ -36,9 +31,6 @@ export interface WorkIdsSource {
   /** 呼んだ時点の全件を取り直して返す */
   fetchAll: () => Promise<WorkIdsResponse>;
 }
-
-/** 値がまだ無い間の値一覧。毎回新しい空配列にしない（表示行の組み直しを避ける） */
-export const NO_GROUP_VALUES: GroupValueItem[] = [];
 
 /** 検索クエリのデバウンス時間。1文字ごとの全件検索発行を間引く */
 const SEARCH_DEBOUNCE_MS = 250;

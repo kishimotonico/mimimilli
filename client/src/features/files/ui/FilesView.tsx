@@ -64,7 +64,7 @@ export default function FilesView() {
   const identityConflictPaths = useIdentityConflictMap();
 
   const handlePlayFile = useCallback(
-    (entry: FsEntry, folderEntries: FsEntry[]) => {
+    (entry: FsEntry, folderEntries: readonly FsEntry[]) => {
       if (classifyFile(entry) !== "audio") return;
       const { tracks, trackIndex } = buildFolderAudioQueue(folderEntries, entry);
       if (tracks.length === 0) return;

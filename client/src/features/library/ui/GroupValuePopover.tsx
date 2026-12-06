@@ -6,8 +6,11 @@ import {
   useMotionPopover,
 } from "../../../shared/ui/popover/MotionPopover";
 import type { HoverGroupPanelHandlers } from "../../../shared/lib/useHoverGroupCoordinator";
-import { NO_GROUP_VALUES } from "../model/useLibraryQueries";
-import { useGroupValuesQuery, type GroupValueScope } from "../model/useGroupValuesQuery";
+import {
+  NO_GROUP_VALUES,
+  useGroupValuesQuery,
+  type GroupValueScope,
+} from "../model/useGroupValuesQuery";
 import GroupValueQuickList from "./GroupValueQuickList";
 
 interface GroupValueListProps {

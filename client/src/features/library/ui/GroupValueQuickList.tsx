@@ -38,7 +38,7 @@ interface GroupValueQuickListProps {
   /** 表示用のグループ分けのラベル。呼び出し側が tagPrefixes を解決して渡す
    *  （getGroupByLabel(groupBy) を tagPrefixes なしで呼ぶと未登録prefixでIDがそのまま出るため） */
   groupByLabel: string;
-  items: GroupValueItem[];
+  items: readonly GroupValueItem[];
   /** 今の並び。サーバーがこの順で返す。開いている間だけの一時状態で、保存はしない */
   sort: GroupSortId;
   onSortChange: (sort: GroupSortId) => void;

@@ -22,7 +22,7 @@ interface GroupValueListProps {
   /** 解決済みの今の値の並び */
   sort: GroupSortId;
   onSortChange: (sort: GroupSortId) => void;
-  groupValueItems: GroupValueItem[];
+  groupValueItems: readonly GroupValueItem[];
   tagPrefixes: TagPrefix[];
   isGroupValuesLoading?: boolean;
   isGroupValuesError?: boolean;

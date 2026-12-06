@@ -12,12 +12,12 @@ import { isFilesSelectionMissing, rootLabel, type FileLoadError, type FsEntry } 
 import { workspacePath } from "@mimimilli/shared";
 
 /** 一覧がまだ無い間の entries。毎回新しい空配列にしない（並べ替えの結果と行の参照を保つため） */
-const NO_ENTRIES: FsEntry[] = [];
+const NO_ENTRIES: readonly FsEntry[] = [];
 
 export interface FilesBrowse {
   nav: FilesNav;
   /** カレントディレクトリ直下のエントリ */
-  entries: FsEntry[];
+  entries: readonly FsEntry[];
   isPending: boolean;
   isError: boolean;
   /** 404（対象フォルダーが存在しない）。再試行しても直らないため isError と表示を分ける */
@@ -26,10 +26,10 @@ export interface FilesBrowse {
   /** 選択中エントリ、なければカレントディレクトリ自身（loadError中はnull） */
   previewEntry: FsEntry | null;
   /** previewEntryがdirのときその直下エントリ */
-  folderEntries: FsEntry[] | null;
+  folderEntries: readonly FsEntry[] | null;
   /** 再生キューの材料。previewEntryがdirならその直下エントリ、fileならカレントディレクトリの
    *  一覧（同じフォルダー内の他の音声を次トラックとして繋ぐ） */
-  playbackSourceEntries: FsEntry[];
+  playbackSourceEntries: readonly FsEntry[];
   /** ディレクトリ取得は成功したが選択中パスがその中に無いとき、そのパス */
   missingSelectionPath: string | null;
   hasAncestors: boolean;

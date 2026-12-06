@@ -40,7 +40,9 @@ function getOrCreateChild(parent: TreeNode, segment: string, path: string): Tree
 }
 
 /** 名前順用の階層構造を構築する。各階層の子は、items の順で最初に現れた順に並べる。 */
-export function buildGroupValueHierarchy(items: GroupValueItem[]): GroupValueHierarchyRow[] {
+export function buildGroupValueHierarchy(
+  items: readonly GroupValueItem[],
+): GroupValueHierarchyRow[] {
   const root: TreeNode = { label: "", path: "", item: null, children: new Map() };
 
   for (const item of items) {
@@ -72,7 +74,7 @@ export function buildGroupValueHierarchy(items: GroupValueItem[]): GroupValueHie
 }
 
 /** 平坦表示（件数・総時間ソート、またはフォールバック）。全行 depth=0・kind="value"。 */
-export function flattenGroupValueRows(items: GroupValueItem[]): GroupValueHierarchyRow[] {
+export function flattenGroupValueRows(items: readonly GroupValueItem[]): GroupValueHierarchyRow[] {
   return items.map((item) => ({
     kind: "value",
     depth: 0,

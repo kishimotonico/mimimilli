@@ -64,7 +64,7 @@ export default function FilePreview() {
   const workTitle = useSingleFileWorkTitle(entry && isSingleFileWork(entry) ? entry.workId : null);
 
   const isPlayingEntry = entry != null && matchPlaying(entry);
-  const playEntry = (target: FsEntry, entries: FsEntry[]) => {
+  const playEntry = (target: FsEntry, entries: readonly FsEntry[]) => {
     if (classifyFile(target) !== "audio") return;
     const { tracks, trackIndex } = buildFolderAudioQueue(entries, target);
     if (tracks.length === 0) return;

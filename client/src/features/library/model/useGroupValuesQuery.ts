@@ -6,12 +6,16 @@ import {
   normalizeSearchQuery,
   type GroupBy,
   type GroupSortId,
+  type GroupValueItem,
   type NormalizedTag,
 } from "@mimimilli/shared";
 import { getSmartFolderGroups } from "../../../entities/smart-folder/api";
 import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
 import { assertGroupValueItems } from "./libraryPresentation";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
+
+/** 値がまだ無い間の値一覧。毎回新しい空配列にしない（表示行の組み直しを避ける） */
+export const NO_GROUP_VALUES: readonly GroupValueItem[] = [];
 
 /** 候補を数える母集団。サイドバーのクイックオーバーレイは絞り込み無し、ほかは開いている一覧のチップと検索語 */
 export interface GroupValueScope {
