@@ -261,10 +261,12 @@ export async function updateCachesAfterLastPlayed(
   const key = WORK_QUERY_KEYS.detail(workId);
   const prev = queryClient.getQueryData<Work>(key);
   if (prev && (prev.lastPlayedAt === null || lastPlayedAt > prev.lastPlayedAt)) {
-    // 書くと stale が消える。再開位置の保存で付けた stale は、書いたあとに立て直す
-    const wasStale = queryClient.getQueryState(key)?.isInvalidated === true;
+    // 書くと stale が消える。再開位置の保存で付けた stale は、書いたあとに立て直す。取得が進行中なら、
+    // その古い応答が lastPlayedAt を戻して fresh で残らないよう、終わったあとにも stale にする
+    const state = queryClient.getQueryState(key);
+    const needsStale = state?.isInvalidated === true || state?.fetchStatus === "fetching";
     queryClient.setQueryData<Work>(key, { ...prev, lastPlayedAt });
-    if (wasStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
+    if (needsStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
   }
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),

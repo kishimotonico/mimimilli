@@ -298,6 +298,23 @@ describe("最終再生の応答の順序", () => {
     expect(after?.isInvalidated).toBe(true);
   });
 
+  it("詳細の取得が進行中のとき、その古い応答が返っても stale のままにする", async () => {
+    const queryClient = seededClient();
+    let resolve!: (work: Work) => void;
+    const inFlight = queryClient.fetchQuery({
+      queryKey: KEYS.detail1,
+      queryFn: () => new Promise<Work>((r) => (resolve = r)),
+      staleTime: 0,
+    });
+    expect(queryClient.getQueryState(KEYS.detail1)?.fetchStatus).toBe("fetching");
+
+    await updateCachesAfterLastPlayed(queryClient, "w1", "2026-12-06T10:00:00.000Z");
+    resolve(makeWork({ lastPlayedAt: null }));
+    await inFlight;
+
+    expect(queryClient.getQueryState(KEYS.detail1)?.isInvalidated).toBe(true);
+  });
+
   it("再開位置の保存で付けた stale を、最終再生の差し替えで消さない", async () => {
     const queryClient = seededClient();
     markWorkDetailStaleAfterResumeSave(queryClient, "w1");
@@ -472,6 +489,23 @@ describe("invalidateFresh", () => {
 
     expect(queryClient.getQueryState(["works", "list", "x"])?.isInvalidated).toBe(true);
     expect(queryClient.getQueryData(["works", "list", "x"])).toBe("old order");
+  });
+
+  it("取得中にクエリが remove されたら、取り直しの待ちの購読を残さない", async () => {
+    const queryClient = createTestQueryClient();
+    const cache = queryClient.getQueryCache();
+    const fetching = queryClient.fetchQuery({
+      queryKey: ["works", "list", "x"],
+      queryFn: () => new Promise<string>(() => {}),
+    });
+    fetching.catch(() => {});
+
+    await invalidateFresh(queryClient, { queryKey: ["works"], refetchType: "none" });
+    expect(cache.hasListeners()).toBe(true);
+    queryClient.removeQueries({ queryKey: ["works", "list", "x"] });
+
+    expect(cache.hasListeners()).toBe(false);
+    expect(queryClient.getQueryState(["works", "list", "x"])).toBeUndefined();
   });
 
   it("refetchType: none の取得中の待ちは、取得を取り消さず、取得中でないクエリには何もしない", async () => {

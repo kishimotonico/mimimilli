@@ -33,7 +33,13 @@ export async function invalidateFresh(
 function invalidateAfterSettled(queryClient: QueryClient, query: Query): void {
   const cache = queryClient.getQueryCache();
   const unsubscribe = cache.subscribe((event) => {
-    if (event.query !== query || query.state.fetchStatus === "fetching") return;
+    if (event.query !== query) return;
+    // 取得中に remove されたクエリは、取得が終わったことを知らせずに消える。無効化せず待ちだけ解く
+    if (event.type === "removed") {
+      unsubscribe();
+      return;
+    }
+    if (query.state.fetchStatus === "fetching") return;
     unsubscribe();
     void queryClient.invalidateQueries({
       queryKey: query.queryKey,

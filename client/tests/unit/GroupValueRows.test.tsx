@@ -76,6 +76,8 @@ describe("GroupValueRows のキーボード移動", () => {
 
     await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
     await waitFor(() => expect(document.activeElement?.getAttribute("data-flat-index")).toBe("2"));
+    await settle();
+    expect(document.activeElement?.getAttribute("data-flat-index")).toBe("2");
     sizeMock.restore();
   });
 
