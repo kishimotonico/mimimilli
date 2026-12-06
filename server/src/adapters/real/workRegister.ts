@@ -13,7 +13,9 @@ import { isDlsiteUrl, planDlsiteRegistration } from "@mimimilli/shared";
 import { inspectMetaFile } from "./meta.ts";
 import { metaStagingPath } from "./metaStaging.ts";
 import { identityConflictPathOf, resolveWithin, toPortableRelativePath } from "./paths.ts";
-import { WorkRegisterError } from "../../errors.ts";
+import { UnregisterStagingConflictError, WorkRegisterError } from "../../errors.ts";
+import { errorMessage } from "@mimimilli/shared";
+import { getCategoryLogger } from "../../lib/logger.ts";
 import { assertRegistrationAllowed } from "../../core/workRegistrationGuard.ts";
 import { fileRegisterNaming, folderRegisterNaming } from "../../core/workRegisterPreview.ts";
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
@@ -55,12 +57,7 @@ function mutationResultFromProjectOutcome(
   );
 }
 
-export class MetaUnregisterError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "MetaUnregisterError";
-  }
-}
+const workRegisterLogger = getCategoryLogger("server");
 
 interface MetaDeletionPlan {
   canonicalPath: string;
@@ -96,27 +93,34 @@ function resolveMetaDeletionPlan(workId: string, metaPath: string): MetaDeletion
 function stageMetaForDeletion(plan: MetaDeletionPlan): void {
   if (existsSync(plan.stagedPath)) {
     if (existsSync(plan.canonicalPath)) {
-      throw new MetaUnregisterError(
+      throw new UnregisterStagingConflictError(
         `メタの退避状態が矛盾しています: 正本と退避が同時に存在します (${plan.canonicalPath})`,
       );
     }
     return;
   }
   if (!existsSync(plan.canonicalPath)) return;
-  renameSync(plan.canonicalPath, plan.stagedPath);
+  try {
+    renameSync(plan.canonicalPath, plan.stagedPath);
+  } catch (error) {
+    throw new UnregisterStagingConflictError(
+      `メタを退避できません: ${plan.canonicalPath} → ${plan.stagedPath}`,
+      { cause: error },
+    );
+  }
 }
 
 function restoreStagedMeta(plan: MetaDeletionPlan): void {
   if (!existsSync(plan.stagedPath)) return;
   if (existsSync(plan.canonicalPath)) {
-    throw new MetaUnregisterError(
+    throw new UnregisterStagingConflictError(
       `退避したメタを復元できません: 正本パスが既に存在します (${plan.canonicalPath})`,
     );
   }
   try {
     renameSync(plan.stagedPath, plan.canonicalPath);
   } catch (error) {
-    throw new MetaUnregisterError(
+    throw new UnregisterStagingConflictError(
       `退避したメタを復元できません: ${plan.stagedPath} → ${plan.canonicalPath}`,
       { cause: error },
     );
@@ -124,7 +128,14 @@ function restoreStagedMeta(plan: MetaDeletionPlan): void {
 }
 
 function deleteStagedMeta(plan: MetaDeletionPlan): void {
-  if (existsSync(plan.stagedPath)) unlinkSync(plan.stagedPath);
+  if (!existsSync(plan.stagedPath)) return;
+  try {
+    unlinkSync(plan.stagedPath);
+  } catch (error) {
+    throw new UnregisterStagingConflictError(`退避したメタを削除できません: ${plan.stagedPath}`, {
+      cause: error,
+    });
+  }
 }
 
 export function unregisterWork(
@@ -163,7 +174,17 @@ export function unregisterWork(
     if (metaPlan) deleteStagedMeta(metaPlan);
     return true;
   } catch (error) {
-    if (metaPlan) restoreStagedMeta(metaPlan);
+    if (metaPlan) {
+      try {
+        restoreStagedMeta(metaPlan);
+      } catch (restoreError) {
+        workRegisterLogger.error("登録解除の失敗後に退避したメタを復元できませんでした", {
+          workId,
+          error: errorMessage(restoreError),
+          cause: errorMessage(error),
+        });
+      }
+    }
     throw error;
   }
 }

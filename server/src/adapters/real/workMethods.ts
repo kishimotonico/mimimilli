@@ -43,6 +43,7 @@ import {
   SourceChangedError,
   SourceConflictError,
   SourceReloadUnresolvedError,
+  UnregisterStagingConflictError,
 } from "../../errors.ts";
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
@@ -68,12 +69,7 @@ import {
   type VerifiedMetaSource,
 } from "./workEditSource.ts";
 import { registrationTargetOfPath } from "./registrationTarget.ts";
-import {
-  buildWorkRegisterPreview,
-  createWorkFromPath,
-  MetaUnregisterError,
-  unregisterWork,
-} from "./workRegister.ts";
+import { buildWorkRegisterPreview, createWorkFromPath, unregisterWork } from "./workRegister.ts";
 import { chunk } from "./workQuerySql.ts";
 
 const scanLogger = getCategoryLogger("scan");
@@ -265,7 +261,7 @@ export function createWorkMethods(deps: {
         if (unregisterWork(catalog, user, root, id)) deletedIds.push(id);
         else failedIds.push(id);
       } catch (error) {
-        if (!(error instanceof MetaUnregisterError) && !isPerFileFsError(error)) throw error;
+        if (!(error instanceof UnregisterStagingConflictError)) throw error;
         scanLogger.warn("登録解除できませんでした", { workId: id, error: errorMessage(error) });
         failedIds.push(id);
       }
