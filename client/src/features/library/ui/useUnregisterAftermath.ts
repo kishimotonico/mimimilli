@@ -25,7 +25,12 @@ export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQ
         // 描き直すと詳細は外れるので、フォーカスが中にあったかは描き直す前に求める
         const active = document.activeElement;
         const root = getRemovedRoot();
-        const wasInRemovedRoot = active !== null && !!root?.contains(active);
+        // キャッシュから消えた作品の行は、一覧の描き直しが遅れてまだ DOM に残っていることがある。
+        // その行にフォーカスがあるときも、行が外れてから失われるフォーカスとして移す
+        const activeWorkId = active?.closest("[data-work-id]")?.getAttribute("data-work-id");
+        const wasInRemovedRoot =
+          active !== null &&
+          (!!root?.contains(active) || (!!activeWorkId && removedIds.includes(activeWorkId)));
         flushSync(() => {
           for (const id of removedIds) deselectUnregisteredWork(id);
         });
