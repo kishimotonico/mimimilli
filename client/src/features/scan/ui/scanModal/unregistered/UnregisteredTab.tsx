@@ -192,7 +192,6 @@ export default function UnregisteredTab({ onRegistered, onOpenFiles }: Unregiste
           : null,
       );
     }
-    if (isCandidatesStale(interruptedBy)) await refreshScanCandidatesQuietly(queryClient);
     onRegistered({
       registeredTitles: titlesOf(outcome.registered),
       coverSkipped: outcome.registered.flatMap((entry) =>
