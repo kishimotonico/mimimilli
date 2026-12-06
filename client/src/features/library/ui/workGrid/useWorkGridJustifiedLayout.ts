@@ -3,7 +3,7 @@ import type { WorkListItem } from "@mimimilli/shared";
 import { GRID_COLUMN_GAP, GRID_TILE_CHROME_HEIGHT } from "../../../../shared/lib/gridSizing";
 import { computeJustifiedLayout, type JustifiedLayout } from "../../model/justifiedLayout";
 import type { VirtualGridJustifiedLayout } from "../../../../shared/ui/useVirtualGrid";
-import { groupJustifiedRows, isJustifiedLayoutRevision } from "./justifiedRows";
+import { groupJustifiedRows } from "./justifiedRows";
 
 interface UseWorkGridJustifiedOptionsInput {
   works: WorkListItem[];
@@ -38,7 +38,7 @@ export function useWorkGridJustifiedOptions({
         measureElement: (element: HTMLDivElement) =>
           (layout.rowHeights[Number(element.getAttribute("data-index"))] ?? 0) +
           GRID_TILE_CHROME_HEIGHT,
-        layoutRevision: layout,
+        layout,
       };
     },
     [isJustified, works, safeTileSize],
@@ -53,7 +53,7 @@ export function useWorkGridJustifiedOptions({
 interface UseWorkGridJustifiedRowsInput {
   works: WorkListItem[];
   isJustified: boolean;
-  justifiedVirtualLayout: VirtualGridJustifiedLayout | null;
+  justifiedVirtualLayout: VirtualGridJustifiedLayout<JustifiedLayout> | null;
 }
 
 export function useWorkGridJustifiedRows({
@@ -61,12 +61,7 @@ export function useWorkGridJustifiedRows({
   isJustified,
   justifiedVirtualLayout,
 }: UseWorkGridJustifiedRowsInput) {
-  const justifiedLayout: JustifiedLayout | null =
-    isJustified &&
-    justifiedVirtualLayout &&
-    isJustifiedLayoutRevision(justifiedVirtualLayout.layoutRevision)
-      ? justifiedVirtualLayout.layoutRevision
-      : null;
+  const justifiedLayout = isJustified ? (justifiedVirtualLayout?.layout ?? null) : null;
 
   const justifiedRows = useMemo(
     () => (justifiedLayout ? groupJustifiedRows(works, justifiedLayout) : []),

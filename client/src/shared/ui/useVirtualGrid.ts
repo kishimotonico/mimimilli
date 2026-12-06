@@ -29,18 +29,19 @@ export interface VirtualGridInfiniteScroll {
   onLoadMore: () => void;
 }
 
-export interface VirtualGridJustifiedLayout {
+/** 行の高さが行ごとに決まるレイアウト。layout は呼び出し側のレイアウト結果で、同じ参照の間は測り直さない */
+export interface VirtualGridJustifiedLayout<L> {
   rowCount: number;
   estimateRowSize: (index: number) => number;
   measureElement?: (element: HTMLDivElement) => number;
-  layoutRevision: unknown;
+  layout: L;
 }
 
-export interface VirtualGridJustifiedOptions {
-  getLayout: (containerWidth: number) => VirtualGridJustifiedLayout | null;
+export interface VirtualGridJustifiedOptions<L> {
+  getLayout: (containerWidth: number) => VirtualGridJustifiedLayout<L> | null;
 }
 
-export interface UseVirtualGridOptions {
+export interface UseVirtualGridOptions<L> {
   itemCount: number;
   tileSize: number;
   /** 変化時に先頭へスクロールする。省略時は呼び出し側がスクロールを管理する */
@@ -49,7 +50,7 @@ export interface UseVirtualGridOptions {
   padding?: VirtualGridPadding;
   overscan?: number;
   scrollRef?: RefObject<HTMLDivElement | null>;
-  justified?: VirtualGridJustifiedOptions;
+  justified?: VirtualGridJustifiedOptions<L>;
   infiniteScroll?: VirtualGridInfiniteScroll;
 }
 
@@ -61,14 +62,14 @@ export interface VirtualGridItemStyle extends CSSProperties {
   transform: string;
 }
 
-export interface UseVirtualGridResult {
+export interface UseVirtualGridResult<L> {
   scrollRef: RefObject<HTMLDivElement | null>;
   setGridEl: (el: HTMLDivElement | null) => void;
   containerWidth: number;
   columnCount: number;
   rowCount: number;
   safeTileSize: number;
-  justifiedLayout: VirtualGridJustifiedLayout | null;
+  justifiedLayout: VirtualGridJustifiedLayout<L> | null;
   virtualizer: Virtualizer<HTMLDivElement, Element>;
   virtualItems: VirtualItem[];
   wrapperStyle: CSSProperties;
@@ -81,7 +82,7 @@ const WRAPPER_STYLE_BASE: CSSProperties = {
   flexShrink: 0,
 };
 
-export function useVirtualGrid({
+export function useVirtualGrid<L = never>({
   itemCount,
   tileSize,
   resetKey,
@@ -91,7 +92,7 @@ export function useVirtualGrid({
   scrollRef: scrollRefProp,
   justified,
   infiniteScroll,
-}: UseVirtualGridOptions): UseVirtualGridResult {
+}: UseVirtualGridOptions<L>): UseVirtualGridResult<L> {
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const scrollRef = scrollRefProp ?? internalScrollRef;
   const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
@@ -186,12 +187,12 @@ export function useVirtualGrid({
     }
   }, [virtualItems, rowCount, loadMoreEnabled, loadMoreFetching, loadMoreHandler, virtualizer]);
 
-  const justifiedLayoutRevision = justifiedLayout?.layoutRevision;
+  const justifiedLayoutResult = justifiedLayout?.layout;
 
   useEffect(() => {
-    if (justifiedLayoutRevision === undefined) return;
+    if (justifiedLayoutResult === undefined) return;
     virtualizer.measure();
-  }, [justifiedLayoutRevision, virtualizer]);
+  }, [justifiedLayoutResult, virtualizer]);
 
   const wrapperStyle: CSSProperties = {
     ...WRAPPER_STYLE_BASE,

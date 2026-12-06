@@ -7,11 +7,6 @@ export interface JustifiedRowGroup {
   entries: { work: WorkListItem; width: number; flatIndex: number }[];
 }
 
-export function isJustifiedLayoutRevision(value: unknown): value is JustifiedLayout {
-  if (typeof value !== "object" || value === null) return false;
-  return "tiles" in value && "rowHeights" in value;
-}
-
 export function groupJustifiedRows(
   works: WorkListItem[],
   layout: JustifiedLayout,

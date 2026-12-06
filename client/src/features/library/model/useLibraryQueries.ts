@@ -3,6 +3,7 @@
 
 import {
   infiniteQueryOptions,
+  type InfiniteData,
   skipToken,
   useInfiniteQuery,
   useQuery,
@@ -88,15 +89,26 @@ export function useLibraryWorksSummary(view: WorksView, searchQuery: string): Wo
   return data ?? { total: undefined, isEmpty: false };
 }
 
-/** Suspense 境界配下でのみ使う作品一覧 */
-export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
-  const query = useSuspenseInfiniteQuery(folderWorksInfiniteQueryOptions(view, searchQuery));
-  const lastPage = query.data.pages[query.data.pages.length - 1];
+/** ページを1本の一覧にする。select に渡すので、キャッシュが変わらない限り同じ参照を返す
+ *  （描画ごとに新しい配列にすると、一覧に依存するレイアウト計算と行・タイルの描き直しが毎回走る） */
+function flattenWorksPages(data: InfiniteData<WorksPage, WorksPageParam>) {
+  const lastPage = data.pages[data.pages.length - 1];
   return {
-    works: query.data.pages.flatMap((page) => page.items),
-    hasNextPage: query.hasNextPage,
+    works: data.pages.flatMap((page) => page.items),
     worksTotal: lastPage?.total,
     worksStats: lastPage?.stats,
+  };
+}
+
+/** Suspense 境界配下でのみ使う作品一覧 */
+export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
+  const query = useSuspenseInfiniteQuery({
+    ...folderWorksInfiniteQueryOptions(view, searchQuery),
+    select: flattenWorksPages,
+  });
+  return {
+    ...query.data,
+    hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: query.fetchNextPage,
     refetchWorks: query.refetch,
