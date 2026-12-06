@@ -62,7 +62,6 @@ function describeMissingWorks(state: FixtureState, rjCode: string | null) {
     }));
 }
 
-/** 除外と、登録済み作品（自分自身か祖先フォルダー）の候補を除く。登録状況の正は作品一覧 */
 /** 作品（自分自身か祖先フォルダー）に覆われたフォルダーを見分ける。候補プールにも候補の可否にも使う（realの走査と同じ規則） */
 function coveredByWork(state: FixtureState): (folder: ScanCandidateFolder) => boolean {
   const rootAbs = normalizeFsPath(requireFixtureRoot(state));
@@ -73,6 +72,7 @@ function coveredByWork(state: FixtureState): (folder: ScanCandidateFolder) => bo
   };
 }
 
+/** 除外と、登録済み作品（自分自身か祖先フォルダー）の候補を除く。登録状況の正は作品一覧 */
 function availabilityOf(state: FixtureState): CandidateAvailability {
   const excluded = new Set(state.scanCandidateExclusions);
   const covered = coveredByWork(state);

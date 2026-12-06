@@ -82,7 +82,7 @@ smokeテストの注意:
 
 ## API 契約
 
-すべて `/api` 配下。リクエスト/レスポンスの正典は `shared/src/*.ts` の Zod スキーマ、エンドポイントの一覧は `server/src/routes/` のルートファイル。エラーは `{ error: { code, message } }`（`apiErrorSchema`）。
+すべて `/api` 配下。リクエスト/レスポンスの正典は `shared/src/*.ts` の Zod スキーマ、エンドポイントの一覧は `server/src/routes/` のルートファイル。エラーは `{ error: { code, message } }`（`apiErrorSchema`）。ドメインエラーは `server/src/errors.ts` の `DomainError` を継承して投げ、ルートでは catch しない。HTTP への写像は `app.ts` の onError と `lib/httpError.ts` の `STATUS_BY_CODE` だけが持つ。
 
 | ルートファイル           | 担当                                                                                                                                                                              |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

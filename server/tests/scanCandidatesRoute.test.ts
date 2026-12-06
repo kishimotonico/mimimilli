@@ -7,7 +7,7 @@ import {
   workspacePath,
 } from "@mimimilli/shared";
 import type { DataAdapter } from "../src/adapter/index.ts";
-import { WorkRegisterError } from "../src/errors.ts";
+import { UnreadableSmartFolderError, WorkRegisterError } from "../src/errors.ts";
 import { buildFixtureAdapterWithCandidates } from "./helpers/fixtureCandidates.ts";
 import { runScan, scanSessionOf } from "./helpers/scanLibrary.ts";
 import { createApp } from "./helpers/testApp.ts";
@@ -385,6 +385,19 @@ test("候補登録APIはファイル単位の FS エラーを固定文言の失�
     assert.equal(body.failures.length, 1);
     assert.equal(body.failures[0].path, "候補作品");
     assert.doesNotMatch(body.failures[0].message, /secret|EACCES/);
+  } finally {
+    await app.shutdown();
+  }
+});
+
+test("候補登録APIは code が internal のドメインエラーを failures に入れず 500 にする", async () => {
+  const app = await appWithRegister(["候補作品"], async () => {
+    throw new UnreadableSmartFolderError([], "/db");
+  });
+  try {
+    const failed = await postRegister(app, ["候補作品"]);
+    assert.equal(failed.status, 500);
+    assert.equal((await failed.json()).error.code, "internal");
   } finally {
     await app.shutdown();
   }

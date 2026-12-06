@@ -262,7 +262,11 @@ export function createWorkMethods(deps: {
         else failedIds.push(id);
       } catch (error) {
         if (!(error instanceof UnregisterStagingConflictError)) throw error;
-        scanLogger.warn("登録解除できませんでした", { workId: id, ...formatError(error) });
+        scanLogger.warn("登録解除できませんでした", {
+          workId: id,
+          ...formatError(error),
+          ...error.logContext(),
+        });
         failedIds.push(id);
       }
     }

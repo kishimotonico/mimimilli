@@ -191,7 +191,7 @@ export class ScanSession {
           );
           registered.push({ path: folder.path, workId, coverSkipped });
         } catch (error) {
-          if (error instanceof DomainError) {
+          if (error instanceof DomainError && error.code !== "internal") {
             failures.push({ path: folder.path, message: error.message });
           } else if (isPerFileFsError(error)) {
             scanLogger.warn("候補のファイル操作に失敗しました", {
