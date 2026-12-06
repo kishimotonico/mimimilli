@@ -124,7 +124,7 @@ export default function FilesView() {
               onOpenDir={openDir}
               onSelectFile={selectFile}
               onFocusEntry={selectFile}
-              onPlayFile={(entry) => handlePlayFile(entry, browse.entries)}
+              onPlayFile={handlePlayFile}
               isLoading={browse.isPending}
               isError={browse.isError}
               notFound={browse.notFound}

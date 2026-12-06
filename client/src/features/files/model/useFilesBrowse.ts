@@ -11,6 +11,9 @@ import { ApiRequestError } from "../../../shared/api/http";
 import { isFilesSelectionMissing, rootLabel, type FileLoadError, type FsEntry } from "./types";
 import { workspacePath } from "@mimimilli/shared";
 
+/** 一覧がまだ無い間の entries。毎回新しい空配列にしない（並べ替えの結果と行の参照を保つため） */
+const NO_ENTRIES: FsEntry[] = [];
+
 export interface FilesBrowse {
   nav: FilesNav;
   /** カレントディレクトリ直下のエントリ */
@@ -40,7 +43,7 @@ export function useFilesBrowse(root: string): FilesBrowse {
     queryKey: FILE_SYSTEM_QUERY_KEYS.directory(nav.cwd),
     queryFn: ({ signal }) => browseFs(nav.cwd, { signal }),
   });
-  const entries = cwdQuery.data?.entries ?? [];
+  const entries = cwdQuery.data?.entries ?? NO_ENTRIES;
   const cwdNotFound = cwdQuery.error instanceof ApiRequestError && cwdQuery.error.status === 404;
   const loadError: FileLoadError | null = !cwdQuery.isError
     ? null

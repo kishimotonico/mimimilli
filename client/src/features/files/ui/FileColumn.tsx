@@ -1,7 +1,7 @@
 // カラムの中身（ヘッダー + 行リスト）。外側の .mle-col 枠と出入りアニメーションは
 // FilesView 側の motion.div が担うため、ここはフラグメントを返す。
 
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Button from "../../../shared/ui/Button";
 import { I } from "../../../shared/ui/Icon";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
@@ -23,6 +23,7 @@ interface FileColumnProps {
   /** 矢印キーでの行移動。クリックと違いフォルダーへは潜らず、プレビュー対象を移すだけ
    *  （作品一覧の矢印キー移動が選択を追従させるのと同じ規則） */
   onFocusEntry: (absPath: WorkspacePath) => void;
+  /** 再生するファイルと、そのフォルダーの一覧。参照は変わらない関数を渡す */
   onPlayFile: (entry: FsEntry, folderEntries: FsEntry[]) => void;
   isLoading?: boolean;
   /** フォルダー一覧取得の失敗。無言で「空のフォルダー」にせず区別する */
@@ -48,14 +49,29 @@ export default function FileColumn({
   notFound,
   onRetry,
 }: FileColumnProps) {
-  const sorted = sortEntries(entries);
+  // 並べ替えは entries が変わったときだけ。選択の移動では走らず、行は同じ entry の参照を受ける
+  const sorted = useMemo(() => sortEntries(entries), [entries]);
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null);
+  const onFocusItem = useCallback((entry: FsEntry) => onFocusEntry(entry.path), [onFocusEntry]);
   const moveRowFocus = useListKeyboardNav({
     containerEl: listEl,
     columnCount: 1,
     items: sorted,
-    onFocusItem: (entry) => onFocusEntry(entry.path),
+    onFocusItem,
   });
+  // 行へ渡す操作は entry を受ける共通の関数にして、行ごとの closure を作らない（FileRow が memo で効く）
+  const onClickEntry = useCallback(
+    (entry: FsEntry) => (entry.isDir ? onOpenDir(entry.path) : onSelectFile(entry.path)),
+    [onOpenDir, onSelectFile],
+  );
+  const onActivateEntry = useCallback(
+    (entry: FsEntry) => {
+      if (entry.isDir) onOpenDir(entry.path);
+      else if (classifyFile(entry) === "audio") onPlayFile(entry, entries);
+      else onSelectFile(entry.path);
+    },
+    [onOpenDir, onSelectFile, onPlayFile, entries],
+  );
   // roving tabindexの現在位置。選択中エントリがあればその位置、無ければ先頭（0）を
   // 対象にする（一覧全体でTabストップ1個、作品一覧と同じ規則。仮想化していないため
   // useRovingIndexの描画範囲フォールバックは不要）。
@@ -96,13 +112,7 @@ export default function FileColumn({
               <CollectionStatus variant="list" kind="empty" message="空のフォルダー" />
             ) : (
               sorted.map((entry, index) => {
-                const onClick = () =>
-                  entry.isDir ? onOpenDir(entry.path) : onSelectFile(entry.path);
-                const onActivate = () => {
-                  if (entry.isDir) onOpenDir(entry.path);
-                  else if (classifyFile(entry) === "audio") onPlayFile(entry, entries);
-                  else onSelectFile(entry.path);
-                };
+                const isPlaying = matchPlaying(entry);
                 return (
                   <FileRow
                     key={entry.path}
@@ -111,10 +121,10 @@ export default function FileColumn({
                     tabIndex={index === rovingIndex ? 0 : -1}
                     identityConflict={identityConflictPaths.get(entry.path) ?? null}
                     isFocused={entry.path === selectedPath}
-                    isPlaying={matchPlaying(entry)}
-                    isPlaybackActive={isPlaybackActive}
-                    onClick={onClick}
-                    onActivate={onActivate}
+                    isPlaying={isPlaying}
+                    isPlaybackActive={isPlaying && isPlaybackActive}
+                    onClick={onClickEntry}
+                    onActivate={onActivateEntry}
                     onArrowKey={moveRowFocus}
                   />
                 );

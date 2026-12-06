@@ -1,3 +1,4 @@
+import { memo } from "react";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { I } from "../../../shared/ui/Icon";
 import { formatFileSize } from "../../../shared/lib/format";
@@ -22,12 +23,12 @@ interface FileRowProps {
   /** このファイルが今再生中 */
   isPlaying: boolean;
   isPlaybackActive?: boolean;
-  onClick: () => void;
-  onActivate: () => void;
+  onClick: (entry: FsEntry) => void;
+  onActivate: (entry: FsEntry) => void;
   onArrowKey: (flatIndex: number, key: GridArrowKey) => void;
 }
 
-export default function FileRow({
+function FileRow({
   entry,
   identityConflict,
   flatIndex,
@@ -63,8 +64,8 @@ export default function FileRow({
       className={cls}
       data-flat-index={flatIndex}
       tabIndex={tabIndex}
-      onClick={onClick}
-      onDoubleClick={onActivate}
+      onClick={() => onClick(entry)}
+      onDoubleClick={() => onActivate(entry)}
       onKeyDown={(event) => {
         if (!isGridArrowKey(event.key, LIST_ARROW_KEYS)) return;
         event.preventDefault();
@@ -100,3 +101,5 @@ export default function FileRow({
     </button>
   );
 }
+
+export default memo(FileRow);
