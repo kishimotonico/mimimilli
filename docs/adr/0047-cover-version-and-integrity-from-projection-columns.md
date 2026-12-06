@@ -15,9 +15,10 @@
 - `works.cover_source_size`・`cover_source_mtime_ms` は、寸法を測ったときのカバー元ファイルの `stat`（生の `mtimeMs`）。版は保存せず、この2列から `deriveCoverVersion` で導く。`cover_width`・`cover_height` と合わせた4列は全部 NULL か全部非 NULL（寸法は正の整数）で、DB の CHECK が守る
 - `works.integrity_error` は、作品の保存値（works 行・tags・work_dlsite・user の work_states の列）が読めない理由。NULL なら読める
 - 投影の列を書く経路（投影の公開・スキャン世代の公開・DLsite 状態の投影更新・総時間の同期）はすべて書いたあとに再検証する
+- root に依存する `relativePathOfRow` は読み取り時だけの判定で、`integrity_error` に入らない。`physical_path` が root の外だと total と行数がずれるが、root 変更時に `deleteWorksOutsideRoot` が消すので通常は起きない
 - ブックマーク・最終再生などアプリからの user の書き込みでは再検証しない。型付きの値しか書かないので壊さない
 - 外部で user DB を壊した直後は、スキャンか作品の読み直しまで `integrity_error` に反映されない。その間、一覧の読み取り時の除外と件数がずれる
-- 書く契機は2つ。単作品・バッチの投影の公開時は、同じトランザクションで upsert と `markWorkError` をした作品を読み直して検証する。スキャン世代の公開時は全作品を検証する。起動時に一斉に検証しない（ADR-0025 のとおり、閲覧の経路が正本・投影を書き換えないため）
+- 検証する範囲は2通り。単作品・バッチの投影の公開時は、同じトランザクションで upsert と `markWorkError` をした作品だけを読み直して検証する。スキャン世代の公開時は全作品を検証する。起動時に一斉に検証しない（ADR-0025 のとおり、閲覧の経路が正本・投影を書き換えないため）
 - 一覧・件数・統計・`work-ids`・値一覧の件数と代表カバー・行方不明の数は、`WORKS_QUERY_FROM` の JOIN 条件に `integrity_error IS NULL` を置いた同じ集合から出す。WHERE ではなく FROM に置くことで、作品を数える SQL が除外を忘れない
 - 作品の配置の診断（`listFsWorkRefs`・`listDescendantWorkRefs`）は不整合の作品も含める
 
