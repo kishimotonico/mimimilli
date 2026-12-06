@@ -8,7 +8,7 @@ import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { deriveCoverVersion } from "../src/adapter/media.ts";
 import type { WorksPage } from "@mimimilli/shared";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
-import { scanAndRegisterCandidates } from "./helpers/scanLibrary.ts";
+import { runScan, scanAndRegisterCandidates } from "./helpers/scanLibrary.ts";
 import { makeSampleLibrary, writeSampleCover } from "./helpers/sampleLibrary.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { applyFetchedDlsite, fetchDlsiteForWork } from "./helpers/dlsiteApply.ts";
@@ -38,7 +38,7 @@ test("fixture: カバー内容が変わると version が変わる", async () =>
   assert.notEqual(after.cover.version, previousVersion);
 });
 
-test("real: カバーファイル差し替えで version と describeCover ETag が変わる", async () => {
+async function setupReplacedCover() {
   const lib = makeSampleLibrary();
   const coverPath = join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg");
   await sharp({
@@ -62,7 +62,6 @@ test("real: カバーファイル差し替えで version と describeCover ETag 
   ).json()) as WorksPage;
   const work = works.items.find((item) => item.title.includes("RJ900001"));
   assert.ok(work?.cover);
-  const versionBefore = work.cover.version;
   const descriptorBefore = await adapter.describeCover(work.id);
   assert.ok(descriptorBefore);
 
@@ -72,13 +71,59 @@ test("real: カバーファイル差し替えで version と describeCover ETag 
     .jpeg()
     .toFile(coverPath);
 
+  return { adapter, coverPath, work, versionBefore: work.cover.version, descriptorBefore };
+}
+
+test("real: カバーファイルを差し替えただけでは version は変わらず、describeCover ETag は変わる", async () => {
+  const { adapter, work, versionBefore, descriptorBefore } = await setupReplacedCover();
+
   const refreshed = await adapter.getWork(work.id);
   assert.ok(refreshed?.cover);
   const descriptorAfter = await adapter.describeCover(work.id);
   assert.ok(descriptorAfter);
 
-  assert.notEqual(refreshed.cover.version, versionBefore);
+  assert.equal(refreshed.cover.version, versionBefore);
   assert.notEqual(descriptorAfter.etag, descriptorBefore.etag);
+});
+
+test("real: カバーファイルを差し替えて作品を読み直すと、その場で version が追従する", async () => {
+  const { adapter, coverPath, work, versionBefore } = await setupReplacedCover();
+
+  assert.equal(await adapter.reloadWork(work.id), true);
+
+  const refreshed = await adapter.getWork(work.id);
+  assert.ok(refreshed?.cover);
+  assert.notEqual(refreshed.cover.version, versionBefore);
+  const coverStat = await stat(coverPath);
+  assert.equal(
+    refreshed.cover.version,
+    deriveCoverVersion(work.id, undefined, { size: coverStat.size, mtimeMs: coverStat.mtimeMs }),
+  );
+});
+
+test("real: カバーファイルを差し替えて増分スキャンしても version が追従する", async () => {
+  const { adapter, coverPath, work, versionBefore } = await setupReplacedCover();
+
+  await runScan(adapter);
+
+  const refreshed = await adapter.getWork(work.id);
+  assert.ok(refreshed?.cover);
+  assert.notEqual(refreshed.cover.version, versionBefore);
+  const coverStat = await stat(coverPath);
+  assert.equal(
+    refreshed.cover.version,
+    deriveCoverVersion(work.id, undefined, { size: coverStat.size, mtimeMs: coverStat.mtimeMs }),
+  );
+});
+
+test("real: カバーファイルを差し替えてスキャンすると version が元ファイルの stat に追従する", async () => {
+  const { adapter, coverPath, work, versionBefore } = await setupReplacedCover();
+
+  await runScan(adapter, { full: true });
+
+  const refreshed = await adapter.getWork(work.id);
+  assert.ok(refreshed?.cover);
+  assert.notEqual(refreshed.cover.version, versionBefore);
   const coverStat = await stat(coverPath);
   assert.equal(
     refreshed.cover.version,

@@ -1,12 +1,7 @@
 import { sep } from "node:path";
-import { asc, eq } from "drizzle-orm";
-import {
-  relativeWithinRoot,
-  isCoverUnmeasured,
-  projectCoverKind,
-  withNormalizeTagBatchCache,
-  workPlacementOf,
-} from "@mimimilli/shared";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { relativeWithinRoot, withNormalizeTagBatchCache } from "@mimimilli/shared";
 import type {
   GroupSortId,
   GroupValueItem,
@@ -14,7 +9,6 @@ import type {
   GroupBy,
   MissingWork,
   Work,
-  WorkPlacement,
   WorkIdsResponse,
   WorkspacePath,
   WorksPage,
@@ -28,10 +22,11 @@ import type {
 import { worksOrderOf, type WorksOrder } from "../../core/worksQuery.ts";
 import { sortByRandomOrder } from "../../core/randomOrder.ts";
 import { compileCondition } from "./conditionSql.ts";
+import type { CoverSnapshotInput } from "./coverSnapshot.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
 import { logDataIntegritySkips } from "./dataIntegrity.ts";
 import type { Db } from "./db.ts";
-import { tags, workDlsite, workTags, works } from "./catalogSchema.ts";
+import { works } from "./catalogSchema.ts";
 import {
   likeDescendantsPrefix,
   likeStrictDescendantPrefixSql,
@@ -49,52 +44,51 @@ import {
   groupValueSql,
   chunk,
   inClausePlaceholders,
-  JOINED_WORKS_SELECT,
   SQLITE_IN_CHUNK_SIZE,
+  WORK_DETAIL_SELECT,
+  WORK_LIST_SELECT,
   WORKS_QUERY_FROM,
   worksOrderSql,
 } from "./workQuerySql.ts";
 import {
-  type GroupValueRow,
+  groupValueRowsSchema,
   type ListSummariesResult,
-  mapRawWorkRows,
-  parseDlsiteStateJson,
-  type RawPlaylistRow,
-  type RawSummaryListRow,
-  type RawWorkListRow,
-  type RawWorkRow,
-  type SummaryRow,
-  validateWorkRow,
-  rowToWorkListItem,
-  type WorkDetailParts,
-  type WorkRow,
+  parseStoredWorkDetailRow,
+  parseStoredWorkRow,
   PersistentDataError,
+  type RawPlaylistRow,
+  toWorkListItem,
+  toWorkSummary,
+  type WorkDetailParts,
+  workRowIdOf,
 } from "./workRowMapping.ts";
-import { statCoverSource } from "./coverDto.ts";
 import { deriveCoverVersion } from "../../adapter/media.ts";
+import { groupTagNamesByWork, tagNamesByWork } from "./workTagQueries.ts";
 
 const queryWorksLogger = getCategoryLogger("http");
 
-const WORK_LIST_ROW_SELECT = `
-        SELECT
-          works.id,
-          works.title,
-          works.cover_image AS coverImage,
-          works.cover_width AS coverWidth,
-          works.cover_height AS coverHeight,
-          works.status,
-          works.total_duration_sec AS totalDurationSec,
-          works.track_count AS trackCount,
-          works.physical_path AS physicalPath,
-          works.meta_path AS metaPath,
-          works.error_message AS errorMessage,
-          works.urls_json AS urlsJson,
-          work_states.added_at AS addedAt,
-          work_states.bookmarked,
-          work_states.last_played_at AS lastPlayedAt,
-          work_dlsite.state_json AS dlsiteStateJson
-        ${WORKS_QUERY_FROM}
-        LEFT JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id`;
+const tagNameRowsSchema = z.array(z.object({ name: z.unknown() }));
+
+const coverSourceRowsSchema = z.array(
+  z.object({ id: z.string(), size: z.number(), mtimeMs: z.number() }),
+);
+
+const coverSnapshotRowsSchema = z.array(
+  z.object({
+    id: z.string(),
+    coverImage: z.string().nullable(),
+    coverWidth: z.number().nullable(),
+    coverHeight: z.number().nullable(),
+    sourceSize: z.number().nullable(),
+    sourceMtimeMs: z.number().nullable(),
+  }),
+);
+
+const integritySkipRowsSchema = z.array(z.object({ workId: z.string(), reason: z.string() }));
+
+const workIdRowsSchema = z.array(
+  z.object({ id: z.string(), bookmarked: z.number(), physicalPath: z.string() }),
+);
 
 function previousPathOf(root: string, physicalPath: string): WorkspacePath | null {
   return relativeWithinRoot(physicalPath, root);
@@ -107,49 +101,8 @@ export class WorkQueryRepository {
     this.db = db;
   }
 
-  private tagMap(workIds?: string[]): Map<string, string[]> {
-    const baseSql = `
-      SELECT work_tags.work_id AS workId, tags.name AS name
-      FROM main.work_tags AS work_tags
-      INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
-    `;
-    const orderSql = "ORDER BY work_tags.work_id, work_tags.position, tags.id";
-    const rows = (
-      workIds === undefined
-        ? this.db.sqlite.query(`${baseSql} ${orderSql}`).all()
-        : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap((idsChunk) =>
-            this.db.sqlite
-              .query(
-                `${baseSql} WHERE work_tags.work_id IN (${inClausePlaceholders(idsChunk.length)}) ${orderSql}`,
-              )
-              .all(...idsChunk),
-          )
-    ) as Array<{ workId: string; name: string }>;
-    const map = new Map<string, string[]>();
-    for (const r of rows) {
-      const list = map.get(r.workId);
-      if (list) list.push(r.name);
-      else map.set(r.workId, [r.name]);
-    }
-    return map;
-  }
-
-  private joinedWorks(whereSql = "", ...parameters: string[]): WorkRow[] {
-    const sql = `${JOINED_WORKS_SELECT} ${whereSql}`;
-    const rows =
-      parameters.length > 0
-        ? this.db.sqlite.query(sql).all(...parameters)
-        : this.db.sqlite.query(sql).all();
-    return mapRawWorkRows(rows as RawWorkRow[]);
-  }
-
-  private dlsiteState(workId: string) {
-    const row = this.db.catalog
-      .select()
-      .from(workDlsite)
-      .where(eq(workDlsite.workId, workId))
-      .get();
-    return parseDlsiteStateJson(workId, row?.stateJson ?? null);
+  private tagMap(workIds?: string[]): Map<string, unknown[]> {
+    return tagNamesByWork(this.db, workIds);
   }
 
   private playlistsForWork(workId: string): RawPlaylistRow[] {
@@ -218,92 +171,68 @@ export class WorkQueryRepository {
   }
 
   fetchWorkDetail(id: string): WorkDetailParts | null {
-    const row = this.joinedWorks("WHERE works.id = ?", id)[0];
-    if (!row) return null;
+    const raw = this.db.sqlite.query(`${WORK_DETAIL_SELECT} WHERE works.id = ?`).all(id).at(0);
+    if (raw === undefined) return null;
     return {
-      row,
+      row: parseStoredWorkDetailRow(raw, this.tagMap([id]).get(id) ?? []),
       rawPlaylists: this.playlistsForWork(id),
-      tagNames: this.tagMap([id]).get(id) ?? [],
-      dlsite: this.dlsiteState(id),
     };
   }
 
-  private loadSummaryRows(workIds: string[] | undefined): {
-    rows: RawSummaryListRow[];
-    tagsByWork: ReturnType<WorkQueryRepository["tagMap"]>;
-  } {
-    const baseSql = `
-      SELECT
-        works.id,
-        works.title,
-        works.cover_image AS coverImage,
-        works.cover_width AS coverWidth,
-        works.cover_height AS coverHeight,
-        works.status,
-        works.physical_path AS physicalPath,
-        works.meta_path AS metaPath,
-        works.total_duration_sec AS totalDurationSec,
-        works.track_count AS trackCount,
-        works.error_message AS errorMessage,
-        works.urls_json AS urlsJson,
-        work_states.added_at AS addedAt,
-        work_states.bookmarked,
-        work_states.last_played_at AS lastPlayedAt,
-        work_dlsite.state_json AS dlsiteStateJson
-      FROM main.works
-      INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
-      LEFT JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id
-    `;
-    const rows: RawSummaryListRow[] =
-      workIds === undefined
-        ? (this.db.sqlite.query(baseSql).all() as RawSummaryListRow[])
-        : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap(
-            (idsChunk) =>
-              this.db.sqlite
-                .query(`${baseSql} WHERE works.id IN (${inClausePlaceholders(idsChunk.length)})`)
-                .all(...idsChunk) as RawSummaryListRow[],
-          );
-    return { rows, tagsByWork: this.tagMap(workIds) };
-  }
-
-  listSummaries(workIds?: string[]): ListSummariesResult {
+  /** エクスポート用。全作品の要約を作る。診断・タグ prefix 候補・スキャン完了は専用の軽いクエリを使う */
+  listSummaries(): ListSummariesResult {
     return withNormalizeTagBatchCache(() => {
-      if (workIds !== undefined && workIds.length === 0) {
-        return { summaries: [], skipped: [], unmeasuredCovers: [], placements: new Map() };
-      }
-      const { rows, tagsByWork } = this.loadSummaryRows(workIds);
+      const rows = this.db.sqlite.query(WORK_LIST_SELECT).all();
+      const tagsByWork = this.tagMap();
       const summaries: ListSummariesResult["summaries"] = [];
-      const skipped: ListSummariesResult["skipped"] = [];
-      const unmeasuredCovers: string[] = [];
-      const placements = new Map<string, WorkPlacement>();
-      for (const rawRow of rows) {
+      const skipped: ListSummariesResult["skipped"] = this.listDataIntegritySkips();
+      for (const raw of rows) {
+        const id = workRowIdOf(raw);
         try {
-          const row: SummaryRow = { ...rawRow, bookmarked: rawRow.bookmarked !== 0 };
-          summaries.push(
-            validateWorkRow(
-              row,
-              tagsByWork.get(row.id) ?? [],
-              parseDlsiteStateJson(row.id, rawRow.dlsiteStateJson),
-            ),
-          );
-          placements.set(row.id, workPlacementOf(row.metaPath));
-          if (
-            isCoverUnmeasured(
-              projectCoverKind(rawRow.coverImage, rawRow.coverWidth, rawRow.coverHeight),
-            )
-          ) {
-            unmeasuredCovers.push(rawRow.id);
-          }
+          summaries.push(toWorkSummary(parseStoredWorkRow(raw, tagsByWork.get(id) ?? [])));
         } catch (error) {
           if (error instanceof PersistentDataError) {
-            skipped.push({ workId: rawRow.id, reason: error.message });
+            skipped.push({ workId: id, reason: error.message });
             continue;
           }
           throw error;
         }
       }
-      return { summaries, skipped, unmeasuredCovers, placements };
+      return { summaries, skipped };
     });
+  }
+
+  /** タグ prefix 候補の集計用。不整合の作品を除いた、作品ごとのタグ */
+  listWorkTagSets(): Array<{ tags: string[] }> {
+    const byWork = groupTagNamesByWork(
+      this.db.sqlite
+        .query(
+          `SELECT works.id AS workId, tags.name AS name
+           ${WORKS_QUERY_FROM}
+           INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
+           INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
+           ORDER BY works.id, work_tags.position, tags.id`,
+        )
+        .all(),
+    );
+    return [...byWork.values()].map((names) => ({
+      tags: names.filter((name): name is string => typeof name === "string"),
+    }));
+  }
+
+  /** スキャン完了時のサムネイルキャッシュGC用。カバーの列だけを読み、ファイルは見ない */
+  listCoverSnapshotInput(): CoverSnapshotInput {
+    const works = coverSnapshotRowsSchema.parse(
+      this.db.sqlite
+        .query(
+          `SELECT works.id AS id, works.cover_image AS coverImage,
+                  works.cover_width AS coverWidth, works.cover_height AS coverHeight,
+                  works.cover_source_size AS sourceSize, works.cover_source_mtime_ms AS sourceMtimeMs
+           ${WORKS_QUERY_FROM}`,
+        )
+        .all(),
+    );
+    return { works, skipped: this.listDataIntegritySkips() };
   }
 
   listFsWorkRefs(directoryPath: string): Array<{ id: string; physicalPath: string }> {
@@ -372,8 +301,8 @@ export class WorkQueryRepository {
   }
 
   /**
-   * 作品一覧と同じ条件・並び・同じ作品の集合（保存値を読めない作品は一覧と同じく外す）の作品IDと、そのうちお気に入りの作品ID。
-   * 一覧と同じ判定を通すため、該当する全作品の行とタグを読んで検証する
+   * 作品一覧と同じ条件・並び・同じ作品の集合（WORKS_QUERY_FROM）の作品IDと、そのうちお気に入りの作品ID。
+   * 作品の DTO は組み立てず、ID・お気に入り・パスの列だけを読む。root の外を指す作品は一覧と同じく外す
    */
   queryWorkIdsByCondition(
     query: ConditionWorkIdsQuery,
@@ -382,23 +311,22 @@ export class WorkQueryRepository {
   ): WorkIdsResponse {
     const { whereSql, bindings } = this.worksWhere(query, ctx);
     const order = worksOrderOf(query.sort, query.seed);
-    return this.db.transaction(() => {
-      const rows = this.db.sqlite
+    const rows = workIdRowsSchema.parse(
+      this.db.sqlite
         .query(
-          `${WORK_LIST_ROW_SELECT} ${whereSql}${
+          `SELECT works.id AS id, work_states.bookmarked AS bookmarked, works.physical_path AS physicalPath ${WORKS_QUERY_FROM} ${whereSql}${
             order.sort === "random" ? "" : ` ORDER BY ${worksOrderSql(order.sort)}`
           }`,
         )
-        .all(...bindings) as RawWorkListRow[];
-      const ordered =
-        order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows;
-      const { items, skipped } = this.mapWorkListRows(ordered, root);
-      logDataIntegritySkips(queryWorksLogger, "query-work-ids", skipped);
-      return {
-        ids: items.map((item) => item.id),
-        bookmarkedIds: items.filter((item) => item.bookmarked).map((item) => item.id),
-      };
-    });
+        .all(...bindings),
+    );
+    const ordered = (
+      order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows
+    ).filter((row) => relativeWithinRoot(row.physicalPath, root) !== null);
+    return {
+      ids: ordered.map((row) => row.id),
+      bookmarkedIds: ordered.filter((row) => row.bookmarked !== 0).map((row) => row.id),
+    };
   }
 
   /** 対象の作品のうち、タグごとに付いている作品数 */
@@ -445,14 +373,14 @@ export class WorkQueryRepository {
       const rows =
         order.sort === "random"
           ? this.queryRandomOrderedRows(whereSql, bindings, order.seed, limit, offset)
-          : (this.db.sqlite
+          : this.db.sqlite
               .query(`
-        ${WORK_LIST_ROW_SELECT}
+        ${WORK_LIST_SELECT}
         ${whereSql}
         ORDER BY ${worksOrderSql(order.sort)}
         LIMIT ? OFFSET ?
       `)
-              .all(...bindings, limit, offset) as RawWorkListRow[]);
+              .all(...bindings, limit, offset);
       const { items, skipped } = this.mapWorkListRows(rows, root);
       logDataIntegritySkips(queryWorksLogger, "query-works", skipped);
       const stats = { trackCount: statsRow.trackCount, durationSec: statsRow.durationSec };
@@ -467,7 +395,7 @@ export class WorkQueryRepository {
     seed: number,
     limit: number,
     offset: number,
-  ): RawWorkListRow[] {
+  ): unknown[] {
     const ids = sortByRandomOrder(
       (
         this.db.sqlite
@@ -479,44 +407,50 @@ export class WorkQueryRepository {
     ).slice(offset, offset + limit);
     if (ids.length === 0) return [];
     const rows = this.db.sqlite
-      .query(`${WORK_LIST_ROW_SELECT} WHERE works.id IN (SELECT value FROM json_each(?))`)
-      .all(JSON.stringify(ids)) as RawWorkListRow[];
+      .query(`${WORK_LIST_SELECT} WHERE works.id IN (SELECT value FROM json_each(?))`)
+      .all(JSON.stringify(ids));
     const position = new Map(ids.map((id, index) => [id, index]));
-    return rows.sort((a, b) => position.get(a.id)! - position.get(b.id)!);
+    return rows.sort((a, b) => position.get(workRowIdOf(a))! - position.get(workRowIdOf(b))!);
   }
 
-  /** 一覧の行を作品に変換する。保存された値を読めない作品は skipped に分ける。行が読めるかの検証は validateWorkRow を通る */
+  /** 一覧の行を作品に変換する。保存された値を読めない作品は skipped に分ける。行の検証は行スキーマの1回だけ */
   private mapWorkListRows(
-    rows: RawWorkListRow[],
+    rows: unknown[],
     root: string,
   ): { items: WorksPage["items"]; skipped: ListSummariesResult["skipped"] } {
-    const tagsByWork = this.tagMap(rows.map((row) => row.id));
-    const items: WorksPage["items"] = [];
-    const skipped: ListSummariesResult["skipped"] = [];
-    for (const row of rows) {
-      try {
-        items.push(
-          rowToWorkListItem(
-            row,
-            tagsByWork.get(row.id) ?? [],
-            parseDlsiteStateJson(row.id, row.dlsiteStateJson),
-            root,
-          ),
-        );
-      } catch (error) {
-        if (error instanceof PersistentDataError) {
-          skipped.push({ workId: row.id, reason: error.message });
-          continue;
+    return withNormalizeTagBatchCache(() => {
+      const tagsByWork = this.tagMap(rows.map(workRowIdOf));
+      const items: WorksPage["items"] = [];
+      const skipped: ListSummariesResult["skipped"] = [];
+      for (const raw of rows) {
+        const id = workRowIdOf(raw);
+        try {
+          items.push(toWorkListItem(parseStoredWorkRow(raw, tagsByWork.get(id) ?? []), root));
+        } catch (error) {
+          if (error instanceof PersistentDataError) {
+            skipped.push({ workId: id, reason: error.message });
+            continue;
+          }
+          throw error;
         }
-        throw error;
       }
-    }
-    return { items, skipped };
+      return { items, skipped };
+    });
   }
 
-  /** 保存された値を読めず、作品一覧・スマートフォルダー・エクスポートから外れる作品。listSummaries と同じ検証で決まる */
+  /** 保存された値を読めず、作品一覧・スマートフォルダー・エクスポートから外れる作品（works.integrity_error） */
   listDataIntegritySkips(workIds?: string[]): ListSummariesResult["skipped"] {
-    return this.listSummaries(workIds).skipped;
+    const sql =
+      "SELECT id AS workId, integrity_error AS reason FROM main.works WHERE integrity_error IS NOT NULL";
+    return integritySkipRowsSchema.parse(
+      workIds === undefined
+        ? this.db.sqlite.query(`${sql} ORDER BY rowid`).all()
+        : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap((idsChunk) =>
+            this.db.sqlite
+              .query(`${sql} AND id IN (${inClausePlaceholders(idsChunk.length)}) ORDER BY rowid`)
+              .all(...idsChunk),
+          ),
+    );
   }
 
   /** 状態が missing の作品。ライブラリのエラー表示の「行方不明」と同じ集合 */
@@ -574,7 +508,7 @@ export class WorkQueryRepository {
       .query(
         `SELECT upper(json_extract(work_dlsite.state_json, '$.rjCode')) AS rjCode,
                 works.id AS workId, works.title AS title, works.physical_path AS physicalPath
-         FROM main.works
+         ${WORKS_QUERY_FROM}
          INNER JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id
          WHERE works.status = 'missing'
            AND json_extract(work_dlsite.state_json, '$.rjCode') IS NOT NULL
@@ -621,7 +555,7 @@ export class WorkQueryRepository {
   ): GroupValueItem[] {
     const filterWhere = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    let rows: GroupValueRow[];
+    let rows: unknown[];
 
     if (groupBy.kind === "addedYear") {
       rows = this.db.sqlite
@@ -637,14 +571,13 @@ export class WorkQueryRepository {
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
                    substr(work_states.added_at, 1, 4) AS sort_key
-            FROM main.works
-            INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
+            ${WORKS_QUERY_FROM}
             ${filterWhere}
           `,
             groupSort,
           ),
         )
-        .all(...bindings) as GroupValueRow[];
+        .all(...bindings);
     } else if (groupBy.kind === "tag") {
       rows = this.db.sqlite
         .query(
@@ -659,8 +592,7 @@ export class WorkQueryRepository {
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
                    tags.search_key AS sort_key
-            FROM main.works
-            INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
+            ${WORKS_QUERY_FROM}
             INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
             INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
             ${filterWhere}
@@ -668,7 +600,7 @@ export class WorkQueryRepository {
             groupSort,
           ),
         )
-        .all(...bindings) as GroupValueRow[];
+        .all(...bindings);
     } else {
       const prefixConditions = [
         "substr(tags.name, 1, instr(tags.name, '/') - 1) = ?",
@@ -687,8 +619,7 @@ export class WorkQueryRepository {
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
                    tags.value_sort_key AS sort_key
-            FROM main.works
-            INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
+            ${WORKS_QUERY_FROM}
             INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
             INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
             WHERE ${prefixConditions.join(" AND ")}
@@ -696,52 +627,44 @@ export class WorkQueryRepository {
             groupSort,
           ),
         )
-        .all(groupBy.prefix, ...bindings) as GroupValueRow[];
+        .all(groupBy.prefix, ...bindings);
     }
 
-    const versions = this.groupValueCoverVersions(
-      rows.flatMap((row) =>
-        (JSON.parse(row.coversJson) as Array<{ workId: string }>).map((cover) => cover.workId),
-      ),
-    );
-
-    return rows.map((row) => ({
+    const parsed = groupValueRowsSchema.parse(rows);
+    const sources = this.coverSources(parsed.flatMap((row) => row.coversJson.map((c) => c.workId)));
+    return parsed.map((row) => ({
       value: row.value,
       sortKey: row.sortKey,
       lastAddedAt: row.lastAddedAt,
       lastPlayedAt: row.lastPlayedAt,
       count: row.count,
       durationSec: row.durationSec,
-      covers: (
-        JSON.parse(row.coversJson) as Array<Omit<GroupValueItem["covers"][number], "version">>
-      ).flatMap((cover) => {
-        const version = versions.get(cover.workId);
-        return version === undefined ? [] : [{ ...cover, version }];
+      covers: row.coversJson.flatMap((cover) => {
+        const source = sources.get(cover.workId);
+        return source === undefined
+          ? []
+          : [{ ...cover, version: deriveCoverVersion(cover.workId, undefined, source) }];
       }),
     }));
   }
 
-  private groupValueCoverVersions(workIds: string[]): Map<string, string> {
-    const uniqueIds = [...new Set(workIds)];
-    const versions = new Map<string, string>();
-    if (uniqueIds.length === 0) return versions;
-
-    for (let i = 0; i < uniqueIds.length; i += SQLITE_IN_CHUNK_SIZE) {
-      const idsChunk = uniqueIds.slice(i, i + SQLITE_IN_CHUNK_SIZE);
-      const locationRows = this.db.sqlite
-        .query(
-          `SELECT id, meta_path AS metaPath, cover_image AS coverImage
-           FROM main.works WHERE id IN (${inClausePlaceholders(idsChunk.length)})`,
-        )
-        .all(...idsChunk) as Array<{ id: string; metaPath: string; coverImage: string }>;
-      for (const row of locationRows) {
-        const source = statCoverSource(workPlacementOf(row.metaPath), row.coverImage);
-        if (source) {
-          versions.set(row.id, deriveCoverVersion(row.id, undefined, source));
-        }
-      }
+  /** 代表カバーの元ファイルの stat。JSON を経由すると REAL が丸められるため、列から直接読む */
+  private coverSources(workIds: string[]): Map<string, { size: number; mtimeMs: number }> {
+    const sources = new Map<string, { size: number; mtimeMs: number }>();
+    for (const idsChunk of chunk([...new Set(workIds)], SQLITE_IN_CHUNK_SIZE)) {
+      const rows = coverSourceRowsSchema.parse(
+        this.db.sqlite
+          .query(
+            `SELECT id, cover_source_size AS size, cover_source_mtime_ms AS mtimeMs
+             FROM main.works
+             WHERE id IN (${inClausePlaceholders(idsChunk.length)})
+               AND cover_source_size IS NOT NULL AND cover_source_mtime_ms IS NOT NULL`,
+          )
+          .all(...idsChunk),
+      );
+      for (const row of rows) sources.set(row.id, { size: row.size, mtimeMs: row.mtimeMs });
     }
-    return versions;
+    return sources;
   }
 
   getCoverLocation(id: string) {
@@ -802,12 +725,18 @@ export class WorkQueryRepository {
   }
 
   listAllTagNames(): string[] {
-    return this.db.catalog
-      .selectDistinct({ name: tags.name })
-      .from(tags)
-      .innerJoin(workTags, eq(workTags.tagId, tags.id))
-      .orderBy(asc(tags.name))
-      .all()
-      .map((r) => r.name);
+    return tagNameRowsSchema
+      .parse(
+        this.db.sqlite
+          .query(
+            `SELECT DISTINCT tags.name AS name
+             ${WORKS_QUERY_FROM}
+             INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
+             INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
+             ORDER BY tags.name`,
+          )
+          .all(),
+      )
+      .flatMap((row) => (typeof row.name === "string" ? [row.name] : []));
   }
 }

@@ -519,7 +519,7 @@ export class Scanner {
       invalidMetaFiles: diagnostics.invalidMetaFiles,
       unreadablePaths: result.unreadablePaths,
     });
-    result.missing = this.catalog.countByStatus("missing");
+    result.missing = this.query.countWorksByStatus("missing");
     logDataIntegritySkips(scanLogger, "scan-finalize", this.query.listDataIntegritySkips());
     emit({ type: "progress", phase: "finalizing", processed: 1, total: 1 });
     return result;

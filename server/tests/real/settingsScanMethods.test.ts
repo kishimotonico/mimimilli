@@ -40,12 +40,7 @@ test("resolveRootFolder / beginRootReconfiguration は receiver なしで呼び�
     deleteWorksOutsideRoot: () => 0,
   };
   const query = {
-    listSummaries: () => ({
-      summaries: [],
-      skipped: [],
-      unmeasuredCovers: [],
-      placements: new Map(),
-    }),
+    listCoverSnapshotInput: () => ({ works: [], skipped: [] }),
     listMissingWorksWithRjCode: () => [],
     listWorkPhysicalPaths: () => new Set<string>(),
     listDataIntegritySkips: () => [],

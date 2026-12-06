@@ -331,17 +331,23 @@ async function main(): Promise<void> {
     userPath: manifest.userDb,
   });
   const query = new WorkQueryRepository(db);
-  const listSummariesCase = {
-    name: "list-summaries-all",
-    path: "(WorkQueryRepository.listSummaries)",
+  const repositoryCases = (
+    [
+      ["list-summaries-all", "listSummaries", () => query.listSummaries()],
+      ["cover-snapshot-input", "listCoverSnapshotInput", () => query.listCoverSnapshotInput()],
+      ["work-tag-sets", "listWorkTagSets", () => query.listWorkTagSets()],
+    ] as const
+  ).map(([name, method, call]) => ({
+    name,
+    path: `(WorkQueryRepository.${method})`,
     run: async () => {
-      query.listSummaries();
+      call();
       return new Response(null, { status: 200 });
     },
-  };
+  }));
 
   const results: BenchCaseResult[] = [];
-  for (const benchCase of [...cases, ...conditionCases, listSummariesCase]) {
+  for (const benchCase of [...cases, ...conditionCases, ...repositoryCases]) {
     process.stdout.write(`Benchmarking ${benchCase.name}...`);
     results.push(
       await measureCase(benchCase.name, benchCase.path, benchCase.run, warmup, iterations),

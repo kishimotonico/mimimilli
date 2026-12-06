@@ -1,4 +1,4 @@
-import { workPlacementOf, type Work } from "@mimimilli/shared";
+import type { Work } from "@mimimilli/shared";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
 import { cachedFileProbeMap, liveFileProbeMap } from "./workProbe.ts";
@@ -12,12 +12,10 @@ export function getWorkFromCatalog(
 ): Work | null {
   const detail = query.fetchWorkDetail(id);
   if (!detail) return null;
-  const probes = cachedFileProbeMap(
-    workPlacementOf(detail.row.metaPath),
-    detail.rawPlaylists,
-    (paths) => query.fetchProbeCache(paths),
+  const probes = cachedFileProbeMap(detail.row.placement, detail.rawPlaylists, (paths) =>
+    query.fetchProbeCache(paths),
   );
-  return rowToWork(detail.row, detail.rawPlaylists, detail.tagNames, detail.dlsite, probes, root, {
+  return rowToWork(detail.row, detail.rawPlaylists, probes, root, {
     totalDurationFromCatalog: true,
   });
 }
@@ -31,18 +29,11 @@ export async function resolveWorkWithLiveProbe(
 ): Promise<Work> {
   const liveProbes = await liveFileProbeMap(
     db,
-    workPlacementOf(detail.row.metaPath),
+    detail.row.placement,
     detail.rawPlaylists,
     (paths) => query.fetchProbeCache(paths),
   );
-  const work = rowToWork(
-    detail.row,
-    detail.rawPlaylists,
-    detail.tagNames,
-    detail.dlsite,
-    liveProbes,
-    root,
-  );
+  const work = rowToWork(detail.row, detail.rawPlaylists, liveProbes, root);
   catalog.syncTotalDurationSec(detail.row, work.totalDurationSec);
   return work;
 }

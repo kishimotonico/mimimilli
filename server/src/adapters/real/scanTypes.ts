@@ -6,7 +6,7 @@ import type {
   WorkPlacementResolution,
 } from "@mimimilli/shared";
 import type { MetaParseError } from "./meta.ts";
-import type { CoverColumns, ScanWorkState } from "./workRowMapping.ts";
+import type { ScanWorkState } from "./workRowMapping.ts";
 import type { WorkRevisions } from "./fingerprint.ts";
 
 export interface ProjectOptions {
@@ -106,7 +106,7 @@ export function canSkipIncremental(
 
 export function isCoverSatisfied(
   coverImage: string | null,
-  cachedCover: CoverColumns | undefined,
+  cachedCover: ScanWorkState["cover"] | undefined,
 ): boolean {
   return coverImage === null ? cachedCover?.image == null : cachedCover?.dimensions != null;
 }

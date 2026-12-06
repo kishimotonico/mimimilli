@@ -1,11 +1,11 @@
 // 未登録 prefix の候補集計（GET /api/tag-prefixes/candidates）の純粋関数。
 // 設定UIの「データ中にあるが未登録の prefix」サジェストに使う（ADR-0005: 明示登録制）。
 import { parseTag, tagPrefixNameSchema } from "@mimimilli/shared";
-import type { TagPrefixCandidate, WorkSummary } from "@mimimilli/shared";
+import type { TagPrefixCandidate } from "@mimimilli/shared";
 
 /** works のタグから annotated prefix の出現件数を集計し、登録済みを除いて count 降順で返す */
 export function buildTagPrefixCandidates(
-  works: WorkSummary[],
+  works: ReadonlyArray<{ tags: readonly string[] }>,
   registeredPrefixes: string[],
 ): TagPrefixCandidate[] {
   const registered = new Set(registeredPrefixes);

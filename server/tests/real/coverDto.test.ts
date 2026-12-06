@@ -1,141 +1,91 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { groupValueListSchema, emptyDlsiteState, type WorksPage } from "@mimimilli/shared";
+import { groupValueListSchema, type WorksPage } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
-import { openDb } from "../../src/adapters/real/db.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
-import { createWorkRepos, folderMetaPath, resolvedDuration } from "../helpers/workTestUtils.ts";
-import { writeSampleCover } from "../helpers/sampleLibrary.ts";
-import { makeTestDirectory } from "../helpers/testDirectory.ts";
+import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
+import { scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
-const MISSING_COVER_WORK_ID = "missing-cover-file-work";
-const PRESENT_COVER_WORK_ID = "present-cover-file-work";
-
-function seedMeasuredCoverWork(input: {
-  id: string;
-  title: string;
-  physicalPath: string;
-  addedAt: string;
-}) {
-  const playlistId = crypto.randomUUID();
-  return {
-    id: input.id,
-    title: input.title,
-    cover: null,
-    coverKind: "measured" as const,
-    coverImage: "cover.jpg",
-    status: "ok" as const,
-    placementKind: "folder" as const,
-    physicalPath: input.physicalPath,
-    totalDurationSec: 60,
-    addedAt: input.addedAt,
-    errorMessage: null,
-    urls: [],
-    tags: [],
-    bookmarked: false,
-    lastPlayedAt: null,
-    dlsite: emptyDlsiteState(),
-    defaultPlaylistId: playlistId,
-    createdAt: null,
-    playlists: [
-      {
-        id: playlistId,
-        name: "default",
-        tracks: [
-          {
-            id: crypto.randomUUID(),
-            title: "track",
-            file: "track.mp3",
-            ...resolvedDuration(60),
-          },
-        ],
-      },
-    ],
-    resume: null,
-  };
-}
-
-function seedWorkWithoutCoverFile(root: string) {
-  return seedMeasuredCoverWork({
-    id: MISSING_COVER_WORK_ID,
-    title: "カバー実体欠損作品",
-    physicalPath: join(root, "dlsite", "RJ900010_欠損カバー"),
-    addedAt: "2026-01-01T00:00:00.000Z",
-  });
-}
-
-function seedWorkWithCoverFile(root: string) {
-  return seedMeasuredCoverWork({
-    id: PRESENT_COVER_WORK_ID,
-    title: "カバー実体あり作品",
-    physicalPath: join(root, "dlsite", "RJ900011_実体カバー"),
-    addedAt: "2026-02-01T00:00:00.000Z",
-  });
-}
-
+/** RJ900002 の作品情報ファイルが cover.jpg を指すが、ファイルは無い（欠損）。RJ900001 は実体あり */
 async function setupMissingCoverListQuery() {
-  const directory = makeTestDirectory("cover-dto-missing-file");
-  const catalogPath = join(directory.path, "catalog.db");
-  const userPath = join(directory.path, "user.db");
-  const root = join(directory.path, "lib");
-  mkdirSync(root, { recursive: true });
+  const lib = makeSampleLibrary();
+  const metaPath = join(lib.root, "dlsite", "RJ900002_既存メタ", "mimimilli.json");
+  const meta = JSON.parse(readFileSync(metaPath, "utf8")) as Record<string, unknown>;
+  writeFileSync(metaPath, JSON.stringify({ ...meta, coverImage: "cover.jpg" }));
 
-  const work = seedWorkWithoutCoverFile(root);
-  const presentWork = seedWorkWithCoverFile(root);
-  mkdirSync(work.physicalPath, { recursive: true });
-  mkdirSync(presentWork.physicalPath, { recursive: true });
-  writeSampleCover(join(presentWork.physicalPath, "cover.jpg"));
-
-  const db = openDb({ kind: "files", catalogPath, userPath });
-  const { catalog, user } = createWorkRepos(db);
-  for (const seeded of [work, presentWork]) {
-    user.upsertWorkUserState(seeded);
-    catalog.upsertWorkCatalog(seeded, {
-      metaPath: folderMetaPath(seeded.physicalPath),
-      cover: { image: "cover.jpg", dimensions: { width: 100, height: 100 } },
-    });
-  }
-  db.close();
-
-  const adapter = directory.own(
-    createTestRealAdapter({ database: { kind: "files", catalogPath, userPath } }),
-  );
+  const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   const app = createApp(adapter);
-  await configureRoot(adapter, root);
-  return { app, work, presentWork };
+  await configureRoot(adapter, lib.root);
+  await scanAndRegisterCandidates(adapter);
+
+  const page = (await (
+    await app.request("/api/smart-folders/all/works?sort=added-desc")
+  ).json()) as WorksPage;
+  const present = page.items.find((item) => item.title.includes("RJ900001"));
+  assert.ok(present);
+  return { app, missingId: lib.existingWorkId, presentId: present.id };
 }
 
 test("real: カバー実体欠損作品を含む一覧は成功し cover は null", async () => {
-  const { app, work } = await setupMissingCoverListQuery();
+  const { app, missingId, presentId } = await setupMissingCoverListQuery();
 
   const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
   assert.equal(res.status, 200);
   const page = (await res.json()) as WorksPage;
-  const item = page.items.find((entry) => entry.id === work.id);
-  assert.ok(item);
-  assert.equal(item.cover, null);
+  assert.equal(page.items.find((entry) => entry.id === missingId)?.cover, null);
+  assert.ok(page.items.find((entry) => entry.id === presentId)?.cover);
+});
+
+test("real: スキャン後にカバー実体を消しても、一覧・詳細・値一覧の cover はスキャンまで保存値のまま", async () => {
+  const lib = makeSampleLibrary();
+  const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
+  const app = createApp(adapter);
+  await configureRoot(adapter, lib.root);
+  await scanAndRegisterCandidates(adapter);
+  const listCovers = async () => {
+    const page = (await (
+      await app.request("/api/smart-folders/all/works?sort=added-desc")
+    ).json()) as WorksPage;
+    return page.items.find((item) => item.title.includes("RJ900001"))!;
+  };
+  const before = await listCovers();
+  assert.ok(before.cover);
+
+  rmSync(join(lib.root, "dlsite", "RJ900001_テスト作品", "cover.jpg"));
+
+  assert.deepEqual((await listCovers()).cover, before.cover);
+  assert.deepEqual((await adapter.getWork(before.id))?.cover, before.cover);
+  const groups = groupValueListSchema.parse(
+    await (
+      await app.request("/api/smart-folders/all/groups?groupBy=addedYear&groupSort=count-desc")
+    ).json(),
+  );
+  assert.equal(
+    groups.flatMap((group) => group.covers).find((cover) => cover.workId === before.id)?.version,
+    before.cover.version,
+  );
 });
 
 test("real: カバー実体欠損作品は値一覧の covers から除外される", async () => {
-  const { app, work, presentWork } = await setupMissingCoverListQuery();
+  const { app, missingId, presentId } = await setupMissingCoverListQuery();
 
   const res = await app.request(
     "/api/smart-folders/all/groups?groupBy=addedYear&groupSort=count-desc",
   );
   assert.equal(res.status, 200);
   const items = groupValueListSchema.parse(await res.json());
-  const year = items.find((item) => item.value === "2026");
+  const year = items.find((item) => item.value === String(new Date().getFullYear()));
   assert.ok(year);
   assert.equal(year.count, 2);
   assert.equal(year.covers.length, 1);
-  assert.equal(year.covers[0]?.workId, presentWork.id);
+  assert.equal(year.covers[0]?.workId, presentId);
   assert.equal(typeof year.covers[0]?.version, "string");
   assert.equal((year.covers[0]?.version.length ?? 0) > 0, true);
   assert.equal(
-    year.covers.some((cover) => cover.workId === work.id),
+    year.covers.some((cover) => cover.workId === missingId),
     false,
   );
 });

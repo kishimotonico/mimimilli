@@ -24,6 +24,7 @@ import {
 } from "./helpers/workTestUtils.ts";
 import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
+import { refreshIntegrity } from "../src/adapters/real/catalogIntegrity.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
 import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
@@ -270,6 +271,7 @@ test("real: 読めない作品は、要対応のデータ不整合とライブ�
   upsertTestWork(catalog, user, makeTestWork({ id: "work-bad-urls", title: "URLが壊れた作品" }));
   db.catalog.update(works).set({ status: "unknown" }).where(eq(works.id, "work-bad-status")).run();
   db.catalog.update(works).set({ urlsJson: "{" }).where(eq(works.id, "work-bad-urls")).run();
+  refreshIntegrity(db);
   user.setUserSetting("root_folder", "/library");
   const adapter = directory.own(
     createRealAdapter({
@@ -296,7 +298,7 @@ test("real: 読めない作品は、要対応のデータ不整合とライブ�
       list.items.map((item: { id: string }) => item.id),
       ["work-good"],
     );
-    assert.equal(list.total, 3);
+    assert.equal(list.total, 1);
 
     const reloaded = await app.request("/api/works/work-bad-status/reload", { method: "POST" });
     assert.equal(reloaded.status, 409);

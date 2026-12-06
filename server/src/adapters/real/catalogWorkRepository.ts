@@ -13,11 +13,11 @@ import type {
   DlsiteState,
   IdentityConflict,
   InvalidMetaFile,
-  UrlEntry,
   WorkRecord,
   WorkspacePath,
 } from "@mimimilli/shared";
 import { japaneseSortKey } from "../../core/japaneseSortKey.ts";
+import { refreshIntegrity } from "./catalogIntegrity.ts";
 import type { Db } from "./db.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 import {
@@ -33,12 +33,7 @@ import {
   workTags,
   works,
 } from "./catalogSchema.ts";
-import {
-  coverColumnsFromWork,
-  defaultPlaylistOf,
-  type CoverColumns,
-  type WorkRow,
-} from "./workRowMapping.ts";
+import { defaultPlaylistOf, type CoverColumns } from "./workRowMapping.ts";
 
 export class CatalogWorkRepository {
   private readonly db: Db;
@@ -71,7 +66,7 @@ export class CatalogWorkRepository {
     }
   }
 
-  setDlsiteState(workId: string, state: DlsiteState): void {
+  private setDlsiteState(workId: string, state: DlsiteState): void {
     this.db.catalog
       .insert(workDlsite)
       .values({ workId, stateJson: JSON.stringify(state) })
@@ -80,6 +75,14 @@ export class CatalogWorkRepository {
         set: { stateJson: JSON.stringify(state) },
       })
       .run();
+  }
+
+  /** DLsite 状態だけを書き直す投影更新。書いたあとに保存値を再検証する */
+  publishDlsiteState(workId: string, state: DlsiteState): void {
+    this.db.transaction(() => {
+      this.setDlsiteState(workId, state);
+      refreshIntegrity(this.db, [workId]);
+    });
   }
 
   replaceIdentityConflicts(diagnostics: IdentityConflict[]): void {
@@ -141,13 +144,19 @@ export class CatalogWorkRepository {
     return [...grouped].map(([workId, paths]) => ({ kind: "identity_conflict", workId, paths }));
   }
 
-  syncTotalDurationSec(row: WorkRow, liveTotalDurationSec: number | null): void {
+  syncTotalDurationSec(
+    row: { id: string; totalDurationSec: number | null },
+    liveTotalDurationSec: number | null,
+  ): void {
     if (row.totalDurationSec === liveTotalDurationSec) return;
-    this.db.catalog
-      .update(works)
-      .set({ totalDurationSec: liveTotalDurationSec })
-      .where(eq(works.id, row.id))
-      .run();
+    this.db.transaction(() => {
+      this.db.catalog
+        .update(works)
+        .set({ totalDurationSec: liveTotalDurationSec })
+        .where(eq(works.id, row.id))
+        .run();
+      refreshIntegrity(this.db, [row.id]);
+    });
   }
 
   getWorkMetaPath(id: string): string | null {
@@ -219,13 +228,13 @@ export class CatalogWorkRepository {
     options: {
       metaPath: string;
       revisions?: { sourceRevision: string; projectionRevision: string; mediaRevision: string };
-      cover?: CoverColumns;
+      cover: CoverColumns;
     },
   ): void {
     const trackCount =
       defaultPlaylistOf({ id: work.id, defaultPlaylistId: work.defaultPlaylistId }, work.playlists)
         ?.tracks.length ?? 0;
-    const cover = options.cover ?? coverColumnsFromWork(work);
+    const { cover } = options;
     const values: typeof works.$inferInsert = {
       id: work.id,
       title: work.title,
@@ -233,6 +242,8 @@ export class CatalogWorkRepository {
       coverImage: cover.image,
       coverWidth: cover.dimensions?.width ?? null,
       coverHeight: cover.dimensions?.height ?? null,
+      coverSourceSize: cover.source?.size ?? null,
+      coverSourceMtimeMs: cover.source?.mtimeMs ?? null,
       defaultPlaylistId: work.defaultPlaylistId,
       createdAt: work.createdAt,
       status: work.status,
@@ -285,37 +296,6 @@ export class CatalogWorkRepository {
     this.setDlsiteState(work.id, work.dlsite);
   }
 
-  patchWorkCatalog(
-    id: string,
-    patch: {
-      title?: string;
-      tags?: NormalizedTag[];
-      cover?: CoverColumns;
-      urls?: UrlEntry[];
-    },
-  ): { metaPath: string } | null {
-    const row = this.db.catalog.select().from(works).where(eq(works.id, id)).get();
-    if (!row) return null;
-    const set: Partial<typeof works.$inferInsert> = {};
-    if (patch.title !== undefined) {
-      set.title = patch.title;
-      set.titleSortKey = japaneseSortKey(patch.title);
-    }
-    if (patch.cover !== undefined) {
-      set.coverImage = patch.cover.image;
-      set.coverWidth = patch.cover.dimensions?.width ?? null;
-      set.coverHeight = patch.cover.dimensions?.height ?? null;
-    }
-    if (patch.urls !== undefined) set.urlsJson = JSON.stringify(patch.urls);
-    if (Object.keys(set).length > 0) {
-      this.db.catalog.update(works).set(set).where(eq(works.id, id)).run();
-    }
-    if (patch.tags !== undefined) {
-      this.replaceWorkTags(id, patch.tags);
-    }
-    return { metaPath: row.metaPath };
-  }
-
   markWorkError(id: string, physicalPath: string, metaPath: string, errorMessage: string): boolean {
     return (
       this.db.catalog
@@ -358,13 +338,6 @@ export class CatalogWorkRepository {
   private runForIds(sql: string, ids: string[]): void {
     if (ids.length === 0) return;
     this.db.sqlite.query(sql).run(JSON.stringify(ids));
-  }
-
-  countByStatus(status: string): number {
-    const row = this.db.sqlite
-      .query("SELECT COUNT(*) AS count FROM main.works WHERE status = ?")
-      .get(status) as { count: number };
-    return row.count;
   }
 
   getScanState(key: string): string | null {

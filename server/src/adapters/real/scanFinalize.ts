@@ -17,7 +17,7 @@ const scanLogger = getCategoryLogger("scan");
 export const LAST_SCAN_TIME_KEY = "last_scan_time";
 
 export async function finalizeScan(deps: {
-  query: Pick<WorkQueryRepository, "listSummaries">;
+  query: Pick<WorkQueryRepository, "listCoverSnapshotInput">;
   catalog: Pick<CatalogWorkRepository, "setScanState">;
   thumbnailCacheDir: string;
   throwIfCancelled?: () => void;
@@ -26,8 +26,9 @@ export async function finalizeScan(deps: {
   const checkAbort = () => throwIfCancelled?.();
 
   checkAbort();
-  const result = query.listSummaries();
-  const snapshot = await buildCoverSnapshot(result, { throwIfCancelled: checkAbort });
+  const snapshot = buildCoverSnapshot(query.listCoverSnapshotInput(), {
+    throwIfCancelled: checkAbort,
+  });
   checkAbort();
   if (isCoverSnapshotComplete(snapshot)) {
     const gcResult = await gcThumbnailCache(thumbnailCacheDir, snapshot.validNames, {
@@ -53,7 +54,7 @@ export async function finalizeScan(deps: {
 /** スキャン本体と完了後処理（サムネイルGC・last_scan_time記録）を行う、全DB種別共通の経路。 */
 export async function scanAndFinalize(deps: {
   scanner: Pick<Scanner, "scan">;
-  query: Pick<WorkQueryRepository, "listSummaries">;
+  query: Pick<WorkQueryRepository, "listCoverSnapshotInput">;
   catalog: Pick<CatalogWorkRepository, "setScanState">;
   thumbnailCacheDir: string;
   root: string;

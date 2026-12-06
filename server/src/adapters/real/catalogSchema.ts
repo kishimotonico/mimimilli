@@ -21,6 +21,9 @@ export const works = sqliteTable(
     /** カバーの表示ピクセル寸法（EXIF回転後・マルチページは先頭ページ）。両NULL＝未計測/カバー無し。 */
     coverWidth: integer("cover_width"),
     coverHeight: integer("cover_height"),
+    /** 寸法を測ったときのカバー元ファイルの size / mtime（stat の生 mtimeMs）。版の導出元。寸法と同時に NULL/非 NULL。 */
+    coverSourceSize: integer("cover_source_size"),
+    coverSourceMtimeMs: real("cover_source_mtime_ms"),
     defaultPlaylistId: text("default_playlist_id"),
     createdAt: text("created_at"),
     status: text("status").notNull(),
@@ -37,14 +40,16 @@ export const works = sqliteTable(
     verificationStatus: text("verification_status").notNull().default("verified"),
     errorMessage: text("error_message"),
     urlsJson: text("urls_json").notNull(),
+    /** 作品の保存値（works 行・tags・work_dlsite・user の work_states の列）が読めない理由。NULL なら読める。投影・スキャン世代・DLsite 状態・総時間を書く経路が検証して書く。 */
+    integrityError: text("integrity_error"),
   },
   (table) => [
     index("idx_works_physical_path").on(table.physicalPath),
     index("idx_works_title_sort_key").on(table.titleSortKey, table.id),
-    // 寸法は両NULL、または両方とも正の整数のみ許可する（0/1埋めや片側欠損を弾く）。
+    // 寸法と元ファイルの size / mtime は全部NULL、または全部非NULL（寸法は正の整数）のみ許可する。
     check(
       "cover_dimensions_valid",
-      sql`(${table.coverWidth} IS NULL AND ${table.coverHeight} IS NULL) OR (typeof(${table.coverWidth}) = 'integer' AND typeof(${table.coverHeight}) = 'integer' AND ${table.coverWidth} > 0 AND ${table.coverHeight} > 0)`,
+      sql`(${table.coverWidth} IS NULL AND ${table.coverHeight} IS NULL AND ${table.coverSourceSize} IS NULL AND ${table.coverSourceMtimeMs} IS NULL) OR (typeof(${table.coverWidth}) = 'integer' AND typeof(${table.coverHeight}) = 'integer' AND ${table.coverWidth} > 0 AND ${table.coverHeight} > 0 AND typeof(${table.coverSourceSize}) = 'integer' AND typeof(${table.coverSourceMtimeMs}) IN ('integer', 'real'))`,
     ),
   ],
 );

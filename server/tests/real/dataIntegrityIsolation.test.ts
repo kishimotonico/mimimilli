@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { createApp } from "../helpers/testApp.ts";
 import { Scanner } from "../../src/adapters/real/scanner.ts";
 import { createRealAdapter } from "../../src/adapters/real/index.ts";
+import { refreshIntegrity } from "../../src/adapters/real/catalogIntegrity.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { tags, works } from "../../src/adapters/real/catalogSchema.ts";
 import { createWorkRepos, makeWork, upsertTestWork } from "../helpers/workTestUtils.ts";
@@ -25,6 +26,7 @@ function seedCorruptedPair(
     tags: nts(["cv/正常", "cv/壊れ対象"]),
   });
   db.catalog.update(tags).set({ name: " CV/壊れ " }).where(eq(tags.name, "cv/壊れ対象")).run();
+  refreshIntegrity(db);
   return { goodId, badId };
 }
 
@@ -124,6 +126,7 @@ test("診断のデータ不整合は作品一覧から外れる作品と同じ",
   upsertTestWork(catalog, user, makeWork({ id: "work-good" }));
   upsertTestWork(catalog, user, makeWork({ id: "work-bad" }));
   db.catalog.update(works).set({ status: "unknown" }).where(eq(works.id, "work-bad")).run();
+  refreshIntegrity(db);
   const page = query.queryWorksByCondition(
     { condition: { type: "and", children: [] }, sort: "id-asc", page: 1, limit: 200 },
     "/library",
@@ -200,6 +203,7 @@ test("GET /api/works は不正な status の作品を除外し、診断のデー
     makeWork({ id: badId, title: "壊れた作品", tags: nts(["cv/正常"]) }),
   );
   db.catalog.update(works).set({ status: "unknown" }).where(eq(works.id, badId)).run();
+  refreshIntegrity(db);
   user.setUserSetting("root_folder", "/library");
   const adapter = fileAdapter(directory);
   const app = createApp(adapter);
@@ -213,7 +217,7 @@ test("GET /api/works は不正な status の作品を除外し、診断のデー
     body.items.map((item) => item.id),
     [goodId],
   );
-  assert.equal(body.total, 2);
+  assert.equal(body.total, 1);
   const diagnostics = await (await app.request("/api/scan/diagnostics")).json();
   assert.deepEqual(
     diagnostics.dataIntegrityWorks.map((work: { workId: string }) => work.workId),
@@ -229,6 +233,7 @@ test("データ不整合の作品名が文字列でなくても診断は読め�
   upsertTestWork(catalog, user, makeWork({ id: badId, tags: nts(["cv/正常"]) }));
   db.catalog.update(works).set({ status: "unknown" }).where(eq(works.id, badId)).run();
   db.sqlite.run("UPDATE main.works SET title = X'00FF' WHERE id = ?", [badId]);
+  refreshIntegrity(db);
   user.setUserSetting("root_folder", "/library");
   const app = createApp(fileAdapter(directory));
   const res = await app.request("/api/scan/diagnostics");

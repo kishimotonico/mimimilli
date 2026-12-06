@@ -1,23 +1,23 @@
 import { join } from "node:path";
 import {
-  errorMessage,
   coverFieldsFromColumns,
+  errorMessage,
   dlsiteStateSchema,
   emptyDlsiteState,
   extractCircleName,
+  normalizedTagArraySchema,
   relativeToRoot,
   resolveTrackDuration,
   selectDefaultPlaylist,
   sumTrackDurations,
   toTrackDurationFields,
   toWorkListItemDlsite,
-  workListItemSchema,
+  urlEntrySchema,
   workPlacementOf,
   workSchema,
-  workSummarySchema,
+  workStatusSchema,
 } from "@mimimilli/shared";
 import type {
-  DlsiteState,
   ProbeDurationResult,
   ResolvedPlaylist,
   Work,
@@ -26,60 +26,13 @@ import type {
   WorkSummary,
 } from "@mimimilli/shared";
 import { z } from "zod";
-import { works } from "./catalogSchema.ts";
-import type { workStates } from "./userSchema.ts";
 import { coverDtoFromColumns } from "./coverDto.ts";
-
-export type CatalogWorkRow = typeof works.$inferSelect;
-export type WorkStateRow = typeof workStates.$inferSelect;
-export type WorkRow = CatalogWorkRow & WorkStateRow & { resumeResolved: boolean };
-export type RawWorkRow = Omit<WorkRow, "bookmarked" | "resumeResolved"> & {
-  bookmarked: number;
-  resumeResolved: number;
-};
-
-export type SummaryRow = Pick<
-  WorkRow,
-  | "id"
-  | "title"
-  | "coverImage"
-  | "coverWidth"
-  | "coverHeight"
-  | "status"
-  | "physicalPath"
-  | "metaPath"
-  | "totalDurationSec"
-  | "addedAt"
-  | "errorMessage"
-  | "urlsJson"
-  | "trackCount"
-  | "bookmarked"
-  | "lastPlayedAt"
->;
-
-export type RawSummaryListRow = Omit<SummaryRow, "bookmarked"> & {
-  bookmarked: number;
-  dlsiteStateJson: string | null;
-};
-
-export type RawWorkListRow = {
-  id: string;
-  title: string;
-  coverImage: string | null;
-  coverWidth: number | null;
-  coverHeight: number | null;
-  status: WorkSummary["status"];
-  totalDurationSec: number | null;
-  trackCount: number;
-  physicalPath: string;
-  metaPath: string;
-  bookmarked: number;
-  lastPlayedAt: string | null;
-  addedAt: string;
-  errorMessage: string | null;
-  urlsJson: string;
-  dlsiteStateJson: string | null;
-};
+import type {
+  WORK_CATALOG_COLUMNS,
+  WORK_DETAIL_COLUMNS,
+  WORK_ROW_COLUMNS,
+  WORK_USER_COLUMNS,
+} from "./workRowColumns.ts";
 
 export interface ScanWorkState {
   title: string;
@@ -94,35 +47,20 @@ export interface ScanWorkState {
   bookmarked: boolean;
   lastPlayedAt: string | null;
   resume: Work["resume"];
-  cover: CoverColumns;
+  cover: Pick<CoverColumns, "image" | "dimensions">;
 }
 
 export interface CoverColumns {
   image: string | null;
   dimensions: { width: number; height: number } | null;
+  /** 寸法を測ったときの元ファイルの stat。dimensions と同時に null */
+  source: { size: number; mtimeMs: number } | null;
 }
 
 export interface CoverLocation {
   id: string;
   placement: WorkPlacement;
   coverImage: string | null;
-}
-
-export interface GroupValueRow {
-  value: string;
-  sortKey: string;
-  lastAddedAt: string;
-  lastPlayedAt: string | null;
-  count: number;
-  durationSec: number;
-  coversJson: string;
-}
-
-export interface WorkDetailParts {
-  row: WorkRow;
-  rawPlaylists: RawPlaylistRow[];
-  tagNames: string[];
-  dlsite: DlsiteState;
 }
 
 export class PersistentDataError extends Error {
@@ -140,23 +78,6 @@ export interface SummaryLoadSkip {
 export interface ListSummariesResult {
   summaries: WorkSummary[];
   skipped: SummaryLoadSkip[];
-  /** coverImage はあるが寸法未計測で cover: null に潰れた作品のID */
-  unmeasuredCovers: string[];
-  placements: ReadonlyMap<string, WorkPlacement>;
-}
-
-export function parseJsonField(
-  raw: string,
-  table: string,
-  recordId: string | number,
-  field: string,
-): unknown {
-  try {
-    return JSON.parse(raw);
-  } catch (error) {
-    const message = errorMessage(error);
-    throw new PersistentDataError(table, recordId, `${field}: JSON パースエラー: ${message}`);
-  }
 }
 
 export function parseRecord<T>(
@@ -172,6 +93,151 @@ export function parseRecord<T>(
     .join("; ");
   throw new PersistentDataError(table, recordId, detail);
 }
+
+function jsonText<S extends z.ZodType>(schema: S) {
+  return z
+    .string()
+    .transform((text, ctx): unknown => {
+      try {
+        return JSON.parse(text);
+      } catch (error) {
+        ctx.addIssue({ code: "custom", message: `JSON パースエラー: ${errorMessage(error)}` });
+        return z.NEVER;
+      }
+    })
+    .pipe(schema);
+}
+
+const placementOfMetaPath = z.string().transform((metaPath, ctx): WorkPlacement => {
+  try {
+    return workPlacementOf(metaPath);
+  } catch (error) {
+    ctx.addIssue({ code: "custom", message: errorMessage(error) });
+    return z.NEVER;
+  }
+});
+
+/** catalog 側の保存値の検証。WORK_CATALOG_COLUMNS と過不足があると型エラーになる */
+const catalogWorkRowShape = {
+  id: z.string(),
+  title: z.string(),
+  coverImage: z.string().nullable(),
+  coverWidth: z.number().int().positive().nullable(),
+  coverHeight: z.number().int().positive().nullable(),
+  coverSourceSize: z.number().int().nonnegative().nullable(),
+  coverSourceMtimeMs: z.number().nullable(),
+  status: workStatusSchema,
+  physicalPath: z.string(),
+  metaPath: placementOfMetaPath,
+  totalDurationSec: z.number().nullable(),
+  trackCount: z.number().int().nonnegative(),
+  errorMessage: z.string().nullable(),
+  urlsJson: jsonText(z.array(urlEntrySchema)),
+  dlsiteStateJson: jsonText(dlsiteStateSchema).nullable(),
+  tags: normalizedTagArraySchema,
+} satisfies Record<keyof typeof WORK_CATALOG_COLUMNS | "tags", z.ZodType>;
+
+/** user 側の保存値の検証。WORK_USER_COLUMNS と過不足があると型エラーになる */
+const userWorkRowShape = {
+  addedAt: z.string(),
+  bookmarked: z.number().transform((value) => value !== 0),
+  lastPlayedAt: z.string().nullable(),
+} satisfies Record<keyof typeof WORK_USER_COLUMNS, z.ZodType>;
+
+const storedWorkRowShape = {
+  ...catalogWorkRowShape,
+  ...userWorkRowShape,
+} satisfies Record<keyof typeof WORK_ROW_COLUMNS | "tags", z.ZodType>;
+
+const storedWorkDetailShape = {
+  ...storedWorkRowShape,
+  defaultPlaylistId: z.string().nullable(),
+  createdAt: z.string().nullable(),
+  resumePlaylistId: z.string().nullable(),
+  resumeTrackId: z.string().nullable(),
+  resumeOffsetSec: z.number().nullable(),
+  resumeResolved: z.number().transform((value) => value !== 0),
+} satisfies Record<keyof typeof WORK_DETAIL_COLUMNS | "tags" | "resumeResolved", z.ZodType>;
+
+type StoredWorkRowBase = z.output<z.ZodObject<typeof storedWorkRowShape>>;
+
+function finishStoredRow<Row extends StoredWorkRowBase>({
+  urlsJson,
+  dlsiteStateJson,
+  metaPath,
+  ...row
+}: Row) {
+  return {
+    ...row,
+    urls: urlsJson,
+    dlsite: dlsiteStateJson ?? emptyDlsiteState(),
+    placement: metaPath,
+  };
+}
+
+const storedWorkRowSchema = z.object(storedWorkRowShape).transform(finishStoredRow);
+export type StoredWorkRow = z.output<typeof storedWorkRowSchema>;
+
+const storedWorkDetailRowSchema = z.object(storedWorkDetailShape).transform(finishStoredRow);
+export type StoredWorkDetailRow = z.output<typeof storedWorkDetailRowSchema>;
+
+const rowIdSchema = z.object({ id: z.string() });
+
+export function workRowIdOf(raw: unknown): string {
+  const parsed = rowIdSchema.safeParse(raw);
+  return parsed.success ? parsed.data.id : "(unknown)";
+}
+
+function withTags(raw: unknown, tags: readonly unknown[]): unknown {
+  return typeof raw === "object" && raw !== null ? { ...raw, tags } : raw;
+}
+
+/** SQL の1行を読む。読めない行は PersistentDataError */
+export function parseStoredWorkRow(raw: unknown, tags: readonly unknown[]): StoredWorkRow {
+  return parseRecord(storedWorkRowSchema, withTags(raw, tags), "works", workRowIdOf(raw));
+}
+
+/** 保存値が読めるか。読めなければ理由（PersistentDataError のメッセージ）を返す */
+export function workRowIntegrityError(raw: unknown, tags: readonly unknown[]): string | null {
+  try {
+    parseStoredWorkRow(raw, tags);
+    return null;
+  } catch (error) {
+    if (error instanceof PersistentDataError) return error.message;
+    throw error;
+  }
+}
+
+export function parseStoredWorkDetailRow(
+  raw: unknown,
+  tags: readonly unknown[],
+): StoredWorkDetailRow {
+  return parseRecord(storedWorkDetailRowSchema, withTags(raw, tags), "works", workRowIdOf(raw));
+}
+
+/** 値一覧の1行。代表カバーは JSON の配列で、版は元ファイルの stat から導く */
+export const groupValueRowsSchema = z.array(
+  z.object({
+    value: z.string(),
+    sortKey: z.string(),
+    lastAddedAt: z.string(),
+    lastPlayedAt: z.string().nullable(),
+    count: z.number().int().nonnegative(),
+    durationSec: z.number(),
+    coversJson: jsonText(
+      z.array(
+        z.object({
+          workId: z.string(),
+          image: z.string(),
+          dimensions: z.object({
+            width: z.number().int().positive(),
+            height: z.number().int().positive(),
+          }),
+        }),
+      ),
+    ),
+  }),
+);
 
 /** 行の physical_path を root 相対へ変える。root 配下でない行は不正な行として扱う */
 function relativePathOfRow(
@@ -189,15 +255,8 @@ function relativePathOfRow(
   }
 }
 
-export function coverColumnsFromWork(work: Pick<Work, "cover" | "coverImage">): CoverColumns {
-  return {
-    image: work.coverImage,
-    dimensions: work.cover?.dimensions ?? null,
-  };
-}
-
 export function defaultPlaylistOf<P extends { id: string; tracks: unknown[] }>(
-  row: Pick<CatalogWorkRow, "id" | "defaultPlaylistId">,
+  row: { id: string; defaultPlaylistId: string | null },
   playlists: P[],
 ): P | null {
   const playlist = selectDefaultPlaylist(playlists, row.defaultPlaylistId);
@@ -211,74 +270,41 @@ export function defaultPlaylistOf<P extends { id: string; tracks: unknown[] }>(
   return playlist;
 }
 
-/** 保存された行が読めるかを検証し、読めたら要約を返す。読めない行は PersistentDataError */
-export function validateWorkRow(
-  row: SummaryRow,
-  tagNames: string[],
-  dlsite: DlsiteState,
-): WorkSummary {
-  return parseRecord(
-    workSummarySchema,
-    {
-      id: row.id,
-      title: row.title,
-      cover: coverDtoFromColumns(
-        row.id,
-        workPlacementOf(row.metaPath),
-        row.coverImage,
-        row.coverWidth,
-        row.coverHeight,
-      ),
-      status: row.status,
-      placementKind: workPlacementOf(row.metaPath).kind,
-      physicalPath: row.physicalPath,
-      totalDurationSec: row.totalDurationSec,
-      addedAt: row.addedAt,
-      errorMessage: row.errorMessage,
-      urls: parseJsonField(row.urlsJson, "works", row.id, "urls_json"),
-      tags: tagNames,
-      trackCount: row.trackCount,
-      bookmarked: row.bookmarked,
-      lastPlayedAt: row.lastPlayedAt,
-      dlsite,
-    },
-    "works",
-    row.id,
-  );
+export function toWorkSummary(row: StoredWorkRow): WorkSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    cover: coverDtoFromColumns(row.id, row),
+    status: row.status,
+    placementKind: row.placement.kind,
+    physicalPath: row.physicalPath,
+    totalDurationSec: row.totalDurationSec,
+    addedAt: row.addedAt,
+    errorMessage: row.errorMessage,
+    urls: row.urls,
+    tags: row.tags,
+    trackCount: row.trackCount,
+    bookmarked: row.bookmarked,
+    lastPlayedAt: row.lastPlayedAt,
+    dlsite: row.dlsite,
+  };
 }
 
-export function rowToWorkListItem(
-  row: RawWorkListRow,
-  tagNames: string[],
-  dlsite: DlsiteState,
-  root: string,
-): WorkListItem {
-  validateWorkRow({ ...row, bookmarked: row.bookmarked !== 0 }, tagNames, dlsite);
-  return parseRecord(
-    workListItemSchema,
-    {
-      id: row.id,
-      title: row.title,
-      cover: coverDtoFromColumns(
-        row.id,
-        workPlacementOf(row.metaPath),
-        row.coverImage,
-        row.coverWidth,
-        row.coverHeight,
-      ),
-      status: row.status,
-      placementKind: workPlacementOf(row.metaPath).kind,
-      totalDurationSec: row.totalDurationSec,
-      trackCount: row.trackCount,
-      bookmarked: row.bookmarked !== 0,
-      lastPlayedAt: row.lastPlayedAt,
-      circleName: extractCircleName(tagNames),
-      relativePath: relativePathOfRow(row, root),
-      dlsite: toWorkListItemDlsite(dlsite),
-    },
-    "works",
-    row.id,
-  );
+export function toWorkListItem(row: StoredWorkRow, root: string): WorkListItem {
+  return {
+    id: row.id,
+    title: row.title,
+    cover: coverDtoFromColumns(row.id, row),
+    status: row.status,
+    placementKind: row.placement.kind,
+    totalDurationSec: row.totalDurationSec,
+    trackCount: row.trackCount,
+    bookmarked: row.bookmarked,
+    lastPlayedAt: row.lastPlayedAt,
+    circleName: extractCircleName(row.tags),
+    relativePath: relativePathOfRow(row, root),
+    dlsite: toWorkListItemDlsite(row.dlsite),
+  };
 }
 
 export interface RawPlaylistRow {
@@ -293,6 +319,11 @@ export interface RawPlaylistRow {
     end: number | null;
     position: number;
   }>;
+}
+
+export interface WorkDetailParts {
+  row: StoredWorkDetailRow;
+  rawPlaylists: RawPlaylistRow[];
 }
 
 export function rowsToPlaylists(rows: RawPlaylistRow[]): ResolvedPlaylist[] {
@@ -312,7 +343,7 @@ export function rowsToPlaylists(rows: RawPlaylistRow[]): ResolvedPlaylist[] {
 }
 
 export function sumDefaultPlaylistDuration(
-  row: WorkRow,
+  row: Pick<StoredWorkDetailRow, "id" | "defaultPlaylistId">,
   playlists: ResolvedPlaylist[],
 ): number | null {
   const defaultPlaylist = defaultPlaylistOf(row, playlists);
@@ -321,15 +352,13 @@ export function sumDefaultPlaylistDuration(
 }
 
 export function rowToWork(
-  row: WorkRow,
+  row: StoredWorkDetailRow,
   rawPlaylists: RawPlaylistRow[],
-  tagNames: string[],
-  dlsite: DlsiteState,
   fileProbes: Map<string, ProbeDurationResult>,
   root: string,
   options?: { totalDurationFromCatalog?: boolean },
 ): Work {
-  const placement = workPlacementOf(row.metaPath);
+  const { placement } = row;
   const playlists: ResolvedPlaylist[] = rowsToPlaylists(rawPlaylists).map((playlist) => ({
     id: playlist.id,
     name: playlist.name,
@@ -345,22 +374,15 @@ export function rowToWork(
   const totalDurationSec = options?.totalDurationFromCatalog
     ? row.totalDurationSec
     : sumDefaultPlaylistDuration(row, playlists);
-  const coverFields = coverFieldsFromColumns(row.coverImage, row.coverWidth, row.coverHeight);
-  const cover = coverDtoFromColumns(
-    row.id,
-    placement,
-    row.coverImage,
-    row.coverWidth,
-    row.coverHeight,
-  );
+  const { coverKind } = coverFieldsFromColumns(row.coverImage, row.coverWidth, row.coverHeight);
   return parseRecord(
     workSchema,
     {
       id: row.id,
       title: row.title,
-      cover,
-      coverKind: coverFields.coverKind,
-      coverImage: coverFields.coverImage,
+      cover: coverDtoFromColumns(row.id, row),
+      coverKind,
+      coverImage: row.coverImage,
       status: row.status,
       placementKind: placement.kind,
       physicalPath: row.physicalPath,
@@ -368,22 +390,28 @@ export function rowToWork(
       totalDurationSec,
       addedAt: row.addedAt,
       errorMessage: row.errorMessage,
-      urls: parseJsonField(row.urlsJson, "works", row.id, "urls_json"),
-      tags: tagNames,
+      urls: row.urls,
+      tags: row.tags,
       defaultPlaylistId: row.defaultPlaylistId,
       createdAt: row.createdAt,
       playlists,
       bookmarked: row.bookmarked,
       lastPlayedAt: row.lastPlayedAt,
       resume,
-      dlsite,
+      dlsite: row.dlsite,
     },
     "works",
     row.id,
   );
 }
 
-export function resolveResume(row: WorkRow, playlists: ResolvedPlaylist[]): Work["resume"] {
+export function resolveResume(
+  row: Pick<
+    StoredWorkDetailRow,
+    "resumePlaylistId" | "resumeTrackId" | "resumeOffsetSec" | "resumeResolved"
+  >,
+  playlists: ResolvedPlaylist[],
+): Work["resume"] {
   const { resumePlaylistId: playlistId, resumeTrackId: trackId, resumeOffsetSec: offsetSec } = row;
   if (!row.resumeResolved || playlistId === null || trackId === null || offsetSec === null) {
     return null;
@@ -393,22 +421,4 @@ export function resolveResume(row: WorkRow, playlists: ResolvedPlaylist[]): Work
   if (!track || offsetSec < 0) return null;
   if (track.durationSec !== null && offsetSec > track.durationSec) return null;
   return { playlistId, trackId, offsetSec };
-}
-
-export function parseDlsiteStateJson(workId: string, stateJson: string | null): DlsiteState {
-  if (stateJson === null) return emptyDlsiteState();
-  return parseRecord(
-    dlsiteStateSchema,
-    parseJsonField(stateJson, "work_dlsite", workId, "state_json"),
-    "work_dlsite",
-    workId,
-  );
-}
-
-export function mapRawWorkRows(rows: RawWorkRow[]): WorkRow[] {
-  return rows.map((row) => ({
-    ...row,
-    bookmarked: row.bookmarked !== 0,
-    resumeResolved: row.resumeResolved !== 0,
-  }));
 }

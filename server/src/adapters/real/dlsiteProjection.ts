@@ -21,20 +21,20 @@ export function resolveMetaDlsiteProjection(
 export function refreshCatalogDlsiteProjection(
   catalog: {
     getWorkMetaPath(id: string): string | null;
-    setDlsiteState(workId: string, state: DlsiteState): void;
+    publishDlsiteState(workId: string, state: DlsiteState): void;
   },
   workId: string,
   metaDlsite: MetaDlsiteState,
   cache: DlsiteCache | null | undefined,
 ): void {
-  catalog.setDlsiteState(workId, resolveMetaDlsiteProjection(metaDlsite, cache));
+  catalog.publishDlsiteState(workId, resolveMetaDlsiteProjection(metaDlsite, cache));
 }
 
 /** mimimilli.json を読み、cache と合成した DLsite 状態を catalog へ投影する。 */
 export function refreshWorkDlsiteProjection(
   catalog: {
     getWorkMetaPath(id: string): string | null;
-    setDlsiteState(workId: string, state: DlsiteState): void;
+    publishDlsiteState(workId: string, state: DlsiteState): void;
   },
   workId: string,
   cache: DlsiteCache | null | undefined,

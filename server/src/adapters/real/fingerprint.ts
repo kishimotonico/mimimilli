@@ -16,10 +16,16 @@ function revision(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
-function mediaEntry(workDir: string, relativePath: string): MediaEntry {
+/** exactMtime が true のとき、mtime を丸めない（カバーの版と同じ値で差し替えを検知する） */
+function mediaEntry(workDir: string, relativePath: string, exactMtime = false): MediaEntry {
   try {
     const stat = statSync(join(workDir, relativePath));
-    return { relativePath, exists: true, size: stat.size, mtimeMs: Math.floor(stat.mtimeMs) };
+    return {
+      relativePath,
+      exists: true,
+      size: stat.size,
+      mtimeMs: exactMtime ? stat.mtimeMs : Math.floor(stat.mtimeMs),
+    };
   } catch {
     return { relativePath, exists: false, size: null, mtimeMs: null };
   }
@@ -63,7 +69,7 @@ export function computeMediaRevision(metaPath: string, meta: MetaFile): string {
   const entries = meta.playlists.flatMap((playlist) =>
     playlist.tracks.map((track) => mediaEntry(workDir, track.file)),
   );
-  if (meta.coverImage) entries.push(mediaEntry(workDir, meta.coverImage));
+  if (meta.coverImage) entries.push(mediaEntry(workDir, meta.coverImage, true));
   return revision(entries);
 }
 

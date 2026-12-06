@@ -1,47 +1,35 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { THUMBNAIL_WIDTHS } from "@mimimilli/shared";
-import type { WorkSummary } from "@mimimilli/shared";
-import sharp from "sharp";
+import type { CoverSnapshotInput } from "../../src/adapters/real/coverSnapshot.ts";
 import { finalizeScan, LAST_SCAN_TIME_KEY } from "../../src/adapters/real/scanFinalize.ts";
 import { captureLogs, recordMessage, scanRecords } from "../helpers/logCapture.ts";
 import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
-import { folderSummariesResult } from "../helpers/workTestUtils.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
 
-function makeSummary(
-  overrides: Partial<WorkSummary> & Pick<WorkSummary, "id" | "physicalPath">,
-): WorkSummary {
+function work(
+  id: string,
+  overrides: Partial<CoverSnapshotInput["works"][number]> = {},
+): CoverSnapshotInput["works"][number] {
   return {
-    title: overrides.title ?? `作品 ${overrides.id}`,
-    cover: overrides.cover ?? null,
-    status: overrides.status ?? "ok",
-    placementKind: overrides.placementKind ?? "folder",
-    totalDurationSec: overrides.totalDurationSec ?? 60,
-    addedAt: overrides.addedAt ?? "2026-07-19T00:00:00.000Z",
-    errorMessage: overrides.errorMessage ?? null,
-    urls: overrides.urls ?? [],
-    tags: overrides.tags ?? [],
-    trackCount: overrides.trackCount ?? 1,
-    bookmarked: overrides.bookmarked ?? false,
-    lastPlayedAt: overrides.lastPlayedAt ?? null,
-    dlsite: overrides.dlsite ?? {
-      rjCode: null,
-      status: "none",
-      lastAttemptAt: null,
-      error: null,
-      errorKind: null,
-      appliedTags: [],
-    },
+    id,
+    coverImage: null,
+    coverWidth: null,
+    coverHeight: null,
+    sourceSize: null,
+    sourceMtimeMs: null,
     ...overrides,
   };
+}
+
+function snapshotQuery(input: CoverSnapshotInput) {
+  return { listCoverSnapshotInput: () => input };
 }
 
 function setupCacheDir(): string {
@@ -49,52 +37,39 @@ function setupCacheDir(): string {
   return join(directory.path, "thumbnails");
 }
 
+function thumbnailName(workId: string, width: number, size: number, mtimeMs: number): string {
+  return `${createHash("sha256").update(`${workId}\0${width}\0${size}\0${mtimeMs}`).digest("hex")}.webp`;
+}
+
+function recordingCatalog() {
+  const scanStates = new Map<string, string | null>();
+  return {
+    scanStates,
+    catalog: { setScanState: (key: string, value: string | null) => scanStates.set(key, value) },
+  };
+}
+
 test("finalizeScan: サムネイルGC後に last_scan_time を記録する", async () => {
   const thumbnailCacheDir = setupCacheDir();
-
-  const scanStates = new Map<string, string | null>();
-  const catalog = {
-    setScanState: (key: string, value: string | null) => scanStates.set(key, value),
-  };
-  const query = {
-    listSummaries: () =>
-      folderSummariesResult({
-        summaries: [],
-        skipped: [],
-        unmeasuredCovers: [],
-      }),
-  };
+  const { scanStates, catalog } = recordingCatalog();
 
   await finalizeScan({
-    query,
+    query: snapshotQuery({ works: [], skipped: [] }),
     catalog,
     thumbnailCacheDir,
   });
 
-  assert.ok(scanStates.has(LAST_SCAN_TIME_KEY));
   assert.ok(scanStates.get(LAST_SCAN_TIME_KEY));
 });
 
 test("finalizeScan: throwIfCancelled が呼ばれたら last_scan_time を記録しない", async () => {
   const thumbnailCacheDir = setupCacheDir();
-
-  const scanStates = new Map<string, string | null>();
-  const catalog = {
-    setScanState: (key: string, value: string | null) => scanStates.set(key, value),
-  };
-  const query = {
-    listSummaries: () =>
-      folderSummariesResult({
-        summaries: [],
-        skipped: [],
-        unmeasuredCovers: [],
-      }),
-  };
+  const { scanStates, catalog } = recordingCatalog();
 
   await assert.rejects(
     () =>
       finalizeScan({
-        query,
+        query: snapshotQuery({ works: [], skipped: [] }),
         catalog,
         thumbnailCacheDir,
         throwIfCancelled: () => {
@@ -106,118 +81,82 @@ test("finalizeScan: throwIfCancelled が呼ばれたら last_scan_time を記録
   assert.equal(scanStates.size, 0);
 });
 
-test("finalizeScan: 作品0件でも既存キャッシュは削除されず、メタ修正後の再スキャン後も残る", async () => {
+test("finalizeScan: 作品0件でも既存キャッシュは削除されず、列の stat に対応するキャッシュは再スキャン後も残る", async () => {
   const thumbnailCacheDir = setupCacheDir();
-  const workDirectory = makeTestDirectory("scan-finalize-work");
-  const workDir = workDirectory.path;
-  const coverPath = join(workDir, "cover.jpg");
-  await sharp({
-    create: { width: 100, height: 100, channels: 3, background: { r: 1, g: 2, b: 3 } },
-  })
-    .jpeg()
-    .toFile(coverPath);
-
   mkdirSync(thumbnailCacheDir, { recursive: true });
-  const { size, mtimeMs } = await stat(coverPath);
-  const validName = `${createHash("sha256")
-    .update(`work-fixed\0${THUMBNAIL_WIDTHS[0]}\0${size}\0${mtimeMs}`)
-    .digest("hex")}.webp`;
-  const cachedFile = join(thumbnailCacheDir, validName);
+  const cachedFile = join(
+    thumbnailCacheDir,
+    thumbnailName("work-fixed", THUMBNAIL_WIDTHS[0], 1234, 5678.5),
+  );
   writeFileSync(cachedFile, "cached");
-
-  const scanStates = new Map<string, string | null>();
-  const catalog = {
-    setScanState: (key: string, value: string | null) => scanStates.set(key, value),
-  };
+  const { catalog } = recordingCatalog();
 
   await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({ summaries: [], skipped: [], unmeasuredCovers: [] }),
-    },
+    query: snapshotQuery({ works: [], skipped: [] }),
     catalog,
     thumbnailCacheDir,
   });
   assert.ok(existsSync(cachedFile), "全件メタ不正相当（作品0件）のスキャン後もキャッシュが残る");
 
   await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({
-          summaries: [
-            makeSummary({
-              id: "work-fixed",
-              physicalPath: workDir,
-              cover: {
-                image: "cover.jpg",
-                dimensions: { width: 100, height: 100 },
-                version: "cover",
-              },
-            }),
-          ],
-          skipped: [],
-          unmeasuredCovers: [],
+    query: snapshotQuery({
+      works: [
+        work("work-fixed", {
+          coverImage: "cover.jpg",
+          coverWidth: 100,
+          coverHeight: 100,
+          sourceSize: 1234,
+          sourceMtimeMs: 5678.5,
         }),
-    },
+      ],
+      skipped: [],
+    }),
     catalog,
     thumbnailCacheDir,
   });
   assert.ok(existsSync(cachedFile), "メタ修正後の再スキャン後も既存キャッシュが残る");
 });
 
-test("finalizeScan: listSummaries の skipped がある場合は削除されない", async () => {
+test("finalizeScan: 元ファイルが消えていても、列の stat と一致しないキャッシュだけが削除される", async () => {
   const thumbnailCacheDir = setupCacheDir();
   mkdirSync(thumbnailCacheDir, { recursive: true });
-  const cachedFile = join(thumbnailCacheDir, "orphan.webp");
-  writeFileSync(cachedFile, "orphan");
-
-  const workDirectory = makeTestDirectory("scan-finalize-work");
-  const workDir = workDirectory.path;
+  const kept = join(thumbnailCacheDir, thumbnailName("work-a", THUMBNAIL_WIDTHS[0], 10, 20));
+  const stale = join(thumbnailCacheDir, thumbnailName("work-a", THUMBNAIL_WIDTHS[0], 11, 20));
+  writeFileSync(kept, "kept");
+  writeFileSync(stale, "stale");
 
   await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({
-          summaries: [makeSummary({ id: "work-ok", physicalPath: workDir })],
-          skipped: [{ workId: "work-bad", reason: "formatVersion missing" }],
-          unmeasuredCovers: [],
+    query: snapshotQuery({
+      works: [
+        work("work-a", {
+          coverImage: "gone.jpg",
+          coverWidth: 100,
+          coverHeight: 100,
+          sourceSize: 10,
+          sourceMtimeMs: 20,
         }),
-    },
+      ],
+      skipped: [],
+    }),
     catalog: { setScanState: () => {} },
     thumbnailCacheDir,
   });
 
-  assert.ok(existsSync(cachedFile));
+  assert.ok(existsSync(kept));
+  assert.ok(!existsSync(stale));
 });
 
-test("finalizeScan: resolveWithin 失敗がある場合は削除されない", async () => {
+test("finalizeScan: 読めずに外れた作品がある場合は削除されない", async () => {
   const thumbnailCacheDir = setupCacheDir();
   mkdirSync(thumbnailCacheDir, { recursive: true });
   const cachedFile = join(thumbnailCacheDir, "orphan.webp");
   writeFileSync(cachedFile, "orphan");
 
-  const workDirectory = makeTestDirectory("scan-finalize-work");
-  const workDir = workDirectory.path;
-
   await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({
-          summaries: [
-            makeSummary({
-              id: "work-missing-cover",
-              physicalPath: workDir,
-              cover: {
-                image: "missing-cover.jpg",
-                dimensions: { width: 100, height: 100 },
-                version: "missing",
-              },
-            }),
-          ],
-          skipped: [],
-          unmeasuredCovers: [],
-        }),
-    },
+    query: snapshotQuery({
+      works: [work("work-ok")],
+      skipped: [{ workId: "work-bad", reason: "formatVersion missing" }],
+    }),
     catalog: { setScanState: () => {} },
     thumbnailCacheDir,
   });
@@ -227,16 +166,10 @@ test("finalizeScan: resolveWithin 失敗がある場合は削除されない", a
 
 test("finalizeScan: GCスキップ時も last_scan_time を更新する", async () => {
   const thumbnailCacheDir = setupCacheDir();
-  const scanStates = new Map<string, string | null>();
-  const catalog = {
-    setScanState: (key: string, value: string | null) => scanStates.set(key, value),
-  };
+  const { scanStates, catalog } = recordingCatalog();
 
   await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({ summaries: [], skipped: [], unmeasuredCovers: [] }),
-    },
+    query: snapshotQuery({ works: [], skipped: [] }),
     catalog,
     thumbnailCacheDir,
   });
@@ -246,18 +179,12 @@ test("finalizeScan: GCスキップ時も last_scan_time を更新する", async 
 
 test("finalizeScan: GCスキップ時に reason・件数・cacheDir を含む warn を出す", async () => {
   const thumbnailCacheDir = setupCacheDir();
-  const workDirectory = makeTestDirectory("scan-finalize-work-warn");
-  const workDir = workDirectory.path;
   await captureLogs(async (records) => {
     await finalizeScan({
-      query: {
-        listSummaries: () =>
-          folderSummariesResult({
-            summaries: [makeSummary({ id: "work-1", physicalPath: workDir })],
-            skipped: [{ workId: "work-bad", reason: "invalid" }],
-            unmeasuredCovers: [],
-          }),
-      },
+      query: snapshotQuery({
+        works: [work("work-1")],
+        skipped: [{ workId: "work-bad", reason: "invalid" }],
+      }),
       catalog: { setScanState: () => {} },
       thumbnailCacheDir,
     });
@@ -281,18 +208,8 @@ test("finalizeScan: 作品あり・全作品カバーなしの場合はGCが実�
   const orphan = join(thumbnailCacheDir, "orphan.webp");
   writeFileSync(orphan, "orphan");
 
-  const workDirectory = makeTestDirectory("scan-finalize-work");
-  const workDir = workDirectory.path;
-
   await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({
-          summaries: [makeSummary({ id: "work-no-cover", physicalPath: workDir, cover: null })],
-          skipped: [],
-          unmeasuredCovers: [],
-        }),
-    },
+    query: snapshotQuery({ works: [work("work-no-cover")], skipped: [] }),
     catalog: { setScanState: () => {} },
     thumbnailCacheDir,
   });
@@ -306,18 +223,11 @@ test("finalizeScan: 寸法未計測カバーがある場合は削除されない
   const cachedFile = join(thumbnailCacheDir, "orphan.webp");
   writeFileSync(cachedFile, "orphan");
 
-  const workDirectory = makeTestDirectory("scan-finalize-work");
-  const workDir = workDirectory.path;
-
   await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({
-          summaries: [makeSummary({ id: "work-unmeasured", physicalPath: workDir, cover: null })],
-          skipped: [],
-          unmeasuredCovers: ["work-unmeasured"],
-        }),
-    },
+    query: snapshotQuery({
+      works: [work("work-unmeasured", { coverImage: "cover.jpg" })],
+      skipped: [],
+    }),
     catalog: { setScanState: () => {} },
     thumbnailCacheDir,
   });
@@ -327,21 +237,12 @@ test("finalizeScan: 寸法未計測カバーがある場合は削除されない
 
 test("finalizeScan: 寸法未計測カバーでGCスキップ時に unmeasured-covers warn を出す", async () => {
   const thumbnailCacheDir = setupCacheDir();
-  const workDirectory = makeTestDirectory("scan-finalize-unmeasured-warn");
-  const workDir = workDirectory.path;
   await captureLogs(async (records) => {
     await finalizeScan({
-      query: {
-        listSummaries: () =>
-          folderSummariesResult({
-            summaries: [
-              makeSummary({ id: "work-unmeasured", physicalPath: workDir, cover: null }),
-              makeSummary({ id: "work-ok", physicalPath: workDir, cover: null }),
-            ],
-            skipped: [],
-            unmeasuredCovers: ["work-unmeasured"],
-          }),
-      },
+      query: snapshotQuery({
+        works: [work("work-unmeasured", { coverImage: "cover.jpg" }), work("work-ok")],
+        skipped: [],
+      }),
       catalog: { setScanState: () => {} },
       thumbnailCacheDir,
     });
@@ -359,64 +260,18 @@ test("finalizeScan: 寸法未計測カバーでGCスキップ時に unmeasured-c
 
 test("finalizeScan: 寸法未計測カバーでGCスキップ時も last_scan_time を更新する", async () => {
   const thumbnailCacheDir = setupCacheDir();
-  const scanStates = new Map<string, string | null>();
-  const catalog = {
-    setScanState: (key: string, value: string | null) => scanStates.set(key, value),
-  };
-  const workDirectory = makeTestDirectory("scan-finalize-work");
-  const workDir = workDirectory.path;
+  const { scanStates, catalog } = recordingCatalog();
 
   await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({
-          summaries: [makeSummary({ id: "work-unmeasured", physicalPath: workDir, cover: null })],
-          skipped: [],
-          unmeasuredCovers: ["work-unmeasured"],
-        }),
-    },
+    query: snapshotQuery({
+      works: [work("work-unmeasured", { coverImage: "cover.jpg" })],
+      skipped: [],
+    }),
     catalog,
     thumbnailCacheDir,
   });
 
   assert.ok(scanStates.has(LAST_SCAN_TIME_KEY));
-});
-
-test("finalizeScan: カバーを通常ファイルに解決できない場合は削除されない", async () => {
-  const thumbnailCacheDir = setupCacheDir();
-  mkdirSync(thumbnailCacheDir, { recursive: true });
-  const cachedFile = join(thumbnailCacheDir, "orphan.webp");
-  writeFileSync(cachedFile, "orphan");
-
-  const workDirectory = makeTestDirectory("scan-finalize-work");
-  const workDir = workDirectory.path;
-  const coverPath = join(workDir, "cover.jpg");
-  mkdirSync(coverPath);
-
-  await finalizeScan({
-    query: {
-      listSummaries: () =>
-        folderSummariesResult({
-          summaries: [
-            makeSummary({
-              id: "work-unresolved-cover",
-              physicalPath: workDir,
-              cover: {
-                image: "cover.jpg",
-                dimensions: { width: 100, height: 100 },
-                version: "cover",
-              },
-            }),
-          ],
-          skipped: [],
-          unmeasuredCovers: [],
-        }),
-    },
-    catalog: { setScanState: () => {} },
-    thumbnailCacheDir,
-  });
-
-  assert.ok(existsSync(cachedFile));
 });
 
 for (const kind of ["memory", "files"] as const) {

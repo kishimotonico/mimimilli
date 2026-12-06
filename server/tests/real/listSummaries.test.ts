@@ -6,6 +6,7 @@ import type { ResolvedPlaylist, WorkRecord } from "@mimimilli/shared";
 import { emptyDlsiteState } from "@mimimilli/shared";
 import { openDb, type Db } from "../../src/adapters/real/db.ts";
 import { workDlsite, works } from "../../src/adapters/real/catalogSchema.ts";
+import { refreshIntegrity } from "../../src/adapters/real/catalogIntegrity.ts";
 import type { WorkQueryRepository } from "../../src/adapters/real/workQueryRepository.ts";
 import {
   upsertTestWork,
@@ -188,7 +189,7 @@ function unmeasuredWork(id: string): WorkRecord {
   };
 }
 
-test("listSummaries: 寸法未計測カバーがないとき unmeasuredCovers は空", (t) => {
+test("listCoverSnapshotInput: カバーなしの作品は画像も stat も持たない", (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
@@ -198,29 +199,42 @@ test("listSummaries: 寸法未計測カバーがないとき unmeasuredCovers �
     user,
     makeWork({ id: "w-1", playlists: [makePlaylist(1)], defaultPlaylistId: null }),
   );
-  assert.deepEqual(query.listSummaries().unmeasuredCovers, []);
+  assert.deepEqual(query.listCoverSnapshotInput().works, [
+    {
+      id: "w-1",
+      coverImage: null,
+      coverWidth: null,
+      coverHeight: null,
+      sourceSize: null,
+      sourceMtimeMs: null,
+    },
+  ]);
 });
 
-test("listSummaries: 寸法未計測カバーの作品IDを返す", (t) => {
+test("listCoverSnapshotInput: 寸法未計測カバーの作品は画像だけを持ち、stat は null", (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
-  upsertTestWork(
-    catalog,
-    user,
-    makeWork({ id: "w-none", playlists: [makePlaylist(1)], defaultPlaylistId: null }),
-  );
   const unmeasured = unmeasuredWork("w-unmeasured");
   user.upsertWorkUserState(unmeasured);
   catalog.upsertWorkCatalog(unmeasured, {
     metaPath: folderMetaPath(unmeasured.physicalPath),
-    cover: { image: "cover.jpg", dimensions: null },
+    cover: { image: "cover.jpg", dimensions: null, source: null },
   });
-  assert.deepEqual(query.listSummaries().unmeasuredCovers, ["w-unmeasured"]);
+  assert.deepEqual(query.listCoverSnapshotInput().works, [
+    {
+      id: "w-unmeasured",
+      coverImage: "cover.jpg",
+      coverWidth: null,
+      coverHeight: null,
+      sourceSize: null,
+      sourceMtimeMs: null,
+    },
+  ]);
 });
 
-test("listSummaries: skipped になる行は unmeasuredCovers に載らない", (t) => {
+test("listCoverSnapshotInput: 不整合の作品は works に載らず skipped に載る", (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
@@ -229,12 +243,15 @@ test("listSummaries: skipped になる行は unmeasuredCovers に載らない", 
   user.upsertWorkUserState(unmeasured);
   catalog.upsertWorkCatalog(unmeasured, {
     metaPath: folderMetaPath(unmeasured.physicalPath),
-    cover: { image: "cover.jpg", dimensions: null },
+    cover: { image: "cover.jpg", dimensions: null, source: null },
   });
   db.catalog.update(works).set({ status: "unknown" }).where(eq(works.id, unmeasured.id)).run();
+  refreshIntegrity(db);
 
-  const result = query.listSummaries();
-  assert.equal(result.skipped.length, 1);
-  assert.equal(result.skipped[0]!.workId, unmeasured.id);
-  assert.deepEqual(result.unmeasuredCovers, []);
+  const input = query.listCoverSnapshotInput();
+  assert.deepEqual(input.works, []);
+  assert.deepEqual(
+    input.skipped.map((skip) => skip.workId),
+    [unmeasured.id],
+  );
 });
