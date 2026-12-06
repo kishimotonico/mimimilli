@@ -87,8 +87,10 @@ export default function FilePreviewWorkActions({
   const queryClient = useQueryClient();
   const toast = useToast();
   const dropSelection = useSetAtom(dropFilesSelectionOfAtom);
-  const [registerPreview, setRegisterPreview] = useState<WorkRegisterPreview | null>(null);
-  const [showRegisterDialog, setShowRegisterDialog] = useState(false);
+  const [registerTarget, setRegisterTarget] = useState<{
+    path: WorkspacePath;
+    preview: WorkRegisterPreview;
+  } | null>(null);
   const [showUnregisterConfirm, setShowUnregisterConfirm] = useState(false);
   const [showReassignConfirm, setShowReassignConfirm] = useState(false);
   const [pendingProjection, setPendingProjection] = useState<WorkSourceMutationResult | null>(null);
@@ -136,15 +138,14 @@ export default function FilePreviewWorkActions({
 
   const registerPreviewMutation = useMutation({
     mutationFn: (path: WorkspacePath) => getWorkRegisterPreview(path),
-    onSuccess: async (preview) => {
+    onSuccess: async (preview, path) => {
       if (preview.alreadyRegistered) {
         toast.error("この場所は既に作品として登録されています");
         await updateCachesAfterRegistration(queryClient);
         await onWorkRegistered?.();
         return;
       }
-      setRegisterPreview(preview);
-      setShowRegisterDialog(true);
+      setRegisterTarget({ path, preview });
     },
     onError: (cause) => {
       toast.error(apiErrorMessage(cause, "登録情報の取得に失敗しました"));
@@ -206,11 +207,11 @@ export default function FilePreviewWorkActions({
       )}
 
       <AnimatePresence>
-        {showRegisterDialog && registerPreview && (
+        {registerTarget && (
           <RegisterWorkDialog
-            folderPath={entry.path}
+            folderPath={registerTarget.path}
             targetKind={isDir ? "folder" : "file"}
-            preview={registerPreview}
+            preview={registerTarget.preview}
             onRegistered={(result) => {
               setPendingProjection(result);
               if (result.coverSkipped !== null) {
@@ -222,10 +223,7 @@ export default function FilePreviewWorkActions({
               }
               void onWorkRegistered?.();
             }}
-            onClose={() => {
-              setShowRegisterDialog(false);
-              setRegisterPreview(null);
-            }}
+            onClose={() => setRegisterTarget(null)}
           />
         )}
       </AnimatePresence>

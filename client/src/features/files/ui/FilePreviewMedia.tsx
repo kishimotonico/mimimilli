@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { I } from "../../../shared/ui/Icon";
 import Lightbox from "../../../shared/ui/dialog/Lightbox";
@@ -144,11 +144,8 @@ function MediaCaption({ entry }: { entry: FsEntry }) {
 }
 
 function useMediaLoadError(src: string) {
-  const [errored, setErrored] = useState(false);
-  useEffect(() => {
-    setErrored(false);
-  }, [src]);
-  return { errored, onError: () => setErrored(true) };
+  const [erroredSrc, setErroredSrc] = useState<string | null>(null);
+  return { errored: erroredSrc === src, onError: () => setErroredSrc(src) };
 }
 
 function MediaLoadGuard({

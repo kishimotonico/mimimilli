@@ -159,6 +159,7 @@ export default function FilePreview() {
                   />
 
                   <FilePreviewWorkActions
+                    key={entry.path}
                     entry={entry}
                     playActions={playActions}
                     onWorkRegistered={browse.refetchCwd}

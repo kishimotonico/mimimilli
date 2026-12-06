@@ -1,6 +1,6 @@
 // files feature のナビゲーション state フック。
 // WorkspacePath を基準に、現在地・選択・パンくずを束ねる。
-// 階層を遡るのはパンくず（goToSegment）のみ。受動スタックはクリックしない（正典 README 準拠）。
+// 階層を遡るのはパンくず（goToSegment）と、1つ上へ戻る goUp（戻るボタン）。
 
 import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback } from "react";
