@@ -87,7 +87,7 @@ export default function GroupValueGrid({
   const [activeState, setActiveState] = useState({ key: resetKey, index: -1 });
   // 切り替わったら描画中に -1 へ書き換える。ここで読むだけだと、A→B→A で前の位置が戻る
   if (activeState.key !== resetKey) setActiveState({ key: resetKey, index: -1 });
-  const activeIndex = activeState.key === resetKey ? activeState.index : -1;
+  const activeIndex = activeState.index;
   const setActiveIndex = (index: number) => setActiveState({ key: resetKey, index });
   const rovingIndex = useRovingIndex({
     itemCount: items.length,

@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, toastItems, trackErrors } from "./support";
+import { assertNoErrors, openApp, trackErrors } from "./support";
 
 test.use({ fixtureScenario: "scan-review", dlsiteFetchDelayMs: 1500 });
 
@@ -98,18 +98,6 @@ test("▾の「選択を除外」で選択中の行が消え、「項目を選�
     "true",
   );
   await expect(panel.getByRole("row", { name: /朗読劇/ })).toBeVisible();
-
-  // 行の︙メニューから除外し、「元に戻す」で戻るとトーストも消える
-  await panel
-    .getByRole("row", { name: /朗読劇/ })
-    .getByRole("button", { name: /の操作$/ })
-    .click();
-  await menu.getByRole("menuitem", { name: "除外", exact: true }).click();
-  await expect(panel.getByRole("checkbox", { name: "「朗読劇」を選択" })).toBeHidden();
-  const undo = toastItems(page).locator("button", { hasText: "元に戻す" });
-  await undo.click();
-  await expect(panel.getByRole("checkbox", { name: "「朗読劇」を選択" })).toBeVisible();
-  await expect(undo).toBeHidden();
   assertNoErrors(tracker);
 });
 

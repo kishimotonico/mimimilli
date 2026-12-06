@@ -60,12 +60,18 @@ export default function TagPrefixSettings() {
     },
   };
   const createPrefix = async (input: Parameters<typeof createMutation.mutateAsync>[0]) => {
+    let created;
     try {
-      const created = await createMutation.mutateAsync(input, createOptions);
-      toast.show({ message: `prefix「${created.label}」を追加しました`, variant: "info" });
+      created = await createMutation.mutateAsync(input, createOptions);
     } catch {
       // 失敗の表示は createOptions の onError が出す
+      return;
     }
+    toast.show({
+      message: `prefix「${created.label}」を追加しました`,
+      variant: "info",
+      dismissOnUnmount: false,
+    });
   };
   const updateOptions = {
     ...failed("prefix を更新できませんでした"),
@@ -82,10 +88,15 @@ export default function TagPrefixSettings() {
   const deletePrefix = async (prefix: string) => {
     try {
       await deleteMutation.mutateAsync(prefix, deleteOptions);
-      toast.show({ message: `prefix「${prefix}」を削除しました`, variant: "info" });
     } catch {
       // 失敗の表示は deleteOptions の onError が出す
+      return;
     }
+    toast.show({
+      message: `prefix「${prefix}」を削除しました`,
+      variant: "info",
+      dismissOnUnmount: false,
+    });
   };
 
   const isMutating =

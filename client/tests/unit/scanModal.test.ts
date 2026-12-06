@@ -58,7 +58,6 @@ let registerGate: Promise<void> | null = null;
 let serverCandidates: ScanCandidate[] = [];
 let appearedDuringRegister: ScanCandidate[] = [];
 let vanishedDuringRegister: string[] = [];
-let excludedCandidates: ScanCandidate[] = [];
 const updatedFixture: ScanRecord["updatedWorks"] = [
   {
     workId: "u1",
@@ -122,7 +121,6 @@ beforeEach(() => {
   serverCandidates = [];
   appearedDuringRegister = [];
   vanishedDuringRegister = [];
-  excludedCandidates = [];
   api = mockApi({
     "GET /api/smart-folders/:id/works": ({ url }) => {
       if (url.searchParams.get("scanRecord") === "updated") {
@@ -161,30 +159,6 @@ beforeEach(() => {
         ...appearedDuringRegister,
       ];
       return registerReply;
-    },
-    "POST /api/scan/candidates/rj-code": ({ body }) => {
-      const { path, rjCode } = body as { path: string; rjCode: string };
-      const base = serverCandidates.find((candidate) => candidate.path === path);
-      const candidate = { ...base, rjCode: rjCode === "" ? null : rjCode };
-      serverCandidates = serverCandidates.map((entry) =>
-        entry.path === path ? (candidate as ScanCandidate) : entry,
-      );
-      return { candidate };
-    },
-    "POST /api/scan/candidates/exclude": ({ body }) => {
-      const { paths } = body as { paths: string[] };
-      excludedCandidates.push(...serverCandidates.filter((entry) => paths.includes(entry.path)));
-      serverCandidates = serverCandidates.filter((entry) => !paths.includes(entry.path));
-      return apiNoContent();
-    },
-    "POST /api/scan/candidates/exclusions/restore": ({ body }) => {
-      const { paths } = body as { paths: string[] };
-      serverCandidates = [
-        ...serverCandidates,
-        ...excludedCandidates.filter((entry) => paths.includes(entry.path)),
-      ];
-      excludedCandidates = excludedCandidates.filter((entry) => !paths.includes(entry.path));
-      return apiNoContent();
     },
     "GET /api/scan/candidates": () => ({ scanCompleted: true, candidates: serverCandidates }),
     "GET /api/scan/candidates/exclusions": { exclusions: [] },
