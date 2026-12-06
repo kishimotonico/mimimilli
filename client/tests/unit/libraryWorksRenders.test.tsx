@@ -65,7 +65,6 @@ const works = Array.from({ length: LARGE }, (_, i) =>
       dimensions: { width: 300 + (i % 7) * 40, height: 400 },
       version: "1",
     },
-    coverKind: "measured",
   }),
 );
 
