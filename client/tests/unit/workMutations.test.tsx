@@ -3,13 +3,14 @@ import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyDlsiteState, workspacePath, type Work } from "@mimimilli/shared";
-import { mockApi } from "../helpers/api";
+import { apiError, mockApi } from "../helpers/api";
 import * as workApi from "../../src/entities/work/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import {
   useBookmarkWorkMutation,
   usePatchWorkSourceMutation,
+  useRegisterScanCandidatesMutation,
   useUnregisterWorkMutation,
   type ActiveListCacheHandler,
 } from "../../src/entities/work/model/workMutations";
@@ -114,6 +115,30 @@ describe("正本変更の失敗", () => {
 
     expect(isInvalidated(WORK_QUERY_KEYS.detail("w1"))).toBe(true);
     expect(isInvalidated(activeKey)).toBe(false);
+  });
+});
+
+describe("候補の一括登録", () => {
+  it("分割が 500 で中断して追加できた分が届かなくても、作品と候補のキャッシュを取り直す", async () => {
+    const api = mockApi({
+      "POST /api/scan/candidates/register": apiError(500, "internal"),
+      "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
+    });
+    const { wrapper, isInvalidated } = setup();
+    const { result } = renderHook(() => useRegisterScanCandidatesMutation(), { wrapper });
+
+    let outcome: Awaited<ReturnType<typeof result.current.mutateAsync>> | undefined;
+    await act(async () => {
+      outcome = await result.current.mutateAsync({
+        paths: ["候補A"],
+        apply: { title: true, cover: true, tags: true, url: true },
+      });
+    });
+
+    expect(outcome?.registered).toEqual([]);
+    expect(outcome?.interruptedBy).not.toBeNull();
+    expect(isInvalidated(activeKey)).toBe(true);
+    expect(api.requestsTo("GET /api/scan/candidates")).toHaveLength(1);
   });
 });
 
