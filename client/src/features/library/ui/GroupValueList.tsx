@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
 import { useAtomValue } from "jotai";
 import type { GroupBy, GroupSortId, GroupValueItem, TagPrefix } from "@mimimilli/shared";
@@ -56,10 +56,9 @@ export default function GroupValueList({
   // コンテキスト検索（ADR-0012 §6）: 表示中の値に対するクライアント側の絞り込み。
   // 全体検索（URL の q=）とは別 state で、URL には載せずグループ分けの切り替えでリセットする。
   const groupKey = groupByKey(groupBy);
-  const [contextQuery, setContextQuery] = useState("");
-  useEffect(() => {
-    setContextQuery("");
-  }, [groupKey]);
+  const [contextState, setContextState] = useState({ key: groupKey, query: "" });
+  const contextQuery = contextState.key === groupKey ? contextState.query : "";
+  const setContextQuery = (query: string) => setContextState({ key: groupKey, query });
 
   const rows = useMemo(
     () => buildGroupValueDisplayRows(groupValueItems, contextQuery, sort),

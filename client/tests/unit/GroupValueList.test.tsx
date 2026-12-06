@@ -1,3 +1,4 @@
+import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -471,6 +472,47 @@ describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
 
     const inputAfter = screen.getByPlaceholderText("circleを絞り込み") as HTMLInputElement;
     expect(inputAfter.value).toBe("");
+    sizeMock.restore();
+  });
+
+  it("グループ分けが替わった最初の描画から、前の検索語を出さない", async () => {
+    const sizeMock = mockElementSize(600, 600);
+    const user = userEvent.setup();
+    const store = createStore();
+    store.set(libraryViewModeAtom, "list");
+    const seen: string[] = [];
+    const tree = (groupBy: GroupBy) => (
+      <JotaiProvider store={store}>
+        <Profiler
+          id="list"
+          onRender={() => {
+            const input = document.querySelector<HTMLInputElement>(
+              "input[placeholder$='を絞り込み']",
+            );
+            if (input) seen.push(input.value);
+          }}
+        >
+          <GroupValueList
+            groupBy={groupBy}
+            sort="count-desc"
+            onSortChange={vi.fn()}
+            groupValueItems={[makeItem({ value: "藤田茜" })]}
+            tagPrefixes={[]}
+            onSelectValue={vi.fn()}
+          />
+        </Profiler>
+      </JotaiProvider>
+    );
+    const { rerender } = render(tree(CV));
+    await flushVirtualizer();
+    await user.type(screen.getByPlaceholderText("cvを絞り込み"), "藤田");
+
+    seen.length = 0;
+    rerender(tree(CIRCLE));
+    await flushVirtualizer();
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((value) => value === "")).toBe(true);
     sizeMock.restore();
   });
 });
