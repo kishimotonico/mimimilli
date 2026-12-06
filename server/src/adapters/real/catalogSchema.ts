@@ -40,7 +40,7 @@ export const works = sqliteTable(
     verificationStatus: text("verification_status").notNull().default("verified"),
     errorMessage: text("error_message"),
     urlsJson: text("urls_json").notNull(),
-    /** catalog の保存値が読めない理由。NULL なら読める。投影の公開時とスキャン世代の公開時に検証して書く。 */
+    /** 作品の保存値（works 行・tags・work_dlsite・user の work_states の列）が読めない理由。NULL なら読める。投影・スキャン世代・DLsite 状態・総時間を書く経路が検証して書く。 */
     integrityError: text("integrity_error"),
   },
   (table) => [

@@ -16,7 +16,7 @@ const storedIntegritySchema = z.object({ integrityError: z.string().nullable() }
 
 /**
  * 作品の保存値（works 行・tags・work_dlsite・work_states の列）が読めるかを検証し、works.integrity_error に書く。
- * ids を省くと全作品。投影・スキャン世代を公開するトランザクションの中で呼ぶ
+ * ids を省くと全作品。投影・スキャン世代・DLsite 状態・総時間を書くトランザクションの中で呼ぶ
  */
 export function refreshIntegrity(db: Db, ids?: readonly string[]): void {
   if (ids !== undefined && ids.length === 0) return;
