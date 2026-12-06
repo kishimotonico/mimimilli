@@ -104,29 +104,8 @@ function LibraryViewBody({
       : undefined,
   };
 
-  return view.kind === "value-list" ? (
-    <ValueListResults view={view} band={band} supporting={supporting} />
-  ) : (
-    <WorksResults
-      view={view}
-      band={band}
-      debouncedSearchQuery={debouncedSearchQuery}
-      dockedBarActive={dockedBarActive}
-    />
-  );
-}
+  const summary = useLibraryWorksSummary(view.kind === "works" ? view : null, debouncedSearchQuery);
 
-function ValueListResults({
-  view,
-  band,
-  supporting,
-}: {
-  view: Extract<ResolvedLibraryView, { kind: "value-list" }>;
-  band: ChipBandBaseProps;
-  supporting: ReturnType<typeof useLibrarySupportingQueries>;
-}) {
-  const actions = useLibraryActions();
-  const { groupValueItems, tagPrefixes } = supporting;
   return (
     <>
       <div className="mll-resultspane" data-results-pane tabIndex={-1}>
@@ -134,31 +113,61 @@ function ValueListResults({
           // チップ列は結果面の常設ヘッダーとして .mll-results の外に置く。
           // .mll-results 内側の作品プレビューは絶対配置でスライドインするため、
           // 同じ .mll-results に同居させるとプレビューの下に隠れて操作できなくなる。
+          // 結果の種類が替わっても DOM（フォーカス）を保つため、分岐の外に1つだけ置く
           <SelectionChipBand
             {...band}
-            valueList={{
-              label: getGroupByLabel(view.groupBy, tagPrefixes),
-              count: groupValueItems.length,
-            }}
+            {...(view.kind === "value-list"
+              ? {
+                  valueList: {
+                    label: getGroupByLabel(view.groupBy, supporting.tagPrefixes),
+                    count: supporting.groupValueItems.length,
+                  },
+                }
+              : { worksTotal: summary.total })}
           />
         }
-        <div className="mll-results">
-          <div className="mll-results__content">
-            <GroupValueList
-              groupBy={view.groupBy}
-              sort={view.groupSort}
-              onSortChange={actions.setGroupSort}
-              groupValueItems={groupValueItems}
-              tagPrefixes={tagPrefixes}
-              isGroupValuesLoading={supporting.isGroupValuesLoading}
-              isGroupValuesError={supporting.isGroupValuesError}
-              isTagPrefixesError={supporting.isTagPrefixesError}
-              onSelectValue={actions.selectGroupValue}
-              onRetryGroupValues={supporting.refetchGroupValues}
-              onRetryTagPrefixes={supporting.refetchTagPrefixes}
-              emptyState={buildValueListEmptyState(view, actions)}
-            />
-          </div>
+        {view.kind === "value-list" ? (
+          <ValueListResults view={view} supporting={supporting} />
+        ) : (
+          <WorksResults
+            view={view}
+            summary={summary}
+            debouncedSearchQuery={debouncedSearchQuery}
+            dockedBarActive={dockedBarActive}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+function ValueListResults({
+  view,
+  supporting,
+}: {
+  view: Extract<ResolvedLibraryView, { kind: "value-list" }>;
+  supporting: ReturnType<typeof useLibrarySupportingQueries>;
+}) {
+  const actions = useLibraryActions();
+  const { groupValueItems, tagPrefixes } = supporting;
+  return (
+    <>
+      <div className="mll-results">
+        <div className="mll-results__content">
+          <GroupValueList
+            groupBy={view.groupBy}
+            sort={view.groupSort}
+            onSortChange={actions.setGroupSort}
+            groupValueItems={groupValueItems}
+            tagPrefixes={tagPrefixes}
+            isGroupValuesLoading={supporting.isGroupValuesLoading}
+            isGroupValuesError={supporting.isGroupValuesError}
+            isTagPrefixesError={supporting.isTagPrefixesError}
+            onSelectValue={actions.selectGroupValue}
+            onRetryGroupValues={supporting.refetchGroupValues}
+            onRetryTagPrefixes={supporting.refetchTagPrefixes}
+            emptyState={buildValueListEmptyState(view, actions)}
+          />
         </div>
       </div>
       <LibrarySelectionEffects isNoResultsDueToFilter={false} knownIds={undefined} />
@@ -168,19 +177,18 @@ function ValueListResults({
 
 function WorksResults({
   view,
-  band,
+  summary,
   debouncedSearchQuery,
   dockedBarActive,
 }: {
   view: WorksView;
-  band: ChipBandBaseProps;
+  summary: ReturnType<typeof useLibraryWorksSummary>;
   debouncedSearchQuery: string;
   dockedBarActive: boolean;
 }) {
   const actions = useLibraryActions();
   const isPending = useLibraryPending();
   const viewMode = useAtomValue(libraryViewModeAtom);
-  const summary = useLibraryWorksSummary(view, debouncedSearchQuery);
   // 表示している（間引いた検索語の）一覧が、route の今の一覧と同じときだけ「絞り込みで0件」とする。
   // デバウンス中や戻る・進むの直後に、前の一覧の結果を引きずらない
   const isNoResultsDueToFilter =
@@ -195,32 +203,29 @@ function WorksResults({
 
   return (
     <>
-      <div className="mll-resultspane" data-results-pane tabIndex={-1}>
-        <SelectionChipBand {...band} worksTotal={summary.total} />
-        <LibraryWorksBoundary
-          view={view}
-          searchQuery={debouncedSearchQuery}
-          viewMode={viewMode}
-          isPending={isPending}
-        >
-          {(result, isPending) => (
-            <LibraryResultsPane
-              workIds={workIds}
-              view={view}
-              result={result}
-              worksQueryKey={folderWorksResetKey(view, debouncedSearchQuery)}
-              isPending={isPending}
-              showGrid={viewMode === "grid"}
-              dockedBarActive={dockedBarActive}
-              isErrorRow={isErrorRow}
-              missingWorksCount={missingWorksCountQuery.data}
-              searchQuery={view.q}
-              onClearSearch={() => actions.setSearchQuery("")}
-              onTagClick={actions.clickTag}
-            />
-          )}
-        </LibraryWorksBoundary>
-      </div>
+      <LibraryWorksBoundary
+        view={view}
+        searchQuery={debouncedSearchQuery}
+        viewMode={viewMode}
+        isPending={isPending}
+      >
+        {(result, isPending) => (
+          <LibraryResultsPane
+            workIds={workIds}
+            view={view}
+            result={result}
+            worksQueryKey={folderWorksResetKey(view, debouncedSearchQuery)}
+            isPending={isPending}
+            showGrid={viewMode === "grid"}
+            dockedBarActive={dockedBarActive}
+            isErrorRow={isErrorRow}
+            missingWorksCount={missingWorksCountQuery.data}
+            searchQuery={view.q}
+            onClearSearch={() => actions.setSearchQuery("")}
+            onTagClick={actions.clickTag}
+          />
+        )}
+      </LibraryWorksBoundary>
       <LibrarySelectionEffects
         isNoResultsDueToFilter={isNoResultsDueToFilter}
         knownIds={workIds.data?.ids}

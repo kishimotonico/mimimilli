@@ -1,11 +1,12 @@
 // LibraryView が使う query 群・mutation 群の集約。
 // コンポーネント側は返された view model を配線するだけにする。
 
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
+  hashKey,
   infiniteQueryOptions,
   type InfiniteData,
   skipToken,
-  useInfiniteQuery,
   useQuery,
   useQueryClient,
   useSuspenseInfiniteQuery,
@@ -65,18 +66,33 @@ interface WorksSummary {
   isEmpty: boolean;
 }
 
-/** 表示している作品一覧と同じキーのキャッシュを読む。取得も Suspense もしない（取得は Suspense 境界の中が持つ）。
- *  transition の間は、境界の外の画面が残っているので前の一覧の値が見える */
-export function useLibraryWorksSummary(view: WorksView, searchQuery: string): WorksSummary {
-  const { data } = useInfiniteQuery({
-    ...folderWorksInfiniteQueryOptions(view, searchQuery),
-    enabled: false,
-    select: (cached): WorksSummary => ({
-      total: cached.pages[cached.pages.length - 1]?.total,
-      isEmpty: cached.pages.every((page) => page.items.length === 0),
-    }),
-  });
-  return data ?? { total: undefined, isEmpty: false };
+const NO_SUMMARY: WorksSummary = { total: undefined, isEmpty: false };
+
+function summarizeWorks(cached: InfiniteData<WorksPage, WorksPageParam>): WorksSummary {
+  return {
+    total: cached.pages[cached.pages.length - 1]?.total,
+    isEmpty: cached.pages.every((page) => page.items.length === 0),
+  };
+}
+
+/** 表示している作品一覧と同じキーのキャッシュを読むだけ。取得も Suspense もしない（取得は Suspense 境界の中が持つ）
+ *  し、observer も Query も作らない。作品一覧でない（view が null の）ときは何も読まないので、値一覧では
+ *  空の Query を作らない。transition の間は、境界の外の画面が残っているので前の一覧の値が見える */
+export function useLibraryWorksSummary(view: WorksView | null, searchQuery: string): WorksSummary {
+  const queryClient = useQueryClient();
+  const key = view ? folderWorksKey(view, searchQuery) : null;
+  const hash = key ? hashKey(key) : null;
+  const subscribe = useCallback(
+    (notify: () => void) =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.query.queryHash === hash) notify();
+      }),
+    [queryClient, hash],
+  );
+  const cached = useSyncExternalStore(subscribe, () =>
+    key ? queryClient.getQueryData<InfiniteData<WorksPage, WorksPageParam>>(key) : undefined,
+  );
+  return useMemo(() => (cached ? summarizeWorks(cached) : NO_SUMMARY), [cached]);
 }
 
 /** ページを1本の一覧にする。select に渡すので、キャッシュが変わらない限り同じ参照を返す
