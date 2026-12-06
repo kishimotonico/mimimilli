@@ -225,7 +225,7 @@ export class RootReconfigurationInProgressError extends DomainError {
 
 /** 作品情報ファイルの書き込みロックを待っても取れなかった（別の操作が使用中）。応答は固定文言で、ファイル名はログにだけ出す */
 export class MetaLockTimeoutError extends DomainError {
-  readonly code = "conflict";
+  readonly code = "busy";
   readonly fileName: string;
 
   constructor(fileName: string) {

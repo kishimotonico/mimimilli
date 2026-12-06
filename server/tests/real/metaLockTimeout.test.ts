@@ -1,4 +1,4 @@
-// 作品情報ファイルの書き込みロックを待って取れなかったときは、型付きのドメインエラー（409 conflict）になる。
+// 作品情報ファイルの書き込みロックを待って取れなかったときは、型付きのドメインエラー（409 busy）になる。
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,7 +37,7 @@ test("ロックを待っても取れなければ MetaLockTimeoutError を投げ�
     () => writeMetaFile(metaPath, meta),
     (error) => {
       assert.ok(error instanceof MetaLockTimeoutError);
-      assert.equal(error.code, "conflict");
+      assert.equal(error.code, "busy");
       assert.doesNotMatch(error.message, new RegExp(META_FILE_NAME));
       return true;
     },

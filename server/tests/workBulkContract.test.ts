@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { spyOn } from "bun:test";
 import { META_FILE_NAME } from "@mimimilli/shared";
 import { CatalogWorkRepository } from "../src/adapters/real/catalogWorkRepository.ts";
+import * as metaModule from "../src/adapters/real/meta.ts";
 import { Scanner } from "../src/adapters/real/scanner.ts";
+import { MetaLockTimeoutError } from "../src/errors.ts";
 import { nts } from "./helpers/tag.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 
@@ -188,6 +190,31 @@ contract(
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { changedIds: [a, c], failedIds: [b], pendingIds: [] });
     assert.deepEqual(await tagsOf(harness, "a"), ["x", "y", "z"]);
+  },
+);
+
+contract(
+  "タグの一括付与は書き込みロックを取れない作品だけを failedIds にして残りを続ける",
+  async (harness) => {
+    if (harness.kind !== "real") return;
+    const [a, b, c] = ids(harness);
+    const { physicalPath: lockedFolder } = (await harness.json(`/api/works/${b}/source`)).body;
+    const original = metaModule.mutateMetaSource;
+    // b の作品情報ファイルだけ、書き込みロックを取れずに時間切れになったことにする
+    const spy = spyOn(metaModule, "mutateMetaSource").mockImplementation((metaPath, mutate) => {
+      if (metaPath.startsWith(lockedFolder)) throw new MetaLockTimeoutError("mimimilli.json");
+      return original(metaPath, mutate);
+    });
+    try {
+      const res = await harness.send("POST", "/api/works/bulk/tags/add", {
+        ids: [a, b, c],
+        tag: "z",
+      });
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body, { changedIds: [a, c], failedIds: [b], pendingIds: [] });
+    } finally {
+      spy.mockRestore();
+    }
   },
 );
 

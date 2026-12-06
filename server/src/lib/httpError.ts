@@ -15,6 +15,7 @@ export const STATUS_BY_CODE = {
   dlsite_refetch_required: 409,
   reload_unresolved: 409,
   root_reconfiguring: 409,
+  busy: 409,
   internal: 500,
 } as const;
 
