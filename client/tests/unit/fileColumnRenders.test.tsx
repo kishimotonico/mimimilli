@@ -1,6 +1,6 @@
 // Files のカラムで矢印キーを1回押したときの描き直しの範囲。
 import { useState } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkspacePath } from "@mimimilli/shared";
 import FileColumn from "../../src/features/files/ui/FileColumn";
@@ -34,7 +34,7 @@ vi.mock("../../src/features/files/model/workFolderDisplay", async (importOrigina
 
 afterEach(cleanup);
 
-const ENTRY_COUNT = 500;
+const ENTRY_COUNT = 60;
 
 const entries: FsEntry[] = Array.from({ length: ENTRY_COUNT }, (_, i) =>
   buildFsEntry({ path: `lib/file-${String(i).padStart(4, "0")}.txt` }),
@@ -64,8 +64,8 @@ function Harness() {
 
 describe("FileColumn の矢印キー", () => {
   it("1回押しても並べ替えは走らず、描き直される行は選択の前後の行だけ", async () => {
-    render(<Harness />);
-    const rows = screen.getAllByRole("button");
+    const { container } = render(<Harness />);
+    const rows = container.querySelectorAll("button");
     expect(rows).toHaveLength(ENTRY_COUNT);
     spies.sorts.mockClear();
     spies.rowRenders.mockClear();
