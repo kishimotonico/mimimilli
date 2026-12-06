@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { dlsiteInfoTags, normalizeTag, rjCodeFormatSchema } from "@mimimilli/shared";
 import type { DlsiteCachedCover, WorkCreateResponse, WorkRegisterPreview } from "@mimimilli/shared";
@@ -95,19 +95,6 @@ export default function RegisterWorkDialog({
     onRegistered(result);
     onClose();
   };
-
-  useEffect(() => {
-    setTitle(preview.suggestedTitle);
-    setTags(preview.tags);
-    setIsTagInputOpen(false);
-    setRjCode(preview.detectedRjCode ?? "");
-    setFetched(null);
-    setApplyCover(true);
-    setDlsiteValidationError(null);
-    dlsiteMutation.reset();
-    registerMutation.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 入力の初期化はフォルダー・プレビュー単位で1回だけ行う
-  }, [folderPath, preview]);
 
   const submitBusy = registerMutation.isPending;
   const dlsiteBusy = dlsiteMutation.isPending;

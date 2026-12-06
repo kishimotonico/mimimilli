@@ -1,7 +1,7 @@
 // FilesView: ファイルモード = 物理ファイルシステムのファイラー。
 // 表示は「現在開いているフォルダー1階層のみ」。子へ潜ると、その時点のカラムは
 // 左の受動スタックへ吸い込まれ（exit アニメ）、子のカラムが右からスライドインする。
-// 階層を遡るのはパンくず（アドレスバー）のみ。再生エンジンは Library と共通・常駐。
+// 階層を遡るのはパンくず（アドレスバー）と受動スタックの戻るボタン。再生エンジンは Library と共通・常駐。
 
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { useCallback, useState } from "react";

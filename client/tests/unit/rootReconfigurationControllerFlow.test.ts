@@ -37,6 +37,7 @@ function setup() {
     scanJob: { reset: vi.fn(() => void calls.push("scanReset")) },
     navigateToDefaultRoute: vi.fn(() => void calls.push("navigate")),
     clearScanCandidateLocalState: vi.fn(() => void calls.push("clearLocalState")),
+    clearFilesPendingProjections: vi.fn(() => void calls.push("clearFilesPendingProjections")),
   } satisfies RootReconfigurationControllerDeps;
   return { queryClient, deps, calls, controller: createRootReconfigurationController(deps) };
 }
@@ -59,6 +60,7 @@ describe("rootReconfigurationController", () => {
       "scanReset",
       "navigate",
       "clearLocalState",
+      "clearFilesPendingProjections",
     ]);
   });
 

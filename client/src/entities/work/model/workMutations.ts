@@ -71,6 +71,13 @@ import {
   updateCachesAfterWorkReload,
 } from "./workCacheUpdates";
 
+/** 画面の作り直しをまたいで、進行中の操作を variables で引くためのキー */
+export const WORK_MUTATION_KEYS = {
+  register: ["work", "register"],
+  unregister: ["work", "unregister"],
+  reassign: ["work", "reassign"],
+} as const;
+
 /** 正本の部分更新（ADR-0025）。変えないフィールドはキー自体を含めない */
 type PatchWorkSourceVariables = {
   workId: string;
@@ -213,6 +220,7 @@ export function useRestorePlayHistoryMutation() {
 export function useRegisterWorkMutation() {
   const queryClient = useQueryClient();
   return useMutation<WorkCreateResponse, Error, WorkCreateBodyInput>({
+    mutationKey: WORK_MUTATION_KEYS.register,
     mutationFn: (body) => createWork(body),
     onSuccess: () => updateCachesAfterRegistration(queryClient),
   });
@@ -250,6 +258,7 @@ export function useReloadWorkMutation() {
 export function useUnregisterWorkMutation(): UnregisterWorkMutation {
   const queryClient = useQueryClient();
   return useMutation<void, Error, string>({
+    mutationKey: WORK_MUTATION_KEYS.unregister,
     mutationFn: (workId) => deleteWork(workId),
     onSuccess: (_, workId) => updateCachesAfterUnregistration(queryClient, workId),
   });
@@ -312,6 +321,7 @@ export function useUnregisterMissingWorksMutation(): UnregisterMissingWorksMutat
 export function useReassignWorkIdentityMutation() {
   const queryClient = useQueryClient();
   return useMutation<WorkSourceMutationResult, Error, WorkspacePath>({
+    mutationKey: WORK_MUTATION_KEYS.reassign,
     mutationFn: (path) => reassignIdentityConflict(path),
     onSuccess: (result) => updateCachesAfterIdentityReassign(queryClient, result),
   });

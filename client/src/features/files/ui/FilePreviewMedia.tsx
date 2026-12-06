@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { I } from "../../../shared/ui/Icon";
 import Lightbox from "../../../shared/ui/dialog/Lightbox";
@@ -143,34 +143,25 @@ function MediaCaption({ entry }: { entry: FsEntry }) {
   );
 }
 
-function useMediaLoadError(src: string) {
-  const [errored, setErrored] = useState(false);
-  useEffect(() => {
-    setErrored(false);
-  }, [src]);
-  return { errored, onError: () => setErrored(true) };
-}
-
+/** src ごとに作り直して使う（key={src}）。別の src へ移ってもエラー表示を持ち越さない */
 function MediaLoadGuard({
-  src,
   entry,
   kind,
   children,
 }: {
-  src: string;
   entry: FsEntry;
   kind: Exclude<MediaKind, "audio" | "other">;
   children: (onError: () => void) => ReactNode;
 }) {
-  const { errored, onError } = useMediaLoadError(src);
+  const [errored, setErrored] = useState(false);
   if (errored) return <MediaError entry={entry} kind={kind} />;
-  return children(onError);
+  return children(() => setErrored(true));
 }
 
 function ImageMedia({ entry, src }: { entry: FsEntry; src: string }) {
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   return (
-    <MediaLoadGuard src={src} entry={entry} kind="image">
+    <MediaLoadGuard key={src} entry={entry} kind="image">
       {(onError) => (
         <>
           <div className="mle-fprev__media">
@@ -205,7 +196,7 @@ function ImageMedia({ entry, src }: { entry: FsEntry; src: string }) {
 
 function PdfMedia({ entry, src }: { entry: FsEntry; src: string }) {
   return (
-    <MediaLoadGuard src={src} entry={entry} kind="pdf">
+    <MediaLoadGuard key={src} entry={entry} kind="pdf">
       {(onError) => (
         <>
           <div className="mle-fprev__media is-document">
@@ -228,7 +219,7 @@ function PdfMedia({ entry, src }: { entry: FsEntry; src: string }) {
 
 function VideoMedia({ entry, src }: { entry: FsEntry; src: string }) {
   return (
-    <MediaLoadGuard src={src} entry={entry} kind="video">
+    <MediaLoadGuard key={src} entry={entry} kind="video">
       {(onError) => (
         <>
           <div className="mle-fprev__media is-video">
