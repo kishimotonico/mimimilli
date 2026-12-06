@@ -1,6 +1,6 @@
 // 作品一覧の選択の状態遷移（ADR-0045）。選択は作品IDの集合で、範囲選択のアンカーと
-// 範囲の先端（カーソル）を持つ。React に依存しない。単一選択は route の `?work=`、2件以上は route の
-// 複数選択が持つ。
+// 範囲の先端（カーソル）を持つ。React に依存しない。1件は route の `?work=` が正で、アンカー・カーソルと
+// 2件以上の選択は route の `workSelection` が保持する。
 
 export interface WorkSelection {
   readonly ids: ReadonlySet<string>;

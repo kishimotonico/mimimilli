@@ -22,7 +22,7 @@ URLは現在の画面だけを表すが、状態は画面をまたいで残っ�
 
 ```ts
 type AppRoute = {
-  library: LibraryUrlState; // 軸・選択タグ・選択作品・sort・検索語・複数選択（URL にも履歴エントリーにも書かない）
+  library: LibraryUrlState; // 軸・選択タグ・選択作品・sort・検索語・作品の選択の保持（アンカー・複数選択。URL にも履歴エントリーにも書かない）
   files: FilesUrlState; // 場所・選択
 } & (
   | { mode: "library" }
@@ -58,7 +58,7 @@ navigate(
 
 - 既定はpush。`replace: true` で現在の履歴エントリを置き換える。
 - `next` が現在のrouteと同一なら何もしない。
-- `navigate` と履歴からの適用は、結果の route を補正（normalize）に通す。補正は route の不変条件（例: 複数選択は選択作品が無く、選択の範囲が同じ間だけ持つ）を保ち、変更が無ければ同じ参照を返す。
+- `navigate` と履歴からの適用は、結果の route を補正（normalize）に通す。補正は route の不変条件（例: 保持した作品の選択は、`?work=` と一致し、選択の範囲が同じ間だけ持つ）を保ち、変更が無ければ同じ参照を返す。
 - `navigate` 1回が履歴の操作1回になる。同期は描画を待たず、呼ばれた順に1つずつ履歴へ反映する。まとめない。直前の `replace` の内容が、続く `push` の前のエントリーに残るようにするため。
 - `direction` は遷移の向きで、既定は `"forward"`。Filesのカラム遷移アニメーションが使う（後述）。`keepDirection: true` の遷移は向きを今のまま残す。画面を動かさない補正と、履歴を積まない作品選択の置き換えが使う。
 - 各操作（軸の切り替え、タグの追加・置換・解除、作品選択、sort、検索語、Filesの移動と選択、作品詳細を開く、Filesで開く、画面modeの切り替え）は、「現在のrouteから次のrouteとpush/replaceを計算する純粋関数」と、その結果で `navigate` を呼ぶwrite atomの組にする。push/replaceの規則は純粋関数の側に置く。
@@ -85,7 +85,7 @@ TASK-469.2の3点（URLを直接書き換える `resetLibraryNavigationUrl`、`r
 
 ### URLと無関係な状態
 
-次はAppRouteには入れず、今のまま別のatomに置く。作品の複数選択だけは例外で、AppRouteの `library` に持つが、URLにも履歴エントリーの状態にも書かない。寿命は `navigate` と履歴からの適用が通す補正（normalize）が決める（[ADR-0045](0045-work-multi-selection-context-menu-drop.md)）。
+次はAppRouteには入れず、今のまま別のatomに置く。作品の選択の保持（アンカーと2件以上の選択。`?work=` と一致しなければ捨てる）だけは例外で、AppRouteの `library` の `workSelection` に持つが、URLにも履歴エントリーの状態にも書かない。寿命は `navigate` と履歴からの適用が通す補正（normalize）が決める（[ADR-0045](0045-work-multi-selection-context-menu-drop.md)）。
 
 - 表示密度（表示モード・タイルサイズ・グリッドレイアウト）、モーダル、`<dialog>` スタック、トースト。
 - ランダムsortのseed（`randomSeedAtom`）。URLに載らないので、navigationのatomファイルから `features/library/model` へ移す。

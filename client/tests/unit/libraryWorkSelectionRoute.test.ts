@@ -10,6 +10,7 @@ import {
   toggleWorkSelectionAtom,
   workSelectionAtom,
 } from "../../src/entities/library/model/workSelectionAtoms";
+import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { singleWorkSelection } from "../../src/entities/library/workSelection";
 
 const order = ["a", "b", "c", "d"];
@@ -40,7 +41,23 @@ describe("範囲選択のアンカー", () => {
     expect(idsOf(store)).toEqual(["a", "b", "c"]);
   });
 
-  it("範囲が変わる遷移や、別の作品の ?work= では、残したアンカーを捨てる", () => {
+  it("範囲（検索語）が変わる遷移では、残したアンカーを捨てる", () => {
+    const store = createStore();
+    store.set(selectOnlyWorkAtom, "a");
+    store.set(toggleWorkSelectionAtom, "b");
+    store.set(toggleWorkSelectionAtom, "b");
+    expect(store.get(libraryRouteAtom).workSelection).not.toBeNull();
+
+    store.set(appRouteStore.navigateAtom, (route: AppRoute) => ({
+      ...route,
+      library: { ...route.library, q: "雨" },
+    }));
+
+    expect(store.get(libraryRouteAtom).workSelection).toBeNull();
+    expect(store.get(workSelectionAtom)).toEqual(singleWorkSelection("a"));
+  });
+
+  it("別の作品の ?work= になると、残したアンカーを捨てる", () => {
     const store = createStore();
     store.set(selectOnlyWorkAtom, "a");
     store.set(toggleWorkSelectionAtom, "b");
