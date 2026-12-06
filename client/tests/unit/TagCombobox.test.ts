@@ -1,21 +1,24 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildTagIndex,
-  getTagComboboxOptions,
-  matchTagOptions,
-  normalizedTagSet,
-} from "../../src/shared/ui/TagCombobox";
+import { buildTagIndex, matchTagOptions, normalizedTagSet } from "../../src/shared/ui/TagCombobox";
 
-describe("getTagComboboxOptions", () => {
+function optionsFor(
+  input: string,
+  suggestions: readonly string[],
+  { excludeTags = [] }: { excludeTags?: readonly string[] } = {},
+) {
+  return matchTagOptions(buildTagIndex(suggestions), normalizedTagSet(excludeTags), input);
+}
+
+describe("matchTagOptions", () => {
   it("returns no options for empty input", () => {
-    expect(getTagComboboxOptions("", ["ASMR", "睡眠用"])).toEqual([]);
-    expect(getTagComboboxOptions("   ", ["ASMR", "睡眠用"])).toEqual([]);
+    expect(optionsFor("", ["ASMR", "睡眠用"])).toEqual([]);
+    expect(optionsFor("   ", ["ASMR", "睡眠用"])).toEqual([]);
   });
 
   it("limits matching suggestions to the first 8", () => {
     const suggestions = Array.from({ length: 10 }, (_, index) => `tag-${index + 1}`);
 
-    expect(getTagComboboxOptions("tag", suggestions)).toEqual([
+    expect(optionsFor("tag", suggestions)).toEqual([
       { kind: "suggestion", value: "tag-1" },
       { kind: "suggestion", value: "tag-2" },
       { kind: "suggestion", value: "tag-3" },
@@ -41,7 +44,7 @@ describe("getTagComboboxOptions", () => {
       "tag",
     ];
 
-    expect(getTagComboboxOptions("tag", suggestions)).toEqual([
+    expect(optionsFor("tag", suggestions)).toEqual([
       { kind: "suggestion", value: "tag-1" },
       { kind: "suggestion", value: "tag-2" },
       { kind: "suggestion", value: "tag-3" },
@@ -54,60 +57,58 @@ describe("getTagComboboxOptions", () => {
   });
 
   it("treats excludeTags as case-sensitive for flat tags", () => {
-    expect(
-      getTagComboboxOptions("ASMR", ["ASMR", "Relax ASMR"], { excludeTags: ["asmr"] }),
-    ).toEqual([
+    expect(optionsFor("ASMR", ["ASMR", "Relax ASMR"], { excludeTags: ["asmr"] })).toEqual([
       { kind: "suggestion", value: "ASMR" },
       { kind: "suggestion", value: "Relax ASMR" },
     ]);
   });
 
   it("ignores case in suggestion search for flat tags", () => {
-    expect(getTagComboboxOptions("abc", ["ABC"]).filter((o) => o.kind === "suggestion")).toEqual([
+    expect(optionsFor("abc", ["ABC"]).filter((o) => o.kind === "suggestion")).toEqual([
       { kind: "suggestion", value: "ABC" },
     ]);
-    expect(getTagComboboxOptions("ABC", ["ABC"])).toEqual([{ kind: "suggestion", value: "ABC" }]);
+    expect(optionsFor("ABC", ["ABC"])).toEqual([{ kind: "suggestion", value: "ABC" }]);
   });
 
   it("ignores case in suggestion search for prefix/value tags", () => {
-    expect(getTagComboboxOptions("circle/ABC", ["Circle/ABC"])).toEqual([
+    expect(optionsFor("circle/ABC", ["Circle/ABC"])).toEqual([
       { kind: "suggestion", value: "Circle/ABC" },
     ]);
-    expect(
-      getTagComboboxOptions("circle/abc", ["Circle/ABC"]).filter((o) => o.kind === "suggestion"),
-    ).toEqual([{ kind: "suggestion", value: "Circle/ABC" }]);
+    expect(optionsFor("circle/abc", ["Circle/ABC"]).filter((o) => o.kind === "suggestion")).toEqual(
+      [{ kind: "suggestion", value: "Circle/ABC" }],
+    );
   });
 
   it("keeps exact-match identity case-sensitive even when search matches loosely", () => {
     // 検索の寛容さ（大文字小文字無視）と同一性の厳密さ（normalizeTag準拠）は独立。
     // "asmr" は既存の "ASMR" を候補として拾いつつ、厳密には別タグ扱いなので
     // create オプションも残る（Enterのデフォルト選択は先頭の候補になる）。
-    expect(getTagComboboxOptions("asmr", ["ASMR"])).toEqual([
+    expect(optionsFor("asmr", ["ASMR"])).toEqual([
       { kind: "suggestion", value: "ASMR" },
       { kind: "create", value: "asmr" },
     ]);
   });
 
   it("returns no options for non-normalizable input", () => {
-    expect(getTagComboboxOptions("a/", ["a/b"])).toEqual([]);
+    expect(optionsFor("a/", ["a/b"])).toEqual([]);
   });
 
   it("shows partial-match suggestions and create option", () => {
-    expect(getTagComboboxOptions("睡眠", ["ASMR", "睡眠用"])).toEqual([
+    expect(optionsFor("睡眠", ["ASMR", "睡眠用"])).toEqual([
       { kind: "suggestion", value: "睡眠用" },
       { kind: "create", value: "睡眠" },
     ]);
   });
 
   it("does not show create option on exact match", () => {
-    expect(getTagComboboxOptions("ASMR", ["ASMR", "Relax ASMR"])).toEqual([
+    expect(optionsFor("ASMR", ["ASMR", "Relax ASMR"])).toEqual([
       { kind: "suggestion", value: "ASMR" },
       { kind: "suggestion", value: "Relax ASMR" },
     ]);
   });
 
   it("does not show create option when the input cannot be normalized to a tag", () => {
-    expect(getTagComboboxOptions("a/", ["ASMR"])).toEqual([]);
+    expect(optionsFor("a/", ["ASMR"])).toEqual([]);
   });
 });
 

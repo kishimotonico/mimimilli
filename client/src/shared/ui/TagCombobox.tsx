@@ -18,11 +18,6 @@ export type TagComboboxOption =
   | { kind: "suggestion"; value: string }
   | { kind: "create"; value: string };
 
-export interface GetTagComboboxOptionsParams {
-  excludeTags?: readonly string[];
-  limit?: number;
-}
-
 const DEFAULT_LIMIT = 8;
 const NO_TAGS: readonly string[] = [];
 
@@ -82,14 +77,6 @@ export function matchTagOptions(
   }
 
   return hasExactMatch ? matched : [...matched, { kind: "create", value: query }];
-}
-
-export function getTagComboboxOptions(
-  input: string,
-  suggestions: readonly string[],
-  { excludeTags = NO_TAGS, limit }: GetTagComboboxOptionsParams = {},
-): TagComboboxOption[] {
-  return matchTagOptions(buildTagIndex(suggestions), normalizedTagSet(excludeTags), input, limit);
 }
 
 export interface TagComboboxProps {

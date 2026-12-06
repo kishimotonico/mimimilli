@@ -238,8 +238,11 @@ export function updateCachesAfterResumeSave(
 }
 
 /** 再生中の定期的な再開位置の保存が成功した後。詳細は差し替えず stale にするだけで、開いている作品ページを描き直さない（次の表示で取り直す） */
-export function markWorkDetailStaleAfterResumeSave(queryClient: QueryClient, workId: string): void {
-  void queryClient.invalidateQueries({
+export function markWorkDetailStaleAfterResumeSave(
+  queryClient: QueryClient,
+  workId: string,
+): Promise<void> {
+  return invalidateFresh(queryClient, {
     queryKey: WORK_QUERY_KEYS.detail(workId),
     exact: true,
     refetchType: "none",
@@ -261,7 +264,7 @@ export async function updateCachesAfterLastPlayed(
     // 書くと stale が消える。再開位置の保存で付けた stale は、書いたあとに立て直す
     const wasStale = queryClient.getQueryState(key)?.isInvalidated === true;
     queryClient.setQueryData<Work>(key, { ...prev, lastPlayedAt });
-    if (wasStale) markWorkDetailStaleAfterResumeSave(queryClient, workId);
+    if (wasStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
   }
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),

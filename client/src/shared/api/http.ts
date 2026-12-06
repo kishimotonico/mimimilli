@@ -115,7 +115,7 @@ async function throwApiError(method: string, path: string, res: Response): Promi
   );
 }
 
-export interface RequestOptions {
+interface RequestOptions {
   /** React Query の queryFn signal などを渡すと中断を伝播できる */
   signal?: AbortSignal;
 }

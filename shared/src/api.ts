@@ -275,7 +275,6 @@ export type PlayHistory = z.infer<typeof playHistorySchema>;
 
 /** POST /api/works/:id/last-played の応答。サーバーが決めた最終再生日時 */
 export const lastPlayedResponseSchema = z.object({ lastPlayedAt: z.iso.datetime() });
-export type LastPlayedResponse = z.infer<typeof lastPlayedResponseSchema>;
 
 // ── カバー画像サムネイル（GET /api/media/cover/:id?w=）───────
 // キャッシュを有界にするため、許可する幅は離散値のみ。未対応の幅はリクエストされても

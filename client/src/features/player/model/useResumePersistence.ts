@@ -20,7 +20,7 @@ interface UseResumePersistenceOptions {
 }
 
 /** 保存のきっかけ。completed は聴了、flush は離脱時などの明示的な保存 */
-export type ResumeSaveTrigger = ResumeSaveReason | "completed" | "flush";
+type ResumeSaveTrigger = ResumeSaveReason | "completed" | "flush";
 
 /** 5秒ごとの保存で詳細を入れ替えると、再生中に作品ページ全体が描き直される。節目の保存だけ詳細を差し替え、定期の保存は stale にするだけ */
 function replacesDetail(trigger: ResumeSaveTrigger): boolean {
@@ -41,7 +41,7 @@ export function useResumePersistenceController({
         saveResumePosition(workId, resume)
           .then(() => {
             if (replacesDetail(trigger)) updateCachesAfterResumeSave(queryClient, workId, resume);
-            else markWorkDetailStaleAfterResumeSave(queryClient, workId);
+            else void markWorkDetailStaleAfterResumeSave(queryClient, workId);
           })
           .catch(() => {});
       const currentSave = savePromiseRef.current;
