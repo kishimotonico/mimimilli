@@ -22,12 +22,13 @@ export function patchBookmarkedInQueryCache(
   if (!isInfiniteWorksData(data)) return;
   let changed = false;
   const pages = data.pages.map((page) => {
-    const items = page.items.map((item) => {
-      if (item.id !== workId || item.bookmarked === bookmarked) return item;
-      changed = true;
-      return { ...item, bookmarked };
-    });
-    return items === page.items ? page : { ...page, items };
+    const index = page.items.findIndex((item) => item.id === workId);
+    const target = page.items[index];
+    if (!target || target.bookmarked === bookmarked) return page;
+    changed = true;
+    const items = [...page.items];
+    items[index] = { ...target, bookmarked };
+    return { ...page, items };
   });
   if (changed) {
     queryClient.setQueryData(queryKey, { ...data, pages });

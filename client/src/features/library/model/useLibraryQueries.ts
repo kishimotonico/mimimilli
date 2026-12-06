@@ -10,7 +10,12 @@ import {
   useQueryClient,
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
-import { WORKS_DEFAULT_PAGE_SIZE, type WorkIdsResponse, type WorksPage } from "@mimimilli/shared";
+import {
+  WORKS_DEFAULT_PAGE_SIZE,
+  type GroupValueItem,
+  type WorkIdsResponse,
+  type WorksPage,
+} from "@mimimilli/shared";
 import { getSmartFolderWorkIds, getSmartFolderWorks } from "../../../entities/smart-folder/api";
 import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
 import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
@@ -31,6 +36,9 @@ export interface WorkIdsSource {
   /** 呼んだ時点の全件を取り直して返す */
   fetchAll: () => Promise<WorkIdsResponse>;
 }
+
+/** 値がまだ無い間の値一覧。毎回新しい空配列にしない（表示行の組み直しを避ける） */
+export const NO_GROUP_VALUES: GroupValueItem[] = [];
 
 /** 検索クエリのデバウンス時間。1文字ごとの全件検索発行を間引く */
 const SEARCH_DEBOUNCE_MS = 250;
@@ -180,7 +188,7 @@ export function useLibrarySupportingQueries(
   } = useTagPrefixes();
 
   return {
-    groupValueItems: groupValuesQuery.data ?? [],
+    groupValueItems: groupValuesQuery.data ?? NO_GROUP_VALUES,
     // 前の結果を出している間の0件は、今の絞り込みの結果ではないので取得中として扱う
     isGroupValuesLoading:
       groupValuesQuery.isLoading ||

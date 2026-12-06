@@ -6,6 +6,7 @@ import {
   useMotionPopover,
 } from "../../../shared/ui/popover/MotionPopover";
 import type { HoverGroupPanelHandlers } from "../../../shared/lib/useHoverGroupCoordinator";
+import { NO_GROUP_VALUES } from "../model/useLibraryQueries";
 import { useGroupValuesQuery, type GroupValueScope } from "../model/useGroupValuesQuery";
 import GroupValueQuickList from "./GroupValueQuickList";
 
@@ -45,7 +46,7 @@ function GroupValueList({
     <GroupValueQuickList
       groupBy={groupBy}
       groupByLabel={groupByLabel}
-      items={values.data ?? []}
+      items={values.data ?? NO_GROUP_VALUES}
       sort={sort}
       onSortChange={setSort}
       isLoading={values.isLoading}

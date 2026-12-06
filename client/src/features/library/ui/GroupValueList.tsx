@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
 import { useAtomValue } from "jotai";
 import type { GroupBy, GroupSortId, GroupValueItem, TagPrefix } from "@mimimilli/shared";
@@ -60,7 +60,10 @@ export default function GroupValueList({
     setContextQuery("");
   }, [groupKey]);
 
-  const rows = buildGroupValueDisplayRows(groupValueItems, contextQuery, sort);
+  const rows = useMemo(
+    () => buildGroupValueDisplayRows(groupValueItems, contextQuery, sort),
+    [groupValueItems, contextQuery, sort],
+  );
   const fallbackIcon = getGroupByIcon(groupBy);
   const groupByLabel = getGroupByLabel(groupBy, tagPrefixes);
   const resetKey = `${groupKey}:${sort}:${contextQuery}`;
