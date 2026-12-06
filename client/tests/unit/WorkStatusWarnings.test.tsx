@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
 import { emptyDlsiteState, workspacePath } from "@mimimilli/shared";
-import { WorkStatusWarnings } from "../../src/features/library/ui/preview/WorkStatusWarnings";
+import { WorkStatusWarnings } from "../../src/widgets/work-detail/ui/WorkStatusWarnings";
 
 function makeWork(overrides: Partial<Work> = {}): Work {
   return {

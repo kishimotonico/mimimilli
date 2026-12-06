@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
 import { useAtomValue } from "jotai";
 import type { GroupBy, GroupSortId, GroupValueItem, TagPrefix } from "@mimimilli/shared";
 import { getGroupByIcon, getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
 import { buildGroupValueDisplayRows } from "../model/groupValueDisplayRows";
-import { libraryTileSizeAtom, libraryViewModeAtom } from "../model/atoms";
+import { libraryViewModeAtom } from "../model/atoms";
+import { workTileSizeAtom } from "../../../widgets/work-list/model/workGridAtoms";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import GroupValueRows, { GroupValueRowsHeader } from "./GroupValueRows";
 import GroupValueGrid from "./GroupValueGrid";
@@ -22,7 +23,7 @@ interface GroupValueListProps {
   /** 解決済みの今の値の並び */
   sort: GroupSortId;
   onSortChange: (sort: GroupSortId) => void;
-  groupValueItems: GroupValueItem[];
+  groupValueItems: readonly GroupValueItem[];
   tagPrefixes: TagPrefix[];
   isGroupValuesLoading?: boolean;
   isGroupValuesError?: boolean;
@@ -50,7 +51,7 @@ export default function GroupValueList({
   emptyState,
 }: GroupValueListProps) {
   const viewMode = useAtomValue(libraryViewModeAtom);
-  const tileSize = useAtomValue(libraryTileSizeAtom);
+  const tileSize = useAtomValue(workTileSizeAtom);
 
   // コンテキスト検索（ADR-0012 §6）: 表示中の値に対するクライアント側の絞り込み。
   // 全体検索（URL の q=）とは別 state で、URL には載せずグループ分けの切り替えでリセットする。
@@ -60,7 +61,10 @@ export default function GroupValueList({
     setContextQuery("");
   }, [groupKey]);
 
-  const rows = buildGroupValueDisplayRows(groupValueItems, contextQuery, sort);
+  const rows = useMemo(
+    () => buildGroupValueDisplayRows(groupValueItems, contextQuery, sort),
+    [groupValueItems, contextQuery, sort],
+  );
   const fallbackIcon = getGroupByIcon(groupBy);
   const groupByLabel = getGroupByLabel(groupBy, tagPrefixes);
   const resetKey = `${groupKey}:${sort}:${contextQuery}`;

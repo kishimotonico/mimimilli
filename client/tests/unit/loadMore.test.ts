@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import LoadMore from "../../src/features/library/ui/LoadMore";
+import LoadMore from "../../src/widgets/work-list/ui/LoadMore";
 
 describe("LoadMore", () => {
   it("残件数を表示する", () => {

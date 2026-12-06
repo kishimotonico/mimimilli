@@ -2,31 +2,16 @@ import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import LibraryBreadcrumbs from "../../src/features/library/ui/LibraryBreadcrumbs";
-import { LibraryNavigationContext } from "../../src/features/library/model/libraryNavigationContext";
+import type { LibraryViewState } from "../../src/entities/library/model/libraryViewState";
+import type { LibraryActions } from "../../src/entities/library/model/libraryNavigationHooks";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 import { groupsQueryOf, mockApi } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
-import { buildNav } from "./fixtures/libraryNav";
-import type {
-  LibraryViewActions,
-  LibraryViewState,
-} from "../../src/features/library/model/useLibraryNavigation";
-
-/** 一覧が無い状態の nav には、操作だけを buildNav から借りる */
-function buildNavActions(): LibraryViewActions {
-  const { view: _view, folders: _folders, ...rest } = buildNav();
-  const {
-    foldersStatus: _s,
-    refetchFolders: _r,
-    selectedWorkId: _w,
-    isPending: _p,
-    ...actions
-  } = rest;
-  return actions;
-}
+import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 
 beforeEach(() => {
   mockApi({ "GET /api/tag-prefixes": [] });
@@ -37,7 +22,7 @@ afterEach(() => {
   clearResizeObservers();
 });
 
-function breadcrumbsElement(nav: LibraryViewState & LibraryViewActions) {
+function breadcrumbsElement(state: LibraryViewState, actions: LibraryActions) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return createElement(
     QueryClientProvider,
@@ -45,35 +30,29 @@ function breadcrumbsElement(nav: LibraryViewState & LibraryViewActions) {
     createElement(
       "div",
       { className: "mle-app" },
-      createElement(
-        LibraryNavigationContext.Provider,
-        { value: nav },
-        createElement(LibraryBreadcrumbs),
-      ),
+      createElement(LibraryNavigationStub, { state, actions }, createElement(LibraryBreadcrumbs)),
     ),
   );
 }
 
-function renderBreadcrumbs(nav: LibraryViewState & LibraryViewActions) {
-  return render(breadcrumbsElement(nav));
+function renderBreadcrumbs(state: LibraryViewState, actions = buildNavActions()) {
+  return { actions, ...render(breadcrumbsElement(state, actions)) };
 }
 
 describe("LibraryBreadcrumbs", () => {
   it("値を選んでいなければ「ライブラリ / スマートフォルダー名」を出し、「ライブラリ」は「すべて」へ戻る", () => {
-    const nav = buildNav({ library: { folderId: "fav" } });
-    renderBreadcrumbs(nav);
+    const { actions } = renderBreadcrumbs(buildReadyState({ folderId: "fav" }));
 
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "ライブラリ",
       "お気に入り",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "ライブラリ" }));
-    expect(nav.openFolder).toHaveBeenCalledWith("all");
+    expect(actions.openFolder).toHaveBeenCalledWith("all");
   });
 
   it("グループの値の作品一覧は「ライブラリ / スマートフォルダー名 / 値」で、スマートフォルダー名は値一覧へ戻る操作（backToValueList）", () => {
-    const nav = buildNav({ library: { folderId: "by-cv", group: "藤田茜" } });
-    renderBreadcrumbs(nav);
+    const { actions } = renderBreadcrumbs(buildReadyState({ folderId: "by-cv", group: "藤田茜" }));
 
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "ライブラリ",
@@ -81,7 +60,7 @@ describe("LibraryBreadcrumbs", () => {
       "藤田茜",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "CV別" }));
-    expect(nav.backToValueList).toHaveBeenCalledWith();
+    expect(actions.backToValueList).toHaveBeenCalledWith();
   });
 
   it("値をクリックすると兄弟の値のドロップダウンが開き、選ぶと selectGroupValue を呼ぶ", async () => {
@@ -93,8 +72,7 @@ describe("LibraryBreadcrumbs", () => {
       ],
     });
     const sizeMock = mockElementSize(260, 260);
-    const nav = buildNav({ library: { folderId: "by-cv", group: "藤田茜" } });
-    renderBreadcrumbs(nav);
+    const { actions } = renderBreadcrumbs(buildReadyState({ folderId: "by-cv", group: "藤田茜" }));
 
     const trigger = screen.getByRole("button", { name: "藤田茜" });
     await userEvent.click(trigger);
@@ -115,7 +93,7 @@ describe("LibraryBreadcrumbs", () => {
     });
 
     await userEvent.click(await screen.findByRole("button", { name: /^天音かなで ?3/ }));
-    expect(nav.selectGroupValue).toHaveBeenCalledWith("天音かなで");
+    expect(actions.selectGroupValue).toHaveBeenCalledWith("天音かなで");
     expect(trigger).toHaveFocus();
     sizeMock.restore();
   });
@@ -125,13 +103,14 @@ describe("LibraryBreadcrumbs", () => {
       "GET /api/tag-prefixes": [],
       "GET /api/smart-folders/:id/groups": [buildGroupValueItem({ value: "藤田茜", count: 4 })],
     });
-    const works = buildNav({ library: { folderId: "by-cv", group: "藤田茜" } });
-    const { rerender } = renderBreadcrumbs(works);
+    const { actions, rerender } = renderBreadcrumbs(
+      buildReadyState({ folderId: "by-cv", group: "藤田茜" }),
+    );
 
     await userEvent.click(screen.getByRole("button", { name: "藤田茜" }));
     await waitFor(() => expect(screen.getByLabelText("cvを検索")).toBeInTheDocument());
 
-    rerender(breadcrumbsElement(buildNav({ library: { folderId: "by-cv" } })));
+    rerender(breadcrumbsElement(buildReadyState({ folderId: "by-cv" }), actions));
     expect(screen.queryByLabelText("cvを検索")).toBeNull();
   });
 
@@ -141,10 +120,14 @@ describe("LibraryBreadcrumbs", () => {
       "GET /api/smart-folders/:id/groups": [buildGroupValueItem({ value: "天音かなで", count: 1 })],
     });
     const sizeMock = mockElementSize(260, 260);
-    const nav = buildNav({
-      library: { folderId: "by-cv", group: "藤田茜", selectedTags: nts(["ASMR"]), q: "雨" },
-    });
-    renderBreadcrumbs(nav);
+    renderBreadcrumbs(
+      buildReadyState({
+        folderId: "by-cv",
+        group: "藤田茜",
+        selectedTags: nts(["ASMR"]),
+        q: "雨",
+      }),
+    );
 
     await userEvent.click(screen.getByRole("button", { name: "藤田茜" }));
     await waitFor(() =>
@@ -161,14 +144,7 @@ describe("LibraryBreadcrumbs", () => {
 
   it("スマートフォルダー一覧が無い間は、仮の「すべて」を出さず「ライブラリ」だけにする", () => {
     for (const foldersStatus of ["pending", "error"] as const) {
-      const { unmount } = renderBreadcrumbs({
-        foldersStatus,
-        foldersError: null,
-        refetchFolders: vi.fn(),
-        selectedWorkId: null,
-        isPending: false,
-        ...buildNavActions(),
-      });
+      const { unmount } = renderBreadcrumbs({ foldersStatus, foldersError: null });
       expect(screen.queryByRole("button", { name: "すべて" })).toBeNull();
       expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["ライブラリ"]);
       unmount();

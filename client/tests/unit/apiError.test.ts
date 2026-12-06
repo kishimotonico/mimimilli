@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "../../src/shared/api/http";
 import { apiErrorMessage } from "../../src/shared/lib/apiError";
+import { silenceConsoleError } from "../helpers/console";
 
 describe("apiErrorMessage", () => {
   afterEach(() => {
@@ -13,7 +14,9 @@ describe("apiErrorMessage", () => {
   });
 
   it("TypeError などユーザー向けでない Error は fallback を返し、原因をログに残す", () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = silenceConsoleError((message) =>
+      message.includes("タイトルを保存できませんでした。"),
+    );
     const error = new TypeError("Failed to fetch");
 
     expect(apiErrorMessage(error, "タイトルを保存できませんでした。")).toBe(

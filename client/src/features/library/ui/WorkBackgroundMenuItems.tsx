@@ -9,8 +9,9 @@ import {
   menuItemClass,
 } from "../../../shared/ui/menu/menuStyles";
 import { libraryViewModeAtom } from "../model/atoms";
-import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
+import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useSaveSearch } from "../model/useSaveSearch";
+import type { WorkBackgroundMenuContext } from "../../../widgets/work-list/ui/workResultsProps";
 
 const VIEW_MODES: { value: ViewMode; label: string }[] = [
   { value: "list", label: "リスト" },
@@ -19,15 +20,11 @@ const VIEW_MODES: { value: ViewMode; label: string }[] = [
 
 /** 一覧の背景のメニューの中身。メニューが開いている間だけマウントされる */
 export default function WorkBackgroundMenuItems({
-  nav,
+  view,
   hasWorks,
   onSelectAll,
-}: {
-  nav: ReadyLibraryNavigation;
-  hasWorks: boolean;
-  onSelectAll: () => void;
-}) {
-  const saveSearch = useSaveSearch(nav);
+}: WorkBackgroundMenuContext & { view: ResolvedLibraryView }) {
+  const saveSearch = useSaveSearch(view);
   const [viewMode, setViewMode] = useAtom(libraryViewModeAtom);
   return (
     <>
@@ -62,7 +59,7 @@ export default function WorkBackgroundMenuItems({
               onSelect={() => void saveSearch.overwrite()}
               className={menuItemClass()}
             >
-              <span className={MENU_LABEL_CLASS}>{`「${nav.view.folder.name}」を上書き`}</span>
+              <span className={MENU_LABEL_CLASS}>{`「${view.folder.name}」を上書き`}</span>
             </Menu.Item>
           )}
           <MenuLayerItem

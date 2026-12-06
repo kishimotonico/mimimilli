@@ -7,7 +7,7 @@ import {
   URL_REQUIRED_MESSAGE,
   revertUrlOperation,
   tagOperationMessage,
-} from "../../src/features/library/model/workInlineEdit";
+} from "../../src/features/work-page/model/workInlineEdit";
 
 const a = { label: "A", url: "https://a.example" };
 const b = { label: "B", url: "https://b.example" };

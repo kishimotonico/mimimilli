@@ -7,9 +7,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LibraryResultsPane from "../../src/features/library/ui/LibraryResultsPane";
 import WorkBulkUnregisterFlow from "../../src/features/library/ui/WorkBulkUnregisterFlow";
 import { useUnregisterAftermath } from "../../src/features/library/ui/useUnregisterAftermath";
-import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
+import type { WorkResultsProps } from "../../src/widgets/work-list/ui/workResultsProps";
 import { buildWorkListItem } from "../helpers/builders";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 
 const mocks = vi.hoisted(() => ({
   unregister: vi.fn(),
@@ -18,13 +19,13 @@ const mocks = vi.hoisted(() => ({
   focusListAfterFailedRemoval: vi.fn(),
 }));
 
-vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
-  useLibraryBulkActions: () => ({ unregister: mocks.unregister }),
+vi.mock("../../src/widgets/work-list/ui/WorkBulkActionsProvider", () => ({
+  useWorkBulkActions: () => ({ unregister: mocks.unregister }),
 }));
-vi.mock("../../src/features/library/model/useWorkSelection", () => ({
+vi.mock("../../src/entities/library/model/useWorkSelection", () => ({
   useWorkSelection: () => ({ moveCursorTo: mocks.moveCursorTo }),
 }));
-vi.mock("../../src/features/library/ui/focusListEntry", () => ({
+vi.mock(import("../../src/widgets/work-list/ui/focusListEntry"), () => ({
   focusListAfterRemoval: mocks.focusListAfterRemoval,
   focusListAfterFailedRemoval: mocks.focusListAfterFailedRemoval,
 }));
@@ -40,20 +41,24 @@ function StubResults({ unregister, label }: WorkResultsProps & { label: string }
     </button>
   );
 }
-vi.mock("../../src/features/library/ui/WorkGrid", () => ({
+vi.mock(import("../../src/widgets/work-list/ui/WorkGrid"), () => ({
   default: (props: WorkResultsProps) => <StubResults {...props} label="grid" />,
 }));
-vi.mock("../../src/features/library/ui/WorkListPane", () => ({
+vi.mock(import("../../src/widgets/work-list/ui/WorkListPane"), () => ({
   default: (props: WorkResultsProps) => <StubResults {...props} label="list" />,
 }));
 
-const nav = buildNav();
+const view = buildWorksView();
 const works = ["a", "b", "c", "d"].map((id) => buildWorkListItem({ id, title: id }));
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <JotaiProvider store={createStore()}>{children}</JotaiProvider>
+      <JotaiProvider store={createStore()}>
+        <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
+          {children}
+        </LibraryNavigationStub>
+      </JotaiProvider>
     </QueryClientProvider>
   );
 }
@@ -65,7 +70,7 @@ describe("WorkBulkUnregisterFlow", () => {
     mocks.unregister.mockResolvedValueOnce({ failedIds: ["c", "a"] });
     const onDone = vi.fn();
     render(
-      <WorkBulkUnregisterFlow ids={["a", "b", "c"]} nav={nav} works={works} onDone={onDone} />,
+      <WorkBulkUnregisterFlow ids={["a", "b", "c"]} view={view} works={works} onDone={onDone} />,
       { wrapper },
     );
     await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
@@ -79,21 +84,21 @@ describe("WorkBulkUnregisterFlow", () => {
   it("失敗が無ければ選択を触らず、フォーカスは隣の作品に任せる", async () => {
     mocks.unregister.mockResolvedValueOnce({ failedIds: [] });
     const onDone = vi.fn();
-    render(<WorkBulkUnregisterFlow ids={["a"]} nav={nav} works={works} onDone={onDone} />, {
+    render(<WorkBulkUnregisterFlow ids={["a"]} view={view} works={works} onDone={onDone} />, {
       wrapper,
     });
     await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
 
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mocks.moveCursorTo).not.toHaveBeenCalled();
-    expect(mocks.focusListAfterRemoval).toHaveBeenCalledWith(null, false);
+    expect(mocks.focusListAfterRemoval).toHaveBeenCalledWith(null, false, ["a"]);
     expect(mocks.focusListAfterFailedRemoval).not.toHaveBeenCalled();
   });
 });
 
 describe("LibraryResultsPane の登録解除", () => {
   const paneProps = (showGrid: boolean): ComponentProps<typeof LibraryResultsPane> => ({
-    nav,
+    view,
     result: {
       works,
       hasNextPage: false,
@@ -111,9 +116,6 @@ describe("LibraryResultsPane の登録解除", () => {
     missingWorksCount: 0,
     searchQuery: "",
     onClearSearch: vi.fn(),
-    selectedWork: null,
-    workDetailQuery: { isPending: false, isError: false, refetch: vi.fn() } as never,
-    previewActions: {} as never,
     onTagClick: vi.fn(),
     workIds: { data: undefined, fetchAll: vi.fn() },
   });
@@ -147,6 +149,6 @@ describe("useUnregisterAftermath", () => {
     act(() => result.current(["a", "b"])(["a"], ["b"]));
     expect(mocks.focusListAfterFailedRemoval).toHaveBeenLastCalledWith("b", false);
     act(() => result.current(["a", "b"])(["a", "b"]));
-    expect(mocks.focusListAfterRemoval).toHaveBeenLastCalledWith(null, false);
+    expect(mocks.focusListAfterRemoval).toHaveBeenLastCalledWith(null, false, ["a", "b"]);
   });
 });

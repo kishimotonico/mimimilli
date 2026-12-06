@@ -4,40 +4,52 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { useLibraryView } from "../../src/features/library/model/useLibraryNavigation";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
+import {
+  useLibraryActions,
+  useLibraryViewState,
+} from "../../src/entities/library/model/libraryNavigationHooks";
 import { apiError, mockApi } from "../helpers/api";
 import { createSmartFolderQueryClient, defaultSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
 import { nt } from "../helpers/tag";
+
+function useNavigation() {
+  return { ...useLibraryViewState(), ...useLibraryActions() };
+}
+
+function wrapperOf(queryClient: QueryClient, store = createStore()) {
+  return ({ children }: { children: ReactNode }) =>
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(
+        JotaiProvider,
+        { store },
+        createElement(LibraryNavigationProvider, null, children),
+      ),
+    );
+}
 
 function setup(patch: Parameters<typeof seedLibraryRoute>[1]) {
   mockApi({ "GET /api/smart-folders": defaultSmartFolders() });
   const store = createStore();
   seedLibraryRoute(store, patch);
   const queryClient = createSmartFolderQueryClient();
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(
-      QueryClientProvider,
-      { client: queryClient },
-      createElement(JotaiProvider, { store }, children),
-    );
-  return { store, ...renderHook(() => useLibraryView(), { wrapper }) };
+  return {
+    store,
+    ...renderHook(() => useNavigation(), { wrapper: wrapperOf(queryClient, store) }),
+  };
 }
 
-describe("useLibraryView", () => {
+describe("LibraryNavigationProvider", () => {
   it("一覧の取得に失敗したら、サーバーの文言を持って error になる", async () => {
     mockApi({
       "GET /api/smart-folders": () =>
         apiError(500, "internal", "保存済みの行を読めません。ID: sf-x"),
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(
-        QueryClientProvider,
-        { client: queryClient },
-        createElement(JotaiProvider, { store: createStore() }, children),
-      );
-    const { result } = renderHook(() => useLibraryView(), { wrapper });
+    const { result } = renderHook(() => useNavigation(), { wrapper: wrapperOf(queryClient) });
 
     await waitFor(() => expect(result.current.foldersStatus).toBe("error"));
     expect(result.current).toMatchObject({ foldersError: "保存済みの行を読めません。ID: sf-x" });
@@ -52,13 +64,7 @@ describe("useLibraryView", () => {
           : defaultSmartFolders(),
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(
-        QueryClientProvider,
-        { client: queryClient },
-        createElement(JotaiProvider, { store: createStore() }, children),
-      );
-    const { result } = renderHook(() => useLibraryView(), { wrapper });
+    const { result } = renderHook(() => useNavigation(), { wrapper: wrapperOf(queryClient) });
     await waitFor(() => expect(result.current.foldersStatus).toBe("ready"));
 
     fail = true;
@@ -75,13 +81,7 @@ describe("useLibraryView", () => {
         fail ? Promise.reject(new TypeError("network")) : defaultSmartFolders(),
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(
-        QueryClientProvider,
-        { client: queryClient },
-        createElement(JotaiProvider, { store: createStore() }, children),
-      );
-    const { result } = renderHook(() => useLibraryView(), { wrapper });
+    const { result } = renderHook(() => useNavigation(), { wrapper: wrapperOf(queryClient) });
     await waitFor(() => expect(result.current.foldersStatus).toBe("ready"));
 
     fail = true;

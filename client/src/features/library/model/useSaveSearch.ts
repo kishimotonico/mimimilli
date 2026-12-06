@@ -13,7 +13,6 @@ import {
   type SaveOffer,
 } from "./saveSearch";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
-import type { LibraryViewActions, LibraryViewState } from "./useLibraryNavigation";
 import { useSmartFolderEditor } from "./useSmartFolderEditor";
 
 export interface SaveSearchActions {
@@ -25,18 +24,19 @@ export interface SaveSearchActions {
 }
 
 /** 「検索を保存」「別名で保存」。名前を入れるダイアログを開く */
-export function useOpenSaveDialog(view: ResolvedLibraryView | null): () => void {
+export function useOpenSaveDialog(getView: () => ResolvedLibraryView | null): () => void {
   const setDialog = useSetAtom(smartFolderDialogAtom);
   return useCallback(() => {
+    const view = getView();
     if (view) setDialog(saveDialogTarget(view));
-  }, [view, setDialog]);
+  }, [getView, setDialog]);
 }
 
-export function useSaveSearch(nav: LibraryViewState & LibraryViewActions): SaveSearchActions {
-  const view = nav.foldersStatus === "ready" ? nav.view : null;
+export function useSaveSearch(view: ResolvedLibraryView | null): SaveSearchActions {
   const editor = useSmartFolderEditor();
   const toast = useToast();
-  const openSaveDialog = useOpenSaveDialog(view);
+  const getView = useCallback(() => view, [view]);
+  const openSaveDialog = useOpenSaveDialog(getView);
   const overwriting = useRef(false);
 
   const overwrite = useCallback(async () => {

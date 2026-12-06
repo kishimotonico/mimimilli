@@ -12,7 +12,9 @@ import {
   type SortId,
 } from "@mimimilli/shared";
 import type { RouteTransition } from "../../../shared/model/routeStore";
+import { groupByKey } from "../../smart-folder/groupByKey";
 import type { AppRoute, LibraryRoute } from "../../navigation/model/appRoute";
+import { singleWorkSelection, urlWorkIdOfSelection, type WorkSelection } from "../workSelection";
 
 type Transition = RouteTransition<AppRoute>;
 
@@ -81,17 +83,21 @@ export function settleLibraryFolder(
   return overwrite ? { ...transition, replace: true } : transition;
 }
 
-/** グループ分けを変えた保存の直後に、そのスマートフォルダーを指している library の group と groupSort を外す（補正）。
+/** グループ分けを変えた保存の直後に、そのスマートフォルダーを指している library の group・groupSort・複数選択を外す（補正）。
  *  チップ・検索語・並び・seed は残す */
 export function dropLibraryGroup(route: AppRoute, folderId: string): LibraryRoute | null {
   const { library } = route;
   if (library.folderId !== folderId) return null;
-  if (library.group === null && library.groupSort === null) return null;
-  return { ...library, group: null, groupSort: null };
+  if (library.group === null && library.groupSort === null && library.workSelection === null) {
+    return null;
+  }
+  return { ...library, group: null, groupSort: null, workSelection: null };
 }
 
 /** 保持しているライブラリを、スマートフォルダー一覧に合わせて書き戻す（補正）。存在しないスマートフォルダーは
- *  「すべて」へ、今のグループ分けの形に合わない group は落とす。チップ・検索語・並びは保つ */
+ *  「すべて」へ、今のグループ分けの形に合わない group は落とす。解決済みのグループ分けが前に見たものから
+ *  変わったときは、前のグループ分けで作った作品の選択を捨てる（同じ値が両方で有効でも別の一覧になるため）。
+ *  チップ・検索語・並びは保つ */
 export function normalizeLibraryFolder(
   route: AppRoute,
   folders: readonly SmartFolder[],
@@ -99,13 +105,18 @@ export function normalizeLibraryFolder(
   const { library } = route;
   const folder = folders.find((item) => item.id === library.folderId);
   if (folder === undefined) return { ...library, folderId: ALL_SMART_FOLDER_ID, group: null };
+  let next = library;
   if (
-    library.group !== null &&
-    (folder.groupBy === null || normalizeGroupValue(folder.groupBy, library.group) === null)
+    next.group !== null &&
+    (folder.groupBy === null || normalizeGroupValue(folder.groupBy, next.group) === null)
   ) {
-    return { ...library, group: null };
+    next = { ...next, group: null };
   }
-  return null;
+  const key = groupByKey(folder.groupBy);
+  if (next.groupByKey !== key) {
+    next = { ...next, groupByKey: key, workSelection: null };
+  }
+  return next === library ? null : next;
 }
 
 /** サイドバーのクイックオーバーレイから、グループの値の作品一覧へ入る */
@@ -158,12 +169,36 @@ export function clearLibraryTags(route: AppRoute): Transition {
   return { route: withLibrary(route, { selectedTags: [], selectedWorkId: null }) };
 }
 
-export function selectLibraryWork(route: AppRoute, id: string | null): Transition | null {
-  const current = route.library.selectedWorkId;
-  if (current === id) return null;
+type WorkSelectionPatch = Pick<LibraryRoute, "selectedWorkId" | "workSelection">;
+
+/** `selectedWorkId` だけで決まる選択（1件か未選択でアンカーはその作品）と同じか。同じなら route に保持しない */
+function isDerivedSelection(selection: WorkSelection, selectedWorkId: string | null): boolean {
+  const derived = singleWorkSelection(selectedWorkId);
+  return (
+    selection.ids.size === derived.ids.size &&
+    selection.anchorId === derived.anchorId &&
+    selection.cursorId === derived.cursorId
+  );
+}
+
+/** 選択を next にする library の差分。1件なら `?work=` に載り、0件・2件以上なら外れる。アンカーとカーソルは
+ *  `?work=` だけでは決まらないときに限り route が保持する。今と同じなら null */
+function workSelectionPatch(library: LibraryRoute, next: WorkSelection): WorkSelectionPatch | null {
+  const selectedWorkId = urlWorkIdOfSelection(next);
+  const workSelection = isDerivedSelection(next, selectedWorkId) ? null : next;
+  if (library.selectedWorkId === selectedWorkId && library.workSelection === workSelection) {
+    return null;
+  }
+  return { selectedWorkId, workSelection };
+}
+
+/** 作品の選択の操作。履歴を積むのは、何も選んでいない状態から1件を選ぶときだけ（選択中の切り替え・解除・複数選択は置き換え） */
+export function selectLibraryWorks(route: AppRoute, next: WorkSelection): Transition | null {
+  const patch = workSelectionPatch(route.library, next);
+  if (!patch) return null;
   return {
-    route: withLibrary(route, { selectedWorkId: id }),
-    replace: !(current === null && id !== null),
+    route: withLibrary(route, patch),
+    replace: !(route.library.selectedWorkId === null && patch.selectedWorkId !== null),
   };
 }
 
@@ -217,7 +252,8 @@ export function backToLibraryValueList(route: AppRoute): Transition | null {
   return { route: withLibrary(route, { group: null, selectedWorkId: null }) };
 }
 
-/** 選択中の作品を id（null なら無し）に合わせる（補正）。履歴は積まない */
-export function setLibrarySelectedWork(route: AppRoute, id: string | null): LibraryRoute | null {
-  return route.library.selectedWorkId === id ? null : { ...route.library, selectedWorkId: id };
+/** 作品の選択を next に合わせる（補正）。履歴は積まない */
+export function setLibraryWorkSelection(route: AppRoute, next: WorkSelection): LibraryRoute | null {
+  const patch = workSelectionPatch(route.library, next);
+  return patch && { ...route.library, ...patch };
 }

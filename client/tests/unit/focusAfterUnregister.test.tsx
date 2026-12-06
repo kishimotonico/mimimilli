@@ -1,12 +1,12 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { afterEach, describe, expect, it } from "vitest";
-import { focusListOnReturnAtom } from "../../src/features/library/model/focusListOnReturnAtom";
-import { useFocusListOnReturn } from "../../src/features/library/ui/useFocusListOnReturn";
+import { focusListOnReturnAtom } from "../../src/widgets/work-list/model/focusListOnReturnAtom";
+import { useFocusListOnReturn } from "../../src/widgets/work-list/ui/useFocusListOnReturn";
 import {
   focusListAfterFailedRemoval,
   focusListAfterRemoval,
-} from "../../src/features/library/ui/focusListEntry";
+} from "../../src/widgets/work-list/ui/focusListEntry";
 import { deselectLibraryWorkIfSelected } from "../../src/entities/library/model/libraryRouteTransitions";
 import type { AppRoute } from "../../src/entities/navigation/model/appRoute";
 
@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 function list(ids: string[]) {
-  document.body.innerHTML = `<div data-work-list ${ids.length === 0 ? 'tabindex="-1"' : ""}>${ids
+  document.body.innerHTML = `<div data-work-list tabindex="-1">${ids
     .map(
       (id, index) =>
         `<button data-work-id="${id}" tabindex="${index === 0 ? 0 : -1}">${id}</button>`,
@@ -34,6 +34,16 @@ describe("登録解除後のフォーカス", () => {
     list([]);
     focusListAfterRemoval(null, false);
     expect(document.activeElement).toBe(document.querySelector("[data-work-list]"));
+  });
+
+  it("移し先が無いとき、描き直しが遅れて残っている解除した行へは移さず、コンテナへ移す", () => {
+    list(["a", "b"]);
+    const container = document.querySelector<HTMLElement>("[data-work-list]")!;
+    focusListAfterRemoval(null, true, ["a", "b"]);
+    expect(document.activeElement).toBe(container);
+
+    focusListAfterRemoval(null, true, ["b"]);
+    expect(document.activeElement).toBe(document.querySelector('[data-work-id="a"]'));
   });
 
   it("フォーカスが詳細の中にあったなら、まだ body に落ちていなくても隣の行へ移す", () => {

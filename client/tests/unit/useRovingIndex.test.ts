@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useRovingIndex } from "../../src/features/library/ui/useRovingIndex";
+import { useRovingIndex } from "../../src/shared/ui/useRovingIndex";
 
 function virtualItem(index: number) {
   return { index } as never;

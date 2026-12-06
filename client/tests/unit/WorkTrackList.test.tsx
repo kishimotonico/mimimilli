@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ResolvedTrack } from "@mimimilli/shared";
-import { WorkTrackList } from "../../src/features/library/ui/preview/WorkTrackList";
+import { WorkTrackList } from "../../src/widgets/work-detail/ui/WorkTrackList";
 
 afterEach(() => cleanup());
 

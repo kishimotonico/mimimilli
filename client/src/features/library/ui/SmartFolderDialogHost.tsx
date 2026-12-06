@@ -3,20 +3,29 @@ import { AnimatePresence } from "motion/react";
 import { ALL_SMART_FOLDER_ID, type SmartFolderWrite, type SortId } from "@mimimilli/shared";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { smartFolderDialogAtom } from "../model/atoms";
-import { useLibraryNavigation } from "../model/useLibraryNavigation";
+import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
+import { useLibraryViewSelect } from "../../../entities/library/model/libraryNavigationHooks";
+import { shallowEqual } from "../../../shared/lib/shallowEqual";
 import { changedColumns, type SmartFolderDialogTarget } from "../model/smartFolderEditing";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import SmartFolderDialog from "./SmartFolderDialog";
 
+function selectAllSort(state: LibraryViewState): {
+  foldersReady: boolean;
+  allSort: SortId | undefined;
+} {
+  if (state.foldersStatus !== "ready") return { foldersReady: false, allSort: undefined };
+  return {
+    foldersReady: true,
+    allSort: state.folders.find((folder) => folder.id === ALL_SMART_FOLDER_ID)?.sort ?? undefined,
+  };
+}
+
 /** スマートフォルダーのダイアログの唯一の描画場所。サイドバーを閉じていても出せるよう、サイドバーの外に置く */
 export default function SmartFolderDialogHost() {
   const [dialog, setDialog] = useAtom(smartFolderDialogAtom);
-  const nav = useLibraryNavigation();
-  const allSort =
-    nav.foldersStatus === "ready"
-      ? nav.folders.find((folder) => folder.id === ALL_SMART_FOLDER_ID)?.sort
-      : undefined;
-  if (dialog && nav.foldersStatus === "ready" && !allSort) {
+  const { foldersReady, allSort } = useLibraryViewSelect(selectAllSort, shallowEqual);
+  if (dialog && foldersReady && !allSort) {
     throw new Error("「すべて」の既定のソートがありません");
   }
   return (

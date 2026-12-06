@@ -4,17 +4,16 @@ import {
   extendToWork,
   intersectWorkSelection,
   moveWorkCursor,
-  resolveWorkSelection,
   selectAllWorks,
   selectOnlyWork,
   singleWorkSelection,
   targetWorkIds,
   toggleWork,
   urlWorkIdOfSelection,
-} from "../../src/features/library/model/workSelection";
-import { workSelectionScopeKey } from "../../src/features/library/model/folderWorksRequest";
+} from "../../src/entities/library/workSelection";
+import { viewSelectionScopeKey } from "../../src/entities/library/model/folderWorksRequest";
 import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildWorksView } from "./fixtures/libraryNav";
 
 const order = ["a", "b", "c", "d", "e"];
 const ids = (selection: { ids: ReadonlySet<string> }) => [...selection.ids].sort();
@@ -77,15 +76,6 @@ describe("作品選択の状態遷移", () => {
     expect(intersectWorkSelection(selection, new Set(order))).toBe(selection);
   });
 
-  it("URL の work= と食い違う状態は単一選択に直し、2件以上の選択は work= が無いときだけ保つ", () => {
-    const multi = toggleWork(singleWorkSelection("a"), "b");
-    expect(resolveWorkSelection(multi, null)).toBe(multi);
-    expect(resolveWorkSelection(multi, "c")).toEqual(singleWorkSelection("c"));
-    expect(resolveWorkSelection(singleWorkSelection("a"), "a")).toEqual(singleWorkSelection("a"));
-    expect(resolveWorkSelection(singleWorkSelection("a"), "b")).toEqual(singleWorkSelection("b"));
-    expect(resolveWorkSelection(singleWorkSelection("a"), null)).toBe(EMPTY_WORK_SELECTION);
-  });
-
   it("URL に載せるのは1件のときだけ", () => {
     expect(urlWorkIdOfSelection(EMPTY_WORK_SELECTION)).toBeNull();
     expect(urlWorkIdOfSelection(singleWorkSelection("a"))).toBe("a");
@@ -107,15 +97,15 @@ describe("作品選択の状態遷移", () => {
 });
 
 describe("選択の寿命のキー", () => {
-  const view = (library: Partial<LibraryRoute>) => buildNav({ library }).view;
+  const view = (library: Partial<LibraryRoute>) => buildWorksView(library);
 
   it("並びでは変わらず、検索語・チップでは変わる", () => {
-    const base = workSelectionScopeKey(view({}));
-    expect(workSelectionScopeKey(view({ sort: "title-asc" }))).toBe(base);
-    expect(workSelectionScopeKey(view({ q: "  " }))).toBe(base);
-    expect(workSelectionScopeKey(view({ q: "雨" }))).not.toBe(base);
+    const base = viewSelectionScopeKey(view({}));
+    expect(viewSelectionScopeKey(view({ sort: "title-asc" }))).toBe(base);
+    expect(viewSelectionScopeKey(view({ q: "  " }))).toBe(base);
+    expect(viewSelectionScopeKey(view({ q: "雨" }))).not.toBe(base);
     expect(
-      workSelectionScopeKey(view({ selectedTags: ["a"] as LibraryRoute["selectedTags"] })),
+      viewSelectionScopeKey(view({ selectedTags: ["a"] as LibraryRoute["selectedTags"] })),
     ).not.toBe(base);
   });
 });

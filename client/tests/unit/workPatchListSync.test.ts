@@ -3,21 +3,23 @@
 
 import { createElement, Suspense, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WORKS_DEFAULT_PAGE_SIZE, type Work, type WorkListItem } from "@mimimilli/shared";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
+import { useLibraryBookmarkMutation } from "../../src/entities/library/model/useLibraryBookmarkMutation";
 import {
-  useLibraryBookmarkMutation,
   useLibrarySupportingQueries,
   useSuspenseLibraryWorks,
 } from "../../src/features/library/model/useLibraryQueries";
 import { usePatchWorkSourceMutation } from "../../src/entities/work/model/workMutations";
-import type { ReadyLibraryNavigation } from "../../src/features/library/model/useLibraryNavigation";
+import { workDetailQueryOptions } from "../../src/entities/work/workDetailQueryOptions";
+import type { ResolvedLibraryView } from "../../src/entities/library/resolveLibraryView";
+import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
 import { mockApi, type ApiMock } from "../helpers/api";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildWorksView } from "./fixtures/libraryNav";
 import { nts } from "../helpers/tag";
 import {
   buildResolvedPlaylist,
@@ -32,7 +34,19 @@ import {
 
 const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
 
-const baseNav: ReadyLibraryNavigation = buildNav({ library: { selectedWorkId: "p1-w1" } });
+interface Scenario {
+  view: ResolvedLibraryView;
+  selectedWorkId: string | null;
+}
+
+function buildScenario(library: Partial<LibraryRoute> = {}): Scenario {
+  return {
+    view: buildWorksView(library),
+    selectedWorkId: library.selectedWorkId ?? null,
+  };
+}
+
+const baseNav = buildScenario({ selectedWorkId: "p1-w1" });
 
 /** 表示中でない一覧キャッシュのキー。ページ以外の要求は解決済みの値で決まる */
 function folderListKey(folderId: string) {
@@ -125,7 +139,7 @@ function worksCallUrls(api: ApiMock): string[] {
   return api.urlsTo(FOLDER_WORKS_ROUTE).filter((url) => !/[?&]limit=1$/.test(url));
 }
 
-function renderLibraryHooks(nav: ReadyLibraryNavigation, options?: { queryClient?: QueryClient }) {
+function renderLibraryHooks(nav: Scenario, options?: { queryClient?: QueryClient }) {
   const queryClient =
     options?.queryClient ??
     new QueryClient({
@@ -146,10 +160,11 @@ function renderLibraryHooks(nav: ReadyLibraryNavigation, options?: { queryClient
     () => {
       if (nav.view.kind !== "works") throw new Error("作品一覧のビューが必要です");
       const works = useSuspenseLibraryWorks(nav.view, "");
-      const supporting = useLibrarySupportingQueries(nav, "");
+      const supporting = useLibrarySupportingQueries(nav.view, "");
+      const selectedWork = useQuery(workDetailQueryOptions(nav.selectedWorkId)).data ?? null;
       const patchMutation = usePatchWorkSourceMutation();
       const bookmarkMutation = useLibraryBookmarkMutation(nav.view, "");
-      return { ...works, ...supporting, patchMutation, bookmarkMutation };
+      return { ...works, ...supporting, selectedWork, patchMutation, bookmarkMutation };
     },
     { wrapper },
   );
@@ -282,9 +297,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
       pageParams: [{ page: 1 }],
     });
 
-    const nav: ReadyLibraryNavigation = buildNav({
-      library: { folderId: "fav", selectedWorkId: "p1-w1" },
-    });
+    const nav = buildScenario({ folderId: "fav", selectedWorkId: "p1-w1" });
     const { result } = renderLibraryHooks(nav, { queryClient });
 
     await waitFor(() => expect(result.current.works).toHaveLength(WORKS_DEFAULT_PAGE_SIZE));

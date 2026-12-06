@@ -4,7 +4,9 @@ import {
   appRouteAction,
   appRouteAtom,
   appRouteCorrection,
+  appRouteStore,
 } from "../../navigation/model/appRouteStore";
+import type { WorkSelection } from "../workSelection";
 import {
   addLibraryTag,
   clearLibraryTags,
@@ -20,8 +22,8 @@ import {
   reshuffleLibrarySeed,
   searchLibraryInAll,
   selectLibraryGroupValue,
-  selectLibraryWork,
-  setLibrarySelectedWork,
+  selectLibraryWorks,
+  setLibraryWorkSelection,
   setLibraryGroupSort,
   setLibrarySearchQuery,
   setLibrarySort,
@@ -35,7 +37,26 @@ export const openLibraryTagAtom = appRouteAction(openLibraryTag);
 export const addLibraryTagAtom = appRouteAction(addLibraryTag);
 export const removeLibraryTagAtom = appRouteAction(removeLibraryTag);
 export const clearLibraryTagsAtom = appRouteAction(clearLibraryTags);
-export const selectLibraryWorkAtom = appRouteAction(selectLibraryWork);
+/** 作品の選択の操作。履歴を積む（未選択→1件）ときだけ画面へ進む操作として層を落とし、
+ *  置き換えになる増減・切り替え・解除は補正と同じく層と遷移の向きを動かさない */
+export const selectLibraryWorksAtom = appRouteStore.action(
+  (current: AppRoute, next: WorkSelection) => {
+    const transition = selectLibraryWorks(current, next);
+    if (!transition) return null;
+    return transition.replace
+      ? {
+          route: { ...current, library: transition.route.library },
+          replace: true,
+          keepDirection: true,
+        }
+      : {
+          ...transition,
+          route: { ...transition.route, layer: null },
+          // 層を閉じる遷移は、層のエントリーを置き換える（appRouteAction と同じ）
+          ...(current.layer === null ? {} : { replace: true }),
+        };
+  },
+);
 export const setLibrarySortAtom = appRouteAction(setLibrarySort);
 export const setLibraryGroupSortAtom = appRouteAction(setLibraryGroupSort);
 export const reshuffleLibrarySeedAtom = appRouteAction(reshuffleLibrarySeed);
@@ -60,5 +81,5 @@ export const dropLibraryGroupAtom = appRouteCorrection(dropLibraryGroup);
 export const deselectLibraryWorkAtom = appRouteCorrection(deselectLibraryWork);
 /** 登録解除した作品が選択中のときだけ選択を外す */
 export const deselectUnregisteredWorkAtom = appRouteCorrection(deselectLibraryWorkIfSelected);
-/** 複数選択の増減に合わせた `?work=` の更新。履歴を積まず置き換える */
-export const correctLibrarySelectedWorkAtom = appRouteCorrection(setLibrarySelectedWork);
+/** 作品の選択の補正（複数選択の増減・存在しない作品の除外）。履歴を積まず置き換え、層は動かさない */
+export const correctLibraryWorkSelectionAtom = appRouteCorrection(setLibraryWorkSelection);

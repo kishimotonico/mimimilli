@@ -12,7 +12,7 @@ import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 // 「＋絞り込み」は常に表示し、フィルタが無い状態からでも最初の1件を追加できる。
 // チップは常に AND で効く。グループの値はチップではなくパンくずで扱う（ADR-0041）。
 
-interface FilterChipBandProps {
+export interface FilterChipBandProps {
   tagPrefixes: TagPrefix[];
   selectedTags: NormalizedTag[];
   /** 「＋絞り込み」の候補を数える母集団（開いている一覧のチップ・検索語・値） */

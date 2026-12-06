@@ -64,7 +64,7 @@ export default function FilesView() {
   const identityConflictPaths = useIdentityConflictMap();
 
   const handlePlayFile = useCallback(
-    (entry: FsEntry, folderEntries: FsEntry[]) => {
+    (entry: FsEntry, folderEntries: readonly FsEntry[]) => {
       if (classifyFile(entry) !== "audio") return;
       const { tracks, trackIndex } = buildFolderAudioQueue(folderEntries, entry);
       if (tracks.length === 0) return;
@@ -124,7 +124,7 @@ export default function FilesView() {
               onOpenDir={openDir}
               onSelectFile={selectFile}
               onFocusEntry={selectFile}
-              onPlayFile={(entry) => handlePlayFile(entry, browse.entries)}
+              onPlayFile={handlePlayFile}
               isLoading={browse.isPending}
               isError={browse.isError}
               notFound={browse.notFound}

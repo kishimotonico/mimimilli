@@ -7,16 +7,19 @@ import {
 import {
   appRouteCodec,
   createInitialAppRoute,
+  normalizeAppRoute,
   type AppMode,
   type AppRoute,
   type LibraryRoute,
   type SwitchableAppMode,
 } from "./appRoute";
 
-export const appRouteStore = createRouteStore<AppRoute>(() =>
-  appRouteCodec
-    .parse(window.location.href, readHistoryEntryState(window.history.state))
-    .apply(createInitialAppRoute()),
+export const appRouteStore = createRouteStore<AppRoute>(
+  () =>
+    appRouteCodec
+      .parse(window.location.href, readHistoryEntryState(window.history.state))
+      .apply(createInitialAppRoute()),
+  normalizeAppRoute,
 );
 
 export const appRouteAtom = appRouteStore.routeAtom;
@@ -47,7 +50,7 @@ export function appRouteCorrection<A extends unknown[]>(
 ) {
   return appRouteStore.action((current: AppRoute, ...args: A) => {
     const library = compute(current, ...args);
-    return library && { route: { ...current, library }, replace: true };
+    return library && { route: { ...current, library }, replace: true, keepDirection: true };
   });
 }
 

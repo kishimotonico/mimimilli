@@ -4,8 +4,11 @@ import { useSetAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { deselectUnregisteredWorkAtom } from "../../../entities/library/model/navigationActions";
-import { neighborInCachedWorks } from "../model/neighborInCachedWorks";
-import { focusListAfterFailedRemoval, focusListAfterRemoval } from "./focusListEntry";
+import { neighborInCachedWorks } from "../../../entities/library/model/neighborInCachedWorks";
+import {
+  focusListAfterFailedRemoval,
+  focusListAfterRemoval,
+} from "../../../widgets/work-list/ui/focusListEntry";
 
 /**
  * 登録解除した作品の後始末（単体・一括で共通）。繰り上がる隣の作品を確定時に決め、返した関数を成功の直後に呼ぶと、
@@ -22,12 +25,17 @@ export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQ
         // 描き直すと詳細は外れるので、フォーカスが中にあったかは描き直す前に求める
         const active = document.activeElement;
         const root = getRemovedRoot();
-        const wasInRemovedRoot = active !== null && !!root?.contains(active);
+        // 一覧の描き直しが遅れて解除した行が残っていても、行が外れるとフォーカスが失われるので移す
+        const activeWorkId = active?.closest("[data-work-id]")?.getAttribute("data-work-id");
+        const wasInRemovedRoot =
+          active !== null &&
+          (!!root?.contains(active) || (!!activeWorkId && removedIds.includes(activeWorkId)));
         flushSync(() => {
           for (const id of removedIds) deselectUnregisteredWork(id);
         });
         const firstFailed = failedIds[0];
-        if (firstFailed === undefined) focusListAfterRemoval(neighborId, wasInRemovedRoot);
+        if (firstFailed === undefined)
+          focusListAfterRemoval(neighborId, wasInRemovedRoot, removedIds);
         else focusListAfterFailedRemoval(firstFailed, wasInRemovedRoot);
       };
     },

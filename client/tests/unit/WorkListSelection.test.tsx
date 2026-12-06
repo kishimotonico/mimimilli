@@ -3,24 +3,21 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import userEvent from "@testing-library/user-event";
 import { CancelledError } from "@tanstack/react-query";
-import WorkListPane from "../../src/features/library/ui/WorkListPane";
+import WorkListPane from "../../src/widgets/work-list/ui/WorkListPane";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
-import type { WorksView } from "../../src/entities/library/resolveLibraryView";
+import type { ResolvedLibraryView, WorksView } from "../../src/entities/library/resolveLibraryView";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { appRouteStore } from "../../src/entities/navigation/model/appRouteStore";
 import { smartFolderWorkIdsQueryOptions } from "../../src/entities/smart-folder/queryOptions";
 import {
   folderWorksKey,
   folderWorksParams,
-} from "../../src/features/library/model/folderWorksRequest";
-import type { WorkIdsSource } from "../../src/features/library/model/useLibraryQueries";
-import { workSelectionAtom } from "../../src/features/library/model/workSelectionAtoms";
-import {
-  useReconcileWorkSelection,
-  useWorkSelectionLifecycle,
-} from "../../src/features/library/model/useWorkSelection";
-import type { ReadyLibraryNavigation } from "../../src/features/library/model/useLibraryNavigation";
-import { buildNav } from "./fixtures/libraryNav";
+  viewSelectionScopeKey,
+} from "../../src/entities/library/model/folderWorksRequest";
+import type { WorkIdsSource } from "../../src/widgets/work-list/ui/workResultsProps";
+import { workSelectionAtom } from "../../src/entities/library/model/workSelectionAtoms";
+import { useReconcileWorkSelection } from "../../src/entities/library/model/useWorkSelection";
+import { buildWorksView } from "./fixtures/libraryNav";
 import { buildWorkListItem } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
@@ -34,8 +31,8 @@ vi.mock("../../src/shared/ui/useMediaQuery", async (importOriginal) => ({
   useMediaQuery: () => mobile.value,
 }));
 
-vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
-  useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
+vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
+  useWorkBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
@@ -65,17 +62,17 @@ afterEach(() => {
   clearResizeObservers();
 });
 
-/** LibraryViewBody と同じく、選択の寿命と積を一覧の外で回す */
-function Harness({ workIds, nav }: { workIds: WorkIdsSource; nav: ReadyLibraryNavigation }) {
-  useWorkSelectionLifecycle("k");
+/** LibraryViewBody と同じく、選択と全件ID一覧との積を一覧の外で回す */
+function Harness({ workIds, view }: { workIds: WorkIdsSource; view: ResolvedLibraryView }) {
   useReconcileWorkSelection(workIds.data?.ids);
   return (
     <WorkListPane
-      nav={nav}
       works={works}
+      selectionScopeKey={viewSelectionScopeKey(view)}
       worksQueryKey="k"
       pagination={{ hasNextPage: false }}
-      emptyState={{ searchQuery: "", onClearSearch: vi.fn() }}
+      emptyState={null}
+      backgroundMenuItems={() => null}
       workIds={workIds}
       unregister={{ start: onUnregister, busy: false }}
     />
@@ -86,9 +83,9 @@ const idleSource = (): WorkIdsSource => ({ data: undefined, fetchAll: vi.fn() })
 
 async function renderList(workIds: WorkIdsSource = idleSource()) {
   const store = createStore();
-  const tree = (source: WorkIdsSource, nav: ReadyLibraryNavigation = buildNav()) => (
+  const tree = (source: WorkIdsSource, view: ResolvedLibraryView = buildWorksView()) => (
     <JotaiProvider store={store}>
-      <Harness workIds={source} nav={nav} />
+      <Harness workIds={source} view={view} />
     </JotaiProvider>
   );
   const view = render(tree(workIds));
@@ -101,8 +98,8 @@ async function renderList(workIds: WorkIdsSource = idleSource()) {
     selectedWorkId: () => store.get(libraryRouteAtom).selectedWorkId,
     historyWrites: () =>
       store.set(appRouteStore.sync.takePendingOpsAtom).map((op: { write: string }) => op.write),
-    rerender: (source: WorkIdsSource, nav?: ReadyLibraryNavigation) =>
-      view.rerender(tree(source, nav)),
+    rerender: (source: WorkIdsSource, nextView?: ResolvedLibraryView) =>
+      view.rerender(tree(source, nextView)),
     unmount: view.unmount,
     container: view.container,
   };
@@ -229,7 +226,7 @@ describe("FilterChipBand の選択件数", () => {
 
 describe("全件のID一覧", () => {
   it("ID一覧の取得キーは、作品一覧のキーの末尾に ids を足した形で、同じ無効化の対象になる", () => {
-    const view = buildNav().view as WorksView;
+    const view = buildWorksView() as WorksView;
     const key = smartFolderWorkIdsQueryOptions(
       view.folder.id,
       folderWorksParams(view, "雨"),
@@ -279,14 +276,14 @@ describe("全件のID一覧", () => {
 
     await user.click(row(2));
     await user.keyboard("{Control>}a{/Control}");
-    rerender(source, buildNav({ library: { q: "雨" } }));
+    rerender(source, buildWorksView({ q: "雨" }));
     await act(async () => resolve({ ids: allIds, bookmarkedIds: [] }));
     expect(selectedIds()).toEqual(["w2"]);
 
     rerender(source);
     await user.click(row(2));
     await user.keyboard("{Control>}a{/Control}");
-    rerender(source, buildNav({ library: { sort: "title-asc" } }));
+    rerender(source, buildWorksView({ sort: "title-asc" }));
     await act(async () => resolve({ ids: allIds, bookmarkedIds: [] }));
     expect(selectedIds()).toHaveLength(10);
   });

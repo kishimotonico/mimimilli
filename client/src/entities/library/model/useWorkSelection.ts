@@ -1,0 +1,67 @@
+// 作品一覧の選択の React 側の口（ADR-0045）。状態は route にあり、操作は workSelectionAtoms にある。
+// 一覧・右クリックメニュー・ドラッグ元のどの部品も useWorkSelection() で同じ選択を読み書きする。
+
+import { useEffect, useMemo } from "react";
+import { useAtomValue, useSetAtom } from "jotai";
+import {
+  clearWorkSelectionAtom,
+  extendWorkSelectionAtom,
+  moveWorkSelectionCursorAtom,
+  reconcileWorkSelectionAtom,
+  selectAllWorkSelectionAtom,
+  selectOnlyWorkAtom,
+  toggleWorkSelectionAtom,
+  workSelectionAtom,
+} from "./workSelectionAtoms";
+import type { WorkSelection } from "../workSelection";
+
+export interface WorkSelectionApi {
+  selection: WorkSelection;
+  /** 選択している作品の数 */
+  count: number;
+  /** 解除する（`?work=` も外す） */
+  clear: () => void;
+  /** ids を全部選ぶ。focusedId はフォーカス中の作品で、カーソルとアンカーにする */
+  selectAll: (ids: readonly string[], focusedId?: string | null) => void;
+  /** 作品を1件に選び直す（右ペインも開く） */
+  selectOnly: (id: string) => void;
+  toggle: (id: string) => void;
+  /** アンカーから id までを order の並びで選び直す */
+  extendTo: (order: readonly string[], id: string) => void;
+  /** カーソルとアンカーを選択の中の id へ移す */
+  moveCursorTo: (id: string) => void;
+}
+
+export function useWorkSelection(): WorkSelectionApi {
+  const selection = useAtomValue(workSelectionAtom);
+  const clear = useSetAtom(clearWorkSelectionAtom);
+  const selectAll = useSetAtom(selectAllWorkSelectionAtom);
+  const selectOnly = useSetAtom(selectOnlyWorkAtom);
+  const toggle = useSetAtom(toggleWorkSelectionAtom);
+  const extendTo = useSetAtom(extendWorkSelectionAtom);
+  const moveCursorTo = useSetAtom(moveWorkSelectionCursorAtom);
+  return useMemo(
+    () => ({
+      selection,
+      count: selection.ids.size,
+      clear,
+      selectAll,
+      selectOnly,
+      toggle,
+      extendTo,
+      moveCursorTo,
+    }),
+    [selection, clear, selectAll, selectOnly, toggle, extendTo, moveCursorTo],
+  );
+}
+
+/** 選択を、今も存在する作品との積にする。2件以上の選択だけが対象。knownIds が無い間は何もしない。
+ *  一覧が Suspense・エラー境界で描かれていない間も走るよう、一覧の外で1度だけ呼ぶ */
+export function useReconcileWorkSelection(knownIds: readonly string[] | undefined): void {
+  const selection = useAtomValue(workSelectionAtom);
+  const reconcile = useSetAtom(reconcileWorkSelectionAtom);
+  const known = useMemo(() => (knownIds ? new Set(knownIds) : undefined), [knownIds]);
+  useEffect(() => {
+    if (known) reconcile(known);
+  }, [selection, known, reconcile]);
+}

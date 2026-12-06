@@ -8,8 +8,9 @@ import { getSmartFolderWorks } from "../../src/entities/smart-folder/api";
 import {
   folderWorksKey,
   folderWorksParams,
-} from "../../src/features/library/model/folderWorksRequest";
-import { useLibraryView } from "../../src/features/library/model/useLibraryNavigation";
+} from "../../src/entities/library/model/folderWorksRequest";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
+import { useLibraryViewState } from "../../src/entities/library/model/libraryNavigationHooks";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
 import { mockApi } from "../helpers/api";
 import { buildWorksPage } from "../helpers/builders";
@@ -55,11 +56,15 @@ describe("グループ分けを変えた保存", () => {
       createElement(
         QueryClientProvider,
         { client: queryClient },
-        createElement(Provider, { store }, children),
+        createElement(
+          Provider,
+          { store },
+          createElement(LibraryNavigationProvider, null, children),
+        ),
       );
     const { result } = renderHook(
       () => {
-        const nav = useLibraryView();
+        const nav = useLibraryViewState();
         const editor = useSmartFolderEditor();
         const view = nav.foldersStatus === "ready" && nav.view.kind === "works" ? nav.view : null;
         useQuery({

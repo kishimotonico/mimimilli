@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import AppBody from "../../src/app/AppBody";
-import { LibraryBulkActionsProvider } from "../../src/features/library/ui/LibraryBulkActionsProvider";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
+import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
@@ -54,9 +54,9 @@ async function renderLibraryListHeight(store: ReturnType<typeof createStore>): P
       <JotaiProvider store={store}>
         <PlayerRuntimeProvider>
           <LibraryNavigationProvider>
-            <LibraryBulkActionsProvider>
+            <WorkBulkActionsProvider>
               <AppBody />
-            </LibraryBulkActionsProvider>
+            </WorkBulkActionsProvider>
           </LibraryNavigationProvider>
         </PlayerRuntimeProvider>
       </JotaiProvider>

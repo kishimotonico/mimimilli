@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   buildOxlintLayerOverrides,
   isGeneratedLayerOverride,
-  listFeatureNames,
+  listSlices,
   oxlintRestricted,
   TOOLTIP_IMPORT_RESTRICTIONS,
 } from "./layer-boundary-rules.mjs";
@@ -31,8 +31,7 @@ function withTooltipRestrictions(override) {
 
 export async function nextOxlintConfig(repoRootPath = repoRoot) {
   const config = JSON.parse(await readFile(path.join(repoRootPath, ".oxlintrc.json"), "utf8"));
-  const featureNames = await listFeatureNames(repoRootPath);
-  const generated = buildOxlintLayerOverrides(featureNames);
+  const generated = buildOxlintLayerOverrides(await listSlices(repoRootPath));
   const preserved = (config.overrides ?? [])
     .filter((override) => !isGeneratedLayerOverride(override))
     .map(withTooltipRestrictions);

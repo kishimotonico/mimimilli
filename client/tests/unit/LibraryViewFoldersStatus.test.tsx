@@ -3,10 +3,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import LibrarySidebar from "../../src/features/library/ui/LibrarySidebar";
+import LibrarySidebarSection from "../../src/features/library/ui/LibrarySidebarSection";
 import LibraryView from "../../src/features/library/ui/LibraryView";
-import { LibraryBulkActionsProvider } from "../../src/features/library/ui/LibraryBulkActionsProvider";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
+import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { apiError, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { defaultSmartFolders } from "../helpers/smartFolders";
@@ -20,12 +20,12 @@ function renderLibrary() {
         JotaiProvider,
         { store: createStore() },
         createElement(
-          LibraryBulkActionsProvider,
+          WorkBulkActionsProvider,
           null,
           createElement(
             LibraryNavigationProvider,
             null,
-            createElement(LibrarySidebar),
+            createElement(LibrarySidebarSection),
             createElement(LibraryView, { dockedBarActive: false }),
           ),
         ),

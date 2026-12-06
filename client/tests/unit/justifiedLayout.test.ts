@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeJustifiedLayout } from "../../src/features/library/model/justifiedLayout";
+import { computeJustifiedLayout } from "../../src/widgets/work-list/model/justifiedLayout";
 
 describe("justified grid layout", () => {
   it("returns nothing for an empty item list or an unmeasured container", () => {

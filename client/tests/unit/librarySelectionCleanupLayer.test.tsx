@@ -35,7 +35,7 @@ describe("背景の選択解除と集中モード（層）", () => {
     renderHook(
       () =>
         useLibrarySelectionCleanup({
-          nav: { selectedWorkId: "w1" },
+          selectedWorkId: "w1",
           isNoResultsDueToFilter: props.noResults,
           workDetailError: props.error ?? null,
         }),

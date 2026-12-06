@@ -15,7 +15,7 @@ import { mockApi } from "../helpers/api";
 import { seedAppMode, seedLibraryRoute } from "../helpers/route";
 import { seedSmartFolders } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 
 const PLACEHOLDER = /ライブラリを検索/;
 

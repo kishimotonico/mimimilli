@@ -3,9 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
-import { buildNav } from "./fixtures/libraryNav";
-import type { ReadyLibraryViewState } from "../../src/features/library/model/useLibraryNavigation";
-import { WorkPanePatchScope } from "../../src/features/library/ui/preview/WorkPanePatchScope";
+import { buildWorksView } from "./fixtures/libraryNav";
+import { WorkPanePatchScope } from "../../src/features/library/ui/WorkPanePatchScope";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiResponse, mockApi } from "../helpers/api";
 import {
@@ -23,14 +22,14 @@ vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
   usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
 }));
 
-vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
+vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
   WorkTrackList: () => <div data-testid="track-list" />,
 }));
-vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
+vi.mock("../../src/widgets/work-detail/ui/WorkStatusWarnings", () => ({
   WorkStatusWarnings: () => null,
 }));
 
-const baseNav: ReadyLibraryViewState = buildNav({ library: { selectedWorkId: "work-a" } });
+const baseView = buildWorksView({ selectedWorkId: "work-a" });
 
 function makeWork(id: string): Work {
   const playlist = buildResolvedPlaylist(1, ["track"]);
@@ -56,7 +55,7 @@ function renderScopedDetail(workId: string) {
     <WorkPanePatchScope
       key={workId}
       work={makeWork(workId)}
-      nav={{ ...baseNav, selectedWorkId: workId }}
+      view={baseView}
       searchQuery=""
       playingTrackIndex={null}
       onTagClick={vi.fn()}
@@ -101,7 +100,7 @@ describe("WorkPanePatchScope", () => {
       <WorkPanePatchScope
         key="work-b"
         work={makeWork("work-b")}
-        nav={{ ...baseNav, selectedWorkId: "work-b" }}
+        view={baseView}
         searchQuery=""
         playingTrackIndex={null}
         onTagClick={vi.fn()}

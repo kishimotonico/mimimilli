@@ -57,7 +57,6 @@ function renderSidebar(
           onOpenGroupValue={vi.fn()}
           onAddTag={vi.fn()}
           onDropWorks={vi.fn()}
-          stats={{ status: "loading" }}
           {...panelProps}
         />
       </div>
@@ -66,20 +65,6 @@ function renderSidebar(
 }
 
 describe("LibrarySidebarPanel", () => {
-  it("ライブラリ統計をサイドバー最下部に常時表示する", () => {
-    renderSidebar({
-      stats: { status: "ready", count: 12, trackCount: 34, durationSec: 3661 },
-    });
-
-    expect(screen.getByText(/12作品.*34トラック/)).toBeInTheDocument();
-  });
-
-  it("統計取得に失敗した場合はエラー文言を表示する", () => {
-    renderSidebar({ stats: { status: "error" } });
-
-    expect(screen.getByText("統計の取得に失敗しました")).toBeInTheDocument();
-  });
-
   it("スマートフォルダーをサーバーの順に並べ、件数はサーバー応答の値を出す", () => {
     renderSidebar({});
 

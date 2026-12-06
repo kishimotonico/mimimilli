@@ -22,9 +22,12 @@ import { resolveAppStartupState } from "./model/resolveAppStartupState";
 import RootConfigurationScreen from "../features/setup/ui/RootConfigurationScreen";
 import StartupErrorScreen from "./ui/StartupErrorScreen";
 import SmartFolderDialogHost from "../features/library/ui/SmartFolderDialogHost";
-import LibrarySidebar from "../features/library/ui/LibrarySidebar";
-import { LibraryNavigationProvider } from "../features/library/ui/LibraryNavigationProvider";
-import { LibraryBulkActionsProvider } from "../features/library/ui/LibraryBulkActionsProvider";
+import LibrarySidebarSection from "../features/library/ui/LibrarySidebarSection";
+import LibrarySidebarStats from "../features/library/ui/LibrarySidebarStats";
+import SidebarShell from "../shared/ui/sidebar/SidebarShell";
+import { LIBRARY_ROOT_LABEL } from "../entities/library/rootLabel";
+import { LibraryNavigationProvider } from "../entities/library/ui/LibraryNavigationProvider";
+import { WorkBulkActionsProvider } from "../widgets/work-list/ui/WorkBulkActionsProvider";
 import GlobalToast from "./ui/GlobalToast";
 import AppModals from "./ui/AppModals";
 import { activeModalAtom } from "../shared/model/activeModalAtom";
@@ -170,11 +173,15 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <LibraryNavigationProvider>
-        <LibraryBulkActionsProvider>
+        <WorkBulkActionsProvider>
           <AppShell
             topBar={<TopBar />}
             addressBar={<AddressBar />}
-            sidebar={<LibrarySidebar />}
+            sidebar={
+              <SidebarShell label={LIBRARY_ROOT_LABEL} footer={<LibrarySidebarStats />}>
+                <LibrarySidebarSection />
+              </SidebarShell>
+            }
             body={<AppBody />}
             layer={<FocusMode />}
             transportBar={<PlayerDock />}
@@ -194,7 +201,7 @@ export default function App() {
               </>
             }
           />
-        </LibraryBulkActionsProvider>
+        </WorkBulkActionsProvider>
       </LibraryNavigationProvider>
     </MotionConfig>
   );

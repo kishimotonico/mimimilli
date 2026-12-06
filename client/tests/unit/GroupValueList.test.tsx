@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { GroupBy, GroupValueItem } from "@mimimilli/shared";
 import GroupValueList from "../../src/features/library/ui/GroupValueList";
-import { libraryTileSizeAtom, libraryViewModeAtom } from "../../src/features/library/model/atoms";
+import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
+import { workTileSizeAtom } from "../../src/widgets/work-list/model/workGridAtoms";
 import { buildGroupValueItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
@@ -358,11 +359,11 @@ describe("GroupValueList grid 表示", () => {
     sizeMock.restore();
   });
 
-  it("タイルサイズ設定（libraryTileSizeAtom）がCSS変数に反映される", async () => {
+  it("タイルサイズ設定（workTileSizeAtom）がCSS変数に反映される", async () => {
     const sizeMock = mockElementSize(600, 600);
     const store = createStore();
     store.set(libraryViewModeAtom, "grid");
-    store.set(libraryTileSizeAtom, 200);
+    store.set(workTileSizeAtom, 200);
     render(
       <JotaiProvider store={store}>
         <GroupValueList

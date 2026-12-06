@@ -3,15 +3,15 @@ import { AnimatePresence } from "motion/react";
 import type { WorkListItem } from "@mimimilli/shared";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useLatest } from "../../../shared/lib/useLatest";
-import { workSelectionScopeKey } from "../model/folderWorksRequest";
-import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
-import { useWorkSelection } from "../model/useWorkSelection";
-import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
+import { viewSelectionScopeKey } from "../../../entities/library/model/folderWorksRequest";
+import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
+import { useWorkSelection } from "../../../entities/library/model/useWorkSelection";
+import { useWorkBulkActions } from "../../../widgets/work-list/ui/WorkBulkActionsProvider";
 import { useUnregisterAftermath } from "./useUnregisterAftermath";
 
 interface WorkBulkUnregisterFlowProps {
   ids: readonly string[];
-  nav: ReadyLibraryNavigation;
+  view: ResolvedLibraryView;
   works: readonly WorkListItem[];
   /** 確認を取り下げたとき、または解除の処理が終わったとき */
   onDone: () => void;
@@ -24,7 +24,7 @@ interface WorkBulkUnregisterFlowProps {
  */
 export default function WorkBulkUnregisterFlow({
   ids,
-  nav,
+  view,
   works,
   onDone,
 }: WorkBulkUnregisterFlowProps) {
@@ -37,10 +37,10 @@ export default function WorkBulkUnregisterFlow({
       mounted.current = false;
     };
   }, []);
-  const bulk = useLibraryBulkActions();
+  const bulk = useWorkBulkActions();
   const { moveCursorTo } = useWorkSelection();
-  const afterUnregister = useUnregisterAftermath(nav.view, nav.view.q);
-  const latest = useLatest({ nav });
+  const afterUnregister = useUnregisterAftermath(view, view.q);
+  const latest = useLatest({ view });
 
   const title =
     ids.length === 1
@@ -50,11 +50,11 @@ export default function WorkBulkUnregisterFlow({
   const confirm = async () => {
     running.current = true;
     setOpen(false);
-    const startedKey = workSelectionScopeKey(nav.view);
+    const startedKey = viewSelectionScopeKey(view);
     const commit = afterUnregister(ids);
     const { failedIds } = await bulk.unregister(ids);
     running.current = false;
-    if (mounted.current && workSelectionScopeKey(latest.current.nav.view) === startedKey) {
+    if (mounted.current && viewSelectionScopeKey(latest.current.view) === startedKey) {
       const failed = ids.filter((id) => failedIds.includes(id));
       if (failed[0] !== undefined) moveCursorTo(failed[0]);
       commit(

@@ -9,7 +9,7 @@ import { useAtomValue } from "jotai";
 import type { ReactNode } from "react";
 import { playerDockBarVisibleAtom } from "../features/player/model/playerPresentationAtoms";
 import { layerAtom } from "../entities/navigation/model/appRouteStore";
-import { librarySidebarVisibleAtom } from "../features/library/model/sidebarAtoms";
+import { sidebarVisibleAtom } from "./model/sidebarAtoms";
 
 interface AppShellProps {
   topBar: ReactNode;
@@ -37,7 +37,7 @@ export default function AppShell({
   const dockBarVisible = useAtomValue(playerDockBarVisibleAtom);
   // 層は画面全体を覆うので、その間はシェルと再生バー・ポップアップを操作させない
   const layerOpen = useAtomValue(layerAtom) !== null;
-  const sidebarVisible = useAtomValue(librarySidebarVisibleAtom);
+  const sidebarVisible = useAtomValue(sidebarVisibleAtom);
 
   return (
     <div className={`mle-app ${dockBarVisible ? "has-docked-bar" : ""}`}>

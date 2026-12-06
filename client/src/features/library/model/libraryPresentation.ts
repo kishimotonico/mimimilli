@@ -48,9 +48,9 @@ export function formatFilterChipLabel(tag: NormalizedTag): string {
   return `${getGroupByLabel({ kind: "addedYear" })}/${builtin.value}`;
 }
 
-// ── 未選択プレースホルダーの統計表示 ────────────────────────────
+// ── ライブラリ全体の統計表示 ────────────────────────────────────
 
-/** 未選択プレースホルダー（CollectionPlaceholder）に渡す統計の表示状態。
+/** サイドバーの末尾に出すライブラリ全体の統計の表示状態。
  *  loading 中は行自体を出さず、error は隠さず案内する（雑にフォールバックしない）。 */
 export type CollectionStatsDisplay =
   | { status: "loading" }

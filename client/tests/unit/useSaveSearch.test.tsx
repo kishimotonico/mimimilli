@@ -6,10 +6,6 @@ import { describe, expect, it } from "vitest";
 import { resolveLibraryView } from "../../src/entities/library/resolveLibraryView";
 import { createInitialAppRoute } from "../../src/entities/navigation/model/appRoute";
 import { useSaveSearch } from "../../src/features/library/model/useSaveSearch";
-import type {
-  LibraryViewActions,
-  LibraryViewState,
-} from "../../src/features/library/model/useLibraryNavigation";
 import { useToast } from "../../src/shared/ui/useToast";
 import { mockApi } from "../helpers/api";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
@@ -31,7 +27,6 @@ function renderSaveSearch() {
     selectedTags: nts(["x"]),
   };
   const view = resolveLibraryView(route, [...defaultSmartFolders(), own]);
-  const nav = { foldersStatus: "ready", view } as unknown as LibraryViewState & LibraryViewActions;
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
       Provider,
@@ -46,7 +41,7 @@ function renderSaveSearch() {
         children,
       ),
     );
-  return renderHook(() => ({ save: useSaveSearch(nav), other: useToast() }), {
+  return renderHook(() => ({ save: useSaveSearch(view), other: useToast() }), {
     wrapper,
   }).result;
 }

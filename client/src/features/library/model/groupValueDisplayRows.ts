@@ -9,7 +9,7 @@ import {
 
 /** items はサーバーが並べた順。名前順のときだけ入れ子の値を階層にし、どの並びでも順は変えない */
 export function buildGroupValueDisplayRows(
-  items: GroupValueItem[],
+  items: readonly GroupValueItem[],
   query: string,
   sort: GroupSortId,
 ): GroupValueHierarchyRow[] {

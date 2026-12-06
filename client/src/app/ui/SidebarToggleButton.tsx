@@ -1,0 +1,44 @@
+import { useEffect } from "react";
+import { useAtom, useAtomValue } from "jotai";
+import { layerAtom } from "../../entities/navigation/model/appRouteStore";
+import { sidebarOpenAtom } from "../model/sidebarAtoms";
+import { SHORTCUTS } from "../../shared/lib/shortcuts";
+import { I } from "../../shared/ui/Icon";
+import { hasDialogLayer } from "../../shared/ui/layer/layerDom";
+import IconButton from "../../shared/ui/IconButton";
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
+}
+
+/** アドレスバー左端のサイドバー開閉ボタン。Ctrl+B（Mac は ⌘B）でも切り替える。入力欄では奪わない */
+export default function SidebarToggleButton() {
+  const [open, setOpen] = useAtom(sidebarOpenAtom);
+  // 集中モードの間は、サイドバーが下に隠れているので受け付けない
+  const layerOpen = useAtomValue(layerAtom) !== null;
+
+  useEffect(() => {
+    if (layerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!SHORTCUTS.toggleSidebar.matches(e)) return;
+      if (e.defaultPrevented || hasDialogLayer() || isEditableTarget(e.target)) return;
+      e.preventDefault();
+      setOpen((current) => !current);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [setOpen, layerOpen]);
+
+  return (
+    <IconButton
+      size="sm"
+      icon={I.panel}
+      label="サイドバー"
+      shortcut={SHORTCUTS.toggleSidebar}
+      active={open}
+      className="!h-7 !w-7"
+      onClick={() => setOpen((current) => !current)}
+    />
+  );
+}

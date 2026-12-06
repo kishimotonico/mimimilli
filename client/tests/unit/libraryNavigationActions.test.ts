@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
+import {
+  EMPTY_WORK_SELECTION,
+  singleWorkSelection,
+  toggleWork,
+} from "../../src/entities/library/workSelection";
 import { openFocusModeAtom } from "../../src/entities/navigation/model/appRouteStore";
 import { nt, nts } from "../helpers/tag";
 import { clearPendingOps, pendingWrites, seedAppMode, seedLibraryRoute } from "../helpers/route";
@@ -10,6 +15,7 @@ import {
   addLibraryTagAtom,
   clearLibraryTagsAtom,
   backToLibraryValueListAtom,
+  correctLibraryWorkSelectionAtom,
   dropLibraryGroupAtom,
   normalizeLibraryFolderAtom,
   openLibraryFolderAtom,
@@ -20,7 +26,7 @@ import {
   reshuffleLibrarySeedAtom,
   searchLibraryInAllAtom,
   selectLibraryGroupValueAtom,
-  selectLibraryWorkAtom,
+  selectLibraryWorksAtom,
   setLibrarySearchQueryAtom,
   setLibraryGroupSortAtom,
   setLibrarySortAtom,
@@ -176,14 +182,19 @@ describe("route の正規化（normalizeLibraryFolderAtom）", () => {
     expect(lib(invalid)).toMatchObject({ group: null, q: "a", sort: "title-asc" });
 
     const valid = setup({ folderId: "by-year", group: "2024" });
+    valid.set(normalizeLibraryFolderAtom, byYear);
+    expect(pendingWrites(valid)).toEqual(["replace"]);
     clearPendingOps(valid);
     valid.set(normalizeLibraryFolderAtom, byYear);
     expect(lib(valid).group).toBe("2024");
     expect(pendingWrites(valid)).toEqual([]);
   });
 
-  it("整合している route は動かさない", () => {
+  it("整合している route は動かさない（初めて見たグループ分けの記録を除く）", () => {
     const store = setup({ folderId: "by-cv", group: "藤田茜" });
+    setNormalized(store);
+    expect(lib(store).groupByKey).toBe("prefix:cv");
+    expect(pendingWrites(store)).toEqual(["replace"]);
     clearPendingOps(store);
     setNormalized(store);
     expect(pendingWrites(store)).toEqual([]);
@@ -768,32 +779,68 @@ describe("今の並びとランダムの seed", () => {
   });
 });
 
-describe("selectLibraryWorkAtom の履歴コミット種別", () => {
+describe("selectLibraryWorksAtom の履歴コミット種別", () => {
+  const multi = (...ids: string[]) =>
+    ids.slice(1).reduce((selection, id) => toggleWork(selection, id), singleWorkSelection(ids[0]!));
+
   it("未選択→選択は push（戻るで未選択に戻れるように）", () => {
     const store = createStore();
 
-    store.set(selectLibraryWorkAtom, "work-1");
+    store.set(selectLibraryWorksAtom, singleWorkSelection("work-1"));
 
     expect(pendingWrites(store)).toEqual(["push"]);
   });
 
   it("選択→別作品への切替は replace", () => {
     const store = createStore();
-    store.set(selectLibraryWorkAtom, "work-1");
+    store.set(selectLibraryWorksAtom, singleWorkSelection("work-1"));
     clearPendingOps(store);
 
-    store.set(selectLibraryWorkAtom, "work-2");
+    store.set(selectLibraryWorksAtom, singleWorkSelection("work-2"));
 
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
 
   it("選択→解除は replace", () => {
     const store = createStore();
-    store.set(selectLibraryWorkAtom, "work-1");
+    store.set(selectLibraryWorksAtom, singleWorkSelection("work-1"));
     clearPendingOps(store);
 
-    store.set(selectLibraryWorkAtom, null);
+    store.set(selectLibraryWorksAtom, EMPTY_WORK_SELECTION);
 
     expect(pendingWrites(store)).toEqual(["replace"]);
+  });
+
+  it("1件→2件は ?work= を外して replace し、複数選択は route が持つ", () => {
+    const store = createStore();
+    store.set(selectLibraryWorksAtom, singleWorkSelection("work-1"));
+    clearPendingOps(store);
+
+    store.set(selectLibraryWorksAtom, multi("work-1", "work-2"));
+
+    expect(pendingWrites(store)).toEqual(["replace"]);
+    expect(lib(store).selectedWorkId).toBeNull();
+    expect([...(lib(store).workSelection?.ids ?? [])]).toEqual(["work-1", "work-2"]);
+  });
+
+  it("未選択→2件は replace（URL もエントリーの状態も変わらないので、同期は履歴へ書かない）", () => {
+    const store = createStore();
+    clearPendingOps(store);
+
+    store.set(selectLibraryWorksAtom, multi("work-1", "work-2"));
+
+    expect(lib(store).workSelection).not.toBeNull();
+    expect(pendingWrites(store)).toEqual(["replace"]);
+  });
+
+  it("2件→1件に減らす補正は履歴を積まず置き換え、複数選択を外す", () => {
+    const store = createStore();
+    store.set(selectLibraryWorksAtom, multi("work-1", "work-2"));
+    clearPendingOps(store);
+
+    store.set(correctLibraryWorkSelectionAtom, singleWorkSelection("work-2"));
+
+    expect(pendingWrites(store)).toEqual(["replace"]);
+    expect(lib(store)).toMatchObject({ selectedWorkId: "work-2", workSelection: null });
   });
 });

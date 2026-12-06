@@ -4,7 +4,10 @@
 
 import type { GroupValueItem } from "@mimimilli/shared";
 
-export function filterGroupValueItems(items: GroupValueItem[], query: string): GroupValueItem[] {
+export function filterGroupValueItems(
+  items: readonly GroupValueItem[],
+  query: string,
+): readonly GroupValueItem[] {
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) return items;
   return items.filter((item) => item.value.toLowerCase().includes(trimmed));

@@ -76,7 +76,9 @@ export const FILE_KIND_LABEL: Record<FileKind, string> = {
 };
 
 /** dir 優先 → 名前昇順（数値混在を考慮）でソートした新規配列を返す */
-export function sortEntries<T extends { isDir: boolean; name: string }>(entries: T[]): T[] {
+export function sortEntries<T extends { isDir: boolean; name: string }>(
+  entries: readonly T[],
+): T[] {
   return [...entries].sort((a, b) => {
     if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
     return a.name.localeCompare(b.name, "ja", { numeric: true });
@@ -84,7 +86,9 @@ export function sortEntries<T extends { isDir: boolean; name: string }>(entries:
 }
 
 /** エントリ配列を種別ごとに集計する（フォルダープレビューの内訳表示用） */
-export function summarizeKinds(entries: Classifiable[]): { kind: FileKind; count: number }[] {
+export function summarizeKinds(
+  entries: readonly Classifiable[],
+): { kind: FileKind; count: number }[] {
   const counts = new Map<FileKind, number>();
   for (const e of entries) {
     const k = classifyFile(e);
@@ -143,7 +147,7 @@ export interface FilesSelectionMissingParams {
   isPending: boolean;
   selectedPath: string | null;
   cwd: string;
-  entries: { path: string }[];
+  entries: readonly { path: string }[];
 }
 
 /**

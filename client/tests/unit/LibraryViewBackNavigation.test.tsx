@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
 import LibraryView from "../../src/features/library/ui/LibraryView";
-import { LibraryBulkActionsProvider } from "../../src/features/library/ui/LibraryBulkActionsProvider";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
+import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
@@ -37,9 +37,9 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
         <JotaiProvider store={store}>
           <PlayerRuntimeProvider>
             <LibraryNavigationProvider>
-              <LibraryBulkActionsProvider>
+              <WorkBulkActionsProvider>
                 <LibraryView dockedBarActive={false} />
-              </LibraryBulkActionsProvider>
+              </WorkBulkActionsProvider>
             </LibraryNavigationProvider>
           </PlayerRuntimeProvider>
         </JotaiProvider>

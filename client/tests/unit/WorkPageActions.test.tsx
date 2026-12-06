@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { WorkPageActions } from "../../src/features/library/ui/preview/WorkPageActions";
+import { WorkPageActions } from "../../src/features/work-page/ui/WorkPageActions";
 import type { BookmarkWorkMutation } from "../../src/entities/work/model/workMutations";
 import { buildWork } from "../helpers/builders";
 

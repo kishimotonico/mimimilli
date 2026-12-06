@@ -7,12 +7,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLibrarySupportingQueries } from "../../src/features/library/model/useLibraryQueries";
-import type { ReadyLibraryViewState } from "../../src/features/library/model/useLibraryNavigation";
-import { buildNav } from "./fixtures/libraryNav";
+import type { ResolvedLibraryView } from "../../src/entities/library/resolveLibraryView";
+import { buildWorksView } from "./fixtures/libraryNav";
 import { mockApi } from "../helpers/api";
 import { buildGroupValueItem, buildScanDiagnostics, buildWorksPage } from "../helpers/builders";
 
-const baseNav = buildNav({ library: { folderId: "by-cv" } });
+const baseView = buildWorksView({ folderId: "by-cv" });
 
 describe("グループ分け切替時の groupValueItems 系列（R2 機序調査）", () => {
   beforeEach(() => {
@@ -37,9 +37,9 @@ describe("グループ分け切替時の groupValueItems 系列（R2 機序調�
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const history: Array<{ folderId: string; groupValueItemsLength: number }> = [];
 
-    function Probe({ nav }: { nav: ReadyLibraryViewState }) {
-      const { groupValueItems } = useLibrarySupportingQueries(nav, "");
-      history.push({ folderId: nav.view.folder.id, groupValueItemsLength: groupValueItems.length });
+    function Probe({ view }: { view: ResolvedLibraryView }) {
+      const { groupValueItems } = useLibrarySupportingQueries(view, "");
+      history.push({ folderId: view.folder.id, groupValueItemsLength: groupValueItems.length });
       return null;
     }
 
@@ -52,7 +52,7 @@ describe("グループ分け切替時の groupValueItems 系列（R2 機序調�
     }
 
     const { rerender } = render(
-      createElement(Wrapper, null, createElement(Probe, { nav: baseNav })),
+      createElement(Wrapper, null, createElement(Probe, { view: baseView })),
     );
 
     await waitFor(() =>
@@ -61,9 +61,9 @@ describe("グループ分け切替時の groupValueItems 系列（R2 機序調�
       ),
     );
 
-    const navTag = buildNav({ library: { folderId: "by-tag" } });
+    const viewTag = buildWorksView({ folderId: "by-tag" });
     await act(async () => {
-      rerender(createElement(Wrapper, null, createElement(Probe, { nav: navTag })));
+      rerender(createElement(Wrapper, null, createElement(Probe, { view: viewTag })));
     });
 
     await waitFor(() =>

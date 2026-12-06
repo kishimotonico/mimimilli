@@ -5,7 +5,7 @@ import { cn } from "../../../shared/lib/cn";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { I } from "../../../shared/ui/Icon";
 import type { SidebarRow } from "../model/sidebarRows";
-import { workDragIds } from "../model/workDrag";
+import { workDragIds } from "../../../widgets/work-list/model/workDrag";
 import { workDropTargetData } from "./useSidebarWorkDrop";
 
 interface SidebarRowItemProps {

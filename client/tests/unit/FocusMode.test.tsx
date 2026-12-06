@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { buildWorkListItem } from "../helpers/builders";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useWorkResultsDismiss } from "../../src/features/library/ui/useWorkResultsDismiss";
+import { useWorkResultsDismiss } from "../../src/widgets/work-list/ui/useWorkResultsDismiss";
 import FocusMode from "../../src/features/player/ui/FocusMode";
 import AppShell from "../../src/app/AppShell";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";

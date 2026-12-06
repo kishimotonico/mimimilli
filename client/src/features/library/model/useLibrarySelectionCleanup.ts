@@ -5,10 +5,9 @@ import {
   shouldClearSelectionOnFilterMiss,
   shouldClearSelectionOnWorkNotFound,
 } from "./libraryPresentation";
-import type { ReadyLibraryNavigation } from "./useLibraryNavigation";
 
 interface UseLibrarySelectionCleanupOptions {
-  nav: Pick<ReadyLibraryNavigation, "selectedWorkId">;
+  selectedWorkId: string | null;
   isNoResultsDueToFilter: boolean;
   workDetailError: unknown;
 }
@@ -16,11 +15,10 @@ interface UseLibrarySelectionCleanupOptions {
 /** 選択中作品の解除が必要になった時（検索・フィルタで0件・削除済み作品を開いた等）に選択を外す。
  *  解除は route の補正なので、集中モードは閉じない */
 export function useLibrarySelectionCleanup({
-  nav,
+  selectedWorkId,
   isNoResultsDueToFilter,
   workDetailError,
 }: UseLibrarySelectionCleanupOptions) {
-  const { selectedWorkId } = nav;
   const deselect = useSetAtom(deselectLibraryWorkAtom);
   // 検索・タグフィルタの絞り込みで作品一覧が0件になったら、含まれなくなった選択中の
   // 作品ページが残らないよう選択を解除する。

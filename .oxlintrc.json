@@ -26,7 +26,18 @@
                   "../../../../entities/**",
                   "../../../../../entities/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/**",
+                  "../widgets/**",
+                  "../../widgets/**",
+                  "../../../widgets/**",
+                  "../../../../widgets/**",
+                  "../../../../../widgets/**"
+                ],
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -37,7 +48,7 @@
                   "../../../../features/**",
                   "../../../../../features/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -48,7 +59,7 @@
                   "../../../../app/**",
                   "../../../../../app/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -80,7 +91,18 @@
                   "../../../../entities/**",
                   "../../../../../entities/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/**",
+                  "../widgets/**",
+                  "../../widgets/**",
+                  "../../../widgets/**",
+                  "../../../../widgets/**",
+                  "../../../../../widgets/**"
+                ],
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -91,7 +113,7 @@
                   "../../../../features/**",
                   "../../../../../features/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -102,7 +124,7 @@
                   "../../../../app/**",
                   "../../../../../app/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
               }
             ]
           }
@@ -118,6 +140,17 @@
             "patterns": [
               {
                 "group": [
+                  "**/widgets/**",
+                  "../widgets/**",
+                  "../../widgets/**",
+                  "../../../widgets/**",
+                  "../../../../widgets/**",
+                  "../../../../../widgets/**"
+                ],
+                "message": "entities から widgets/features/app への import は禁止"
+              },
+              {
+                "group": [
                   "**/features/**",
                   "../features/**",
                   "../../features/**",
@@ -125,7 +158,7 @@
                   "../../../../features/**",
                   "../../../../../features/**"
                 ],
-                "message": "entities から features/app への import は禁止"
+                "message": "entities から widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -136,7 +169,115 @@
                   "../../../../app/**",
                   "../../../../../app/**"
                 ],
-                "message": "entities から features/app への import は禁止"
+                "message": "entities から widgets/features/app への import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/client/src/widgets/work-detail/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/features/**",
+                  "../features/**",
+                  "../../features/**",
+                  "../../../features/**",
+                  "../../../../features/**",
+                  "../../../../../features/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/work-list/**",
+                  "../work-list/**",
+                  "../../work-list/**",
+                  "../../../work-list/**",
+                  "../../../../work-list/**",
+                  "../../../../../work-list/**"
+                ],
+                "message": "widgets/work-detail から widgets/work-list への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/client/src/widgets/work-list/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/features/**",
+                  "../features/**",
+                  "../../features/**",
+                  "../../../features/**",
+                  "../../../../features/**",
+                  "../../../../../features/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/work-detail/**",
+                  "../work-detail/**",
+                  "../../work-detail/**",
+                  "../../../work-detail/**",
+                  "../../../../work-detail/**",
+                  "../../../../../work-detail/**"
+                ],
+                "message": "widgets/work-list から widgets/work-detail への sibling import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -248,6 +389,17 @@
                 "message": "features/dlsite から features/setup への sibling import は禁止"
               },
               {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/dlsite から features/work-page への sibling import は禁止"
+              },
+              {
                 "group": ["@ark-ui/react/tooltip"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
@@ -355,6 +507,17 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/files から features/setup への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/files から features/work-page への sibling import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -466,6 +629,17 @@
                 "message": "features/library から features/setup への sibling import は禁止"
               },
               {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/library から features/work-page への sibling import は禁止"
+              },
+              {
                 "group": ["@ark-ui/react/tooltip"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
@@ -573,6 +747,17 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/navigation から features/setup への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/navigation から features/work-page への sibling import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -684,6 +869,17 @@
                 "message": "features/player から features/setup への sibling import は禁止"
               },
               {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/player から features/work-page への sibling import は禁止"
+              },
+              {
                 "group": ["@ark-ui/react/tooltip"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
@@ -791,6 +987,17 @@
                   "../../../../../setup/**"
                 ],
                 "message": "features/scan から features/setup への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/scan から features/work-page への sibling import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -902,6 +1109,17 @@
                 "message": "features/settings から features/setup への sibling import は禁止"
               },
               {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/settings から features/work-page への sibling import は禁止"
+              },
+              {
                 "group": ["@ark-ui/react/tooltip"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
@@ -1009,6 +1227,137 @@
                   "../../../../../settings/**"
                 ],
                 "message": "features/setup から features/settings への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/setup から features/work-page への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/client/src/features/work-page/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "features から app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/dlsite/**",
+                  "../dlsite/**",
+                  "../../dlsite/**",
+                  "../../../dlsite/**",
+                  "../../../../dlsite/**",
+                  "../../../../../dlsite/**"
+                ],
+                "message": "features/work-page から features/dlsite への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/files/**",
+                  "../files/**",
+                  "../../files/**",
+                  "../../../files/**",
+                  "../../../../files/**",
+                  "../../../../../files/**"
+                ],
+                "message": "features/work-page から features/files への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/library/**",
+                  "../library/**",
+                  "../../library/**",
+                  "../../../library/**",
+                  "../../../../library/**",
+                  "../../../../../library/**"
+                ],
+                "message": "features/work-page から features/library への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/navigation/**",
+                  "../navigation/**",
+                  "../../navigation/**",
+                  "../../../navigation/**",
+                  "../../../../navigation/**",
+                  "../../../../../navigation/**"
+                ],
+                "message": "features/work-page から features/navigation への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/player/**",
+                  "../player/**",
+                  "../../player/**",
+                  "../../../player/**",
+                  "../../../../player/**",
+                  "../../../../../player/**"
+                ],
+                "message": "features/work-page から features/player への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/scan/**",
+                  "../scan/**",
+                  "../../scan/**",
+                  "../../../scan/**",
+                  "../../../../scan/**",
+                  "../../../../../scan/**"
+                ],
+                "message": "features/work-page から features/scan への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/settings/**",
+                  "../settings/**",
+                  "../../settings/**",
+                  "../../../settings/**",
+                  "../../../../settings/**",
+                  "../../../../../settings/**"
+                ],
+                "message": "features/work-page から features/settings への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/setup/**",
+                  "../setup/**",
+                  "../../setup/**",
+                  "../../../setup/**",
+                  "../../../../setup/**",
+                  "../../../../../setup/**"
+                ],
+                "message": "features/work-page から features/setup への sibling import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -1175,8 +1524,12 @@
             ],
             "patterns": [
               {
-                "group": ["**/features/**/model/**", "!**/features/files/model/types"],
-                "message": "App.tsx は features/*/model 配下を import しない（型モジュールのみ許可）"
+                "group": [
+                  "**/features/**/model/**",
+                  "**/widgets/**/model/**",
+                  "!**/features/files/model/types"
+                ],
+                "message": "App.tsx は features/*・widgets/* の model 配下を import しない（型モジュールのみ許可）"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],

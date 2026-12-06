@@ -7,7 +7,10 @@ import ToolButton from "../../shared/ui/ToolButton";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { libraryRouteAtom } from "../../entities/library/model/navigationAtoms";
 import { activeModalAtom } from "../../shared/model/activeModalAtom";
-import { useLibraryNavigation } from "../../features/library/model/useLibraryNavigation";
+import {
+  useLibraryActions,
+  useLibraryFoldersReady,
+} from "../../entities/library/model/libraryNavigationHooks";
 import { appModeAtom, setAppModeAtom } from "../../entities/navigation/model/appRouteStore";
 import {
   playerIsActiveAtom,
@@ -47,12 +50,12 @@ export default function TopBar() {
   const { ring, unseen } = useScanEntryStatus();
   const mode = useAtomValue(appModeAtom);
   const setAppMode = useSetAtom(setAppModeAtom);
-  const nav = useLibraryNavigation();
-  const onSearchChange = nav.setSearchQuery;
+  const foldersReady = useLibraryFoldersReady();
+  const { setSearchQuery: onSearchChange } = useLibraryActions();
   const routeQuery = useUrgentSearchQuery();
-  const searchQuery = nav.foldersStatus === "ready" ? routeQuery : "";
+  const searchQuery = foldersReady ? routeQuery : "";
   // 一覧が来るまでは検索の行き先（その一覧か「すべて」か）が決まらないので入力させない
-  const isSearchDisabled = nav.foldersStatus !== "ready" || mode === "files";
+  const isSearchDisabled = !foldersReady || mode === "files";
   const isPlaying = useAtomValue(playerIsActiveAtom);
   const playingTrack = useAtomValue(playingTrackTitleAtom);
   const playerStatus = useAtomValue(playerStatusAtom);

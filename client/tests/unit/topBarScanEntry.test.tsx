@@ -21,7 +21,7 @@ import {
 import { workspacePath } from "@mimimilli/shared";
 import { seedAppMode } from "../helpers/route";
 import { seedSmartFolders } from "../helpers/smartFolders";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import ScanEntrySeenRecorder from "../../src/features/scan/ui/ScanEntrySeenRecorder";
 import { scanModalOpenAtom } from "../../src/entities/scan/model/atoms";
 

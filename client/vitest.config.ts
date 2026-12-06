@@ -7,6 +7,7 @@ export default defineConfig({
     environment: "happy-dom",
     pool: "threads",
     globals: true,
+    restoreMocks: true,
     include: ["tests/unit/**/*.test.ts?(x)"],
     setupFiles: "./tests/unit/setup.ts",
   },

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as workApi from "../../src/entities/work/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
-import { useWorkPlayHistoryClear } from "../../src/features/library/ui/preview/useWorkPlayHistoryClear";
+import { useWorkPlayHistoryClear } from "../../src/features/work-page/ui/useWorkPlayHistoryClear";
 import { buildWork } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
 

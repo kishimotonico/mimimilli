@@ -2,20 +2,18 @@
 // 実際の fetch 呼び出し回数・URL・signal をモック経由で検証する。
 
 import { createElement, Suspense } from "react";
-import { act, render } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  useLibraryDebouncedSearchQuery,
-  useSuspenseLibraryWorks,
-} from "../../src/features/library/model/useLibraryQueries";
-import { buildNav } from "./fixtures/libraryNav";
+import { useLibraryDebouncedSearchQuery } from "../../src/entities/library/model/useLibraryDebouncedSearchQuery";
+import { useSuspenseLibraryWorks } from "../../src/features/library/model/useLibraryQueries";
+import { buildWorksView } from "./fixtures/libraryNav";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorksPage } from "../helpers/builders";
 
 const FOLDER_WORKS = "GET /api/smart-folders/:id/works";
-const { view: resolvedView } = buildNav();
+const resolvedView = buildWorksView();
 if (resolvedView.kind !== "works") throw new Error("作品一覧のビューが必要です");
 const view = resolvedView;
 
@@ -26,7 +24,7 @@ function renderWorks(initialQuery: string) {
     return null;
   }
   function SearchProbe({ query }: { query: string }) {
-    const debouncedQuery = useLibraryDebouncedSearchQuery(query);
+    const debouncedQuery = useLibraryDebouncedSearchQuery(query, "scope");
     return createElement(
       Suspense,
       { fallback: null },
@@ -90,6 +88,51 @@ describe("ライブラリ検索のデバウンス", () => {
     const urls = api.urlsTo(FOLDER_WORKS);
     expect(urls).toHaveLength(1);
     expect(urls[0]).not.toContain("q=");
+  });
+
+  describe("描画ごとの返り値", () => {
+    function renderSeries(initial: { q: string; scope: string }) {
+      const seen: string[] = [];
+      const hook = renderHook(
+        ({ q, scope }: { q: string; scope: string }) => {
+          const debounced = useLibraryDebouncedSearchQuery(q, scope);
+          seen.push(debounced);
+          return debounced;
+        },
+        { initialProps: initial },
+      );
+      seen.length = 0;
+      return { seen, ...hook };
+    }
+
+    it("空への変更は、最初の描画から空を返し、前の検索語を残さない", () => {
+      const { seen, rerender } = renderSeries({ q: "ボイス", scope: "a" });
+
+      rerender({ q: "", scope: "b" });
+
+      expect(seen[0]).toBe("");
+    });
+
+    it("検索語付きで範囲が変わる描画は、最初の描画から route の検索語を返す", () => {
+      const { seen, rerender } = renderSeries({ q: "ボイス", scope: "a" });
+
+      rerender({ q: "雨", scope: "b" });
+
+      expect(seen[0]).toBe("雨");
+    });
+
+    it("同じ範囲の中の打鍵は、待機のあとに反映する", () => {
+      const { seen, result, rerender } = renderSeries({ q: "ボイス", scope: "a" });
+
+      rerender({ q: "ボイス雨", scope: "a" });
+      expect(seen[0]).toBe("ボイス");
+      expect(result.current).toBe("ボイス");
+
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      expect(result.current).toBe("ボイス雨");
+    });
   });
 
   it("queryFn の AbortSignal が fetch へ伝播される", () => {

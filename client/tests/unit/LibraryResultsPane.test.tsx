@@ -6,10 +6,11 @@ import { isHasErrorOnly } from "@mimimilli/shared";
 import LibraryResultsPane from "../../src/features/library/ui/LibraryResultsPane";
 import { mockApi } from "../helpers/api";
 import { buildScanDiagnostics, buildWorkListItem } from "../helpers/builders";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 
-vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
-  useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
+vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
+  useWorkBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
@@ -25,38 +26,37 @@ function renderPane(folderId: string) {
     }),
     "GET /api/works/missing-count": { total: 0 },
   });
-  const nav = buildNav({ library: { folderId } });
+  const view = buildWorksView({ folderId });
   render(
     createElement(
       QueryClientProvider,
       { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
-      createElement(LibraryResultsPane, {
-        nav,
-        result: {
-          works: [buildWorkListItem({ id: "w1", title: "作品" })],
-          hasNextPage: false,
-          worksTotal: 1,
-          worksStats: { trackCount: 0, durationSec: 0 },
-          isFetchingNextPage: false,
-          fetchNextPage: vi.fn(),
-          refetchWorks: vi.fn(),
-        },
-        worksQueryKey: "k",
-        isPending: false,
-        showGrid: false,
-        dockedBarActive: false,
-        isErrorRow: isHasErrorOnly(
-          (nav.view as Extract<typeof nav.view, { kind: "works" }>).condition,
-        ),
-        missingWorksCount: 0,
-        searchQuery: "",
-        onClearSearch: vi.fn(),
-        selectedWork: null,
-        workDetailQuery: { isPending: false, isError: false, refetch: vi.fn() } as never,
-        previewActions: {} as never,
-        onTagClick: vi.fn(),
-        workIds: { data: undefined, fetchAll: vi.fn() },
-      }),
+      createElement(
+        LibraryNavigationStub,
+        { state: buildReadyState({ folderId }), actions: buildNavActions() },
+        createElement(LibraryResultsPane, {
+          view,
+          result: {
+            works: [buildWorkListItem({ id: "w1", title: "作品" })],
+            hasNextPage: false,
+            worksTotal: 1,
+            worksStats: { trackCount: 0, durationSec: 0 },
+            isFetchingNextPage: false,
+            fetchNextPage: vi.fn(),
+            refetchWorks: vi.fn(),
+          },
+          worksQueryKey: "k",
+          isPending: false,
+          showGrid: false,
+          dockedBarActive: false,
+          isErrorRow: isHasErrorOnly((view as Extract<typeof view, { kind: "works" }>).condition),
+          missingWorksCount: 0,
+          searchQuery: "",
+          onClearSearch: vi.fn(),
+          onTagClick: vi.fn(),
+          workIds: { data: undefined, fetchAll: vi.fn() },
+        }),
+      ),
     ),
   );
   return api;

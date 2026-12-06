@@ -6,8 +6,8 @@ import { createInitialAppRoute } from "../../src/entities/navigation/model/appRo
 import {
   folderWorksParams,
   folderWorksResetKey,
-} from "../../src/features/library/model/folderWorksRequest";
-import { bookmarkActiveListHandler } from "../../src/features/library/model/workPatchInvalidation";
+} from "../../src/entities/library/model/folderWorksRequest";
+import { bookmarkActiveListHandler } from "../../src/entities/library/model/workPatchInvalidation";
 import { nt } from "../helpers/tag";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
 

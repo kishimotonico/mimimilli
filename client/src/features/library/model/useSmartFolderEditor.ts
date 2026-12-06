@@ -30,7 +30,7 @@ import { invalidateFresh } from "../../../shared/api/invalidateFresh";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
-import { isGroupedWorksKey } from "./folderWorksRequest";
+import { isGroupedWorksKey } from "../../../entities/library/model/folderWorksRequest";
 import { applyOrder } from "./smartFolderEditing";
 
 export interface SmartFolderEditor {

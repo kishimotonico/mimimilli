@@ -2,14 +2,14 @@ import { cleanup, render as baseRender, screen, within } from "@testing-library/
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyDlsiteState, type Work } from "@mimimilli/shared";
-import { WorkInfoPanel } from "../../src/features/library/ui/preview/WorkInfoPanel";
-import { useWorkPageEditor } from "../../src/features/library/ui/preview/useWorkPageEditor";
+import { WorkInfoPanel } from "../../src/features/work-page/ui/WorkInfoPanel";
+import { useWorkPageEditor } from "../../src/features/work-page/ui/useWorkPageEditor";
 import {
   formatAddedDate,
   formatDlsiteSummary,
   formatLastPlayed,
-} from "../../src/features/library/ui/preview/workInfoFormat";
-import { workTitleScale } from "../../src/features/library/ui/preview/workTitleScale";
+} from "../../src/features/work-page/ui/workInfoFormat";
+import { workTitleScale } from "../../src/widgets/work-detail/ui/workTitleScale";
 import { apiError, mockApi } from "../helpers/api";
 import { buildSettings, buildWork } from "../helpers/builders";
 

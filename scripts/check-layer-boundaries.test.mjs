@@ -10,7 +10,7 @@ import { collectImports } from "./check-layer-boundaries.mjs";
 import {
   buildOxlintLayerOverrides,
   isGeneratedLayerOverride,
-  listFeatureNames,
+  listSlices,
 } from "./layer-boundary-rules.mjs";
 import { runOxlint } from "./lib/runOxlint.mjs";
 
@@ -37,13 +37,34 @@ const RULE_PROBES = [
     file: "client/src/shared/__boundary_probe__.ts",
     source: 'export const load = () => import("../features/library/ui/LibraryView");\n',
     oxlintSource: 'export { default } from "../features/library/ui/LibraryView";\n',
-    message: "shared から entities/features/app への import は禁止",
+    message: "shared から entities/widgets/features/app への import は禁止",
   },
   {
     name: "entities → features",
     file: "client/src/entities/__boundary_probe__.ts",
     source: 'export { default } from "../features/library/ui/LibraryView";\n',
-    message: "entities から features/app への import は禁止",
+    message: "entities から widgets/features/app への import は禁止",
+  },
+  {
+    name: "entities → widgets",
+    file: "client/src/entities/__boundary_probe_widgets__.ts",
+    source: 'export { default } from "../widgets/work-list/ui/WorkGrid";\n',
+    message: "entities から widgets/features/app への import は禁止",
+  },
+  {
+    name: "widgets → features",
+    file: "client/src/widgets/work-list/__boundary_probe__.ts",
+    source: 'export { default } from "../../features/library/ui/LibraryView";\n',
+    message: "widgets から features/app への import は禁止",
+    // oxlint の override は本物のツリーにある slice ごとに作られるので、その slice がまだ無い間は検査できない
+    slice: ["widgets", "work-list"],
+  },
+  {
+    name: "widgets sibling",
+    file: "client/src/widgets/work-list/__boundary_probe_sibling__.ts",
+    source: 'export { WorkTags } from "../work-detail/ui/WorkTags";\n',
+    message: "widgets/work-list から widgets/work-detail への sibling import は禁止",
+    slice: ["widgets", "work-list", "work-detail"],
   },
   {
     name: "features → app",
@@ -98,6 +119,8 @@ const RULE_PROBES = [
 // 本物のソースツリーには書かず、一時ディレクトリに規則の対象になるディレクトリだけを作ってプローブを置く
 const PROBE_SKELETON_DIRS = [
   "client/src/app",
+  "client/src/widgets/work-list",
+  "client/src/widgets/work-detail",
   "client/src/features/library",
   "client/src/features/player",
 ];
@@ -141,8 +164,7 @@ test("collectImports collects TypeScript import type expressions without affecti
 
 test("oxlint のレイヤー overrides は layer-boundary-rules から導出される", async () => {
   const config = JSON.parse(await readFile(oxlintrcPath, "utf8"));
-  const featureNames = await listFeatureNames(repoRoot);
-  const expected = buildOxlintLayerOverrides(featureNames);
+  const expected = buildOxlintLayerOverrides(await listSlices(repoRoot));
   const actual = (config.overrides ?? []).filter(isGeneratedLayerOverride);
   assert.deepEqual(actual, expected);
   assert.ok(
@@ -168,10 +190,15 @@ test("oxlint が各レイヤー規則の意図的な違反を検知する", asyn
   await withProbes(
     (probe) => probe.oxlintSource ?? probe.source,
     async (written) => {
+      const slices = await listSlices(repoRoot);
       const result = runOxlint(written);
       const output = `${result.stdout}\n${result.stderr}`;
       assert.notEqual(result.status, 0, output);
       for (const probe of RULE_PROBES) {
+        if (probe.slice) {
+          const [layer, ...names] = probe.slice;
+          if (!names.every((name) => slices[layer].includes(name))) continue;
+        }
         assert.match(output, reportedPathPattern(probe.file), probe.name);
       }
       assert.match(output, /no-restricted-imports/);

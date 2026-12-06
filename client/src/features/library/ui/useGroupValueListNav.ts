@@ -7,7 +7,7 @@ import {
   type GroupValueRowArrowKey,
 } from "../model/groupValueRowNav";
 import type { GroupValueHierarchyRow } from "../model/groupValueHierarchy";
-import { useRovingIndex } from "./useRovingIndex";
+import { useRovingIndex } from "../../../shared/ui/useRovingIndex";
 
 interface UseGroupValueListNavOptions {
   rows: readonly GroupValueHierarchyRow[];

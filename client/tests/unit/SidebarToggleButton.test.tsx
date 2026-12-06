@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
-import SidebarToggleButton from "../../src/features/library/ui/SidebarToggleButton";
-import { librarySidebarOpenAtom } from "../../src/features/library/model/sidebarAtoms";
+import SidebarToggleButton from "../../src/app/ui/SidebarToggleButton";
+import { sidebarOpenAtom } from "../../src/app/model/sidebarAtoms";
 
 afterEach(() => {
   cleanup();
@@ -11,7 +11,7 @@ afterEach(() => {
 
 function renderToggle() {
   const store = createStore();
-  store.set(librarySidebarOpenAtom, true);
+  store.set(sidebarOpenAtom, true);
   render(
     <Provider store={store}>
       <SidebarToggleButton />
@@ -28,20 +28,20 @@ describe("SidebarToggleButton", () => {
     expect(button).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(button);
-    expect(store.get(librarySidebarOpenAtom)).toBe(false);
+    expect(store.get(sidebarOpenAtom)).toBe(false);
     expect(button).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(button);
-    expect(store.get(librarySidebarOpenAtom)).toBe(true);
+    expect(store.get(sidebarOpenAtom)).toBe(true);
   });
 
   it("Ctrl+B と ⌘B で切り替える", () => {
     const store = renderToggle();
 
     fireEvent.keyDown(window, { key: "b", ctrlKey: true });
-    expect(store.get(librarySidebarOpenAtom)).toBe(false);
+    expect(store.get(sidebarOpenAtom)).toBe(false);
     fireEvent.keyDown(window, { key: "b", metaKey: true });
-    expect(store.get(librarySidebarOpenAtom)).toBe(true);
+    expect(store.get(sidebarOpenAtom)).toBe(true);
   });
 
   it("入力欄にフォーカスがあるときは Ctrl+B を奪わない", () => {
@@ -50,7 +50,7 @@ describe("SidebarToggleButton", () => {
     input.focus();
 
     fireEvent.keyDown(input, { key: "b", ctrlKey: true });
-    expect(store.get(librarySidebarOpenAtom)).toBe(true);
+    expect(store.get(sidebarOpenAtom)).toBe(true);
   });
 
   it("ダイアログがある間（退出中を含む）は Ctrl+B で切り替えない", () => {
@@ -61,11 +61,11 @@ describe("SidebarToggleButton", () => {
     document.body.appendChild(dialog);
 
     fireEvent.keyDown(window, { key: "b", ctrlKey: true });
-    expect(store.get(librarySidebarOpenAtom)).toBe(true);
+    expect(store.get(sidebarOpenAtom)).toBe(true);
 
     dialog.remove();
     fireEvent.keyDown(window, { key: "b", ctrlKey: true });
-    expect(store.get(librarySidebarOpenAtom)).toBe(false);
+    expect(store.get(sidebarOpenAtom)).toBe(false);
   });
 
   it("状態を端末（localStorage）に保存する", () => {

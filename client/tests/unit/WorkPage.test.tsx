@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import type { Work } from "@mimimilli/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WorkPage } from "../../src/features/library/ui/preview/WorkPage";
+import { WorkPage } from "../../src/features/work-page/ui/WorkPage";
 import { buildWork, testUuid } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
 
@@ -23,29 +23,29 @@ vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
   usePlayerActions: () => ({ playFile: vi.fn(), togglePlay }),
 }));
 
-vi.mock("../../src/features/library/ui/preview/useWorkPlayHistoryClear", () => ({
+vi.mock("../../src/features/work-page/ui/useWorkPlayHistoryClear", () => ({
   useWorkPlayHistoryClear: (_work: Work, isLoaded: boolean) => ({
     canClear: !isLoaded,
     clear: vi.fn(),
   }),
 }));
-vi.mock("../../src/features/library/ui/preview/WorkTags", () => ({
+vi.mock(import("../../src/widgets/work-detail/ui/WorkTags"), () => ({
   WorkTags: () => <div data-testid="tags" />,
 }));
-vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
+vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
   WorkTrackList: ({ onPlay }: { onPlay: (trackIndex: number) => void }) => (
     <button type="button" data-testid="track-list" onClick={() => onPlay(2)}>
       トラック
     </button>
   ),
 }));
-vi.mock("../../src/features/library/ui/preview/WorkInfoPanel", () => ({
+vi.mock("../../src/features/work-page/ui/WorkInfoPanel", () => ({
   WorkInfoPanel: () => null,
 }));
-vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
+vi.mock("../../src/widgets/work-detail/ui/WorkStatusWarnings", () => ({
   WorkStatusWarnings: () => null,
 }));
-vi.mock("../../src/features/library/ui/preview/useWorkPageEditor", () => ({
+vi.mock("../../src/features/work-page/ui/useWorkPageEditor", () => ({
   useWorkPageEditor: (work: Work) => ({
     snapshot: null,
     blockedMessage: null,

@@ -1,38 +1,31 @@
 // LibraryView が使う query 群・mutation 群の集約。
 // コンポーネント側は返された view model を配線するだけにする。
 
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
+  hashKey,
+  infiniteQueryOptions,
+  notifyManager,
+  type InfiniteData,
   skipToken,
   useQuery,
   useQueryClient,
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
-import { WORKS_DEFAULT_PAGE_SIZE, type WorkIdsResponse, type WorksPage } from "@mimimilli/shared";
+import { WORKS_DEFAULT_PAGE_SIZE, type WorksPage } from "@mimimilli/shared";
 import { getSmartFolderWorkIds, getSmartFolderWorks } from "../../../entities/smart-folder/api";
 import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
 import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
-import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
-import { useDebouncedValue } from "../../../shared/lib/useDebouncedValue";
-import { useBookmarkWorkMutation } from "../../../entities/work/model/workMutations";
 import { missingWorksCountQueryOptions } from "../../../entities/work/missingWorksCountQueryOptions";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
-import { folderWorksKey, folderWorksParams } from "./folderWorksRequest";
-import { bookmarkActiveListHandler } from "./workPatchInvalidation";
-import { useGroupValuesQuery } from "./useGroupValuesQuery";
-import type { ReadyLibraryViewState } from "./useLibraryNavigation";
-
-/** 表示中の一覧の全件の作品IDと、そのうちお気に入りの作品ID */
-export interface WorkIdsSource {
-  /** 取り直しが済んだ結果。無効の間・取得中（無効化のあとの古い結果を含む）は undefined */
-  data: WorkIdsResponse | undefined;
-  /** 呼んだ時点の全件を取り直して返す */
-  fetchAll: () => Promise<WorkIdsResponse>;
-}
-
-/** 検索クエリのデバウンス時間。1文字ごとの全件検索発行を間引く */
-const SEARCH_DEBOUNCE_MS = 250;
+import {
+  folderWorksKey,
+  folderWorksParams,
+} from "../../../entities/library/model/folderWorksRequest";
+import type { WorkIdsSource } from "../../../widgets/work-list/ui/workResultsProps";
+import { NO_GROUP_VALUES, useGroupValuesQuery } from "./useGroupValuesQuery";
 
 interface WorksPageParam {
   page: number;
@@ -48,9 +41,9 @@ function getNextWorksPageParam(
   return { page: lastPageParam.page + 1 };
 }
 
-/** Suspense 境界配下でのみ使う作品一覧。解決済みの並びと seed をそのまま API に渡す。 */
-export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
-  const query = useSuspenseInfiniteQuery({
+/** 作品一覧の query の定義。解決済みの並びと seed をそのまま API に渡す。表示する側と、そのキャッシュを読む側で共有する */
+function folderWorksInfiniteQueryOptions(view: WorksView, searchQuery: string) {
+  return infiniteQueryOptions({
     queryKey: folderWorksKey(view, searchQuery),
     queryFn: ({ pageParam, signal }) =>
       getSmartFolderWorks(
@@ -65,12 +58,72 @@ export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
     initialPageParam: { page: 1 } as WorksPageParam,
     getNextPageParam: getNextWorksPageParam,
   });
-  const lastPage = query.data.pages[query.data.pages.length - 1];
+}
+
+interface WorksSummary {
+  /** 絞り込み後の作品件数。キャッシュに無い間・取得に失敗している間は undefined */
+  total: number | undefined;
+  /** 読み込んだ作品が0件か。キャッシュに無い間は false */
+  isEmpty: boolean;
+}
+
+function summarizeWorks(cached: InfiniteData<WorksPage, WorksPageParam>): WorksSummary {
   return {
-    works: query.data.pages.flatMap((page) => page.items),
-    hasNextPage: query.hasNextPage,
+    total: cached.pages[cached.pages.length - 1]?.total,
+    isEmpty: cached.pages.every((page) => page.items.length === 0),
+  };
+}
+
+/** 表示している作品一覧と同じキーのキャッシュを読むだけ。取得も Suspense もしない（取得は Suspense 境界の中が持つ）
+ *  し、observer も Query も作らない。作品一覧でない（view が null の）ときは何も読まないので、値一覧では
+ *  空の Query を作らない。transition の間は、境界の外の画面が残っているので前の一覧の値が見える */
+export function useLibraryWorksSummary(view: WorksView | null, searchQuery: string): WorksSummary {
+  const queryClient = useQueryClient();
+  const key = view ? folderWorksKey(view, searchQuery) : null;
+  const hash = key ? hashKey(key) : null;
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      // 子が描画中に Query を作ると同期で通知が来る。描画の外へ遅らせる（useIsFetching と同じ）
+      const batched = notifyManager.batchCalls(notify);
+      return queryClient.getQueryCache().subscribe((event) => {
+        if (event.query.queryHash === hash) batched();
+      });
+    },
+    [queryClient, hash],
+  );
+  const read = () =>
+    key ? queryClient.getQueryData<InfiniteData<WorksPage, WorksPageParam>>(key) : undefined;
+  const total = useSyncExternalStore(subscribe, () => {
+    const cached = read();
+    return cached && summarizeWorks(cached).total;
+  });
+  const isEmpty = useSyncExternalStore(subscribe, () => {
+    const cached = read();
+    return cached ? summarizeWorks(cached).isEmpty : false;
+  });
+  return useMemo(() => ({ total, isEmpty }), [total, isEmpty]);
+}
+
+/** ページを1本の一覧にする。select に渡すので、キャッシュが変わらない限り同じ参照を返す
+ *  （描画ごとに新しい配列にすると、一覧に依存するレイアウト計算と行・タイルの描き直しが毎回走る） */
+function flattenWorksPages(data: InfiniteData<WorksPage, WorksPageParam>) {
+  const lastPage = data.pages[data.pages.length - 1];
+  return {
+    works: data.pages.flatMap((page) => page.items),
     worksTotal: lastPage?.total,
     worksStats: lastPage?.stats,
+  };
+}
+
+/** Suspense 境界配下でのみ使う作品一覧 */
+export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
+  const query = useSuspenseInfiniteQuery({
+    ...folderWorksInfiniteQueryOptions(view, searchQuery),
+    select: flattenWorksPages,
+  });
+  return {
+    ...query.data,
+    hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: query.fetchNextPage,
     refetchWorks: query.refetch,
@@ -107,11 +160,6 @@ export function useLibraryWorkIds(
   };
 }
 
-/** 作品クエリのキーに渡す検索語。Suspense境界の外で維持して連続入力を間引く。 */
-export function useLibraryDebouncedSearchQuery(searchQuery: string) {
-  return useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS, searchQuery === "");
-}
-
 /** 開いているスマートフォルダー自身の値一覧（グループ分け）。値一覧のときだけ取得し、今のチップと検索語をかける。
  *  検索語は作品一覧と同じく間引いた値を使う */
 function useFolderGroupValuesQuery(view: ResolvedLibraryView, debouncedSearchQuery: string) {
@@ -129,11 +177,10 @@ function useFolderGroupValuesQuery(view: ResolvedLibraryView, debouncedSearchQue
  * このフックは一覧を取得しない。
  */
 export function useLibrarySupportingQueries(
-  nav: ReadyLibraryViewState,
+  view: ResolvedLibraryView,
   debouncedSearchQuery: string,
 ) {
-  const groupValuesQuery = useFolderGroupValuesQuery(nav.view, debouncedSearchQuery);
-  const workDetailQuery = useQuery(workDetailQueryOptions(nav.selectedWorkId));
+  const groupValuesQuery = useFolderGroupValuesQuery(view, debouncedSearchQuery);
   const {
     tagPrefixes,
     isError: isTagPrefixesError,
@@ -141,28 +188,17 @@ export function useLibrarySupportingQueries(
   } = useTagPrefixes();
 
   return {
-    groupValueItems: groupValuesQuery.data ?? [],
+    groupValueItems: groupValuesQuery.data ?? NO_GROUP_VALUES,
     // 前の結果を出している間の0件は、今の絞り込みの結果ではないので取得中として扱う
     isGroupValuesLoading:
       groupValuesQuery.isLoading ||
       (groupValuesQuery.isPlaceholderData && groupValuesQuery.data?.length === 0),
     isGroupValuesError: groupValuesQuery.isError,
     refetchGroupValues: groupValuesQuery.refetch,
-    selectedWork: workDetailQuery.data ?? null,
-    workDetailQuery,
     tagPrefixes,
     isTagPrefixesError,
     refetchTagPrefixes,
   };
-}
-
-/** 作品のブックマーク。表示中の一覧は画面側で揃え、その一覧の再取得を省く。
- *  view は一覧が揃うまで null（揃える一覧が無い） */
-export function useLibraryBookmarkMutation(view: ResolvedLibraryView | null, searchQuery: string) {
-  const debouncedSearchQuery = useLibraryDebouncedSearchQuery(searchQuery);
-  return useBookmarkWorkMutation({
-    activeList: view ? bookmarkActiveListHandler(view, debouncedSearchQuery) : null,
-  });
 }
 
 /** エラー一覧表示中だけ、missing件数を取得する（一括登録解除の導線・確認ダイアログ用） */

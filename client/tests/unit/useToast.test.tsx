@@ -226,7 +226,7 @@ describe("onDismiss を呼ぶ契機", () => {
 
 describe("React の描画中の発行", () => {
   it("effect の中で出しても、取り下げても、flushSync の警告を出さない", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, "error");
     function EffectIssuer() {
       const { show } = useToast();
       useEffect(() => {

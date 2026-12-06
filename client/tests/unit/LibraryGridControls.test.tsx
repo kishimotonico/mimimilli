@@ -3,13 +3,13 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider, createStore } from "jotai";
 import LibraryGridControls from "../../src/features/library/ui/LibraryGridControls";
+import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
 import {
-  libraryGridLayoutModeAtom,
-  libraryTileSizeAtom,
-  libraryViewModeAtom,
-} from "../../src/features/library/model/atoms";
+  workGridLayoutModeAtom,
+  workTileSizeAtom,
+} from "../../src/widgets/work-list/model/workGridAtoms";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { seedSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
 
@@ -40,7 +40,7 @@ describe("LibraryGridControls", () => {
     expect(screen.getByLabelText("カバーの縦横比を保ち、行の右端を揃えて並べる")).toBeEnabled();
   });
 
-  it("敷き詰め形式トグルのクリックで libraryGridLayoutModeAtom を切り替える", async () => {
+  it("敷き詰め形式トグルのクリックで workGridLayoutModeAtom を切り替える", async () => {
     const store = createStore();
     store.set(libraryViewModeAtom, "grid");
     seedLibraryRoute(store, { folderId: "all" });
@@ -48,7 +48,7 @@ describe("LibraryGridControls", () => {
 
     await userEvent.click(screen.getByLabelText("カバーの縦横比を保ち、行の右端を揃えて並べる"));
 
-    expect(store.get(libraryGridLayoutModeAtom)).toBe("justified");
+    expect(store.get(workGridLayoutModeAtom)).toBe("justified");
   });
 
   it("値一覧表示中（作品グリッドが描画されない グループ分け）ではトグルが disabled になる", () => {
@@ -72,38 +72,38 @@ describe("LibraryGridControls", () => {
   it("サイズのスライダーはキーで8刻みに動く", async () => {
     const store = createStore();
     store.set(libraryViewModeAtom, "grid");
-    store.set(libraryTileSizeAtom, 160);
+    store.set(workTileSizeAtom, 160);
     seedLibraryRoute(store, { folderId: "all" });
     renderControls(store);
 
     screen.getByRole("slider", { name: "グリッドのサイズ" }).focus();
     await userEvent.keyboard("{ArrowRight}");
 
-    expect(store.get(libraryTileSizeAtom)).toBe(168);
+    expect(store.get(workTileSizeAtom)).toBe(168);
   });
 
   it("サイズのスライダーは Shift+矢印で現在値から40動き、最小・最大でとまる", async () => {
     const store = createStore();
     store.set(libraryViewModeAtom, "grid");
-    store.set(libraryTileSizeAtom, 176);
+    store.set(workTileSizeAtom, 176);
     seedLibraryRoute(store, { folderId: "all" });
     renderControls(store);
 
     screen.getByRole("slider", { name: "グリッドのサイズ" }).focus();
     await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
-    expect(store.get(libraryTileSizeAtom)).toBe(216);
+    expect(store.get(workTileSizeAtom)).toBe(216);
     await userEvent.keyboard("{PageDown}{PageDown}");
-    expect(store.get(libraryTileSizeAtom)).toBe(136);
+    expect(store.get(workTileSizeAtom)).toBe(136);
     await userEvent.keyboard(
       "{Shift>}{ArrowLeft}{/Shift}{Shift>}{ArrowLeft}{/Shift}{Shift>}{ArrowLeft}{/Shift}",
     );
-    expect(store.get(libraryTileSizeAtom)).toBe(72);
+    expect(store.get(workTileSizeAtom)).toBe(72);
   });
 
   it("リスト表示ではサイズのスライダーを操作できない", async () => {
     const store = createStore();
     store.set(libraryViewModeAtom, "list");
-    store.set(libraryTileSizeAtom, 160);
+    store.set(workTileSizeAtom, 160);
     seedLibraryRoute(store, { folderId: "all" });
     renderControls(store);
 
@@ -112,6 +112,6 @@ describe("LibraryGridControls", () => {
     await userEvent.keyboard("{ArrowRight}");
 
     expect(slider).toHaveAttribute("aria-disabled", "true");
-    expect(store.get(libraryTileSizeAtom)).toBe(160);
+    expect(store.get(workTileSizeAtom)).toBe(160);
   });
 });
