@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getParsed, postParsed } from "../../src/shared/api/http";
+import { getParsed, getParsedOrNull, postParsed } from "../../src/shared/api/http";
 import { z } from "zod";
 
 describe("http readResponseBody", () => {
@@ -48,7 +48,7 @@ describe("http readResponseBody", () => {
     );
   });
 
-  it("204 は noContentAsNull なしだと契約違反として拒否する", async () => {
+  it("204 は getParsed だと契約違反として拒否する", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(null, { status: 204 })),
@@ -59,15 +59,13 @@ describe("http readResponseBody", () => {
     );
   });
 
-  it("204 は noContentAsNull: true だと null を返す", async () => {
+  it("204 は getParsedOrNull だと null を返す", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(null, { status: 204 })),
     );
 
-    await expect(
-      getParsed(z.object({ ok: z.boolean() }), "/test", { noContentAsNull: true }),
-    ).resolves.toBeNull();
+    await expect(getParsedOrNull(z.object({ ok: z.boolean() }), "/test")).resolves.toBeNull();
   });
 
   it("postParsed も getParsed と同じエラー契約に従う", async () => {

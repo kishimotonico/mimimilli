@@ -3,9 +3,9 @@ import {
   ApiRequestError,
   deleteParsed,
   getParsed,
+  getParsedOrNull,
   postParsed,
   postVoid,
-  type StatusHandler,
 } from "../../shared/api/http";
 import {
   scanCandidateExclusionsResponseSchema,
@@ -62,28 +62,26 @@ export class ScanAlreadyActiveError extends ApiRequestError {
   }
 }
 
-const scanConflictHandler: Partial<Record<number, StatusHandler>> = {
-  409: (_res, body) => {
-    const conflict = scanConflictResponseSchema.safeParse(body);
-    if (conflict.success) throw new ScanAlreadyActiveError(conflict.data.active);
-  },
-};
-
 export async function startScan(options?: StartScanRequest): Promise<ScanJobSnapshot> {
   const body = startScanRequestSchema.parse(options ?? {});
-  const { job } = await postParsed(
-    startScanResponseSchema,
-    "/scan",
-    body.full === undefined ? undefined : body,
-    {
-      onStatus: scanConflictHandler,
-    },
-  );
-  return job;
+  try {
+    const { job } = await postParsed(
+      startScanResponseSchema,
+      "/scan",
+      body.full === undefined ? undefined : body,
+    );
+    return job;
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 409) {
+      const conflict = scanConflictResponseSchema.safeParse(error.body);
+      if (conflict.success) throw new ScanAlreadyActiveError(conflict.data.active);
+    }
+    throw error;
+  }
 }
 
 export async function getActiveScan(): Promise<ScanJobSnapshot | null> {
-  return getParsed(scanJobSnapshotSchema, "/scan/active", { noContentAsNull: true });
+  return getParsedOrNull(scanJobSnapshotSchema, "/scan/active");
 }
 
 export async function getScanJob(id: string): Promise<ScanJobSnapshot> {
