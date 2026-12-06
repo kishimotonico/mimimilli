@@ -85,7 +85,7 @@ TASK-469.2の3点（URLを直接書き換える `resetLibraryNavigationUrl`、`r
 
 ### URLと無関係な状態
 
-AppRouteには入れず、今のまま別のatomに置く。
+次はAppRouteには入れず、今のまま別のatomに置く。作品の複数選択だけは例外で、AppRouteの `library` に持つが、URLにも履歴エントリーの状態にも書かない。寿命は `navigate` と履歴からの適用が通す補正（normalize）が決める（[ADR-0045](0045-work-multi-selection-context-menu-drop.md)）。
 
 - 表示密度（表示モード・タイルサイズ・グリッドレイアウト）、モーダル、`<dialog>` スタック、トースト。
 - ランダムsortのseed（`randomSeedAtom`）。URLに載らないので、navigationのatomファイルから `features/library/model` へ移す。
