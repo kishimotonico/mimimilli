@@ -58,7 +58,7 @@ export default function ToastHost({ aboveDock = false }: ToastHostProps) {
                 "shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--shadow-ink)_16%,transparent)]",
                 "z-[var(--z-index)] h-[var(--height)] opacity-[var(--opacity)] [translate:var(--x)_var(--y)]",
                 "transition-[translate,opacity,height] duration-[var(--remove-delay)] ease-out motion-reduce:transition-none",
-                variant === "error" && "border-l-[3px] border-l-[var(--state-danger)]",
+                variant === "error" && "border-l-[3px] border-l-danger",
               )}
             >
               <VariantIcon size={14} style={{ color: VARIANT_COLOR[variant] }} />

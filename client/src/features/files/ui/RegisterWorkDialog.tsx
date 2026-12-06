@@ -182,7 +182,7 @@ export default function RegisterWorkDialog({
               {dlsiteBusy ? <I.refresh size={12} className="motion-safe:animate-spin" /> : "取得"}
             </Button>
           </div>
-          {dlsiteError && <p className="m-0 text-secondary text-[var(--r-coral)]">{dlsiteError}</p>}
+          {dlsiteError && <p className="m-0 text-secondary text-danger">{dlsiteError}</p>}
 
           <div className="flex items-center gap-2.5">
             {cachedCover ? (
@@ -259,7 +259,7 @@ export default function RegisterWorkDialog({
           </div>
         </div>
 
-        {submitError && <p className="m-0 text-secondary text-[var(--r-coral)]">{submitError}</p>}
+        {submitError && <p className="m-0 text-secondary text-danger">{submitError}</p>}
       </div>
 
       <ModalFooter>

@@ -383,7 +383,7 @@ export default function UnregisteredTab({ onRegistered, onOpenFiles }: Unregiste
             {errorMessage && (
               <p
                 role="alert"
-                className="shrink-0 whitespace-pre-line border-t border-line-soft px-[18px] py-2 font-jp text-secondary text-[var(--state-danger)]"
+                className="shrink-0 whitespace-pre-line border-t border-line-soft px-[18px] py-2 font-jp text-secondary text-danger"
               >
                 {errorMessage}
               </p>

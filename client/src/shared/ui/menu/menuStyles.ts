@@ -14,7 +14,7 @@ export function menuItemClass(options: { danger?: boolean } = {}): string {
   return cn(
     ITEM_BASE,
     options.danger
-      ? "text-[var(--state-danger)]"
+      ? "text-danger"
       : "text-ink-1 data-[highlighted]:text-ink-0 data-[disabled]:data-[highlighted]:text-ink-4",
   );
 }

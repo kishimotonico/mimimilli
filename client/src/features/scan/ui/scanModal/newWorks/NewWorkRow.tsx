@@ -69,7 +69,7 @@ export default function NewWorkRow({ work, edit, onOpenFiles, onOpenWorkPage }: 
               className={cn(
                 EDIT_FIELD_CLASS,
                 "w-full bg-paper-2 text-ink-0 disabled:opacity-60",
-                editError ? "border-[var(--state-danger)]" : "border-acc",
+                editError ? "border-danger" : "border-acc",
               )}
             />
           ) : (
@@ -98,10 +98,7 @@ export default function NewWorkRow({ work, edit, onOpenFiles, onOpenWorkPage }: 
           )}
         </div>
         {editError ? (
-          <span
-            role="alert"
-            className="mll-selectable truncate font-jp text-caption text-[var(--state-danger)]"
-          >
+          <span role="alert" className="mll-selectable truncate font-jp text-caption text-danger">
             {editError}
           </span>
         ) : (

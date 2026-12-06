@@ -132,7 +132,7 @@ export function WorkDlsiteField({ work, editor }: WorkDlsiteFieldProps) {
                 この作品は連携しない
               </label>
               {error && (
-                <p className="mt-2 text-caption text-[color:var(--r-coral)]" role="alert">
+                <p className="mt-2 text-caption text-danger" role="alert">
                   {error}
                 </p>
               )}

@@ -133,7 +133,7 @@ export default function RootConfigurationScreen({ state, onSubmit }: RootConfigu
             </Button>
             {alertDisplay && (
               <div className="flex flex-col gap-1">
-                <p role="alert" className="mll-selectable m-0 text-xs text-[var(--r-coral)]">
+                <p role="alert" className="mll-selectable m-0 text-xs text-danger">
                   {alertDisplay.message}
                 </p>
                 {alertDisplay.detail ? (

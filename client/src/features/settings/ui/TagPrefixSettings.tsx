@@ -221,7 +221,7 @@ export default function TagPrefixSettings() {
       )}
 
       {error && (
-        <p role="alert" className="mll-selectable m-0 text-secondary text-[var(--r-coral)]">
+        <p role="alert" className="mll-selectable m-0 text-secondary text-danger">
           {error}
         </p>
       )}

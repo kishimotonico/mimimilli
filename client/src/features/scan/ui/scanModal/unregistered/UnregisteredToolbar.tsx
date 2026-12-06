@@ -76,4 +76,4 @@ export default function UnregisteredToolbar({
   );
 }
 
-const PROBLEM_ICON = <I.err size={13} className="text-[var(--state-danger)]" aria-hidden="true" />;
+const PROBLEM_ICON = <I.err size={13} className="text-danger" aria-hidden="true" />;

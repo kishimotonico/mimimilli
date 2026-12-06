@@ -151,7 +151,7 @@ function ScanSidebarTab({ tab, count }: { tab: ScanTabKey; count: number | null 
             className={cn(
               "inline-grid h-[18px] min-w-5 place-items-center rounded-pill px-1.5 font-mono text-secondary font-medium tabular-nums",
               tab === "needsAttention"
-                ? "bg-[color-mix(in_oklch,var(--state-danger)_11%,transparent)] text-[var(--state-danger)]"
+                ? "bg-[color-mix(in_oklch,var(--state-danger)_11%,transparent)] text-danger"
                 : "bg-paper-3 text-ink-1",
             )}
           >
@@ -288,7 +288,7 @@ function renderStatus(status: ScanStatusView): ReactNode {
     case "failed":
       return (
         <>
-          <p className={cn(HEADING_CLASS, "flex items-center gap-1 text-[var(--state-danger)]")}>
+          <p className={cn(HEADING_CLASS, "flex items-center gap-1 text-danger")}>
             <I.err size={12} />
             スキャンできませんでした
           </p>

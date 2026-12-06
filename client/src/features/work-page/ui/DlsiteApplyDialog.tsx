@@ -274,10 +274,7 @@ export function DlsiteApplyDialog({
         )}
       </div>
       {error && (
-        <p
-          className="mx-[18px] mb-3 shrink-0 text-caption text-[color:var(--r-coral)]"
-          role="alert"
-        >
+        <p className="mx-[18px] mb-3 shrink-0 text-caption text-danger" role="alert">
           {error}
         </p>
       )}

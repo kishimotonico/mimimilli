@@ -57,7 +57,7 @@ export default function WorkBulkTagDialog({ workIds, onSelect, onClose }: WorkBu
           onCancel={onClose}
         />
         {countsQuery.isError && (
-          <p role="alert" className="m-0 mt-2 text-secondary text-[var(--r-coral)]">
+          <p role="alert" className="m-0 mt-2 text-secondary text-danger">
             付与済みのタグの取得に失敗しました
           </p>
         )}

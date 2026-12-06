@@ -3,7 +3,7 @@
 .mle-prv__edit-error {
   user-select: text;
   margin: 0;
-  color: var(--r-coral);
+  color: var(--state-danger);
   font-family: var(--font-jp);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);

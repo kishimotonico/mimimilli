@@ -115,9 +115,7 @@ function UnregisteredRowView({
       </div>
       <div role="cell" className="flex min-w-0 flex-col justify-center gap-px leading-[1.45]">
         <span className="flex min-w-0 items-center gap-1.5">
-          {flagged && (
-            <I.err size={13} aria-hidden="true" className="shrink-0 text-[var(--state-danger)]" />
-          )}
+          {flagged && <I.err size={13} aria-hidden="true" className="shrink-0 text-danger" />}
           <span
             className={cn(
               "truncate font-jp text-body leading-[1.45] text-ink-0",
@@ -129,7 +127,7 @@ function UnregisteredRowView({
           </span>
           {chip && (
             <WithTooltip content={chip.hover}>
-              <span className="inline-flex h-[17px] max-w-[240px] shrink-0 items-center truncate rounded-[4px] bg-[color-mix(in_oklch,var(--state-danger)_11%,transparent)] px-[7px] font-jp text-caption font-medium text-[var(--state-danger)]">
+              <span className="inline-flex h-[17px] max-w-[240px] shrink-0 items-center truncate rounded-[4px] bg-[color-mix(in_oklch,var(--state-danger)_11%,transparent)] px-[7px] font-jp text-caption font-medium text-danger">
                 {chip.label}
               </span>
             </WithTooltip>
