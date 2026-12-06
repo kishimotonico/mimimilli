@@ -24,4 +24,4 @@
 - 新しい feature が `features/library` に依存せず、作品の部品を使える
 - 層の規則と oxlint の overrides は `scripts/layer-boundary-rules.mjs` を正に、層に依らない形で生成する
 - `entities/library` が `entities/work` を参照する辺が増える。work から library は参照しない
-- テストの import は、移動に合わせて一括で書き換えた。この ADR より前の ADR にある旧パスは書き換えない
+- この ADR より前の ADR にある旧パスは書き換えない
