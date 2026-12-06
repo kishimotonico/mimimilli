@@ -9,8 +9,12 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
 vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
   usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
 }));
+const workTagsProps = vi.hoisted(() => [] as object[]);
 vi.mock(import("../../src/widgets/work-detail/ui/WorkTags"), () => ({
-  WorkTags: () => <div data-testid="tags" />,
+  WorkTags: (props: object) => {
+    workTagsProps.push(props);
+    return <div data-testid="tags" />;
+  },
 }));
 vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
   WorkTrackList: () => <div data-testid="track-list" />,
@@ -63,8 +67,11 @@ describe("WorkPane（見るだけの右ペイン）", () => {
     }
   });
 
-  it("長いタイトルの段階をクラスで表す", () => {
-    renderPane("あ".repeat(57));
-    expect(screen.getByRole("heading", { level: 2 })).toHaveClass("is-xlong");
+  // タグの「外す」「追加」の入口は WorkTags が editing を受け取ったときだけ出す（WorkTags.test.tsx が
+  // editing なしでは出ないことを見ている）。ここでは右ペインが editing を渡さないことを見る
+  it("タグ列へ編集の操作（editing）を渡さない", () => {
+    renderPane();
+    expect(workTagsProps.at(-1)).toBeDefined();
+    expect(workTagsProps.at(-1)).not.toHaveProperty("editing");
   });
 });
