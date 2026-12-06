@@ -71,6 +71,11 @@ test("不整合の作品を、total・統計・一覧の行・work-ids・値一�
     false,
   );
   assert.deepEqual(query.countByConditions([all], ctx), [2]);
+  assert.deepEqual(query.listWorkTagSets(), [{ tags: ["cv/正常"] }, { tags: ["cv/正常"] }]);
+  assert.deepEqual(
+    query.listCoverSnapshotInput().works.map((work) => work.id),
+    ["work-a", "work-b"],
+  );
   assert.deepEqual(
     query.listDataIntegritySkips().map((skip) => skip.workId),
     ["work-bad"],

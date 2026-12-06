@@ -1,12 +1,7 @@
 import { sep } from "node:path";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import {
-  relativeWithinRoot,
-  isCoverUnmeasured,
-  projectCoverKind,
-  withNormalizeTagBatchCache,
-} from "@mimimilli/shared";
+import { relativeWithinRoot, withNormalizeTagBatchCache } from "@mimimilli/shared";
 import type {
   GroupSortId,
   GroupValueItem,
@@ -14,7 +9,6 @@ import type {
   GroupBy,
   MissingWork,
   Work,
-  WorkPlacement,
   WorkIdsResponse,
   WorkspacePath,
   WorksPage,
@@ -28,6 +22,7 @@ import type {
 import { worksOrderOf, type WorksOrder } from "../../core/worksQuery.ts";
 import { sortByRandomOrder } from "../../core/randomOrder.ts";
 import { compileCondition } from "./conditionSql.ts";
+import type { CoverSnapshotInput } from "./coverSnapshot.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
 import { logDataIntegritySkips } from "./dataIntegrity.ts";
 import type { Db } from "./db.ts";
@@ -71,6 +66,19 @@ import { deriveCoverVersion } from "../../adapter/media.ts";
 import { tagNamesByWork } from "./workTagQueries.ts";
 
 const queryWorksLogger = getCategoryLogger("http");
+
+const workTagRowsSchema = z.array(z.object({ workId: z.string(), name: z.string() }));
+
+const coverSnapshotRowsSchema = z.array(
+  z.object({
+    id: z.string(),
+    coverImage: z.string().nullable(),
+    coverWidth: z.number().nullable(),
+    coverHeight: z.number().nullable(),
+    sourceSize: z.number().nullable(),
+    sourceMtimeMs: z.number().nullable(),
+  }),
+);
 
 const integritySkipRowsSchema = z.array(z.object({ workId: z.string(), reason: z.string() }));
 
@@ -165,40 +173,17 @@ export class WorkQueryRepository {
     };
   }
 
-  private loadListRows(workIds: string[] | undefined): unknown[] {
-    return workIds === undefined
-      ? this.db.sqlite.query(WORK_LIST_SELECT).all()
-      : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap((idsChunk) =>
-          this.db.sqlite
-            .query(
-              `${WORK_LIST_SELECT} WHERE works.id IN (${inClausePlaceholders(idsChunk.length)})`,
-            )
-            .all(...idsChunk),
-        );
-  }
-
-  listSummaries(workIds?: string[]): ListSummariesResult {
+  /** エクスポート用。全作品の要約を作る。診断・タグ prefix 候補・スキャン完了は専用の軽いクエリを使う */
+  listSummaries(): ListSummariesResult {
     return withNormalizeTagBatchCache(() => {
-      if (workIds !== undefined && workIds.length === 0) {
-        return { summaries: [], skipped: [], unmeasuredCovers: [], placements: new Map() };
-      }
-      const rows = this.loadListRows(workIds);
-      const tagsByWork = this.tagMap(workIds);
+      const rows = this.db.sqlite.query(WORK_LIST_SELECT).all();
+      const tagsByWork = this.tagMap();
       const summaries: ListSummariesResult["summaries"] = [];
-      const skipped: ListSummariesResult["skipped"] = this.listDataIntegritySkips(workIds);
-      const unmeasuredCovers: string[] = [];
-      const placements = new Map<string, WorkPlacement>();
+      const skipped: ListSummariesResult["skipped"] = this.listDataIntegritySkips();
       for (const raw of rows) {
         const id = workRowIdOf(raw);
         try {
-          const row = parseStoredWorkRow(raw, tagsByWork.get(id) ?? []);
-          summaries.push(toWorkSummary(row));
-          placements.set(row.id, row.placement);
-          if (
-            isCoverUnmeasured(projectCoverKind(row.coverImage, row.coverWidth, row.coverHeight))
-          ) {
-            unmeasuredCovers.push(row.id);
-          }
+          summaries.push(toWorkSummary(parseStoredWorkRow(raw, tagsByWork.get(id) ?? [])));
         } catch (error) {
           if (error instanceof PersistentDataError) {
             skipped.push({ workId: id, reason: error.message });
@@ -207,8 +192,45 @@ export class WorkQueryRepository {
           throw error;
         }
       }
-      return { summaries, skipped, unmeasuredCovers, placements };
+      return { summaries, skipped };
     });
+  }
+
+  /** タグ prefix 候補の集計用。不整合の作品を除いた、作品ごとのタグ */
+  listWorkTagSets(): Array<{ tags: string[] }> {
+    const rows = workTagRowsSchema.parse(
+      this.db.sqlite
+        .query(
+          `SELECT works.id AS workId, tags.name AS name
+           ${WORKS_QUERY_FROM}
+           INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
+           INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
+           ORDER BY works.id, work_tags.position, tags.id`,
+        )
+        .all(),
+    );
+    const byWork = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = byWork.get(row.workId);
+      if (list) list.push(row.name);
+      else byWork.set(row.workId, [row.name]);
+    }
+    return [...byWork.values()].map((tags) => ({ tags }));
+  }
+
+  /** スキャン完了時のサムネイルキャッシュGC用。カバーの列だけを読み、ファイルは見ない */
+  listCoverSnapshotInput(): CoverSnapshotInput {
+    const works = coverSnapshotRowsSchema.parse(
+      this.db.sqlite
+        .query(
+          `SELECT works.id AS id, works.cover_image AS coverImage,
+                  works.cover_width AS coverWidth, works.cover_height AS coverHeight,
+                  works.cover_source_size AS sourceSize, works.cover_source_mtime_ms AS sourceMtimeMs
+           ${WORKS_QUERY_FROM}`,
+        )
+        .all(),
+    );
+    return { works, skipped: this.listDataIntegritySkips() };
   }
 
   listFsWorkRefs(directoryPath: string): Array<{ id: string; physicalPath: string }> {

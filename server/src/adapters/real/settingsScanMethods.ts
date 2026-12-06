@@ -40,7 +40,7 @@ export function createSettingsScanMethods(deps: {
   database: DbLocation;
   query: Pick<
     WorkQueryRepository,
-    | "listSummaries"
+    | "listCoverSnapshotInput"
     | "listMissingWorksWithRjCode"
     | "listWorkPhysicalPaths"
     | "listDataIntegritySkips"

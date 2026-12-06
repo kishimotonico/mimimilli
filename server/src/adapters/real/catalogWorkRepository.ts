@@ -13,7 +13,6 @@ import type {
   DlsiteState,
   IdentityConflict,
   InvalidMetaFile,
-  UrlEntry,
   WorkRecord,
   WorkspacePath,
 } from "@mimimilli/shared";
@@ -283,39 +282,6 @@ export class CatalogWorkRepository {
     }
     this.replaceWorkTags(work.id, work.tags);
     this.setDlsiteState(work.id, work.dlsite);
-  }
-
-  patchWorkCatalog(
-    id: string,
-    patch: {
-      title?: string;
-      tags?: NormalizedTag[];
-      cover?: CoverColumns;
-      urls?: UrlEntry[];
-    },
-  ): { metaPath: string } | null {
-    const row = this.db.catalog.select().from(works).where(eq(works.id, id)).get();
-    if (!row) return null;
-    const set: Partial<typeof works.$inferInsert> = {};
-    if (patch.title !== undefined) {
-      set.title = patch.title;
-      set.titleSortKey = japaneseSortKey(patch.title);
-    }
-    if (patch.cover !== undefined) {
-      set.coverImage = patch.cover.image;
-      set.coverWidth = patch.cover.dimensions?.width ?? null;
-      set.coverHeight = patch.cover.dimensions?.height ?? null;
-      set.coverSourceSize = patch.cover.source?.size ?? null;
-      set.coverSourceMtimeMs = patch.cover.source?.mtimeMs ?? null;
-    }
-    if (patch.urls !== undefined) set.urlsJson = JSON.stringify(patch.urls);
-    if (Object.keys(set).length > 0) {
-      this.db.catalog.update(works).set(set).where(eq(works.id, id)).run();
-    }
-    if (patch.tags !== undefined) {
-      this.replaceWorkTags(id, patch.tags);
-    }
-    return { metaPath: row.metaPath };
   }
 
   markWorkError(id: string, physicalPath: string, metaPath: string, errorMessage: string): boolean {

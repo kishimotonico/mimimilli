@@ -7,12 +7,9 @@ import {
 } from "@mimimilli/shared";
 import type { TagPrefixAdapter } from "../../adapter/tagPrefix.ts";
 import { buildTagPrefixCandidates } from "../../core/tagPrefixCandidates.ts";
-import { getCategoryLogger } from "../../lib/logger.ts";
-import { logDataIntegritySkips } from "./dataIntegrity.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
 
-const scanLogger = getCategoryLogger("scan");
 const KEY_TAG_PREFIXES_SEEDED = "tag_prefixes_seeded";
 
 export function initializeTagPrefixes(user: UserWorkStateRepository): void {
@@ -44,10 +41,8 @@ export function createTagPrefixMethods(deps: {
       return user.deleteTagPrefix(prefix);
     },
     async listTagPrefixCandidates(): Promise<TagPrefixCandidate[]> {
-      const { summaries, skipped } = query.listSummaries();
-      logDataIntegritySkips(scanLogger, "tag-prefix-candidates", skipped);
       return buildTagPrefixCandidates(
-        summaries,
+        query.listWorkTagSets(),
         user.listTagPrefixes().map((p) => p.prefix),
       );
     },

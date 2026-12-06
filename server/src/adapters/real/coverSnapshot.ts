@@ -1,12 +1,7 @@
-import { join } from "node:path";
-import { resolveRegularFileWithin } from "./paths.ts";
 import { thumbnailCacheNames } from "./thumbnailCache.ts";
-import type { ListSummariesResult } from "./workRowMapping.ts";
+import type { SummaryLoadSkip } from "./workRowMapping.ts";
 
-export type CoverSnapshotGapReason =
-  | "work-load-failed"
-  | "cover-unmeasured"
-  | "cover-path-unresolved";
+export type CoverSnapshotGapReason = "work-load-failed" | "cover-unmeasured";
 
 export interface CoverSnapshotGap {
   workId: string;
@@ -17,6 +12,19 @@ export interface CoverSnapshot {
   workCount: number;
   validNames: Set<string>;
   gaps: CoverSnapshotGap[];
+}
+
+/** サムネイルキャッシュGCの判断材料。作品ごとのカバー列と、読めずに外れた作品 */
+export interface CoverSnapshotInput {
+  works: ReadonlyArray<{
+    id: string;
+    coverImage: string | null;
+    coverWidth: number | null;
+    coverHeight: number | null;
+    sourceSize: number | null;
+    sourceMtimeMs: number | null;
+  }>;
+  skipped: readonly SummaryLoadSkip[];
 }
 
 export function isCoverSnapshotComplete(snapshot: CoverSnapshot): boolean {
@@ -33,42 +41,31 @@ export function countCoverSnapshotGapsByReason(
   return counts;
 }
 
-export async function buildCoverSnapshot(
-  result: ListSummariesResult,
+export function buildCoverSnapshot(
+  input: CoverSnapshotInput,
   options?: { throwIfCancelled?: () => void },
-): Promise<CoverSnapshot> {
+): CoverSnapshot {
   const checkpoint = options?.throwIfCancelled ?? (() => {});
-  const gaps: CoverSnapshotGap[] = [];
+  const gaps: CoverSnapshotGap[] = input.skipped.map((skip) => ({
+    workId: skip.workId,
+    reason: "work-load-failed",
+  }));
   const validNames = new Set<string>();
 
-  for (const skip of result.skipped) {
-    gaps.push({ workId: skip.workId, reason: "work-load-failed" });
-  }
-  for (const workId of result.unmeasuredCovers) {
-    gaps.push({ workId, reason: "cover-unmeasured" });
-  }
-
   checkpoint();
-  for (const work of result.summaries) {
-    checkpoint();
-    if (!work.cover) continue;
-    const placement = result.placements.get(work.id);
-    if (!placement) throw new Error(`作品の配置がありません: ${work.id}`);
-    const { mediaRoot } = placement;
-    const file = resolveRegularFileWithin(mediaRoot, join(mediaRoot, work.cover.image));
-    if (!file) {
-      gaps.push({ workId: work.id, reason: "cover-path-unresolved" });
+  for (const work of input.works) {
+    if (work.coverImage === null) continue;
+    if (work.sourceSize === null || work.sourceMtimeMs === null) {
+      gaps.push({ workId: work.id, reason: "cover-unmeasured" });
       continue;
     }
-    for (const name of thumbnailCacheNames(work.id, file)) {
+    for (const name of thumbnailCacheNames(work.id, {
+      size: work.sourceSize,
+      mtimeMs: work.sourceMtimeMs,
+    })) {
       validNames.add(name);
     }
-    checkpoint();
   }
 
-  return {
-    workCount: result.summaries.length,
-    validNames,
-    gaps,
-  };
+  return { workCount: input.works.length, validNames, gaps };
 }
