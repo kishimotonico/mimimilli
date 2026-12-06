@@ -101,6 +101,21 @@ test("real: カバーファイルを差し替えて作品を読み直すと、�
   );
 });
 
+test("real: カバーファイルを差し替えて増分スキャンしても version が追従する", async () => {
+  const { adapter, coverPath, work, versionBefore } = await setupReplacedCover();
+
+  await runScan(adapter);
+
+  const refreshed = await adapter.getWork(work.id);
+  assert.ok(refreshed?.cover);
+  assert.notEqual(refreshed.cover.version, versionBefore);
+  const coverStat = await stat(coverPath);
+  assert.equal(
+    refreshed.cover.version,
+    deriveCoverVersion(work.id, undefined, { size: coverStat.size, mtimeMs: coverStat.mtimeMs }),
+  );
+});
+
 test("real: カバーファイルを差し替えてスキャンすると version が元ファイルの stat に追従する", async () => {
   const { adapter, coverPath, work, versionBefore } = await setupReplacedCover();
 
