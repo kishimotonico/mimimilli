@@ -98,6 +98,7 @@ export class ScanUpsertBatch {
       refreshIntegrity(this.db, [
         ...this.queue.map((item) => item.work.id),
         ...this.errors.map((error) => error.id),
+        ...missingIds,
       ]);
     });
     return changed;
