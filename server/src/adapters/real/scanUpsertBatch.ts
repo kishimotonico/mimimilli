@@ -5,6 +5,7 @@ import type {
   WorkRecord,
   WorkspacePath,
 } from "@mimimilli/shared";
+import { refreshIntegrity } from "./catalogIntegrity.ts";
 import type { Db } from "./db.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
@@ -94,6 +95,10 @@ export class ScanUpsertBatch {
         this.catalog.markWorkError(error.id, error.physicalPath, error.metaPath, error.message);
       }
       this.catalog.markWorksMissing(missingIds);
+      refreshIntegrity(this.db, [
+        ...this.queue.map((item) => item.work.id),
+        ...this.errors.map((error) => error.id),
+      ]);
     });
     return changed;
   }
@@ -127,6 +132,7 @@ export class ScanUpsertBatch {
       this.catalog.replaceInvalidMetaFiles(input.invalidMetaFiles);
       this.catalog.replaceUnreadablePaths(input.unreadablePaths);
       this.catalog.applyScanVerdict(input);
+      refreshIntegrity(this.db);
     });
   }
 }

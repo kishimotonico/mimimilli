@@ -27,7 +27,12 @@ import type {
 } from "@mimimilli/shared";
 import { z } from "zod";
 import { coverDtoFromColumns } from "./coverDto.ts";
-import type { WORK_DETAIL_COLUMNS, WORK_ROW_COLUMNS } from "./workRowColumns.ts";
+import type {
+  WORK_CATALOG_COLUMNS,
+  WORK_DETAIL_COLUMNS,
+  WORK_ROW_COLUMNS,
+  WORK_USER_COLUMNS,
+} from "./workRowColumns.ts";
 
 export interface ScanWorkState {
   title: string;
@@ -115,8 +120,8 @@ const placementOfMetaPath = z.string().transform((metaPath, ctx): WorkPlacement 
   }
 });
 
-/** 保存された行の列ごとの検証。WORK_ROW_COLUMNS と過不足があると型エラーになる */
-const storedWorkRowShape = {
+/** catalog 側の保存値の検証。WORK_CATALOG_COLUMNS と過不足があると型エラーになる */
+const catalogWorkRowShape = {
   id: z.string(),
   title: z.string(),
   coverImage: z.string().nullable(),
@@ -131,11 +136,20 @@ const storedWorkRowShape = {
   trackCount: z.number().int().nonnegative(),
   errorMessage: z.string().nullable(),
   urlsJson: jsonText(z.array(urlEntrySchema)),
+  dlsiteStateJson: jsonText(dlsiteStateSchema).nullable(),
+  tags: normalizedTagArraySchema,
+} satisfies Record<keyof typeof WORK_CATALOG_COLUMNS | "tags", z.ZodType>;
+
+/** user 側の保存値の検証。WORK_USER_COLUMNS と過不足があると型エラーになる */
+const userWorkRowShape = {
   addedAt: z.string(),
   bookmarked: z.number().transform((value) => value !== 0),
   lastPlayedAt: z.string().nullable(),
-  dlsiteStateJson: jsonText(dlsiteStateSchema).nullable(),
-  tags: normalizedTagArraySchema,
+} satisfies Record<keyof typeof WORK_USER_COLUMNS, z.ZodType>;
+
+const storedWorkRowShape = {
+  ...catalogWorkRowShape,
+  ...userWorkRowShape,
 } satisfies Record<keyof typeof WORK_ROW_COLUMNS | "tags", z.ZodType>;
 
 const storedWorkDetailShape = {
@@ -184,6 +198,17 @@ function withTags(raw: unknown, tags: readonly string[]): unknown {
 /** SQL の1行を読む。読めない行は PersistentDataError */
 export function parseStoredWorkRow(raw: unknown, tags: readonly string[]): StoredWorkRow {
   return parseRecord(storedWorkRowSchema, withTags(raw, tags), "works", workRowIdOf(raw));
+}
+
+/** 保存値が読めるか。読めなければ理由（PersistentDataError のメッセージ）を返す */
+export function workRowIntegrityError(raw: unknown, tags: readonly string[]): string | null {
+  try {
+    parseStoredWorkRow(raw, tags);
+    return null;
+  } catch (error) {
+    if (error instanceof PersistentDataError) return error.message;
+    throw error;
+  }
 }
 
 export function parseStoredWorkDetailRow(

@@ -1,5 +1,6 @@
 import { sep } from "node:path";
 import { asc, eq } from "drizzle-orm";
+import { z } from "zod";
 import {
   relativeWithinRoot,
   isCoverUnmeasured,
@@ -67,8 +68,13 @@ import {
   workRowIdOf,
 } from "./workRowMapping.ts";
 import { deriveCoverVersion } from "../../adapter/media.ts";
+import { tagNamesByWork } from "./workTagQueries.ts";
 
 const queryWorksLogger = getCategoryLogger("http");
+
+const integritySkipRowsSchema = z.array(z.object({ workId: z.string(), reason: z.string() }));
+
+const workIdRowsSchema = z.array(z.object({ id: z.string(), bookmarked: z.number() }));
 
 function previousPathOf(root: string, physicalPath: string): WorkspacePath | null {
   return relativeWithinRoot(physicalPath, root);
@@ -82,30 +88,7 @@ export class WorkQueryRepository {
   }
 
   private tagMap(workIds?: string[]): Map<string, string[]> {
-    const baseSql = `
-      SELECT work_tags.work_id AS workId, tags.name AS name
-      FROM main.work_tags AS work_tags
-      INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
-    `;
-    const orderSql = "ORDER BY work_tags.work_id, work_tags.position, tags.id";
-    const rows = (
-      workIds === undefined
-        ? this.db.sqlite.query(`${baseSql} ${orderSql}`).all()
-        : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap((idsChunk) =>
-            this.db.sqlite
-              .query(
-                `${baseSql} WHERE work_tags.work_id IN (${inClausePlaceholders(idsChunk.length)}) ${orderSql}`,
-              )
-              .all(...idsChunk),
-          )
-    ) as Array<{ workId: string; name: string }>;
-    const map = new Map<string, string[]>();
-    for (const r of rows) {
-      const list = map.get(r.workId);
-      if (list) list.push(r.name);
-      else map.set(r.workId, [r.name]);
-    }
-    return map;
+    return tagNamesByWork(this.db, workIds);
   }
 
   private playlistsForWork(workId: string): RawPlaylistRow[] {
@@ -202,7 +185,7 @@ export class WorkQueryRepository {
       const rows = this.loadListRows(workIds);
       const tagsByWork = this.tagMap(workIds);
       const summaries: ListSummariesResult["summaries"] = [];
-      const skipped: ListSummariesResult["skipped"] = [];
+      const skipped: ListSummariesResult["skipped"] = this.listDataIntegritySkips(workIds);
       const unmeasuredCovers: string[] = [];
       const placements = new Map<string, WorkPlacement>();
       for (const raw of rows) {
@@ -294,33 +277,27 @@ export class WorkQueryRepository {
   }
 
   /**
-   * 作品一覧と同じ条件・並び・同じ作品の集合（保存値を読めない作品は一覧と同じく外す）の作品IDと、そのうちお気に入りの作品ID。
-   * 一覧と同じ判定を通すため、該当する全作品の行とタグを読んで検証する
+   * 作品一覧と同じ条件・並び・同じ作品の集合（WORKS_QUERY_FROM）の作品IDと、そのうちお気に入りの作品ID。
+   * 作品の DTO は組み立てず、ID とお気に入りの列だけを読む
    */
-  queryWorkIdsByCondition(
-    query: ConditionWorkIdsQuery,
-    root: string,
-    ctx: EvalContext,
-  ): WorkIdsResponse {
+  queryWorkIdsByCondition(query: ConditionWorkIdsQuery, ctx: EvalContext): WorkIdsResponse {
     const { whereSql, bindings } = this.worksWhere(query, ctx);
     const order = worksOrderOf(query.sort, query.seed);
-    return this.db.transaction(() => {
-      const rows = this.db.sqlite
+    const rows = workIdRowsSchema.parse(
+      this.db.sqlite
         .query(
-          `${WORK_LIST_SELECT} ${whereSql}${
+          `SELECT works.id AS id, work_states.bookmarked AS bookmarked ${WORKS_QUERY_FROM} ${whereSql}${
             order.sort === "random" ? "" : ` ORDER BY ${worksOrderSql(order.sort)}`
           }`,
         )
-        .all(...bindings);
-      const ordered =
-        order.sort === "random" ? sortByRandomOrder(rows, order.seed, workRowIdOf) : rows;
-      const { items, skipped } = this.mapWorkListRows(ordered, root);
-      logDataIntegritySkips(queryWorksLogger, "query-work-ids", skipped);
-      return {
-        ids: items.map((item) => item.id),
-        bookmarkedIds: items.filter((item) => item.bookmarked).map((item) => item.id),
-      };
-    });
+        .all(...bindings),
+    );
+    const ordered =
+      order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows;
+    return {
+      ids: ordered.map((row) => row.id),
+      bookmarkedIds: ordered.filter((row) => row.bookmarked !== 0).map((row) => row.id),
+    };
   }
 
   /** 対象の作品のうち、タグごとに付いている作品数 */
@@ -432,9 +409,19 @@ export class WorkQueryRepository {
     });
   }
 
-  /** 保存された値を読めず、作品一覧・スマートフォルダー・エクスポートから外れる作品。listSummaries と同じ検証で決まる */
+  /** 保存された値を読めず、作品一覧・スマートフォルダー・エクスポートから外れる作品（works.integrity_error） */
   listDataIntegritySkips(workIds?: string[]): ListSummariesResult["skipped"] {
-    return this.listSummaries(workIds).skipped;
+    const sql =
+      "SELECT id AS workId, integrity_error AS reason FROM main.works WHERE integrity_error IS NOT NULL";
+    return integritySkipRowsSchema.parse(
+      workIds === undefined
+        ? this.db.sqlite.query(`${sql} ORDER BY rowid`).all()
+        : chunk(workIds, SQLITE_IN_CHUNK_SIZE).flatMap((idsChunk) =>
+            this.db.sqlite
+              .query(`${sql} AND id IN (${inClausePlaceholders(idsChunk.length)}) ORDER BY rowid`)
+              .all(...idsChunk),
+          ),
+    );
   }
 
   /** 状態が missing の作品。ライブラリのエラー表示の「行方不明」と同じ集合 */
@@ -557,8 +544,7 @@ export class WorkQueryRepository {
                    works.cover_source_size AS cover_source_size,
                    works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    substr(work_states.added_at, 1, 4) AS sort_key
-            FROM main.works
-            INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
+            ${WORKS_QUERY_FROM}
             ${filterWhere}
           `,
             groupSort,
@@ -581,8 +567,7 @@ export class WorkQueryRepository {
                    works.cover_source_size AS cover_source_size,
                    works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    tags.search_key AS sort_key
-            FROM main.works
-            INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
+            ${WORKS_QUERY_FROM}
             INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
             INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
             ${filterWhere}
@@ -611,8 +596,7 @@ export class WorkQueryRepository {
                    works.cover_source_size AS cover_source_size,
                    works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    tags.value_sort_key AS sort_key
-            FROM main.works
-            INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id
+            ${WORKS_QUERY_FROM}
             INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
             INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
             WHERE ${prefixConditions.join(" AND ")}

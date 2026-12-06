@@ -2,8 +2,8 @@ import { getTableName, type AnyColumn } from "drizzle-orm";
 import { workDlsite, works } from "./catalogSchema.ts";
 import { workStates } from "./userSchema.ts";
 
-/** 作品の一覧・要約が読む列。キーが行のプロパティ名で、行スキーマ（workRowMapping.ts）と1対1に対応する */
-export const WORK_ROW_COLUMNS = {
+/** catalog 側（works・work_dlsite）の保存値の列。integrity_error の検証はこの列だけを読む */
+export const WORK_CATALOG_COLUMNS = {
   id: works.id,
   title: works.title,
   coverImage: works.coverImage,
@@ -18,11 +18,17 @@ export const WORK_ROW_COLUMNS = {
   trackCount: works.trackCount,
   errorMessage: works.errorMessage,
   urlsJson: works.urlsJson,
+  dlsiteStateJson: workDlsite.stateJson,
+} satisfies Record<string, AnyColumn>;
+
+export const WORK_USER_COLUMNS = {
   addedAt: workStates.addedAt,
   bookmarked: workStates.bookmarked,
   lastPlayedAt: workStates.lastPlayedAt,
-  dlsiteStateJson: workDlsite.stateJson,
 } satisfies Record<string, AnyColumn>;
+
+/** 作品の一覧・要約が読む列。キーが行のプロパティ名で、行スキーマ（workRowMapping.ts）と1対1に対応する */
+export const WORK_ROW_COLUMNS = { ...WORK_CATALOG_COLUMNS, ...WORK_USER_COLUMNS };
 
 export const WORK_DETAIL_COLUMNS = {
   ...WORK_ROW_COLUMNS,

@@ -89,9 +89,16 @@ export const RESUME_RESOLVED_CASE = `
       AND (resume_tracks.end IS NULL OR work_states.resume_offset_sec <= resume_tracks.end - COALESCE(resume_tracks.start, 0))
   ) THEN 1 ELSE 0 END AS resumeResolved`;
 
-export const WORKS_QUERY_FROM = `
+const WORKS_USER_FROM = `
   FROM main.works
   INNER JOIN user.work_states AS work_states ON work_states.work_id = works.id`;
+
+/**
+ * 作品を数える・並べるクエリの FROM。保存値が読めない作品（integrity_error）を JOIN 条件で外し、
+ * 件数・統計・一覧・値一覧・work-ids が同じ集合になるようにする
+ */
+export const WORKS_QUERY_FROM = `${WORKS_USER_FROM}
+    AND works.integrity_error IS NULL`;
 
 const WORK_DLSITE_JOIN =
   "LEFT JOIN main.work_dlsite AS work_dlsite ON work_dlsite.work_id = works.id";
@@ -102,9 +109,10 @@ export const WORK_LIST_SELECT = `
   ${WORKS_QUERY_FROM}
   ${WORK_DLSITE_JOIN}`;
 
+/** 詳細は保存値が読めない作品も引き、読めない理由を呼び出し側へ返す */
 export const WORK_DETAIL_SELECT = `
   SELECT ${selectList(WORK_DETAIL_COLUMNS)}, ${RESUME_RESOLVED_CASE}
-  ${WORKS_QUERY_FROM}
+  ${WORKS_USER_FROM}
   ${WORK_DLSITE_JOIN}`;
 
 const NAME_ASC = "sortKey COLLATE BINARY ASC, value COLLATE BINARY ASC";
