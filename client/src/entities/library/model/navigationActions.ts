@@ -49,7 +49,12 @@ export const selectLibraryWorksAtom = appRouteStore.action(
           replace: true,
           keepDirection: true,
         }
-      : { ...transition, route: { ...transition.route, layer: null } };
+      : {
+          ...transition,
+          route: { ...transition.route, layer: null },
+          // 層を閉じる遷移は、層のエントリーを置き換える（appRouteAction と同じ）
+          ...(current.layer === null ? {} : { replace: true }),
+        };
   },
 );
 export const setLibrarySortAtom = appRouteAction(setLibrarySort);
