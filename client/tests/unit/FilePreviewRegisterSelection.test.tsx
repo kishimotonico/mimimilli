@@ -37,6 +37,7 @@ function previewFor(title: string) {
 function renderPreview(
   registerPreview: (path: string) => Promise<unknown> | unknown,
   projection: object = { status: "published" },
+  createGate: Promise<void> = Promise.resolve(),
 ) {
   const settings = buildSettings({ rootFolder: "/lib" });
   const api = mockApi({
@@ -51,11 +52,14 @@ function renderPreview(
     "GET /api/tag-prefixes": [],
     "GET /api/works/register-preview": (request) =>
       registerPreview(request.url.searchParams.get("path") ?? ""),
-    "POST /api/works": workCreateResponseSchema.parse({
-      snapshot: buildWorkEditSnapshot(),
-      projection,
-      coverSkipped: null,
-    }),
+    "POST /api/works": async () => {
+      await createGate;
+      return workCreateResponseSchema.parse({
+        snapshot: buildWorkEditSnapshot(),
+        projection,
+        coverSkipped: null,
+      });
+    },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
@@ -104,5 +108,56 @@ describe("Filesの登録フローと選択", () => {
     select("b.mp3");
     await waitFor(() => expect(screen.queryByText(notice)).toBeNull());
     expect(screen.queryByRole("button", { name: "一覧へ反映する" })).toBeNull();
+  });
+
+  it("登録した対象へ戻ると、反映待ちの通知がまた出る", async () => {
+    const { select } = renderPreview(() => previewFor("作品"), {
+      status: "pending",
+      reason: "error",
+    });
+    await userEvent.click(await registerButton());
+    await userEvent.click(await screen.findByRole("button", { name: "登録" }));
+    const notice = "作品ファイルは保存しました。一覧への反映に失敗しました。";
+    await screen.findByText(notice);
+
+    select("b.mp3");
+    await waitFor(() => expect(screen.queryByText(notice)).toBeNull());
+    select("a.mp3");
+
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "一覧へ反映する" })).toBeInTheDocument();
+  });
+
+  it("送信中の対象へ戻っても、登録ボタンは送信が終わるまで押せない", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { select } = renderPreview(() => previewFor("作品"), undefined, gate);
+    await userEvent.click(await registerButton());
+    await userEvent.click(await screen.findByRole("button", { name: "登録" }));
+
+    select("b.mp3");
+    await screen.findAllByText("b.mp3");
+    expect(await registerButton()).toBeEnabled();
+    select("a.mp3");
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /作品として登録/ })).toBeDisabled(),
+    );
+    await act(async () => release());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /作品として登録/ })).toBeEnabled(),
+    );
+  });
+
+  it("ダイアログを閉じてすぐ開き直しても、前回の入力は残らない", async () => {
+    renderPreview(() => previewFor("作品"));
+    await userEvent.click(await registerButton());
+    const title = await screen.findByDisplayValue("作品");
+    await userEvent.type(title, "追記");
+    await userEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    await userEvent.click(await registerButton());
+
+    expect(await screen.findByDisplayValue("作品")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByDisplayValue("作品追記")).toBeNull());
   });
 });

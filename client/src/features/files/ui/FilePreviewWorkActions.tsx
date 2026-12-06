@@ -1,7 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { dropFilesSelectionOfAtom } from "../model/filesNavigationActions";
+import {
+  pendingProjectionsAtom,
+  REGISTER_PREVIEW_MUTATION_KEY,
+  setPendingProjectionAtom,
+  useHasPendingMutation,
+} from "../model/filesWorkActionState";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../../../shared/ui/useToast";
 import { I } from "../../../shared/ui/Icon";
@@ -12,6 +18,7 @@ import { updateCachesAfterRegistration } from "../../../entities/work/model/work
 import {
   useReassignWorkIdentityMutation,
   useUnregisterWorkMutation,
+  WORK_MUTATION_KEYS,
 } from "../../../entities/work/model/workMutations";
 import { getWorkRegisterPreview } from "../api";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
@@ -87,13 +94,34 @@ export default function FilePreviewWorkActions({
   const queryClient = useQueryClient();
   const toast = useToast();
   const dropSelection = useSetAtom(dropFilesSelectionOfAtom);
+  const dialogSerial = useRef(0);
   const [registerTarget, setRegisterTarget] = useState<{
+    id: number;
     path: WorkspacePath;
     preview: WorkRegisterPreview;
   } | null>(null);
   const [showUnregisterConfirm, setShowUnregisterConfirm] = useState(false);
   const [showReassignConfirm, setShowReassignConfirm] = useState(false);
-  const [pendingProjection, setPendingProjection] = useState<WorkSourceMutationResult | null>(null);
+  const pendingProjection = useAtomValue(pendingProjectionsAtom).get(entry.path) ?? null;
+  const setPendingProjection = useSetAtom(setPendingProjectionAtom);
+  const entryWorkId = entry.workId;
+  const previewBusy = useHasPendingMutation(
+    REGISTER_PREVIEW_MUTATION_KEY,
+    (path) => path === entry.path,
+  );
+  const createBusy = useHasPendingMutation(
+    WORK_MUTATION_KEYS.register,
+    (body) => (body as { path?: string }).path === entry.path,
+  );
+  const registerBusy = previewBusy || createBusy;
+  const unregisterBusy = useHasPendingMutation(
+    WORK_MUTATION_KEYS.unregister,
+    (workId) => entryWorkId != null && workId === entryWorkId,
+  );
+  const reassignBusy = useHasPendingMutation(
+    WORK_MUTATION_KEYS.reassign,
+    (path) => path === entry.path,
+  );
 
   const unregisterMutation = useUnregisterWorkMutation();
   const unregister = async (workId: string) => {
@@ -120,7 +148,7 @@ export default function FilePreviewWorkActions({
     }
     setShowReassignConfirm(false);
     if (entry.isDir) {
-      setPendingProjection(result);
+      setPendingProjection({ path: entry.path, result });
     } else {
       // 再採番したメタファイルは一覧から消えるため、親フォルダーへ移って結果を通知で伝える
       dropSelection(entry.path);
@@ -137,6 +165,7 @@ export default function FilePreviewWorkActions({
   };
 
   const registerPreviewMutation = useMutation({
+    mutationKey: REGISTER_PREVIEW_MUTATION_KEY,
     mutationFn: (path: WorkspacePath) => getWorkRegisterPreview(path),
     onSuccess: async (preview, path) => {
       if (preview.alreadyRegistered) {
@@ -145,7 +174,8 @@ export default function FilePreviewWorkActions({
         await onWorkRegistered?.();
         return;
       }
-      setRegisterTarget({ path, preview });
+      dialogSerial.current += 1;
+      setRegisterTarget({ id: dialogSerial.current, path, preview });
     },
     onError: (cause) => {
       toast.error(apiErrorMessage(cause, "登録情報の取得に失敗しました"));
@@ -160,7 +190,7 @@ export default function FilePreviewWorkActions({
       <Button
         variant="primary"
         icon={I.add}
-        disabled={registerPreviewMutation.isPending}
+        disabled={registerBusy}
         onClick={() => {
           toast.dismiss();
           registerPreviewMutation.mutate(entry.path);
@@ -171,7 +201,7 @@ export default function FilePreviewWorkActions({
     ) : (isWorkFolderEntry || isSingleFileWorkEntry) && entry.workId ? (
       <Button
         variant="ghost"
-        disabled={unregisterMutation.isPending}
+        disabled={unregisterBusy}
         onClick={() => {
           toast.dismiss();
           setShowUnregisterConfirm(true);
@@ -193,7 +223,7 @@ export default function FilePreviewWorkActions({
         <SourceProjectionNotice
           projection={pendingProjection.projection}
           path={entry.path}
-          onProjected={setPendingProjection}
+          onProjected={(result) => setPendingProjection({ path: entry.path, result })}
         />
       )}
       {identityConflict && (
@@ -201,7 +231,7 @@ export default function FilePreviewWorkActions({
           identityConflict={identityConflict}
           currentPath={entry.path}
           isDir={entry.isDir}
-          reassignDisabled={reassignMutation.isPending}
+          reassignDisabled={reassignBusy}
           onReassign={() => setShowReassignConfirm(true)}
         />
       )}
@@ -209,11 +239,12 @@ export default function FilePreviewWorkActions({
       <AnimatePresence>
         {registerTarget && (
           <RegisterWorkDialog
+            key={registerTarget.id}
             folderPath={registerTarget.path}
             targetKind={isDir ? "folder" : "file"}
             preview={registerTarget.preview}
             onRegistered={(result) => {
-              setPendingProjection(result);
+              setPendingProjection({ path: entry.path, result });
               if (result.coverSkipped !== null) {
                 toast.show({
                   message: `作品を登録しました。${coverSkipMessage(result.coverSkipped)}`,
