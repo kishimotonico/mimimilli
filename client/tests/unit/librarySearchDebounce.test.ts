@@ -10,12 +10,12 @@ import {
   useLibraryDebouncedSearchQuery,
   useSuspenseLibraryWorks,
 } from "../../src/features/library/model/useLibraryQueries";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildWorksView } from "./fixtures/libraryNav";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorksPage } from "../helpers/builders";
 
 const FOLDER_WORKS = "GET /api/smart-folders/:id/works";
-const { view: resolvedView } = buildNav();
+const resolvedView = buildWorksView();
 if (resolvedView.kind !== "works") throw new Error("作品一覧のビューが必要です");
 const view = resolvedView;
 

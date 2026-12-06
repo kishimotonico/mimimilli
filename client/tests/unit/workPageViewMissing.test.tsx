@@ -8,8 +8,9 @@ import WorkPageView from "../../src/features/library/ui/WorkPageView";
 import { apiError, mockApi } from "../helpers/api";
 import { seedAppMode } from "../helpers/route";
 
-vi.mock("../../src/features/library/model/useLibraryNavigation", () => ({
-  useLibraryNavigation: () => ({ foldersStatus: "loading", clickTag: vi.fn() }),
+vi.mock("../../src/entities/library/model/useLibraryNavigation", () => ({
+  useLibraryActions: () => ({ clickTag: vi.fn() }),
+  useLibraryView: () => null,
 }));
 vi.mock("../../src/features/library/model/useLibraryQueries", () => ({
   useLibraryBookmarkMutation: () => ({}),

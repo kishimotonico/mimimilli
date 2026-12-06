@@ -2,16 +2,19 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { describe, expect, it } from "vitest";
-import { useLibraryNavigation } from "../../src/features/library/model/useLibraryNavigation";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
-import { buildNav } from "./fixtures/libraryNav";
+import {
+  useLibraryActions,
+  useLibraryPending,
+  useLibraryView,
+} from "../../src/entities/library/model/useLibraryNavigation";
+import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
+import { buildWorksView } from "./fixtures/libraryNav";
 import { seedSmartFolders } from "../helpers/smartFolders";
 import { mockApi } from "../helpers/api";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import LibraryWorksBoundary from "../../src/features/library/ui/LibraryWorksBoundary";
 
-const baseNav = buildNav();
-const baseView = baseNav.view as Extract<typeof baseNav.view, { kind: "works" }>;
+const baseView = buildWorksView() as Extract<ReturnType<typeof buildWorksView>, { kind: "works" }>;
 
 function worksPage(items: { id: string; title: string }[]) {
   return buildWorksPage(items.map((item) => buildWorkListItem(item)));
@@ -66,7 +69,7 @@ describe("LibraryWorksBoundary", () => {
     });
 
     function SortControl() {
-      const { setSort } = useLibraryNavigation();
+      const { setSort } = useLibraryActions();
       return (
         <button type="button" onClick={() => setSort("random")}>
           ランダム順へ
@@ -75,16 +78,17 @@ describe("LibraryWorksBoundary", () => {
     }
 
     function Results() {
-      const nav = useLibraryNavigation();
-      if (nav.foldersStatus !== "ready" || nav.view.kind !== "works") {
+      const view = useLibraryView();
+      const isPending = useLibraryPending();
+      if (view?.kind !== "works") {
         throw new Error("作品一覧のビューが必要です");
       }
       return (
         <LibraryWorksBoundary
-          view={nav.view}
+          view={view}
           searchQuery=""
           viewMode="list"
-          isPending={nav.isPending}
+          isPending={isPending}
           onNoResultsChange={() => undefined}
           onWorksTotalChange={() => undefined}
         >

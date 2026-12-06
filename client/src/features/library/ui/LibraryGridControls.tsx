@@ -7,12 +7,16 @@ import {
   libraryTileSizeAtom,
   libraryViewModeAtom,
 } from "../model/atoms";
-import { useLibraryNavigation } from "../model/useLibraryNavigation";
+import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
+import { useLibraryViewSelect } from "../../../entities/library/model/useLibraryNavigation";
 import { clampTileSize, MAX_TILE_SIZE, MIN_TILE_SIZE } from "../../../shared/lib/gridSizing";
+
+const selectIsWorksView = (state: LibraryViewState): boolean =>
+  state.foldersStatus === "ready" && state.view.kind === "works";
 
 export default function LibraryGridControls() {
   const viewMode = useAtomValue(libraryViewModeAtom);
-  const nav = useLibraryNavigation();
+  const isWorksView = useLibraryViewSelect(selectIsWorksView);
   const [gridLayoutMode, setGridLayoutMode] = useAtom(libraryGridLayoutModeAtom);
   const [tileSize, setTileSize] = useAtom(libraryTileSizeAtom);
   // 作品グリッド・値グリッドのどちらかが実際に描画されているか。list/grid の決定は
@@ -20,7 +24,7 @@ export default function LibraryGridControls() {
   // タイルサイズは両方が共有するが、敷き詰め形式（1:1/縦横比）は作品グリッド専用
   // （値グリッドのコラージュは常に正方形で、この設定を読まない）。
   const showGrid = viewMode === "grid";
-  const isWorksGrid = nav.foldersStatus === "ready" && nav.view.kind === "works" && showGrid;
+  const isWorksGrid = isWorksView && showGrid;
   const safeTileSize = clampTileSize(tileSize);
 
   return (

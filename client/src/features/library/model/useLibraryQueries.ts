@@ -11,7 +11,6 @@ import { WORKS_DEFAULT_PAGE_SIZE, type WorkIdsResponse, type WorksPage } from "@
 import { getSmartFolderWorkIds, getSmartFolderWorks } from "../../../entities/smart-folder/api";
 import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
 import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
-import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { useDebouncedValue } from "../../../shared/lib/useDebouncedValue";
 import { useBookmarkWorkMutation } from "../../../entities/work/model/workMutations";
@@ -21,7 +20,6 @@ import type { WorksView } from "../../../entities/library/resolveLibraryView";
 import { folderWorksKey, folderWorksParams } from "./folderWorksRequest";
 import { bookmarkActiveListHandler } from "./workPatchInvalidation";
 import { useGroupValuesQuery } from "./useGroupValuesQuery";
-import type { ReadyLibraryViewState } from "./useLibraryNavigation";
 
 /** 表示中の一覧の全件の作品IDと、そのうちお気に入りの作品ID */
 export interface WorkIdsSource {
@@ -129,11 +127,10 @@ function useFolderGroupValuesQuery(view: ResolvedLibraryView, debouncedSearchQue
  * このフックは一覧を取得しない。
  */
 export function useLibrarySupportingQueries(
-  nav: ReadyLibraryViewState,
+  view: ResolvedLibraryView,
   debouncedSearchQuery: string,
 ) {
-  const groupValuesQuery = useFolderGroupValuesQuery(nav.view, debouncedSearchQuery);
-  const workDetailQuery = useQuery(workDetailQueryOptions(nav.selectedWorkId));
+  const groupValuesQuery = useFolderGroupValuesQuery(view, debouncedSearchQuery);
   const {
     tagPrefixes,
     isError: isTagPrefixesError,
@@ -148,8 +145,6 @@ export function useLibrarySupportingQueries(
       (groupValuesQuery.isPlaceholderData && groupValuesQuery.data?.length === 0),
     isGroupValuesError: groupValuesQuery.isError,
     refetchGroupValues: groupValuesQuery.refetch,
-    selectedWork: workDetailQuery.data ?? null,
-    workDetailQuery,
     tagPrefixes,
     isTagPrefixesError,
     refetchTagPrefixes,

@@ -14,7 +14,7 @@ import {
 } from "../../src/features/library/model/workSelection";
 import { workSelectionScopeKey } from "../../src/features/library/model/folderWorksRequest";
 import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildWorksView } from "./fixtures/libraryNav";
 
 const order = ["a", "b", "c", "d", "e"];
 const ids = (selection: { ids: ReadonlySet<string> }) => [...selection.ids].sort();
@@ -107,7 +107,7 @@ describe("作品選択の状態遷移", () => {
 });
 
 describe("選択の寿命のキー", () => {
-  const view = (library: Partial<LibraryRoute>) => buildNav({ library }).view;
+  const view = (library: Partial<LibraryRoute>) => buildWorksView(library);
 
   it("並びでは変わらず、検索語・チップでは変わる", () => {
     const base = workSelectionScopeKey(view({}));

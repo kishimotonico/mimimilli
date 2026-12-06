@@ -9,7 +9,7 @@ import {
   libraryViewModeAtom,
 } from "../../src/features/library/model/atoms";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
 import { seedSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
 

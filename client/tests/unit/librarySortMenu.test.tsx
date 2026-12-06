@@ -9,14 +9,14 @@ import { describe, expect, it } from "vitest";
 import type { SmartFolder } from "@mimimilli/shared";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import LibrarySortMenu from "../../src/features/library/ui/LibrarySortMenu";
-import { LibraryNavigationProvider } from "../../src/features/library/ui/LibraryNavigationProvider";
-import { LibraryNavigationContext } from "../../src/features/library/model/libraryNavigationContext";
+import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { apiError, mockApi } from "../helpers/api";
 import { buildSmartFolder, defaultSmartFolders, seedSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
 import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 
 function renderSortMenu(options?: {
   folderId?: string;
@@ -361,25 +361,22 @@ describe("LibrarySortMenu", () => {
   it("ソートはLibraryNavigationProviderが持つ単一のstartTransition（nav.setSort）を経由する", async () => {
     // ソートメニューだけの独立した遷移を持つと、他コンポーネントの遷移中表示
     // （WorkListPaneのis-pending暗転）にこの操作が反映されなくなる。
-    const nav = buildNav();
+    const actions = buildNavActions();
+    const state = buildReadyState();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
       createElement(
         QueryClientProvider,
         { client: queryClient },
-        createElement(
-          LibraryNavigationContext.Provider,
-          { value: nav },
-          createElement(LibrarySortMenu),
-        ),
+        createElement(LibraryNavigationStub, { state, actions }, createElement(LibrarySortMenu)),
       ),
     );
 
     await userEvent.click(screen.getByRole("button", { name: "ソート" }));
     await userEvent.click(screen.getByRole("menuitemradio", { name: /タイトル（A→Z）/ }));
 
-    expect(nav.setSort).toHaveBeenCalledWith("title-asc");
+    expect(actions.setSort).toHaveBeenCalledWith("title-asc");
   });
 
   it("存在しない ID の URL は「すべて」に解決され、その既定を保存しても今の並びは残る", async () => {

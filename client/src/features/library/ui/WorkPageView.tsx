@@ -11,7 +11,10 @@ import {
   playingTrackIndexAtom,
   playingWorkIdAtom,
 } from "../../../entities/player/model/atoms";
-import { useLibraryNavigation } from "../model/useLibraryNavigation";
+import {
+  useLibraryActions,
+  useLibraryView,
+} from "../../../entities/library/model/useLibraryNavigation";
 import { useLibraryBookmarkMutation } from "../model/useLibraryQueries";
 import { useUnregisterWorkMutation } from "../../../entities/work/model/workMutations";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
@@ -27,10 +30,9 @@ export default function WorkPageView() {
   const leaveMissingWorkPage = useSetAtom(leaveMissingWorkPageAtom);
   const queryClient = useQueryClient();
   const setFocusListOnReturn = useSetAtom(focusListOnReturnAtom);
-  const nav = useLibraryNavigation();
-  const { clickTag } = nav;
-  const view = nav.foldersStatus === "ready" ? nav.view : null;
-  const searchQuery = nav.foldersStatus === "ready" ? nav.view.q : "";
+  const { clickTag } = useLibraryActions();
+  const view = useLibraryView();
+  const searchQuery = view?.q ?? "";
 
   const workQuery = useQuery(workDetailQueryOptions(workId));
   const bookmarkMutation = useLibraryBookmarkMutation(view, searchQuery);

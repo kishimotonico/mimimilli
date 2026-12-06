@@ -23,7 +23,7 @@ import RootConfigurationScreen from "../features/setup/ui/RootConfigurationScree
 import StartupErrorScreen from "./ui/StartupErrorScreen";
 import SmartFolderDialogHost from "../features/library/ui/SmartFolderDialogHost";
 import LibrarySidebar from "../features/library/ui/LibrarySidebar";
-import { LibraryNavigationProvider } from "../features/library/ui/LibraryNavigationProvider";
+import { LibraryNavigationProvider } from "../entities/library/model/LibraryNavigationProvider";
 import { LibraryBulkActionsProvider } from "../features/library/ui/LibraryBulkActionsProvider";
 import GlobalToast from "./ui/GlobalToast";
 import AppModals from "./ui/AppModals";

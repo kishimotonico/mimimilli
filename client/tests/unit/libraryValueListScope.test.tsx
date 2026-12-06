@@ -4,7 +4,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useLibrarySupportingQueries } from "../../src/features/library/model/useLibraryQueries";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildWorksView } from "./fixtures/libraryNav";
 import { groupsQueryOf, mockApi, type ApiRequest } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
@@ -27,11 +27,9 @@ describe("値一覧のクエリの母集団", () => {
       "GET /api/tags": [],
       "GET /api/tag-prefixes": [],
     });
-    const nav = buildNav({
-      library: { folderId: "by-cv", selectedTags: nts(["ASMR"]), q: "入力中" },
-    });
+    const view = buildWorksView({ folderId: "by-cv", selectedTags: nts(["ASMR"]), q: "入力中" });
 
-    const { result } = renderHook(() => useLibrarySupportingQueries(nav, "雨"), { wrapper });
+    const { result } = renderHook(() => useLibrarySupportingQueries(view, "雨"), { wrapper });
 
     await waitFor(() => expect(result.current.groupValueItems).toHaveLength(1));
     expect(groupsQueryOf(api.requestsTo(KEY)[0]!)).toEqual({
@@ -48,9 +46,9 @@ describe("値一覧のクエリの母集団", () => {
       "GET /api/tags": [],
       "GET /api/tag-prefixes": [],
     });
-    const nav = buildNav({ library: { folderId: "by-cv" } });
+    const view = buildWorksView({ folderId: "by-cv" });
 
-    const { result } = renderHook(() => useLibrarySupportingQueries(nav, ""), { wrapper });
+    const { result } = renderHook(() => useLibrarySupportingQueries(view, ""), { wrapper });
 
     await waitFor(() => expect(result.current.groupValueItems).toHaveLength(1));
     expect(groupsQueryOf(api.requestsTo(KEY)[0]!)).toEqual({
@@ -75,10 +73,10 @@ describe("値一覧のクエリの母集団", () => {
       "GET /api/tags": [],
       "GET /api/tag-prefixes": [],
     });
-    const nav = buildNav({ library: { folderId: "by-cv" } });
+    const view = buildWorksView({ folderId: "by-cv" });
 
     const { result, rerender } = renderHook(
-      ({ q }: { q: string }) => useLibrarySupportingQueries(nav, q),
+      ({ q }: { q: string }) => useLibrarySupportingQueries(view, q),
       { wrapper, initialProps: { q: "" } },
     );
     await waitFor(() => expect(result.current.isGroupValuesLoading).toBe(false));

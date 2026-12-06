@@ -6,11 +6,8 @@ import {
   resolveLibraryView,
   type ResolvedLibraryView,
 } from "../../../src/entities/library/resolveLibraryView";
-import type {
-  LibraryViewActions,
-  ReadyLibraryNavigation,
-  ReadyLibraryViewState,
-} from "../../../src/features/library/model/useLibraryNavigation";
+import type { ReadyLibraryViewState } from "../../../src/entities/library/model/libraryViewState";
+import type { LibraryViewActions } from "../../../src/entities/library/model/useLibraryNavigation";
 import { defaultSmartFolders } from "../../helpers/smartFolders";
 
 /** 一覧の部品が受け取る解決済みのview。デフォルトは「すべて」・未選択。 */
@@ -21,24 +18,17 @@ export function buildWorksView(
   return resolveLibraryView({ ...createInitialAppRoute().library, ...libraryPatch }, folders);
 }
 
-/** LibraryNavigationを丸ごと持つ部品用のテスト用スタブ。デフォルトは「すべて」・未選択。 */
-export function buildNav(
-  overrides: Partial<ReadyLibraryViewState & LibraryViewActions> & {
-    library?: Partial<LibraryRoute>;
-    folders?: SmartFolder[];
-  } = {},
-): ReadyLibraryNavigation {
-  const { library: libraryPatch, folders: foldersOverride, ...rest } = overrides;
-  const folders = foldersOverride ?? defaultSmartFolders();
-  const library: LibraryRoute = { ...createInitialAppRoute().library, ...libraryPatch };
-  const view = resolveLibraryView(library, folders);
+/** 一覧が揃っている状態。デフォルトは「すべて」・未選択。 */
+export function buildReadyState(
+  libraryPatch: Partial<LibraryRoute> = {},
+  folders: SmartFolder[] = defaultSmartFolders(),
+): ReadyLibraryViewState {
+  return { foldersStatus: "ready", folders, view: buildWorksView(libraryPatch, folders) };
+}
+
+/** 呼び出しを検証できる操作のスタブ */
+export function buildNavActions(): LibraryViewActions {
   return {
-    foldersStatus: "ready",
-    refetchFolders: vi.fn(),
-    folders,
-    view,
-    selectedWorkId: library.selectedWorkId,
-    isPending: false,
     openFolder: vi.fn(),
     openGroupValue: vi.fn(),
     selectGroupValue: vi.fn(),
@@ -48,10 +38,9 @@ export function buildNav(
     clearTags: vi.fn(),
     searchInAll: vi.fn(),
     setSearchQuery: vi.fn(),
-    selectWork: vi.fn(),
     setSort: vi.fn(),
     setGroupSort: vi.fn(),
     backToValueList: vi.fn(),
-    ...rest,
+    refetchFolders: vi.fn(),
   };
 }

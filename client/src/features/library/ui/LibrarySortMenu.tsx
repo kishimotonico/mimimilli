@@ -5,7 +5,10 @@ import type { ResolvedLibraryView } from "../../../entities/library/resolveLibra
 import type { GroupSortId, SortId } from "@mimimilli/shared";
 import { SORT_OPTIONS } from "../../../entities/library/types";
 import { reshuffleLibrarySeedAtom } from "../../../entities/library/model/navigationActions";
-import { useLibraryNavigation } from "../model/useLibraryNavigation";
+import {
+  useLibraryActions,
+  useLibraryView,
+} from "../../../entities/library/model/useLibraryNavigation";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import { getGroupSortLabel, groupSortOptions } from "../model/groupValueSort";
 import { I } from "../../../shared/ui/Icon";
@@ -31,8 +34,9 @@ function getSortLabel(sortId: SortId): string | undefined {
 // 状態（ADR-0041）として変える。今の並びが解決後の既定から外れているときだけ「このソートを既定にする」を出し、
 // スマートフォルダーの既定の並び（値一覧なら値の並び）として保存する。
 export default function LibrarySortMenu() {
-  const nav = useLibraryNavigation();
-  if (nav.foldersStatus !== "ready") {
+  const view = useLibraryView();
+  const { setSort, setGroupSort } = useLibraryActions();
+  if (view === null) {
     // 一覧が無い間は既定の並びが分からないので操作させない
     return (
       <div className="flex items-center">
@@ -40,7 +44,7 @@ export default function LibrarySortMenu() {
       </div>
     );
   }
-  return <ReadySortMenu view={nav.view} setSort={nav.setSort} setGroupSort={nav.setGroupSort} />;
+  return <ReadySortMenu view={view} setSort={setSort} setGroupSort={setGroupSort} />;
 }
 
 function ReadySortMenu({

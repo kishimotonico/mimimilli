@@ -2,10 +2,15 @@ import { useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { isHasErrorOnly, normalizeSearchQuery } from "@mimimilli/shared";
 import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
+import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
+import {
+  useLibraryActions,
+  useLibraryPending,
+  useLibraryViewState,
+  type LibraryViewActions,
+} from "../../../entities/library/model/useLibraryNavigation";
 import { libraryViewModeAtom } from "../model/atoms";
-import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { buildEmptyWorksMessage } from "../model/emptyWorks";
-import { useLibraryNavigation, type ReadyLibraryNavigation } from "../model/useLibraryNavigation";
 import {
   useLibraryDebouncedSearchQuery,
   useLibrarySupportingQueries,
@@ -14,16 +19,15 @@ import {
 } from "../model/useLibraryQueries";
 import { useSaveSearch } from "../model/useSaveSearch";
 import {
-  useReconcileWorkSelection,
-  useWorkSelection,
-  useWorkSelectionLifecycle,
-} from "../model/useWorkSelection";
-import { folderWorksResetKey, workSelectionScopeKey } from "../model/folderWorksRequest";
-import { useLibrarySelectionCleanup } from "../model/useLibrarySelectionCleanup";
-import { useLibraryPreviewActions } from "../model/useLibraryPreviewActions";
+  clearWorkSelectionAtom,
+  workSelectionCountAtom,
+  workSelectionIsMultiAtom,
+} from "../model/workSelectionAtoms";
+import { folderWorksResetKey } from "../model/folderWorksRequest";
 import GroupValueList from "./GroupValueList";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
-import FilterChipBand from "./FilterChipBand";
+import FilterChipBand, { type FilterChipBandProps } from "./FilterChipBand";
+import LibrarySelectionEffects from "./LibrarySelectionEffects";
 import RefinementActions from "./RefinementActions";
 import LibraryResultsPane from "./LibraryResultsPane";
 import LibraryWorksBoundary from "./LibraryWorksBoundary";
@@ -36,11 +40,12 @@ interface LibraryViewProps {
 
 /** スマートフォルダー一覧を取れるまで・取れなかったときは、結果面に状態を出す（サイドバーは自分で出す） */
 export default function LibraryView({ dockedBarActive }: LibraryViewProps) {
-  const nav = useLibraryNavigation();
-  if (nav.foldersStatus === "ready") {
-    return <LibraryViewBody nav={nav} dockedBarActive={dockedBarActive} />;
+  const state = useLibraryViewState();
+  const { refetchFolders } = useLibraryActions();
+  if (state.foldersStatus === "ready") {
+    return <LibraryViewBody view={state.view} dockedBarActive={dockedBarActive} />;
   }
-  const isError = nav.foldersStatus === "error";
+  const isError = state.foldersStatus === "error";
   return (
     <div className="mll-resultspane">
       <div className="mll-results">
@@ -48,8 +53,8 @@ export default function LibraryView({ dockedBarActive }: LibraryViewProps) {
           <CollectionStatus
             variant="list"
             kind={isError ? "error" : "loading"}
-            message={isError ? (nav.foldersError ?? undefined) : undefined}
-            onRetry={isError ? nav.refetchFolders : undefined}
+            message={isError ? (state.foldersError ?? undefined) : undefined}
+            onRetry={isError ? refetchFolders : undefined}
           />
         </div>
       </div>
@@ -57,27 +62,32 @@ export default function LibraryView({ dockedBarActive }: LibraryViewProps) {
   );
 }
 
+/** 作品の選択数を読む。結果面の親から切り離し、選択の増減でチップ列だけを描き直す */
+function SelectionChipBand(props: Omit<FilterChipBandProps, "selection">) {
+  const count = useAtomValue(workSelectionCountAtom);
+  const clear = useSetAtom(clearWorkSelectionAtom);
+  return <FilterChipBand {...props} selection={{ count, onClear: () => clear() }} />;
+}
+
 function LibraryViewBody({
-  nav,
+  view,
   dockedBarActive,
-}: LibraryViewProps & { nav: ReadyLibraryNavigation }) {
-  const { view } = nav;
+}: LibraryViewProps & { view: ResolvedLibraryView }) {
+  const actions = useLibraryActions();
+  const isPending = useLibraryPending();
   const searchQuery = view.q;
   const debouncedSearchQuery = useLibraryDebouncedSearchQuery(searchQuery);
-  const openWorkPage = useSetAtom(openWorkPageAtom);
   const viewMode = useAtomValue(libraryViewModeAtom);
 
   const {
     groupValueItems,
     isGroupValuesLoading,
     isGroupValuesError,
-    selectedWork,
-    workDetailQuery,
     tagPrefixes,
     isTagPrefixesError,
     refetchTagPrefixes,
     refetchGroupValues,
-  } = useLibrarySupportingQueries(nav, debouncedSearchQuery);
+  } = useLibrarySupportingQueries(view, debouncedSearchQuery);
   const [noResultsKey, setNoResultsKey] = useState<string | null>(null);
   // 0件と報告された一覧が、route の今の一覧と同じときだけ「絞り込みで0件」とする。デバウンス中や
   // 戻る・進むの直後に、前の一覧の結果を引きずらない
@@ -89,25 +99,12 @@ function LibraryViewBody({
   const missingWorksCountQuery = useMissingWorksCountQuery(isErrorRow);
 
   const valueListEmptyState =
-    view.kind === "value-list" ? buildValueListEmptyState(nav) : undefined;
+    view.kind === "value-list" ? buildValueListEmptyState(view, actions) : undefined;
 
   const showGrid = viewMode === "grid";
   const saveSearch = useSaveSearch(view);
-  const workSelection = useWorkSelection();
-  useWorkSelectionLifecycle(workSelectionScopeKey(view));
-  const workIds = useLibraryWorkIds(view, debouncedSearchQuery, workSelection.count >= 2);
-  useReconcileWorkSelection(workIds.data?.ids);
-
-  useLibrarySelectionCleanup({
-    nav,
-    isNoResultsDueToFilter,
-    workDetailError: workDetailQuery.error,
-  });
-
-  const previewActions = useLibraryPreviewActions({
-    selectedWork,
-    openWorkPage,
-  });
+  const isMultiSelected = useAtomValue(workSelectionIsMultiAtom);
+  const workIds = useLibraryWorkIds(view, debouncedSearchQuery, isMultiSelected);
 
   return (
     <>
@@ -116,7 +113,7 @@ function LibraryViewBody({
           // チップ列は結果面の常設ヘッダーとして .mll-results の外に置く。
           // .mll-results 内側の作品プレビューは絶対配置でスライドインするため、
           // 同じ .mll-results に同居させるとプレビューの下に隠れて操作できなくなる。
-          <FilterChipBand
+          <SelectionChipBand
             tagPrefixes={tagPrefixes}
             selectedTags={view.selectedTags}
             groupValueScope={{
@@ -125,10 +122,9 @@ function LibraryViewBody({
               tags: view.selectedTags,
               q: debouncedSearchQuery,
             }}
-            onAddTag={nav.addTag}
-            onRemoveTag={nav.removeTag}
+            onAddTag={actions.addTag}
+            onRemoveTag={actions.removeTag}
             worksTotal={view.kind === "works" ? worksTotal : undefined}
-            selection={{ count: workSelection.count, onClear: workSelection.clear }}
             valueList={
               view.kind === "value-list"
                 ? {
@@ -155,13 +151,13 @@ function LibraryViewBody({
               <GroupValueList
                 groupBy={view.groupBy}
                 sort={view.groupSort}
-                onSortChange={nav.setGroupSort}
+                onSortChange={actions.setGroupSort}
                 groupValueItems={groupValueItems}
                 tagPrefixes={tagPrefixes}
                 isGroupValuesLoading={isGroupValuesLoading}
                 isGroupValuesError={isGroupValuesError}
                 isTagPrefixesError={isTagPrefixesError}
-                onSelectValue={nav.selectGroupValue}
+                onSelectValue={actions.selectGroupValue}
                 onRetryGroupValues={refetchGroupValues}
                 onRetryTagPrefixes={refetchTagPrefixes}
                 emptyState={valueListEmptyState}
@@ -173,14 +169,14 @@ function LibraryViewBody({
             view={view}
             searchQuery={debouncedSearchQuery}
             viewMode={viewMode}
-            isPending={nav.isPending}
+            isPending={isPending}
             onNoResultsChange={setNoResultsKey}
             onWorksTotalChange={setWorksTotal}
           >
             {(result, isPending) => (
               <LibraryResultsPane
                 workIds={workIds}
-                nav={nav}
+                view={view}
                 result={result}
                 worksQueryKey={folderWorksResetKey(view, debouncedSearchQuery)}
                 isPending={isPending}
@@ -189,23 +185,24 @@ function LibraryViewBody({
                 isErrorRow={isErrorRow}
                 missingWorksCount={missingWorksCountQuery.data}
                 searchQuery={searchQuery}
-                onClearSearch={() => nav.setSearchQuery("")}
-                selectedWork={selectedWork}
-                workDetailQuery={workDetailQuery}
-                previewActions={previewActions}
-                onTagClick={nav.clickTag}
+                onClearSearch={() => actions.setSearchQuery("")}
+                onTagClick={actions.clickTag}
               />
             )}
           </LibraryWorksBoundary>
         )}
       </div>
+      <LibrarySelectionEffects
+        view={view}
+        isNoResultsDueToFilter={isNoResultsDueToFilter}
+        knownIds={workIds.data?.ids}
+      />
     </>
   );
 }
 
 /** 値一覧が0件のとき、絞り込みが原因なら「すべて」で探す操作などを添える */
-function buildValueListEmptyState(nav: ReadyLibraryNavigation) {
-  const { view } = nav;
+function buildValueListEmptyState(view: ResolvedLibraryView, actions: LibraryViewActions) {
   if (!hasChipOrSearchRefinement(view)) return undefined;
   const query = normalizeSearchQuery(view.q);
   return {
@@ -215,9 +212,9 @@ function buildValueListEmptyState(nav: ReadyLibraryNavigation) {
         folderId={view.folder.id}
         hasQuery={query !== ""}
         hasSelectedTags={view.selectedTags.length > 0}
-        onSearchInAll={nav.searchInAll}
-        onClearSearch={() => nav.setSearchQuery("")}
-        onClearTags={nav.clearTags}
+        onSearchInAll={actions.searchInAll}
+        onClearSearch={() => actions.setSearchQuery("")}
+        onClearTags={actions.clearTags}
       />
     ),
   };

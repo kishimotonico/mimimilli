@@ -42,8 +42,9 @@ vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
 vi.mock("../../src/features/library/ui/preview/WorkStatusWarnings", () => ({
   WorkStatusWarnings: () => null,
 }));
-vi.mock("../../src/features/library/model/useLibraryNavigation", () => ({
-  useLibraryNavigation: () => ({ foldersStatus: "loading", clickTag: vi.fn() }),
+vi.mock("../../src/entities/library/model/useLibraryNavigation", () => ({
+  useLibraryActions: () => ({ clickTag: vi.fn() }),
+  useLibraryView: () => null,
 }));
 vi.mock("../../src/features/library/model/useLibraryQueries", () => ({
   useLibraryBookmarkMutation: () => ({ isPending: false, error: null, reset: vi.fn() }),

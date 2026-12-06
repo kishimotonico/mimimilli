@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 import { folderWorksKey } from "../../src/features/library/model/folderWorksRequest";
 import { neighborInCachedWorks } from "../../src/features/library/model/neighborInCachedWorks";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildWorksView } from "./fixtures/libraryNav";
 
-const nav = buildNav();
-const view = nav.view as Extract<typeof nav.view, { kind: "works" }>;
+const view = buildWorksView() as Extract<ReturnType<typeof buildWorksView>, { kind: "works" }>;
 
 function seed(pages: string[][]) {
   const queryClient = new QueryClient();

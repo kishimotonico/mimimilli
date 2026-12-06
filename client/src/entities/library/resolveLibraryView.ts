@@ -12,6 +12,12 @@ import {
 } from "@mimimilli/shared";
 import type { LibraryRoute } from "../navigation/model/appRoute";
 
+/** 一覧の見え方を決める route の項目。作品の選択は含まない */
+export type LibraryViewRoute = Pick<
+  LibraryRoute,
+  "folderId" | "group" | "selectedTags" | "q" | "sort" | "groupSort" | "seed"
+>;
+
 interface ResolvedBase {
   folder: SmartFolder;
   condition: Condition;
@@ -57,7 +63,7 @@ export function folderGrouping(
 
 /** 値一覧か作品一覧か。値を選ぶ前のグループ分けが値一覧。選んだ行に要る値だけを確かめる */
 export function resolveLibraryView(
-  library: LibraryRoute,
+  library: LibraryViewRoute,
   folders: readonly SmartFolder[],
 ): ResolvedLibraryView {
   const all = folders.find((item) => item.id === ALL_SMART_FOLDER_ID);

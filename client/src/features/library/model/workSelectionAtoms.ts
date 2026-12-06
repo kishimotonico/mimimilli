@@ -28,6 +28,12 @@ export const workSelectionAtom = atom((get) =>
   resolveWorkSelection(get(workSelectionStateAtom), get(libraryRouteAtom).selectedWorkId),
 );
 
+/** 選択している作品の数。数が変わらない選択の移動では新しい値にならない */
+export const workSelectionCountAtom = atom((get) => get(workSelectionAtom).ids.size);
+
+/** 2件以上選んでいるか */
+export const workSelectionIsMultiAtom = atom((get) => get(workSelectionCountAtom) >= 2);
+
 /** 選択を丸ごと置き換える。1件なら `?work=` に載り、0件・2件以上なら外れる。
  *  replaceHistory なら `?work=` の更新で履歴を積まない */
 export const replaceWorkSelectionAtom = atom(

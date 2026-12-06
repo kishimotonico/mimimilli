@@ -9,7 +9,8 @@ import WorkBulkUnregisterFlow from "../../src/features/library/ui/WorkBulkUnregi
 import { useUnregisterAftermath } from "../../src/features/library/ui/useUnregisterAftermath";
 import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
 import { buildWorkListItem } from "../helpers/builders";
-import { buildNav } from "./fixtures/libraryNav";
+import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 
 const mocks = vi.hoisted(() => ({
   unregister: vi.fn(),
@@ -47,13 +48,17 @@ vi.mock("../../src/features/library/ui/WorkListPane", () => ({
   default: (props: WorkResultsProps) => <StubResults {...props} label="list" />,
 }));
 
-const nav = buildNav();
+const view = buildWorksView();
 const works = ["a", "b", "c", "d"].map((id) => buildWorkListItem({ id, title: id }));
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <JotaiProvider store={createStore()}>{children}</JotaiProvider>
+      <JotaiProvider store={createStore()}>
+        <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
+          {children}
+        </LibraryNavigationStub>
+      </JotaiProvider>
     </QueryClientProvider>
   );
 }
@@ -65,12 +70,7 @@ describe("WorkBulkUnregisterFlow", () => {
     mocks.unregister.mockResolvedValueOnce({ failedIds: ["c", "a"] });
     const onDone = vi.fn();
     render(
-      <WorkBulkUnregisterFlow
-        ids={["a", "b", "c"]}
-        view={nav.view}
-        works={works}
-        onDone={onDone}
-      />,
+      <WorkBulkUnregisterFlow ids={["a", "b", "c"]} view={view} works={works} onDone={onDone} />,
       { wrapper },
     );
     await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
@@ -84,7 +84,7 @@ describe("WorkBulkUnregisterFlow", () => {
   it("失敗が無ければ選択を触らず、フォーカスは隣の作品に任せる", async () => {
     mocks.unregister.mockResolvedValueOnce({ failedIds: [] });
     const onDone = vi.fn();
-    render(<WorkBulkUnregisterFlow ids={["a"]} view={nav.view} works={works} onDone={onDone} />, {
+    render(<WorkBulkUnregisterFlow ids={["a"]} view={view} works={works} onDone={onDone} />, {
       wrapper,
     });
     await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
@@ -98,7 +98,7 @@ describe("WorkBulkUnregisterFlow", () => {
 
 describe("LibraryResultsPane の登録解除", () => {
   const paneProps = (showGrid: boolean): ComponentProps<typeof LibraryResultsPane> => ({
-    nav,
+    view,
     result: {
       works,
       hasNextPage: false,
@@ -116,9 +116,6 @@ describe("LibraryResultsPane の登録解除", () => {
     missingWorksCount: 0,
     searchQuery: "",
     onClearSearch: vi.fn(),
-    selectedWork: null,
-    workDetailQuery: { isPending: false, isError: false, refetch: vi.fn() } as never,
-    previewActions: {} as never,
     onTagClick: vi.fn(),
     workIds: { data: undefined, fetchAll: vi.fn() },
   });
