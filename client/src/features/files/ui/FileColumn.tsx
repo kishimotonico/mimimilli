@@ -13,7 +13,7 @@ import { useListKeyboardNav } from "../../../shared/ui/useListKeyboardNav";
 
 interface FileColumnProps {
   title: string;
-  entries: FsEntry[];
+  entries: readonly FsEntry[];
   identityConflictPaths: ReadonlyMap<string, IdentityConflict>;
   selectedPath: WorkspacePath | null;
   matchPlaying: (entry: FsEntry) => boolean;
@@ -24,7 +24,7 @@ interface FileColumnProps {
    *  （作品一覧の矢印キー移動が選択を追従させるのと同じ規則） */
   onFocusEntry: (absPath: WorkspacePath) => void;
   /** 再生するファイルと、そのフォルダーの一覧。参照は変わらない関数を渡す */
-  onPlayFile: (entry: FsEntry, folderEntries: FsEntry[]) => void;
+  onPlayFile: (entry: FsEntry, folderEntries: readonly FsEntry[]) => void;
   isLoading?: boolean;
   /** フォルダー一覧取得の失敗。無言で「空のフォルダー」にせず区別する */
   isError?: boolean;
@@ -59,7 +59,7 @@ export default function FileColumn({
     items: sorted,
     onFocusItem,
   });
-  // 行へ渡す操作は entry を受ける共通の関数にして、行ごとの closure を作らない（FileRow が memo で効く）
+  // memo の比較に乗る props（行へ渡す操作）を安定させるため、entry を受ける共通の関数にする
   const onClickEntry = useCallback(
     (entry: FsEntry) => (entry.isDir ? onOpenDir(entry.path) : onSelectFile(entry.path)),
     [onOpenDir, onSelectFile],
