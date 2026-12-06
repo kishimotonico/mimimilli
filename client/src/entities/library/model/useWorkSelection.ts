@@ -1,5 +1,5 @@
-// 作品一覧の選択の React 側の口（ADR-0045）。状態は route にあり、操作は workSelectionAtoms にあって、
-// nav を持たない部品（右クリックメニュー・ドラッグ元）も useWorkSelection() で使える。
+// 作品一覧の選択の React 側の口（ADR-0045）。状態は route にあり、操作は workSelectionAtoms にある。
+// 一覧・右クリックメニュー・ドラッグ元のどの部品も useWorkSelection() で同じ選択を読み書きする。
 
 import { useEffect, useMemo } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -61,7 +61,7 @@ export function useWorkSelection(): WorkSelectionApi {
 }
 
 /** 選択を、今も存在する作品との積にする。2件以上の選択だけが対象。knownIds が無い間は何もしない。
- *  LibraryViewBody が1度だけ呼ぶ（一覧が Suspense・エラー境界で描かれていない間も走らせる） */
+ *  一覧が Suspense・エラー境界で描かれていない間も走るよう、一覧の外で1度だけ呼ぶ */
 export function useReconcileWorkSelection(knownIds: readonly string[] | undefined): void {
   const selection = useAtomValue(workSelectionAtom);
   const reconcile = useSetAtom(reconcileWorkSelectionAtom);

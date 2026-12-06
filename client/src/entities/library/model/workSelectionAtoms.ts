@@ -1,6 +1,6 @@
 // 作品一覧の選択（ADR-0045）の atom。1件は route の `?work=` が正、アンカー・カーソルと2件以上の選択は
 // route が保持し、どちらも route の遷移が寿命を決める（normalizeAppRoute）。
-// nav を持たない部品（右クリックメニュー・ドラッグ元）も、これらを直接使える。
+// 一覧・右クリックメニュー・ドラッグ元のどの部品も、これらを直接使える。
 
 import { atom } from "jotai";
 import { correctLibraryWorkSelectionAtom, selectLibraryWorksAtom } from "./navigationActions";
