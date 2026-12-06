@@ -2,7 +2,7 @@
 import { act, createElement, Fragment } from "react";
 import { cleanup, render } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import UnregisteredTab from "../../src/features/scan/ui/scanModal/unregistered/UnregisteredTab";
 import * as scanCandidatesCache from "../../src/entities/scan/scanCandidatesCache";
@@ -16,6 +16,7 @@ import {
   flushUnregisteredListSize,
   mockUnregisteredListSize,
 } from "../helpers/unregisteredListSize";
+import { createTestQueryClient } from "../helpers/render";
 
 const rowRenders = vi.hoisted(() => ({ count: 0 }));
 
@@ -50,7 +51,7 @@ describe("UnregisteredTab の描画回数", () => {
       buildScanCandidate({ path: "dlsite/作品B", inferredTitle: "作品B", rjCode: "RJ100002" }),
       buildScanCandidate({ path: "dlsite/作品C", inferredTitle: "作品C" }),
     ];
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const store = createStore();
     const job = createFakeDlsiteJobStore({});
     store.set(dlsiteJobStoreAtom, job);

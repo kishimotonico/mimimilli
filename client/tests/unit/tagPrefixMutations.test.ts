@@ -1,11 +1,11 @@
-import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { updateCachesAfterTagPrefixChange } from "../../src/entities/tag/model/tagPrefixMutations";
 import { TAG_QUERY_KEYS } from "../../src/entities/tag/queryKeys";
+import { createTestQueryClient } from "../helpers/render";
 
 describe("updateCachesAfterTagPrefixChange", () => {
   it("prefix 定義の一覧と候補を無効化し、ほかのキャッシュは触らない", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(TAG_QUERY_KEYS.prefixes(), []);
     queryClient.setQueryData(TAG_QUERY_KEYS.prefixCandidates(), []);
     queryClient.setQueryData(["works", "detail", "w1"], { id: "w1" });

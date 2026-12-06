@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { act, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { isHasErrorOnly } from "@mimimilli/shared";
 import LibraryResultsPane from "../../src/features/library/ui/LibraryResultsPane";
@@ -8,6 +8,7 @@ import { mockApi } from "../helpers/api";
 import { buildScanDiagnostics, buildWorkListItem } from "../helpers/builders";
 import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
+import { createTestQueryClient } from "../helpers/render";
 
 vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
   useWorkBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
@@ -30,7 +31,7 @@ function renderPane(folderId: string) {
   render(
     createElement(
       QueryClientProvider,
-      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      { client: createTestQueryClient() },
       createElement(
         LibraryNavigationStub,
         { state: buildReadyState({ folderId }), actions: buildNavActions() },

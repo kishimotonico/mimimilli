@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WorkPageBreadcrumbs from "../../src/features/work-page/ui/WorkPageBreadcrumbs";
@@ -10,6 +10,7 @@ import { createInitialAppRoute } from "../../src/entities/navigation/model/appRo
 import { apiError, mockApi } from "../helpers/api";
 import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
+import { createTestQueryClient } from "../helpers/render";
 
 beforeEach(() => {
   mockApi({ "GET /api/works/:id": () => apiError(500, "internal", "失敗") });
@@ -25,7 +26,7 @@ function renderCrumbs(library: Partial<LibraryRoute>) {
   render(
     createElement(
       QueryClientProvider,
-      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      { client: createTestQueryClient() },
       createElement(
         Provider,
         { store },

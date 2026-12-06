@@ -1,13 +1,14 @@
 // FilePreviewのプレビュー幅リサイズ（role="separator"）はmouse主ボタンのみでdragを開始する。
 import { createElement, type ReactNode } from "react";
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FilePreview from "../../src/features/files/ui/FilePreview";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { mockApi } from "../helpers/api";
 import { buildFsListing, buildScanDiagnostics, buildSettings } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
   usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
@@ -20,7 +21,7 @@ function renderPreview() {
     "GET /api/scan/diagnostics": buildScanDiagnostics(),
     "GET /api/settings": settings,
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
   const store = createStore();
   const wrapper = ({ children }: { children: ReactNode }) =>

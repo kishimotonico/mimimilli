@@ -1,6 +1,4 @@
-import { createElement, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
@@ -8,6 +6,8 @@ import { useWorkPlayHistoryClear } from "../../src/features/work-page/ui/useWork
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { buildWork } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
+import { createTestQueryClient } from "../helpers/render";
+import { providersWrapper } from "../helpers/render";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -21,13 +21,10 @@ const CLEAR = "DELETE /api/works/:id/play-history";
 const RESTORE = "PUT /api/works/:id/play-history";
 
 function setup(workOverrides = {}, isLoaded = false) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient();
   const work = buildWork({ id: "w1", resume, lastPlayedAt, ...workOverrides });
   queryClient.setQueryData(WORK_QUERY_KEYS.detail("w1"), work);
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+  const wrapper = providersWrapper({ queryClient });
   const hook = renderHook(
     ({ loaded }: { loaded: boolean }) => useWorkPlayHistoryClear(work, loaded),
     { wrapper, initialProps: { loaded: isLoaded } },

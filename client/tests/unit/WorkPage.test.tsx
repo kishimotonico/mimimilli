@@ -4,7 +4,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Work } from "@mimimilli/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { WorkPage } from "../../src/features/work-page/ui/WorkPage";
 import {
@@ -16,6 +16,7 @@ import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWork, buildWorkEditSnapshotOf, testUuid } from "../helpers/builders";
 import { TooltipHostWrapper } from "../helpers/tooltip";
 import { toastRequests } from "../helpers/toasts";
+import { createTestQueryClient } from "../helpers/render";
 
 const PREPARE = "POST /api/works/:id/playback-preparation";
 let api: ApiMock;
@@ -87,7 +88,7 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}
     "GET /api/tags": [],
     "GET /api/tag-prefixes": [],
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   return render(
     <WorkPage
       work={makeWork()}

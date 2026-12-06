@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +13,7 @@ import { seedSmartFolders } from "../helpers/smartFolders";
 import { mockApi } from "../helpers/api";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import LibraryWorksBoundary from "../../src/features/library/ui/LibraryWorksBoundary";
+import { createTestQueryClient } from "../helpers/render";
 
 const baseView = buildWorksView() as Extract<ReturnType<typeof buildWorksView>, { kind: "works" }>;
 
@@ -21,7 +22,7 @@ function worksPage(items: { id: string; title: string }[]) {
 }
 
 function renderBoundary(children: Parameters<typeof LibraryWorksBoundary>[0]["children"]) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
       <LibraryWorksBoundary view={baseView} searchQuery="" viewMode="list" isPending={false}>
@@ -85,7 +86,7 @@ describe("LibraryWorksBoundary", () => {
       );
     }
 
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     seedSmartFolders(queryClient);
     const store = createStore();
     render(

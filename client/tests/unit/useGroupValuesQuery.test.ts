@@ -14,6 +14,7 @@ import {
 import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
+import { createTestQueryClient } from "../helpers/render";
 
 const KEY = "GET /api/smart-folders/:id/groups";
 
@@ -27,7 +28,7 @@ function renderGroupValues(
   scope: GroupValueScope,
   groupSort: GroupSortId | null = "count-desc",
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   return renderHook(
     ({ groupBy, scope, groupSort }: Props) => useGroupValuesQuery(groupBy, scope, groupSort),
     { wrapper: wrapperFor(queryClient), initialProps: { groupBy, scope, groupSort } },
@@ -123,7 +124,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     api = mockApi({
       [KEY]: async (request) => {
         if (groupsQueryOf(request).q === "雨") await gate;
@@ -155,7 +156,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     api = mockApi({
       [KEY]: async (request) => {
         if (request.params.id === "by-circle" || request.url.searchParams.get("groupBy") === "tag")
@@ -194,7 +195,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
   });
 
   it("スコープ（フィルタ）が変わるとクエリキーが変わり、別クエリとして再フェッチする", async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const { result, rerender } = renderHook(
       ({ scope }: { scope: GroupValueScope }) =>
         useGroupValuesQuery({ kind: "prefix", prefix: "cv" }, scope, "count-desc"),

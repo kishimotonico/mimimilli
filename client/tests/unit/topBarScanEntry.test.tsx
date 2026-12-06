@@ -1,6 +1,6 @@
 import { act, createElement, Fragment } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
-import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore, useAtomValue } from "jotai";
 import { beforeEach, describe, expect, it } from "vitest";
 import TopBar from "../../src/app/ui/TopBar";
@@ -24,6 +24,7 @@ import { seedSmartFolders } from "../helpers/smartFolders";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import ScanEntrySeenRecorder from "../../src/features/scan/ui/ScanEntrySeenRecorder";
 import { scanModalOpenAtom } from "../../src/entities/scan/model/atoms";
+import { createTestQueryClient } from "../helpers/render";
 
 // 「見た」の記憶は常駐の ScanRuntime が、スキャン画面を開いているあいだだけ書く。ここではその部分だけを TopBar と並べる。
 function SeenRecorder() {
@@ -50,9 +51,7 @@ interface Seed {
 }
 
 function renderTopBar(seed: Seed = {}) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   if (seed.candidates)
     queryClient.setQueryData(SCAN_QUERY_KEYS.candidates(), {
       scanCompleted: true,

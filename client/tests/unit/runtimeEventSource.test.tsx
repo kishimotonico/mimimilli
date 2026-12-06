@@ -1,7 +1,7 @@
 import { act, createElement, useMemo, type ReactNode } from "react";
 import { render, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ScanJobEvent, type ScanJobSnapshot } from "@mimimilli/shared";
 import { createApiHandler } from "../helpers/api";
@@ -17,6 +17,7 @@ import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
 import { scanJobStoreAtom } from "../../src/entities/scan/model/scanJobStore";
 import { toastRequests } from "../helpers/toasts";
 import { activeModalAtom } from "../../src/shared/model/activeModalAtom";
+import { createTestQueryClient } from "../helpers/render";
 
 /** ScanRuntimeの終了通知は単一のuseToast()から出るため、要求は高々1件 */
 function latestToastRequest() {
@@ -88,9 +89,7 @@ function dispatchScan(source: FakeEventSource, event: ScanJobEvent): void {
 }
 
 function renderRuntime(children: ReactNode) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = createTestQueryClient();
   const store = createStore();
 
   function Wrapper() {

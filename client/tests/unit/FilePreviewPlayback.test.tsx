@@ -4,7 +4,7 @@
 import { createElement, type ReactNode } from "react";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { scanRecordQueryOptions } from "../../src/entities/scan/queryOptions";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +25,7 @@ import {
   buildSettings,
   buildWorkSourceMutationResult,
 } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const playFile = vi.fn();
 
@@ -55,7 +56,7 @@ function renderPreview(
     "POST /api/works/identity-conflicts/reassign": buildWorkSourceMutationResult(),
     ...routeOverrides,
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
   const store = createStore();
   seedFilesRoute(store, { selectedRelPath: toSelectedRelPath(selectedPath) });

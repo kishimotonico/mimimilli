@@ -1,7 +1,7 @@
 // 再生バーがドッキング表示中は、ライブラリの作品一覧の末尾に余白が増えてバーに隠れないことを
 // AppBody → LibraryView → WorkListPane の実コンポーネントで確認する。
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import AppBody from "../../src/app/AppBody";
@@ -21,6 +21,7 @@ import {
   buildWorksPage,
 } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
+import { createTestQueryClient } from "../helpers/render";
 
 const WORK = buildWorkListItem({ id: "work-1", title: "作品 1" });
 
@@ -46,7 +47,7 @@ afterEach(() => {
 });
 
 async function renderLibraryListHeight(store: ReturnType<typeof createStore>): Promise<number> {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/root" }));
   store.set(libraryViewModeAtom, "list");
   render(

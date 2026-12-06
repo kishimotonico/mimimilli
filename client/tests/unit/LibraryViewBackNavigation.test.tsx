@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
 import LibraryView from "../../src/features/library/ui/LibraryView";
@@ -12,6 +12,7 @@ import { settle } from "../helpers/settle";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { buildWork, buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
+import { createTestQueryClient } from "../helpers/render";
 
 describe("LibraryView: 0件の画面から選択つきのエントリーへ戻る", () => {
   it("前の画面の「0件」を引きずって、戻った先の選択を外さない", async () => {
@@ -32,9 +33,7 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
     const store = createStore();
     seedLibraryRoute(store, { folderId: "all", q: "zzz", sort: "added-desc" });
     render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={createTestQueryClient()}>
         <JotaiProvider store={store}>
           <PlayerRuntimeProvider>
             <LibraryNavigationProvider>

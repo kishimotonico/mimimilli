@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import LibrarySidebarSection from "../../src/features/library/ui/LibrarySidebarSection";
 import LibraryView from "../../src/features/library/ui/LibraryView";
@@ -10,12 +10,13 @@ import { LibraryNavigationProvider } from "../../src/entities/library/ui/Library
 import { apiError, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { defaultSmartFolders } from "../helpers/smartFolders";
+import { createTestQueryClient } from "../helpers/render";
 
 function renderLibrary() {
   render(
     createElement(
       QueryClientProvider,
-      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      { client: createTestQueryClient() },
       createElement(
         JotaiProvider,
         { store: createStore() },

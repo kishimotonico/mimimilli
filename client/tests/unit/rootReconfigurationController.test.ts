@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, QueryObserver, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider, QueryObserver, useQuery } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKe
 import { TAG_QUERY_KEYS } from "../../src/entities/tag/queryKeys";
 import { SCAN_QUERY_KEYS } from "../../src/entities/scan/queryKeys";
 import { FILE_SYSTEM_QUERY_KEYS } from "../../src/entities/file-system/queryKeys";
+import { createTestQueryClient } from "../helpers/render";
 
 const AFFECTED_KEYS = [
   WORK_QUERY_KEYS.list({}),
@@ -30,7 +31,7 @@ const AFFECTED_KEYS = [
 
 describe("removeReconfigurationAffectedQueries", () => {
   it("旧rootに紐づく作品系・候補・fsキャッシュを破棄する", () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     for (const queryKey of AFFECTED_KEYS) {
       queryClient.setQueryData(queryKey, { seeded: true });
     }
@@ -43,7 +44,7 @@ describe("removeReconfigurationAffectedQueries", () => {
   });
 
   it("settingsクエリなど再設定に無関係なキャッシュは残す", () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(["settings"], { rootFolder: "/audio/library" });
 
     removeReconfigurationAffectedQueries(queryClient);
@@ -52,7 +53,7 @@ describe("removeReconfigurationAffectedQueries", () => {
   });
 
   it("マウント中のuseQuery（＝通常UIのobserver）がいると即座に再フェッチする（＝アンマウント後にしか呼べない理由）", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     const queryFn = vi.fn().mockResolvedValue({ seeded: true });
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(QueryClientProvider, { client: queryClient }, children);
@@ -68,7 +69,7 @@ describe("removeReconfigurationAffectedQueries", () => {
 
 describe("resetReconfigurationAffectedQueries", () => {
   it("実行中のfetchを取り消さず、マウント中のuseQueryはpendingで止まらず新しいデータを取得する", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     let resolveFirst!: (value: { seeded: boolean; refreshed: boolean }) => void;
     const queryFn = vi
       .fn()
@@ -99,7 +100,7 @@ describe("resetReconfigurationAffectedQueries", () => {
   });
 
   it("スマートフォルダー一覧はデータを残したまま取り直す（サイドバーの前提を空にしない）", () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(SMART_FOLDER_QUERY_KEYS.all(), [{ id: "all" }]);
     queryClient.setQueryData(WORK_QUERY_KEYS.all(), { stale: true });
 
@@ -111,7 +112,7 @@ describe("resetReconfigurationAffectedQueries", () => {
   });
 
   it("settingsクエリなど再設定に無関係なキャッシュは対象にしない", () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(["settings"], { rootFolder: "/audio/library" });
 
     resetReconfigurationAffectedQueries(queryClient);
@@ -122,7 +123,7 @@ describe("resetReconfigurationAffectedQueries", () => {
 
 describe("markReconfigurationAffectedQueriesStale", () => {
   it("生きたobserverがいても即座には再フェッチしない（refetchType:none）", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     const queryFn = vi.fn().mockResolvedValue({ seeded: true });
     const observer = new QueryObserver(queryClient, {
       queryKey: WORK_QUERY_KEYS.all(),

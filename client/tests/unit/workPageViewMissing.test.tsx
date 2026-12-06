@@ -1,13 +1,14 @@
 // 作品ページの作品が404なら置き換えでライブラリへ戻り、5xx では留まる。
 import { render, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRouteAtom } from "../../src/entities/navigation/model/appRouteStore";
 import WorkPageView from "../../src/features/work-page/ui/WorkPageView";
 import { apiError, mockApi } from "../helpers/api";
 import { settle } from "../helpers/settle";
 import { seedAppMode } from "../helpers/route";
+import { createTestQueryClient } from "../helpers/render";
 
 vi.mock("../../src/entities/library/model/libraryNavigationHooks", () => ({
   useLibraryActions: () => ({ clickTag: vi.fn() }),
@@ -23,7 +24,7 @@ function renderPage(reply: Response) {
   mockApi({ [KEY]: () => reply, "GET /api/tags": [] });
   const store = createStore();
   seedAppMode(store, { workPage: "work-a" });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   render(
     <QueryClientProvider client={queryClient}>
       <JotaiProvider store={store}>

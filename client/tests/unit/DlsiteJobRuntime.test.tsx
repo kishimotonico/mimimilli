@@ -1,7 +1,7 @@
 import { act, createElement, Fragment, useMemo } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DlsiteJobRuntime from "../../src/features/dlsite/ui/DlsiteJobRuntime";
 import GlobalToast from "../../src/app/ui/GlobalToast";
@@ -12,9 +12,10 @@ import {
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { mockApi } from "../helpers/api";
 import { createFakeDlsiteJobStore } from "../helpers/fakeJobStores";
+import { createTestQueryClient } from "../helpers/render";
 
 function renderRuntime() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   const store = createStore();
   const dlsiteJob = createFakeDlsiteJobStore();
   store.set(dlsiteJobStoreAtom, dlsiteJob);
@@ -147,7 +148,7 @@ describe("DlsiteJobRuntime", () => {
       })),
       connect: () => source,
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const jotai = createStore();
     jotai.set(dlsiteJobStoreAtom, store);
     const view = render(

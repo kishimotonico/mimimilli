@@ -1,10 +1,11 @@
 import { createElement, type ReactNode } from "react";
 import { renderHook } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
 import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
 import { usePlayWork } from "../../src/entities/player/model/usePlayWork";
+import { createTestQueryClient } from "../helpers/render";
 
 import { mockApi } from "../helpers/api";
 import { buildResolvedPlaylist, buildWork, buildWorkListItem } from "../helpers/builders";
@@ -31,7 +32,7 @@ function preparedWork(): Work {
 let prepared: Work;
 
 function setup() {
-  const queryClient = new QueryClient();
+  const queryClient = createTestQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
       QueryClientProvider,

@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, afterEach, vi } from "vitest";
 import AddressBar from "../../src/app/ui/AddressBar";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
@@ -17,6 +17,7 @@ import { defaultSmartFolders, seedSmartFolders } from "../helpers/smartFolders";
 import { mockApi } from "../helpers/api";
 import { buildSettings } from "../helpers/builders";
 import { seedAppMode, seedLibraryRoute, seedFilesRoute } from "../helpers/route";
+import { createTestQueryClient } from "../helpers/render";
 
 afterEach(cleanup);
 
@@ -39,7 +40,7 @@ function renderAddressBar(options?: {
   store.set(libraryViewModeAtom, options?.libraryViewMode ?? "list");
   if (options?.filesRelPath) seedFilesRoute(store, { relPath: options.filesRelPath });
 
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
   seedSmartFolders(queryClient);
 

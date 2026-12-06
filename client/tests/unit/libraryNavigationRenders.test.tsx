@@ -2,7 +2,7 @@
 import { act, Profiler, type ReactNode } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import TopBar from "../../src/app/ui/TopBar";
 import LibraryBreadcrumbs from "../../src/features/library/ui/LibraryBreadcrumbs";
@@ -25,6 +25,7 @@ import { mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { seedLibraryRoute } from "../helpers/route";
 import { seedSmartFolders } from "../helpers/smartFolders";
+import { createTestQueryClient } from "../helpers/render";
 
 vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => ({
   useWorkBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
@@ -39,9 +40,7 @@ async function renderParts() {
   mockApi(appShellRoutes());
   const store = createStore();
   seedLibraryRoute(store, { folderId: "fav" });
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   seedSmartFolders(queryClient);
   const renders = Object.fromEntries(PARTS.map((part) => [part, 0])) as Record<Part, number>;
   const profiled = (part: Part, children: ReactNode) => (

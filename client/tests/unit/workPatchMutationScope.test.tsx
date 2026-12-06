@@ -1,6 +1,4 @@
-import { createElement, type ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
 import { buildWorksView } from "./fixtures/libraryNav";
@@ -14,6 +12,8 @@ import {
   buildWorkEditSnapshotOf,
   buildWorkSourceMutationResult,
 } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
+import { providersWrapper } from "../helpers/render";
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
   usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
@@ -44,12 +44,9 @@ function makeWork(id: string): Work {
 }
 
 function renderScopedDetail(workId: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+  const wrapper = providersWrapper({ queryClient });
 
   return render(
     <WorkPanePatchScope

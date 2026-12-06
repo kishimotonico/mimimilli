@@ -12,6 +12,7 @@ import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
 import { nts } from "../helpers/tag";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import { createTestQueryClient } from "../helpers/render";
 
 const USER_ID = "sf-00000000-0000-4000-8000-000000000001";
 const userFolder = buildSmartFolder({ id: USER_ID, name: "自作", sort: "title-asc" });
@@ -29,7 +30,7 @@ let invalidated: unknown[][];
 
 function setup() {
   store = createStore();
-  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient = createTestQueryClient();
   invalidated = [];
   const original = queryClient.invalidateQueries.bind(queryClient);
   vi.spyOn(queryClient, "invalidateQueries").mockImplementation((filters, options) => {

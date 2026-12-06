@@ -1,6 +1,5 @@
-import { createElement, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useResumePersistenceController } from "../../src/features/player/model/useResumePersistence";
 import { PlayerController } from "../../src/entities/player/model/playerController";
@@ -9,6 +8,8 @@ import type { ResolvedTrack, Track, Work } from "../../src/entities/work/model";
 import { apiError, apiNoContent, mockApi, type ApiMock } from "../helpers/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { buildWork, buildWorkListItem, testUuid } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
+import { providersWrapper } from "../helpers/render";
 
 const RESUME_ROUTE = "POST /api/works/:id/resume";
 let api: ApiMock;
@@ -38,9 +39,8 @@ function loadedController() {
 }
 
 function queryWrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+  const queryClient = createTestQueryClient();
+  const wrapper = providersWrapper({ queryClient });
   return { queryClient, wrapper };
 }
 

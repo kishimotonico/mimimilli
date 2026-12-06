@@ -1,12 +1,13 @@
 // 並べ替えの保存中（PUT /smart-folders/order が未完了）は、サイドバーの行がドラッグ元にならない。
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LibrarySidebarPanel from "../../src/features/library/ui/LibrarySidebarPanel";
 import { SMART_FOLDER_DRAG_TYPE } from "../../src/features/library/ui/SidebarEditRow";
 import { mockApi } from "../helpers/api";
 import { defaultSmartFolders } from "../helpers/smartFolders";
+import { createTestQueryClient } from "../helpers/render";
 
 type MonitorConfig = {
   onDrop: (args: {
@@ -51,7 +52,7 @@ describe("サイドバーの並べ替えの保存中のロック", () => {
       "GET /api/smart-folders/counts": {},
     });
     const folders = defaultSmartFolders();
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const view = render(
       <QueryClientProvider client={queryClient}>
         <div className="mle-app">

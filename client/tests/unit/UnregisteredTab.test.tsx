@@ -2,7 +2,7 @@ import { act, createElement, Fragment } from "react";
 import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SCAN_CANDIDATE_REGISTER_MAX_PATHS,
@@ -34,6 +34,7 @@ import {
   flushUnregisteredListSize,
   mockUnregisteredListSize,
 } from "../helpers/unregisteredListSize";
+import { createTestQueryClient } from "../helpers/render";
 
 const GET_CANDIDATES = "GET /api/scan/candidates";
 const EXCLUDE = "POST /api/scan/candidates/exclude";
@@ -152,7 +153,7 @@ const candidateB = buildScanCandidate({
 
 async function renderUnmountableTab(candidates: ScanCandidate[]) {
   server.candidates = candidates;
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   const store = createStore();
   store.set(dlsiteJobStoreAtom, createFakeDlsiteJobStore({}));
   queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, {
@@ -194,7 +195,7 @@ async function renderTab(
 ) {
   server.candidates = candidates;
   server.scanCompleted = options.status !== "notScanned";
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   const store = createStore();
   const job = createFakeDlsiteJobStore(jobOverrides);
   store.set(dlsiteJobStoreAtom, job);
@@ -752,7 +753,7 @@ describe("UnregisteredTab 取得と進捗", () => {
       }));
     });
     unmount();
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, {
       scanCompleted: true,
       candidates: [first],
@@ -1368,7 +1369,7 @@ describe("UnregisteredTab 取り直し中のRJコード修正", () => {
       },
       [RJ_CODE]: { candidate: fixed },
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, {
       scanCompleted: true,
       candidates: [candidateA],

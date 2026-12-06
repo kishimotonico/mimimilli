@@ -3,7 +3,7 @@
 // useLibrarySupportingQueries が返す groupValueItems の実際の再レンダリング系列を記録して検証する。
 import { createElement, type ReactNode } from "react";
 import { act, render, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLibrarySupportingQueries } from "../../src/features/library/model/useLibraryQueries";
@@ -11,6 +11,7 @@ import type { ResolvedLibraryView } from "../../src/entities/library/resolveLibr
 import { buildWorksView } from "./fixtures/libraryNav";
 import { mockApi } from "../helpers/api";
 import { buildGroupValueItem, buildScanDiagnostics, buildWorksPage } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const baseView = buildWorksView({ folderId: "by-cv" });
 
@@ -34,7 +35,7 @@ describe("グループ分け切替時の groupValueItems 系列（R2 機序調�
   });
 
   it("CV別(8件)からタグ別(0件)へ切替えても、タグ別の描画で groupValueItems が8件のまま観測されることはない", async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const history: Array<{ folderId: string; groupValueItemsLength: number }> = [];
 
     function Probe({ view }: { view: ResolvedLibraryView }) {

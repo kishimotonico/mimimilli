@@ -44,6 +44,7 @@ import {
   buildWorkSourceMutationResult,
   buildWorksPage,
 } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 /** GET /works?scanRecord=new が返す、サーバーの記録上の新規作品。テストごとに登録した作品だけ返す */
 const worksById = new Map<string, WorkListItem>();
@@ -250,12 +251,6 @@ type ModalOverrides = Partial<Parameters<typeof ScanModal>[0]> & {
   unseeded?: ("candidates" | "diagnostics" | "record")[];
 };
 
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-  });
-}
-
 function seedScanQueries(
   queryClient: QueryClient,
   {
@@ -310,7 +305,7 @@ function renderModal(
   const { record, candidates, diagnostics, newCount, scanNotCompleted, unseeded, ...rest } =
     overrides;
   serverCandidates = candidates ?? [];
-  const queryClient = createTestQueryClient();
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   seedScanQueries(queryClient, {
     record: record !== undefined ? record : scanRecord,
     candidates,

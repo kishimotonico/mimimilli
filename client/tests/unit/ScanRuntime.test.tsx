@@ -3,7 +3,7 @@
 import { createElement, Fragment, useMemo } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
 import GlobalToast from "../../src/app/ui/GlobalToast";
@@ -21,6 +21,7 @@ import {
   buildScanRecord,
   buildWorksPage,
 } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 /** 現在表示中のerror variantトーストのメッセージ。無ければnull。 */
 function getErrorToastMessage(): string | null {
@@ -61,7 +62,7 @@ const CHANGES_ROUTES = {
 const UNSTRUCTURED_FAILURE = () => new Response("開始できませんでした", { status: 500 });
 
 function renderRuntime() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   const store = createStore();
 
   function Wrapper() {

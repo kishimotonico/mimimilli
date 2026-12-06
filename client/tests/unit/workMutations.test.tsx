@@ -1,6 +1,4 @@
-import { createElement, type ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyDlsiteState, workspacePath, type Work } from "@mimimilli/shared";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
@@ -14,6 +12,8 @@ import {
   useUnregisterWorkMutation,
   type ActiveListCacheHandler,
 } from "../../src/entities/work/model/workMutations";
+import { createTestQueryClient } from "../helpers/render";
+import { providersWrapper } from "../helpers/render";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -51,15 +51,12 @@ function makeWork(id: string): Work {
 }
 
 function setup() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Infinity });
   queryClient.setQueryData(WORK_QUERY_KEYS.detail("w1"), makeWork("w1"));
   for (const key of [activeKey, otherKey, smartKey]) {
     queryClient.setQueryData(key, structuredClone(emptyPages));
   }
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+  const wrapper = providersWrapper({ queryClient });
   const isInvalidated = (key: readonly unknown[]) =>
     queryClient.getQueryState(key)?.isInvalidated === true;
   return { queryClient, wrapper, isInvalidated };

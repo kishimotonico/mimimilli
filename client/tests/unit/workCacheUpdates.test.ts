@@ -41,6 +41,7 @@ import {
   updateCachesAfterSourceEdit,
   updateCachesAfterUnregistration,
 } from "../../src/entities/work/model/workCacheUpdates";
+import { createTestQueryClient } from "../helpers/render";
 
 beforeEach(() => {
   mockApi({ "GET /api/scan/candidates": { scanCompleted: true, candidates: [] } });
@@ -118,9 +119,7 @@ const KEYS = {
 type KeyName = keyof typeof KEYS;
 
 function seededClient(): QueryClient {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Infinity });
   queryClient.setQueryData(KEYS.detail1, makeWork());
   queryClient.setQueryData(KEYS.source1, makeSnapshot("w1", "作品"));
   queryClient.setQueryData(KEYS.detail2, makeWork({ id: "w2" }));
@@ -335,7 +334,7 @@ describe("bookmark の必須更新", () => {
 
 describe("初回の取得の途中で作品が変わったとき", () => {
   it("件数は進行中の古い応答でなく、変更後の値で取り直される", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     let served = 0;
     const resolvers: Array<(counts: Record<string, number>) => void> = [];
     const observer = new QueryObserver(queryClient, {
@@ -370,7 +369,7 @@ describe("件数の取得", () => {
         return new Promise(() => {});
       },
     });
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     const observer = new QueryObserver(queryClient, smartFolderCountsQueryOptions);
     const unsubscribe = observer.subscribe(() => {});
     await vi.waitFor(() => expect(signal).toBeDefined());
@@ -398,7 +397,7 @@ describe("購読が外れたときの取得の中断", () => {
         ]),
       ),
     );
-    const observer = new QueryObserver(new QueryClient(), options);
+    const observer = new QueryObserver(createTestQueryClient(), options);
     const unsubscribe = observer.subscribe(() => {});
     await vi.waitFor(() => expect(signal).toBeDefined());
     unsubscribe();
@@ -417,7 +416,7 @@ describe("購読が外れたときの取得の中断", () => {
 
 describe("invalidateFresh", () => {
   it("observer の無い取得（fetchQuery）は取り消さない", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     let resolve!: (value: string) => void;
     const fetching = queryClient.fetchQuery({
       queryKey: ["scan", "last"],

@@ -1,14 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { AnimatePresence } from "motion/react";
 import { describe, expect, it, vi } from "vitest";
 import { apiError, mockApi, type ApiRoutes } from "../helpers/api";
 import WorkBulkTagDialog from "../../src/widgets/work-list/ui/WorkBulkTagDialog";
+import { createTestQueryClient } from "../helpers/render";
 
 function setup(routes: ApiRoutes, onSelect = vi.fn()) {
   mockApi({ "GET /api/tags": ["耳かき"], ...routes });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createTestQueryClient();
   render(
     <QueryClientProvider client={client}>
       <AnimatePresence>

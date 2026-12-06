@@ -13,6 +13,7 @@ import { apiError, mockApi } from "../helpers/api";
 import { createSmartFolderQueryClient, defaultSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
 import { nt } from "../helpers/tag";
+import { createTestQueryClient } from "../helpers/render";
 
 function useNavigation() {
   return { ...useLibraryViewState(), ...useLibraryActions() };
@@ -48,7 +49,7 @@ describe("LibraryNavigationProvider", () => {
       "GET /api/smart-folders": () =>
         apiError(500, "internal", "保存済みの行を読めません。ID: sf-x"),
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const { result } = renderHook(() => useNavigation(), { wrapper: wrapperOf(queryClient) });
 
     await waitFor(() => expect(result.current.foldersStatus).toBe("error"));
@@ -63,7 +64,7 @@ describe("LibraryNavigationProvider", () => {
           ? apiError(500, "internal", "保存済みの行を読めません。ID: sf-x")
           : defaultSmartFolders(),
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const { result } = renderHook(() => useNavigation(), { wrapper: wrapperOf(queryClient) });
     await waitFor(() => expect(result.current.foldersStatus).toBe("ready"));
 
@@ -80,7 +81,7 @@ describe("LibraryNavigationProvider", () => {
       "GET /api/smart-folders": () =>
         fail ? Promise.reject(new TypeError("network")) : defaultSmartFolders(),
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const { result } = renderHook(() => useNavigation(), { wrapper: wrapperOf(queryClient) });
     await waitFor(() => expect(result.current.foldersStatus).toBe("ready"));
 

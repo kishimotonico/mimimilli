@@ -2,7 +2,7 @@
 import { createElement, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UrlEntry, Work, WorkEditSnapshot } from "@mimimilli/shared";
 import { WorkPage } from "../../src/features/work-page/ui/WorkPage";
@@ -32,6 +32,7 @@ import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRun
 import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 import { toastRequests } from "../helpers/toasts";
+import { createTestQueryClient } from "../helpers/render";
 
 const official: UrlEntry = { label: "公式", url: "https://example.com/official" };
 
@@ -94,9 +95,7 @@ function installApi(overrides: ApiRoutes = {}) {
 }
 
 function renderPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
@@ -313,9 +312,7 @@ describe("作品ページの切り替え", () => {
     });
     const store = createStore();
     seedAppMode(store, { workPage: "w1" });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
     // 読み込み中の表示を挟むとそれだけで作品ページが外れるので、移る先は読み込み済みにしておく
     queryClient.setQueryData(workDetailQueryOptions("w2").queryKey, {
@@ -352,9 +349,7 @@ describe("作品ページの保存の完了", () => {
     });
     const store = createStore();
     seedAppMode(store, { workPage: "w1" });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
     render(
       <QueryClientProvider client={queryClient}>

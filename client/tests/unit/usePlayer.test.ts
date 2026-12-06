@@ -19,6 +19,7 @@ import type { ResolvedTrack, Track, Work } from "../../src/entities/work/model";
 import { PLAYER_PLAYBACK_PREFS_KEY } from "../../src/entities/player/model/playerPlaybackPrefs";
 import { apiError, apiNoContent, apiResponse, mockApi, type ApiMock } from "../helpers/api";
 import { buildSettings, buildWork, buildWorkListItem } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 let api: ApiMock;
 
@@ -107,7 +108,7 @@ function latestAudio() {
 
 function makeWrapper({
   strict = false,
-  queryClient = new QueryClient(),
+  queryClient = createTestQueryClient(),
   store = createStore(),
   withRuntime = true,
 }: {
@@ -137,7 +138,7 @@ function makeWrapperWithToast(store: ReturnType<typeof createStore> = createStor
   return function Wrapper({ children }: { children: ReactNode }) {
     return createElement(
       QueryClientProvider,
-      { client: new QueryClient() },
+      { client: createTestQueryClient() },
       createElement(
         JotaiProvider,
         { store },
@@ -230,7 +231,7 @@ describe("usePlayer adapters", () => {
   it("PlayerRuntime アンマウントで capabilities 登録が解除される", () => {
     let actions: ReturnType<typeof usePlayerActions> | undefined;
     let hideRuntime: (() => void) | undefined;
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
 
     function RuntimeMount() {
       usePlayerRuntime();
@@ -286,7 +287,7 @@ describe("usePlayer adapters", () => {
     let actions: ReturnType<typeof usePlayerActions> | undefined;
     let hideRuntime: (() => void) | undefined;
     let showRuntime: (() => void) | undefined;
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
 
     function RuntimeMount() {
       usePlayerRuntime();
@@ -523,7 +524,7 @@ describe("usePlayer adapters", () => {
       playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
       resume: { playlistId, trackId: track.id, offsetSec: 42 },
     });
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), resumableWork);
     const { result } = renderHook(() => usePlayerWithClock(), {
       wrapper: makeWrapper({ queryClient }),
@@ -561,7 +562,7 @@ describe("usePlayer adapters", () => {
       playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
       resume: { playlistId, trackId: track.id, offsetSec: 42 },
     });
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), resumableWork);
     const { result } = renderHook(() => usePlayerWithClock(), {
       wrapper: makeWrapper({ queryClient }),
@@ -579,7 +580,7 @@ describe("usePlayer adapters", () => {
   });
 
   it("再生を始めると、サーバーが返した最終再生日時が作品の詳細に入る", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), buildWork({ id: work.id }));
     const { result } = renderHook(() => usePlayerWithClock(), {
       wrapper: makeWrapper({ queryClient }),
