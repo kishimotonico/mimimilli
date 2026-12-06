@@ -17,9 +17,13 @@ function buildMigrationsDirBefore(destDir: string): void {
   const journal = JSON.parse(readFileSync(journalPath, "utf-8")) as {
     entries: Array<{ tag: string }>;
   };
-  rmSync(join(destDir, `${TAG}.sql`), { force: true });
-  rmSync(join(destDir, "meta", "0017_snapshot.json"), { force: true });
-  journal.entries = journal.entries.filter((entry) => entry.tag !== TAG);
+  const start = journal.entries.findIndex((entry) => entry.tag === TAG);
+  assert.ok(start >= 0, `migration ${TAG} がjournalにありません`);
+  for (const { tag } of journal.entries.slice(start)) {
+    rmSync(join(destDir, `${tag}.sql`));
+    rmSync(join(destDir, "meta", `${tag.slice(0, 4)}_snapshot.json`));
+  }
+  journal.entries = journal.entries.slice(0, start);
   writeFileSync(journalPath, JSON.stringify(journal, null, 2));
 }
 
