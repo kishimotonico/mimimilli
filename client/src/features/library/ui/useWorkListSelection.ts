@@ -4,7 +4,7 @@ import type { WorkListItem } from "@mimimilli/shared";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { useToast } from "../../../shared/ui/useToast";
-import type { WorkIdsSource } from "../model/useLibraryQueries";
+import type { WorkIdsSource } from "./workResultsProps";
 import type { ListNavMoveOptions } from "../../../shared/ui/useListKeyboardNav";
 import { useWorkSelection } from "../model/useWorkSelection";
 

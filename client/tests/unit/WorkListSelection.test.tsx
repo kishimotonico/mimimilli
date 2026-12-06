@@ -14,7 +14,7 @@ import {
   folderWorksParams,
   viewSelectionScopeKey,
 } from "../../src/features/library/model/folderWorksRequest";
-import type { WorkIdsSource } from "../../src/features/library/model/useLibraryQueries";
+import type { WorkIdsSource } from "../../src/features/library/ui/workResultsProps";
 import { workSelectionAtom } from "../../src/features/library/model/workSelectionAtoms";
 import { useReconcileWorkSelection } from "../../src/features/library/model/useWorkSelection";
 import { buildWorksView } from "./fixtures/libraryNav";

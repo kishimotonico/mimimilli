@@ -12,12 +12,11 @@ import {
   useLibraryActions,
   useLibraryViewSelect,
 } from "../../../entities/library/model/useLibraryNavigation";
+import { LIBRARY_ROOT_LABEL } from "../../../entities/library/rootLabel";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { arrayEqual } from "../../../shared/lib/shallowEqual";
 import GroupValuePopover from "./GroupValuePopover";
-
-export const LIBRARY_ROOT_LABEL = "ライブラリ";
 
 interface BreadcrumbState {
   breadcrumb: readonly string[];

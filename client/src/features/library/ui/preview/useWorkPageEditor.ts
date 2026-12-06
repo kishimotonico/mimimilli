@@ -33,6 +33,7 @@ import {
   type UrlOperation,
 } from "../../model/workInlineEdit";
 import { sourceCommandBlockMessage } from "./WorkSourcePatchBlockedNotice";
+import type { SaveResult, WorkTagsEditing } from "./WorkTags";
 
 export const SOURCE_CHANGED_MESSAGE =
   "作品データが他で更新されました。最新の内容を読み込んだので、もう一度保存してください。";
@@ -43,16 +44,6 @@ export const BACKGROUND_VIEWS = { awaitViews: false } as const;
 const URL_UNDO_LOST_MESSAGE = "関連URLが他で変更されたため元に戻せませんでした。";
 const TITLE_UNDO_LOST_MESSAGE = "タイトルが他で変更されたため元に戻せませんでした。";
 const TAG_UNDO_LOST_MESSAGE = "タグが他で変更されたため元に戻せませんでした。";
-
-/**
- * 保存の結果。busy は別の保存中で受け付けなかった、blocked は正本が読めず編集を止めた。
- * failed の conflict は、基準にした値が他で変わっていた（409 や、取り消す相手が見つからない）
- */
-export type SaveResult =
-  | { status: "saved" }
-  | { status: "busy" }
-  | { status: "blocked"; message: string }
-  | { status: "failed"; message: string; conflict: boolean };
 
 /** runCommand の結果。done は送った操作の戻り値を持つ */
 export type CommandResult<T> =
@@ -82,19 +73,6 @@ export function sourceSaveErrorMessage(cause: unknown, fallback: string): string
   return isSourceChanged(cause)
     ? SOURCE_CHANGED_MESSAGE
     : sourceMutationErrorMessage(cause, fallback);
-}
-
-export interface WorkTagsEditing {
-  canEdit: boolean;
-  /** 保存中。入口は押せない見た目にし、フォーカスは残す */
-  isSaving: boolean;
-  suggestions: string[];
-  confirmingRemoveTag: NormalizedTag | null;
-  addTag: (raw: string) => Promise<SaveResult>;
-  /** 保護タグなら確認待ちにして null を返す（外すのは confirmRemoveTag） */
-  requestRemoveTag: (tag: NormalizedTag) => Promise<SaveResult | null>;
-  confirmRemoveTag: () => Promise<SaveResult>;
-  cancelRemoveTag: () => void;
 }
 
 export interface WorkPageEditor {

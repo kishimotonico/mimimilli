@@ -7,10 +7,33 @@ import { useTagPrefixes } from "../../../../entities/tag/useTagPrefixes";
 import { tagPrefixDefinition } from "../../../../entities/tag/tagPrefixDefinition";
 import ConfirmDialog from "../../../../shared/ui/dialog/ConfirmDialog";
 import { TagAddPopover } from "./TagAddPopover";
-import type { SaveResult, WorkTagsEditing } from "./useWorkPageEditor";
 
 // 先頭に出すタグの数。残りは「+N」を押すと全部出る。
 const COLLAPSED_TAG_LIMIT = 8;
+
+/**
+ * 保存の結果。busy は別の保存中で受け付けなかった、blocked は正本が読めず編集を止めた。
+ * failed の conflict は、基準にした値が他で変わっていた（409 や、取り消す相手が見つからない）
+ */
+export type SaveResult =
+  | { status: "saved" }
+  | { status: "busy" }
+  | { status: "blocked"; message: string }
+  | { status: "failed"; message: string; conflict: boolean };
+
+/** タグを編集する側（作品ページの編集フック）が渡す操作。右ペインは渡さない */
+export interface WorkTagsEditing {
+  canEdit: boolean;
+  /** 保存中。入口は押せない見た目にし、フォーカスは残す */
+  isSaving: boolean;
+  suggestions: string[];
+  confirmingRemoveTag: NormalizedTag | null;
+  addTag: (raw: string) => Promise<SaveResult>;
+  /** 保護タグなら確認待ちにして null を返す（外すのは confirmRemoveTag） */
+  requestRemoveTag: (tag: NormalizedTag) => Promise<SaveResult | null>;
+  confirmRemoveTag: () => Promise<SaveResult>;
+  cancelRemoveTag: () => void;
+}
 
 interface WorkTagsProps {
   work: Work;

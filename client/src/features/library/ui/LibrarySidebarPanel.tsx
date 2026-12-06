@@ -19,7 +19,7 @@ import { formatDuration } from "../../../shared/lib/format";
 import { smartFolderDialogAtom } from "../model/atoms";
 import { buildFilterTag, type CollectionStatsDisplay } from "../model/libraryPresentation";
 import { buildSidebarRows } from "../model/sidebarRows";
-import type { WorkDropAction } from "../model/workDrag";
+import type { WorkDropAction } from "../model/workDrop";
 import { missingTemplates } from "../model/smartFolderEditing";
 import { useSidebarReorder } from "./useSidebarReorder";
 import { useSidebarWorkDrop } from "./useSidebarWorkDrop";

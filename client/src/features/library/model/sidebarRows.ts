@@ -6,7 +6,7 @@ import {
 } from "@mimimilli/shared";
 import { getSmartFolderIcon } from "../../../entities/library/smartFolderDefinitions";
 import type { IconName } from "../../../shared/ui/Icon";
-import { workDropActionOf, type WorkDropAction } from "./workDrag";
+import { workDropActionOf, type WorkDropAction } from "./workDrop";
 
 export interface SidebarRow {
   id: string;

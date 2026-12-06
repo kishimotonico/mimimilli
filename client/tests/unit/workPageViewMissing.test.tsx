@@ -12,7 +12,7 @@ vi.mock("../../src/entities/library/model/useLibraryNavigation", () => ({
   useLibraryActions: () => ({ clickTag: vi.fn() }),
   useLibraryView: () => null,
 }));
-vi.mock("../../src/features/library/model/useLibraryQueries", () => ({
+vi.mock("../../src/features/library/model/useLibraryBookmarkMutation", () => ({
   useLibraryBookmarkMutation: () => ({}),
 }));
 

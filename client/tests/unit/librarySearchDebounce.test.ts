@@ -6,10 +6,8 @@ import { act, render, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  useLibraryDebouncedSearchQuery,
-  useSuspenseLibraryWorks,
-} from "../../src/features/library/model/useLibraryQueries";
+import { useLibraryDebouncedSearchQuery } from "../../src/features/library/model/useLibraryDebouncedSearchQuery";
+import { useSuspenseLibraryWorks } from "../../src/features/library/model/useLibraryQueries";
 import { buildWorksView } from "./fixtures/libraryNav";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorksPage } from "../helpers/builders";

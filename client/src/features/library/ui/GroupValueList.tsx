@@ -5,7 +5,8 @@ import type { GroupBy, GroupSortId, GroupValueItem, TagPrefix } from "@mimimilli
 import { getGroupByIcon, getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
 import { buildGroupValueDisplayRows } from "../model/groupValueDisplayRows";
-import { libraryTileSizeAtom, libraryViewModeAtom } from "../model/atoms";
+import { libraryViewModeAtom } from "../model/atoms";
+import { workTileSizeAtom } from "../model/workGridAtoms";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import GroupValueRows, { GroupValueRowsHeader } from "./GroupValueRows";
 import GroupValueGrid from "./GroupValueGrid";
@@ -50,7 +51,7 @@ export default function GroupValueList({
   emptyState,
 }: GroupValueListProps) {
   const viewMode = useAtomValue(libraryViewModeAtom);
-  const tileSize = useAtomValue(libraryTileSizeAtom);
+  const tileSize = useAtomValue(workTileSizeAtom);
 
   // コンテキスト検索（ADR-0012 §6）: 表示中の値に対するクライアント側の絞り込み。
   // 全体検索（URL の q=）とは別 state で、URL には載せずグループ分けの切り替えでリセットする。

@@ -10,8 +10,8 @@ import {
 } from "../../../entities/library/model/useLibraryNavigation";
 import { libraryViewModeAtom } from "../model/atoms";
 import { buildEmptyWorksMessage } from "../model/emptyWorks";
+import { useLibraryDebouncedSearchQuery } from "../model/useLibraryDebouncedSearchQuery";
 import {
-  useLibraryDebouncedSearchQuery,
   useLibrarySupportingQueries,
   useLibraryWorkIds,
   useLibraryWorksSummary,

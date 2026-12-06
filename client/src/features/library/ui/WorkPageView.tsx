@@ -15,7 +15,7 @@ import {
   useLibraryActions,
   useLibraryView,
 } from "../../../entities/library/model/useLibraryNavigation";
-import { useLibraryBookmarkMutation } from "../model/useLibraryQueries";
+import { useLibraryBookmarkMutation } from "../model/useLibraryBookmarkMutation";
 import { useUnregisterWorkMutation } from "../../../entities/work/model/workMutations";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { WorkPage } from "./preview/WorkPage";

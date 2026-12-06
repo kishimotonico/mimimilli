@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
-import type { WorkListItem } from "@mimimilli/shared";
-import type { WorkIdsSource } from "../model/useLibraryQueries";
+import type { WorkIdsResponse, WorkListItem } from "@mimimilli/shared";
+
+/** 表示中の一覧の全件の作品IDと、そのうちお気に入りの作品ID */
+export interface WorkIdsSource {
+  /** 取り直しが済んだ結果。無効の間・取得中（無効化のあとの古い結果を含む）は undefined */
+  data: WorkIdsResponse | undefined;
+  /** 呼んだ時点の全件を取り直して返す */
+  fetchAll: () => Promise<WorkIdsResponse>;
+}
 
 /** 次ページ読み込み関連 */
 export interface WorkResultsPagination {

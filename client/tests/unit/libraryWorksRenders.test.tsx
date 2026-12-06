@@ -8,10 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LibraryView from "../../src/features/library/ui/LibraryView";
 import { LibraryBulkActionsProvider } from "../../src/features/library/ui/LibraryBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
-import {
-  libraryGridLayoutModeAtom,
-  libraryViewModeAtom,
-} from "../../src/features/library/model/atoms";
+import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
+import { workGridLayoutModeAtom } from "../../src/features/library/model/workGridAtoms";
 import type { GridLayoutMode, ViewMode } from "../../src/entities/library/types";
 import { mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
@@ -95,7 +93,7 @@ async function renderLibrary(options: { viewMode: ViewMode; layout: GridLayoutMo
   );
   const store = createStore();
   store.set(libraryViewModeAtom, options.viewMode);
-  store.set(libraryGridLayoutModeAtom, options.layout);
+  store.set(workGridLayoutModeAtom, options.layout);
   seedLibraryRoute(store, { folderId: "all" });
   render(
     <QueryClientProvider client={createSmartFolderQueryClient()}>

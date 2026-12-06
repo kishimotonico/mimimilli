@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import type { NormalizedTag, Work } from "@mimimilli/shared";
 import type { ResolvedLibraryView } from "../../../../entities/library/resolveLibraryView";
-import { useLibraryBookmarkMutation } from "../../model/useLibraryQueries";
+import { useLibraryBookmarkMutation } from "../../model/useLibraryBookmarkMutation";
 import { useUnregisterWorkMutation } from "../../../../entities/work/model/workMutations";
 import { useUnregisterAftermath } from "../useUnregisterAftermath";
 import { WorkPane } from "./WorkPane";

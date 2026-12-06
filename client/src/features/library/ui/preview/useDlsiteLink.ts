@@ -30,9 +30,9 @@ import {
   SAVING_BUSY_MESSAGE,
   sourceSaveErrorMessage,
   type CommandResult,
-  type SaveResult,
   type WorkPageEditor,
 } from "./useWorkPageEditor";
+import type { SaveResult } from "./WorkTags";
 
 const DLSITE_UNDO_LOST_MESSAGE =
   "DLsite情報の適用のあとに作品データが変わったため元に戻せませんでした。";

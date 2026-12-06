@@ -11,7 +11,7 @@ import {
   useLibraryViewSelect,
 } from "../../../entities/library/model/useLibraryNavigation";
 import { arrayEqual } from "../../../shared/lib/shallowEqual";
-import { LIBRARY_ROOT_LABEL } from "./LibraryBreadcrumbs";
+import { LIBRARY_ROOT_LABEL } from "../../../entities/library/rootLabel";
 
 interface HeldCrumbs {
   breadcrumb: readonly string[];

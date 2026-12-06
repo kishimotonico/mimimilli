@@ -3,7 +3,8 @@ import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
 import { useLatest } from "../../../shared/lib/useLatest";
-import { workDragIds, type WorkDropAction } from "../model/workDrag";
+import { workDragIds } from "../model/workDrag";
+import type { WorkDropAction } from "../model/workDrop";
 
 /** 行のドロップ先が getData で渡すもの */
 export function workDropTargetData(action: WorkDropAction): Record<string, unknown> {

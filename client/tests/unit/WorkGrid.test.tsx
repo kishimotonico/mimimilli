@@ -6,9 +6,9 @@ import type { WorkListItem } from "@mimimilli/shared";
 import WorkGrid from "../../src/features/library/ui/WorkGrid";
 import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
 import {
-  libraryGridLayoutModeAtom,
-  libraryTileSizeAtom,
-} from "../../src/features/library/model/atoms";
+  workGridLayoutModeAtom,
+  workTileSizeAtom,
+} from "../../src/features/library/model/workGridAtoms";
 import type { GridLayoutMode } from "../../src/entities/library/types";
 import { seedLibraryRoute } from "../helpers/route";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
@@ -69,8 +69,8 @@ function renderWorkGrid({
   gridLayoutMode = "square",
 }: RenderWorkGridOptions = {}) {
   const store = createStore();
-  store.set(libraryTileSizeAtom, tileSize);
-  store.set(libraryGridLayoutModeAtom, gridLayoutMode);
+  store.set(workTileSizeAtom, tileSize);
+  store.set(workGridLayoutModeAtom, gridLayoutMode);
   seedLibraryRoute(store, { selectedWorkId: overrides.selectedWorkId ?? null });
 
   const result = render(
@@ -177,8 +177,8 @@ describe("WorkGrid virtual scrolling", () => {
 
   it("再生中の作品タイルに再生インジケーターを表示する", async () => {
     const store = createStore();
-    store.set(libraryTileSizeAtom, 160);
-    store.set(libraryGridLayoutModeAtom, "square");
+    store.set(workTileSizeAtom, 160);
+    store.set(workGridLayoutModeAtom, "square");
     setPlayingWork(store, "work-3", { isPlaying: true });
     render(
       <Provider store={store}>
@@ -192,8 +192,8 @@ describe("WorkGrid virtual scrolling", () => {
 
   it("一時停止中は再生インジケーターのアクセシブル名が切り替わる", async () => {
     const store = createStore();
-    store.set(libraryTileSizeAtom, 160);
-    store.set(libraryGridLayoutModeAtom, "square");
+    store.set(workTileSizeAtom, 160);
+    store.set(workGridLayoutModeAtom, "square");
     setPlayingWork(store, "work-3", { isPlaying: false });
     render(
       <Provider store={store}>

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
-import { libraryGridLayoutModeAtom, libraryTileSizeAtom } from "../model/atoms";
+import { workGridLayoutModeAtom, workTileSizeAtom } from "../model/workGridAtoms";
 import {
   playerIsPlayingOrLoadingAtom,
   playingWorkIdAtom,
@@ -53,8 +53,8 @@ export default function WorkGrid({
   const dragSource = useWorkDragSource(works);
   const playingWorkId = useAtomValue(playingWorkIdAtom) ?? null;
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
-  const [tileSize, setTileSize] = useAtom(libraryTileSizeAtom);
-  const gridLayoutMode = useAtomValue(libraryGridLayoutModeAtom);
+  const [tileSize, setTileSize] = useAtom(workTileSizeAtom);
+  const gridLayoutMode = useAtomValue(workGridLayoutModeAtom);
   const safeTileSize = clampTileSize(tileSize);
   const paneRef = useRef<HTMLElement>(null);
   const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);

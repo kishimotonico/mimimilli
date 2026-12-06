@@ -10,30 +10,17 @@ import {
   useQueryClient,
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
-import { WORKS_DEFAULT_PAGE_SIZE, type WorkIdsResponse, type WorksPage } from "@mimimilli/shared";
+import { WORKS_DEFAULT_PAGE_SIZE, type WorksPage } from "@mimimilli/shared";
 import { getSmartFolderWorkIds, getSmartFolderWorks } from "../../../entities/smart-folder/api";
 import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
 import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
-import { useDebouncedValue } from "../../../shared/lib/useDebouncedValue";
-import { useBookmarkWorkMutation } from "../../../entities/work/model/workMutations";
 import { missingWorksCountQueryOptions } from "../../../entities/work/missingWorksCountQueryOptions";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
-import { folderWorksKey, folderWorksParams, viewListScopeKey } from "./folderWorksRequest";
-import { bookmarkActiveListHandler } from "./workPatchInvalidation";
+import { folderWorksKey, folderWorksParams } from "./folderWorksRequest";
+import type { WorkIdsSource } from "../ui/workResultsProps";
 import { NO_GROUP_VALUES, useGroupValuesQuery } from "./useGroupValuesQuery";
-
-/** 表示中の一覧の全件の作品IDと、そのうちお気に入りの作品ID */
-export interface WorkIdsSource {
-  /** 取り直しが済んだ結果。無効の間・取得中（無効化のあとの古い結果を含む）は undefined */
-  data: WorkIdsResponse | undefined;
-  /** 呼んだ時点の全件を取り直して返す */
-  fetchAll: () => Promise<WorkIdsResponse>;
-}
-
-/** 検索クエリのデバウンス時間。1文字ごとの全件検索発行を間引く */
-const SEARCH_DEBOUNCE_MS = 250;
 
 interface WorksPageParam {
   page: number;
@@ -145,13 +132,6 @@ export function useLibraryWorkIds(
   };
 }
 
-/** 作品クエリのキーに渡す検索語。Suspense境界の外で維持して連続入力を間引く。
- *  間引くのは同じ範囲（scopeKey）の中の打鍵だけ。範囲が変わる描画と空への変更は同じ描画で反映し、
- *  前の検索語で別の一覧を取りに行かない */
-export function useLibraryDebouncedSearchQuery(searchQuery: string, scopeKey: string) {
-  return useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS, searchQuery === "", scopeKey);
-}
-
 /** 開いているスマートフォルダー自身の値一覧（グループ分け）。値一覧のときだけ取得し、今のチップと検索語をかける。
  *  検索語は作品一覧と同じく間引いた値を使う */
 function useFolderGroupValuesQuery(view: ResolvedLibraryView, debouncedSearchQuery: string) {
@@ -191,18 +171,6 @@ export function useLibrarySupportingQueries(
     isTagPrefixesError,
     refetchTagPrefixes,
   };
-}
-
-/** 作品のブックマーク。表示中の一覧は画面側で揃え、その一覧の再取得を省く。
- *  view は一覧が揃うまで null（揃える一覧が無い） */
-export function useLibraryBookmarkMutation(view: ResolvedLibraryView | null, searchQuery: string) {
-  const debouncedSearchQuery = useLibraryDebouncedSearchQuery(
-    searchQuery,
-    view ? viewListScopeKey(view) : "",
-  );
-  return useBookmarkWorkMutation({
-    activeList: view ? bookmarkActiveListHandler(view, debouncedSearchQuery) : null,
-  });
 }
 
 /** エラー一覧表示中だけ、missing件数を取得する（一括登録解除の導線・確認ダイアログ用） */
