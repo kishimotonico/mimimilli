@@ -94,7 +94,8 @@ export function dropLibraryGroup(route: AppRoute, folderId: string): LibraryRout
 }
 
 /** 保持しているライブラリを、スマートフォルダー一覧に合わせて書き戻す（補正）。存在しないスマートフォルダーは
- *  「すべて」へ、今のグループ分けの形に合わない group は落とす。チップ・検索語・並びは保つ */
+ *  「すべて」へ、今のグループ分けの形に合わない group は落とす。グループ分けがあって値を選んでいない
+ *  （値一覧の）ときは、一覧が出ないので保持した作品の選択も外す。チップ・検索語・並びは保つ */
 export function normalizeLibraryFolder(
   route: AppRoute,
   folders: readonly SmartFolder[],
@@ -102,13 +103,17 @@ export function normalizeLibraryFolder(
   const { library } = route;
   const folder = folders.find((item) => item.id === library.folderId);
   if (folder === undefined) return { ...library, folderId: ALL_SMART_FOLDER_ID, group: null };
+  let next = library;
   if (
-    library.group !== null &&
-    (folder.groupBy === null || normalizeGroupValue(folder.groupBy, library.group) === null)
+    next.group !== null &&
+    (folder.groupBy === null || normalizeGroupValue(folder.groupBy, next.group) === null)
   ) {
-    return { ...library, group: null };
+    next = { ...next, group: null };
   }
-  return null;
+  if (folder.groupBy !== null && next.group === null && next.workSelection !== null) {
+    next = { ...next, workSelection: null };
+  }
+  return next === library ? null : next;
 }
 
 /** サイドバーのクイックオーバーレイから、グループの値の作品一覧へ入る */
@@ -242,12 +247,6 @@ export function searchLibraryInAll(route: AppRoute): Transition {
 export function backToLibraryValueList(route: AppRoute): Transition | null {
   if (route.library.group === null) return null;
   return { route: withLibrary(route, { group: null, selectedWorkId: null }) };
-}
-
-/** 保持している作品の選択（アンカー・カーソル・2件以上）を外す（補正）。`?work=` の1件は残す */
-export function dropLibraryWorkSelection(route: AppRoute): LibraryRoute | null {
-  const { library } = route;
-  return library.workSelection === null ? null : { ...library, workSelection: null };
 }
 
 /** 作品の選択を next に合わせる（補正）。履歴は積まない */
