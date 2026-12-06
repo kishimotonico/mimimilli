@@ -7,16 +7,19 @@ import {
 import {
   appRouteCodec,
   createInitialAppRoute,
+  normalizeAppRoute,
   type AppMode,
   type AppRoute,
   type LibraryRoute,
   type SwitchableAppMode,
 } from "./appRoute";
 
-export const appRouteStore = createRouteStore<AppRoute>(() =>
-  appRouteCodec
-    .parse(window.location.href, readHistoryEntryState(window.history.state))
-    .apply(createInitialAppRoute()),
+export const appRouteStore = createRouteStore<AppRoute>(
+  () =>
+    appRouteCodec
+      .parse(window.location.href, readHistoryEntryState(window.history.state))
+      .apply(createInitialAppRoute()),
+  normalizeAppRoute,
 );
 
 export const appRouteAtom = appRouteStore.routeAtom;

@@ -12,14 +12,11 @@ import { smartFolderWorkIdsQueryOptions } from "../../src/entities/smart-folder/
 import {
   folderWorksKey,
   folderWorksParams,
-  workSelectionScopeKey,
+  viewSelectionScopeKey,
 } from "../../src/features/library/model/folderWorksRequest";
 import type { WorkIdsSource } from "../../src/features/library/model/useLibraryQueries";
 import { workSelectionAtom } from "../../src/features/library/model/workSelectionAtoms";
-import {
-  useReconcileWorkSelection,
-  useWorkSelectionLifecycle,
-} from "../../src/features/library/model/useWorkSelection";
+import { useReconcileWorkSelection } from "../../src/features/library/model/useWorkSelection";
 import { buildWorksView } from "./fixtures/libraryNav";
 import { buildWorkListItem } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
@@ -65,14 +62,13 @@ afterEach(() => {
   clearResizeObservers();
 });
 
-/** LibraryViewBody と同じく、選択の寿命と積を一覧の外で回す */
+/** LibraryViewBody と同じく、選択と全件ID一覧との積を一覧の外で回す */
 function Harness({ workIds, view }: { workIds: WorkIdsSource; view: ResolvedLibraryView }) {
-  useWorkSelectionLifecycle("k");
   useReconcileWorkSelection(workIds.data?.ids);
   return (
     <WorkListPane
       works={works}
-      selectionScopeKey={workSelectionScopeKey(view)}
+      selectionScopeKey={viewSelectionScopeKey(view)}
       worksQueryKey="k"
       pagination={{ hasNextPage: false }}
       emptyState={null}

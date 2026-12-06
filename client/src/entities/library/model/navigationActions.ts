@@ -20,8 +20,8 @@ import {
   reshuffleLibrarySeed,
   searchLibraryInAll,
   selectLibraryGroupValue,
-  selectLibraryWork,
-  setLibrarySelectedWork,
+  selectLibraryWorks,
+  setLibraryWorkSelection,
   setLibraryGroupSort,
   setLibrarySearchQuery,
   setLibrarySort,
@@ -35,7 +35,7 @@ export const openLibraryTagAtom = appRouteAction(openLibraryTag);
 export const addLibraryTagAtom = appRouteAction(addLibraryTag);
 export const removeLibraryTagAtom = appRouteAction(removeLibraryTag);
 export const clearLibraryTagsAtom = appRouteAction(clearLibraryTags);
-export const selectLibraryWorkAtom = appRouteAction(selectLibraryWork);
+export const selectLibraryWorksAtom = appRouteAction(selectLibraryWorks);
 export const setLibrarySortAtom = appRouteAction(setLibrarySort);
 export const setLibraryGroupSortAtom = appRouteAction(setLibraryGroupSort);
 export const reshuffleLibrarySeedAtom = appRouteAction(reshuffleLibrarySeed);
@@ -60,5 +60,5 @@ export const dropLibraryGroupAtom = appRouteCorrection(dropLibraryGroup);
 export const deselectLibraryWorkAtom = appRouteCorrection(deselectLibraryWork);
 /** 登録解除した作品が選択中のときだけ選択を外す */
 export const deselectUnregisteredWorkAtom = appRouteCorrection(deselectLibraryWorkIfSelected);
-/** 複数選択の増減に合わせた `?work=` の更新。履歴を積まず置き換える */
-export const correctLibrarySelectedWorkAtom = appRouteCorrection(setLibrarySelectedWork);
+/** 作品の選択の補正（複数選択の増減・存在しない作品の除外）。履歴を積まず置き換え、層は動かさない */
+export const correctLibraryWorkSelectionAtom = appRouteCorrection(setLibraryWorkSelection);

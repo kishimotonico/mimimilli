@@ -28,7 +28,7 @@ import { findListEntry } from "./focusListEntry";
 import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
 import { useWorkSelection } from "../model/useWorkSelection";
-import { targetWorkIds } from "../model/workSelection";
+import { targetWorkIds } from "../../../entities/library/workSelection";
 import WorkBulkTagDialog from "./WorkBulkTagDialog";
 import type { WorkBackgroundMenuContext, WorkUnregisterControl } from "./workResultsProps";
 

@@ -2,7 +2,7 @@ import { useCallback, useState, type ComponentProps } from "react";
 import type { NormalizedTag } from "@mimimilli/shared";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useLibraryActions } from "../../../entities/library/model/useLibraryNavigation";
-import { workSelectionScopeKey } from "../model/folderWorksRequest";
+import { viewSelectionScopeKey } from "../model/folderWorksRequest";
 import WorkGrid from "./WorkGrid";
 import WorkListPane from "./WorkListPane";
 import LibraryPreviewSlot from "./LibraryPreviewSlot";
@@ -62,7 +62,7 @@ export default function LibraryResultsPane({
 
   const workResultsProps: WorkResultsProps = {
     works: result.works,
-    selectionScopeKey: workSelectionScopeKey(view),
+    selectionScopeKey: viewSelectionScopeKey(view),
     worksQueryKey,
     isPending,
     dockedBarActive,

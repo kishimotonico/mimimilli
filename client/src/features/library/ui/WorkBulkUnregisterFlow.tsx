@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 import type { WorkListItem } from "@mimimilli/shared";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useLatest } from "../../../shared/lib/useLatest";
-import { workSelectionScopeKey } from "../model/folderWorksRequest";
+import { viewSelectionScopeKey } from "../model/folderWorksRequest";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useWorkSelection } from "../model/useWorkSelection";
 import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
@@ -50,11 +50,11 @@ export default function WorkBulkUnregisterFlow({
   const confirm = async () => {
     running.current = true;
     setOpen(false);
-    const startedKey = workSelectionScopeKey(view);
+    const startedKey = viewSelectionScopeKey(view);
     const commit = afterUnregister(ids);
     const { failedIds } = await bulk.unregister(ids);
     running.current = false;
-    if (mounted.current && workSelectionScopeKey(latest.current.view) === startedKey) {
+    if (mounted.current && viewSelectionScopeKey(latest.current.view) === startedKey) {
       const failed = ids.filter((id) => failedIds.includes(id));
       if (failed[0] !== undefined) moveCursorTo(failed[0]);
       commit(

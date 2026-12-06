@@ -158,7 +158,7 @@ function ValueListResults({
           </div>
         </div>
       </div>
-      <LibrarySelectionEffects view={view} isNoResultsDueToFilter={false} knownIds={undefined} />
+      <LibrarySelectionEffects isNoResultsDueToFilter={false} knownIds={undefined} />
     </>
   );
 }
@@ -219,7 +219,6 @@ function WorksResults({
         </LibraryWorksBoundary>
       </div>
       <LibrarySelectionEffects
-        view={view}
         isNoResultsDueToFilter={isNoResultsDueToFilter}
         knownIds={workIds.data?.ids}
       />

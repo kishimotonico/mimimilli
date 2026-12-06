@@ -52,7 +52,13 @@ export interface RouteStore<R> {
   };
 }
 
-export function createRouteStore<R>(readInitial: () => R): RouteStore<R> {
+/** route の遷移（navigate・履歴からの適用）の結果に常に通す補正。変更が無ければ next をそのまま返す */
+export type RouteNormalize<R> = (current: R, next: R) => R;
+
+export function createRouteStore<R>(
+  readInitial: () => R,
+  normalize: RouteNormalize<R> = (_current, next) => next,
+): RouteStore<R> {
   const baseRouteAtom = atomWithLazy(readInitial);
   const NO_OPS: readonly PendingHistoryOp<R>[] = [];
   const pendingOpsAtom = atom<readonly PendingHistoryOp<R>[]>(NO_OPS);
@@ -63,7 +69,8 @@ export function createRouteStore<R>(readInitial: () => R): RouteStore<R> {
     null,
     (get, set, next: RouteUpdate<R>, options: NavigateOptions = {}) => {
       const current = get(baseRouteAtom);
-      const route = typeof next === "function" ? (next as (current: R) => R)(current) : next;
+      const requested = typeof next === "function" ? (next as (current: R) => R)(current) : next;
+      const route = normalize(current, requested);
       if (route === current) return;
       const write: HistoryWrite = options.replace ? "replace" : "push";
       set(pendingOpsAtom, [...get(pendingOpsAtom), { route, write }]);
@@ -88,7 +95,8 @@ export function createRouteStore<R>(readInitial: () => R): RouteStore<R> {
         (get, set, apply: (current: R) => R, direction: NavigationDirection) => {
           set(pendingOpsAtom, NO_OPS);
           set(directionAtom, direction);
-          set(baseRouteAtom, apply(get(baseRouteAtom)));
+          const current = get(baseRouteAtom);
+          set(baseRouteAtom, normalize(current, apply(current)));
         },
       ),
       pendingOpsAtom,

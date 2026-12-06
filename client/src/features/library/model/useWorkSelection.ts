@@ -1,22 +1,20 @@
-// 作品一覧の選択の React 側の口（ADR-0045）。状態と操作は workSelectionAtoms にあり、
+// 作品一覧の選択の React 側の口（ADR-0045）。状態は route にあり、操作は workSelectionAtoms にあって、
 // nav を持たない部品（右クリックメニュー・ドラッグ元）も useWorkSelection() で使える。
 
 import { useEffect, useMemo } from "react";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import {
   clearWorkSelectionAtom,
   extendWorkSelectionAtom,
   moveWorkSelectionCursorAtom,
   reconcileWorkSelectionAtom,
   replaceWorkSelectionAtom,
-  resetWorkSelectionAtom,
   selectAllWorkSelectionAtom,
   selectOnlyWorkAtom,
   toggleWorkSelectionAtom,
   workSelectionAtom,
-  workSelectionStateAtom,
 } from "./workSelectionAtoms";
-import type { WorkSelection } from "./workSelection";
+import type { WorkSelection } from "../../../entities/library/workSelection";
 
 export interface WorkSelectionApi {
   selection: WorkSelection;
@@ -71,22 +69,4 @@ export function useReconcileWorkSelection(knownIds: readonly string[] | undefine
   useEffect(() => {
     if (known) reconcile(known);
   }, [selection, known, reconcile]);
-}
-
-/** LibraryViewBody が1度だけ呼ぶ。保持した状態が `?work=` と食い違えば解決済みへ直し（古い複数選択を
- *  復活させない）、key が変わったとき・ライブラリの一覧を離れたときに複数選択を捨てる。
- *  URL の `?work=` の単一選択はそのまま残る */
-export function useWorkSelectionLifecycle(key: string): void {
-  const resolved = useAtomValue(workSelectionAtom);
-  const [state, setState] = useAtom(workSelectionStateAtom);
-  const reset = useSetAtom(resetWorkSelectionAtom);
-
-  useEffect(() => {
-    if (resolved !== state) setState(resolved);
-  }, [resolved, state, setState]);
-
-  useEffect(() => {
-    reset();
-  }, [key, reset]);
-  useEffect(() => reset, [reset]);
 }

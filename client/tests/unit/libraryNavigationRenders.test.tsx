@@ -11,9 +11,14 @@ import LibrarySidebar from "../../src/features/library/ui/LibrarySidebar";
 import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
 import {
   openLibraryFolderAtom,
-  selectLibraryWorkAtom,
+  selectLibraryWorksAtom,
   setLibrarySearchQueryAtom,
 } from "../../src/entities/library/model/navigationActions";
+import {
+  EMPTY_WORK_SELECTION,
+  singleWorkSelection,
+  toggleWork,
+} from "../../src/entities/library/workSelection";
 import { mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { seedLibraryRoute } from "../helpers/route";
@@ -72,9 +77,10 @@ describe("ライブラリのナビゲーションの購読範囲", () => {
   it("作品を選んでも、トップバー・サイドバー・パンくず・グリッド操作は描き直されない", async () => {
     const { store, renders } = await renderParts();
 
-    act(() => store.set(selectLibraryWorkAtom, "w1"));
-    act(() => store.set(selectLibraryWorkAtom, "w2"));
-    act(() => store.set(selectLibraryWorkAtom, null));
+    act(() => store.set(selectLibraryWorksAtom, singleWorkSelection("w1")));
+    act(() => store.set(selectLibraryWorksAtom, singleWorkSelection("w2")));
+    act(() => store.set(selectLibraryWorksAtom, toggleWork(singleWorkSelection("w2"), "w3")));
+    act(() => store.set(selectLibraryWorksAtom, EMPTY_WORK_SELECTION));
 
     expect(renders).toEqual({ topBar: 0, sidebar: 0, breadcrumbs: 0, gridControls: 0 });
   });

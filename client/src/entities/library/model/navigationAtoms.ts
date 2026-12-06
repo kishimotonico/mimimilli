@@ -8,6 +8,9 @@ import type { LibraryViewRoute } from "../resolveLibraryView";
 export const libraryRouteAtom = atom((get) => get(appRouteAtom).library);
 
 export const librarySelectedWorkIdAtom = atom((get) => get(libraryRouteAtom).selectedWorkId);
+export const libraryMultiWorkSelectionAtom = atom(
+  (get) => get(libraryRouteAtom).multiWorkSelection,
+);
 export const libraryFolderIdAtom = atom((get) => get(libraryRouteAtom).folderId);
 export const libraryGroupAtom = atom((get) => get(libraryRouteAtom).group);
 

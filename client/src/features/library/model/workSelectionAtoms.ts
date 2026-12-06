@@ -1,49 +1,46 @@
-// 作品一覧の選択（ADR-0045）の atom。単一選択の正は URL の `?work=`、2件以上はここの状態。
+// 作品一覧の選択（ADR-0045）の atom。単一選択は route の `?work=`、2件以上は route の複数選択が正で、
+// どちらも route の遷移が寿命を決める（normalizeAppRoute）。
 // nav を持たない部品（右クリックメニュー・ドラッグ元）も、これらを直接使える。
 
 import { atom } from "jotai";
 import {
-  correctLibrarySelectedWorkAtom,
-  selectLibraryWorkAtom,
+  correctLibraryWorkSelectionAtom,
+  selectLibraryWorksAtom,
 } from "../../../entities/library/model/navigationActions";
-import { libraryRouteAtom } from "../../../entities/library/model/navigationAtoms";
+import {
+  libraryMultiWorkSelectionAtom,
+  librarySelectedWorkIdAtom,
+} from "../../../entities/library/model/navigationAtoms";
 import {
   EMPTY_WORK_SELECTION,
   extendToWork,
   intersectWorkSelection,
   moveWorkCursor,
-  resolveWorkSelection,
   selectAllWorks,
   selectOnlyWork,
+  singleWorkSelection,
   toggleWork,
-  urlWorkIdOfSelection,
   type WorkSelection,
-} from "./workSelection";
+} from "../../../entities/library/workSelection";
 
-/** 保持している状態。`?work=` と食い違うことがあるので、読むときは workSelectionAtom を使う */
-export const workSelectionStateAtom = atom<WorkSelection>(EMPTY_WORK_SELECTION);
-
-/** 今の選択。`?work=` と突き合わせて解決済み */
-export const workSelectionAtom = atom((get) =>
-  resolveWorkSelection(get(workSelectionStateAtom), get(libraryRouteAtom).selectedWorkId),
-);
+/** 今の選択。複数選択があればそれ、無ければ `?work=` の1件 */
+export const workSelectionAtom = atom<WorkSelection>((get) => {
+  const multi = get(libraryMultiWorkSelectionAtom);
+  return multi ?? singleWorkSelection(get(librarySelectedWorkIdAtom));
+});
 
 /** 選択している作品の数。数が変わらない選択の移動では新しい値にならない */
 export const workSelectionCountAtom = atom((get) => get(workSelectionAtom).ids.size);
 
 /** 2件以上選んでいるか */
-export const workSelectionIsMultiAtom = atom((get) => get(workSelectionCountAtom) >= 2);
+export const workSelectionIsMultiAtom = atom((get) => get(libraryMultiWorkSelectionAtom) !== null);
 
 /** 選択を丸ごと置き換える。1件なら `?work=` に載り、0件・2件以上なら外れる。
- *  replaceHistory なら `?work=` の更新で履歴を積まない */
+ *  replaceHistory なら履歴を積まず、集中モードの層も動かさない */
 export const replaceWorkSelectionAtom = atom(
   null,
   (_get, set, next: WorkSelection, replaceHistory: boolean = false) => {
-    set(workSelectionStateAtom, next);
-    set(
-      replaceHistory ? correctLibrarySelectedWorkAtom : selectLibraryWorkAtom,
-      urlWorkIdOfSelection(next),
-    );
+    set(replaceHistory ? correctLibraryWorkSelectionAtom : selectLibraryWorksAtom, next);
   },
 );
 
@@ -91,9 +88,4 @@ export const reconcileWorkSelectionAtom = atom(null, (get, set, known: ReadonlyS
   if (current.ids.size < 2) return;
   const next = intersectWorkSelection(current, known);
   if (next !== current) set(replaceWorkSelectionAtom, next, true);
-});
-
-/** 保持している複数選択を捨てる。`?work=` の単一選択はそのまま残る */
-export const resetWorkSelectionAtom = atom(null, (_get, set) => {
-  set(workSelectionStateAtom, EMPTY_WORK_SELECTION);
 });

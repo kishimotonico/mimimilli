@@ -9,7 +9,7 @@ import type { WorkListItem } from "@mimimilli/shared";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { workDragData, workDragIds } from "../model/workDrag";
-import { targetWorkIds } from "../model/workSelection";
+import { targetWorkIds } from "../../../entities/library/workSelection";
 import { workSelectionAtom } from "../model/workSelectionAtoms";
 import WorkDragPreview, { WORK_DRAG_PREVIEW_LIMIT } from "./WorkDragPreview";
 

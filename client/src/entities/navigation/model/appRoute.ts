@@ -6,6 +6,8 @@ import {
   type GroupSortId,
 } from "@mimimilli/shared";
 import type { SortId } from "../../library/types";
+import type { WorkSelection } from "../../library/workSelection";
+import { workSelectionScopeKey } from "../../library/workSelectionScope";
 import type { RouteCodec, RouteParseResult } from "../../../shared/model/useRouteHistorySync";
 import {
   DEFAULT_LIBRARY_URL_STATE,
@@ -16,7 +18,8 @@ import {
   type NavigationUrlState,
 } from "./navigationUrl";
 
-/** Libraryの状態。sort・groupSort・seed は URL に出さず履歴エントリーの状態に書く（ADR-0041） */
+/** Libraryの状態。sort・groupSort・seed は URL に出さず履歴エントリーの状態に書く（ADR-0041）。
+ *  multiWorkSelection は URL にも履歴エントリーにも書かない */
 export type LibraryRoute = LibraryUrlState & {
   /** 今の並び。null なら既定の並び */
   sort: SortId | null;
@@ -24,6 +27,9 @@ export type LibraryRoute = LibraryUrlState & {
   groupSort: GroupSortId | null;
   /** ランダムの seed。クライアントだけが発行する */
   seed: number;
+  /** 2件以上の作品の選択（ADR-0045）。null でないなら selectedWorkId は null で、選択は2件以上。
+   *  この不変条件は normalizeAppRoute が保つ */
+  multiWorkSelection: WorkSelection | null;
 };
 
 /** 集中モード。URL には出さず、履歴エントリーの状態にだけ書く */
@@ -49,6 +55,7 @@ export function createInitialAppRoute(): AppRoute {
       sort: null,
       groupSort: null,
       seed: createRandomSeed(),
+      multiWorkSelection: null,
     },
     files: { relPath: [], selectedRelPath: null },
     layer: null,
@@ -64,7 +71,13 @@ type AppRouteEntryState = { layer: RouteLayer } & (
 export function toNavigationUrlState(route: AppRoute): NavigationUrlState {
   switch (route.mode) {
     case "library": {
-      const { sort: _sort, groupSort: _groupSort, seed: _seed, ...library } = route.library;
+      const {
+        sort: _sort,
+        groupSort: _groupSort,
+        seed: _seed,
+        multiWorkSelection: _multiWorkSelection,
+        ...library
+      } = route.library;
       return { mode: "library", library };
     }
     case "files":
@@ -92,6 +105,7 @@ function applyNavigationUrlState(route: AppRoute, state: NavigationUrlState): Ap
           sort: library.sort,
           groupSort: library.groupSort,
           seed: library.seed,
+          multiWorkSelection: library.multiWorkSelection,
         },
         files,
         layer: null,
@@ -101,6 +115,19 @@ function applyNavigationUrlState(route: AppRoute, state: NavigationUrlState): Ap
     case "workPage":
       return { mode: "workPage", workId: state.workId, library, files, layer: null };
   }
+}
+
+/** route の遷移の結果に常に通す補正（routeStore の normalize）。複数選択を、選択が属する範囲が変わった・
+ *  ライブラリの一覧を離れた・`?work=` の単一選択が付いたときに捨て、複数選択の不変条件を保つ。
+ *  変更が無ければ next をそのまま返す */
+export function normalizeAppRoute(current: AppRoute, next: AppRoute): AppRoute {
+  const { multiWorkSelection } = next.library;
+  if (multiWorkSelection === null) return next;
+  const keep =
+    next.mode === "library" &&
+    next.library.selectedWorkId === null &&
+    workSelectionScopeKey(current.library) === workSelectionScopeKey(next.library);
+  return keep ? next : { ...next, library: { ...next.library, multiWorkSelection: null } };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

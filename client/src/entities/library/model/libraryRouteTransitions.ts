@@ -13,6 +13,7 @@ import {
 } from "@mimimilli/shared";
 import type { RouteTransition } from "../../../shared/model/routeStore";
 import type { AppRoute, LibraryRoute } from "../../navigation/model/appRoute";
+import { urlWorkIdOfSelection, type WorkSelection } from "../workSelection";
 
 type Transition = RouteTransition<AppRoute>;
 
@@ -158,12 +159,27 @@ export function clearLibraryTags(route: AppRoute): Transition {
   return { route: withLibrary(route, { selectedTags: [], selectedWorkId: null }) };
 }
 
-export function selectLibraryWork(route: AppRoute, id: string | null): Transition | null {
-  const current = route.library.selectedWorkId;
-  if (current === id) return null;
+/** 選択を next に合わせた library。1件なら `?work=` に載り、0件・2件以上なら外れる。2件以上は複数選択として route が持つ */
+function withWorkSelection(library: LibraryRoute, next: WorkSelection): LibraryRoute {
+  const selectedWorkId = urlWorkIdOfSelection(next);
+  const multiWorkSelection = next.ids.size >= 2 ? next : null;
+  if (
+    library.selectedWorkId === selectedWorkId &&
+    library.multiWorkSelection === multiWorkSelection
+  ) {
+    return library;
+  }
+  return { ...library, selectedWorkId, multiWorkSelection };
+}
+
+/** 作品の選択の操作。履歴を積むのは、何も選んでいない状態から1件を選ぶときだけ（選択中の切り替え・解除・複数選択は置き換え） */
+export function selectLibraryWorks(route: AppRoute, next: WorkSelection): Transition | null {
+  const { library } = route;
+  const nextLibrary = withWorkSelection(library, next);
+  if (nextLibrary === library) return null;
   return {
-    route: withLibrary(route, { selectedWorkId: id }),
-    replace: !(current === null && id !== null),
+    route: { ...route, mode: "library", library: nextLibrary },
+    replace: !(library.selectedWorkId === null && nextLibrary.selectedWorkId !== null),
   };
 }
 
@@ -217,7 +233,8 @@ export function backToLibraryValueList(route: AppRoute): Transition | null {
   return { route: withLibrary(route, { group: null, selectedWorkId: null }) };
 }
 
-/** 選択中の作品を id（null なら無し）に合わせる（補正）。履歴は積まない */
-export function setLibrarySelectedWork(route: AppRoute, id: string | null): LibraryRoute | null {
-  return route.library.selectedWorkId === id ? null : { ...route.library, selectedWorkId: id };
+/** 作品の選択を next に合わせる（補正）。履歴は積まない */
+export function setLibraryWorkSelection(route: AppRoute, next: WorkSelection): LibraryRoute | null {
+  const nextLibrary = withWorkSelection(route.library, next);
+  return nextLibrary === route.library ? null : nextLibrary;
 }

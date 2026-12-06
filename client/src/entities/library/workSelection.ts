@@ -1,5 +1,6 @@
 // 作品一覧の選択の状態遷移（ADR-0045）。選択は作品IDの集合で、範囲選択のアンカーと
-// 範囲の先端（カーソル）を持つ。React にも route にも依存しない。
+// 範囲の先端（カーソル）を持つ。React に依存しない。単一選択は route の `?work=`、2件以上は route の
+// 複数選択が持つ。
 
 export interface WorkSelection {
   readonly ids: ReadonlySet<string>;
@@ -18,19 +19,6 @@ export const EMPTY_WORK_SELECTION: WorkSelection = {
 export function singleWorkSelection(id: string | null): WorkSelection {
   if (id === null) return EMPTY_WORK_SELECTION;
   return { ids: new Set([id]), anchorId: id, cursorId: id };
-}
-
-/** URL の `?work=` を単一選択の正とし、保持している状態がそれと食い違うなら単一選択に直す。
- *  複数選択（2件以上）は URL に載らない（`?work=` は null）。 */
-export function resolveWorkSelection(
-  state: WorkSelection,
-  urlWorkId: string | null,
-): WorkSelection {
-  const size = state.ids.size;
-  if (size >= 2 && urlWorkId === null) return state;
-  if (size === 1 && urlWorkId !== null && state.ids.has(urlWorkId)) return state;
-  if (size === 0 && urlWorkId === null) return state;
-  return singleWorkSelection(urlWorkId);
 }
 
 /** URL の `?work=` に載せる値。1件のときだけその作品、0件・2件以上は null */
