@@ -1,0 +1,28 @@
+---
+id: TASK-570
+title: テストのモック境界・描画ヘルパー・待ち時間の頼り方を整え、欠けている検査を足す
+status: To Do
+assignee: []
+created_date: '2026-12-06 01:38'
+labels:
+  - test
+dependencies: []
+priority: medium
+ordinal: 722000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+doc-17 の T4・T5・T8・T9・T10・T12。entities の api を差し替えるテスト（WorkBulkTagDialog.test.tsx の vi.mock、UnregisteredTab.test.tsx・useWorkPlayHistoryClear.test.tsx・scanModal.test.ts:1372,1388・workMutations.test.tsx の spyOn）が HANDOFF.md の「fetch 境界でモックする」約束から外れ、関数の置き場所にテストが結びついている。WorkPage.test.tsx は子8モジュールを vi.mock し WorkPlayButton.test.tsx と同じケースを持つ（WorkBulkUnregisterFlow.test.tsx・workPageInlineEdit.test.tsx も深い vi.mock）。固定の待ち時間のあとに否定を検査する箇所が smoke（workContextMenu.smoke.spec.ts:248-262 の1500ms、tooltip.smoke.spec.ts:48,55、unregisteredDlsite.smoke.spec.ts:139）と unit（約20か所）にある。testDirectory.test.ts が入れ子の bun test を3回起動し、smokeLock.test.ts・smokeProcessSupport.test.ts が unit スイートで子プロセスを起動する。描画用の共通ヘルパーがなく new QueryClient( が66ファイル。buildDefaultTracks・findCoverImage（server/src/adapters/real/scanAudio.ts）の自然順・サブフォルダー選択・cover 優先のテストがない。詳細と根拠は backlog doc-17（全体レビュー 2026-12-06）
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 client の unit で entities の api モジュールを vi.mock・vi.spyOn で差し替える箇所が無く、HANDOFF.md の約束が spyOn も含む書き方になる
+- [ ] #2 WorkPage まわりのテストが子コンポーネント・フックを vi.mock せず、WorkPlayButton と重なるケースが無い
+- [ ] #3 smoke の遅延は手動で解放する promise で止め、固定の待ち時間のあとに否定を検査する箇所が smoke と unit から無くなる
+- [ ] #4 子プロセスを起動するテスト基盤の自己テストは、通常の pnpm test から外れるか1本に絞られる
+- [ ] #5 client/tests/helpers に Provider をそろえる描画ヘルパーがあり、QueryClient の既定値がそこに集まっている
+- [ ] #6 buildDefaultTracks と findCoverImage の小さな real テストがあり、2 と 10 の自然順・直下優先・サブフォルダーの選び方・cover の優先を検査する
+<!-- AC:END -->
