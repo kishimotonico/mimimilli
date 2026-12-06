@@ -13,7 +13,7 @@ import {
 } from "@mimimilli/shared";
 import type { RouteTransition } from "../../../shared/model/routeStore";
 import type { AppRoute, LibraryRoute } from "../../navigation/model/appRoute";
-import { urlWorkIdOfSelection, type WorkSelection } from "../workSelection";
+import { singleWorkSelection, urlWorkIdOfSelection, type WorkSelection } from "../workSelection";
 
 type Transition = RouteTransition<AppRoute>;
 
@@ -87,10 +87,10 @@ export function settleLibraryFolder(
 export function dropLibraryGroup(route: AppRoute, folderId: string): LibraryRoute | null {
   const { library } = route;
   if (library.folderId !== folderId) return null;
-  if (library.group === null && library.groupSort === null && library.multiWorkSelection === null) {
+  if (library.group === null && library.groupSort === null && library.workSelection === null) {
     return null;
   }
-  return { ...library, group: null, groupSort: null, multiWorkSelection: null };
+  return { ...library, group: null, groupSort: null, workSelection: null };
 }
 
 /** 保持しているライブラリを、スマートフォルダー一覧に合わせて書き戻す（補正）。存在しないスマートフォルダーは
@@ -161,20 +161,27 @@ export function clearLibraryTags(route: AppRoute): Transition {
   return { route: withLibrary(route, { selectedTags: [], selectedWorkId: null }) };
 }
 
-type WorkSelectionPatch = Pick<LibraryRoute, "selectedWorkId" | "multiWorkSelection">;
+type WorkSelectionPatch = Pick<LibraryRoute, "selectedWorkId" | "workSelection">;
 
-/** 選択を next にする library の差分。1件なら `?work=` に載り、0件・2件以上なら外れる。2件以上は複数選択として route が持つ。
- *  今と同じなら null */
+/** `selectedWorkId` だけで決まる選択（1件か未選択でアンカーはその作品）と同じか。同じなら route に保持しない */
+function isDerivedSelection(selection: WorkSelection, selectedWorkId: string | null): boolean {
+  const derived = singleWorkSelection(selectedWorkId);
+  return (
+    selection.ids.size === derived.ids.size &&
+    selection.anchorId === derived.anchorId &&
+    selection.cursorId === derived.cursorId
+  );
+}
+
+/** 選択を next にする library の差分。1件なら `?work=` に載り、0件・2件以上なら外れる。アンカーとカーソルは
+ *  `?work=` だけでは決まらないときに限り route が保持する。今と同じなら null */
 function workSelectionPatch(library: LibraryRoute, next: WorkSelection): WorkSelectionPatch | null {
   const selectedWorkId = urlWorkIdOfSelection(next);
-  const multiWorkSelection = next.ids.size >= 2 ? next : null;
-  if (
-    library.selectedWorkId === selectedWorkId &&
-    library.multiWorkSelection === multiWorkSelection
-  ) {
+  const workSelection = isDerivedSelection(next, selectedWorkId) ? null : next;
+  if (library.selectedWorkId === selectedWorkId && library.workSelection === workSelection) {
     return null;
   }
-  return { selectedWorkId, multiWorkSelection };
+  return { selectedWorkId, workSelection };
 }
 
 /** 作品の選択の操作。履歴を積むのは、何も選んでいない状態から1件を選ぶときだけ（選択中の切り替え・解除・複数選択は置き換え） */

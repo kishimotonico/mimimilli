@@ -1,10 +1,10 @@
-// 作品一覧の選択（ADR-0045）の atom。単一選択は route の `?work=`、2件以上は route の複数選択が正で、
-// どちらも route の遷移が寿命を決める（normalizeAppRoute）。
+// 作品一覧の選択（ADR-0045）の atom。1件は route の `?work=` が正、アンカー・カーソルと2件以上の選択は
+// route が保持し、どちらも route の遷移が寿命を決める（normalizeAppRoute）。
 // nav を持たない部品（右クリックメニュー・ドラッグ元）も、これらを直接使える。
 
 import { atom } from "jotai";
 import { correctLibraryWorkSelectionAtom, selectLibraryWorksAtom } from "./navigationActions";
-import { libraryMultiWorkSelectionAtom, librarySelectedWorkIdAtom } from "./navigationAtoms";
+import { libraryWorkSelectionAtom, librarySelectedWorkIdAtom } from "./navigationAtoms";
 import {
   EMPTY_WORK_SELECTION,
   extendToWork,
@@ -17,17 +17,17 @@ import {
   type WorkSelection,
 } from "../workSelection";
 
-/** 今の選択。複数選択があればそれ、無ければ `?work=` の1件 */
+/** 今の選択。route が保持しているものがあればそれ、無ければ `?work=` の1件（未選択なら空） */
 export const workSelectionAtom = atom<WorkSelection>((get) => {
-  const multi = get(libraryMultiWorkSelectionAtom);
-  return multi ?? singleWorkSelection(get(librarySelectedWorkIdAtom));
+  const retained = get(libraryWorkSelectionAtom);
+  return retained ?? singleWorkSelection(get(librarySelectedWorkIdAtom));
 });
 
 /** 選択している作品の数。数が変わらない選択の移動では新しい値にならない */
 export const workSelectionCountAtom = atom((get) => get(workSelectionAtom).ids.size);
 
 /** 2件以上選んでいるか */
-export const workSelectionIsMultiAtom = atom((get) => get(libraryMultiWorkSelectionAtom) !== null);
+export const workSelectionIsMultiAtom = atom((get) => get(workSelectionCountAtom) >= 2);
 
 /** 選択を丸ごと置き換える。1件なら `?work=` に載り、0件・2件以上なら外れる。
  *  replaceHistory なら履歴を積まず、集中モードの層も動かさない */

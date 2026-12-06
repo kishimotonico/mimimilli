@@ -88,9 +88,9 @@ describe("ライブラリのナビゲーションの購読範囲", () => {
     expect(route().selectedWorkId).toBe("w2");
     act(() => store.set(selectLibraryWorksAtom, toggleWork(singleWorkSelection("w2"), "w3")));
     expect(route().selectedWorkId).toBeNull();
-    expect(route().multiWorkSelection?.ids.size).toBe(2);
+    expect(route().workSelection?.ids.size).toBe(2);
     act(() => store.set(selectLibraryWorksAtom, EMPTY_WORK_SELECTION));
-    expect(route().multiWorkSelection).toBeNull();
+    expect(route().workSelection).toBeNull();
 
     expect(renders).toEqual({
       topBar: 0,

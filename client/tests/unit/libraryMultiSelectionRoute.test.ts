@@ -38,7 +38,7 @@ function routeWithMulti(patch: Partial<AppRoute["library"]> = {}): AppRoute {
   const base = createInitialAppRoute();
   return {
     ...base,
-    library: { ...base.library, multiWorkSelection: multi, ...patch },
+    library: { ...base.library, workSelection: multi, ...patch },
   };
 }
 
@@ -49,7 +49,7 @@ function storeWithMulti() {
 }
 
 const multiOf = (store: ReturnType<typeof createStore>) =>
-  store.get(libraryRouteAtom).multiWorkSelection;
+  store.get(libraryRouteAtom).workSelection;
 
 describe("normalizeAppRoute", () => {
   it("範囲が同じライブラリの遷移では、同じ参照をそのまま返す", () => {
@@ -63,7 +63,7 @@ describe("normalizeAppRoute", () => {
     const current = routeWithMulti();
     const dropped = (patch: Partial<AppRoute["library"]>) =>
       normalizeAppRoute(current, { ...current, library: { ...current.library, ...patch } }).library
-        .multiWorkSelection;
+        .workSelection;
 
     expect(dropped({ q: "雨" })).toBeNull();
     expect(dropped({ selectedTags: [nt("ASMR")] })).toBeNull();
@@ -75,13 +75,13 @@ describe("normalizeAppRoute", () => {
   it("ライブラリ以外の画面・単一選択（?work=）が付くと捨てる", () => {
     const current = routeWithMulti();
     expect(
-      normalizeAppRoute(current, { ...current, mode: "files" }).library.multiWorkSelection,
+      normalizeAppRoute(current, { ...current, mode: "files" }).library.workSelection,
     ).toBeNull();
     expect(
       normalizeAppRoute(current, {
         ...current,
         library: { ...current.library, selectedWorkId: "c" },
-      }).library.multiWorkSelection,
+      }).library.workSelection,
     ).toBeNull();
   });
 });
@@ -131,7 +131,7 @@ describe("複数選択の寿命（遷移）", () => {
 
     expect(store.get(libraryRouteAtom)).toMatchObject({
       selectedWorkId: null,
-      multiWorkSelection: null,
+      workSelection: null,
     });
   });
 });
@@ -213,7 +213,7 @@ describe("複数選択の寿命（履歴の移動）", () => {
 
     expect(store.get(libraryRouteAtom)).toMatchObject({
       selectedWorkId: "RJ01234567",
-      multiWorkSelection: null,
+      workSelection: null,
     });
   });
 
@@ -230,6 +230,6 @@ describe("複数選択の寿命（履歴の移動）", () => {
   it("複数選択は URL にも履歴エントリーの状態にも書かれない", () => {
     const { url, entryState } = appRouteCodec.serialize(routeWithMulti());
     expect(url).toBe(appRouteCodec.serialize(createInitialAppRoute()).url);
-    expect(JSON.stringify(entryState)).not.toContain("multiWorkSelection");
+    expect(JSON.stringify(entryState)).not.toContain("workSelection");
   });
 });

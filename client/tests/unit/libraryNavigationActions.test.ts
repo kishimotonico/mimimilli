@@ -815,7 +815,7 @@ describe("selectLibraryWorksAtom の履歴コミット種別", () => {
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     expect(lib(store).selectedWorkId).toBeNull();
-    expect([...(lib(store).multiWorkSelection?.ids ?? [])]).toEqual(["work-1", "work-2"]);
+    expect([...(lib(store).workSelection?.ids ?? [])]).toEqual(["work-1", "work-2"]);
   });
 
   it("未選択→2件は replace（URL もエントリーの状態も変わらないので、同期は履歴へ書かない）", () => {
@@ -824,7 +824,7 @@ describe("selectLibraryWorksAtom の履歴コミット種別", () => {
 
     store.set(selectLibraryWorksAtom, multi("work-1", "work-2"));
 
-    expect(lib(store).multiWorkSelection).not.toBeNull();
+    expect(lib(store).workSelection).not.toBeNull();
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
 
@@ -836,6 +836,6 @@ describe("selectLibraryWorksAtom の履歴コミット種別", () => {
     store.set(correctLibraryWorkSelectionAtom, singleWorkSelection("work-2"));
 
     expect(pendingWrites(store)).toEqual(["replace"]);
-    expect(lib(store)).toMatchObject({ selectedWorkId: "work-2", multiWorkSelection: null });
+    expect(lib(store)).toMatchObject({ selectedWorkId: "work-2", workSelection: null });
   });
 });
