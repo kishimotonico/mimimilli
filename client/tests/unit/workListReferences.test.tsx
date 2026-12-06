@@ -10,17 +10,24 @@ import { buildGroupValueItem, buildWorkListItem, buildWorksPage } from "../helpe
 
 const rowBuilds = vi.hoisted(() => vi.fn());
 
-vi.mock("../../src/features/library/model/groupValueDisplayRows", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("../../src/features/library/model/groupValueDisplayRows")>();
-  return {
-    ...actual,
-    buildGroupValueDisplayRows: (...args: Parameters<typeof actual.buildGroupValueDisplayRows>) => {
-      rowBuilds();
-      return actual.buildGroupValueDisplayRows(...args);
-    },
-  };
-});
+vi.mock(
+  import("../../src/features/library/model/groupValueDisplayRows"),
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("../../src/features/library/model/groupValueDisplayRows")
+      >();
+    return {
+      ...actual,
+      buildGroupValueDisplayRows: (
+        ...args: Parameters<typeof actual.buildGroupValueDisplayRows>
+      ) => {
+        rowBuilds();
+        return actual.buildGroupValueDisplayRows(...args);
+      },
+    };
+  },
+);
 
 afterEach(cleanup);
 

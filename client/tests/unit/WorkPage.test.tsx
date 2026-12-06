@@ -29,10 +29,10 @@ vi.mock("../../src/features/library/ui/preview/useWorkPlayHistoryClear", () => (
     clear: vi.fn(),
   }),
 }));
-vi.mock("../../src/features/library/ui/preview/WorkTags", () => ({
+vi.mock(import("../../src/features/library/ui/preview/WorkTags"), () => ({
   WorkTags: () => <div data-testid="tags" />,
 }));
-vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
+vi.mock(import("../../src/features/library/ui/preview/WorkTrackList"), () => ({
   WorkTrackList: ({ onPlay }: { onPlay: (trackIndex: number) => void }) => (
     <button type="button" data-testid="track-list" onClick={() => onPlay(2)}>
       トラック

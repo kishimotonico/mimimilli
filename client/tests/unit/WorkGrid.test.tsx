@@ -18,7 +18,7 @@ import { buildWorkListItem } from "../helpers/builders";
 
 const playWork = vi.hoisted(() => vi.fn());
 
-vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+vi.mock(import("../../src/features/library/ui/LibraryBulkActionsProvider"), () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 

@@ -26,7 +26,7 @@ import { appShellRoutes } from "../helpers/appShellApi";
 import { seedLibraryRoute } from "../helpers/route";
 import { seedSmartFolders } from "../helpers/smartFolders";
 
-vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+vi.mock(import("../../src/features/library/ui/LibraryBulkActionsProvider"), () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 

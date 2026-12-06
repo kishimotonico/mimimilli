@@ -25,7 +25,7 @@ vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
 vi.mock("../../src/features/library/model/useWorkSelection", () => ({
   useWorkSelection: () => ({ moveCursorTo: mocks.moveCursorTo }),
 }));
-vi.mock("../../src/features/library/ui/focusListEntry", () => ({
+vi.mock(import("../../src/features/library/ui/focusListEntry"), () => ({
   focusListAfterRemoval: mocks.focusListAfterRemoval,
   focusListAfterFailedRemoval: mocks.focusListAfterFailedRemoval,
 }));
@@ -41,10 +41,10 @@ function StubResults({ unregister, label }: WorkResultsProps & { label: string }
     </button>
   );
 }
-vi.mock("../../src/features/library/ui/WorkGrid", () => ({
+vi.mock(import("../../src/features/library/ui/WorkGrid"), () => ({
   default: (props: WorkResultsProps) => <StubResults {...props} label="grid" />,
 }));
-vi.mock("../../src/features/library/ui/WorkListPane", () => ({
+vi.mock(import("../../src/features/library/ui/WorkListPane"), () => ({
   default: (props: WorkResultsProps) => <StubResults {...props} label="list" />,
 }));
 

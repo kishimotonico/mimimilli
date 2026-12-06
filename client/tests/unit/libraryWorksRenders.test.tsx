@@ -24,7 +24,7 @@ const spies = vi.hoisted(() => ({
   coverRenders: new Map<string, number>(),
 }));
 
-vi.mock("../../src/features/library/model/justifiedLayout", async (importOriginal) => {
+vi.mock(import("../../src/features/library/model/justifiedLayout"), async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("../../src/features/library/model/justifiedLayout")>();
   return {

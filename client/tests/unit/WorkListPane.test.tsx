@@ -8,7 +8,7 @@ import { seedLibraryRoute } from "../helpers/route";
 import { buildWorkListItem } from "../helpers/builders";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
-vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+vi.mock(import("../../src/features/library/ui/LibraryBulkActionsProvider"), () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 

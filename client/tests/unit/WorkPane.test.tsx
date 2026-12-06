@@ -9,10 +9,10 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
 vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
   usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
 }));
-vi.mock("../../src/features/library/ui/preview/WorkTags", () => ({
+vi.mock(import("../../src/features/library/ui/preview/WorkTags"), () => ({
   WorkTags: () => <div data-testid="tags" />,
 }));
-vi.mock("../../src/features/library/ui/preview/WorkTrackList", () => ({
+vi.mock(import("../../src/features/library/ui/preview/WorkTrackList"), () => ({
   WorkTrackList: () => <div data-testid="track-list" />,
 }));
 vi.mock("../../src/entities/settings/useSettingsQuery", () => ({

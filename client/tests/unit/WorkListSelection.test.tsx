@@ -31,7 +31,7 @@ vi.mock("../../src/shared/ui/useMediaQuery", async (importOriginal) => ({
   useMediaQuery: () => mobile.value,
 }));
 
-vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
+vi.mock(import("../../src/features/library/ui/LibraryBulkActionsProvider"), () => ({
   useLibraryBulkActions: () => ({ setBookmark: vi.fn(), addTag: vi.fn(), unregister: vi.fn() }),
 }));
 
