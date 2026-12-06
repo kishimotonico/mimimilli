@@ -133,9 +133,11 @@ export function useLibraryWorkIds(
   };
 }
 
-/** 作品クエリのキーに渡す検索語。Suspense境界の外で維持して連続入力を間引く。 */
+/** 作品クエリのキーに渡す検索語。Suspense境界の外で維持して連続入力を間引く。
+ *  空への変更（クリア・入り直し）は同じ描画で反映し、前の検索語で別の一覧を取りに行かない */
 export function useLibraryDebouncedSearchQuery(searchQuery: string) {
-  return useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS, searchQuery === "");
+  const debounced = useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS, searchQuery === "");
+  return searchQuery === "" ? "" : debounced;
 }
 
 /** 開いているスマートフォルダー自身の値一覧（グループ分け）。値一覧のときだけ取得し、今のチップと検索語をかける。

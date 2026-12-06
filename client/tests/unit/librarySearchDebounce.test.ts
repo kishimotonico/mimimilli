@@ -2,7 +2,7 @@
 // 実際の fetch 呼び出し回数・URL・signal をモック経由で検証する。
 
 import { createElement, Suspense } from "react";
-import { act, render } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,6 +90,23 @@ describe("ライブラリ検索のデバウンス", () => {
     const urls = api.urlsTo(FOLDER_WORKS);
     expect(urls).toHaveLength(1);
     expect(urls[0]).not.toContain("q=");
+  });
+
+  it("空への変更は、同じ描画から空を返し、前の検索語を1描画も残さない", () => {
+    const seen: string[] = [];
+    const { rerender } = renderHook(
+      ({ q }: { q: string }) => {
+        const debounced = useLibraryDebouncedSearchQuery(q);
+        seen.push(debounced);
+        return debounced;
+      },
+      { initialProps: { q: "ボイス" } },
+    );
+    seen.length = 0;
+
+    rerender({ q: "" });
+
+    expect(seen[0]).toBe("");
   });
 
   it("queryFn の AbortSignal が fetch へ伝播される", () => {
