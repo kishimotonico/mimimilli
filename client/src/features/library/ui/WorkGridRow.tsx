@@ -57,8 +57,8 @@ export default function WorkGridRow(props: WorkGridRowProps) {
   const { playWork } = usePlayWork();
   const onPlay = useCallback((work: WorkListItem) => void playWork(work, 0), [playWork]);
 
+  // 再生・一時停止の切り替えで描き直すのは再生中のタイルだけにする。ほかのタイルには常に false を渡す
   const tileProps = {
-    isPlaybackActive,
     safeTileSize,
     onSelect: onWorkSelect,
     onPlay,
@@ -80,6 +80,7 @@ export default function WorkGridRow(props: WorkGridRowProps) {
             isSelected={selectedIds.has(entry.work.id)}
             isCursor={entry.work.id === cursorId}
             isPlaying={entry.work.id === playingWorkId}
+            isPlaybackActive={isPlaybackActive && entry.work.id === playingWorkId}
             {...tileProps}
           />
         ))}
@@ -109,6 +110,7 @@ export default function WorkGridRow(props: WorkGridRowProps) {
             isSelected={selectedIds.has(work.id)}
             isCursor={work.id === cursorId}
             isPlaying={work.id === playingWorkId}
+            isPlaybackActive={isPlaybackActive && work.id === playingWorkId}
             {...tileProps}
           />
         );

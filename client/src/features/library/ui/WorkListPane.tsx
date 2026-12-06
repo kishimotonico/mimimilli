@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useAtomValue } from "jotai";
+import type { WorkListItem } from "@mimimilli/shared";
 import {
   playerIsPlayingOrLoadingAtom,
   playingWorkIdAtom,
@@ -40,7 +41,7 @@ export default function WorkListPane({
   workIds,
   unregister,
 }: WorkResultsProps) {
-  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks } =
+  const { selection, count, clear, onItemSelect, onFocusWork, onListKeyDown, selectAllWorks } =
     useWorkListSelection({
       works,
       workIds,
@@ -50,6 +51,7 @@ export default function WorkListPane({
   const cursorId = selection.cursorId;
   const dragSource = useWorkDragSource(works);
   const { playWork } = usePlayWork();
+  const onPlay = useCallback((work: WorkListItem) => void playWork(work, 0), [playWork]);
   const playingWorkId = useAtomValue(playingWorkIdAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
   const paddingEnd = dockedBarActive
@@ -93,7 +95,7 @@ export default function WorkListPane({
     containerEl: listEl,
     columnCount: 1,
     items: works,
-    onFocusItem: (work, _index, { extend }) => onCursorMove(work.id, extend === true),
+    onFocusItem: onFocusWork,
     virtualizer,
   });
 
@@ -129,9 +131,9 @@ export default function WorkListPane({
           isSelected={selection.ids.has(work.id)}
           isCursor={count >= 2 && work.id === cursorId}
           isPlaying={work.id === playingWorkId}
-          isPlaybackActive={isPlaybackActive}
-          onSelect={(modifiers) => onItemSelect(work.id, modifiers)}
-          onPlay={() => void playWork(work, 0)}
+          isPlaybackActive={isPlaybackActive && work.id === playingWorkId}
+          onSelect={onItemSelect}
+          onPlay={onPlay}
           onArrowKey={moveRowFocus}
           dragSource={dragSource}
         />
@@ -147,7 +149,7 @@ export default function WorkListPane({
       playingWorkId,
       isPlaybackActive,
       onItemSelect,
-      playWork,
+      onPlay,
       moveRowFocus,
     ],
   );

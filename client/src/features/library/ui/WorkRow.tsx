@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import type { WorkListItem } from "@mimimilli/shared";
 import CoverImg from "../../../entities/work/ui/CoverImg";
@@ -27,13 +27,13 @@ interface WorkRowProps {
   isCursor?: boolean;
   isPlaying?: boolean;
   isPlaybackActive?: boolean;
-  onSelect: (modifiers: WorkSelectModifiers) => void;
-  onPlay: () => void;
+  onSelect: (id: string, modifiers: WorkSelectModifiers) => void;
+  onPlay: (work: WorkListItem) => void;
   onArrowKey: (flatIndex: number, key: GridArrowKey, options: ListNavMoveOptions) => void;
   dragSource: WorkDragSource | null;
 }
 
-export default function WorkRow({
+function WorkRow({
   work,
   flatIndex,
   tabIndex,
@@ -75,14 +75,14 @@ export default function WorkRow({
           : `${work.title}を選択、Enterで再生`
       }
       aria-pressed={isSelected}
-      onClick={(event) => onSelect(event)}
+      onClick={(event) => onSelect(work.id, event)}
       onDoubleClick={() => {
-        if (isPlayable) onPlay();
+        if (isPlayable) onPlay(work);
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          if (isPlayable) onPlay();
+          if (isPlayable) onPlay(work);
           return;
         }
         if (!isGridArrowKey(event.key, LIST_ARROW_KEYS)) return;
@@ -145,3 +145,5 @@ export default function WorkRow({
     </button>
   );
 }
+
+export default memo(WorkRow);

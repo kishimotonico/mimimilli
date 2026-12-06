@@ -42,7 +42,7 @@ export default function WorkGrid({
   workIds,
   unregister,
 }: WorkResultsProps) {
-  const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks } =
+  const { selection, count, clear, onItemSelect, onFocusWork, onListKeyDown, selectAllWorks } =
     useWorkListSelection({
       works,
       workIds,
@@ -123,7 +123,7 @@ export default function WorkGrid({
     justifiedTiles: isJustified ? (justifiedLayout?.tiles ?? null) : null,
     columnCount,
     items: works,
-    onFocusItem: (work, _index, { extend }) => onCursorMove(work.id, extend === true),
+    onFocusItem: onFocusWork,
     virtualizer,
   });
 
