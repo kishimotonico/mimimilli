@@ -29,16 +29,18 @@ export default function CoverImg({
   requestWidth,
   loading = "eager",
 }: CoverImgProps) {
-  // 読めなかった URL を覚え、今の URL と同じときだけプレースホルダーにする。
-  // 作品・カバーの世代・幅が変わると URL が変わり、最初の描画から画像に戻る
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // 読めなかった URL と画像ファイルを覚え、今と同じときだけプレースホルダーにする。
+  // 作品・カバーの世代・幅が変わると URL が変わり、最初の描画から画像に戻る。
+  // 世代は大きさと更新時刻から決まるので、同じ世代の別ファイルに替わっても画像ファイルで見分ける
+  const [failed, setFailed] = useState<string | null>(null);
   const src = cover ? getCoverImageUrl(id, cover.version, requestWidth) : null;
-  // 別の URL になったら失敗を忘れる。A 失敗→B→A では A を読み直す
-  if (failedSrc !== null && failedSrc !== src) setFailedSrc(null);
+  const sourceKey = src === null ? null : `${src}\n${cover?.image ?? ""}`;
+  // 別の URL・ファイルになったら失敗を忘れる。A 失敗→B→A では A を読み直す
+  if (failed !== null && failed !== sourceKey) setFailed(null);
 
   const fixedSize = fit === "fixed" ? size : undefined;
 
-  if (src !== null && failedSrc !== src) {
+  if (src !== null && failed !== sourceKey) {
     return (
       <img
         src={src}
@@ -53,7 +55,7 @@ export default function CoverImg({
           objectFit,
           borderRadius: radius,
         }}
-        onError={() => setFailedSrc(src)}
+        onError={() => setFailed(sourceKey)}
       />
     );
   }

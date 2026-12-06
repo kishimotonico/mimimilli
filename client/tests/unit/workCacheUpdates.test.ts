@@ -32,6 +32,7 @@ import {
   updateCachesAfterDlsiteFetch,
   updateCachesAfterDlsiteSyncFetch,
   updateCachesAfterIdentityReassign,
+  markWorkDetailStaleAfterResumeSave,
   updateCachesAfterLastPlayed,
   updateCachesAfterLibraryScan,
   updateCachesAfterMissingUnregistration,
@@ -283,6 +284,32 @@ describe("最終再生の応答の順序", () => {
       "2026-12-06T10:00:00.000Z",
     );
   });
+
+  it("古い時刻の応答では、詳細を書き直さない（fresh 扱いにしない）", async () => {
+    const queryClient = seededClient();
+    queryClient.setQueryData(KEYS.detail1, makeWork({ lastPlayedAt: "2026-12-06T10:00:00.000Z" }));
+    markWorkDetailStaleAfterResumeSave(queryClient, "w1");
+    const before = queryClient.getQueryState(KEYS.detail1);
+
+    await updateCachesAfterLastPlayed(queryClient, "w1", "2026-12-06T09:00:00.000Z");
+
+    const after = queryClient.getQueryState(KEYS.detail1);
+    expect(after?.dataUpdatedAt).toBe(before?.dataUpdatedAt);
+    expect(after?.isInvalidated).toBe(true);
+  });
+
+  it("再開位置の保存で付けた stale を、最終再生の差し替えで消さない", async () => {
+    const queryClient = seededClient();
+    markWorkDetailStaleAfterResumeSave(queryClient, "w1");
+    expect(queryClient.getQueryState(KEYS.detail1)?.isInvalidated).toBe(true);
+
+    await updateCachesAfterLastPlayed(queryClient, "w1", "2026-12-06T10:00:00.000Z");
+
+    expect(queryClient.getQueryData<Work>(KEYS.detail1)?.lastPlayedAt).toBe(
+      "2026-12-06T10:00:00.000Z",
+    );
+    expect(queryClient.getQueryState(KEYS.detail1)?.isInvalidated).toBe(true);
+  });
 });
 
 describe("bookmark の必須更新", () => {
@@ -428,6 +455,33 @@ describe("invalidateFresh", () => {
     await invalidating;
 
     await expect(fetching).resolves.toBe("done");
+  });
+
+  it("refetchType: none で取得中のクエリを無効化したら、取得が終わったあとにもう一度 stale にする", async () => {
+    const queryClient = createTestQueryClient();
+    let resolve!: (value: string) => void;
+    const fetching = queryClient.fetchQuery({
+      queryKey: ["works", "list", "x"],
+      queryFn: () => new Promise<string>((r) => (resolve = r)),
+    });
+
+    await invalidateFresh(queryClient, { queryKey: ["works"], refetchType: "none" });
+    expect(queryClient.getQueryState(["works", "list", "x"])?.isInvalidated).toBe(true);
+    resolve("old order");
+    await fetching;
+
+    expect(queryClient.getQueryState(["works", "list", "x"])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryData(["works", "list", "x"])).toBe("old order");
+  });
+
+  it("refetchType: none の取得中の待ちは、取得を取り消さず、取得中でないクエリには何もしない", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(["works", "idle"], "v");
+
+    await invalidateFresh(queryClient, { queryKey: ["works"], refetchType: "none" });
+
+    expect(queryClient.getQueryState(["works", "idle"])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryData(["works", "idle"])).toBe("v");
   });
 });
 

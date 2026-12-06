@@ -31,6 +31,20 @@ function renderObserved(element: (id: string, version: string) => React.ReactEle
 }
 
 describe("CoverImg", () => {
+  it("URL が同じでも、カバーの画像ファイルが替わったら読み直す", () => {
+    const view = render(
+      <CoverImg id="a" title="作品" cover={{ image: "cover.jpg", version: "v1" } as never} />,
+    );
+    fireEvent.error(view.container.querySelector("img")!);
+    expect(view.container.querySelector("img")).toBeNull();
+
+    view.rerender(
+      <CoverImg id="a" title="作品" cover={{ image: "jacket.png", version: "v1" } as never} />,
+    );
+
+    expect(view.container.querySelector("img")).not.toBeNull();
+  });
+
   it("読み込みに失敗するとプレースホルダーを出す", () => {
     const { root } = renderObserved((id, version) => (
       <CoverImg id={id} title="作品" cover={cover(version)} />

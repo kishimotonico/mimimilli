@@ -253,12 +253,16 @@ export async function updateCachesAfterLastPlayed(
   workId: string,
   lastPlayedAt: string,
 ): Promise<void> {
-  // 応答の順序が入れ替わっても、古い時刻で上書きしない。サーバーは toISOString で書くので、文字列の辞書順が時刻順になる
-  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
-    prev && (prev.lastPlayedAt === null || lastPlayedAt > prev.lastPlayedAt)
-      ? { ...prev, lastPlayedAt }
-      : prev,
-  );
+  // 応答の順序が入れ替わっても、古い時刻では書かない（書くと success で fresh 扱いになる）。
+  // サーバーは toISOString で書くので、文字列の辞書順が時刻順になる
+  const key = WORK_QUERY_KEYS.detail(workId);
+  const prev = queryClient.getQueryData<Work>(key);
+  if (prev && (prev.lastPlayedAt === null || lastPlayedAt > prev.lastPlayedAt)) {
+    // 書くと stale が消える。再開位置の保存で付けた stale は、書いたあとに立て直す
+    const wasStale = queryClient.getQueryState(key)?.isInvalidated === true;
+    queryClient.setQueryData<Work>(key, { ...prev, lastPlayedAt });
+    if (wasStale) markWorkDetailStaleAfterResumeSave(queryClient, workId);
+  }
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),
     invalidateFresh(queryClient, {
