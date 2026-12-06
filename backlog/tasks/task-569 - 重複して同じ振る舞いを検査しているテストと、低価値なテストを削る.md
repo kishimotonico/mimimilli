@@ -4,6 +4,7 @@ title: 重複して同じ振る舞いを検査しているテストと、低価�
 status: To Do
 assignee: []
 created_date: '2026-12-06 01:38'
+updated_date: '2026-12-06 09:22'
 labels:
   - test
   - cleanup
@@ -27,3 +28,9 @@ doc-17 の T1・T2・T3・T6・T7・T11。ページングを real の約210件�
 - [ ] #5 RJ コード変更のリセットは defineContract の1本、Range の意味論は1組だけになる
 - [ ] #6 削る前後の pnpm test の実行時間を実装メモに残し、pnpm test と pnpm test:smoke が通る
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+TASK-561 の統合で行番号がずれた: check-layer-boundaries.test.mjs:214 → :241、GroupValueList.test.tsx:82 → :83。features/library の多くは widgets/work-list・widgets/work-detail・features/work-page・entities/library へ移った
+<!-- SECTION:NOTES:END -->

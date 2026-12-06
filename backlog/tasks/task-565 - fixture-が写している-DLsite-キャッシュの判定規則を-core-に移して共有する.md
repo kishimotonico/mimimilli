@@ -1,9 +1,10 @@
 ---
 id: TASK-565
 title: fixture が写している DLsite キャッシュの判定規則を core に移して共有する
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-06 01:37'
+updated_date: '2026-12-06 11:52'
 labels:
   - server
   - refactor
@@ -20,7 +21,7 @@ doc-17 の V8。fixture/state.ts:150-185 の fixtureDlsiteResolutionHead（「re
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 DLsite キャッシュの解決順と利用可否の判定が core の関数1つずつにあり、real と fixture の両方がそれを呼ぶ
-- [ ] #2 fixture 内で real の規則を写したと書かれた箇所を見直し、残すものは理由が説明できる
-- [ ] #3 DLsite 関連のテストが fixture と real の両方で通る
+- [x] #1 DLsite キャッシュの解決順と利用可否の判定が core の関数1つずつにあり、real と fixture の両方がそれを呼ぶ
+- [x] #2 fixture 内で real の規則を写したと書かれた箇所を見直し、残すものは理由が説明できる
+- [x] #3 DLsite 関連のテストが fixture と real の両方で通る
 <!-- AC:END -->

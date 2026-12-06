@@ -4,6 +4,7 @@ title: client の effect による同期と広すぎる購読を、描画中の�
 status: To Do
 assignee: []
 created_date: '2026-12-06 01:38'
+updated_date: '2026-12-06 11:49'
 labels:
   - client
   - refactor
@@ -24,7 +25,17 @@ doc-17 の F3（CoverImg 分）・S1〜S6。CoverImg のエラー状態を effec
 - [ ] #2 DLsite 取得の進捗イベントで、状態の変わっていない未登録候補の行が描き直されない
 - [ ] #3 ScanModal のタブの着地が effect なしで描画中に決まり、既存の着地のテストが通る
 - [ ] #4 矢印キーを押し続けても URL・履歴エントリーと route がずれない（replace をまとめるか、回数制限に当たらないことを実測で示す）
-- [ ] #5 ツールチップの開閉で描き直される WithTooltip の数を計測し、開いたトリガー以外も描き直しているなら直した
-- [ ] #6 タグ prefix の取得は useTagPrefixes を使い、変更系と必須の無効化が entities/tag にある
-- [ ] #7 ScanRuntime のトースト発行元が使う枠だけになる
+- [ ] #5 タグ prefix の取得は useTagPrefixes を使い、変更系と必須の無効化が entities/tag にある
+- [ ] #6 ScanRuntime のトースト発行元が使う枠だけになる
+- [ ] #7 最小タイルの作品グリッドでポインターを横切らせたときの HostedTooltip のコミット時間を測って実装メモに記録し、1コミット 8ms を超えるなら別タスクを起票した
 <!-- AC:END -->
+
+
+
+
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+TASK-559 から: TagCombobox の excluded の Set（doc-17 L8 の suggestions の Set）は未対応。ここで扱う
+<!-- SECTION:NOTES:END -->

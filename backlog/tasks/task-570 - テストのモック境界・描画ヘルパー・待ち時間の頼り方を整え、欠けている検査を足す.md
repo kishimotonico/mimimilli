@@ -4,6 +4,7 @@ title: テストのモック境界・描画ヘルパー・待ち時間の頼り�
 status: To Do
 assignee: []
 created_date: '2026-12-06 01:38'
+updated_date: '2026-12-06 09:22'
 labels:
   - test
 dependencies: []
@@ -26,3 +27,9 @@ doc-17 の T4・T5・T8・T9・T10・T12。entities の api を差し替える�
 - [ ] #5 client/tests/helpers に Provider をそろえる描画ヘルパーがあり、QueryClient の既定値がそこに集まっている
 - [ ] #6 buildDefaultTracks と findCoverImage の小さな real テストがあり、2 と 10 の自然順・直下優先・サブフォルダーの選び方・cover の優先を検査する
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+TASK-561 の統合後: new QueryClient( は 70 ファイル。移動したモジュールへの vi.mock は文字列形式と import() 形式が混在（widgets/work-detail・features/work-page は文字列のまま）。揃えるならここで
+<!-- SECTION:NOTES:END -->
