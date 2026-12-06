@@ -149,7 +149,7 @@ meta 編集と DLsite 単体適用では source を無効化しない。応答�
 
 未登録の候補（`["scan", "candidates"]`）は直近スキャンのスナップショットで、登録の集合を無効化する操作はサーバーから取り直す。DLsite 取得ジョブは、終端を見られなかったコードがあるときだけ、取得結果を候補の行へ反映するため取り直す（[ADR-0033](0033-dlsite-fetch-before-register.md)）。
 
-必須更新は操作ごとの関数として `workCacheUpdates.ts` に定義する。共通部分は非公開の関数で組み立ててよいが、操作とキー集合の対応表をデータとして宣言する形にはしない。操作ごとに書き戻し・削除・無効化の組合せが異なり、表にすると例外の列が増えるためである。スマートフォルダー自身の変更の3行は作品を変えないので、`workCacheUpdates.ts` ではなく Library の `useSmartFolderEditor` が担う。
+必須更新は操作ごとの関数として `workCacheUpdates.ts` に定義する。共通部分は非公開の関数で組み立ててよいが、操作とキー集合の対応表をデータとして宣言する形にはしない。操作ごとに書き戻し・削除・無効化の組合せが異なり、表にすると例外の列が増えるためである。スマートフォルダー自身の変更の3行は作品を変えないので、`workCacheUpdates.ts` ではなく Library の `useSmartFolderEditor` が担う。タグ prefix 定義の変更（作成・更新・並び替え・削除）も作品を変えないので、`entities/tag/model/tagPrefixMutations.ts` が持ち、prefix 定義の一覧とその候補（`TAG_QUERY_KEYS.prefixes()` の前方一致）だけを取り直す。
 
 ### DLsite の無効化経路
 

@@ -1,20 +1,17 @@
 // 設定モーダル内の「タグ設定」セクション（ADR-0005）。
 // prefix 定義の一覧・ラベル/色/並び順の編集・削除・新規追加と、データ中の未登録 prefix からの
-// ワンクリック登録（candidates）を提供する。データ取得・更新はこのコンポーネントで完結させる。
+// ワンクリック登録（candidates）を提供する。取得と変更は entities/tag の hook が持ち、ここは画面の状態と通知を扱う。
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TagPrefix, TagPrefixColorKey } from "@mimimilli/shared";
 import {
-  createTagPrefix,
-  deleteTagPrefix,
-  listTagPrefixCandidates,
-  listTagPrefixes,
-  reorderTagPrefixes,
-  updateTagPrefix,
-} from "../../../entities/tag/api";
-import { TAG_QUERY_KEYS } from "../../../entities/tag/queryKeys";
+  useCreateTagPrefixMutation,
+  useDeleteTagPrefixMutation,
+  useReorderTagPrefixesMutation,
+  useUpdateTagPrefixMutation,
+} from "../../../entities/tag/model/tagPrefixMutations";
+import { useTagPrefixCandidates, useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useToast } from "../../../shared/ui/useToast";
@@ -26,7 +23,6 @@ const SECTION_LABEL_CLASS =
   "font-sans text-label font-semibold tracking-[0.08em] text-ink-2 uppercase";
 
 export default function TagPrefixSettings() {
-  const queryClient = useQueryClient();
   const [newPrefix, setNewPrefix] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const [newColor, setNewColor] = useState<TagPrefixColorKey | null>(null);
@@ -41,22 +37,20 @@ export default function TagPrefixSettings() {
     if (editingPrefix !== null) editingLabelInputRef.current?.focus();
   }, [editingPrefix]);
 
-  const prefixesQuery = useQuery({
-    queryKey: TAG_QUERY_KEYS.prefixes(),
-    queryFn: ({ signal }) => listTagPrefixes({ signal }),
-  });
-  const candidatesQuery = useQuery({
-    queryKey: TAG_QUERY_KEYS.prefixCandidates(),
-    queryFn: ({ signal }) => listTagPrefixCandidates({ signal }),
-  });
+  const prefixesQuery = useTagPrefixes();
+  const candidatesQuery = useTagPrefixCandidates();
 
-  const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: TAG_QUERY_KEYS.prefixes() });
-  };
+  const createMutation = useCreateTagPrefixMutation();
+  const updateMutation = useUpdateTagPrefixMutation();
+  const reorderMutation = useReorderTagPrefixesMutation();
+  const deleteMutation = useDeleteTagPrefixMutation();
 
-  const createMutation = useMutation({
-    mutationFn: (input: Parameters<typeof createTagPrefix>[0]) => createTagPrefix(input),
-    onSuccess: async (created) => {
+  const failed = (fallback: string) => ({
+    onError: (e: unknown) => setError(apiErrorMessage(e, fallback)),
+  });
+  const createOptions = {
+    ...failed("prefix を追加できませんでした"),
+    onSuccess: (created: TagPrefix) => {
       setError(null);
       setNewPrefix("");
       setNewLabel("");
@@ -65,48 +59,25 @@ export default function TagPrefixSettings() {
         message: `prefix「${created.label}」を追加しました`,
         variant: "info",
       });
-      await invalidate();
     },
-    onError: (e) => setError(apiErrorMessage(e, "prefix を追加できませんでした")),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({
-      prefix,
-      patch,
-    }: {
-      prefix: string;
-      patch: Parameters<typeof updateTagPrefix>[1];
-    }) => updateTagPrefix(prefix, patch),
-    onSuccess: async () => {
-      setError(null);
-      await invalidate();
-    },
-    onError: (e) => setError(apiErrorMessage(e, "prefix を更新できませんでした")),
-  });
-
-  // 全 prefix の順序を一括・アトミックに送る（PUT /tag-prefixes/order）。
-  // 隣接2件だけPATCHで交換する方式は片方だけ失敗すると order が重複したまま残るため採らない。
-  const reorderMutation = useMutation({
-    mutationFn: (order: string[]) => reorderTagPrefixes(order),
-    onSuccess: async () => {
-      setError(null);
-      await invalidate();
-    },
-    onError: (e) => setError(apiErrorMessage(e, "並び順を変更できませんでした")),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (prefix: string) => deleteTagPrefix(prefix),
-    onSuccess: async (_void, prefix) => {
+  };
+  const updateOptions = {
+    ...failed("prefix を更新できませんでした"),
+    onSuccess: () => setError(null),
+  };
+  const reorderOptions = {
+    ...failed("並び順を変更できませんでした"),
+    onSuccess: () => setError(null),
+  };
+  const deleteOptions = (prefix: string) => ({
+    ...failed("prefix を削除できませんでした"),
+    onSuccess: () => {
       setError(null);
       toast.show({
         message: `prefix「${prefix}」を削除しました`,
         variant: "info",
       });
-      await invalidate();
     },
-    onError: (e) => setError(apiErrorMessage(e, "prefix を削除できませんでした")),
   });
 
   const isMutating =
@@ -120,18 +91,21 @@ export default function TagPrefixSettings() {
   const swapOrder = (index: number, otherIndex: number) => {
     const order = prefixes.map((p) => p.prefix);
     [order[index], order[otherIndex]] = [order[otherIndex]!, order[index]!];
-    reorderMutation.mutate(order);
+    reorderMutation.mutate(order, reorderOptions);
   };
 
   const submitNew = () => {
     const prefix = newPrefix.trim();
     if (!prefix) return;
-    createMutation.mutate({
-      prefix,
-      label: newLabel.trim() || prefix,
-      color: newColor,
-      protected: false,
-    });
+    createMutation.mutate(
+      {
+        prefix,
+        label: newLabel.trim() || prefix,
+        color: newColor,
+        protected: false,
+      },
+      createOptions,
+    );
   };
 
   const startEditLabel = (p: TagPrefix) => {
@@ -143,7 +117,7 @@ export default function TagPrefixSettings() {
     const label = editingLabel.trim();
     setEditingPrefix(null);
     if (!label || label === p.label) return;
-    updateMutation.mutate({ prefix: p.prefix, patch: { label } });
+    updateMutation.mutate({ prefix: p.prefix, patch: { label } }, updateOptions);
   };
 
   return (
@@ -171,9 +145,14 @@ export default function TagPrefixSettings() {
             onEditingLabelChange={setEditingLabel}
             onCommitEditLabel={() => commitEditLabel(p)}
             onCancelEditLabel={() => setEditingPrefix(null)}
-            onColorChange={(color) => updateMutation.mutate({ prefix: p.prefix, patch: { color } })}
+            onColorChange={(color) =>
+              updateMutation.mutate({ prefix: p.prefix, patch: { color } }, updateOptions)
+            }
             onProtectedChange={(isProtected) =>
-              updateMutation.mutate({ prefix: p.prefix, patch: { protected: isProtected } })
+              updateMutation.mutate(
+                { prefix: p.prefix, patch: { protected: isProtected } },
+                updateOptions,
+              )
             }
             onRequestDelete={() => setDeleteTarget(p)}
           />
@@ -202,12 +181,15 @@ export default function TagPrefixSettings() {
                 type="button"
                 disabled={isMutating}
                 onClick={() =>
-                  createMutation.mutate({
-                    prefix: c.prefix,
-                    label: c.prefix,
-                    color: null,
-                    protected: false,
-                  })
+                  createMutation.mutate(
+                    {
+                      prefix: c.prefix,
+                      label: c.prefix,
+                      color: null,
+                      protected: false,
+                    },
+                    createOptions,
+                  )
                 }
                 className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-[11px] border border-dashed border-line bg-paper-0 px-2 font-jp text-control text-ink-2 disabled:cursor-not-allowed"
               >
@@ -234,7 +216,7 @@ export default function TagPrefixSettings() {
             confirmLabel="削除する"
             onCancel={() => setDeleteTarget(null)}
             onConfirm={() => {
-              deleteMutation.mutate(deleteTarget.prefix);
+              deleteMutation.mutate(deleteTarget.prefix, deleteOptions(deleteTarget.prefix));
               setDeleteTarget(null);
             }}
           />
