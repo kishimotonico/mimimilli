@@ -188,17 +188,17 @@ export function workRowIdOf(raw: unknown): string {
   return parsed.success ? parsed.data.id : "(unknown)";
 }
 
-function withTags(raw: unknown, tags: readonly string[]): unknown {
+function withTags(raw: unknown, tags: readonly unknown[]): unknown {
   return typeof raw === "object" && raw !== null ? { ...raw, tags } : raw;
 }
 
 /** SQL の1行を読む。読めない行は PersistentDataError */
-export function parseStoredWorkRow(raw: unknown, tags: readonly string[]): StoredWorkRow {
+export function parseStoredWorkRow(raw: unknown, tags: readonly unknown[]): StoredWorkRow {
   return parseRecord(storedWorkRowSchema, withTags(raw, tags), "works", workRowIdOf(raw));
 }
 
 /** 保存値が読めるか。読めなければ理由（PersistentDataError のメッセージ）を返す */
-export function workRowIntegrityError(raw: unknown, tags: readonly string[]): string | null {
+export function workRowIntegrityError(raw: unknown, tags: readonly unknown[]): string | null {
   try {
     parseStoredWorkRow(raw, tags);
     return null;
@@ -210,7 +210,7 @@ export function workRowIntegrityError(raw: unknown, tags: readonly string[]): st
 
 export function parseStoredWorkDetailRow(
   raw: unknown,
-  tags: readonly string[],
+  tags: readonly unknown[],
 ): StoredWorkDetailRow {
   return parseRecord(storedWorkDetailRowSchema, withTags(raw, tags), "works", workRowIdOf(raw));
 }

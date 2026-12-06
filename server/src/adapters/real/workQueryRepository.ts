@@ -67,7 +67,7 @@ import { groupTagNamesByWork, tagNamesByWork } from "./workTagQueries.ts";
 
 const queryWorksLogger = getCategoryLogger("http");
 
-const tagNameRowsSchema = z.array(z.object({ name: z.string() }));
+const tagNameRowsSchema = z.array(z.object({ name: z.unknown() }));
 
 const coverSourceRowsSchema = z.array(
   z.object({ id: z.string(), size: z.number(), mtimeMs: z.number() }),
@@ -99,7 +99,7 @@ export class WorkQueryRepository {
     this.db = db;
   }
 
-  private tagMap(workIds?: string[]): Map<string, string[]> {
+  private tagMap(workIds?: string[]): Map<string, unknown[]> {
     return tagNamesByWork(this.db, workIds);
   }
 
@@ -213,7 +213,9 @@ export class WorkQueryRepository {
         )
         .all(),
     );
-    return [...byWork.values()].map((tags) => ({ tags }));
+    return [...byWork.values()].map((names) => ({
+      tags: names.filter((name): name is string => typeof name === "string"),
+    }));
   }
 
   /** スキャン完了時のサムネイルキャッシュGC用。カバーの列だけを読み、ファイルは見ない */
@@ -728,6 +730,6 @@ export class WorkQueryRepository {
           )
           .all(),
       )
-      .map((row) => row.name);
+      .flatMap((row) => (typeof row.name === "string" ? [row.name] : []));
   }
 }
