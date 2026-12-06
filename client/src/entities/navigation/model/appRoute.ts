@@ -31,6 +31,9 @@ export type LibraryRoute = LibraryUrlState & {
    *  null なら `selectedWorkId` だけで決まる（1件か未選択で、アンカーはその作品）。null でないなら選択が
    *  `selectedWorkId` と一致する（1件ならその作品、0件・2件以上なら null）。この不変条件は normalizeAppRoute が保つ */
   workSelection: WorkSelection | null;
+  /** 開いているスマートフォルダーの、解決済みのグループ分けのキー（グループ分け無しは空文字）。一覧を取り直すたびに
+   *  normalizeLibraryFolder が合わせ、変わったときに保持した作品の選択を捨てる。まだ一覧を見ていない間は null */
+  groupByKey: string | null;
 };
 
 /** 集中モード。URL には出さず、履歴エントリーの状態にだけ書く */
@@ -57,6 +60,7 @@ export function createInitialAppRoute(): AppRoute {
       groupSort: null,
       seed: createRandomSeed(),
       workSelection: null,
+      groupByKey: null,
     },
     files: { relPath: [], selectedRelPath: null },
     layer: null,
@@ -77,6 +81,7 @@ export function toNavigationUrlState(route: AppRoute): NavigationUrlState {
         groupSort: _groupSort,
         seed: _seed,
         workSelection: _workSelection,
+        groupByKey: _groupByKey,
         ...library
       } = route.library;
       return { mode: "library", library };
@@ -107,6 +112,7 @@ function applyNavigationUrlState(route: AppRoute, state: NavigationUrlState): Ap
           groupSort: library.groupSort,
           seed: library.seed,
           workSelection: library.workSelection,
+          groupByKey: library.groupByKey,
         },
         files,
         layer: null,

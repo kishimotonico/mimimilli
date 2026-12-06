@@ -12,6 +12,7 @@ import {
   type SortId,
 } from "@mimimilli/shared";
 import type { RouteTransition } from "../../../shared/model/routeStore";
+import { groupByKey } from "../../smart-folder/groupByKey";
 import type { AppRoute, LibraryRoute } from "../../navigation/model/appRoute";
 import { singleWorkSelection, urlWorkIdOfSelection, type WorkSelection } from "../workSelection";
 
@@ -94,8 +95,9 @@ export function dropLibraryGroup(route: AppRoute, folderId: string): LibraryRout
 }
 
 /** 保持しているライブラリを、スマートフォルダー一覧に合わせて書き戻す（補正）。存在しないスマートフォルダーは
- *  「すべて」へ、今のグループ分けの形に合わない group は落とす。グループ分けがあって値を選んでいない
- *  （値一覧の）ときは、一覧が出ないので保持した作品の選択も外す。チップ・検索語・並びは保つ */
+ *  「すべて」へ、今のグループ分けの形に合わない group は落とす。解決済みのグループ分けが前に見たものから
+ *  変わったときは、前のグループ分けで作った作品の選択を捨てる（同じ値が両方で有効でも別の一覧になるため）。
+ *  チップ・検索語・並びは保つ */
 export function normalizeLibraryFolder(
   route: AppRoute,
   folders: readonly SmartFolder[],
@@ -110,8 +112,10 @@ export function normalizeLibraryFolder(
   ) {
     next = { ...next, group: null };
   }
-  if (folder.groupBy !== null && next.group === null && next.workSelection !== null) {
-    next = { ...next, workSelection: null };
+  const key = groupByKey(folder.groupBy);
+  if (next.groupByKey !== key) {
+    const changed = next.groupByKey !== null;
+    next = { ...next, groupByKey: key, workSelection: changed ? null : next.workSelection };
   }
   return next === library ? null : next;
 }

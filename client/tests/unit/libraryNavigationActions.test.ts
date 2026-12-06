@@ -182,14 +182,17 @@ describe("route の正規化（normalizeLibraryFolderAtom）", () => {
     expect(lib(invalid)).toMatchObject({ group: null, q: "a", sort: "title-asc" });
 
     const valid = setup({ folderId: "by-year", group: "2024" });
+    valid.set(normalizeLibraryFolderAtom, byYear);
     clearPendingOps(valid);
     valid.set(normalizeLibraryFolderAtom, byYear);
     expect(lib(valid).group).toBe("2024");
     expect(pendingWrites(valid)).toEqual([]);
   });
 
-  it("整合している route は動かさない", () => {
+  it("整合している route は動かさない（初めて見たグループ分けの記録を除く）", () => {
     const store = setup({ folderId: "by-cv", group: "藤田茜" });
+    setNormalized(store);
+    expect(lib(store).groupByKey).toBe("prefix:cv");
     clearPendingOps(store);
     setNormalized(store);
     expect(pendingWrites(store)).toEqual([]);
