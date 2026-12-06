@@ -1,10 +1,8 @@
-// 登録・解除・取り込みの状態を、プレビューの作り直しをまたいでパス単位で持つ。
+// 一覧への反映待ちを、プレビューの作り直しをまたいでパス単位で持つ。
 
 import { atom } from "jotai";
 import type { WorkSourceMutationResult } from "@mimimilli/shared";
 import { projectionNoticeMessage } from "../../../entities/work/sourceMutation";
-
-export const REGISTER_PREVIEW_MUTATION_KEY = ["files", "register-preview"] as const;
 
 /** 一覧への反映が済んでいない作品ファイルの変更。パス → 結果 */
 export const pendingProjectionsAtom = atom<ReadonlyMap<string, WorkSourceMutationResult>>(

@@ -5,7 +5,6 @@ import { dropFilesSelectionOfAtom } from "../model/filesNavigationActions";
 import {
   clearPendingProjectionAtom,
   pendingProjectionsAtom,
-  REGISTER_PREVIEW_MUTATION_KEY,
   setPendingProjectionAtom,
 } from "../model/filesWorkActionState";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -97,7 +96,6 @@ export default function FilePreviewWorkActions({
   const dialogSerial = useRef(0);
   const [registerTarget, setRegisterTarget] = useState<{
     id: number;
-    path: WorkspacePath;
     preview: WorkRegisterPreview;
   } | null>(null);
   const [showUnregisterConfirm, setShowUnregisterConfirm] = useState(false);
@@ -105,10 +103,6 @@ export default function FilePreviewWorkActions({
   const pendingProjection = useAtomValue(pendingProjectionsAtom).get(entry.path) ?? null;
   const setPendingProjection = useSetAtom(setPendingProjectionAtom);
   const clearPendingProjection = useSetAtom(clearPendingProjectionAtom);
-  const previewing = useIsMutating({
-    mutationKey: REGISTER_PREVIEW_MUTATION_KEY,
-    predicate: (mutation) => mutation.state.variables === entry.path,
-  });
   const creating = useIsMutating({
     mutationKey: WORK_MUTATION_KEYS.register,
     predicate: (mutation) => (mutation.state.variables as { path?: string }).path === entry.path,
@@ -121,7 +115,6 @@ export default function FilePreviewWorkActions({
     mutationKey: WORK_MUTATION_KEYS.reassign,
     predicate: (mutation) => mutation.state.variables === entry.path,
   });
-  const registerBusy = previewing + creating > 0;
   const unregisterBusy = unregistering > 0;
   const reassignBusy = reassigning > 0;
 
@@ -168,9 +161,8 @@ export default function FilePreviewWorkActions({
   };
 
   const registerPreviewMutation = useMutation({
-    mutationKey: REGISTER_PREVIEW_MUTATION_KEY,
     mutationFn: (path: WorkspacePath) => getWorkRegisterPreview(path),
-    onSuccess: async (preview, path) => {
+    onSuccess: async (preview) => {
       if (preview.alreadyRegistered) {
         toast.error("この場所は既に作品として登録されています");
         await updateCachesAfterRegistration(queryClient);
@@ -178,7 +170,7 @@ export default function FilePreviewWorkActions({
         return;
       }
       dialogSerial.current += 1;
-      setRegisterTarget({ id: dialogSerial.current, path, preview });
+      setRegisterTarget({ id: dialogSerial.current, preview });
     },
     onError: (cause) => {
       toast.error(apiErrorMessage(cause, "登録情報の取得に失敗しました"));
@@ -193,7 +185,7 @@ export default function FilePreviewWorkActions({
       <Button
         variant="primary"
         icon={I.add}
-        disabled={registerBusy}
+        disabled={registerPreviewMutation.isPending || creating > 0}
         onClick={() => {
           toast.dismiss();
           registerPreviewMutation.mutate(entry.path);
@@ -243,7 +235,7 @@ export default function FilePreviewWorkActions({
         {registerTarget && (
           <RegisterWorkDialog
             key={registerTarget.id}
-            folderPath={registerTarget.path}
+            folderPath={entry.path}
             targetKind={isDir ? "folder" : "file"}
             preview={registerTarget.preview}
             onRegistered={(result) => {
