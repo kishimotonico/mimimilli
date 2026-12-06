@@ -3,10 +3,10 @@ import type { WorkListItem, Work } from "../../work/model";
 import { usePlayerRuntimeContext } from "./PlayerRuntimeProvider";
 import type { PlaybackTrack } from "./trackTime";
 import type { PlaybackItem } from "./playerController";
+import { resolveResume } from "./resolveResume";
 
 export function usePlayerActions() {
-  const { controller, pendingResumeRef, requireCapabilities, getCapabilities } =
-    usePlayerRuntimeContext();
+  const { controller, requireCapabilities, getCapabilities } = usePlayerRuntimeContext();
 
   const startPlayback = useCallback(
     (
@@ -35,15 +35,13 @@ export function usePlayerActions() {
       trackIndex: number = 0,
       playlistId: string | null = null,
     ) => {
-      pendingResumeRef.current = null;
       startPlayback(work, tracks, trackIndex, playlistId);
     },
-    [pendingResumeRef, startPlayback],
+    [startPlayback],
   );
 
   const playFile = useCallback(
     (tracks: PlaybackTrack[], trackIndex: number = 0) => {
-      pendingResumeRef.current = null;
       const item: PlaybackItem = {
         source: { kind: "file" },
         playlistId: null,
@@ -53,17 +51,16 @@ export function usePlayerActions() {
       };
       controller.dispatch({ type: "startRequested", item });
     },
-    [controller, pendingResumeRef],
+    [controller],
   );
 
   const playWithResume = useCallback(
     (work: Work) => {
-      const { loadResume } = requireCapabilities();
-      const resume = loadResume(work);
+      const resume = resolveResume(work);
       if (!resume) return;
       startPlayback(work, resume.tracks, resume.trackIndex, resume.playlistId, resume.positionSec);
     },
-    [requireCapabilities, startPlayback],
+    [startPlayback],
   );
 
   const togglePlay = useCallback(() => {
@@ -79,9 +76,8 @@ export function usePlayerActions() {
   }, [controller]);
 
   const stop = useCallback(() => {
-    pendingResumeRef.current = null;
     controller.dispatch({ type: "stopRequested" });
-  }, [controller, pendingResumeRef]);
+  }, [controller]);
 
   const seek = useCallback(
     (time: number) => {

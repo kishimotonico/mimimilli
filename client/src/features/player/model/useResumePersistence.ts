@@ -1,31 +1,19 @@
 import { useCallback, useRef } from "react";
 import type { ResumeBody } from "@mimimilli/shared";
-import type { Work } from "../../../entities/work/model";
 import { saveResumePosition } from "../api";
-import {
-  getTrackStart,
-  isResolvedTrack,
-  toTrackRelativeTime,
-  type PlaybackTrack,
-} from "../../../entities/player/model/trackTime";
+import { isResolvedTrack, toTrackRelativeTime } from "../../../entities/player/model/trackTime";
 import type { LoadedTrack } from "../../../entities/player/model/loadedTrack";
 import type { PlayerController } from "../../../entities/player/model/playerController";
-import type {
-  MutableRef,
-  PendingResume,
-  PlayerRuntimeRefs,
-} from "../../../entities/player/model/playerRuntime";
+import type { PlayerRuntimeRefs } from "../../../entities/player/model/playerRuntime";
 
 interface UseResumePersistenceOptions {
   engineRef: PlayerRuntimeRefs["engine"];
   controller: PlayerController;
-  pendingResumeRef: MutableRef<PendingResume | null>;
 }
 
 export function useResumePersistenceController({
   engineRef,
   controller,
-  pendingResumeRef,
 }: UseResumePersistenceOptions) {
   const savePromiseRef = useRef<Promise<void> | null>(null);
 
@@ -69,55 +57,5 @@ export function useResumePersistenceController({
     [enqueueResumeSave, engineRef, controller],
   );
 
-  const consumePendingResume = useCallback(
-    (workId: string, playlistId: string | null, track: PlaybackTrack) => {
-      const pending = pendingResumeRef.current;
-      if (
-        pending?.workId !== workId ||
-        pending.playlistId !== playlistId ||
-        pending.trackId !== track.id ||
-        pending.offsetSec <= 0
-      ) {
-        return undefined;
-      }
-
-      pendingResumeRef.current = null;
-      return getTrackStart(track) + pending.offsetSec;
-    },
-    [pendingResumeRef],
-  );
-
-  const loadResume = useCallback(
-    (work: Work) => {
-      const defaultPlaylist =
-        work.playlists.find((candidate) => candidate.id === work.defaultPlaylistId) ??
-        work.playlists[0];
-      const persisted = work.resume;
-      const persistedPlaylist = persisted
-        ? work.playlists.find((candidate) => candidate.id === persisted.playlistId)
-        : undefined;
-      const persistedTrackIndex =
-        persisted && persistedPlaylist
-          ? persistedPlaylist.tracks.findIndex((candidate) => candidate.id === persisted.trackId)
-          : -1;
-      const hasValidResume =
-        persisted !== null && persistedPlaylist !== undefined && persistedTrackIndex >= 0;
-      const playlist = hasValidResume ? persistedPlaylist : defaultPlaylist;
-      if (!playlist || playlist.tracks.length === 0) return null;
-
-      const trackIndex = hasValidResume ? persistedTrackIndex : 0;
-      const positionSec = hasValidResume ? persisted.offsetSec : 0;
-      pendingResumeRef.current = hasValidResume ? { workId: work.id, ...persisted } : null;
-      return { playlistId: playlist.id, tracks: playlist.tracks, trackIndex, positionSec };
-    },
-    [pendingResumeRef],
-  );
-
-  return {
-    pendingResumeRef,
-    consumePendingResume,
-    enqueueResumeSave,
-    saveCurrentResume,
-    loadResume,
-  };
+  return { enqueueResumeSave, saveCurrentResume };
 }

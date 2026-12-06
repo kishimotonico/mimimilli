@@ -54,6 +54,25 @@ class FakeAudio extends EventTarget {
     // 再生位置がリセットされ、pause イベントを発火せずに paused が true に戻る。
     this.currentTime = 0;
     this.paused = true;
+    queueMicrotask(() => {
+      if (this.value === value) this.dispatchEvent(new Event("loadedmetadata"));
+    });
+  }
+
+  get ended() {
+    return this.duration > 0 && this.currentTime >= this.duration;
+  }
+
+  // 実ブラウザの終端: 同一タスク内で timeupdate → pause（再生中だった場合のみ）→ ended の順に発火する。
+  playToEnd() {
+    if (this.duration <= 0) this.duration = 60;
+    this.currentTime = this.duration;
+    this.dispatchEvent(new Event("timeupdate"));
+    if (!this.paused) {
+      this.paused = true;
+      this.dispatchEvent(new Event("pause"));
+    }
+    this.dispatchEvent(new Event("ended"));
   }
 
   play = vi.fn(() => {
@@ -173,14 +192,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("usePlayer adapters", () => {
-  it("PlayerRuntime 未マウント時は playWithResume / seek が throw する", () => {
+  it("PlayerRuntime 未マウント時は seek が throw する", () => {
     const { result } = renderHook(() => usePlayerActions(), {
       wrapper: makeWrapper({ withRuntime: false }),
     });
 
-    expect(() => result.current.playWithResume(buildWork({ id: work.id }))).toThrow(
-      NOT_REGISTERED_ERROR,
-    );
     expect(() => result.current.seek(10)).toThrow(NOT_REGISTERED_ERROR);
   });
 
@@ -369,9 +385,7 @@ describe("usePlayer adapters", () => {
 
     act(() => {
       latestAudio().duration = 90;
-      latestAudio().currentTime = 90;
-      latestAudio().dispatchEvent(new Event("timeupdate"));
-      latestAudio().dispatchEvent(new Event("ended"));
+      latestAudio().playToEnd();
     });
 
     await waitFor(() => expect(result.current.player.state.currentTrackIndex).toBe(1));
@@ -525,6 +539,59 @@ describe("usePlayer adapters", () => {
     expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(work.id))).toMatchObject({
       resume: { playlistId, trackId: track.id, offsetSec: 0 },
     });
+  });
+
+  it("聴了後の停止・別作品の再生・flushでは最終トラックの末尾を保存し直さない", async () => {
+    const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
+    act(() => result.current.player.play(work, [track], 0, playlistId));
+    await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
+    act(() => latestAudio().playToEnd());
+    api.clear();
+
+    await act(async () => {
+      await result.current.player.flushCurrentResume();
+      result.current.player.play(buildWork({ id: "other-work" }), [track], 0, playlistId);
+    });
+    act(() => result.current.player.stop());
+
+    expect(resumeSaves().filter((save) => save.workId === work.id)).toHaveLength(0);
+  });
+
+  it("ロード失敗は再開位置を上書きせず、再試行は元の再開位置から始まる", async () => {
+    const resumableWork = buildWork({
+      id: work.id,
+      defaultPlaylistId: playlistId,
+      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
+      resume: { playlistId, trackId: track.id, offsetSec: 15 },
+    });
+    const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
+    api.clear();
+    act(() => {
+      result.current.player.playWithResume(resumableWork);
+      latestAudio().dispatchEvent(new Event("error"));
+    });
+    expect(result.current.player.state.playbackError).not.toBeNull();
+
+    act(() => result.current.player.retryPlayback());
+
+    await waitFor(() => expect(latestAudio().currentTime).toBe(15));
+    expect(resumeSaves()).toHaveLength(0);
+  });
+
+  it("end を持たないトラックが終端で次曲へ自動で進む", async () => {
+    const tracks: Track[] = [
+      { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title: "Track A", file: "audio/track-a.wav" },
+      { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", title: "Track B", file: "audio/track-b.wav" },
+    ];
+    const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
+    act(() => result.current.player.play(work, tracks, 0, playlistId));
+    await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
+
+    act(() => latestAudio().playToEnd());
+
+    expect(result.current.player.state.currentTrackIndex).toBe(1);
+    expect(latestAudio().play).toHaveBeenCalledTimes(2);
+    expect(result.current.player.state.isPlaying).toBe(true);
   });
 
   it("Files相当のplaylistなし単発再生では作品聴了としてresumeをリセットしない", async () => {
