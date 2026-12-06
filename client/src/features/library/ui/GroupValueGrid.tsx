@@ -85,6 +85,8 @@ export default function GroupValueGrid({
   // 作品グリッド（選択作品を対象にする）とは異なり、フォーカス移動
   // だけで独立管理する。
   const [activeState, setActiveState] = useState({ key: resetKey, index: -1 });
+  // 切り替わったら描画中に -1 へ書き換える。ここで読むだけだと、A→B→A で前の位置が戻る
+  if (activeState.key !== resetKey) setActiveState({ key: resetKey, index: -1 });
   const activeIndex = activeState.key === resetKey ? activeState.index : -1;
   const setActiveIndex = (index: number) => setActiveState({ key: resetKey, index });
   const rovingIndex = useRovingIndex({

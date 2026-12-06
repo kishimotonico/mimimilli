@@ -33,6 +33,8 @@ export default function CoverImg({
   // 作品・カバーの世代・幅が変わると URL が変わり、最初の描画から画像に戻る
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const src = cover ? getCoverImageUrl(id, cover.version, requestWidth) : null;
+  // 別の URL になったら失敗を忘れる。A 失敗→B→A では A を読み直す
+  if (failedSrc !== null && failedSrc !== src) setFailedSrc(null);
 
   const fixedSize = fit === "fixed" ? size : undefined;
 

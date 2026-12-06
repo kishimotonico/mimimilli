@@ -40,7 +40,9 @@ export default function ScanRuntime() {
         // モーダルが開いている間は、終端の種別をサイドバーの状態欄が知らせる。
         const scanModalOpen = () => jotaiStore.get(scanModalOpenAtom);
         const openModal = () => jotaiStore.set(activeModalAtom, { kind: "scan" });
+        // started を経ない終端（既に実行中のジョブへの合流、再接続）でも、前の終端のトーストを残さない
         connectionToast.dismiss();
+        jobToast.dismiss();
         if (job.status === "cancelled") {
           if (!scanModalOpen()) {
             jobToast.show({

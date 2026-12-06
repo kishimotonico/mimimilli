@@ -52,6 +52,20 @@ describe("CoverImg", () => {
     expect(commits.every(Boolean)).toBe(true);
   });
 
+  it("A が失敗したあと B を経て A に戻ったら、A を読み直す", () => {
+    const { root, rerender } = renderObserved((id, version) => (
+      <CoverImg id={id} title="作品" cover={cover(version)} />
+    ));
+    fireEvent.error(root.querySelector("img")!);
+    expect(root.querySelector("img")).toBeNull();
+
+    act(() => rerender("b", "v1"));
+    expect(root.querySelector("img")).not.toBeNull();
+    act(() => rerender("a", "v1"));
+
+    expect(root.querySelector("img")).not.toBeNull();
+  });
+
   it("同じ作品でカバーの世代が替わった最初の描画から、画像を出す", () => {
     const { root, commits, rerender } = renderObserved((id, version) => (
       <CoverImg id={id} title="作品" cover={cover(version)} />

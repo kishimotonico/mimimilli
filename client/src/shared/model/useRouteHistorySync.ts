@@ -124,7 +124,7 @@ export function useRouteHistorySync<R>(routeStore: RouteStore<R>, codec: RouteCo
     }
 
     const handlePopState = (event: PopStateEvent) => {
-      // 移動先は保留の replace が指すエントリーではないので、書き出さず捨てる
+      // 保留の replace は、戻る・進む直前の分が離れたエントリーに残らない。書き出すと移動先のエントリーを上書きするので捨てる
       discardPending();
       const index = readMarkerIndex(event.state);
       const next = index ?? 0;

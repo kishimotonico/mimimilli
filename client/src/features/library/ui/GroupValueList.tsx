@@ -57,6 +57,8 @@ export default function GroupValueList({
   // 全体検索（URL の q=）とは別 state で、URL には載せずグループ分けの切り替えでリセットする。
   const groupKey = groupByKey(groupBy);
   const [contextState, setContextState] = useState({ key: groupKey, query: "" });
+  // 切り替わったら描画中に空へ書き換える。ここで読むだけだと、A→B→A で前の検索語が戻る
+  if (contextState.key !== groupKey) setContextState({ key: groupKey, query: "" });
   const contextQuery = contextState.key === groupKey ? contextState.query : "";
   const setContextQuery = (query: string) => setContextState({ key: groupKey, query });
 

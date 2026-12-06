@@ -48,18 +48,24 @@ export default function TagPrefixSettings() {
   const failed = (fallback: string) => ({
     onError: (e: unknown) => setError(apiErrorMessage(e, fallback)),
   });
+  // 画面のローカル state は mutate の呼び出し単位の callback で更新し、閉じたあとにも要るトーストは
+  // mutateAsync を await したあとに出す（ADR-0028）
   const createOptions = {
     ...failed("prefix を追加できませんでした"),
-    onSuccess: (created: TagPrefix) => {
+    onSuccess: () => {
       setError(null);
       setNewPrefix("");
       setNewLabel("");
       setNewColor(null);
-      toast.show({
-        message: `prefix「${created.label}」を追加しました`,
-        variant: "info",
-      });
     },
+  };
+  const createPrefix = async (input: Parameters<typeof createMutation.mutateAsync>[0]) => {
+    try {
+      const created = await createMutation.mutateAsync(input, createOptions);
+      toast.show({ message: `prefix「${created.label}」を追加しました`, variant: "info" });
+    } catch {
+      // 失敗の表示は createOptions の onError が出す
+    }
   };
   const updateOptions = {
     ...failed("prefix を更新できませんでした"),
@@ -69,16 +75,18 @@ export default function TagPrefixSettings() {
     ...failed("並び順を変更できませんでした"),
     onSuccess: () => setError(null),
   };
-  const deleteOptions = (prefix: string) => ({
+  const deleteOptions = {
     ...failed("prefix を削除できませんでした"),
-    onSuccess: () => {
-      setError(null);
-      toast.show({
-        message: `prefix「${prefix}」を削除しました`,
-        variant: "info",
-      });
-    },
-  });
+    onSuccess: () => setError(null),
+  };
+  const deletePrefix = async (prefix: string) => {
+    try {
+      await deleteMutation.mutateAsync(prefix, deleteOptions);
+      toast.show({ message: `prefix「${prefix}」を削除しました`, variant: "info" });
+    } catch {
+      // 失敗の表示は deleteOptions の onError が出す
+    }
+  };
 
   const isMutating =
     createMutation.isPending ||
@@ -97,15 +105,12 @@ export default function TagPrefixSettings() {
   const submitNew = () => {
     const prefix = newPrefix.trim();
     if (!prefix) return;
-    createMutation.mutate(
-      {
-        prefix,
-        label: newLabel.trim() || prefix,
-        color: newColor,
-        protected: false,
-      },
-      createOptions,
-    );
+    void createPrefix({
+      prefix,
+      label: newLabel.trim() || prefix,
+      color: newColor,
+      protected: false,
+    });
   };
 
   const startEditLabel = (p: TagPrefix) => {
@@ -181,15 +186,12 @@ export default function TagPrefixSettings() {
                 type="button"
                 disabled={isMutating}
                 onClick={() =>
-                  createMutation.mutate(
-                    {
-                      prefix: c.prefix,
-                      label: c.prefix,
-                      color: null,
-                      protected: false,
-                    },
-                    createOptions,
-                  )
+                  void createPrefix({
+                    prefix: c.prefix,
+                    label: c.prefix,
+                    color: null,
+                    protected: false,
+                  })
                 }
                 className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-[11px] border border-dashed border-line bg-paper-0 px-2 font-jp text-control text-ink-2 disabled:cursor-not-allowed"
               >
@@ -216,7 +218,7 @@ export default function TagPrefixSettings() {
             confirmLabel="削除する"
             onCancel={() => setDeleteTarget(null)}
             onConfirm={() => {
-              deleteMutation.mutate(deleteTarget.prefix, deleteOptions(deleteTarget.prefix));
+              void deletePrefix(deleteTarget.prefix);
               setDeleteTarget(null);
             }}
           />
