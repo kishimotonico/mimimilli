@@ -1,4 +1,4 @@
-// 作品の行・タイルをドラッグして運ぶデータ（ADR-0045）。ドロップ先の側は features/library が持つ。
+// 作品の行・タイルをドラッグして運ぶデータ（ADR-0045）。落とす側は、このデータを workDragIds で読む。
 
 export const WORK_DRAG_TYPE = "work";
 

@@ -23,7 +23,7 @@ export interface WorkBackgroundMenuContext {
   onSelectAll: () => void;
 }
 
-/** 登録解除の確認から後始末まで。リスト・グリッドの切り替えで作り直されないよう LibraryResultsPane が持つ */
+/** 登録解除の確認から後始末まで。リスト・グリッドの切り替えで作り直されないよう、一覧を使う側が持って渡す */
 export interface WorkUnregisterControl {
   /** 確認を出す。確認中・処理中なら何もしない */
   start: (ids: readonly string[]) => void;
