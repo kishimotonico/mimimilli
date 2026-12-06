@@ -226,6 +226,7 @@ function withTrackIndex(
   state: PlayerControllerState,
   trackIndex: number,
   intent: TrackChangeIntent,
+  savesResume = true,
 ): PlayerTransition {
   const item = state.item;
   if (
@@ -254,7 +255,7 @@ function withTrackIndex(
       consecutiveTrackFailures: 0,
     },
     commands: [
-      ...saveResume(state, "track-change"),
+      ...(savesResume ? saveResume(state, "track-change") : []),
       {
         type: "loadTrack",
         item: nextItem,
@@ -286,7 +287,8 @@ function reduceTrackEnded(state: PlayerControllerState): PlayerTransition {
     };
   }
   if (item.trackIndex < item.tracks.length - 1) {
-    return withTrackIndex({ ...state, trackEnded: true }, item.trackIndex + 1, "preserve");
+    // 終端に達した前トラックの末尾位置は保存しない。
+    return withTrackIndex(state, item.trackIndex + 1, "preserve", false);
   }
   const commands: PlayerControllerCommand[] = [];
   if (item.completionScope === "work") commands.push({ type: "workCompleted", item });
@@ -490,33 +492,27 @@ export function reducePlayer(
       const failedItem = state.item;
       const consecutiveTrackFailures = state.consecutiveTrackFailures + 1;
       const isLastTrack = failedItem.trackIndex >= failedItem.tracks.length - 1;
+      // 失敗した engine は再利用できない。保存の可否は失敗前の state で判断する。
+      const failed = { ...state, engineReady: false };
+      const stopped: PlayerTransition = {
+        state: {
+          ...failed,
+          status: "error",
+          playbackError: input.error,
+          consecutiveTrackFailures,
+        },
+        commands: saveResume(state, "error"),
+      };
       if (isLastTrack || consecutiveTrackFailures >= MAX_CONSECUTIVE_TRACK_FAILURES) {
-        return {
-          state: {
-            ...state,
-            status: "error",
-            playbackError: input.error,
-            consecutiveTrackFailures,
-          },
-          commands: saveResume(state, "error"),
-        };
+        return stopped;
       }
-      const skipped = withTrackIndex(state, failedItem.trackIndex + 1, "preserve");
-      if (skipped.state === state) {
-        return {
-          state: {
-            ...state,
-            status: "error",
-            playbackError: input.error,
-            consecutiveTrackFailures,
-          },
-          commands: saveResume(state, "error"),
-        };
-      }
+      const skipped = withTrackIndex(failed, failedItem.trackIndex + 1, "preserve", false);
+      if (skipped.state === failed) return stopped;
       const failedTrack = failedItem.tracks[failedItem.trackIndex];
       return {
         state: { ...skipped.state, consecutiveTrackFailures },
         commands: [
+          ...saveResume(state, "track-change"),
           ...skipped.commands,
           {
             type: "notifyTrackSkipped",

@@ -241,10 +241,31 @@ describe("PlayerController scenarios", () => {
         item: { ...item(), trackIndex: 1 },
         positionSec: 0,
         autoplay: true,
-        reusesAsset: true,
+        reusesAsset: false,
       },
       { type: "notifyTrackSkipped", trackTitle: "Track 1", trackIndex: 0 },
     ]);
+  });
+
+  it("再生可能になったあとの失敗でも、失敗した音源は再利用せず読み直し、位置は保つ", () => {
+    const error = { source: "media" as const, code: 3, message: "decode" };
+    const failed = scenario([
+      { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+      { type: "audioReady" },
+      { type: "audioTimeChanged", audioSec: 50 },
+      { type: "audioFailed", error },
+    ]);
+    const retried = reducePlayer(failed.state, { type: "retryRequested" });
+    const selected = reducePlayer(failed.state, { type: "trackSelected", trackIndex: 0 });
+
+    expect(failed.state.engineReady).toBe(false);
+    expect(failed.commands).toEqual([{ type: "persistResume", reason: "error" }]);
+    expect(retried.commands).toEqual([
+      expect.objectContaining({ type: "loadTrack", positionSec: 20, reusesAsset: false }),
+    ]);
+    expect(selected.commands.find((command) => command.type === "loadTrack")).toMatchObject({
+      reusesAsset: false,
+    });
   });
 
   it("連続してデコード失敗すると次があっても停止する", () => {

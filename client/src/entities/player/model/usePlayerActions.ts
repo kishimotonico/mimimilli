@@ -8,12 +8,12 @@ import { resolveResume } from "./resolveResume";
 export function usePlayerActions() {
   const { controller, requireCapabilities, getCapabilities } = usePlayerRuntimeContext();
 
-  const startPlayback = useCallback(
+  const play = useCallback(
     (
       work: WorkListItem | Work,
       tracks: PlaybackTrack[],
-      trackIndex: number,
-      playlistId: string | null,
+      trackIndex: number = 0,
+      playlistId: string | null = null,
       positionSec?: number,
     ) => {
       const item: PlaybackItem = {
@@ -26,18 +26,6 @@ export function usePlayerActions() {
       controller.dispatch({ type: "startRequested", item, positionSec });
     },
     [controller],
-  );
-
-  const play = useCallback(
-    (
-      work: WorkListItem | Work,
-      tracks: PlaybackTrack[],
-      trackIndex: number = 0,
-      playlistId: string | null = null,
-    ) => {
-      startPlayback(work, tracks, trackIndex, playlistId);
-    },
-    [startPlayback],
   );
 
   const playFile = useCallback(
@@ -58,9 +46,9 @@ export function usePlayerActions() {
     (work: Work) => {
       const resume = resolveResume(work);
       if (!resume) return;
-      startPlayback(work, resume.tracks, resume.trackIndex, resume.playlistId, resume.positionSec);
+      play(work, resume.tracks, resume.trackIndex, resume.playlistId, resume.positionSec);
     },
-    [startPlayback],
+    [play],
   );
 
   const togglePlay = useCallback(() => {
