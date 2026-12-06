@@ -180,7 +180,7 @@ export default function WorkGrid({
           <div
             ref={setScrollContainer}
             data-work-list
-            tabIndex={works.length === 0 ? -1 : undefined}
+            tabIndex={-1}
             className="mll-grid-scroll outline-none"
           >
             {works.length === 0 ? (

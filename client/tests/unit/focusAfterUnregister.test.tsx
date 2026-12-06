@@ -36,6 +36,17 @@ describe("登録解除後のフォーカス", () => {
     expect(document.activeElement).toBe(document.querySelector("[data-work-list]"));
   });
 
+  it("移し先が無いとき、描き直しが遅れて残っている解除した行へは移さず、コンテナへ移す", () => {
+    list(["a", "b"]);
+    const container = document.querySelector<HTMLElement>("[data-work-list]")!;
+    container.tabIndex = -1;
+    focusListAfterRemoval(null, true, ["a", "b"]);
+    expect(document.activeElement).toBe(container);
+
+    focusListAfterRemoval(null, true, ["b"]);
+    expect(document.activeElement).toBe(document.querySelector('[data-work-id="a"]'));
+  });
+
   it("フォーカスが詳細の中にあったなら、まだ body に落ちていなくても隣の行へ移す", () => {
     list(["a", "b"]);
     document.getElementById("more")?.focus();

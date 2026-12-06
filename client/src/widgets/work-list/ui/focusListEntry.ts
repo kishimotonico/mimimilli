@@ -1,25 +1,36 @@
 import { isFocusLost } from "../../../shared/lib/isFocusLost";
 
-/** 一覧の移し先。一覧（[data-work-list]）は画面に1つだけ描画される前提で document から探す。指定した行（描画されていれば）、無ければ roving の行（tabindex=0）、行が無ければ（空の一覧）コンテナ */
-export function focusListEntry(workId: string | null = null) {
-  findListEntry(workId)?.focus({ preventScroll: true });
+/** 一覧の移し先。一覧（[data-work-list]）は画面に1つだけ描画される前提で document から探す。指定した行（描画されていれば）、無ければ roving の行（tabindex=0）、行が無ければ（空の一覧）コンテナ。
+ *  excludeIds の行（外れる行）は移し先にしない */
+export function focusListEntry(workId: string | null = null, excludeIds: readonly string[] = []) {
+  findListEntry(workId, excludeIds)?.focus({ preventScroll: true });
 }
 
-export function findListEntry(workId: string | null = null): HTMLElement | null {
+export function findListEntry(
+  workId: string | null = null,
+  excludeIds: readonly string[] = [],
+): HTMLElement | null {
   const list = document.querySelector<HTMLElement>("[data-work-list]");
   const row =
     workId === null
       ? null
       : list?.querySelector<HTMLElement>(`[data-work-id="${CSS.escape(workId)}"]`);
-  return row ?? list?.querySelector<HTMLElement>("[data-work-id][tabindex='0']") ?? list ?? null;
+  const roving = list?.querySelector<HTMLElement>("[data-work-id][tabindex='0']");
+  const rovingEntry = roving && !excludeIds.includes(roving.dataset.workId ?? "") ? roving : null;
+  return row ?? rovingEntry ?? list ?? null;
 }
 
 /**
  * 作品が一覧から消えたあと、フォーカスが消えた詳細の中にあった（消える前に求める）か失われているときだけ、
- * 隣の行（無ければ roving の行、空ならコンテナ）へ移す。ユーザーが他へ移していたら動かさない。
+ * 隣の行（無ければ外れない roving の行、無ければコンテナ）へ移す。ユーザーが他へ移していたら動かさない。
+ * removedIds は外れる作品。一覧の描き直しが遅れて行がまだ残っていても、その行へは移さない
  */
-export function focusListAfterRemoval(workId: string | null, wasInRemovedRoot: boolean) {
-  if (wasInRemovedRoot || isFocusLost()) focusListEntry(workId);
+export function focusListAfterRemoval(
+  workId: string | null,
+  wasInRemovedRoot: boolean,
+  removedIds: readonly string[] = [],
+) {
+  if (wasInRemovedRoot || isFocusLost()) focusListEntry(workId, removedIds);
 }
 
 /**

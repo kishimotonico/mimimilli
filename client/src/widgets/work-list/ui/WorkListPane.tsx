@@ -166,7 +166,7 @@ export default function WorkListPane({
         <div
           ref={setListContainer}
           data-work-list
-          tabIndex={works.length === 0 ? -1 : undefined}
+          tabIndex={-1}
           className="mle-col__list outline-none"
         >
           {works.length === 0 ? (

@@ -91,7 +91,7 @@ describe("WorkBulkUnregisterFlow", () => {
 
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mocks.moveCursorTo).not.toHaveBeenCalled();
-    expect(mocks.focusListAfterRemoval).toHaveBeenCalledWith(null, false);
+    expect(mocks.focusListAfterRemoval).toHaveBeenCalledWith(null, false, ["a"]);
     expect(mocks.focusListAfterFailedRemoval).not.toHaveBeenCalled();
   });
 });
@@ -149,6 +149,6 @@ describe("useUnregisterAftermath", () => {
     act(() => result.current(["a", "b"])(["a"], ["b"]));
     expect(mocks.focusListAfterFailedRemoval).toHaveBeenLastCalledWith("b", false);
     act(() => result.current(["a", "b"])(["a", "b"]));
-    expect(mocks.focusListAfterRemoval).toHaveBeenLastCalledWith(null, false);
+    expect(mocks.focusListAfterRemoval).toHaveBeenLastCalledWith(null, false, ["a", "b"]);
   });
 });
