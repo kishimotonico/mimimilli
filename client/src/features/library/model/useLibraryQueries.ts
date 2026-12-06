@@ -5,6 +5,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   hashKey,
   infiniteQueryOptions,
+  notifyManager,
   type InfiniteData,
   skipToken,
   useQuery,
@@ -81,10 +82,13 @@ export function useLibraryWorksSummary(view: WorksView | null, searchQuery: stri
   const key = view ? folderWorksKey(view, searchQuery) : null;
   const hash = key ? hashKey(key) : null;
   const subscribe = useCallback(
-    (notify: () => void) =>
-      queryClient.getQueryCache().subscribe((event) => {
-        if (event.query.queryHash === hash) notify();
-      }),
+    (notify: () => void) => {
+      // 子が描画中に Query を作ると同期で通知が来る。描画の外へ遅らせる（useIsFetching と同じ）
+      const batched = notifyManager.batchCalls(notify);
+      return queryClient.getQueryCache().subscribe((event) => {
+        if (event.query.queryHash === hash) batched();
+      });
+    },
     [queryClient, hash],
   );
   const read = () =>

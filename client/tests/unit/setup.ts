@@ -20,9 +20,25 @@ export function rejectUnmockedFetch(input: RequestInfo | URL, init?: RequestInit
 const defaultFetch = vi.fn(rejectUnmockedFetch);
 global.fetch = defaultFetch;
 
+// 描画中に別コンポーネントの state を更新する警告（購読の通知を描画の外へ逃がし忘れたときなど）は
+// コンソールに出るだけで見逃すので、テストを失敗させる。
+const renderPhaseUpdateWarnings: string[] = [];
+const originalConsoleError = console.error;
+console.error = (...args: unknown[]) => {
+  const message = args.map(String).join(" ");
+  if (message.includes("Cannot update a component") && message.includes("while rendering")) {
+    renderPhaseUpdateWarnings.push(message);
+  }
+  originalConsoleError(...args);
+};
+
 afterEach(() => {
   toaster.remove();
   global.fetch = defaultFetch;
+  if (renderPhaseUpdateWarnings.length > 0) {
+    const warnings = renderPhaseUpdateWarnings.splice(0);
+    throw new Error(`描画中に別コンポーネントを更新しました:\n${warnings.join("\n")}`);
+  }
   if (unmockedFetchCalls.length === 0) return;
   const calls = unmockedFetchCalls.splice(0);
   throw new Error(`未モックの fetch 呼び出しがあります:\n${calls.map((c) => `- ${c}`).join("\n")}`);
