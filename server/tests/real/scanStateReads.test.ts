@@ -29,7 +29,11 @@ test("候補の一括登録とタイトル編集は、全作品のスキャン�
   const { adapter } = await setup();
   await runScan(adapter);
   const spy = spyOn(WorkQueryRepository.prototype, "getAllScanWorkStates");
-  t.after(() => spy.mockRestore());
+  const byIds = spyOn(WorkQueryRepository.prototype, "getScanWorkStates");
+  t.after(() => {
+    spy.mockRestore();
+    byIds.mockRestore();
+  });
 
   const result = await registerCandidates(adapter, FOLDERS, REGISTER_ALL);
   assert.equal(result.registered.length, FOLDERS.length);
@@ -42,6 +46,8 @@ test("候補の一括登録とタイトル編集は、全作品のスキャン�
   });
 
   assert.equal(spy.mock.calls.length, 0);
+  assert.ok(byIds.mock.calls.length > 0);
+  for (const [ids] of byIds.mock.calls) assert.equal(ids.length, 1);
 });
 
 test("フルスキャンは全作品のスキャン状態を1回読む", async (t) => {
