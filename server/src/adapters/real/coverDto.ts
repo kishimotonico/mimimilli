@@ -14,7 +14,7 @@ export interface CoverColumnValues {
   coverSourceMtimeMs: number | null;
 }
 
-export function coverSourceOf(row: CoverColumnValues): CoverSourceStat | null {
+function coverSourceOf(row: CoverColumnValues): CoverSourceStat | null {
   return row.coverSourceSize === null || row.coverSourceMtimeMs === null
     ? null
     : { size: row.coverSourceSize, mtimeMs: row.coverSourceMtimeMs };

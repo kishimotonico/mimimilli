@@ -66,7 +66,7 @@ export class CatalogWorkRepository {
     }
   }
 
-  setDlsiteState(workId: string, state: DlsiteState): void {
+  private setDlsiteState(workId: string, state: DlsiteState): void {
     this.db.catalog
       .insert(workDlsite)
       .values({ workId, stateJson: JSON.stringify(state) })
@@ -338,13 +338,6 @@ export class CatalogWorkRepository {
   private runForIds(sql: string, ids: string[]): void {
     if (ids.length === 0) return;
     this.db.sqlite.query(sql).run(JSON.stringify(ids));
-  }
-
-  countByStatus(status: string): number {
-    const row = this.db.sqlite
-      .query("SELECT COUNT(*) AS count FROM main.works WHERE status = ?")
-      .get(status) as { count: number };
-    return row.count;
   }
 
   getScanState(key: string): string | null {

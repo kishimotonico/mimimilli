@@ -936,7 +936,7 @@ test("scanのpublishは件数にかかわらず単一catalog transactionで処�
 
   assert.equal(catalogTransactionCount, 1);
   assert.equal(userTransactionCount, 1);
-  assert.equal(catalog.countByStatus("ok"), workCount);
+  assert.equal(query.countWorksByStatus("ok"), workCount);
 });
 
 test("upsertBatchSizeは有限の正整数だけを受け付ける", (t) => {
@@ -1060,11 +1060,11 @@ test("バッチ途中のcatalog書込失敗はcatalogのみロールバックさ
   } finally {
     catalog.upsertWorkCatalog = originalCatalogUpsert;
   }
-  assert.equal(catalog.countByStatus("ok"), 0);
+  assert.equal(query.countWorksByStatus("ok"), 0);
   assert.equal(countWorkStates(db), 2, "user先コミット済みのためwork_statesは孤児として残る");
 
   await scanner.scan(root);
-  assert.equal(catalog.countByStatus("ok"), 2);
+  assert.equal(query.countWorksByStatus("ok"), 2);
   assert.equal(countWorkStates(db), 2);
 });
 
@@ -1102,15 +1102,14 @@ test("user先コミット後のcatalog失敗はuser孤児を残すがopenDbは�
 
   const reopened = directory.own(openDb({ kind: "files", catalogPath, userPath }));
   const reopenedRepos = createWorkRepos(reopened);
-  const { catalog: reopenedCatalog } = reopenedRepos;
-  assert.equal(reopenedCatalog.countByStatus("ok"), 0);
+  assert.equal(reopenedRepos.query.countWorksByStatus("ok"), 0);
   assert.equal(countWorkStates(reopened), 2, "catalogに無いwork_states孤児は許容される");
 
   const recoveredScanner = new Scanner(reopened, reopenedRepos, {
     upsertBatchSize: 2,
   });
   await recoveredScanner.scan(root);
-  assert.equal(reopenedCatalog.countByStatus("ok"), 2);
+  assert.equal(reopenedRepos.query.countWorksByStatus("ok"), 2);
   assert.equal(countWorkStates(reopened), 2);
 });
 
