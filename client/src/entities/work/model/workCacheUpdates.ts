@@ -5,6 +5,7 @@ import { hashKey, type Query, type QueryClient, type QueryKey } from "@tanstack/
 import {
   canonicalDlsiteProductCode,
   type PlayHistory,
+  type Resume,
   type ScanCandidatesResponse,
   type Work,
   type WorkEditSnapshot,
@@ -212,6 +213,47 @@ export async function updateCachesAfterPlayHistoryFailure(
   await Promise.all([
     invalidateWorkDetail(queryClient, workId),
     invalidateWorkStateViews(queryClient),
+  ]);
+}
+
+/** 再開位置の保存・聴了のリセットが成功した後。詳細の resume を保存した値へ差し替える。
+ *  一覧・グループ・件数は resume を持たないので触らない。同じ値なら書かず、再生中の再描画を避ける */
+export function updateCachesAfterResumeSave(
+  queryClient: QueryClient,
+  workId: string,
+  resume: Resume,
+): void {
+  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) => {
+    if (!prev) return prev;
+    const current = prev.resume;
+    if (
+      current?.playlistId === resume.playlistId &&
+      current.trackId === resume.trackId &&
+      current.offsetSec === resume.offsetSec
+    ) {
+      return prev;
+    }
+    return { ...prev, resume };
+  });
+}
+
+/** 最終再生の更新が成功した後。詳細の lastPlayedAt をサーバーが決めた値へ差し替え、件数を取り直す。
+ *  一覧とグループの値は取り直さず stale にするだけで、再生中に開いている並びを動かさない（次の表示で取り直す） */
+export async function updateCachesAfterLastPlayed(
+  queryClient: QueryClient,
+  workId: string,
+  lastPlayedAt: string,
+): Promise<void> {
+  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
+    prev && prev.lastPlayedAt !== lastPlayedAt ? { ...prev, lastPlayedAt } : prev,
+  );
+  await Promise.all([
+    invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),
+    invalidateFresh(queryClient, {
+      queryKey: SMART_FOLDER_QUERY_KEYS.allGroups(),
+      refetchType: "none",
+    }),
+    invalidateSmartFolderCounts(queryClient),
   ]);
 }
 

@@ -9,9 +9,6 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useAtom, useSetAtom } from "jotai";
-import { useQueryClient } from "@tanstack/react-query";
-import type { Work } from "../../../entities/work/model";
-import { WORK_QUERY_KEYS } from "../../../entities/work/queryKeys";
 import { useMediaSession } from "./useMediaSession";
 import { toAudioAbsoluteTime, getTrackDurationSec } from "../../../entities/player/model/trackTime";
 import {
@@ -33,7 +30,6 @@ import { usePlayerActions } from "../../../entities/player/model/usePlayerAction
 import { useToast } from "../../../shared/ui/useToast";
 
 export function usePlayerRuntime() {
-  const queryClient = useQueryClient();
   const { controller, runtimeRefs, registerCapabilities } = usePlayerRuntimeContext();
   const [coreState, setCoreState] = useAtom(playerCoreAtom);
   const setCurrentTime = useSetAtom(playerCurrentTimeAtom);
@@ -60,15 +56,6 @@ export function usePlayerRuntime() {
     engineRef: runtimeRefs.engine,
     controller,
   });
-
-  const resetResumeCache = useCallback(
-    (workId: string, playlistId: string, trackId: string) => {
-      queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (cachedWork) =>
-        cachedWork ? { ...cachedWork, resume: { playlistId, trackId, offsetSec: 0 } } : cachedWork,
-      );
-    },
-    [queryClient],
-  );
 
   const { getCurrentPlaybackContext, loadTrack } = useAudioEngineLifecycle({
     refs: runtimeRefs,
@@ -123,7 +110,6 @@ export function usePlayerRuntime() {
             trackId: firstTrack.id,
             offsetSec: 0,
           });
-          resetResumeCache(command.item.source.work.id, command.item.playlistId, firstTrack.id);
           break;
         }
         case "loadTrack":
@@ -143,7 +129,6 @@ export function usePlayerRuntime() {
     controller,
     enqueueResumeSave,
     loadTrack,
-    resetResumeCache,
     runtimeRefs,
     saveCurrentResume,
     setCurrentTime,

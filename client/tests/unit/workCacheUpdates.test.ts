@@ -32,10 +32,12 @@ import {
   updateCachesAfterDlsiteFetch,
   updateCachesAfterDlsiteSyncFetch,
   updateCachesAfterIdentityReassign,
+  updateCachesAfterLastPlayed,
   updateCachesAfterLibraryScan,
   updateCachesAfterMissingUnregistration,
   updateCachesAfterPlaybackPrepared,
   updateCachesAfterRegistration,
+  updateCachesAfterResumeSave,
   updateCachesAfterSourceEdit,
   updateCachesAfterUnregistration,
 } from "../../src/entities/work/model/workCacheUpdates";
@@ -208,6 +210,66 @@ describe("再生開始時の投影反映", () => {
     expect(queryClient.getQueryData(KEYS.detail1)).toEqual(prepared);
     // 件数だけを取り直し、定義の一覧と開いている一覧の並びは動かさない（ADR-0040）
     expect(invalidatedKeys(queryClient)).toEqual(["smartFolderCounts"]);
+  });
+});
+
+describe("再開位置の保存の必須更新", () => {
+  const resume = { playlistId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 33 };
+
+  it("詳細の resume だけを保存した値へ差し替え、何も無効化しない", () => {
+    const queryClient = seededClient();
+
+    updateCachesAfterResumeSave(queryClient, "w1", resume);
+
+    expect(queryClient.getQueryData<Work>(KEYS.detail1)?.resume).toEqual(resume);
+    expect(invalidatedKeys(queryClient)).toEqual([]);
+  });
+
+  it("同じ値なら詳細のオブジェクトを差し替えない", () => {
+    const queryClient = seededClient();
+    updateCachesAfterResumeSave(queryClient, "w1", resume);
+    const before = queryClient.getQueryData<Work>(KEYS.detail1);
+
+    updateCachesAfterResumeSave(queryClient, "w1", { ...resume });
+
+    expect(queryClient.getQueryData<Work>(KEYS.detail1)).toBe(before);
+  });
+
+  it("詳細を開いていない作品には何も書かない", () => {
+    const queryClient = seededClient();
+
+    updateCachesAfterResumeSave(queryClient, "w-unknown", resume);
+
+    expect(queryClient.getQueryState(WORK_QUERY_KEYS.detail("w-unknown"))).toBeUndefined();
+  });
+});
+
+describe("最終再生の必須更新", () => {
+  it("詳細の lastPlayedAt を応答値へ差し替え、一覧とグループは stale にするだけで、件数は取り直す", async () => {
+    const queryClient = seededClient();
+    const refetched: QueryKey[] = [];
+    const observe = (key: QueryKey) =>
+      new QueryObserver(queryClient, {
+        queryKey: key,
+        queryFn: async () => {
+          refetched.push(key);
+          return queryClient.getQueryData(key) ?? null;
+        },
+        staleTime: Infinity,
+      }).subscribe(() => {});
+    const unsubscribes = [KEYS.list, KEYS.groupValues, KEYS.smartFolderCounts].map(observe);
+    refetched.length = 0;
+
+    await updateCachesAfterLastPlayed(queryClient, "w1", "2026-12-06T10:00:00.000Z");
+    unsubscribes.forEach((unsubscribe) => unsubscribe());
+
+    expect(queryClient.getQueryData<Work>(KEYS.detail1)?.lastPlayedAt).toBe(
+      "2026-12-06T10:00:00.000Z",
+    );
+    expect(sorted(invalidatedKeys(queryClient))).toEqual(
+      sorted(["list", "otherList", "smartWorks", "groupValues"]),
+    );
+    expect(refetched).toEqual([KEYS.smartFolderCounts]);
   });
 });
 

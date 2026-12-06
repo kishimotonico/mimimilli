@@ -15,6 +15,7 @@ import {
 } from "../../shared/api/http";
 import {
   workSchema,
+  lastPlayedResponseSchema,
   dlsitePreviewSchema,
   missingWorksCountSchema,
   dlsiteApplyResponseSchema,
@@ -242,8 +243,13 @@ export function getAudioUrl(workId: string, relativePath: string): string {
   return `${API_BASE}/media/audio/${encodeURIComponent(workId)}/${encoded}`;
 }
 
-export async function updateLastPlayed(workId: string): Promise<void> {
-  await postVoid(`/works/${encodeURIComponent(workId)}/last-played`);
+/** 最終再生日時を今にして、サーバーが決めた値を返す */
+export async function updateLastPlayed(workId: string): Promise<string> {
+  const { lastPlayedAt } = await postParsed(
+    lastPlayedResponseSchema,
+    `/works/${encodeURIComponent(workId)}/last-played`,
+  );
+  return lastPlayedAt;
 }
 
 export async function saveResumePosition(workId: string, resume: ResumeBody): Promise<void> {

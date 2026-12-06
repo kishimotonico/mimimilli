@@ -345,6 +345,22 @@ describe("work api", () => {
     ).rejects.toThrow(/POST \/works\/work-1\/resume/);
   });
 
+  it("updateLastPlayed POSTs to /api/works/:id/last-played and returns the server's lastPlayedAt", async () => {
+    mockFetch.mockResolvedValue(makeResponse({ lastPlayedAt: "2026-12-06T10:00:00.000Z" }));
+    await expect(workApi.updateLastPlayed("work-1")).resolves.toBe("2026-12-06T10:00:00.000Z");
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/works/work-1/last-played",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("updateLastPlayed: 日時を含まない応答は契約違反になる", async () => {
+    mockFetch.mockResolvedValue(makeResponse({ ok: true }));
+    await expect(workApi.updateLastPlayed("work-1")).rejects.toThrow(
+      /POST \/works\/work-1\/last-played/,
+    );
+  });
+
   it("fetchDlsiteInfo POSTs to /api/dlsite/:workId/fetch with force", async () => {
     const mockInfo = {
       rjCode: "RJ123456",

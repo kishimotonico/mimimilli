@@ -17,10 +17,12 @@ import {
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import type { ResolvedTrack, Track, Work } from "../../src/entities/work/model";
 import { PLAYER_PLAYBACK_PREFS_KEY } from "../../src/entities/player/model/playerPlaybackPrefs";
-import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
+import { apiError, apiNoContent, apiResponse, mockApi, type ApiMock } from "../helpers/api";
 import { buildSettings, buildWork, buildWorkListItem } from "../helpers/builders";
 
 let api: ApiMock;
+
+const LAST_PLAYED_AT = "2026-12-06T10:00:00.000Z";
 
 function resumeSaves() {
   return api
@@ -180,7 +182,7 @@ beforeEach(() => {
   audioInstances.length = 0;
   api = mockApi({
     "POST /api/works/:id/resume": () => apiNoContent(),
-    "POST /api/works/:id/last-played": () => apiNoContent(),
+    "POST /api/works/:id/last-played": () => apiResponse({ lastPlayedAt: LAST_PLAYED_AT }),
     "GET /api/settings": buildSettings(),
   });
   vi.stubGlobal(
@@ -540,9 +542,56 @@ describe("usePlayer adapters", () => {
         offsetSec: 0,
       },
     });
-    expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(work.id))).toMatchObject({
-      resume: { playlistId, trackId: track.id, offsetSec: 0 },
+    await waitFor(() =>
+      expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(work.id))).toMatchObject({
+        resume: { playlistId, trackId: track.id, offsetSec: 0 },
+      }),
+    );
+  });
+
+  it("聴了のリセットの保存が失敗したら、詳細の resume は変えない", async () => {
+    api = mockApi({
+      "POST /api/works/:id/resume": () => apiError(500, "internal", "失敗"),
+      "POST /api/works/:id/last-played": () => apiResponse({ lastPlayedAt: LAST_PLAYED_AT }),
+      "GET /api/settings": buildSettings(),
     });
+    const resumableWork = buildWork({
+      id: work.id,
+      defaultPlaylistId: playlistId,
+      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
+      resume: { playlistId, trackId: track.id, offsetSec: 42 },
+    });
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), resumableWork);
+    const { result } = renderHook(() => usePlayerWithClock(), {
+      wrapper: makeWrapper({ queryClient }),
+    });
+    act(() => result.current.player.play(work, [track], 0, playlistId));
+    await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
+    api.clear();
+
+    act(() => latestAudio().dispatchEvent(new Event("ended")));
+    await waitFor(() => expect(resumeSaves().length).toBeGreaterThan(0));
+
+    expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(work.id))?.resume?.offsetSec).toBe(
+      42,
+    );
+  });
+
+  it("再生を始めると、サーバーが返した最終再生日時が作品の詳細に入る", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), buildWork({ id: work.id }));
+    const { result } = renderHook(() => usePlayerWithClock(), {
+      wrapper: makeWrapper({ queryClient }),
+    });
+
+    act(() => result.current.player.play(work, [track], 0, playlistId));
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(work.id))?.lastPlayedAt).toBe(
+        LAST_PLAYED_AT,
+      ),
+    );
   });
 
   it("聴了後の停止・別作品の再生・flushでは最終トラックの末尾を保存し直さない", async () => {

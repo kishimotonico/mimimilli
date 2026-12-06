@@ -1,8 +1,9 @@
 import { useCallback, useEffect } from "react";
 import { workspacePath } from "@mimimilli/shared";
-import { getAudioUrl } from "../../../entities/work/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { getAudioUrl, updateLastPlayed } from "../../../entities/work/api";
+import { updateCachesAfterLastPlayed } from "../../../entities/work/model/workCacheUpdates";
 import { getWorkspaceMediaUrl } from "../../../entities/file-system/api";
-import { updateLastPlayed } from "../api";
 import { createAudioEngine } from "../../../entities/player/model/audioEngine";
 import {
   getTrackDurationSec,
@@ -24,6 +25,17 @@ interface UseAudioEngineLifecycleOptions {
 }
 
 export function useAudioEngineLifecycle({ refs, controller }: UseAudioEngineLifecycleOptions) {
+  const queryClient = useQueryClient();
+  /** 成功したときだけ、サーバーが決めた最終再生日時をキャッシュへ書く。失敗は再生を止めない */
+  const touchLastPlayed = useCallback(
+    (workId: string) => {
+      updateLastPlayed(workId)
+        .then((lastPlayedAt) => updateCachesAfterLastPlayed(queryClient, workId, lastPlayedAt))
+        .catch(() => {});
+    },
+    [queryClient],
+  );
+
   const getCurrentPlaybackContext = useCallback(
     (absoluteCurrentTime?: number): PlaybackContext | null => {
       const engine = refs.engine.current;
@@ -102,7 +114,7 @@ export function useAudioEngineLifecycle({ refs, controller }: UseAudioEngineLife
         controller.dispatch({ type: "audioTimeChanged", audioSec: seekSec });
         refs.updateMediaSessionPosition.current(controller.getState().positionSec);
         if (autoplay) engine.play();
-        if (workId) updateLastPlayed(workId).catch(() => {});
+        if (workId) touchLastPlayed(workId);
         return;
       }
 
@@ -124,9 +136,9 @@ export function useAudioEngineLifecycle({ refs, controller }: UseAudioEngineLife
         autoplay,
       });
 
-      if (workId) updateLastPlayed(workId).catch(() => {});
+      if (workId) touchLastPlayed(workId);
     },
-    [refs, controller],
+    [refs, controller, touchLastPlayed],
   );
 
   return { getCurrentPlaybackContext, loadTrack };

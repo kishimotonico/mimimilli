@@ -1,10 +1,13 @@
+import { createElement, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useResumePersistenceController } from "../../src/features/player/model/useResumePersistence";
 import { PlayerController } from "../../src/entities/player/model/playerController";
 import { resolveResume } from "../../src/entities/player/model/resolveResume";
-import type { ResolvedTrack, Track } from "../../src/entities/work/model";
-import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
+import type { ResolvedTrack, Track, Work } from "../../src/entities/work/model";
+import { apiError, apiNoContent, mockApi, type ApiMock } from "../helpers/api";
+import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { buildWork, buildWorkListItem, testUuid } from "../helpers/builders";
 
 const RESUME_ROUTE = "POST /api/works/:id/resume";
@@ -32,6 +35,13 @@ function loadedController() {
     },
   });
   return controller;
+}
+
+function queryWrapper() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+  return { queryClient, wrapper };
 }
 
 function options() {
@@ -87,7 +97,8 @@ describe("resume persistence port", () => {
         });
       },
     });
-    const { result } = renderHook(() => useResumePersistenceController(options()));
+    const { wrapper } = queryWrapper();
+    const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
 
     act(() => {
       result.current.saveCurrentResume(75);
@@ -104,5 +115,40 @@ describe("resume persistence port", () => {
     const lastSave = api.requestsTo(RESUME_ROUTE)[1];
     expect(lastSave?.params.id).toBe("work-1");
     expect(lastSave?.body).toEqual({ playlistId, trackId: track.id, offsetSec: 0 });
+  });
+
+  it("保存が成功したら、作品の詳細の resume を保存した値へ差し替える", async () => {
+    const { queryClient, wrapper } = queryWrapper();
+    queryClient.setQueryData(
+      WORK_QUERY_KEYS.detail("work-1"),
+      buildWork({ id: "work-1", resume: null }),
+    );
+    const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
+
+    await act(() =>
+      result.current.enqueueResumeSave("work-1", { playlistId, trackId: track.id, offsetSec: 12 }),
+    );
+
+    expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail("work-1"))?.resume).toEqual({
+      playlistId,
+      trackId: track.id,
+      offsetSec: 12,
+    });
+  });
+
+  it("保存が失敗したら、作品の詳細は変えない", async () => {
+    api = mockApi({ [RESUME_ROUTE]: () => apiError(500, "internal", "失敗") });
+    const { queryClient, wrapper } = queryWrapper();
+    queryClient.setQueryData(
+      WORK_QUERY_KEYS.detail("work-1"),
+      buildWork({ id: "work-1", resume: null }),
+    );
+    const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
+
+    await act(() =>
+      result.current.enqueueResumeSave("work-1", { playlistId, trackId: track.id, offsetSec: 12 }),
+    );
+
+    expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail("work-1"))?.resume).toBeNull();
   });
 });

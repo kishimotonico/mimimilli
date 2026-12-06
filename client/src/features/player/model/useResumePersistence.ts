@@ -1,6 +1,8 @@
 import { useCallback, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ResumeBody } from "@mimimilli/shared";
-import { saveResumePosition } from "../api";
+import { saveResumePosition } from "../../../entities/work/api";
+import { updateCachesAfterResumeSave } from "../../../entities/work/model/workCacheUpdates";
 import { isResolvedTrack, toTrackRelativeTime } from "../../../entities/player/model/trackTime";
 import type { LoadedTrack } from "../../../entities/player/model/loadedTrack";
 import type { PlayerController } from "../../../entities/player/model/playerController";
@@ -15,21 +17,29 @@ export function useResumePersistenceController({
   engineRef,
   controller,
 }: UseResumePersistenceOptions) {
+  const queryClient = useQueryClient();
   const savePromiseRef = useRef<Promise<void> | null>(null);
 
-  const enqueueResumeSave = useCallback((workId: string, resume: ResumeBody): Promise<void> => {
-    const save = () => saveResumePosition(workId, resume).catch(() => {});
-    const currentSave = savePromiseRef.current;
-    const nextSave = currentSave ? currentSave.then(save, save) : save();
+  const enqueueResumeSave = useCallback(
+    (workId: string, resume: ResumeBody): Promise<void> => {
+      // 保存が成功したときだけキャッシュへ書く。失敗はサーバーの値が正なので触らない
+      const save = () =>
+        saveResumePosition(workId, resume)
+          .then(() => updateCachesAfterResumeSave(queryClient, workId, resume))
+          .catch(() => {});
+      const currentSave = savePromiseRef.current;
+      const nextSave = currentSave ? currentSave.then(save, save) : save();
 
-    savePromiseRef.current = nextSave;
-    void nextSave.then(() => {
-      if (savePromiseRef.current === nextSave) {
-        savePromiseRef.current = null;
-      }
-    });
-    return nextSave;
-  }, []);
+      savePromiseRef.current = nextSave;
+      void nextSave.then(() => {
+        if (savePromiseRef.current === nextSave) {
+          savePromiseRef.current = null;
+        }
+      });
+      return nextSave;
+    },
+    [queryClient],
+  );
 
   const saveCurrentResume = useCallback(
     (
