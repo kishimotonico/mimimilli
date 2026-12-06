@@ -136,9 +136,14 @@ test("ダイアログの中の行の︙メニューと▾は、Tab を押して�
     await expect(menu).toBeVisible();
     await expect(menu).toBeFocused();
     await page.keyboard.press("Tab");
-    await page.waitForTimeout(300);
-    await expect(menu).toBeVisible();
-    await expect(menu).toBeFocused();
+    // フォーカス移動は描画フレームのうちに起きるので、数フレーム進めながら動かないことを見る
+    for (let frame = 0; frame < 10; frame++) {
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+      );
+      await expect(menu).toBeVisible();
+      await expect(menu).toBeFocused();
+    }
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();

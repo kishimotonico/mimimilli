@@ -245,8 +245,10 @@ test("登録解除の処理中は、Delete を受けず、メニューの「登�
 }) => {
   const tracker = trackErrors(page);
   await openApp(page);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
   await page.route("**/api/works/bulk/unregister", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await gate;
     await route.continue();
   });
 
@@ -263,6 +265,7 @@ test("登録解除の処理中は、Delete を受けず、メニューの「登�
   );
   await page.keyboard.press("Escape");
 
+  release();
   await expect(toast(page)).toContainText("2件を登録解除しました");
   await page.unroute("**/api/works/bulk/unregister");
   await expect(works(page)).not.toHaveCount(0);
