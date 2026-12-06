@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    mockApi(
+    const api = mockApi(
       appShellRoutes({
         "GET /api/smart-folders/:id/works": async ({ url }) => {
           if (url.searchParams.get("q") === "zzz") return buildWorksPage();
@@ -50,6 +50,16 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
       await screen.findByRole("button", { name: "検索をクリア" });
 
       act(() => seedLibraryRoute(store, { q: "", selectedWorkId: "w1" }));
+      // 検索語を外した一覧の取得が始まったあと（応答は止めてある）で、選択が残ることを見る
+      await waitFor(() =>
+        expect(
+          api.calls.filter(
+            (request) =>
+              request.url.pathname.endsWith("/works") &&
+              request.url.searchParams.get("q") !== "zzz",
+          ),
+        ).not.toHaveLength(0),
+      );
       await settle();
 
       expect(store.get(libraryRouteAtom).selectedWorkId).toBe("w1");

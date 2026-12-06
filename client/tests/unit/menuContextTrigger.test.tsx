@@ -102,8 +102,11 @@ describe("MotionContextMenu", () => {
   });
 
   it("確定できない場所では閉じたまま開かない", async () => {
-    render(<TestMenu resolve={() => false} />);
+    const resolve = vi.fn(() => false);
+    render(<TestMenu resolve={resolve} />);
     fireEvent.contextMenu(screen.getByTestId("row"), { clientX: 10, clientY: 10 });
+    // 対象の判定が呼ばれたあとで、メニューが開かないことを見る
+    await waitFor(() => expect(resolve).toHaveBeenCalled());
     await settle();
     expect(screen.queryByRole("menu")).toBeNull();
   });

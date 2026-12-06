@@ -99,13 +99,11 @@ describe("GroupValueQuickList のキーボード移動", () => {
     input.focus();
     const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
     await user.keyboard("{ArrowDown}");
-    await settle();
-    expect(focusSpy).toHaveBeenLastCalledWith({ preventScroll: true });
+    await waitFor(() => expect(focusSpy).toHaveBeenLastCalledWith({ preventScroll: true }));
 
     focusSpy.mockClear();
     await user.keyboard("{ArrowDown}");
-    await settle();
-    expect(focusSpy).toHaveBeenLastCalledWith({ preventScroll: true });
+    await waitFor(() => expect(focusSpy).toHaveBeenLastCalledWith({ preventScroll: true }));
 
     focusSpy.mockRestore();
     sizeMock.restore();
@@ -120,9 +118,10 @@ describe("GroupValueQuickList のキーボード移動", () => {
     const input = screen.getByPlaceholderText("CVを検索");
     input.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
 
-    expect(document.activeElement?.getAttribute("data-quicklist-item")).not.toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("data-quicklist-item")).not.toBeNull(),
+    );
     sizeMock.restore();
   });
 
@@ -146,11 +145,10 @@ describe("GroupValueQuickList のキーボード移動", () => {
     const input = screen.getByPlaceholderText("CVを検索");
     input.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
 
     // 名前順で先頭に来るのは「シチュ/学園/図書室」の葉（値行）。見出し「シチュ」「シチュ/学園」は
     // 選択不可のためフォーカス対象にならない。
-    expect(document.activeElement?.textContent).toContain("図書室");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("図書室"));
     sizeMock.restore();
   });
 
@@ -165,9 +163,8 @@ describe("GroupValueQuickList のキーボード移動", () => {
     const input = screen.getByPlaceholderText("CVを検索");
     input.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
     // 件数降順の既定ソート: 値0002(count2) > 値0001(count1) > 値0000(count0)。先頭は値0002。
-    expect(document.activeElement?.textContent).toContain("値0002");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("値0002"));
 
     await user.keyboard("{ArrowUp}");
     await settle();
@@ -200,16 +197,13 @@ describe("GroupValueQuickList のキーボード移動", () => {
     const input = screen.getByPlaceholderText("CVを検索");
     input.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
-    expect(document.activeElement?.textContent).toContain("値0002");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("値0002"));
 
     await user.keyboard("{End}");
-    await settle();
-    expect(document.activeElement?.textContent).toContain("値0000");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("値0000"));
 
     await user.keyboard("{Home}");
-    await settle();
-    expect(document.activeElement?.textContent).toContain("値0002");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("値0002"));
     sizeMock.restore();
   });
 
@@ -222,7 +216,7 @@ describe("GroupValueQuickList のキーボード移動", () => {
     const input = screen.getByPlaceholderText("CVを検索");
     input.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-quicklist-item"));
 
     const rowButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>("[data-quicklist-item]"),
@@ -242,7 +236,7 @@ describe("GroupValueQuickList のキーボード移動", () => {
 
     screen.getByPlaceholderText("CVを検索").focus();
     await user.keyboard("{ArrowDown}{ArrowDown}");
-    await settle();
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("値0001"));
     await user.keyboard("{Enter}");
 
     expect(onSelect).toHaveBeenCalledTimes(1);
@@ -260,8 +254,7 @@ describe("GroupValueQuickList のキーボード移動", () => {
 
     screen.getByPlaceholderText("CVを検索").focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
-    expect(scrollSpy).toHaveBeenCalled();
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalled());
     scrollSpy.mockRestore();
     sizeMock.restore();
   });
@@ -286,8 +279,7 @@ describe("GroupValueQuickList のキーボード移動", () => {
     const input = screen.getByPlaceholderText("CVを検索");
     input.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
-    expect(document.activeElement?.textContent).toContain("値0002");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("値0002"));
 
     // 同じ groupBy・ソート・検索語のまま items の中身だけ変わる（AND追加ボタンによる
     // selectedTags の変化でグループの値が再取得されるケースを想定。ADR-0013:
@@ -307,11 +299,10 @@ describe("GroupValueQuickList のキーボード移動", () => {
     await flushVirtualizer();
     input.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
 
     // activeIndexRef がリセットされていなければ、直前の位置（先頭=別値0002）から
     // 1つ進んだ別値0001に着地する。リセットされていれば先頭の別値0002に戻ってしまう。
-    expect(document.activeElement?.textContent).toContain("別値0001");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("別値0001"));
     sizeMock.restore();
   });
 });

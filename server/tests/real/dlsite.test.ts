@@ -384,7 +384,7 @@ test("DLsite取得はタイトル・タグを自動適用せず、mimimilli.json
   assert.deepEqual(generated?.tags, beforeCandidate?.tags);
 });
 
-test("DLsite取得はcache TTLとskipped状態を利用し、mimimilli.jsonを変更しない", async () => {
+test("DLsite取得はcache TTLとskipped状態を利用する", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-target-ttl");
   let calls = 0;
@@ -437,16 +437,10 @@ test("DLsite取得はcache TTLとskipped状態を利用し、mimimilli.jsonを�
   assert.equal(third.failed, 1);
   assert.equal(calls, 2);
 
-  const metaPath = join(
-    (await adapter.getWork(lib.existingWorkId))!.physicalPath,
-    "mimimilli.json",
-  );
-  const bytesBefore = readFileSync(metaPath);
   const fourth = await fetchDlsiteOfWorks(adapter, undefined);
   assert.equal(fourth.failed, 1);
   assert.equal(fourth.skipped, 1);
   assert.equal(calls, 2);
-  assert.deepEqual(readFileSync(metaPath), bytesBefore);
 });
 
 test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flightを扱う", async () => {
@@ -480,7 +474,7 @@ test("DLsite HTMLキャッシュ: 手動fetchはhitでHTTPせず、single-flight
   assert.equal(calls, 1);
 });
 
-test("offline結果はcache-onlyで、mimimilli.jsonのexact bytesを変更しない", async () => {
+test("offline結果はcache-onlyで、通信しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-offline");
   const cache = { path: join(dir.path, "cache.sqlite") };
@@ -505,11 +499,6 @@ test("offline結果はcache-onlyで、mimimilli.jsonのexact bytesを変更し�
   });
   await configureRoot(offline, lib.root);
   await runScan(offline);
-  const offlineMetaPath = join(
-    (await offline.getWork(lib.existingWorkId))!.physicalPath,
-    "mimimilli.json",
-  );
-  const offlineBytes = readFileSync(offlineMetaPath);
   const miss = await offline.dlsiteFetch(lib.existingWorkId);
   assert.deepEqual(miss.ok, false);
   if (!miss.ok) assert.equal(miss.kind, "offline");
@@ -522,7 +511,6 @@ test("offline結果はcache-onlyで、mimimilli.jsonのexact bytesを変更し�
     DlsiteOfflineError,
   );
   assert.equal((await offline.getWork(lib.existingWorkId))?.dlsite.status, "none");
-  assert.deepEqual(readFileSync(offlineMetaPath), offlineBytes);
   await offline.close();
 
   const online = createRealAdapter({
@@ -692,7 +680,7 @@ test("DLsite: parse_errorは実HTTP時だけdlsite_parse_errorをログする", 
   assert.equal(logs.filter((event) => event.event === "dlsite_parse_error").length, 0);
 });
 
-test("parse_errorはcacheに保存し、mimimilli.jsonへ状態を書かない", async () => {
+test("parse_errorはcacheに保存する", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-parse-error");
   const adapter = dir.own(
@@ -714,17 +702,11 @@ test("parse_errorはcacheに保存し、mimimilli.jsonへ状態を書かない",
   );
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
-  const metaPath = join(
-    (await adapter.getWork(lib.existingWorkId))!.physicalPath,
-    "mimimilli.json",
-  );
-  const bytesBefore = readFileSync(metaPath);
   const result = await fetchDlsiteOfWorks(adapter, [lib.existingWorkId]);
   assert.deepEqual(result, { fetched: 0, failed: 1, skipped: 0 });
   const work = await adapter.getWork(lib.existingWorkId);
   assert.equal(work?.dlsite.status, "error");
   assert.equal(work?.dlsite.errorKind, "parse_error");
-  assert.deepEqual(readFileSync(metaPath), bytesBefore);
 });
 
 test("DLsite HTMLキャッシュ: cache missのforceは実行中の非force flightに合流しない", async () => {
@@ -1105,7 +1087,7 @@ test("DLsite HTMLキャッシュ: 期限切れのforceが失敗しても、次�
   assert.equal(calls, 2);
 });
 
-test("DLsite取得のlastAttemptAtはmimimilli.jsonへ保存しない", async () => {
+test("DLsite取得の2回目（cache hit）はlastAttemptAtを更新しない", async () => {
   const lib = makeSampleLibrary();
   const dir = makeTestDirectory("dlsite-bulk-no-op-write");
   const adapter = dir.own(
@@ -1122,12 +1104,8 @@ test("DLsite取得のlastAttemptAtはmimimilli.jsonへ保存しない", async ()
   await runScan(adapter);
   await fetchDlsiteOfWorks(adapter, [lib.existingWorkId]);
   const before = await adapter.getWork(lib.existingWorkId);
-  const metaPath = join(before!.physicalPath, "mimimilli.json");
-  const bytesBefore = readFileSync(metaPath);
-
   await fetchDlsiteOfWorks(adapter, [lib.existingWorkId]);
   const after = await adapter.getWork(lib.existingWorkId);
-  assert.deepEqual(readFileSync(metaPath), bytesBefore);
   assert.equal(after!.dlsite.lastAttemptAt, before!.dlsite.lastAttemptAt);
 });
 

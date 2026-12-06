@@ -12,7 +12,6 @@ import {
   useMotionMenu,
 } from "../../src/shared/ui/menu/MotionMenu";
 import { MenuLayerItem } from "../../src/shared/ui/menu/MenuLayerItem";
-import { settle } from "../helpers/settle";
 import { silenceConsoleError } from "../helpers/console";
 import { nextTimer, pressBackdrop, pressEscape } from "./dialogTestUtils";
 
@@ -94,7 +93,7 @@ describe("DialogLayer", () => {
       );
     }
     render(<Nested />);
-    await settle();
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     fireEvent.click(screen.getByRole("button", { name: "子を開く" }));
     await pressEscape();
     expect(onCloseChild).toHaveBeenCalledTimes(1);
@@ -136,7 +135,7 @@ describe("DialogLayer", () => {
   it("変換中の Esc では閉じない", async () => {
     const onClose = vi.fn();
     render(<Toggle onClose={onClose} />);
-    await settle();
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     fireEvent.keyDown(screen.getByRole("button", { name: "中身" }), {
       key: "Process",
       keyCode: 229,
@@ -300,7 +299,7 @@ describe("DialogLayer のフォーカストラップ", () => {
     render(<TabHost />);
     const first = screen.getByRole("button", { name: "先頭", hidden: true });
     const last = screen.getByRole("button", { name: "末尾", hidden: true });
-    await settle();
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     last.focus();
     await user.tab();
     expect(first).toHaveFocus();

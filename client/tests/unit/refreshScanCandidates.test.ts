@@ -1,5 +1,6 @@
 import { settle } from "../helpers/settle";
 import { QueryClient } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ScanCandidate, ScanCandidatesResponse } from "@mimimilli/shared";
 import {
@@ -107,12 +108,14 @@ describe("refreshScanCandidates", () => {
     const fixed = { ...candidateA, rjCode: "RJ000002", rjCodeEdited: true };
     const firstGate = Promise.withResolvers<void>();
     const secondGate = Promise.withResolvers<void>();
+    let firstResponded = false;
     let callCount = 0;
     mockApi({
       "GET /api/scan/candidates": async () => {
         callCount += 1;
         if (callCount === 1) {
           await firstGate.promise;
+          firstResponded = true;
           return { scanCompleted: true, candidates: [original, candidateB] };
         }
         await secondGate.promise;
@@ -134,6 +137,7 @@ describe("refreshScanCandidates", () => {
     expect(readCache(queryClient)).toEqual([fixed, candidateB]);
 
     firstGate.resolve();
+    await waitFor(() => expect(firstResponded).toBe(true));
     await settle();
     expect(readCache(queryClient)).toEqual([fixed, candidateB]);
     expect(firstSettled).toBe(false);

@@ -263,21 +263,6 @@ test("オフライン設定ではisDlsiteOfflineがtrueを返す", (t) => {
   assert.equal(adapter.isDlsiteOffline(), true);
 });
 
-test("forceでも、TTL内で解析できるokのsnapshotはHTTPなしで使う（同期取得・force付きのジョブ）", async (t) => {
-  let htmlCalls = 0;
-  const { adapter } = setup(t, {
-    html: (code) => {
-      htmlCalls += 1;
-      return htmlResponse(sampleWorkHtml(code, { cover: false }));
-    },
-  });
-  assert.equal((await adapter.fetchDlsiteProduct("RJ000001", { force: false })).state, "fetched");
-  assert.equal(htmlCalls, 1);
-  assert.equal((await adapter.fetchDlsiteProduct("RJ000001", { force: true })).state, "fetched");
-  assert.equal((await adapter.dlsiteFetchByCode("RJ000001", true)).ok, true);
-  assert.equal(htmlCalls, 1);
-});
-
 test("forceは、解析できないsnapshot（parse_error）を取り直す", async (t) => {
   let broken = true;
   let htmlCalls = 0;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { GroupValueItem } from "@mimimilli/shared";
 import GroupValueRows from "../../src/features/library/ui/GroupValueRows";
@@ -55,9 +55,8 @@ describe("GroupValueRows のキーボード移動", () => {
 
     initial[0]?.focus();
     await user.keyboard("{ArrowDown}{ArrowDown}");
-    await settle();
 
-    expect(document.activeElement?.getAttribute("data-flat-index")).toBe("2");
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-flat-index")).toBe("2"));
     const tabbable = rowButtons().filter((b) => b.tabIndex === 0);
     expect(tabbable).toHaveLength(1);
     expect(tabbable[0]?.getAttribute("data-flat-index")).toBe("2");
@@ -76,8 +75,7 @@ describe("GroupValueRows のキーボード移動", () => {
     expect(document.activeElement?.getAttribute("data-flat-index")).toBe("0");
 
     await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
-    await settle();
-    expect(document.activeElement?.getAttribute("data-flat-index")).toBe("2");
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-flat-index")).toBe("2"));
     sizeMock.restore();
   });
 
@@ -89,12 +87,10 @@ describe("GroupValueRows のキーボード移動", () => {
 
     rowButtons()[1]?.focus();
     await user.keyboard("{End}");
-    await settle();
-    expect(document.activeElement?.getAttribute("data-flat-index")).toBe("3");
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-flat-index")).toBe("3"));
 
     await user.keyboard("{Home}");
-    await settle();
-    expect(document.activeElement?.getAttribute("data-flat-index")).toBe("0");
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-flat-index")).toBe("0"));
     sizeMock.restore();
   });
 
@@ -114,8 +110,7 @@ describe("GroupValueRows のキーボード移動", () => {
     ]);
     buttons[0]?.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
-    expect(document.activeElement?.textContent).toContain("癒し系");
+    await waitFor(() => expect(document.activeElement?.textContent).toContain("癒し系"));
     sizeMock.restore();
   });
 
@@ -130,10 +125,10 @@ describe("GroupValueRows のキーボード移動", () => {
     const scrollSpy = vi.spyOn(Element.prototype, "scrollIntoView");
     const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
     await user.keyboard("{ArrowDown}");
-    await settle();
-
-    expect(focusSpy).toHaveBeenLastCalledWith({ preventScroll: true });
-    expect(scrollSpy).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(focusSpy).toHaveBeenLastCalledWith({ preventScroll: true });
+      expect(scrollSpy).toHaveBeenCalled();
+    });
     scrollSpy.mockRestore();
     focusSpy.mockRestore();
     sizeMock.restore();
@@ -171,7 +166,7 @@ describe("GroupValueRows のキーボード移動", () => {
 
     rowButtons()[0]?.focus();
     await user.keyboard("{ArrowDown}");
-    await settle();
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-flat-index")).toBe("1"));
     await user.keyboard("{Enter}");
 
     expect(onSelect).toHaveBeenCalledTimes(1);

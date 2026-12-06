@@ -349,6 +349,7 @@ describe("ScanRuntime", () => {
       const lastGate = new Promise<void>((resolve) => {
         releaseLast = resolve;
       });
+      let lastServed = false;
       let posts = 0;
       const { store, source } = await startAndGetSource(
         {
@@ -362,6 +363,7 @@ describe("ScanRuntime", () => {
           }),
           "GET /api/scan/last": async () => {
             await lastGate;
+            lastServed = true;
             return buildScanRecord();
           },
         },
@@ -376,6 +378,8 @@ describe("ScanRuntime", () => {
         await store.get(scanJobStoreAtom).start();
       });
       releaseLast();
+      // 完了の確定の応答が返ったあとで、完了トーストが出ないことを見る
+      await waitFor(() => expect(lastServed).toBe(true));
       await settle();
 
       expect(screen.queryByText(/^スキャン完了/)).toBeNull();

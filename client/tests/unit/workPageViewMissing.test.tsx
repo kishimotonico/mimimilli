@@ -21,7 +21,7 @@ vi.mock("../../src/entities/library/model/useLibraryBookmarkMutation", () => ({
 const KEY = "GET /api/works/:id";
 
 function renderPage(reply: Response) {
-  mockApi({ [KEY]: () => reply, "GET /api/tags": [] });
+  const api = mockApi({ [KEY]: () => reply, "GET /api/tags": [] });
   const store = createStore();
   seedAppMode(store, { workPage: "work-a" });
   const queryClient = createTestQueryClient();
@@ -32,7 +32,7 @@ function renderPage(reply: Response) {
       </JotaiProvider>
     </QueryClientProvider>,
   );
-  return store;
+  return { store, api };
 }
 
 afterEach(() => {
@@ -41,14 +41,16 @@ afterEach(() => {
 
 describe("存在しない作品の詳細", () => {
   it("404 ならライブラリへ戻る", async () => {
-    const store = renderPage(apiError(404, "not_found"));
+    const { store } = renderPage(apiError(404, "not_found"));
 
     await waitFor(() => expect(store.get(appRouteAtom).mode).toBe("library"));
   });
 
   it("5xx では作品ページに留まる", async () => {
-    const store = renderPage(apiError(500, "internal"));
+    const { store, api } = renderPage(apiError(500, "internal"));
 
+    // 500 を返す詳細の取得が済んだあとで、作品ページに留まることを見る
+    await waitFor(() => expect(api.requestsTo(KEY)).toHaveLength(1));
     await settle();
     expect(store.get(appRouteAtom)).toMatchObject({ mode: "workPage", workId: "work-a" });
   });

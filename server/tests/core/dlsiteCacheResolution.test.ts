@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveDlsiteCacheHead } from "../../src/core/dlsiteCacheResolution.ts";
+import type { DlsiteFetchResult, DlsiteWorkInfo } from "@mimimilli/shared";
+import {
+  dlsiteForceRefetches,
+  resolveDlsiteCacheHead,
+  type DlsiteProductResolution,
+} from "../../src/core/dlsiteCacheResolution.ts";
 
 const NOW = 1_000_000;
 const failure = (expiresAt: number) =>
@@ -42,4 +47,33 @@ test("snapshot の期限は expiresAt <= now で切れ、ttl_expired の miss �
     resolveDlsiteCacheHead({ failure: null, snapshot: snapshot(NOW + 1) }, NOW),
     snapshot(NOW + 1),
   );
+});
+
+const parsed = (result: DlsiteFetchResult): DlsiteProductResolution => ({
+  kind: "html",
+  outcome: "ok",
+  fetchedAt: NOW - 10,
+  expiresAt: NOW + 1,
+  revision: "r1",
+  result,
+});
+
+test("強制取得が取り直すのは、失敗の記録と、解析に失敗した snapshot だけ。解析できる ok の snapshot は使う", () => {
+  const info: DlsiteWorkInfo = {
+    rjCode: "RJ000001",
+    title: "t",
+    circle: "c",
+    cvs: [],
+    genreTags: [],
+    ageRating: "全年齢",
+    coverUrl: null,
+    url: "",
+  };
+  assert.equal(dlsiteForceRefetches(failure(NOW + 1)), true);
+  assert.equal(
+    dlsiteForceRefetches(parsed({ ok: false, kind: "parse_error", message: "x" })),
+    true,
+  );
+  assert.equal(dlsiteForceRefetches(parsed({ ok: true, info })), false);
+  assert.equal(dlsiteForceRefetches({ kind: "miss", reason: "ttl_expired" }), false);
 });
