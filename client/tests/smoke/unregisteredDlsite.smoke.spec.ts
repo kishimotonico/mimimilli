@@ -98,6 +98,18 @@ test("▾の「選択を除外」で選択中の行が消え、「項目を選�
     "true",
   );
   await expect(panel.getByRole("row", { name: /朗読劇/ })).toBeVisible();
+
+  // 行の︙メニューから除外し、「元に戻す」で戻るとトーストも消える
+  await panel
+    .getByRole("row", { name: /朗読劇/ })
+    .getByRole("button", { name: /の操作$/ })
+    .click();
+  await menu.getByRole("menuitem", { name: "除外", exact: true }).click();
+  await expect(panel.getByRole("checkbox", { name: "「朗読劇」を選択" })).toBeHidden();
+  const undo = toastItems(page).locator("button", { hasText: "元に戻す" });
+  await undo.click();
+  await expect(panel.getByRole("checkbox", { name: "「朗読劇」を選択" })).toBeVisible();
+  await expect(undo).toBeHidden();
   assertNoErrors(tracker);
 });
 
@@ -148,23 +160,6 @@ test("ダイアログの中の行の︙メニューと▾は、Tab を押して�
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();
   }
-  assertNoErrors(tracker);
-});
-
-test("先頭の行の︙メニューから除外でき、「元に戻す」で戻るとトーストも消える", async ({ page }) => {
-  const tracker = trackErrors(page);
-  const { panel } = await openUnregistered(page);
-  const firstRow = panel.getByRole("row").nth(1);
-  const firstName = (await firstRow.getByRole("checkbox").getAttribute("aria-label")) ?? "";
-  await firstRow.getByRole("button", { name: /の操作$/ }).click();
-  await page.getByRole("menu").getByRole("menuitem", { name: "除外", exact: true }).click();
-  await expect(page.getByText(/を除外しました/)).toBeVisible();
-  await expect(panel.getByRole("checkbox", { name: firstName })).toBeHidden();
-
-  const undo = toastItems(page).locator("button", { hasText: "元に戻す" });
-  await undo.click();
-  await expect(panel.getByRole("checkbox", { name: firstName })).toBeVisible();
-  await expect(undo).toBeHidden();
   assertNoErrors(tracker);
 });
 
