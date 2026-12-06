@@ -3,7 +3,7 @@
 // 実ファイル＋scanで用意し、createApp を通した HTTP レスポンスだけを検証する。
 import { test } from "node:test";
 import { afterAll } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emptyMetaDlsiteState, META_FILE_NAME, type MetaFile } from "@mimimilli/shared";
 import type { DataAdapter } from "../../src/adapter/index.ts";
@@ -104,7 +104,12 @@ function writeRealWork(root: string, work: ContractWork): void {
   const directory = join(root, work.key);
   mkdirSync(directory, { recursive: true });
   writeWav(join(directory, file), 1);
-  if (work.cover) writeSampleCover(join(directory, CONTRACT_COVER_FILE));
+  if (work.cover) {
+    const coverPath = join(directory, CONTRACT_COVER_FILE);
+    writeSampleCover(coverPath);
+    // ミリ秒未満の端数を持つ mtime。版が double を丸めずに導かれることを縛る
+    utimesSync(coverPath, 1_790_000_000.123_456_7, 1_790_000_000.123_456_7);
+  }
   const meta: MetaFile = {
     formatVersion: 1,
     id: contractWorkId(work.key),

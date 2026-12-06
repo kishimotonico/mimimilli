@@ -69,6 +69,10 @@ const queryWorksLogger = getCategoryLogger("http");
 
 const tagNameRowsSchema = z.array(z.object({ name: z.string() }));
 
+const coverSourceRowsSchema = z.array(
+  z.object({ id: z.string(), size: z.number(), mtimeMs: z.number() }),
+);
+
 const coverSnapshotRowsSchema = z.array(
   z.object({
     id: z.string(),
@@ -557,8 +561,6 @@ export class WorkQueryRepository {
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
-                   works.cover_source_size AS cover_source_size,
-                   works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    substr(work_states.added_at, 1, 4) AS sort_key
             ${WORKS_QUERY_FROM}
             ${filterWhere}
@@ -580,8 +582,6 @@ export class WorkQueryRepository {
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
-                   works.cover_source_size AS cover_source_size,
-                   works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    tags.search_key AS sort_key
             ${WORKS_QUERY_FROM}
             INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
@@ -609,8 +609,6 @@ export class WorkQueryRepository {
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
-                   works.cover_source_size AS cover_source_size,
-                   works.cover_source_mtime_ms AS cover_source_mtime_ms,
                    tags.value_sort_key AS sort_key
             ${WORKS_QUERY_FROM}
             INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
@@ -623,21 +621,41 @@ export class WorkQueryRepository {
         .all(groupBy.prefix, ...bindings);
     }
 
-    return groupValueRowsSchema.parse(rows).map((row) => ({
+    const parsed = groupValueRowsSchema.parse(rows);
+    const sources = this.coverSources(parsed.flatMap((row) => row.coversJson.map((c) => c.workId)));
+    return parsed.map((row) => ({
       value: row.value,
       sortKey: row.sortKey,
       lastAddedAt: row.lastAddedAt,
       lastPlayedAt: row.lastPlayedAt,
       count: row.count,
       durationSec: row.durationSec,
-      covers: row.coversJson.map(({ sourceSize, sourceMtimeMs, ...cover }) => ({
-        ...cover,
-        version: deriveCoverVersion(cover.workId, undefined, {
-          size: sourceSize,
-          mtimeMs: sourceMtimeMs,
-        }),
-      })),
+      covers: row.coversJson.flatMap((cover) => {
+        const source = sources.get(cover.workId);
+        return source === undefined
+          ? []
+          : [{ ...cover, version: deriveCoverVersion(cover.workId, undefined, source) }];
+      }),
     }));
+  }
+
+  /** 代表カバーの元ファイルの stat。JSON を経由すると REAL が丸められるため、列から直接読む */
+  private coverSources(workIds: string[]): Map<string, { size: number; mtimeMs: number }> {
+    const sources = new Map<string, { size: number; mtimeMs: number }>();
+    for (const idsChunk of chunk([...new Set(workIds)], SQLITE_IN_CHUNK_SIZE)) {
+      const rows = coverSourceRowsSchema.parse(
+        this.db.sqlite
+          .query(
+            `SELECT id, cover_source_size AS size, cover_source_mtime_ms AS mtimeMs
+             FROM main.works
+             WHERE id IN (${inClausePlaceholders(idsChunk.length)})
+               AND cover_source_size IS NOT NULL AND cover_source_mtime_ms IS NOT NULL`,
+          )
+          .all(...idsChunk),
+      );
+      for (const row of rows) sources.set(row.id, { size: row.size, mtimeMs: row.mtimeMs });
+    }
+    return sources;
   }
 
   getCoverLocation(id: string) {

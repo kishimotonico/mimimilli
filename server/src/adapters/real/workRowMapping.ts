@@ -233,8 +233,6 @@ export const groupValueRowsSchema = z.array(
             width: z.number().int().positive(),
             height: z.number().int().positive(),
           }),
-          sourceSize: z.number().int().nonnegative(),
-          sourceMtimeMs: z.number(),
         }),
       ),
     ),
