@@ -3,6 +3,7 @@ import type { Track } from "../../src/entities/work/model";
 import {
   PLAYER_CONTROLLER_INITIAL,
   PlayerController,
+  canSaveResume,
   reducePlayer,
   type PlaybackItem,
   type PlayerControllerInput,
@@ -117,6 +118,7 @@ describe("PlayerController scenarios", () => {
   it("トラック移動でA-B区間を消去し、同じ再生項目の次トラックをロードする", () => {
     const result = scenario([
       { type: "startRequested", item: item() },
+      { type: "audioReady" },
       { type: "abPointSet", point: "a", positionSec: 10 },
       { type: "nextRequested" },
     ]);
@@ -169,6 +171,7 @@ describe("PlayerController scenarios", () => {
     const error = { source: "media" as const, code: 4, message: "unsupported" };
     const result = scenario([
       { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+      { type: "audioReady" },
       { type: "audioFailed", error },
     ]);
 
@@ -177,10 +180,53 @@ describe("PlayerController scenarios", () => {
     expect(result.commands).toEqual([{ type: "persistResume", reason: "error" }]);
   });
 
+  it("再生可能になる前の失敗・スキップ・停止では再開位置を保存しない", () => {
+    const error = { source: "media" as const, code: 4, message: "unsupported" };
+    const failed = scenario([
+      { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+      { type: "audioFailed", error },
+    ]);
+    const skipped = scenario([
+      { type: "startRequested", item: item() },
+      { type: "audioFailed", error },
+    ]);
+    const selected = scenario([
+      { type: "startRequested", item: item() },
+      { type: "trackSelected", trackIndex: 1 },
+      { type: "stopRequested" },
+    ]);
+
+    expect(failed.commands).toEqual([]);
+    expect(skipped.commands.map((command) => command.type)).toEqual([
+      "loadTrack",
+      "notifyTrackSkipped",
+    ]);
+    expect(skipped.commands[0]).toMatchObject({ positionSec: 0, reusesAsset: false });
+    expect(selected.commands).toEqual([{ type: "pauseAudio" }]);
+  });
+
+  it("再開位置はloadTrackの引数で渡り、失敗後の再試行でも保たれる", () => {
+    const error = { source: "media" as const, code: 4, message: "unsupported" };
+    const started = scenario([
+      { type: "startRequested", item: { ...item(), trackIndex: 1 }, positionSec: 12 },
+    ]);
+    const retried = scenario([
+      { type: "startRequested", item: { ...item(), trackIndex: 1 }, positionSec: 12 },
+      { type: "audioFailed", error },
+      { type: "retryRequested" },
+    ]);
+
+    expect(started.commands[0]).toMatchObject({ type: "loadTrack", positionSec: 12 });
+    expect(retried.commands).toEqual([
+      expect.objectContaining({ type: "loadTrack", positionSec: 12, autoplay: true }),
+    ]);
+  });
+
   it("途中トラックのデコード失敗は次トラックへ進みスキップを通知する", () => {
     const error = { source: "media" as const, code: 4, message: "unsupported" };
     const result = scenario([
       { type: "startRequested", item: item() },
+      { type: "audioReady" },
       { type: "audioFailed", error },
     ]);
 
@@ -193,11 +239,33 @@ describe("PlayerController scenarios", () => {
       {
         type: "loadTrack",
         item: { ...item(), trackIndex: 1 },
+        positionSec: 0,
         autoplay: true,
-        reusesAsset: true,
+        reusesAsset: false,
       },
       { type: "notifyTrackSkipped", trackTitle: "Track 1", trackIndex: 0 },
     ]);
+  });
+
+  it("再生可能になったあとの失敗でも、失敗した音源は再利用せず読み直し、位置は保つ", () => {
+    const error = { source: "media" as const, code: 3, message: "decode" };
+    const failed = scenario([
+      { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+      { type: "audioReady" },
+      { type: "audioTimeChanged", audioSec: 50 },
+      { type: "audioFailed", error },
+    ]);
+    const retried = reducePlayer(failed.state, { type: "retryRequested" });
+    const selected = reducePlayer(failed.state, { type: "trackSelected", trackIndex: 0 });
+
+    expect(failed.state.engineReady).toBe(false);
+    expect(failed.commands).toEqual([{ type: "persistResume", reason: "error" }]);
+    expect(retried.commands).toEqual([
+      expect.objectContaining({ type: "loadTrack", positionSec: 20, reusesAsset: false }),
+    ]);
+    expect(selected.commands.find((command) => command.type === "loadTrack")).toMatchObject({
+      reusesAsset: false,
+    });
   });
 
   it("連続してデコード失敗すると次があっても停止する", () => {
@@ -209,7 +277,9 @@ describe("PlayerController scenarios", () => {
     const started = { ...item(), tracks: threeTracks };
     const result = scenario([
       { type: "startRequested", item: started },
+      { type: "audioReady" },
       { type: "audioFailed", error },
+      { type: "audioReady" },
       { type: "audioFailed", error },
     ]);
 
@@ -245,7 +315,11 @@ describe("PlayerController scenarios", () => {
   });
 
   it("停止時は resume保存・pause の順でコマンドを発行し、ロード済みトラックを解放する", () => {
-    const result = scenario([{ type: "startRequested", item: item() }, { type: "stopRequested" }]);
+    const result = scenario([
+      { type: "startRequested", item: item() },
+      { type: "audioReady" },
+      { type: "stopRequested" },
+    ]);
 
     expect(result.state.status).toBe("idle");
     expect(result.state.item).toBeNull();
@@ -323,6 +397,7 @@ describe("PlayerController scenarios", () => {
     function playing(trackList: Track[] = tracks) {
       return scenario([
         { type: "startRequested", item: { ...item(), tracks: trackList } },
+        { type: "audioReady" },
         { type: "audioPlaying" },
       ]);
     }
@@ -330,6 +405,7 @@ describe("PlayerController scenarios", () => {
     it("同一ファイルの次区間への移動は再ロードせず、再生中ならplayingを維持する", () => {
       const result = scenario([
         { type: "startRequested", item: item() },
+        { type: "audioReady" },
         { type: "audioPlaying" },
         { type: "trackSelected", trackIndex: 1 },
       ]);
@@ -397,10 +473,7 @@ describe("PlayerController scenarios", () => {
 
       expect(result.state.item?.trackIndex).toBe(1);
       expect(result.state.status).toBe("playing");
-      expect(result.commands.map((command) => command.type)).toEqual([
-        "persistResume",
-        "loadTrack",
-      ]);
+      expect(result.commands.map((command) => command.type)).toEqual(["loadTrack"]);
     });
 
     it("仮想終端で別ファイルへ進むときはengineを止めてから次へ進む", () => {
@@ -410,16 +483,13 @@ describe("PlayerController scenarios", () => {
       });
 
       expect(result.state.item?.trackIndex).toBe(1);
-      expect(result.commands.map((command) => command.type)).toEqual([
-        "pauseAudio",
-        "persistResume",
-        "loadTrack",
-      ]);
+      expect(result.commands.map((command) => command.type)).toEqual(["pauseAudio", "loadTrack"]);
     });
 
     it("最終トラックの仮想終端で停止し、重複した終端通知は無視する", () => {
       const last = scenario([
         { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
         { type: "audioPlaying" },
       ]).state;
       const ended = reducePlayer(last, { type: "audioTimeChanged", audioSec: 60 });
@@ -435,9 +505,26 @@ describe("PlayerController scenarios", () => {
       expect(duplicated.state).toBe(ended.state);
     });
 
+    it("聴了後の停止・別項目の再生では末尾位置を保存しない", () => {
+      const ended = scenario([
+        { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
+        { type: "audioPlaying" },
+        { type: "audioTimeChanged", audioSec: 60 },
+      ]).state;
+
+      expect(canSaveResume(ended)).toBe(false);
+      const stopped = reducePlayer(ended, { type: "stopRequested" });
+      const restarted = reducePlayer(ended, { type: "startRequested", item: item() });
+
+      expect(stopped.commands.map((command) => command.type)).toEqual(["pauseAudio"]);
+      expect(restarted.commands.map((command) => command.type)).toEqual(["loadTrack"]);
+    });
+
     it("終端で止まったトラックを再生し直すと先頭へ戻す", () => {
       const last = scenario([
         { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
         { type: "audioPlaying" },
         { type: "audioTimeChanged", audioSec: 60 },
       ]).state;
@@ -456,6 +543,7 @@ describe("PlayerController scenarios", () => {
     it("終端に達していない時刻更新でtrackEndedを解除する", () => {
       const last = scenario([
         { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
         { type: "audioTimeChanged", audioSec: 60 },
         { type: "audioTimeChanged", audioSec: 40 },
       ]).state;
@@ -467,6 +555,7 @@ describe("PlayerController scenarios", () => {
     it("loop時の仮想終端はtrackEndedを立てず、区間先頭へ戻して再生を続ける", () => {
       const result = scenario([
         { type: "startRequested", item: { ...item(), trackIndex: 1 } },
+        { type: "audioReady" },
         { type: "loopChanged", loop: true },
         { type: "audioTimeChanged", audioSec: 60 },
       ]);
@@ -482,6 +571,7 @@ describe("PlayerController scenarios", () => {
     it("A-Bリピートの戻り先シークを区間終端の終了判定より優先する", () => {
       const result = scenario([
         { type: "startRequested", item: item() },
+        { type: "audioReady" },
         { type: "abPointSet", point: "a", positionSec: 10 },
         { type: "abPointSet", point: "b", positionSec: 30 },
         { type: "audioTimeChanged", audioSec: 30 },
@@ -502,6 +592,7 @@ describe("PlayerController scenarios", () => {
       };
       const result = scenario([
         { type: "startRequested", item: fileItem },
+        { type: "audioReady" },
         { type: "audioDurationChanged", durationSec: 90 },
         { type: "audioTimeChanged", audioSec: 12 },
       ]);
@@ -544,6 +635,7 @@ describe("PlayerController scenarios", () => {
       };
       const kept = scenario([
         { type: "startRequested", item: fileItem },
+        { type: "audioReady" },
         { type: "audioDurationChanged", durationSec: 90 },
         { type: "trackSelected", trackIndex: 1 },
       ]);

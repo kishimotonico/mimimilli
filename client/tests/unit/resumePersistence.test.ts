@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useResumePersistenceController } from "../../src/features/player/model/useResumePersistence";
-import type { PendingResume } from "../../src/entities/player/model/playerRuntime";
 import { PlayerController } from "../../src/entities/player/model/playerController";
+import { resolveResume } from "../../src/entities/player/model/resolveResume";
 import type { ResolvedTrack, Track } from "../../src/entities/work/model";
 import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
 import { buildWork, buildWorkListItem, testUuid } from "../helpers/builders";
@@ -18,8 +18,6 @@ const track: Track = {
 };
 
 const resolvedTrack: ResolvedTrack = { ...track, durationSec: 60, durationKind: "resolved" };
-
-const pendingResumeRef = { current: null as PendingResume | null };
 
 function loadedController() {
   const controller = new PlayerController();
@@ -37,7 +35,7 @@ function loadedController() {
 }
 
 function options() {
-  return { engineRef: { current: null }, controller: loadedController(), pendingResumeRef };
+  return { engineRef: { current: null }, controller: loadedController() };
 }
 
 beforeEach(() => {
@@ -52,9 +50,8 @@ describe("resume persistence port", () => {
       playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
       resume: { playlistId, trackId: track.id, offsetSec: 15 },
     });
-    const { result } = renderHook(() => useResumePersistenceController(options()));
 
-    expect(result.current.loadResume(work)).toEqual({
+    expect(resolveResume(work)).toEqual({
       playlistId,
       tracks: [resolvedTrack],
       trackIndex: 0,
@@ -69,9 +66,8 @@ describe("resume persistence port", () => {
       playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
       resume: { playlistId, trackId: testUuid(9), offsetSec: 15 },
     });
-    const { result } = renderHook(() => useResumePersistenceController(options()));
 
-    expect(result.current.loadResume(work)).toEqual({
+    expect(resolveResume(work)).toEqual({
       playlistId,
       tracks: [resolvedTrack],
       trackIndex: 0,

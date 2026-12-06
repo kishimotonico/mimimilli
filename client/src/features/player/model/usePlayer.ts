@@ -23,6 +23,7 @@ import { usePlayerRuntimeContext } from "../../../entities/player/model/PlayerRu
 import { useAudioEngineLifecycle } from "./useAudioEngineLifecycle";
 import { useResumePersistenceController } from "./useResumePersistence";
 import {
+  canSaveResume,
   formatSkippedTrackToast,
   isPlayerCoreStateEqual,
   toPlayerCoreState,
@@ -33,8 +34,7 @@ import { useToast } from "../../../shared/ui/useToast";
 
 export function usePlayerRuntime() {
   const queryClient = useQueryClient();
-  const { controller, pendingResumeRef, runtimeRefs, registerCapabilities } =
-    usePlayerRuntimeContext();
+  const { controller, runtimeRefs, registerCapabilities } = usePlayerRuntimeContext();
   const [coreState, setCoreState] = useAtom(playerCoreAtom);
   const setCurrentTime = useSetAtom(playerCurrentTimeAtom);
   const setDuration = useSetAtom(playerDurationAtom);
@@ -56,12 +56,10 @@ export function usePlayerRuntime() {
     return controller.subscribeState(applyState);
   }, [controller, setCoreState, setCurrentTime, setDuration]);
 
-  const { consumePendingResume, enqueueResumeSave, saveCurrentResume, loadResume } =
-    useResumePersistenceController({
-      engineRef: runtimeRefs.engine,
-      controller,
-      pendingResumeRef,
-    });
+  const { enqueueResumeSave, saveCurrentResume } = useResumePersistenceController({
+    engineRef: runtimeRefs.engine,
+    controller,
+  });
 
   const resetResumeCache = useCallback(
     (workId: string, playlistId: string, trackId: string) => {
@@ -75,16 +73,15 @@ export function usePlayerRuntime() {
   const { getCurrentPlaybackContext, loadTrack } = useAudioEngineLifecycle({
     refs: runtimeRefs,
     controller,
-    consumePendingResume,
   });
 
   useLayoutEffect(() => {
     return registerCapabilities({
-      loadResume,
       getCurrentPlaybackContext,
-      flushCurrentResume: () => saveCurrentResume(),
+      flushCurrentResume: () =>
+        canSaveResume(controller.getState()) ? saveCurrentResume() : Promise.resolve(),
     });
-  }, [registerCapabilities, loadResume, getCurrentPlaybackContext, saveCurrentResume]);
+  }, [registerCapabilities, controller, getCurrentPlaybackContext, saveCurrentResume]);
 
   useEffect(() => {
     return controller.subscribeCommands((command, state, previous) => {
@@ -130,7 +127,7 @@ export function usePlayerRuntime() {
           break;
         }
         case "loadTrack":
-          loadTrack(command.item, command.autoplay, command.reusesAsset);
+          loadTrack(command.item, command.positionSec, command.autoplay, command.reusesAsset);
           break;
         case "notifyTrackSkipped":
           toast.show({

@@ -5,13 +5,6 @@ export interface MutableRef<T> {
   current: T;
 }
 
-export interface PendingResume {
-  workId: string;
-  playlistId: string;
-  trackId: string;
-  offsetSec: number;
-}
-
 export interface PlaybackContext {
   engine: AudioEngine;
   track: PlaybackTrack;

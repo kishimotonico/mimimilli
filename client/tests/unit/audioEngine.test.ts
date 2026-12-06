@@ -14,6 +14,10 @@ class FakeAudio extends EventTarget {
   volume = 1;
   play = vi.fn(() => Promise.resolve());
   pause = vi.fn();
+
+  get ended() {
+    return this.duration > 0 && this.currentTime >= this.duration;
+  }
 }
 
 let audio: FakeAudio;
@@ -22,6 +26,7 @@ function callbacks(): AudioEngineCallbacks {
   return {
     onPlay: vi.fn(),
     onPause: vi.fn(),
+    onReady: vi.fn(),
     onTimeUpdate: vi.fn(),
     onDurationChange: vi.fn(),
     onEnded: vi.fn(),
@@ -78,6 +83,47 @@ describe("HTMLAudio adapter contract", () => {
     expect(events.onTimeUpdate).toHaveBeenCalledWith(42);
     expect(events.onDurationChange).toHaveBeenCalledWith(120);
     expect(events.onEnded).toHaveBeenCalledWith(false);
+  });
+
+  it("終端由来のpauseは通知せず、通常のpauseは通知する", () => {
+    const events = callbacks();
+    createAudioEngine(75, events);
+    audio.duration = 60;
+
+    audio.currentTime = 60;
+    audio.dispatchEvent(new Event("pause"));
+    expect(events.onPause).not.toHaveBeenCalled();
+
+    audio.currentTime = 20;
+    audio.dispatchEvent(new Event("pause"));
+    expect(events.onPause).toHaveBeenCalledOnce();
+  });
+
+  it("メタデータ読み込み後、pendingSeekを適用してからreadyを通知する", () => {
+    const events = callbacks();
+    const engine = createAudioEngine(75, events);
+    let positionAtReady = -1;
+    vi.mocked(events.onReady).mockImplementation(() => {
+      positionAtReady = audio.currentTime;
+    });
+
+    engine.load("/audio/a.wav", { playbackRate: 1, pendingSeekSec: 45, autoplay: false });
+    expect(events.onReady).not.toHaveBeenCalled();
+
+    audio.dispatchEvent(new Event("loadedmetadata"));
+    expect(events.onReady).toHaveBeenCalledOnce();
+    expect(positionAtReady).toBe(45);
+  });
+
+  it("load切替後に古いロードのreadyを通知しない", () => {
+    const events = callbacks();
+    const engine = createAudioEngine(75, events);
+
+    engine.load("/audio/a.wav", { playbackRate: 1, autoplay: false });
+    engine.load("/audio/b.wav", { playbackRate: 1, autoplay: false });
+    audio.dispatchEvent(new Event("loadedmetadata"));
+
+    expect(events.onReady).toHaveBeenCalledOnce();
   });
 
   it("play拒否を分類したAudioEngineErrorへ変換する", async () => {

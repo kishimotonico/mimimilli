@@ -20,7 +20,6 @@ afterEach(() => {
 });
 
 const capabilities = {
-  loadResume: () => null,
   getCurrentPlaybackContext: () => null,
   flushCurrentResume: () => Promise.resolve(),
 };

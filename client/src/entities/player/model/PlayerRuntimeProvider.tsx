@@ -7,28 +7,16 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import type { Work } from "../../work/model";
 import type { PlaybackContext } from "./playerRuntime";
 import { PLAYER_CONTROLLER_INITIAL, PlayerController } from "./playerController";
-import type { MutableRef, PendingResume, PlayerRuntimeRefs } from "./playerRuntime";
-import type { PlaybackTrack } from "./trackTime";
+import type { PlayerRuntimeRefs } from "./playerRuntime";
 import {
   loadPlayerPlaybackPrefs,
   persistPlaybackPrefsOnChange,
   withPlaybackPrefs,
 } from "./playerPlaybackPrefs";
 
-export interface LoadedResumePlayback {
-  playlistId: string;
-  tracks: PlaybackTrack[];
-  trackIndex: number;
-  positionSec: number;
-}
-
-export type LoadResume = (work: Work) => LoadedResumePlayback | null;
-
 export interface PlayerRuntimeCapabilities {
-  loadResume: LoadResume;
   getCurrentPlaybackContext: () => PlaybackContext | null;
   /** 現在位置のresumeを即時保存し、書き込みが終わるまで待てる */
   flushCurrentResume: () => Promise<void>;
@@ -39,7 +27,6 @@ export const NOT_REGISTERED_ERROR =
 
 export interface PlayerRuntimeContextValue {
   controller: PlayerController;
-  pendingResumeRef: MutableRef<PendingResume | null>;
   runtimeRefs: PlayerRuntimeRefs;
   registerCapabilities: (capabilities: PlayerRuntimeCapabilities) => () => void;
   requireCapabilities: () => PlayerRuntimeCapabilities;
@@ -63,7 +50,6 @@ export function PlayerRuntimeProvider({ children }: { children: ReactNode }) {
   const engineRef = useRef<PlayerRuntimeRefs["engine"]["current"]>(null);
   const updateMediaSessionPositionRef = useRef<(position?: number) => void>(() => {});
   const loadCleanupRef = useRef<(() => void) | null>(null);
-  const pendingResumeRef = useRef<PendingResume | null>(null);
   const capabilitiesRef = useRef<PlayerRuntimeCapabilities | null>(null);
   const capabilitiesTokenRef = useRef(0);
 
@@ -100,7 +86,6 @@ export function PlayerRuntimeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PlayerRuntimeContextValue>(
     () => ({
       controller,
-      pendingResumeRef,
       runtimeRefs,
       registerCapabilities,
       requireCapabilities,

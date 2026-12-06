@@ -9,7 +9,6 @@ import {
   getTrackStart,
   toTrackRelativeTime,
 } from "../../../entities/player/model/trackTime";
-import type { PlaybackTrack } from "../../../entities/player/model/playbackTrack";
 import type {
   PlaybackContext,
   PlayerRuntimeRefs,
@@ -22,18 +21,9 @@ import type {
 interface UseAudioEngineLifecycleOptions {
   refs: PlayerRuntimeRefs;
   controller: PlayerController;
-  consumePendingResume: (
-    workId: string,
-    playlistId: string | null,
-    track: PlaybackTrack,
-  ) => number | undefined;
 }
 
-export function useAudioEngineLifecycle({
-  refs,
-  controller,
-  consumePendingResume,
-}: UseAudioEngineLifecycleOptions) {
+export function useAudioEngineLifecycle({ refs, controller }: UseAudioEngineLifecycleOptions) {
   const getCurrentPlaybackContext = useCallback(
     (absoluteCurrentTime?: number): PlaybackContext | null => {
       const engine = refs.engine.current;
@@ -58,6 +48,7 @@ export function useAudioEngineLifecycle({
     const engine = createAudioEngine(controller.getState().volume, {
       onPlay: () => controller.dispatch({ type: "audioPlaying" }),
       onPause: () => controller.dispatch({ type: "audioPaused" }),
+      onReady: () => controller.dispatch({ type: "audioReady" }),
       onTimeUpdate: (audioSec) => controller.dispatch({ type: "audioTimeChanged", audioSec }),
       // durationchange は Files モードの即席トラック専用経路。登録トラックは DTO の durationSec が
       // 権威であり、controller 側で上書きしない。
@@ -89,7 +80,7 @@ export function useAudioEngineLifecycle({
   // loadTrack コマンドを実ロード/シークへ接続する。再生するかどうかは controller が決めた
   // autoplay に従う（無条件 playAudio() のような命令的副作用で状態機械を上書きしない）。
   const loadTrack = useCallback(
-    (item: PlaybackItem, autoplay: boolean, reusesAsset: boolean) => {
+    (item: PlaybackItem, positionSec: number, autoplay: boolean, reusesAsset: boolean) => {
       const engine = refs.engine.current;
       if (!engine) return;
 
@@ -97,8 +88,7 @@ export function useAudioEngineLifecycle({
       if (!track) return;
 
       const workId = item.source.kind === "work" ? item.source.work.id : null;
-      const pendingSeekSec =
-        workId !== null ? consumePendingResume(workId, item.playlistId, track) : undefined;
+      const pendingSeekSec = positionSec > 0 ? getTrackStart(track) + positionSec : undefined;
 
       if (reusesAsset) {
         // 登録トラック→同一音源のFilesモード即席トラックへの切り替えでは再ロードもdurationchangeも
@@ -122,8 +112,8 @@ export function useAudioEngineLifecycle({
           : getWorkspaceMediaUrl(workspacePath(track.file));
 
       // durationSec は startRequested/trackSelected で選択時点の DTO 値が既に反映済み。
-      // 位置だけ 0 へ戻す（登録トラックは正確な durationSec、Files モードは durationchange を待つ）。
-      controller.dispatch({ type: "audioTimeUpdated", positionSec: 0 });
+      // 位置だけ再開位置へ揃える（登録トラックは正確な durationSec、Files モードは durationchange を待つ）。
+      controller.dispatch({ type: "audioTimeUpdated", positionSec });
 
       refs.loadCleanup.current?.();
       refs.loadCleanup.current = engine.load(assetUrl, {
@@ -136,7 +126,7 @@ export function useAudioEngineLifecycle({
 
       if (workId) updateLastPlayed(workId).catch(() => {});
     },
-    [refs, controller, consumePendingResume],
+    [refs, controller],
   );
 
   return { getCurrentPlaybackContext, loadTrack };

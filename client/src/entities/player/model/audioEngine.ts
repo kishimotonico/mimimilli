@@ -8,7 +8,10 @@ export type { AudioEngineError } from "../../../shared/model/audioEngineError";
 
 export interface AudioEngineCallbacks {
   onPlay: () => void;
+  /** 終端に達した pause は通知しない（onEnded に一本化）。 */
   onPause: () => void;
+  /** メタデータが読め、pendingSeekSec の適用が済んだ。 */
+  onReady: () => void;
   onTimeUpdate: (time: number) => void;
   /** ファイル全体長が判明した時点で発火する。登録トラックは DTO の durationSec を使うため無視する。 */
   onDurationChange: (duration: number) => void;
@@ -70,7 +73,9 @@ export function createAudioEngine(
 
   // イベントリスナーを登録
   const onPlay = () => callbacks.onPlay();
-  const onPause = () => callbacks.onPause();
+  const onPause = () => {
+    if (!audio.ended) callbacks.onPause();
+  };
   const onTimeUpdate = () => callbacks.onTimeUpdate(audio.currentTime);
   const onDurationChange = () => callbacks.onDurationChange(audio.duration || 0);
   const onEnded = () => callbacks.onEnded(false); // ループ判定はフック側
@@ -195,6 +200,12 @@ export function createAudioEngine(
         audio.removeEventListener("canplay", seekAfterMetadata);
       };
 
+      const notifyReady = () => {
+        audio.removeEventListener("loadedmetadata", notifyReady);
+        if (cleaned || loadGen !== loadGeneration) return;
+        callbacks.onReady();
+      };
+
       if (opts.pendingSeekSec && opts.pendingSeekSec > 0) {
         audio.addEventListener("loadedmetadata", seekAfterMetadata, { once: true });
         audio.addEventListener("canplay", seekAfterMetadata, { once: true });
@@ -205,12 +216,15 @@ export function createAudioEngine(
       } else if (opts.startSec !== undefined) {
         audio.currentTime = opts.startSec;
       }
+      // seekAfterMetadata より後に登録し、シーク適用後に ready を通知する。
+      audio.addEventListener("loadedmetadata", notifyReady);
 
       resumeAudioContext();
       if (opts.autoplay) playAudio();
 
       return () => {
         cleaned = true;
+        audio.removeEventListener("loadedmetadata", notifyReady);
         loadErrorCleanup?.();
         loadErrorCleanup = null;
         audio.removeEventListener("loadedmetadata", seekAfterMetadata);

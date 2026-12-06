@@ -42,6 +42,8 @@ export interface PlayerControllerState {
   consecutiveTrackFailures: number;
   /** engine にロード済みのトラック。item の選択に追従し、engine 破棄で null に戻る。 */
   loaded: LoadedTrack | null;
+  /** loaded のメタデータが読め、初回シークが済んで engine 位置が信用できるか。 */
+  engineReady: boolean;
   /** トラック終端に達して次の再生開始待ちか。 */
   trackEnded: boolean;
   /** Files モード即席トラックの durationchange 由来ファイル全体長。登録トラックでは未使用。 */
@@ -61,9 +63,21 @@ export const PLAYER_CONTROLLER_INITIAL: PlayerControllerState = {
   playbackError: null,
   consecutiveTrackFailures: 0,
   loaded: null,
+  engineReady: false,
   trackEnded: false,
   fileDurationSec: null,
 };
+
+/** 現在の engine 位置を再開位置として保存してよいか。ロード前・聴了後の位置は保存しない。 */
+export function canSaveResume(state: PlayerControllerState): boolean {
+  return state.loaded !== null && state.engineReady && !state.trackEnded;
+}
+
+type ResumeSaveReason = Extract<PlayerControllerCommand, { type: "persistResume" }>["reason"];
+
+function saveResume(state: PlayerControllerState, reason: ResumeSaveReason) {
+  return canSaveResume(state) ? [{ type: "persistResume" as const, reason }] : [];
+}
 
 /** 連続デコード失敗で停止する件数。全滅時の無限スキップを防ぐ。 */
 export const MAX_CONSECUTIVE_TRACK_FAILURES = 2;
@@ -141,6 +155,8 @@ export type PlayerControllerInput =
   /** durationSec はトラックではなく音源ファイル全体の長さ。 */
   | { type: "audioDurationChanged"; durationSec: number }
   | { type: "engineReleased" }
+  /** 初回シークを終えて engine 位置が信用できるようになった。 */
+  | { type: "audioReady" }
   | { type: "audioEnded" }
   | { type: "audioFailed"; error: AudioEngineError }
   | { type: "persistTick" }
@@ -154,7 +170,8 @@ export type PlayerControllerCommand =
   | {
       type: "loadTrack";
       item: PlaybackItem;
-      positionSec?: number;
+      /** トラック相対の開始位置。0 は先頭。 */
+      positionSec: number;
       autoplay: boolean;
       /** ロード済みの音源をそのまま使い、シークだけで移る。 */
       reusesAsset: boolean;
@@ -180,11 +197,13 @@ function selectedTrackDurationSec(item: PlaybackItem, trackIndex: number): numbe
 /** 新しい項目をロードする遷移で更新する、engine ロード済みトラック周りの状態。 */
 function enterLoad(state: PlayerControllerState, item: PlaybackItem) {
   const loaded = toLoadedTrack(item);
-  const reusesAsset = reusesLoadedAsset(state.loaded, loaded);
+  // 読み込み途中の音源は、元ロードの初回シークが後から効くため再利用せず読み直す。
+  const reusesAsset = state.engineReady && reusesLoadedAsset(state.loaded, loaded);
   return {
     reusesAsset,
     fields: {
       loaded,
+      engineReady: reusesAsset,
       trackEnded: false,
       fileDurationSec: reusesAsset ? state.fileDurationSec : null,
     },
@@ -207,6 +226,7 @@ function withTrackIndex(
   state: PlayerControllerState,
   trackIndex: number,
   intent: TrackChangeIntent,
+  savesResume = true,
 ): PlayerTransition {
   const item = state.item;
   if (
@@ -235,8 +255,14 @@ function withTrackIndex(
       consecutiveTrackFailures: 0,
     },
     commands: [
-      { type: "persistResume", reason: "track-change" },
-      { type: "loadTrack", item: nextItem, autoplay, reusesAsset: load.reusesAsset },
+      ...(savesResume ? saveResume(state, "track-change") : []),
+      {
+        type: "loadTrack",
+        item: nextItem,
+        positionSec: 0,
+        autoplay,
+        reusesAsset: load.reusesAsset,
+      },
     ],
   };
 }
@@ -261,7 +287,8 @@ function reduceTrackEnded(state: PlayerControllerState): PlayerTransition {
     };
   }
   if (item.trackIndex < item.tracks.length - 1) {
-    return withTrackIndex(state, item.trackIndex + 1, "preserve");
+    // 終端に達した前トラックの末尾位置は保存しない。
+    return withTrackIndex(state, item.trackIndex + 1, "preserve", false);
   }
   const commands: PlayerControllerCommand[] = [];
   if (item.completionScope === "work") commands.push({ type: "workCompleted", item });
@@ -286,7 +313,7 @@ function finishTrack(state: PlayerControllerState, virtualEnd: boolean): PlayerT
 
 function reduceAudioTimeChanged(state: PlayerControllerState, audioSec: number): PlayerTransition {
   const loaded = state.loaded;
-  if (!loaded) return { state, commands: [] };
+  if (!loaded || !state.engineReady) return { state, commands: [] };
   const durationSec = getTrackDurationSec(loaded.track, state.fileDurationSec);
   const reachedEnd = hasReachedTrackEnd(audioSec, loaded.track);
   const base = reduceTimeUpdate(
@@ -319,11 +346,11 @@ export function reducePlayer(
           consecutiveTrackFailures: 0,
         },
         commands: [
-          ...(state.item ? ([{ type: "persistResume", reason: "track-change" }] as const) : []),
+          ...saveResume(state, "track-change"),
           {
             type: "loadTrack",
             item: input.item,
-            positionSec: input.positionSec,
+            positionSec: input.positionSec ?? 0,
             autoplay: true,
             reusesAsset: load.reusesAsset,
           },
@@ -353,12 +380,11 @@ export function reducePlayer(
           consecutiveTrackFailures: 0,
           abRepeat: { a: null, b: null },
           loaded: null,
+          engineReady: false,
           trackEnded: false,
           fileDurationSec: null,
         },
-        commands: state.item
-          ? [{ type: "persistResume", reason: "stop" }, { type: "pauseAudio" }]
-          : [],
+        commands: state.item ? [...saveResume(state, "stop"), { type: "pauseAudio" }] : [],
       };
     case "seekRequested": {
       const maxSec = state.durationSec ?? Number.POSITIVE_INFINITY;
@@ -423,8 +449,12 @@ export function reducePlayer(
       }
       return {
         state: { ...state, status: "paused" },
-        commands: [{ type: "persistResume", reason: "pause" }],
+        commands: saveResume(state, "pause"),
       };
+    case "audioReady":
+      return state.loaded && !state.engineReady
+        ? { state: { ...state, engineReady: true }, commands: [] }
+        : { state, commands: [] };
     case "audioTimeUpdated":
       return reduceTimeUpdate(state, input.positionSec);
     case "audioTimeChanged":
@@ -443,7 +473,13 @@ export function reducePlayer(
     }
     case "engineReleased":
       return {
-        state: { ...state, loaded: null, trackEnded: false, fileDurationSec: null },
+        state: {
+          ...state,
+          loaded: null,
+          engineReady: false,
+          trackEnded: false,
+          fileDurationSec: null,
+        },
         commands: [],
       };
     case "audioEnded":
@@ -456,33 +492,27 @@ export function reducePlayer(
       const failedItem = state.item;
       const consecutiveTrackFailures = state.consecutiveTrackFailures + 1;
       const isLastTrack = failedItem.trackIndex >= failedItem.tracks.length - 1;
+      // 失敗した engine は再利用できない。保存の可否は失敗前の state で判断する。
+      const failed = { ...state, engineReady: false };
+      const stopped: PlayerTransition = {
+        state: {
+          ...failed,
+          status: "error",
+          playbackError: input.error,
+          consecutiveTrackFailures,
+        },
+        commands: saveResume(state, "error"),
+      };
       if (isLastTrack || consecutiveTrackFailures >= MAX_CONSECUTIVE_TRACK_FAILURES) {
-        return {
-          state: {
-            ...state,
-            status: "error",
-            playbackError: input.error,
-            consecutiveTrackFailures,
-          },
-          commands: [{ type: "persistResume", reason: "error" }],
-        };
+        return stopped;
       }
-      const skipped = withTrackIndex(state, failedItem.trackIndex + 1, "preserve");
-      if (skipped.state === state) {
-        return {
-          state: {
-            ...state,
-            status: "error",
-            playbackError: input.error,
-            consecutiveTrackFailures,
-          },
-          commands: [{ type: "persistResume", reason: "error" }],
-        };
-      }
+      const skipped = withTrackIndex(failed, failedItem.trackIndex + 1, "preserve", false);
+      if (skipped.state === failed) return stopped;
       const failedTrack = failedItem.tracks[failedItem.trackIndex];
       return {
         state: { ...skipped.state, consecutiveTrackFailures },
         commands: [
+          ...saveResume(state, "track-change"),
           ...skipped.commands,
           {
             type: "notifyTrackSkipped",
@@ -494,7 +524,7 @@ export function reducePlayer(
     }
     case "persistTick":
       return state.status === "playing" && state.item
-        ? { state, commands: [{ type: "persistResume", reason: "interval" }] }
+        ? { state, commands: saveResume(state, "interval") }
         : { state, commands: [] };
     case "retryRequested": {
       if (!state.item || state.status !== "error") return { state, commands: [] };
