@@ -26,7 +26,18 @@
                   "../../../../entities/**",
                   "../../../../../entities/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/**",
+                  "../widgets/**",
+                  "../../widgets/**",
+                  "../../../widgets/**",
+                  "../../../../widgets/**",
+                  "../../../../../widgets/**"
+                ],
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -37,7 +48,7 @@
                   "../../../../features/**",
                   "../../../../../features/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -48,7 +59,7 @@
                   "../../../../app/**",
                   "../../../../../app/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -80,7 +91,18 @@
                   "../../../../entities/**",
                   "../../../../../entities/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/**",
+                  "../widgets/**",
+                  "../../widgets/**",
+                  "../../../widgets/**",
+                  "../../../../widgets/**",
+                  "../../../../../widgets/**"
+                ],
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -91,7 +113,7 @@
                   "../../../../features/**",
                   "../../../../../features/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -102,7 +124,7 @@
                   "../../../../app/**",
                   "../../../../../app/**"
                 ],
-                "message": "shared から entities/features/app への import は禁止"
+                "message": "shared から entities/widgets/features/app への import は禁止"
               }
             ]
           }
@@ -118,6 +140,17 @@
             "patterns": [
               {
                 "group": [
+                  "**/widgets/**",
+                  "../widgets/**",
+                  "../../widgets/**",
+                  "../../../widgets/**",
+                  "../../../../widgets/**",
+                  "../../../../../widgets/**"
+                ],
+                "message": "entities から widgets/features/app への import は禁止"
+              },
+              {
+                "group": [
                   "**/features/**",
                   "../features/**",
                   "../../features/**",
@@ -125,7 +158,7 @@
                   "../../../../features/**",
                   "../../../../../features/**"
                 ],
-                "message": "entities から features/app への import は禁止"
+                "message": "entities から widgets/features/app への import は禁止"
               },
               {
                 "group": [
@@ -136,7 +169,7 @@
                   "../../../../app/**",
                   "../../../../../app/**"
                 ],
-                "message": "entities から features/app への import は禁止"
+                "message": "entities から widgets/features/app への import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -1175,8 +1208,12 @@
             ],
             "patterns": [
               {
-                "group": ["**/features/**/model/**", "!**/features/files/model/types"],
-                "message": "App.tsx は features/*/model 配下を import しない（型モジュールのみ許可）"
+                "group": [
+                  "**/features/**/model/**",
+                  "**/widgets/**/model/**",
+                  "!**/features/files/model/types"
+                ],
+                "message": "App.tsx は features/*・widgets/* の model 配下を import しない（型モジュールのみ許可）"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],

@@ -4,8 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   CLIENT_LAYER_RULES,
-  FEATURE_SIBLING_MESSAGE,
+  listSliceNames,
   SERVER_LAYER_RULES,
+  SLICE_SIBLING_MESSAGE,
+  SLICED_LAYERS,
 } from "./layer-boundary-rules.mjs";
 
 // テストが本物のツリーを汚さず検査できるよう、検査対象のルートは環境変数で差し替えられる
@@ -97,36 +99,31 @@ async function checkClientLayerBoundaries() {
   return violations;
 }
 
-async function checkClientFeatureBoundaries() {
-  const featuresRoot = path.join(repoRoot, "client/src/features");
-  const featureNames = new Set(
-    (await readdir(featuresRoot, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name),
-  );
+async function checkClientSliceBoundaries() {
   const violations = [];
 
-  for (const file of await walk(featuresRoot)) {
-    const sourceFeature = path.relative(featuresRoot, file).split(path.sep)[0];
-    const source = await readFile(file, "utf8");
+  for (const layer of SLICED_LAYERS) {
+    const layerRoot = path.join(repoRoot, "client/src", layer);
+    const sliceNames = new Set(await listSliceNames(repoRoot, layer));
 
-    for (const specifier of collectImports(source)) {
-      const resolved = resolveImport(file, specifier);
-      if (!resolved) {
-        continue;
-      }
+    for (const file of sliceNames.size === 0 ? [] : await walk(layerRoot)) {
+      const sourceSlice = path.relative(layerRoot, file).split(path.sep)[0];
+      const source = await readFile(file, "utf8");
 
-      if (!isUnder(resolved, featuresRoot)) {
-        continue;
-      }
+      for (const specifier of collectImports(source)) {
+        const resolved = resolveImport(file, specifier);
+        if (!resolved || !isUnder(resolved, layerRoot)) {
+          continue;
+        }
 
-      const targetFeature = path.relative(featuresRoot, resolved).split(path.sep)[0];
-      if (featureNames.has(targetFeature) && targetFeature !== sourceFeature) {
-        violations.push({
-          file,
-          specifier,
-          message: FEATURE_SIBLING_MESSAGE(sourceFeature, targetFeature),
-        });
+        const targetSlice = path.relative(layerRoot, resolved).split(path.sep)[0];
+        if (sliceNames.has(targetSlice) && targetSlice !== sourceSlice) {
+          violations.push({
+            file,
+            specifier,
+            message: SLICE_SIBLING_MESSAGE(layer, sourceSlice, targetSlice),
+          });
+        }
       }
     }
   }
@@ -173,7 +170,7 @@ async function checkServerLayerBoundaries() {
 async function main() {
   const violations = [
     ...(await checkClientLayerBoundaries()),
-    ...(await checkClientFeatureBoundaries()),
+    ...(await checkClientSliceBoundaries()),
     ...(await checkServerLayerBoundaries()),
   ];
 
