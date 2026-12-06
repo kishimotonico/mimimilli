@@ -56,8 +56,8 @@ export async function getScanDiagnostics(options?: {
 export class ScanAlreadyActiveError extends ApiRequestError {
   readonly active: ScanJobSnapshot;
 
-  constructor(active: ScanJobSnapshot) {
-    super(409, "conflict", "スキャンは既に実行中です");
+  constructor(active: ScanJobSnapshot, body?: unknown) {
+    super(409, "conflict", "スキャンは既に実行中です", body);
     this.active = active;
   }
 }
@@ -74,7 +74,7 @@ export async function startScan(options?: StartScanRequest): Promise<ScanJobSnap
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 409) {
       const conflict = scanConflictResponseSchema.safeParse(error.body);
-      if (conflict.success) throw new ScanAlreadyActiveError(conflict.data.active);
+      if (conflict.success) throw new ScanAlreadyActiveError(conflict.data.active, error.body);
     }
     throw error;
   }
