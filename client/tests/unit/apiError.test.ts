@@ -14,7 +14,9 @@ describe("apiErrorMessage", () => {
   });
 
   it("TypeError などユーザー向けでない Error は fallback を返し、原因をログに残す", () => {
-    const consoleError = silenceConsoleError();
+    const consoleError = silenceConsoleError((message) =>
+      message.includes("タイトルを保存できませんでした。"),
+    );
     const error = new TypeError("Failed to fetch");
 
     expect(apiErrorMessage(error, "タイトルを保存できませんでした。")).toBe(

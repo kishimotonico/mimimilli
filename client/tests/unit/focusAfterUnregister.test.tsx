@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 function list(ids: string[]) {
-  document.body.innerHTML = `<div data-work-list ${ids.length === 0 ? 'tabindex="-1"' : ""}>${ids
+  document.body.innerHTML = `<div data-work-list tabindex="-1">${ids
     .map(
       (id, index) =>
         `<button data-work-id="${id}" tabindex="${index === 0 ? 0 : -1}">${id}</button>`,
@@ -39,7 +39,6 @@ describe("登録解除後のフォーカス", () => {
   it("移し先が無いとき、描き直しが遅れて残っている解除した行へは移さず、コンテナへ移す", () => {
     list(["a", "b"]);
     const container = document.querySelector<HTMLElement>("[data-work-list]")!;
-    container.tabIndex = -1;
     focusListAfterRemoval(null, true, ["a", "b"]);
     expect(document.activeElement).toBe(container);
 

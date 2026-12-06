@@ -3,7 +3,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GlobalToast from "../../src/app/ui/GlobalToast";
-import { silenceConsoleError } from "../helpers/console";
 import {
   TOAST_ACTION_AUTO_DISMISS_MS,
   TOAST_AUTO_DISMISS_MS,
@@ -227,7 +226,7 @@ describe("onDismiss を呼ぶ契機", () => {
 
 describe("React の描画中の発行", () => {
   it("effect の中で出しても、取り下げても、flushSync の警告を出さない", async () => {
-    const consoleError = silenceConsoleError();
+    const consoleError = vi.spyOn(console, "error");
     function EffectIssuer() {
       const { show } = useToast();
       useEffect(() => {
