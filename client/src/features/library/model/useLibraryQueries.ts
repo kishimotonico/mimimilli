@@ -19,7 +19,7 @@ import { useBookmarkWorkMutation } from "../../../entities/work/model/workMutati
 import { missingWorksCountQueryOptions } from "../../../entities/work/missingWorksCountQueryOptions";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
-import { folderWorksKey, folderWorksParams } from "./folderWorksRequest";
+import { folderWorksKey, folderWorksParams, viewListScopeKey } from "./folderWorksRequest";
 import { bookmarkActiveListHandler } from "./workPatchInvalidation";
 import { useGroupValuesQuery } from "./useGroupValuesQuery";
 
@@ -134,10 +134,10 @@ export function useLibraryWorkIds(
 }
 
 /** 作品クエリのキーに渡す検索語。Suspense境界の外で維持して連続入力を間引く。
- *  空への変更（クリア・入り直し）は同じ描画で反映し、前の検索語で別の一覧を取りに行かない */
-export function useLibraryDebouncedSearchQuery(searchQuery: string) {
-  const debounced = useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS, searchQuery === "");
-  return searchQuery === "" ? "" : debounced;
+ *  間引くのは同じ範囲（scopeKey）の中の打鍵だけ。範囲が変わる描画と空への変更は同じ描画で反映し、
+ *  前の検索語で別の一覧を取りに行かない */
+export function useLibraryDebouncedSearchQuery(searchQuery: string, scopeKey: string) {
+  return useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS, searchQuery === "", scopeKey);
 }
 
 /** 開いているスマートフォルダー自身の値一覧（グループ分け）。値一覧のときだけ取得し、今のチップと検索語をかける。
@@ -184,7 +184,10 @@ export function useLibrarySupportingQueries(
 /** 作品のブックマーク。表示中の一覧は画面側で揃え、その一覧の再取得を省く。
  *  view は一覧が揃うまで null（揃える一覧が無い） */
 export function useLibraryBookmarkMutation(view: ResolvedLibraryView | null, searchQuery: string) {
-  const debouncedSearchQuery = useLibraryDebouncedSearchQuery(searchQuery);
+  const debouncedSearchQuery = useLibraryDebouncedSearchQuery(
+    searchQuery,
+    view ? viewListScopeKey(view) : "",
+  );
   return useBookmarkWorkMutation({
     activeList: view ? bookmarkActiveListHandler(view, debouncedSearchQuery) : null,
   });

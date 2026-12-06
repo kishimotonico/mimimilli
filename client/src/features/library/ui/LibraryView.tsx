@@ -23,7 +23,7 @@ import {
   workSelectionCountAtom,
   workSelectionIsMultiAtom,
 } from "../model/workSelectionAtoms";
-import { folderWorksResetKey } from "../model/folderWorksRequest";
+import { folderWorksResetKey, viewListScopeKey } from "../model/folderWorksRequest";
 import GroupValueList from "./GroupValueList";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import FilterChipBand, { type FilterChipBandProps } from "./FilterChipBand";
@@ -76,7 +76,7 @@ function LibraryViewBody({
   dockedBarActive,
 }: LibraryViewProps & { view: ResolvedLibraryView }) {
   const actions = useLibraryActions();
-  const debouncedSearchQuery = useLibraryDebouncedSearchQuery(view.q);
+  const debouncedSearchQuery = useLibraryDebouncedSearchQuery(view.q, viewListScopeKey(view));
   const supporting = useLibrarySupportingQueries(view, debouncedSearchQuery);
   const saveSearch = useSaveSearch(view);
 

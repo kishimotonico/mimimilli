@@ -43,6 +43,17 @@ export function viewSelectionScopeKey(view: ResolvedLibraryView): string {
   });
 }
 
+/** 検索語を除く、表示している一覧の範囲のキー。検索語のデバウンスは、これが同じ間の打鍵にだけ効かせる */
+export function viewListScopeKey(view: ResolvedLibraryView): string {
+  return workSelectionScopeKey({
+    folderId: view.folder.id,
+    groupBy: view.groupBy,
+    group: view.kind === "works" ? view.group : null,
+    selectedTags: view.selectedTags,
+    q: "",
+  });
+}
+
 /** 作品一覧の描画結果（グリッド・リスト・エラー境界）を再マウントすべきタイミングを表すキー。
  *  取得するクエリが変わるときだけ変わる */
 export function folderWorksResetKey(view: WorksView, searchQuery: string): string {

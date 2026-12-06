@@ -26,7 +26,7 @@ function renderWorks(initialQuery: string) {
     return null;
   }
   function SearchProbe({ query }: { query: string }) {
-    const debouncedQuery = useLibraryDebouncedSearchQuery(query);
+    const debouncedQuery = useLibraryDebouncedSearchQuery(query, "scope");
     return createElement(
       Suspense,
       { fallback: null },
@@ -92,21 +92,49 @@ describe("ライブラリ検索のデバウンス", () => {
     expect(urls[0]).not.toContain("q=");
   });
 
-  it("空への変更は、同じ描画から空を返し、前の検索語を1描画も残さない", () => {
-    const seen: string[] = [];
-    const { rerender } = renderHook(
-      ({ q }: { q: string }) => {
-        const debounced = useLibraryDebouncedSearchQuery(q);
-        seen.push(debounced);
-        return debounced;
-      },
-      { initialProps: { q: "ボイス" } },
-    );
-    seen.length = 0;
+  describe("描画ごとの返り値", () => {
+    function renderSeries(initial: { q: string; scope: string }) {
+      const seen: string[] = [];
+      const hook = renderHook(
+        ({ q, scope }: { q: string; scope: string }) => {
+          const debounced = useLibraryDebouncedSearchQuery(q, scope);
+          seen.push(debounced);
+          return debounced;
+        },
+        { initialProps: initial },
+      );
+      seen.length = 0;
+      return { seen, ...hook };
+    }
 
-    rerender({ q: "" });
+    it("空への変更は、最初の描画から空を返し、前の検索語を残さない", () => {
+      const { seen, rerender } = renderSeries({ q: "ボイス", scope: "a" });
 
-    expect(seen[0]).toBe("");
+      rerender({ q: "", scope: "b" });
+
+      expect(seen[0]).toBe("");
+    });
+
+    it("検索語付きで範囲が変わる描画は、最初の描画から route の検索語を返す", () => {
+      const { seen, rerender } = renderSeries({ q: "ボイス", scope: "a" });
+
+      rerender({ q: "雨", scope: "b" });
+
+      expect(seen[0]).toBe("雨");
+    });
+
+    it("同じ範囲の中の打鍵は、待機のあとに反映する", () => {
+      const { seen, result, rerender } = renderSeries({ q: "ボイス", scope: "a" });
+
+      rerender({ q: "ボイス雨", scope: "a" });
+      expect(seen[0]).toBe("ボイス");
+      expect(result.current).toBe("ボイス");
+
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      expect(result.current).toBe("ボイス雨");
+    });
   });
 
   it("queryFn の AbortSignal が fetch へ伝播される", () => {
