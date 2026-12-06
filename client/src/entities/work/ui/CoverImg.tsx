@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Cover } from "@mimimilli/shared";
 import CoverPlaceholder from "./CoverPlaceholder";
 import { getCoverImageUrl } from "../api";
@@ -29,20 +29,17 @@ export default function CoverImg({
   requestWidth,
   loading = "eager",
 }: CoverImgProps) {
-  const [errored, setErrored] = useState(false);
-
-  // 作品IDだけでなくカバー画像（世代）が変わったらエラー状態を解除し、
-  // 同一作品のカバー差し替え後も表示を復帰させる。
-  useEffect(() => {
-    setErrored(false);
-  }, [id, cover?.image, cover?.version]);
+  // 読めなかった URL を覚え、今の URL と同じときだけプレースホルダーにする。
+  // 作品・カバーの世代・幅が変わると URL が変わり、最初の描画から画像に戻る
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = cover ? getCoverImageUrl(id, cover.version, requestWidth) : null;
 
   const fixedSize = fit === "fixed" ? size : undefined;
 
-  if (cover && !errored) {
+  if (src !== null && failedSrc !== src) {
     return (
       <img
-        src={getCoverImageUrl(id, cover.version, requestWidth)}
+        src={src}
         alt=""
         loading={loading}
         width={fixedSize}
@@ -54,7 +51,7 @@ export default function CoverImg({
           objectFit,
           borderRadius: radius,
         }}
-        onError={() => setErrored(true)}
+        onError={() => setFailedSrc(src)}
       />
     );
   }
