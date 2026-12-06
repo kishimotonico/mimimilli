@@ -17,6 +17,7 @@ import {
 } from "../../src/entities/navigation/model/appRouteStore";
 import {
   deselectLibraryWorkAtom,
+  dropLibraryGroupAtom,
   openLibraryTagAtom,
   selectLibraryWorksAtom,
   setLibrarySortAtom,
@@ -98,6 +99,16 @@ describe("複数選択の寿命（遷移）", () => {
   it("タグの選択でスコープが変わると捨てる", () => {
     const store = storeWithMulti();
     store.set(openLibraryTagAtom, nt("ASMR"));
+    expect(multiOf(store)).toBeNull();
+  });
+
+  it("そのスマートフォルダーのグループ分けを変えた保存の補正では、group が無くても捨てる", () => {
+    const store = storeWithMulti();
+
+    store.set(dropLibraryGroupAtom, "other");
+    expect(multiOf(store)).toBe(multi);
+    store.set(dropLibraryGroupAtom, "all");
+
     expect(multiOf(store)).toBeNull();
   });
 

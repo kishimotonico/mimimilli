@@ -36,6 +36,7 @@ export function isGroupedWorksKey(queryKey: QueryKey): boolean {
 export function viewSelectionScopeKey(view: ResolvedLibraryView): string {
   return workSelectionScopeKey({
     folderId: view.folder.id,
+    groupBy: view.groupBy,
     group: view.kind === "works" ? view.group : null,
     selectedTags: view.selectedTags,
     q: view.q,

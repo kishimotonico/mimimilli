@@ -82,13 +82,15 @@ export function settleLibraryFolder(
   return overwrite ? { ...transition, replace: true } : transition;
 }
 
-/** グループ分けを変えた保存の直後に、そのスマートフォルダーを指している library の group と groupSort を外す（補正）。
+/** グループ分けを変えた保存の直後に、そのスマートフォルダーを指している library の group・groupSort・複数選択を外す（補正）。
  *  チップ・検索語・並び・seed は残す */
 export function dropLibraryGroup(route: AppRoute, folderId: string): LibraryRoute | null {
   const { library } = route;
   if (library.folderId !== folderId) return null;
-  if (library.group === null && library.groupSort === null) return null;
-  return { ...library, group: null, groupSort: null };
+  if (library.group === null && library.groupSort === null && library.multiWorkSelection === null) {
+    return null;
+  }
+  return { ...library, group: null, groupSort: null, multiWorkSelection: null };
 }
 
 /** 保持しているライブラリを、スマートフォルダー一覧に合わせて書き戻す（補正）。存在しないスマートフォルダーは
