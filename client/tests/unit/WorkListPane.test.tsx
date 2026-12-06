@@ -1,14 +1,11 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import userEvent from "@testing-library/user-event";
 import type { WorkListItem } from "@mimimilli/shared";
 import WorkListPane from "../../src/features/library/ui/WorkListPane";
 import type { WorkResultsProps } from "../../src/features/library/ui/workResultsProps";
-import { buildNav } from "./fixtures/libraryNav";
 import { seedLibraryRoute } from "../helpers/route";
 import { buildWorkListItem } from "../helpers/builders";
-import { nts } from "../helpers/tag";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 
 vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
@@ -31,24 +28,25 @@ function createWorks(count: number): WorkListItem[] {
 }
 
 interface WorkListPaneTestOverrides {
-  nav?: Parameters<typeof buildNav>[0];
+  selectedWorkId?: string | null;
   works?: WorkListItem[];
   worksQueryKey?: string;
   isPending?: boolean;
   dockedBarActive?: boolean;
   pagination?: Partial<WorkResultsProps["pagination"]>;
-  emptyState?: Partial<WorkResultsProps["emptyState"]>;
+  emptyState?: WorkResultsProps["emptyState"];
 }
 
 function buildProps(overrides: WorkListPaneTestOverrides): WorkResultsProps {
   return {
-    nav: buildNav(overrides.nav),
     works: overrides.works ?? createWorks(100),
+    selectionScopeKey: "scope",
     worksQueryKey: overrides.worksQueryKey ?? "key-1",
     isPending: overrides.isPending,
     dockedBarActive: overrides.dockedBarActive ?? false,
     pagination: { hasNextPage: false, ...overrides.pagination },
-    emptyState: { searchQuery: "", onClearSearch: vi.fn(), ...overrides.emptyState },
+    emptyState: overrides.emptyState ?? null,
+    backgroundMenuItems: () => null,
     workIds: { data: undefined, fetchAll: vi.fn() },
     unregister: { start: vi.fn(), busy: false },
   };
@@ -161,7 +159,7 @@ describe("WorkListPane スクロールのきっかけ", () => {
 
   function renderWith(overrides: WorkListPaneTestOverrides) {
     const store = createStore();
-    seedLibraryRoute(store, { selectedWorkId: overrides.nav?.selectedWorkId ?? null });
+    seedLibraryRoute(store, { selectedWorkId: overrides.selectedWorkId ?? null });
     const result = render(
       <JotaiProvider store={store}>
         <WorkListPane {...buildProps(overrides)} />
@@ -169,7 +167,7 @@ describe("WorkListPane スクロールのきっかけ", () => {
     );
     return {
       rerenderWith: (next: WorkListPaneTestOverrides) => {
-        act(() => seedLibraryRoute(store, { selectedWorkId: next.nav?.selectedWorkId ?? null }));
+        act(() => seedLibraryRoute(store, { selectedWorkId: next.selectedWorkId ?? null }));
         return result.rerender(
           <JotaiProvider store={store}>
             <WorkListPane {...buildProps(next)} />
@@ -183,7 +181,7 @@ describe("WorkListPane スクロールのきっかけ", () => {
     // happy-domはscrollHeightを再現せず、virtualizerがスクロール先を0へ丸めてしまうため固定する
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1_000_000);
     const scrollToSpy = vi.spyOn(Element.prototype, "scrollTo").mockImplementation(() => {});
-    renderWith({ works: createWorks(1_000), nav: { selectedWorkId: "work-500" } });
+    renderWith({ works: createWorks(1_000), selectedWorkId: "work-500" });
     await settle();
 
     const tops = scrollToSpy.mock.calls.map(([arg]) => (arg as ScrollToOptions).top ?? 0);
@@ -195,11 +193,11 @@ describe("WorkListPane スクロールのきっかけ", () => {
   it("選択を解除してもスクロールしない", async () => {
     const scrollToSpy = vi.spyOn(Element.prototype, "scrollTo").mockImplementation(() => {});
     const works = createWorks(1_000);
-    const { rerenderWith } = renderWith({ works, nav: { selectedWorkId: "work-500" } });
+    const { rerenderWith } = renderWith({ works, selectedWorkId: "work-500" });
     await settle();
     scrollToSpy.mockClear();
 
-    rerenderWith({ works, nav: { selectedWorkId: null } });
+    rerenderWith({ works, selectedWorkId: null });
     await settle();
 
     expect(scrollToSpy).not.toHaveBeenCalled();
@@ -223,83 +221,13 @@ describe("WorkListPane 空状態", () => {
     clearResizeObservers();
   });
 
-  it("お気に入りが0件のとき文脈付きの案内を1行添える（条件の形で判定）", () => {
-    renderWorkListPane({ nav: { library: { folderId: "fav" } }, works: [] });
-    expect(
-      screen.getByText("作品をブックマークするとお気に入りに表示されます"),
-    ).toBeInTheDocument();
-  });
+  it("0件のときは emptyState を出し、作品があるときは出さない", () => {
+    const { unmount } = renderWorkListPane({ works: [], emptyState: <p>空の案内</p> });
+    expect(screen.getByText("空の案内")).toBeInTheDocument();
+    unmount();
 
-  it("エラー一覧が0件のとき文脈付きの案内を1行添える（条件が hasError だけ）", () => {
-    renderWorkListPane({ nav: { library: { folderId: "error" } }, works: [] });
-    expect(
-      screen.getByText(
-        "元ファイルが見つからない・メタデータの読み込みに失敗した作品はここに表示されます",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("選択中フィルタが原因の0件では専用メッセージを出す", () => {
-    renderWorkListPane({ nav: { library: { selectedTags: nts(["タグ"]) } }, works: [] });
-    expect(screen.getByText("選択中の絞り込みに一致する作品はありません")).toBeInTheDocument();
-  });
-
-  it("検索語が原因の0件で検索クリアボタンを出す", async () => {
-    const onClearSearch = vi.fn();
-    const user = userEvent.setup();
-    renderWorkListPane({ works: [], emptyState: { searchQuery: "ASMR", onClearSearch } });
-
-    await user.click(screen.getByRole("button", { name: "検索をクリア" }));
-    expect(onClearSearch).toHaveBeenCalledTimes(1);
-  });
-
-  it("チップ絞り込みが原因の0件では「絞り込みをすべてクリア」を出す", async () => {
-    const clearTags = vi.fn();
-    const user = userEvent.setup();
-    renderWorkListPane({
-      works: [],
-      nav: { library: { selectedTags: nts(["タグ"]) }, clearTags },
-    });
-
-    await user.click(screen.getByRole("button", { name: "絞り込みをすべてクリア" }));
-    expect(clearTags).toHaveBeenCalledTimes(1);
-  });
-
-  it("「すべて」以外でチップがあるとき「『すべて』で探す」を出し、押すと searchInAll を呼ぶ", async () => {
-    const searchInAll = vi.fn();
-    const user = userEvent.setup();
-    renderWorkListPane({
-      works: [],
-      nav: { library: { folderId: "fav", selectedTags: nts(["タグ"]) }, searchInAll },
-    });
-
-    await user.click(screen.getByRole("button", { name: "「すべて」で探す" }));
-    expect(searchInAll).toHaveBeenCalledTimes(1);
-  });
-
-  it("検索語だけでも「『すべて』で探す」を出す", () => {
-    renderWorkListPane({
-      works: [],
-      nav: { library: { folderId: "fav", q: "雨" } },
-      emptyState: { searchQuery: "雨" },
-    });
-
-    expect(screen.getByRole("button", { name: "「すべて」で探す" })).toBeInTheDocument();
-  });
-
-  it("「すべて」自身では「『すべて』で探す」を出さない", () => {
-    renderWorkListPane({
-      works: [],
-      nav: { library: { folderId: "all", selectedTags: nts(["タグ"]) } },
-    });
-
-    expect(screen.queryByRole("button", { name: "「すべて」で探す" })).toBeNull();
-  });
-
-  it("絞り込みが無い0件では「『すべて』で探す」を出さない", () => {
-    renderWorkListPane({ works: [], nav: { library: { folderId: "fav" } } });
-
-    expect(screen.queryByRole("button", { name: "「すべて」で探す" })).toBeNull();
+    renderWorkListPane({ emptyState: <p>空の案内</p> });
+    expect(screen.queryByText("空の案内")).toBeNull();
   });
 });
 

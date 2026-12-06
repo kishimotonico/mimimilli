@@ -9,7 +9,6 @@ import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import WorkRow from "./WorkRow";
 import { useWorkDragSource } from "./useWorkDragSource";
 import WorkContextMenu from "./WorkContextMenu";
-import WorksEmptyState from "./WorksEmptyState";
 import LoadMore from "./LoadMore";
 import { useVirtualList } from "../../../shared/ui/useVirtualList";
 import { useWorkResultsDismiss } from "./useWorkResultsDismiss";
@@ -30,18 +29,24 @@ const LIST_PADDING_END_BASE = 4;
 const LIST_DOCKED_BAR_EXTRA = 8;
 
 export default function WorkListPane({
-  nav,
   works,
+  selectionScopeKey,
   worksQueryKey,
   isPending = false,
   dockedBarActive = false,
   pagination: { hasNextPage = false, worksTotal, isFetchingNextPage = false, onLoadMore },
-  emptyState: { searchQuery, onClearSearch },
+  emptyState,
+  backgroundMenuItems,
   workIds,
   unregister,
 }: WorkResultsProps) {
   const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks } =
-    useWorkListSelection({ works, workIds, view: nav.view, onUnregister: unregister.start });
+    useWorkListSelection({
+      works,
+      workIds,
+      scopeKey: selectionScopeKey,
+      onUnregister: unregister.start,
+    });
   const cursorId = selection.cursorId;
   const dragSource = useWorkDragSource(works);
   const { playWork } = usePlayWork();
@@ -150,11 +155,11 @@ export default function WorkListPane({
   return (
     <div className={`mle-col is-results ${isPending ? "is-pending" : ""}`}>
       <WorkContextMenu
-        nav={nav}
         works={works}
         workIds={workIds}
         unregister={unregister}
         onSelectAll={() => selectAllWorks(null)}
+        backgroundMenuItems={backgroundMenuItems}
       >
         <div
           ref={setListContainer}
@@ -163,12 +168,7 @@ export default function WorkListPane({
           className="mle-col__list outline-none"
         >
           {works.length === 0 ? (
-            <WorksEmptyState
-              variant="list"
-              nav={nav}
-              searchQuery={searchQuery}
-              onClearSearch={onClearSearch}
-            />
+            emptyState
           ) : (
             <div style={wrapperStyle}>
               {virtualItems.map((virtualRow) => (

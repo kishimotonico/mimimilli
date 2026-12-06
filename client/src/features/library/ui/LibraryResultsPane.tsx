@@ -3,6 +3,9 @@ import { AnimatePresence } from "motion/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { NormalizedTag, Work } from "@mimimilli/shared";
 import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
+import { workSelectionScopeKey } from "../model/folderWorksRequest";
+import WorksEmptyState from "./WorksEmptyState";
+import WorkBackgroundMenuItems from "./WorkBackgroundMenuItems";
 import type { useLibraryPreviewActions } from "../model/useLibraryPreviewActions";
 import WorkGrid from "./WorkGrid";
 import WorkListPane from "./WorkListPane";
@@ -65,8 +68,8 @@ export default function LibraryResultsPane({
   ) : undefined;
 
   const workResultsProps: WorkResultsProps = {
-    nav,
     works: result.works,
+    selectionScopeKey: workSelectionScopeKey(nav.view),
     worksQueryKey,
     isPending,
     dockedBarActive,
@@ -76,7 +79,17 @@ export default function LibraryResultsPane({
       isFetchingNextPage: result.isFetchingNextPage,
       onLoadMore: () => void result.fetchNextPage(),
     },
-    emptyState: { searchQuery, onClearSearch },
+    emptyState: (
+      <WorksEmptyState
+        variant={showGrid ? "grid" : "list"}
+        view={nav.view}
+        searchQuery={searchQuery}
+        onClearSearch={onClearSearch}
+        onSearchInAll={nav.searchInAll}
+        onClearTags={nav.clearTags}
+      />
+    ),
+    backgroundMenuItems: (context) => <WorkBackgroundMenuItems view={nav.view} {...context} />,
     workIds,
     unregister: { start: startUnregister, busy: unregisterIds !== null },
   };
@@ -107,7 +120,7 @@ export default function LibraryResultsPane({
               playingTrackIndex={previewActions.playingTrackIndexForSelected}
               isPlaybackActive={previewActions.isPlaybackActive}
               onTagClick={onTagClick}
-              nav={nav}
+              view={nav.view}
               searchQuery={searchQuery}
               onOpenWorkPage={previewActions.handleOpenWorkPage}
             />
@@ -117,7 +130,7 @@ export default function LibraryResultsPane({
       {unregisterIds && (
         <WorkBulkUnregisterFlow
           ids={unregisterIds}
-          nav={nav}
+          view={nav.view}
           works={result.works}
           onDone={() => setUnregisterIds(null)}
         />

@@ -7,7 +7,6 @@ import {
 } from "../../../entities/player/model/atoms";
 import type { WorkResultsProps } from "./workResultsProps";
 import { GRID_COLUMN_GAP, GRID_ROW_GAP, clampTileSize } from "../../../shared/lib/gridSizing";
-import WorksEmptyState from "./WorksEmptyState";
 import WorkContextMenu from "./WorkContextMenu";
 import LoadMore from "./LoadMore";
 import { useVirtualGrid } from "../../../shared/ui/useVirtualGrid";
@@ -32,18 +31,24 @@ import WorkGridVirtualContent from "./workGrid/WorkGridVirtualContent";
 import { useWorkDragSource } from "./useWorkDragSource";
 
 export default function WorkGrid({
-  nav,
   works,
+  selectionScopeKey,
   worksQueryKey,
   isPending = false,
   dockedBarActive = false,
   pagination: { hasNextPage = false, worksTotal, isFetchingNextPage = false, onLoadMore },
-  emptyState: { searchQuery, onClearSearch },
+  emptyState,
+  backgroundMenuItems,
   workIds,
   unregister,
 }: WorkResultsProps) {
   const { selection, count, clear, onItemSelect, onCursorMove, onListKeyDown, selectAllWorks } =
-    useWorkListSelection({ works, workIds, view: nav.view, onUnregister: unregister.start });
+    useWorkListSelection({
+      works,
+      workIds,
+      scopeKey: selectionScopeKey,
+      onUnregister: unregister.start,
+    });
   const cursorId = selection.cursorId;
   const dragSource = useWorkDragSource(works);
   const playingWorkId = useAtomValue(playingWorkIdAtom) ?? null;
@@ -166,11 +171,11 @@ export default function WorkGrid({
     >
       <div className="mll-grid-body">
         <WorkContextMenu
-          nav={nav}
           works={works}
           workIds={workIds}
           unregister={unregister}
           onSelectAll={() => selectAllWorks(null)}
+          backgroundMenuItems={backgroundMenuItems}
         >
           <div
             ref={setScrollContainer}
@@ -179,12 +184,7 @@ export default function WorkGrid({
             className="mll-grid-scroll outline-none"
           >
             {works.length === 0 ? (
-              <WorksEmptyState
-                variant="grid"
-                nav={nav}
-                searchQuery={searchQuery}
-                onClearSearch={onClearSearch}
-              />
+              emptyState
             ) : (
               <WorkGridVirtualContent
                 isJustified={isJustified}

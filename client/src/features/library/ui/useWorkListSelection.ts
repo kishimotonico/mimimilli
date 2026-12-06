@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { CancelledError } from "@tanstack/react-query";
 import type { WorkListItem } from "@mimimilli/shared";
-import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { useToast } from "../../../shared/ui/useToast";
-import { workSelectionScopeKey } from "../model/folderWorksRequest";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
 import { useWorkSelection } from "../model/useWorkSelection";
 
@@ -20,8 +18,8 @@ interface WorkListSelectionOptions {
   works: readonly WorkListItem[];
   /** 未読み込みの分を含む全件。Ctrl/Cmd+A に使う */
   workIds: WorkIdsSource;
-  /** 一覧の view。Ctrl/Cmd+A の取得中に一覧に入る作品の集合が変わったら、結果を捨てる */
-  view: ResolvedLibraryView;
+  /** 一覧に入る作品の集合を表すキー。Ctrl/Cmd+A の取得中に変わったら、結果を捨てる */
+  scopeKey: string;
   /** 選択中の作品の登録解除を始める（Delete・Backspace） */
   onUnregister: (ids: readonly string[]) => void;
 }
@@ -30,7 +28,7 @@ interface WorkListSelectionOptions {
 export function useWorkListSelection({
   works,
   workIds,
-  view,
+  scopeKey,
   onUnregister,
 }: WorkListSelectionOptions) {
   const { selection, count, selectOnly, toggle, extendTo, selectAll, clear } = useWorkSelection();
@@ -40,7 +38,7 @@ export function useWorkListSelection({
   const orderRef = useLatest(order);
   const latest = useLatest({
     workIds,
-    scopeKey: workSelectionScopeKey(view),
+    scopeKey,
     selectedIds: selection.ids,
     onUnregister: isMobile ? null : onUnregister,
   });

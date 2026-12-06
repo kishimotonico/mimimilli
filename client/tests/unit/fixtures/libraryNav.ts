@@ -2,7 +2,10 @@ import { vi } from "vitest";
 import type { SmartFolder } from "@mimimilli/shared";
 import { createInitialAppRoute } from "../../../src/entities/navigation/model/appRoute";
 import type { LibraryRoute } from "../../../src/entities/navigation/model/appRoute";
-import { resolveLibraryView } from "../../../src/entities/library/resolveLibraryView";
+import {
+  resolveLibraryView,
+  type ResolvedLibraryView,
+} from "../../../src/entities/library/resolveLibraryView";
 import type {
   LibraryViewActions,
   ReadyLibraryNavigation,
@@ -10,7 +13,15 @@ import type {
 } from "../../../src/features/library/model/useLibraryNavigation";
 import { defaultSmartFolders } from "../../helpers/smartFolders";
 
-/** WorkGrid・WorkListPane等が受け取るnavのテスト用スタブ。デフォルトは「すべて」・未選択。 */
+/** 一覧の部品が受け取る解決済みのview。デフォルトは「すべて」・未選択。 */
+export function buildWorksView(
+  libraryPatch: Partial<LibraryRoute> = {},
+  folders: SmartFolder[] = defaultSmartFolders(),
+): ResolvedLibraryView {
+  return resolveLibraryView({ ...createInitialAppRoute().library, ...libraryPatch }, folders);
+}
+
+/** LibraryNavigationを丸ごと持つ部品用のテスト用スタブ。デフォルトは「すべて」・未選択。 */
 export function buildNav(
   overrides: Partial<ReadyLibraryViewState & LibraryViewActions> & {
     library?: Partial<LibraryRoute>;

@@ -1,5 +1,5 @@
 import type { NormalizedTag, Work } from "@mimimilli/shared";
-import type { LibraryViewActions, ReadyLibraryViewState } from "../model/useLibraryNavigation";
+import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { I } from "../../../shared/ui/Icon";
 import { WorkPanePatchScope } from "./preview/WorkPanePatchScope";
@@ -17,7 +17,7 @@ interface PreviewPaneProps {
   playingTrackIndex: number | null;
   isPlaybackActive?: boolean;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
-  nav: ReadyLibraryViewState & Pick<LibraryViewActions, "selectWork">;
+  view: ResolvedLibraryView;
   searchQuery: string;
   /** grid/listスライドインどちらの経路でも同じ閉じ方にする。 */
   onClose: () => void;
@@ -33,7 +33,7 @@ export default function PreviewPane({
   playingTrackIndex,
   isPlaybackActive,
   onTagClick,
-  nav,
+  view,
   searchQuery,
   onClose,
   onOpenWorkPage,
@@ -48,7 +48,7 @@ export default function PreviewPane({
           <WorkPanePatchScope
             key={selectedWork.id}
             work={selectedWork}
-            nav={nav}
+            view={view}
             searchQuery={searchQuery}
             playingTrackIndex={playingTrackIndex}
             isPlaybackActive={isPlaybackActive}

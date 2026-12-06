@@ -1,5 +1,5 @@
+import type { ReactNode } from "react";
 import type { WorkListItem } from "@mimimilli/shared";
-import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
 
 /** 次ページ読み込み関連 */
@@ -10,10 +10,10 @@ export interface WorkResultsPagination {
   onLoadMore?: () => void;
 }
 
-/** 0件時の空状態表示に必要な情報 */
-export interface WorkResultsEmptyState {
-  searchQuery: string;
-  onClearSearch: () => void;
+/** 一覧の背景の右クリックメニューの中身を作るための、一覧側の操作 */
+export interface WorkBackgroundMenuContext {
+  hasWorks: boolean;
+  onSelectAll: () => void;
 }
 
 /** 登録解除の確認から後始末まで。リスト・グリッドの切り替えで作り直されないよう LibraryResultsPane が持つ */
@@ -27,8 +27,9 @@ export interface WorkUnregisterControl {
 /** WorkGrid・WorkListPane共通のprops。表示形式（grid/list）だけが異なり、
  *  受け取る情報は同じであるため型を1つに揃える。 */
 export interface WorkResultsProps {
-  nav: ReadyLibraryNavigation;
   works: WorkListItem[];
+  /** 一覧に入る作品の集合を表すキー。Ctrl/Cmd+A の取得中にこれが変わったら結果を捨てる */
+  selectionScopeKey: string;
   /** 検索・グループ・ソート・タグ変更を検知してスクロール位置をリセットする key */
   worksQueryKey: string;
   /** 遷移中は直前の一覧を薄く表示する。 */
@@ -36,7 +37,9 @@ export interface WorkResultsProps {
   /** 画面下張り付きの再生バーが表示中か（末尾余白の確保に使う） */
   dockedBarActive?: boolean;
   pagination: WorkResultsPagination;
-  emptyState: WorkResultsEmptyState;
+  /** 0件のときに一覧の代わりに出す内容 */
+  emptyState: ReactNode;
+  backgroundMenuItems: (context: WorkBackgroundMenuContext) => ReactNode;
   /** 未読み込みの分を含む全件の作品ID。全選択と、右クリックメニューのお気に入りの判定に使う */
   workIds: WorkIdsSource;
   unregister: WorkUnregisterControl;

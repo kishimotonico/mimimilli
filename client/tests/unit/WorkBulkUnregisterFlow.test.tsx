@@ -65,7 +65,12 @@ describe("WorkBulkUnregisterFlow", () => {
     mocks.unregister.mockResolvedValueOnce({ failedIds: ["c", "a"] });
     const onDone = vi.fn();
     render(
-      <WorkBulkUnregisterFlow ids={["a", "b", "c"]} nav={nav} works={works} onDone={onDone} />,
+      <WorkBulkUnregisterFlow
+        ids={["a", "b", "c"]}
+        view={nav.view}
+        works={works}
+        onDone={onDone}
+      />,
       { wrapper },
     );
     await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
@@ -79,7 +84,7 @@ describe("WorkBulkUnregisterFlow", () => {
   it("失敗が無ければ選択を触らず、フォーカスは隣の作品に任せる", async () => {
     mocks.unregister.mockResolvedValueOnce({ failedIds: [] });
     const onDone = vi.fn();
-    render(<WorkBulkUnregisterFlow ids={["a"]} nav={nav} works={works} onDone={onDone} />, {
+    render(<WorkBulkUnregisterFlow ids={["a"]} view={nav.view} works={works} onDone={onDone} />, {
       wrapper,
     });
     await userEvent.click(screen.getByRole("button", { name: "登録解除" }));

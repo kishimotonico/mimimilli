@@ -10,13 +10,11 @@ import {
   libraryTileSizeAtom,
 } from "../../src/features/library/model/atoms";
 import type { GridLayoutMode } from "../../src/entities/library/types";
-import { buildNav } from "./fixtures/libraryNav";
 import { seedLibraryRoute } from "../helpers/route";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { setPlayingWork } from "./fixtures/playerCore";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 import { buildWorkListItem } from "../helpers/builders";
-import { nts } from "../helpers/tag";
 
 const playWork = vi.hoisted(() => vi.fn());
 
@@ -35,24 +33,25 @@ function createWorks(count: number): WorkListItem[] {
 }
 
 interface WorkGridTestOverrides {
-  nav?: Parameters<typeof buildNav>[0];
+  selectedWorkId?: string | null;
   works?: WorkListItem[];
   worksQueryKey?: string;
   isPending?: boolean;
   dockedBarActive?: boolean;
   pagination?: Partial<WorkResultsProps["pagination"]>;
-  emptyState?: Partial<WorkResultsProps["emptyState"]>;
+  emptyState?: WorkResultsProps["emptyState"];
 }
 
 function buildProps(overrides: WorkGridTestOverrides): WorkResultsProps {
   return {
-    nav: buildNav(overrides.nav),
     works: overrides.works ?? createWorks(100),
+    selectionScopeKey: "scope",
     worksQueryKey: overrides.worksQueryKey ?? "key-1",
     isPending: overrides.isPending,
     dockedBarActive: overrides.dockedBarActive,
     pagination: { hasNextPage: false, ...overrides.pagination },
-    emptyState: { searchQuery: "", onClearSearch: vi.fn(), ...overrides.emptyState },
+    emptyState: overrides.emptyState ?? null,
+    backgroundMenuItems: () => null,
     workIds: { data: undefined, fetchAll: vi.fn() },
     unregister: { start: vi.fn(), busy: false },
   };
@@ -72,7 +71,7 @@ function renderWorkGrid({
   const store = createStore();
   store.set(libraryTileSizeAtom, tileSize);
   store.set(libraryGridLayoutModeAtom, gridLayoutMode);
-  seedLibraryRoute(store, { selectedWorkId: overrides.nav?.selectedWorkId ?? null });
+  seedLibraryRoute(store, { selectedWorkId: overrides.selectedWorkId ?? null });
 
   const result = render(
     <Provider store={store}>
@@ -85,9 +84,7 @@ function renderWorkGrid({
     store,
     // 同じ store を保ったまま props だけ差し替える（atom の値をリセットしない）
     rerenderWorkGrid: (nextOverrides: WorkGridTestOverrides) => {
-      act(() =>
-        seedLibraryRoute(store, { selectedWorkId: nextOverrides.nav?.selectedWorkId ?? null }),
-      );
+      act(() => seedLibraryRoute(store, { selectedWorkId: nextOverrides.selectedWorkId ?? null }));
       return result.rerender(
         <Provider store={store}>
           <WorkGrid {...buildProps(nextOverrides)} />
@@ -229,7 +226,7 @@ describe("WorkGrid virtual scrolling", () => {
       vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(1_000_000);
       const scrollToSpy = vi.spyOn(Element.prototype, "scrollTo").mockImplementation(() => {});
       renderWorkGrid({
-        overrides: { works: createWorks(1_000), nav: { selectedWorkId: "work-500" } },
+        overrides: { works: createWorks(1_000), selectedWorkId: "work-500" },
       });
       await act(() => flushAllResizeObservers({ width: 800, height: 600 }));
 
@@ -243,12 +240,12 @@ describe("WorkGrid virtual scrolling", () => {
       const scrollToSpy = vi.spyOn(Element.prototype, "scrollTo").mockImplementation(() => {});
       const works = createWorks(1_000);
       const { rerenderWorkGrid } = renderWorkGrid({
-        overrides: { works, nav: { selectedWorkId: "work-500" } },
+        overrides: { works, selectedWorkId: "work-500" },
       });
       await act(() => flushAllResizeObservers({ width: 800, height: 600 }));
       scrollToSpy.mockClear();
 
-      rerenderWorkGrid({ works, nav: { selectedWorkId: null } });
+      rerenderWorkGrid({ works, selectedWorkId: null });
       await act(() => flushAllResizeObservers({ width: 800, height: 600 }));
 
       expect(scrollToSpy).not.toHaveBeenCalled();
@@ -257,7 +254,7 @@ describe("WorkGrid virtual scrolling", () => {
     it("列数が変わってもスクロールしない", async () => {
       const scrollToSpy = vi.spyOn(Element.prototype, "scrollTo").mockImplementation(() => {});
       const { container } = renderWorkGrid({
-        overrides: { works: createWorks(1_000), nav: { selectedWorkId: "work-500" } },
+        overrides: { works: createWorks(1_000), selectedWorkId: "work-500" },
       });
       await act(() => flushAllResizeObservers({ width: 800, height: 600 }));
       const columnsBefore =
@@ -340,66 +337,14 @@ describe("WorkGrid empty states", () => {
     clearResizeObservers();
   });
 
-  it("お気に入りが0件のとき文脈付きの案内を1行添える（条件の形で判定）", () => {
-    renderWorkGrid({ overrides: { nav: { library: { folderId: "fav" } }, works: [] } });
-    expect(
-      screen.getByText("作品をブックマークするとお気に入りに表示されます"),
-    ).toBeInTheDocument();
-  });
-
-  it("チップ絞り込みが原因の0件では専用メッセージと「絞り込みをすべてクリア」を出す", () => {
-    const clearTags = vi.fn();
-    renderWorkGrid({
-      overrides: {
-        works: [],
-        nav: { library: { selectedTags: nts(["タグ"]) }, clearTags },
-      },
+  it("0件のときは emptyState を出し、作品があるときは出さない", () => {
+    const { unmount } = renderWorkGrid({
+      overrides: { works: [], emptyState: <p>空の案内</p> },
     });
+    expect(screen.getByText("空の案内")).toBeInTheDocument();
+    unmount();
 
-    expect(screen.getByText("選択中の絞り込みに一致する作品はありません")).toBeInTheDocument();
-    screen.getByRole("button", { name: "絞り込みをすべてクリア" }).click();
-    expect(clearTags).toHaveBeenCalled();
-  });
-
-  it("「すべて」以外でチップか検索語があるとき「『すべて』で探す」を出し、押すと searchInAll を呼ぶ", () => {
-    const searchInAll = vi.fn();
-    renderWorkGrid({
-      overrides: {
-        works: [],
-        nav: { library: { folderId: "fav", selectedTags: nts(["タグ"]) }, searchInAll },
-      },
-    });
-
-    screen.getByRole("button", { name: "「すべて」で探す" }).click();
-    expect(searchInAll).toHaveBeenCalledTimes(1);
-  });
-
-  it("検索語だけでも「『すべて』で探す」を出す", () => {
-    renderWorkGrid({
-      overrides: {
-        works: [],
-        nav: { library: { folderId: "fav", q: "雨" } },
-        emptyState: { searchQuery: "雨" },
-      },
-    });
-
-    expect(screen.getByRole("button", { name: "「すべて」で探す" })).toBeInTheDocument();
-  });
-
-  it("「すべて」自身では「『すべて』で探す」を出さない", () => {
-    renderWorkGrid({
-      overrides: {
-        works: [],
-        nav: { library: { folderId: "all", selectedTags: nts(["タグ"]) } },
-      },
-    });
-
-    expect(screen.queryByRole("button", { name: "「すべて」で探す" })).toBeNull();
-  });
-
-  it("絞り込みが無い0件では「『すべて』で探す」を出さない", () => {
-    renderWorkGrid({ overrides: { works: [], nav: { library: { folderId: "fav" } } } });
-
-    expect(screen.queryByRole("button", { name: "「すべて」で探す" })).toBeNull();
+    renderWorkGrid({ overrides: { emptyState: <p>空の案内</p> } });
+    expect(screen.queryByText("空の案内")).toBeNull();
   });
 });

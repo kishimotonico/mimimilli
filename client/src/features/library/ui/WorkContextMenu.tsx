@@ -4,6 +4,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
+  type ReactNode,
   type Ref,
 } from "react";
 import { Menu } from "@ark-ui/react/menu";
@@ -25,25 +26,24 @@ import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQu
 import { useLatest } from "../../../shared/lib/useLatest";
 import { findListEntry } from "./focusListEntry";
 import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
-import type { ReadyLibraryNavigation } from "../model/useLibraryNavigation";
 import type { WorkIdsSource } from "../model/useLibraryQueries";
 import { useWorkSelection } from "../model/useWorkSelection";
 import { targetWorkIds } from "../model/workSelection";
-import WorkBackgroundMenuItems from "./WorkBackgroundMenuItems";
 import WorkBulkTagDialog from "./WorkBulkTagDialog";
-import type { WorkUnregisterControl } from "./workResultsProps";
+import type { WorkBackgroundMenuContext, WorkUnregisterControl } from "./workResultsProps";
 
 type MenuTarget =
   | { kind: "work"; ids: readonly string[]; clickedId: string }
   | { kind: "background" };
 
 interface WorkContextMenuProps {
-  nav: ReadyLibraryNavigation;
   works: readonly WorkListItem[];
   workIds: WorkIdsSource;
   unregister: WorkUnregisterControl;
   /** 一覧の全件を選ぶ（背景のメニューの「すべて選択」） */
   onSelectAll: () => void;
+  /** 背景のメニューの中身。メニューが開いている間だけ描かれる */
+  backgroundMenuItems: (context: WorkBackgroundMenuContext) => ReactNode;
   /** 一覧のスクロール要素。ContextTrigger になる */
   children: ReactElement<{ ref?: Ref<HTMLElement> }>;
 }
@@ -55,11 +55,11 @@ export default function WorkContextMenu(props: WorkContextMenuProps) {
 }
 
 function DesktopWorkContextMenu({
-  nav,
   works,
   workIds,
   unregister,
   onSelectAll,
+  backgroundMenuItems,
   children,
 }: WorkContextMenuProps) {
   const selectionApi = useWorkSelection();
@@ -192,11 +192,7 @@ function DesktopWorkContextMenu({
                 </MenuLayerItem>
               </>
             ) : (
-              <WorkBackgroundMenuItems
-                nav={nav}
-                hasWorks={works.length > 0}
-                onSelectAll={onSelectAll}
-              />
+              backgroundMenuItems({ hasWorks: works.length > 0, onSelectAll })
             )}
           </MenuPopup>
         }

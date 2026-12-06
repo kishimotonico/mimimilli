@@ -92,7 +92,7 @@ function LibraryViewBody({
     view.kind === "value-list" ? buildValueListEmptyState(nav) : undefined;
 
   const showGrid = viewMode === "grid";
-  const saveSearch = useSaveSearch(nav);
+  const saveSearch = useSaveSearch(view);
   const workSelection = useWorkSelection();
   useWorkSelectionLifecycle(workSelectionScopeKey(view));
   const workIds = useLibraryWorkIds(view, debouncedSearchQuery, workSelection.count >= 2);

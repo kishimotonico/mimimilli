@@ -13,7 +13,6 @@ import {
   type SaveOffer,
 } from "./saveSearch";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
-import type { LibraryViewActions, LibraryViewState } from "./useLibraryNavigation";
 import { useSmartFolderEditor } from "./useSmartFolderEditor";
 
 export interface SaveSearchActions {
@@ -32,8 +31,7 @@ export function useOpenSaveDialog(view: ResolvedLibraryView | null): () => void 
   }, [view, setDialog]);
 }
 
-export function useSaveSearch(nav: LibraryViewState & LibraryViewActions): SaveSearchActions {
-  const view = nav.foldersStatus === "ready" ? nav.view : null;
+export function useSaveSearch(view: ResolvedLibraryView | null): SaveSearchActions {
   const editor = useSmartFolderEditor();
   const toast = useToast();
   const openSaveDialog = useOpenSaveDialog(view);
