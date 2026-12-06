@@ -1,14 +1,10 @@
-import type { ReactNode, Ref } from "react";
+import type { ComponentProps } from "react";
 
-interface SidebarScrollProps {
-  ref?: Ref<HTMLDivElement>;
-  children: ReactNode;
-}
-
-/** サイドバーのスクロール領域。節が自分の中身をこれで包む（右クリックメニューやドラッグの自動スクロールが対象にする） */
-export default function SidebarScroll({ ref, children }: SidebarScrollProps) {
+/** サイドバーのスクロール領域。節が自分の中身をこれで包む。右クリックメニューやドラッグの自動スクロールが
+ *  この要素を対象にするので、受け取った props（ref・イベントハンドラー）はそのまま div に渡す */
+export default function SidebarScroll({ children, ...props }: ComponentProps<"div">) {
   return (
-    <div ref={ref} className="mll-sidebar__scroll">
+    <div {...props} className="mll-sidebar__scroll">
       {children}
     </div>
   );
