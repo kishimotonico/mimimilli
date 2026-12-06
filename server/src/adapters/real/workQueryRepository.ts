@@ -63,13 +63,11 @@ import {
   workRowIdOf,
 } from "./workRowMapping.ts";
 import { deriveCoverVersion } from "../../adapter/media.ts";
-import { tagNamesByWork } from "./workTagQueries.ts";
+import { groupTagNamesByWork, tagNamesByWork } from "./workTagQueries.ts";
 
 const queryWorksLogger = getCategoryLogger("http");
 
 const tagNameRowsSchema = z.array(z.object({ name: z.string() }));
-
-const workTagRowsSchema = z.array(z.object({ workId: z.string(), name: z.string() }));
 
 const coverSnapshotRowsSchema = z.array(
   z.object({
@@ -200,7 +198,7 @@ export class WorkQueryRepository {
 
   /** タグ prefix 候補の集計用。不整合の作品を除いた、作品ごとのタグ */
   listWorkTagSets(): Array<{ tags: string[] }> {
-    const rows = workTagRowsSchema.parse(
+    const byWork = groupTagNamesByWork(
       this.db.sqlite
         .query(
           `SELECT works.id AS workId, tags.name AS name
@@ -211,12 +209,6 @@ export class WorkQueryRepository {
         )
         .all(),
     );
-    const byWork = new Map<string, string[]>();
-    for (const row of rows) {
-      const list = byWork.get(row.workId);
-      if (list) list.push(row.name);
-      else byWork.set(row.workId, [row.name]);
-    }
     return [...byWork.values()].map((tags) => ({ tags }));
   }
 
