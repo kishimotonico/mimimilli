@@ -32,6 +32,8 @@ export interface ContractWork {
   tags?: string[];
   /** true なら表示可能なカバー（writeSampleCover と同じ 6x4 の JPEG）を持つ */
   cover?: boolean;
+  /** 指定すると、DLsite の内容を適用済み（applied）の状態で持つ */
+  dlsiteApplied?: { rjCode: string; appliedTags: string[] };
 }
 
 const CONTRACT_COVER_FILE = "cover.jpg";
@@ -89,11 +91,20 @@ function fixtureSeedWork(work: ContractWork): FixtureSeedWork {
     bookmarked: false,
     lastPlayedAt: null,
     dlsite: {
-      ...emptyMetaDlsiteState(),
+      ...contractMetaDlsite(work),
       lastAttemptAt: null,
       error: null,
       errorKind: null,
     },
+  };
+}
+
+function contractMetaDlsite(work: ContractWork): MetaFile["dlsite"] {
+  if (!work.dlsiteApplied) return emptyMetaDlsiteState();
+  return {
+    rjCode: work.dlsiteApplied.rjCode,
+    status: "applied",
+    appliedTags: nts(work.dlsiteApplied.appliedTags),
   };
 }
 
@@ -125,7 +136,7 @@ function writeRealWork(root: string, work: ContractWork): void {
       },
     ],
     defaultPlaylistId: playlistId,
-    dlsite: emptyMetaDlsiteState(),
+    dlsite: contractMetaDlsite(work),
   };
   writeMetaFile(join(directory, META_FILE_NAME), meta);
 }

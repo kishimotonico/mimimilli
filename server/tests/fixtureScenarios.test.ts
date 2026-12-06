@@ -449,31 +449,6 @@ test("fixtureのDLsite取得は保存済みRJコードの修正を反映する",
   assert.match(result.info.url, /RJ7654321\.html$/);
 });
 
-test("fixture: RJコード変更で旧状態をリセットし一括取得対象に戻す", async () => {
-  const adapter = createFixtureAdapter();
-  const workId = "RJ501001";
-  const before = await adapter.getWork(workId);
-  assert.equal(before?.dlsite.status, "applied");
-  assert.ok((before?.dlsite.appliedTags.length ?? 0) > 0);
-
-  const unchanged = await adapter.updateDlsiteState(workId, {
-    sourceRevision: (await adapter.getWorkEditSnapshot(workId))!.sourceRevision,
-    rjCode: "RJ501001",
-  });
-  assert.equal(unchanged?.snapshot.dlsite.status, "applied");
-  assert.deepEqual(unchanged?.snapshot.dlsite.appliedTags, before?.dlsite.appliedTags);
-
-  const updated = await adapter.updateDlsiteState(workId, {
-    sourceRevision: (await adapter.getWorkEditSnapshot(workId))!.sourceRevision,
-    rjCode: "RJ7654321",
-  });
-  assert.equal(updated?.snapshot.dlsite.rjCode, "RJ7654321");
-  assert.equal(updated?.snapshot.dlsite.status, "none");
-  assert.deepEqual(updated?.snapshot.dlsite.appliedTags, []);
-
-  assert.equal((await adapter.fetchDlsiteProduct("RJ7654321", { force: false })).state, "fetched");
-});
-
 test("fixture: 単一音声ファイルのregister-previewと登録ができる", async () => {
   const app = buildApp();
   const previewRes = await app.request("/api/works/register-preview?path=fanza/d00001.mp3");

@@ -312,54 +312,6 @@ test("updateDlsiteState: 同じRJコードの再送信ではcache由来の取得
   assert.ok(after?.dlsite.error);
 });
 
-test("updateDlsiteState: RJコード変更で旧状態をリセットし一括取得対象に戻す", async () => {
-  const lib = makeSampleLibrary();
-  const adapter = lib.own(
-    createTestRealAdapter({
-      database: { kind: "memory" },
-      dlsiteRequestConfig: FAST_DLSITE_REQUEST_CONFIG,
-      dlsiteSchedulerDependencies: mockDlsiteTransport({
-        html: (code) => htmlResponse(sampleWorkHtml(code, { title: `取得 ${code}`, cover: false })),
-      }),
-    }),
-  );
-  await configureRoot(adapter, lib.root);
-  await runScan(adapter);
-
-  const before = await adapter.getWork(lib.existingWorkId);
-  const metaPath = join(before!.physicalPath, "mimimilli.json");
-  const meta = JSON.parse(readFileSync(metaPath, "utf-8"));
-  meta.dlsite = {
-    rjCode: "RJ900002",
-    status: "applied",
-    lastAttemptAt: "2026-06-10T12:00:00.000Z",
-    error: null,
-    errorKind: null,
-    appliedTags: ["genre/旧タグ"],
-  };
-  writeFileSync(metaPath, JSON.stringify(meta, null, 2));
-  await runScan(adapter);
-
-  const unchanged = await adapter.updateDlsiteState(lib.existingWorkId, {
-    sourceRevision: (await adapter.getWorkEditSnapshot(lib.existingWorkId))!.sourceRevision,
-    rjCode: "RJ900002",
-  });
-  assert.equal(unchanged?.snapshot.dlsite.status, "applied");
-  assert.deepEqual(unchanged?.snapshot.dlsite.appliedTags, ["genre/旧タグ"]);
-
-  const updated = await adapter.updateDlsiteState(lib.existingWorkId, {
-    sourceRevision: (await adapter.getWorkEditSnapshot(lib.existingWorkId))!.sourceRevision,
-    rjCode: "RJ888888",
-  });
-  assert.equal(updated?.snapshot.dlsite.rjCode, "RJ888888");
-  assert.equal(updated?.snapshot.dlsite.status, "none");
-  assert.deepEqual(updated?.snapshot.dlsite.appliedTags, []);
-
-  const bulk = await fetchDlsiteOfWorks(adapter, [lib.existingWorkId]);
-  assert.equal(bulk.fetched, 1);
-  assert.equal(bulk.skipped, 0);
-});
-
 test("dlsiteFetch: 存在しない作品はnot_found", async () => {
   const lib = makeSampleLibrary();
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
