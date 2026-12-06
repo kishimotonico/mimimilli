@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { librarySelectedWorkIdAtom } from "../../../entities/library/model/navigationAtoms";
 import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
 import { useLibrarySelectionCleanup } from "../model/useLibrarySelectionCleanup";
-import { useReconcileWorkSelection } from "../model/useWorkSelection";
+import { useReconcileWorkSelection } from "../../../entities/library/model/useWorkSelection";
 
 interface LibrarySelectionEffectsProps {
   isNoResultsDueToFilter: boolean;

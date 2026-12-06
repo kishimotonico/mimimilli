@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
-import SidebarToggleButton from "../../src/features/library/ui/SidebarToggleButton";
-import { librarySidebarOpenAtom } from "../../src/features/library/model/sidebarAtoms";
+import SidebarToggleButton from "../../src/app/ui/SidebarToggleButton";
+import { librarySidebarOpenAtom } from "../../src/app/model/sidebarAtoms";
 
 afterEach(() => {
   cleanup();

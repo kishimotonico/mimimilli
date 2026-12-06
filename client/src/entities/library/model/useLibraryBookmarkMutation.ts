@@ -1,5 +1,5 @@
-import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
-import { useBookmarkWorkMutation } from "../../../entities/work/model/workMutations";
+import type { ResolvedLibraryView } from "../resolveLibraryView";
+import { useBookmarkWorkMutation } from "../../work/model/workMutations";
 import { viewListScopeKey } from "./folderWorksRequest";
 import { bookmarkActiveListHandler } from "./workPatchInvalidation";
 import { useLibraryDebouncedSearchQuery } from "./useLibraryDebouncedSearchQuery";

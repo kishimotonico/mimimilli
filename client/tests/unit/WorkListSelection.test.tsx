@@ -13,10 +13,10 @@ import {
   folderWorksKey,
   folderWorksParams,
   viewSelectionScopeKey,
-} from "../../src/features/library/model/folderWorksRequest";
+} from "../../src/entities/library/model/folderWorksRequest";
 import type { WorkIdsSource } from "../../src/features/library/ui/workResultsProps";
-import { workSelectionAtom } from "../../src/features/library/model/workSelectionAtoms";
-import { useReconcileWorkSelection } from "../../src/features/library/model/useWorkSelection";
+import { workSelectionAtom } from "../../src/entities/library/model/workSelectionAtoms";
+import { useReconcileWorkSelection } from "../../src/entities/library/model/useWorkSelection";
 import { buildWorksView } from "./fixtures/libraryNav";
 import { buildWorkListItem } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";

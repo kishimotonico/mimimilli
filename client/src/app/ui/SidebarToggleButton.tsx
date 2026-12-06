@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { useAtom, useAtomValue } from "jotai";
-import { layerAtom } from "../../../entities/navigation/model/appRouteStore";
+import { layerAtom } from "../../entities/navigation/model/appRouteStore";
 import { librarySidebarOpenAtom } from "../model/sidebarAtoms";
-import { SHORTCUTS } from "../../../shared/lib/shortcuts";
-import { I } from "../../../shared/ui/Icon";
-import { hasDialogLayer } from "../../../shared/ui/layer/layerDom";
-import IconButton from "../../../shared/ui/IconButton";
+import { SHORTCUTS } from "../../shared/lib/shortcuts";
+import { I } from "../../shared/ui/Icon";
+import { hasDialogLayer } from "../../shared/ui/layer/layerDom";
+import IconButton from "../../shared/ui/IconButton";
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;

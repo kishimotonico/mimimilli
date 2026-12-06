@@ -3,14 +3,8 @@
 // nav を持たない部品（右クリックメニュー・ドラッグ元）も、これらを直接使える。
 
 import { atom } from "jotai";
-import {
-  correctLibraryWorkSelectionAtom,
-  selectLibraryWorksAtom,
-} from "../../../entities/library/model/navigationActions";
-import {
-  libraryMultiWorkSelectionAtom,
-  librarySelectedWorkIdAtom,
-} from "../../../entities/library/model/navigationAtoms";
+import { correctLibraryWorkSelectionAtom, selectLibraryWorksAtom } from "./navigationActions";
+import { libraryMultiWorkSelectionAtom, librarySelectedWorkIdAtom } from "./navigationAtoms";
 import {
   EMPTY_WORK_SELECTION,
   extendToWork,
@@ -21,7 +15,7 @@ import {
   singleWorkSelection,
   toggleWork,
   type WorkSelection,
-} from "../../../entities/library/workSelection";
+} from "../workSelection";
 
 /** 今の選択。複数選択があればそれ、無ければ `?work=` の1件 */
 export const workSelectionAtom = atom<WorkSelection>((get) => {

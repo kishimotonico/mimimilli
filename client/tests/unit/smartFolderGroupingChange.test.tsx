@@ -8,7 +8,7 @@ import { getSmartFolderWorks } from "../../src/entities/smart-folder/api";
 import {
   folderWorksKey,
   folderWorksParams,
-} from "../../src/features/library/model/folderWorksRequest";
+} from "../../src/entities/library/model/folderWorksRequest";
 import { LibraryNavigationProvider } from "../../src/entities/library/model/LibraryNavigationProvider";
 import { useLibraryViewState } from "../../src/entities/library/model/useLibraryNavigation";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";

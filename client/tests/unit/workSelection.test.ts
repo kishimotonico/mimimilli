@@ -11,7 +11,7 @@ import {
   toggleWork,
   urlWorkIdOfSelection,
 } from "../../src/entities/library/workSelection";
-import { viewSelectionScopeKey } from "../../src/features/library/model/folderWorksRequest";
+import { viewSelectionScopeKey } from "../../src/entities/library/model/folderWorksRequest";
 import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
 import { buildWorksView } from "./fixtures/libraryNav";
 

@@ -3,7 +3,7 @@ import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import type { WorkListItem } from "@mimimilli/shared";
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
 import { useSuspenseLibraryWorks } from "../model/useLibraryQueries";
-import { folderWorksResetKey } from "../model/folderWorksRequest";
+import { folderWorksResetKey } from "../../../entities/library/model/folderWorksRequest";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 
 interface WorksResult {

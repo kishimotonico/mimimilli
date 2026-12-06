@@ -10,7 +10,7 @@ import { useLatest } from "../../../shared/lib/useLatest";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { workDragData, workDragIds } from "../model/workDrag";
 import { targetWorkIds } from "../../../entities/library/workSelection";
-import { workSelectionAtom } from "../model/workSelectionAtoms";
+import { workSelectionAtom } from "../../../entities/library/model/workSelectionAtoms";
 import WorkDragPreview, { WORK_DRAG_PREVIEW_LIMIT } from "./WorkDragPreview";
 
 /** 作品一覧が行・タイルへ渡す、ドラッグで運ぶ作品の決め方 */

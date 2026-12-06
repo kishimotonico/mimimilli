@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../src/features/library/ui/LibraryBulkActionsProvider", () => ({
   useLibraryBulkActions: () => ({ unregister: mocks.unregister }),
 }));
-vi.mock("../../src/features/library/model/useWorkSelection", () => ({
+vi.mock("../../src/entities/library/model/useWorkSelection", () => ({
   useWorkSelection: () => ({ moveCursorTo: mocks.moveCursorTo }),
 }));
 vi.mock(import("../../src/features/library/ui/focusListEntry"), () => ({

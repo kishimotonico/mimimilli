@@ -18,7 +18,10 @@ import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { missingWorksCountQueryOptions } from "../../../entities/work/missingWorksCountQueryOptions";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
-import { folderWorksKey, folderWorksParams } from "./folderWorksRequest";
+import {
+  folderWorksKey,
+  folderWorksParams,
+} from "../../../entities/library/model/folderWorksRequest";
 import type { WorkIdsSource } from "../ui/workResultsProps";
 import { NO_GROUP_VALUES, useGroupValuesQuery } from "./useGroupValuesQuery";
 

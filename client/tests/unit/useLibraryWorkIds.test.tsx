@@ -6,7 +6,7 @@ import { useLibraryWorkIds } from "../../src/features/library/model/useLibraryQu
 import { buildWorksView } from "./fixtures/libraryNav";
 import type { WorksView } from "../../src/entities/library/resolveLibraryView";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
-import { folderWorksParams } from "../../src/features/library/model/folderWorksRequest";
+import { folderWorksParams } from "../../src/entities/library/model/folderWorksRequest";
 import { mockApi } from "../helpers/api";
 
 function setup(

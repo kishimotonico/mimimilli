@@ -3,9 +3,9 @@ import { AnimatePresence } from "motion/react";
 import type { WorkListItem } from "@mimimilli/shared";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useLatest } from "../../../shared/lib/useLatest";
-import { viewSelectionScopeKey } from "../model/folderWorksRequest";
+import { viewSelectionScopeKey } from "../../../entities/library/model/folderWorksRequest";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
-import { useWorkSelection } from "../model/useWorkSelection";
+import { useWorkSelection } from "../../../entities/library/model/useWorkSelection";
 import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
 import { useUnregisterAftermath } from "./useUnregisterAftermath";
 

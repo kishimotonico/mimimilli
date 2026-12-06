@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { folderWorksKey } from "../../src/features/library/model/folderWorksRequest";
-import { neighborInCachedWorks } from "../../src/features/library/model/neighborInCachedWorks";
+import { folderWorksKey } from "../../src/entities/library/model/folderWorksRequest";
+import { neighborInCachedWorks } from "../../src/entities/library/model/neighborInCachedWorks";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { buildWorksView } from "./fixtures/libraryNav";
 

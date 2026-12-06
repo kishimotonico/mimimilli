@@ -23,7 +23,7 @@ import { useWorkGridWheelZoom } from "./workGrid/useWorkGridWheelZoom";
 import { useWorkResultsDismiss } from "./useWorkResultsDismiss";
 import { useFocusListOnReturn } from "./useFocusListOnReturn";
 import { useListKeyboardNav } from "../../../shared/ui/useListKeyboardNav";
-import { useRovingIndex } from "./useRovingIndex";
+import { useRovingIndex } from "../../../shared/ui/useRovingIndex";
 import { useRevealSelectedWork } from "./useRevealSelectedWork";
 import { useListKeyDownListener, useWorkListSelection } from "./useWorkListSelection";
 import { firstFlatIndexOfRow, rowIndexOfFlatIndex } from "../../../shared/lib/gridNavigation";

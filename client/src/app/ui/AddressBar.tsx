@@ -11,7 +11,7 @@ import NavigationHistoryButtons from "./NavigationHistoryButtons";
 import { I } from "../../shared/ui/Icon";
 import IconButton from "../../shared/ui/IconButton";
 import ToolButton from "../../shared/ui/ToolButton";
-import SidebarToggleButton from "../../features/library/ui/SidebarToggleButton";
+import SidebarToggleButton from "./SidebarToggleButton";
 
 export default function AddressBar() {
   const mode = useAtomValue(appModeAtom);

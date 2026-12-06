@@ -14,7 +14,7 @@ import {
   toggleWorkSelectionAtom,
   workSelectionAtom,
 } from "./workSelectionAtoms";
-import type { WorkSelection } from "../../../entities/library/workSelection";
+import type { WorkSelection } from "../workSelection";
 
 export interface WorkSelectionApi {
   selection: WorkSelection;

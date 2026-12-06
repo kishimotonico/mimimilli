@@ -13,7 +13,7 @@ import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverT
 import CoverCollage from "./CoverCollage";
 import { useVirtualGrid } from "../../../shared/ui/useVirtualGrid";
 import { useListKeyboardNav } from "../../../shared/ui/useListKeyboardNav";
-import { useRovingIndex } from "./useRovingIndex";
+import { useRovingIndex } from "../../../shared/ui/useRovingIndex";
 
 // 値一覧の grid 表示（ADR-0012 §5）。代表カバー2×2コラージュ＋名前＋件数バッジのタイル。
 // 列数・タイルサイズの計算は作品グリッド（WorkGrid）と同じ gridSizing を共有する。

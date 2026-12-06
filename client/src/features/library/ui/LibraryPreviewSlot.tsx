@@ -7,7 +7,7 @@ import { librarySelectedWorkIdAtom } from "../../../entities/library/model/navig
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOptions";
 import { useLibraryPreviewActions } from "../model/useLibraryPreviewActions";
-import { clearWorkSelectionAtom } from "../model/workSelectionAtoms";
+import { clearWorkSelectionAtom } from "../../../entities/library/model/workSelectionAtoms";
 import PreviewPaneSlide from "./PreviewPaneSlide";
 
 interface LibraryPreviewSlotProps {

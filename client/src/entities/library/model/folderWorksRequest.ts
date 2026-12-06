@@ -2,10 +2,10 @@
 
 import { hashKey, type QueryKey } from "@tanstack/react-query";
 import { normalizeSearchQuery } from "@mimimilli/shared";
-import type { SmartFolderWorksParams } from "../../../entities/smart-folder/api";
-import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
-import type { ResolvedLibraryView, WorksView } from "../../../entities/library/resolveLibraryView";
-import { workSelectionScopeKey } from "../../../entities/library/workSelectionScope";
+import type { SmartFolderWorksParams } from "../../smart-folder/api";
+import { SMART_FOLDER_QUERY_KEYS } from "../../smart-folder/queryKeys";
+import type { ResolvedLibraryView, WorksView } from "../resolveLibraryView";
+import { workSelectionScopeKey } from "../workSelectionScope";
 
 /** 作品一覧の要求。ページ以外は解決済みの値だけで決まる（今の並び・既定・seed の違いは結果の違い） */
 export function folderWorksParams(

@@ -1,8 +1,8 @@
 // ブックマーク後に表示中の一覧をどう揃えるかは、表示中のスマートフォルダー・検索・並びを知るライブラリが決める。
 
 import { usesBookmarked } from "@mimimilli/shared";
-import type { ActiveListCacheHandler } from "../../../entities/work/model/workMutations";
-import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
+import type { ActiveListCacheHandler } from "../../work/model/workMutations";
+import type { ResolvedLibraryView } from "../resolveLibraryView";
 import { folderWorksKey } from "./folderWorksRequest";
 import { patchBookmarkedInQueryCache } from "./workPatchListCache";
 

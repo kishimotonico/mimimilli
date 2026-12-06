@@ -9,7 +9,7 @@ import { useAtomValue } from "jotai";
 import type { ReactNode } from "react";
 import { playerDockBarVisibleAtom } from "../features/player/model/playerPresentationAtoms";
 import { layerAtom } from "../entities/navigation/model/appRouteStore";
-import { librarySidebarVisibleAtom } from "../features/library/model/sidebarAtoms";
+import { librarySidebarVisibleAtom } from "./model/sidebarAtoms";
 
 interface AppShellProps {
   topBar: ReactNode;

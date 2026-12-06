@@ -26,7 +26,7 @@ import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQu
 import { useLatest } from "../../../shared/lib/useLatest";
 import { findListEntry } from "./focusListEntry";
 import { useLibraryBulkActions } from "./LibraryBulkActionsProvider";
-import { useWorkSelection } from "../model/useWorkSelection";
+import { useWorkSelection } from "../../../entities/library/model/useWorkSelection";
 import { targetWorkIds } from "../../../entities/library/workSelection";
 import WorkBulkTagDialog from "./WorkBulkTagDialog";
 import type {

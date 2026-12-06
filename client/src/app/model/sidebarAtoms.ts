@@ -1,6 +1,6 @@
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
-import { appModeAtom } from "../../../entities/navigation/model/appRouteStore";
+import { appModeAtom } from "../../entities/navigation/model/appRouteStore";
 
 /** サイドバーを出しているか。端末ごとに保存し、画面幅では切り替えない（ADR-0041） */
 export const librarySidebarOpenAtom = atomWithStorage<boolean>(

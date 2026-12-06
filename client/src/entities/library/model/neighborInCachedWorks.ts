@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { WorksPage } from "@mimimilli/shared";
-import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
+import type { ResolvedLibraryView } from "../resolveLibraryView";
 import { folderWorksKey } from "./folderWorksRequest";
 
 /**

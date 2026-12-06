@@ -10,7 +10,7 @@ import {
 } from "../../../entities/library/model/useLibraryNavigation";
 import { libraryViewModeAtom } from "../model/atoms";
 import { buildEmptyWorksMessage } from "../model/emptyWorks";
-import { useLibraryDebouncedSearchQuery } from "../model/useLibraryDebouncedSearchQuery";
+import { useLibraryDebouncedSearchQuery } from "../../../entities/library/model/useLibraryDebouncedSearchQuery";
 import {
   useLibrarySupportingQueries,
   useLibraryWorkIds,
@@ -22,8 +22,11 @@ import {
   clearWorkSelectionAtom,
   workSelectionCountAtom,
   workSelectionIsMultiAtom,
-} from "../model/workSelectionAtoms";
-import { folderWorksResetKey, viewListScopeKey } from "../model/folderWorksRequest";
+} from "../../../entities/library/model/workSelectionAtoms";
+import {
+  folderWorksResetKey,
+  viewListScopeKey,
+} from "../../../entities/library/model/folderWorksRequest";
 import GroupValueList from "./GroupValueList";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import FilterChipBand, { type FilterChipBandProps } from "./FilterChipBand";

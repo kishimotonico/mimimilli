@@ -5,7 +5,7 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, type InfiniteData } from "@tanstack/react-query";
 import type { GroupBy, WorksPage } from "@mimimilli/shared";
 import GroupValueList from "../../src/features/library/ui/GroupValueList";
-import { patchBookmarkedInQueryCache } from "../../src/features/library/model/workPatchListCache";
+import { patchBookmarkedInQueryCache } from "../../src/entities/library/model/workPatchListCache";
 import { buildGroupValueItem, buildWorkListItem, buildWorksPage } from "../helpers/builders";
 
 const rowBuilds = vi.hoisted(() => vi.fn());

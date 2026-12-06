@@ -15,7 +15,7 @@ import { useVirtualList } from "../../../shared/ui/useVirtualList";
 import { useWorkResultsDismiss } from "./useWorkResultsDismiss";
 import { useFocusListOnReturn } from "./useFocusListOnReturn";
 import { useListKeyboardNav } from "../../../shared/ui/useListKeyboardNav";
-import { useRovingIndex } from "./useRovingIndex";
+import { useRovingIndex } from "../../../shared/ui/useRovingIndex";
 import { useRevealSelectedWork } from "./useRevealSelectedWork";
 import { useListKeyDownListener, useWorkListSelection } from "./useWorkListSelection";
 

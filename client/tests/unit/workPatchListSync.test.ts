@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WORKS_DEFAULT_PAGE_SIZE, type Work, type WorkListItem } from "@mimimilli/shared";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
-import { useLibraryBookmarkMutation } from "../../src/features/library/model/useLibraryBookmarkMutation";
+import { useLibraryBookmarkMutation } from "../../src/entities/library/model/useLibraryBookmarkMutation";
 import {
   useLibrarySupportingQueries,
   useSuspenseLibraryWorks,

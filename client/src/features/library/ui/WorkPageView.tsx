@@ -15,11 +15,11 @@ import {
   useLibraryActions,
   useLibraryView,
 } from "../../../entities/library/model/useLibraryNavigation";
-import { useLibraryBookmarkMutation } from "../model/useLibraryBookmarkMutation";
+import { useLibraryBookmarkMutation } from "../../../entities/library/model/useLibraryBookmarkMutation";
 import { useUnregisterWorkMutation } from "../../../entities/work/model/workMutations";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { WorkPage } from "./preview/WorkPage";
-import { neighborInCachedWorks } from "../model/neighborInCachedWorks";
+import { neighborInCachedWorks } from "../../../entities/library/model/neighborInCachedWorks";
 import { focusListOnReturnAtom } from "../model/focusListOnReturnAtom";
 
 export default function WorkPageView() {

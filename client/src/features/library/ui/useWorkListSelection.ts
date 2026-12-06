@@ -6,7 +6,7 @@ import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQu
 import { useToast } from "../../../shared/ui/useToast";
 import type { WorkIdsSource } from "./workResultsProps";
 import type { ListNavMoveOptions } from "../../../shared/ui/useListKeyboardNav";
-import { useWorkSelection } from "../model/useWorkSelection";
+import { useWorkSelection } from "../../../entities/library/model/useWorkSelection";
 
 /** 作品の行・タイルをクリックしたときに効いていた修飾キー */
 export interface WorkSelectModifiers {

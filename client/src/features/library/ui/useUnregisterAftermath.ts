@@ -4,7 +4,7 @@ import { useSetAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { deselectUnregisteredWorkAtom } from "../../../entities/library/model/navigationActions";
-import { neighborInCachedWorks } from "../model/neighborInCachedWorks";
+import { neighborInCachedWorks } from "../../../entities/library/model/neighborInCachedWorks";
 import { focusListAfterFailedRemoval, focusListAfterRemoval } from "./focusListEntry";
 
 /**
