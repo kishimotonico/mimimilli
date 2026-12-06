@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dlsiteInfoTags, normalizeTag, rjCodeFormatSchema } from "@mimimilli/shared";
+import { dlsiteInfoTags, rjCodeFormatSchema } from "@mimimilli/shared";
 import type { DlsiteCachedCover, WorkCreateResponse, WorkRegisterPreview } from "@mimimilli/shared";
 import { ApiRequestError } from "../../../shared/api/http";
 import Button from "../../../shared/ui/Button";
@@ -240,7 +240,6 @@ export default function RegisterWorkDialog({
                 suggestions={tagSuggestions}
                 excludeTags={tags}
                 disabled={submitBusy}
-                canCreate={(tag) => normalizeTag(tag) !== null}
                 width={180}
                 onSelect={addTag}
                 onCancel={() => setIsTagInputOpen(false)}

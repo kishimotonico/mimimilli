@@ -1,5 +1,4 @@
 import { useRef, useState, type Ref } from "react";
-import { normalizeTag } from "@mimimilli/shared";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import TagCombobox from "../../../shared/ui/TagCombobox";
@@ -59,7 +58,6 @@ export function TagAddPopover({
           suggestions={suggestions}
           excludeTags={excludeTags}
           disabled={disabled}
-          canCreate={(tag) => normalizeTag(tag) !== null}
           onSelect={(tag) => {
             popover.closeAndReturn();
             onSelect(tag);
