@@ -13,12 +13,13 @@ import {
   type FixtureAdapterOptions,
   type FixtureSeedWork,
 } from "../../src/adapters/fixture/index.ts";
+import { fixtureCoverFromColumns } from "../../src/adapters/fixture/coverDto.ts";
 import type { RealAdapterOptions } from "../../src/adapters/real/index.ts";
 import { writeMetaFile } from "../../src/adapters/real/meta.ts";
 import { configureRoot } from "./rootFolder.ts";
 import { nts } from "./tag.ts";
 import { createTestRealAdapter } from "./realAdapter.ts";
-import { writeWav } from "./sampleLibrary.ts";
+import { writeSampleCover, writeWav } from "./sampleLibrary.ts";
 import { collectErrors, makeTestDirectory } from "./testDirectory.ts";
 import { runScan } from "./scanLibrary.ts";
 
@@ -29,7 +30,12 @@ export interface ContractWork {
   key: string;
   title?: string;
   tags?: string[];
+  /** true なら表示可能なカバー（writeSampleCover と同じ 6x4 の JPEG）を持つ */
+  cover?: boolean;
 }
+
+const CONTRACT_COVER_FILE = "cover.jpg";
+const CONTRACT_COVER_DIMENSIONS = { width: 6, height: 4 };
 
 export interface ContractLibrary {
   works: ContractWork[];
@@ -60,10 +66,17 @@ export function contractWorkId(key: string): string {
 }
 
 function fixtureSeedWork(work: ContractWork): FixtureSeedWork {
+  const id = contractWorkId(work.key);
+  const title = work.title ?? work.key;
   return {
-    id: contractWorkId(work.key),
-    title: work.title ?? work.key,
-    cover: null,
+    id,
+    title,
+    cover: work.cover
+      ? fixtureCoverFromColumns(
+          { id, title },
+          { image: CONTRACT_COVER_FILE, dimensions: CONTRACT_COVER_DIMENSIONS },
+        )
+      : null,
     status: "ok",
     physicalPath: `/library/${work.key}`,
     metaPath: `/library/${work.key}/${META_FILE_NAME}`,
@@ -91,13 +104,14 @@ function writeRealWork(root: string, work: ContractWork): void {
   const directory = join(root, work.key);
   mkdirSync(directory, { recursive: true });
   writeWav(join(directory, file), 1);
+  if (work.cover) writeSampleCover(join(directory, CONTRACT_COVER_FILE));
   const meta: MetaFile = {
     formatVersion: 1,
     id: contractWorkId(work.key),
     title: work.title ?? work.key,
     urls: [],
     tags: nts(work.tags ?? []),
-    coverImage: null,
+    coverImage: work.cover ? CONTRACT_COVER_FILE : null,
     playlists: [
       {
         id: playlistId,
