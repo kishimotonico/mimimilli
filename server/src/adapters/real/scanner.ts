@@ -210,7 +210,7 @@ export class Scanner {
     };
     const diagnostics: ScanFindings = { identityConflicts: [], invalidMetaFiles: [] };
 
-    const existingWorks = this.query.getScanWorkMap();
+    const existingWorks = this.query.getAllScanWorkStates();
     result.startedWithEmptyCatalog = existingWorks.size === 0;
     const tree = await this.walkPhase(root, emit, signal, abortToken, checkAbort);
     recoverStagedMetaFiles(root, tree, this.catalog);
@@ -362,7 +362,7 @@ export class Scanner {
             seenIds,
             probeCache,
             batch,
-            existingWorks,
+            existing: existingWorks.get(entry.meta.id),
             result,
             options: { full, idsAlreadyRegistered: false },
             checkAbort,
@@ -530,7 +530,7 @@ export class Scanner {
     seenIds: SeenMetaIds;
     probeCache: Map<string, ProbeCacheEntry>;
     batch: ScanUpsertBatch;
-    existingWorks: Map<string, ScanWorkState>;
+    existing: ScanWorkState | undefined;
     result: Pick<ScanResult, "coverErrors">;
     options: RegisterMetaFileOptions;
     checkAbort?: () => void;
@@ -541,7 +541,7 @@ export class Scanner {
       params.seenIds,
       params.probeCache,
       params.batch,
-      params.existingWorks,
+      params.existing,
       params.result,
       params.options,
       this.measureCover,
@@ -575,7 +575,7 @@ export class Scanner {
       sourceRevision: entry.revisions.sourceRevision,
     });
     try {
-      const existingWorks = this.query.getScanWorkMap();
+      const existingWorks = this.query.getScanWorkStates(prepared.map((entry) => entry.meta.id));
       const batch = new ScanUpsertBatch(this.db, this.catalog, this.user, () => {});
       const scanResult = emptyRegisterTracking();
       const seenIds: SeenMetaIds = { work: new Set() };
@@ -588,7 +588,7 @@ export class Scanner {
           seenIds,
           probeCache,
           batch,
-          existingWorks,
+          existing: existingWorks.get(entry.meta.id),
           result: scanResult,
           options: { full: true, idsAlreadyRegistered: false },
         });

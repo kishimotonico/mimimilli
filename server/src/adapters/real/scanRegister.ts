@@ -375,7 +375,7 @@ export async function registerMetaFile(
   seenIds: SeenMetaIds,
   probeCache: Map<string, ProbeCacheEntry>,
   batch: ScanUpsertBatch,
-  existingWorks: Map<string, ScanWorkState>,
+  existing: ScanWorkState | undefined,
   result: ScanUpsertTracking,
   options: RegisterMetaFileOptions,
   measureCover: (sourceAbsolutePath: string) => Promise<CoverDimensions | null>,
@@ -428,7 +428,6 @@ export async function registerMetaFile(
     placementErrorMessage(placement) ?? deriveWorkErrorMessage(mediaRoot, meta, invalidStartTracks);
   const totalDurationSec = totalDurationFromResolved(resolvedPlaylists, meta.defaultPlaylistId);
 
-  const existing = existingWorks.get(id);
   const { assembled, coverErrors } = await assembleWorkForUpsert(
     prepared,
     existing,

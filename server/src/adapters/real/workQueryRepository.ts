@@ -34,7 +34,10 @@ import {
 } from "./paths.ts";
 import type { ProbeCacheEntry } from "./probe.ts";
 import { fetchProbeCache as fetchProbeCacheFromDb } from "./probe.ts";
-import { getScanWorkMap as getScanWorkMapFromDb } from "./scanWorkQueries.ts";
+import {
+  getAllScanWorkStates as getAllScanWorkStatesFromDb,
+  getScanWorkStates as getScanWorkStatesFromDb,
+} from "./scanWorkQueries.ts";
 import {
   getCoverLocation as getCoverLocationFromDb,
   getWorkPlacement as getWorkPlacementFromDb,
@@ -522,8 +525,13 @@ export class WorkQueryRepository {
     }));
   }
 
-  getScanWorkMap() {
-    return getScanWorkMapFromDb(this.db);
+  /** 全作品のスキャン状態。フルスキャンだけが使う */
+  getAllScanWorkStates() {
+    return getAllScanWorkStatesFromDb(this.db);
+  }
+
+  getScanWorkStates(ids: readonly string[]) {
+    return getScanWorkStatesFromDb(this.db, ids);
   }
 
   fetchProbeCache(paths: string[]): Map<string, ProbeCacheEntry> {

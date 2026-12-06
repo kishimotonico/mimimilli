@@ -343,7 +343,7 @@ export function createWorkMethods(deps: {
       if (source.meta.id !== diagnostic.workId) return null;
 
       const reassignsOwnerRow =
-        query.getScanWorkMap().get(diagnostic.workId)?.metaPath === metaPath;
+        query.getScanWorkStates([diagnostic.workId]).get(diagnostic.workId)?.metaPath === metaPath;
       const updated = patchMetaFileCas(metaPath, source.sourceRevision, {
         id: crypto.randomUUID(),
       });
@@ -382,7 +382,7 @@ export function createWorkMethods(deps: {
         mapMetaReadError(error);
       }
       const physicalPath = resolveWorkPlacement(metaPath, source.meta).physicalPath;
-      const existing = query.getScanWorkMap().get(source.meta.id);
+      const existing = query.getScanWorkStates([source.meta.id]).get(source.meta.id);
       if (existing && existing.metaPath !== metaPath && existing.status !== "missing") {
         recordIdentityConflict(source.meta.id, existing.metaPath, metaPath);
         return {
