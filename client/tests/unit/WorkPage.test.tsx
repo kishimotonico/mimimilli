@@ -1,66 +1,28 @@
-// WorkPage が playingTrackIndex/isPlaybackActive から isLoaded/isPlaying を
-// 正しく導出し、WorkPlayButton へ伝えていることと、登録解除・フォルダーの配線を
-// 確認する。重いサブコンポーネント（タグ・トラック一覧等）はモック化する。
+// WorkPage の進捗バー・登録解除・再生操作の配線を、実の子コンポーネントと実のプレイヤーで確認する。
+// 主ボタンの状態ごとの表示は WorkPlayButton.test.tsx が持つ。
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Work } from "@mimimilli/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Provider as JotaiProvider, createStore } from "jotai";
 import { WorkPage } from "../../src/features/work-page/ui/WorkPage";
-import { buildWork, testUuid } from "../helpers/builders";
+import {
+  PlayerRuntimeProvider,
+  usePlayerRuntimeContext,
+} from "../../src/entities/player/model/PlayerRuntimeProvider";
+import type { PlayerController } from "../../src/entities/player/model/playerController";
+import { mockApi, type ApiMock } from "../helpers/api";
+import { buildWork, buildWorkEditSnapshotOf, testUuid } from "../helpers/builders";
+import { TooltipHostWrapper } from "../helpers/tooltip";
 import { toastRequests } from "../helpers/toasts";
 
-const { playWork, resumeWork, togglePlay } = vi.hoisted(() => ({
-  playWork: vi.fn(),
-  resumeWork: vi.fn(),
-  togglePlay: vi.fn(),
-}));
-
-vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork, resumeWork }),
-}));
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay }),
-}));
-
-vi.mock("../../src/features/work-page/ui/useWorkPlayHistoryClear", () => ({
-  useWorkPlayHistoryClear: (_work: Work, isLoaded: boolean) => ({
-    canClear: !isLoaded,
-    clear: vi.fn(),
-  }),
-}));
-vi.mock(import("../../src/widgets/work-detail/ui/WorkTags"), () => ({
-  WorkTags: () => <div data-testid="tags" />,
-}));
-vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
-  WorkTrackList: ({ onPlay }: { onPlay: (trackIndex: number) => void }) => (
-    <button type="button" data-testid="track-list" onClick={() => onPlay(2)}>
-      トラック
-    </button>
-  ),
-}));
-vi.mock("../../src/features/work-page/ui/WorkInfoPanel", () => ({
-  WorkInfoPanel: () => null,
-}));
-vi.mock("../../src/widgets/work-detail/ui/WorkStatusWarnings", () => ({
-  WorkStatusWarnings: () => null,
-}));
-vi.mock("../../src/features/work-page/ui/useWorkPageEditor", () => ({
-  useWorkPageEditor: (work: Work) => ({
-    snapshot: null,
-    blockedMessage: null,
-    canEditSource: false,
-    projection: null,
-    urls: work.urls,
-    tags: {},
-    saveTitle: vi.fn(),
-    saveUrl: vi.fn(),
-  }),
-}));
+const PREPARE = "POST /api/works/:id/playback-preparation";
+let api: ApiMock;
+let prepared: Work;
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
 });
 
 const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -110,7 +72,22 @@ function makeDeleteMutationStub(
   } as unknown as React.ComponentProps<typeof WorkPage>["deleteMutation"];
 }
 
+let controller: PlayerController;
+
+function ControllerProbe() {
+  controller = usePlayerRuntimeContext().controller;
+  return null;
+}
+
 function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}) {
+  prepared = props.work ?? makeWork();
+  api = mockApi({
+    [PREPARE]: () => prepared,
+    "GET /api/works/:id/source": () => buildWorkEditSnapshotOf(prepared),
+    "GET /api/tags": [],
+    "GET /api/tag-prefixes": [],
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <WorkPage
       work={makeWork()}
@@ -124,34 +101,20 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}
     />,
     {
       wrapper: ({ children }) => (
-        <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+        <QueryClientProvider client={queryClient}>
+          <JotaiProvider store={createStore()}>
+            <PlayerRuntimeProvider>
+              <ControllerProbe />
+              <TooltipHostWrapper>{children}</TooltipHostWrapper>
+            </PlayerRuntimeProvider>
+          </JotaiProvider>
+        </QueryClientProvider>
       ),
     },
   );
 }
 
-describe("WorkPage: 再生ボタンの状態導出", () => {
-  it("履歴なし・非ロード（playingTrackIndex=null）: 「最初から再生」", () => {
-    renderDetail({ work: makeWork({ resume: null }), playingTrackIndex: null });
-    expect(screen.getByRole("button", { name: "最初から再生" })).toBeInTheDocument();
-  });
-
-  it("履歴あり・非ロード: 「続きから再生」", () => {
-    const work = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 30 } });
-    renderDetail({ work, playingTrackIndex: null });
-    expect(screen.getByRole("button", { name: "続きから再生" })).toBeInTheDocument();
-  });
-
-  it("playingTrackIndexが非null かつ isPlaybackActive=true: 「一時停止」（再生中）", () => {
-    renderDetail({ playingTrackIndex: 0, isPlaybackActive: true });
-    expect(screen.getByRole("button", { name: "一時停止" })).toBeInTheDocument();
-  });
-
-  it("playingTrackIndexが非null だが isPlaybackActive=false: 「再生を再開」（一時停止中、ロード済み）", () => {
-    renderDetail({ playingTrackIndex: 0, isPlaybackActive: false });
-    expect(screen.getByRole("button", { name: "再生を再開" })).toBeInTheDocument();
-  });
-
+describe("WorkPage: 進捗バー", () => {
   it("履歴があるときだけカバーに進捗バーを表示する（role=progressbar）", () => {
     const withResume = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 50 } });
     renderDetail({ work: withResume, playingTrackIndex: null });
@@ -281,31 +244,53 @@ describe("WorkPage: 登録解除", () => {
 });
 
 describe("WorkPage: 再生操作の配線", () => {
-  it("「最初から再生」はplayWork(作品, 0)を呼ぶ", () => {
+  const startedItem = () => controller.getState().item;
+
+  it("「最初から再生」は作品を準備して、先頭のトラックから再生を始める", async () => {
     renderDetail({ work: makeWork({ resume: null }) });
     fireEvent.click(screen.getByRole("button", { name: "最初から再生" }));
-    expect(playWork).toHaveBeenCalledWith(expect.objectContaining({ id: "w1" }), 0);
+
+    await waitFor(() => expect(startedItem()).not.toBeNull());
+    expect(api.requestsTo(PREPARE)[0]?.params.id).toBe("w1");
+    expect(startedItem()).toMatchObject({ playlistId, trackIndex: 0 });
   });
 
-  it("トラック一覧で選んだトラックはplayWork(作品, trackIndex)に渡る", () => {
+  it("トラック一覧で選んだトラックから再生を始める", async () => {
     renderDetail();
-    fireEvent.click(screen.getByTestId("track-list"));
-    expect(playWork).toHaveBeenCalledWith(expect.objectContaining({ id: "w1" }), 2);
+    fireEvent.click(screen.getByRole("button", { name: "2を再生" }));
+
+    await waitFor(() => expect(startedItem()).not.toBeNull());
+    expect(startedItem()?.trackIndex).toBe(1);
   });
 
-  it("「続きから再生」はresumeWork(work)を呼ぶ", () => {
-    const work = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 30 } });
+  it("「続きから再生」は再開位置から再生を始める", async () => {
+    const work = makeWork({ resume: { playlistId, trackId: trackId2, offsetSec: 30 } });
     renderDetail({ work });
     fireEvent.click(screen.getByRole("button", { name: "続きから再生" }));
-    expect(resumeWork).toHaveBeenCalledWith(work);
-    expect(playWork).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(startedItem()).not.toBeNull());
+    expect(startedItem()?.trackIndex).toBe(1);
+    expect(controller.getState().positionSec).toBe(30);
   });
 
-  it("ロード済みのときの主ボタンはtogglePlayを呼び、新規再生は始めない", () => {
+  it("ロード済みのときの主ボタンは再生の一時停止で、新規再生は始めない", async () => {
     renderDetail({ playingTrackIndex: 0, isPlaybackActive: true });
+    controller.dispatch({
+      type: "startRequested",
+      item: {
+        source: { kind: "work", work: makeWork() },
+        playlistId,
+        tracks: makeWork().playlists[0]!.tracks,
+        trackIndex: 0,
+        completionScope: "work",
+      },
+    });
+    const commands: string[] = [];
+    controller.subscribeCommands((command) => commands.push(command.type));
+
     fireEvent.click(screen.getByRole("button", { name: "一時停止" }));
-    expect(togglePlay).toHaveBeenCalledTimes(1);
-    expect(playWork).not.toHaveBeenCalled();
-    expect(resumeWork).not.toHaveBeenCalled();
+
+    expect(commands).toContain("pauseAudio");
+    expect(api.requestsTo(PREPARE)).toHaveLength(0);
   });
 });

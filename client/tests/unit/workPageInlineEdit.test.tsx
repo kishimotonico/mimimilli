@@ -28,27 +28,10 @@ import {
   buildWorkSourceMutationResult,
 } from "../helpers/builders";
 import { nts } from "../helpers/tag";
+import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 import { toastRequests } from "../helpers/toasts";
-
-vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
-}));
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
-}));
-vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
-  WorkTrackList: () => <div data-testid="track-list" />,
-}));
-vi.mock("../../src/widgets/work-detail/ui/WorkStatusWarnings", () => ({
-  WorkStatusWarnings: () => null,
-}));
-vi.mock("../../src/entities/library/model/libraryNavigationHooks", () => ({
-  useLibraryActions: () => ({ clickTag: vi.fn() }),
-  useLibraryView: () => null,
-}));
-vi.mock("../../src/entities/library/model/useLibraryBookmarkMutation", () => ({
-  useLibraryBookmarkMutation: () => ({ isPending: false, error: null, reset: vi.fn() }),
-}));
 
 const official: UrlEntry = { label: "公式", url: "https://example.com/official" };
 
@@ -116,7 +99,11 @@ function renderPage() {
   });
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
   const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(PlayerRuntimeProvider, null, children),
+    );
   render(
     <WorkPage
       work={makeWork()}
@@ -339,7 +326,11 @@ describe("作品ページの切り替え", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <WorkPageView />
+          <PlayerRuntimeProvider>
+            <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
+              <WorkPageView />
+            </LibraryNavigationStub>
+          </PlayerRuntimeProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );
@@ -368,7 +359,11 @@ describe("作品ページの保存の完了", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <WorkPageView />
+          <PlayerRuntimeProvider>
+            <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
+              <WorkPageView />
+            </LibraryNavigationStub>
+          </PlayerRuntimeProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );
