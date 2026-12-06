@@ -20,6 +20,7 @@ import type { Settings } from "@mimimilli/shared";
 import { apiError, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { buildSettings } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 function settingsOf(
   rootReconfiguration: Settings["rootReconfiguration"],
@@ -68,12 +69,7 @@ function renderAppWithSettings(
   settings: Settings,
   options: { withApiErrorHandler?: boolean } = {},
 ) {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: Number.POSITIVE_INFINITY },
-      mutations: { retry: false },
-    },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
 
   function Wrapper() {

@@ -110,7 +110,7 @@ export default function SettingsModal({ onClose, onChangeFolder, onExport }: Set
                 変更すると再設定が始まり、完了までLibrary・Filesが使えなくなります。作品の履歴（ブックマーク・再生位置など）には影響しません。
               </output>
               {folderError && (
-                <p role="alert" className="mll-selectable m-0 text-secondary text-[var(--r-coral)]">
+                <p role="alert" className="mll-selectable m-0 text-secondary text-danger">
                   {folderError}
                 </p>
               )}

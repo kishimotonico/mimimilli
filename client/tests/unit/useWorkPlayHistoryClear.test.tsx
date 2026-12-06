@@ -1,13 +1,13 @@
-import { createElement, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as workApi from "../../src/entities/work/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { useWorkPlayHistoryClear } from "../../src/features/work-page/ui/useWorkPlayHistoryClear";
+import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { buildWork } from "../helpers/builders";
 import { toastRequests } from "../helpers/toasts";
+import { createTestQueryClient } from "../helpers/render";
+import { providersWrapper } from "../helpers/render";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -17,15 +17,14 @@ const resume = {
   offsetSec: 30,
 };
 const lastPlayedAt = "2026-06-01T21:00:00.000Z";
+const CLEAR = "DELETE /api/works/:id/play-history";
+const RESTORE = "PUT /api/works/:id/play-history";
 
 function setup(workOverrides = {}, isLoaded = false) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient();
   const work = buildWork({ id: "w1", resume, lastPlayedAt, ...workOverrides });
   queryClient.setQueryData(WORK_QUERY_KEYS.detail("w1"), work);
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+  const wrapper = providersWrapper({ queryClient });
   const hook = renderHook(
     ({ loaded }: { loaded: boolean }) => useWorkPlayHistoryClear(work, loaded),
     { wrapper, initialProps: { loaded: isLoaded } },
@@ -49,8 +48,7 @@ describe("useWorkPlayHistoryClear", () => {
   });
 
   it("消したあとに作品が読み込まれたら元に戻すを取り下げ、押されても戻さない", async () => {
-    vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue({ resume, lastPlayedAt });
-    const restore = vi.spyOn(workApi, "restorePlayHistory").mockResolvedValue();
+    const api = mockApi({ [CLEAR]: { resume, lastPlayedAt }, [RESTORE]: apiNoContent() });
     const { result, rerender } = setup();
 
     await act(() => result.current.clear());
@@ -65,14 +63,14 @@ describe("useWorkPlayHistoryClear", () => {
     );
     act(() => undo!());
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(restore).not.toHaveBeenCalled();
+    expect(api.requestsTo(RESTORE)).toHaveLength(0);
   });
 
   it("消している間に作品が読み込まれたら、元に戻すを出さずに消したことだけ伝える", async () => {
     let finish: (() => void) | undefined;
-    vi.spyOn(workApi, "clearPlayHistory").mockImplementation(
-      () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
-    );
+    mockApi({
+      [CLEAR]: () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+    });
     const { result, rerender } = setup();
 
     let pending: Promise<void> | undefined;
@@ -92,11 +90,9 @@ describe("useWorkPlayHistoryClear", () => {
 
   it("消している間は項目を無効にし、続けて押しても1回しか消さない", async () => {
     let finish: (() => void) | undefined;
-    const clearApi = vi
-      .spyOn(workApi, "clearPlayHistory")
-      .mockImplementation(
-        () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
-      );
+    const api = mockApi({
+      [CLEAR]: () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+    });
     const { result } = setup();
 
     let pending: Promise<void> | undefined;
@@ -105,7 +101,7 @@ describe("useWorkPlayHistoryClear", () => {
     });
     expect(result.current.canClear).toBe(false);
     await act(() => result.current.clear());
-    expect(clearApi).toHaveBeenCalledTimes(1);
+    expect(api.requestsTo(CLEAR)).toHaveLength(1);
 
     await act(async () => {
       finish!();
@@ -116,9 +112,9 @@ describe("useWorkPlayHistoryClear", () => {
 
   it("消している間に画面を離れて失敗したら、エラーは出す", async () => {
     let fail: (() => void) | undefined;
-    vi.spyOn(workApi, "clearPlayHistory").mockImplementation(
-      () => new Promise((_resolve, reject) => (fail = () => reject(new Error("500")))),
-    );
+    mockApi({
+      [CLEAR]: () => new Promise((_resolve, reject) => (fail = () => reject(new Error("network")))),
+    });
     const { result, unmount } = setup();
 
     let pending: Promise<void> | undefined;
@@ -138,9 +134,9 @@ describe("useWorkPlayHistoryClear", () => {
 
   it("消している間に画面を離れたら、元に戻すを出さない", async () => {
     let finish: (() => void) | undefined;
-    vi.spyOn(workApi, "clearPlayHistory").mockImplementation(
-      () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
-    );
+    mockApi({
+      [CLEAR]: () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+    });
     const { result, unmount } = setup();
 
     let pending: Promise<void> | undefined;
@@ -157,8 +153,7 @@ describe("useWorkPlayHistoryClear", () => {
 
   it("消すと詳細の履歴が消えトーストを出し、元に戻すで消す前の値を書き戻す", async () => {
     const history = { resume, lastPlayedAt };
-    vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue(history);
-    const restore = vi.spyOn(workApi, "restorePlayHistory").mockResolvedValue();
+    const api = mockApi({ [CLEAR]: history, [RESTORE]: apiNoContent() });
     const { queryClient, result } = setup();
 
     await act(() => result.current.clear());
@@ -174,7 +169,8 @@ describe("useWorkPlayHistoryClear", () => {
     expect(toast.actionLabel).toBe("元に戻す");
 
     act(() => toast.onAction!());
-    await waitFor(() => expect(restore).toHaveBeenCalledWith("w1", history));
+    await waitFor(() => expect(api.requestsTo(RESTORE)).toHaveLength(1));
+    expect(api.requestsTo(RESTORE)[0]).toMatchObject({ params: { id: "w1" }, body: history });
     await waitFor(() =>
       expect(
         queryClient.getQueryData<{ resume: unknown }>(WORK_QUERY_KEYS.detail("w1"))?.resume,
@@ -183,7 +179,7 @@ describe("useWorkPlayHistoryClear", () => {
   });
 
   it("消す通信が失敗したら、詳細を取り直す", async () => {
-    vi.spyOn(workApi, "clearPlayHistory").mockRejectedValue(new Error("network"));
+    mockApi({ [CLEAR]: apiError(500, "internal") });
     const { queryClient, result } = setup();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 
@@ -202,8 +198,7 @@ describe("useWorkPlayHistoryClear", () => {
   });
 
   it("元に戻せなかったときはエラーのトーストを出し、詳細を取り直す", async () => {
-    vi.spyOn(workApi, "clearPlayHistory").mockResolvedValue({ resume, lastPlayedAt });
-    vi.spyOn(workApi, "restorePlayHistory").mockRejectedValue(new Error("400"));
+    mockApi({ [CLEAR]: { resume, lastPlayedAt }, [RESTORE]: apiError(400, "bad_request") });
     const { queryClient, result } = setup();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 

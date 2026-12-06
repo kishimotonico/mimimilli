@@ -2,7 +2,7 @@
 import { createElement, type ReactNode } from "react";
 import { render, screen, cleanup, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { workCreateResponseSchema, workRegisterPreviewSchema } from "@mimimilli/shared";
@@ -18,6 +18,7 @@ import {
   buildSettings,
   buildWorkEditSnapshot,
 } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
   usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
@@ -61,7 +62,7 @@ function renderPreview(
       });
     },
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
   const store = createStore();
   seedFilesRoute(store, { selectedRelPath: toSelectedRelPath("a.mp3") });

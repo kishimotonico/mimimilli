@@ -14,7 +14,6 @@ import {
   bindSseTransportError,
   bindTypedSseEvents,
   connectSse,
-  type SseConnection,
 } from "../../../shared/api/sseTransport";
 import {
   createEventEmitter,
@@ -77,7 +76,7 @@ export interface DlsiteJobDeps {
   startJob: typeof startDlsiteJob;
   getCurrent: typeof getCurrentDlsiteJob;
   cancel: typeof cancelDlsiteJob;
-  connect: (url: string) => SseConnection;
+  connect: (url: string) => EventSource;
 }
 
 const DEFAULT_DEPS: DlsiteJobDeps = {
@@ -203,7 +202,7 @@ export function createDlsiteJobStore(deps: DlsiteJobDeps = DEFAULT_DEPS): Dlsite
   const events = createEventEmitter<DlsiteJobStoreEvent>();
   /** resetでだけ進む。応答待ち中のresetを検知する。サーバーの revision では表せない、クライアントが状態を捨てた境界 */
   let epoch = 0;
-  let connection: { sse: SseConnection; jobId: string } | null = null;
+  let connection: { sse: EventSource; jobId: string } | null = null;
   let emptyReopens = 0;
 
   const patch = (partial: Partial<DlsiteJobState>): void => {
@@ -223,7 +222,7 @@ export function createDlsiteJobStore(deps: DlsiteJobDeps = DEFAULT_DEPS): Dlsite
     const owned = (): boolean => connection === local;
 
     bindTypedSseEvents({
-      source: sse.source,
+      source: sse,
       eventNames: ["snapshot", "code", "removed", "finished"],
       schema: dlsiteJobEventSchema,
       messages: EVENT_MESSAGES,
@@ -264,7 +263,7 @@ export function createDlsiteJobStore(deps: DlsiteJobDeps = DEFAULT_DEPS): Dlsite
       },
     });
     bindSseTransportError({
-      source: sse.source,
+      source: sse,
       onConnectionError: () => void reconcile(local),
     });
   }
@@ -300,7 +299,7 @@ export function createDlsiteJobStore(deps: DlsiteJobDeps = DEFAULT_DEPS): Dlsite
     for (const event of transitionOf(job, null)) events.emit(event);
   }
 
-  async function reconcile(local: { sse: SseConnection; jobId: string }): Promise<void> {
+  async function reconcile(local: { sse: EventSource; jobId: string }): Promise<void> {
     const startEpoch = epoch;
     let current: DlsiteServerState;
     try {
@@ -320,8 +319,8 @@ export function createDlsiteJobStore(deps: DlsiteJobDeps = DEFAULT_DEPS): Dlsite
   }
 
   /** 何も受け取らないまま閉じた状態が続くなら諦め、そうでなければ張り直す */
-  function noteEmptyReopen(local: { sse: SseConnection; jobId: string }): void {
-    if (local.sse.source.readyState !== EVENT_SOURCE_CLOSED) return;
+  function noteEmptyReopen(local: { sse: EventSource; jobId: string }): void {
+    if (local.sse.readyState !== EVENT_SOURCE_CLOSED) return;
     emptyReopens += 1;
     if (emptyReopens >= MAX_EMPTY_REOPENS) {
       abandon("DLsite取得の進捗を受け取れなくなりました");

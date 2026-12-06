@@ -1,5 +1,5 @@
 // root再設定（ADR-0029）の突入・離脱・drift検知のリセットを、Reactを使わずに縛る。
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createRootReconfigurationController,
@@ -10,6 +10,7 @@ import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SCAN_CANDIDATES_QUERY_KEY } from "../../src/entities/scan/scanCandidatesCache";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildSettings } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const CANDIDATES_ROUTE = "GET /api/scan/candidates";
 
@@ -27,7 +28,7 @@ function runningSettings(rootFolder: string, target: string) {
 }
 
 function setup() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), idleSettings("/audio/library", null));
   const calls: string[] = [];
   const deps = {

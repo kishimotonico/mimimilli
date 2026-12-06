@@ -1,18 +1,7 @@
 import type { z } from "zod";
 
-export interface SseConnection {
-  readonly source: EventSource;
-  close(): void;
-}
-
-export function connectSse(url: string): SseConnection {
-  const source = new EventSource(url);
-  return {
-    source,
-    close: () => {
-      source.close();
-    },
-  };
+export function connectSse(url: string): EventSource {
+  return new EventSource(url);
 }
 
 export interface SseEventValidationMessages {
@@ -74,30 +63,19 @@ export function bindTypedSseEvents<TEvent>(options: BindTypedSseEventsOptions<TE
 export interface BindSseTransportErrorOptions {
   source: EventSource;
   onConnectionError: () => void;
-  onNamedErrorEvent?: (event: MessageEvent<string>) => void;
 }
 
+/** 接続自体のエラーを通知する。サーバーが名前付きで送る error イベント（MessageEvent）は接続エラーではないので無視する */
 export function bindSseTransportError(options: BindSseTransportErrorOptions): () => void {
   const handler = (event: Event): void => {
-    if (event instanceof MessageEvent && typeof event.data === "string") {
-      options.onNamedErrorEvent?.(event);
-      return;
-    }
+    if (event instanceof MessageEvent) return;
     options.onConnectionError();
   };
 
-  if (options.onNamedErrorEvent) {
-    options.source.addEventListener("error", handler);
-    return () => {
-      options.source.removeEventListener("error", handler);
-    };
-  }
-
-  const previousOnError = options.source.onerror;
   options.source.onerror = handler;
   return () => {
     if (options.source.onerror === handler) {
-      options.source.onerror = previousOnError;
+      options.source.onerror = null;
     }
   };
 }

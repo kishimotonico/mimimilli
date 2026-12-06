@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dlsiteInfoTags, normalizeTag, rjCodeFormatSchema } from "@mimimilli/shared";
+import { dlsiteInfoTags, rjCodeFormatSchema } from "@mimimilli/shared";
 import type { DlsiteCachedCover, WorkCreateResponse, WorkRegisterPreview } from "@mimimilli/shared";
 import { ApiRequestError } from "../../../shared/api/http";
 import Button from "../../../shared/ui/Button";
@@ -159,7 +159,7 @@ export default function RegisterWorkDialog({
         )}
 
         {preview.descendantWorkCount > 0 && (
-          <p className="mb-3 rounded-[6px] border border-[color-mix(in_oklch,var(--r-coral)_35%,transparent)] bg-[color-mix(in_oklch,var(--r-coral)_8%,transparent)] px-3 py-2 text-secondary leading-[1.6] text-ink-1">
+          <p className="mb-3 rounded-[6px] border border-[color-mix(in_oklch,var(--state-danger)_35%,transparent)] bg-[color-mix(in_oklch,var(--state-danger)_8%,transparent)] px-3 py-2 text-secondary leading-[1.6] text-ink-1">
             配下に登録済み作品が <b>{preview.descendantWorkCount}</b>{" "}
             件あります。先に子作品を登録解除してから親を登録してください。
           </p>
@@ -182,7 +182,7 @@ export default function RegisterWorkDialog({
               {dlsiteBusy ? <I.refresh size={12} className="motion-safe:animate-spin" /> : "取得"}
             </Button>
           </div>
-          {dlsiteError && <p className="m-0 text-secondary text-[var(--r-coral)]">{dlsiteError}</p>}
+          {dlsiteError && <p className="m-0 text-secondary text-danger">{dlsiteError}</p>}
 
           <div className="flex items-center gap-2.5">
             {cachedCover ? (
@@ -240,7 +240,6 @@ export default function RegisterWorkDialog({
                 suggestions={tagSuggestions}
                 excludeTags={tags}
                 disabled={submitBusy}
-                canCreate={(tag) => normalizeTag(tag) !== null}
                 width={180}
                 onSelect={addTag}
                 onCancel={() => setIsTagInputOpen(false)}
@@ -259,7 +258,7 @@ export default function RegisterWorkDialog({
           </div>
         </div>
 
-        {submitError && <p className="m-0 text-secondary text-[var(--r-coral)]">{submitError}</p>}
+        {submitError && <p className="m-0 text-secondary text-danger">{submitError}</p>}
       </div>
 
       <ModalFooter>

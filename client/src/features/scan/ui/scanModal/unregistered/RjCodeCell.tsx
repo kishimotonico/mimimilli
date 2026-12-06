@@ -37,7 +37,7 @@ export default function RjCodeCell({
   onCancel,
 }: RjCodeCellProps) {
   const message = error && (
-    <span role="alert" className="truncate font-jp text-caption text-[var(--state-danger)]">
+    <span role="alert" className="truncate font-jp text-caption text-danger">
       {error.message}
     </span>
   );
@@ -91,7 +91,7 @@ function RjCodeButton({
         className={cn(
           CELL_BOX,
           "border border-transparent text-left hover:bg-paper-2",
-          invalid ? "text-[var(--state-danger)]" : shown ? "text-ink-1" : "text-ink-3",
+          invalid ? "text-danger" : shown ? "text-ink-1" : "text-ink-3",
         )}
       >
         {shown ?? "—"}
@@ -142,7 +142,7 @@ function RjCodeInput({
       className={cn(
         CELL_BOX,
         "border bg-paper-2 text-ink-0",
-        invalid ? "border-[var(--state-danger)]" : "border-acc",
+        invalid ? "border-danger" : "border-acc",
       )}
     />
   );

@@ -31,6 +31,7 @@ import {
   buildWorkSourceMutationResult,
   buildWorksPage,
 } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
 
@@ -140,11 +141,7 @@ function worksCallUrls(api: ApiMock): string[] {
 }
 
 function renderLibraryHooks(nav: Scenario, options?: { queryClient?: QueryClient }) {
-  const queryClient =
-    options?.queryClient ??
-    new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-    });
+  const queryClient = options?.queryClient ?? createTestQueryClient({ staleTime: Infinity });
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
@@ -248,9 +245,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
   });
 
   it("ブックマーク解除（「すべて」）では非表示 fav キャッシュが stale 化されネットワークは発火しない", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-    });
+    const queryClient = createTestQueryClient({ staleTime: Infinity });
     const favKey = folderListKey("fav");
     const favWork = makeWorkListItem("p1-w1");
     favWork.bookmarked = true;
@@ -287,9 +282,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
   });
 
   it("ブックマーク変更（お気に入りのスマートフォルダー）ではアクティブ一覧のみ reset され非表示キャッシュは消えない", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-    });
+    const queryClient = createTestQueryClient({ staleTime: Infinity });
     const allKey = folderListKey("all");
     const allMarker = makeWorkListItem("all-marker");
     queryClient.setQueryData(allKey, {

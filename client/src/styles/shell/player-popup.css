@@ -129,7 +129,7 @@
   font-family: var(--font-jp);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
-  color: var(--r-coral);
+  color: var(--state-danger);
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;

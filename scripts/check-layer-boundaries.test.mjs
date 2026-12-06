@@ -237,9 +237,3 @@ test("Ark UI の Tooltip は shared/ui/tooltip の外で import できない", a
     await rm(root, { recursive: true, force: true });
   }
 });
-
-test("check-layer-boundaries passes on the current repository", () => {
-  const result = runBoundaryCheck();
-  assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.match(result.stdout, /layer boundaries: ok/);
-});

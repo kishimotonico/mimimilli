@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NewWorksTab from "../../src/features/scan/ui/scanModal/newWorks/NewWorksTab";
 import UpdatedWorksTab from "../../src/features/scan/ui/scanModal/updated/UpdatedWorksTab";
 import { workspacePath } from "@mimimilli/shared";
 import { apiError, apiResponse, mockApi } from "../helpers/api";
+import { settle } from "../helpers/settle";
 import {
   buildScanRecord,
   buildSettings,
@@ -17,6 +18,7 @@ import {
   flushUnregisteredListSize,
   mockUnregisteredListSize,
 } from "../helpers/unregisteredListSize";
+import { createTestQueryClient } from "../helpers/render";
 
 let restoreSize: () => void;
 beforeEach(() => {
@@ -31,7 +33,7 @@ afterEach(() => {
 });
 
 function renderTab(tab: React.ReactNode) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   render(<QueryClientProvider client={queryClient}>{tab}</QueryClientProvider>);
   return { queryClient };
 }
@@ -119,10 +121,8 @@ describe("スキャン記録タブの次ページ取得の失敗", () => {
     const retry = await screen.findByRole("button", { name: "再試行" });
     expect(screen.getByRole("table", { name: "新規作品" })).toBeInTheDocument();
     const failedCalls = works.calls.filter((page) => page === 2).length;
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      flushUnregisteredListSize();
-    });
+    await settle();
+    act(() => flushUnregisteredListSize());
     expect(works.calls.filter((page) => page === 2)).toHaveLength(failedCalls);
 
     works.state.hold = true;

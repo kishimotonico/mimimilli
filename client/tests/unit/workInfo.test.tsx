@@ -1,5 +1,5 @@
 import { cleanup, render as baseRender, screen, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyDlsiteState, type Work } from "@mimimilli/shared";
 import { WorkInfoPanel } from "../../src/features/work-page/ui/WorkInfoPanel";
@@ -12,6 +12,7 @@ import {
 import { workTitleScale } from "../../src/widgets/work-detail/ui/workTitleScale";
 import { apiError, mockApi } from "../helpers/api";
 import { buildSettings, buildWork } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 function Panel({ work }: { work: Work }) {
   return <WorkInfoPanel work={work} editor={useWorkPageEditor(work)} />;
@@ -26,7 +27,7 @@ function render(work: Work) {
     "GET /api/tag-prefixes": [],
     "GET /api/settings": buildSettings(),
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createTestQueryClient();
   return baseRender(
     <QueryClientProvider client={client}>
       <Panel work={work} />

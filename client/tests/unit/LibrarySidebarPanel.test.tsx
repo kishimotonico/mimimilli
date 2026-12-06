@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { SmartFolderCounts } from "@mimimilli/shared";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 import LibrarySidebarPanel from "../../src/features/library/ui/LibrarySidebarPanel";
@@ -9,6 +9,7 @@ import { groupsQueryOf, mockApi } from "../helpers/api";
 import { buildGroupValueItem, buildTagPrefix } from "../helpers/builders";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { defaultSmartFolders } from "../helpers/smartFolders";
+import { createTestQueryClient } from "../helpers/render";
 
 let sizeMock: { restore: () => void } | null = null;
 
@@ -39,9 +40,7 @@ function renderSidebar(
   },
 ) {
   const { counts = DEFAULT_COUNTS, ...panelProps } = props;
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Infinity });
   queryClient.setQueryData(SMART_FOLDER_QUERY_KEYS.counts(), counts);
   return render(
     <QueryClientProvider client={queryClient}>

@@ -158,7 +158,7 @@ test("トラックIDが変わって指す先のない再開位置でも、履歴
     (await jsonRequest(app, `${url}/resume`, { method: "POST", body: resume })).status,
     204,
   );
-  assert.equal((await jsonRequest(app, `${url}/last-played`, { method: "POST" })).status, 204);
+  assert.equal((await jsonRequest(app, `${url}/last-played`, { method: "POST" })).status, 200);
 
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
   raw.playlists[0].tracks[0].id = crypto.randomUUID();

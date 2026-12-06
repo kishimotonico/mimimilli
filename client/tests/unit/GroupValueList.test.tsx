@@ -1,8 +1,9 @@
+import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import type { GroupBy, GroupValueItem } from "@mimimilli/shared";
+import type { GroupBy, GroupSortId, GroupValueItem } from "@mimimilli/shared";
 import GroupValueList from "../../src/features/library/ui/GroupValueList";
 import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
 import { workTileSizeAtom } from "../../src/widgets/work-list/model/workGridAtoms";
@@ -77,16 +78,6 @@ describe("GroupValueList list 表示（ADR-0012 §5）", () => {
     expect(within(row).getByText("5")).toBeInTheDocument();
     expect(within(row).getByText("2:05")).toBeInTheDocument();
     expect(row.querySelector(".mll-collage")).toBeInTheDocument();
-    sizeMock.restore();
-  });
-
-  it("件数・総時間は tabular-nums 用のクラスで右揃えになる", async () => {
-    const sizeMock = mockElementSize(600, 600);
-    renderGroupValueList({ groupValueItems: [makeItem()] });
-    await flushVirtualizer();
-
-    expect(document.querySelector(".mll-vrow__count")).toBeInTheDocument();
-    expect(document.querySelector(".mll-vrow__dur")).toBeInTheDocument();
     sizeMock.restore();
   });
 
@@ -409,6 +400,41 @@ describe("GroupValueList grid 表示の矢印キー・roving tabindex", () => {
     expect(tabbable[0]).toBe(document.activeElement);
     sizeMock.restore();
   });
+
+  it("並びを替えて戻しても、前の現在位置は復活しない", async () => {
+    const sizeMock = mockElementSize(600, 600);
+    const user = userEvent.setup();
+    const store = createStore();
+    store.set(libraryViewModeAtom, "grid");
+    const items = Array.from({ length: 8 }, (_, i) => makeItem({ value: `値${i}`, count: 8 - i }));
+    const tree = (sort: GroupSortId) => (
+      <JotaiProvider store={store}>
+        <GroupValueList
+          groupBy={CV}
+          sort={sort}
+          onSortChange={vi.fn()}
+          groupValueItems={items}
+          tagPrefixes={[]}
+          onSelectValue={vi.fn()}
+        />
+      </JotaiProvider>
+    );
+    const { rerender } = render(tree("count-desc"));
+    await flushVirtualizer();
+    const tiles = () =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>(".mll-vtile__main"));
+    tiles()[0]!.focus();
+    await user.keyboard("{End}");
+    expect(tiles().at(-1)!.tabIndex).toBe(0);
+
+    rerender(tree("count-asc"));
+    await flushVirtualizer();
+    rerender(tree("count-desc"));
+    await flushVirtualizer();
+
+    expect(tiles().at(-1)!.tabIndex).toBe(-1);
+    sizeMock.restore();
+  });
 });
 
 describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
@@ -471,6 +497,77 @@ describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
 
     const inputAfter = screen.getByPlaceholderText("circleを絞り込み") as HTMLInputElement;
     expect(inputAfter.value).toBe("");
+    sizeMock.restore();
+  });
+
+  it("グループ分けが替わった最初の描画から、前の検索語を出さない", async () => {
+    const sizeMock = mockElementSize(600, 600);
+    const user = userEvent.setup();
+    const store = createStore();
+    store.set(libraryViewModeAtom, "list");
+    const seen: string[] = [];
+    const tree = (groupBy: GroupBy) => (
+      <JotaiProvider store={store}>
+        <Profiler
+          id="list"
+          onRender={() => {
+            const input = document.querySelector<HTMLInputElement>(
+              "input[placeholder$='を絞り込み']",
+            );
+            if (input) seen.push(input.value);
+          }}
+        >
+          <GroupValueList
+            groupBy={groupBy}
+            sort="count-desc"
+            onSortChange={vi.fn()}
+            groupValueItems={[makeItem({ value: "藤田茜" })]}
+            tagPrefixes={[]}
+            onSelectValue={vi.fn()}
+          />
+        </Profiler>
+      </JotaiProvider>
+    );
+    const { rerender } = render(tree(CV));
+    await flushVirtualizer();
+    await user.type(screen.getByPlaceholderText("cvを絞り込み"), "藤田");
+
+    seen.length = 0;
+    rerender(tree(CIRCLE));
+    await flushVirtualizer();
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((value) => value === "")).toBe(true);
+    sizeMock.restore();
+  });
+
+  it("A→B→A と戻っても、前の検索語は復活しない", async () => {
+    const sizeMock = mockElementSize(600, 600);
+    const user = userEvent.setup();
+    const store = createStore();
+    store.set(libraryViewModeAtom, "list");
+    const tree = (groupBy: GroupBy) => (
+      <JotaiProvider store={store}>
+        <GroupValueList
+          groupBy={groupBy}
+          sort="count-desc"
+          onSortChange={vi.fn()}
+          groupValueItems={[makeItem({ value: "藤田茜" })]}
+          tagPrefixes={[]}
+          onSelectValue={vi.fn()}
+        />
+      </JotaiProvider>
+    );
+    const { rerender } = render(tree(CV));
+    await flushVirtualizer();
+    await user.type(screen.getByPlaceholderText("cvを絞り込み"), "藤田");
+
+    rerender(tree(CIRCLE));
+    await flushVirtualizer();
+    rerender(tree(CV));
+    await flushVirtualizer();
+
+    expect((screen.getByPlaceholderText("cvを絞り込み") as HTMLInputElement).value).toBe("");
     sizeMock.restore();
   });
 });

@@ -32,6 +32,8 @@ export interface ContractWork {
   tags?: string[];
   /** true なら表示可能なカバー（writeSampleCover と同じ 6x4 の JPEG）を持つ */
   cover?: boolean;
+  /** 指定すると、DLsite の内容を適用済み（applied）の状態で持つ */
+  dlsiteApplied?: { rjCode: string; appliedTags: string[] };
 }
 
 const CONTRACT_COVER_FILE = "cover.jpg";
@@ -43,6 +45,8 @@ export interface ContractLibrary {
   candidateFolders?: Array<{ path: string; audioFiles: string[] }>;
   /** fixture側の追加オプション（シナリオ等）。worksは指定できない */
   fixture?: Omit<FixtureAdapterOptions, "works">;
+  /** createApp へ渡すオプション（メディア配信のチャンク上限など） */
+  app?: Parameters<typeof createApp>[1];
   /** real側の追加オプション（DLsiteの通信モック等） */
   real?: Omit<RealAdapterOptions, "database" | "dlsiteCache">;
 }
@@ -89,11 +93,20 @@ function fixtureSeedWork(work: ContractWork): FixtureSeedWork {
     bookmarked: false,
     lastPlayedAt: null,
     dlsite: {
-      ...emptyMetaDlsiteState(),
+      ...contractMetaDlsite(work),
       lastAttemptAt: null,
       error: null,
       errorKind: null,
     },
+  };
+}
+
+function contractMetaDlsite(work: ContractWork): MetaFile["dlsite"] {
+  if (!work.dlsiteApplied) return emptyMetaDlsiteState();
+  return {
+    rjCode: work.dlsiteApplied.rjCode,
+    status: "applied",
+    appliedTags: nts(work.dlsiteApplied.appliedTags),
   };
 }
 
@@ -125,7 +138,7 @@ function writeRealWork(root: string, work: ContractWork): void {
       },
     ],
     defaultPlaylistId: playlistId,
-    dlsite: emptyMetaDlsiteState(),
+    dlsite: contractMetaDlsite(work),
   };
   writeMetaFile(join(directory, META_FILE_NAME), meta);
 }
@@ -176,7 +189,7 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
       works: library.works.map(fixtureSeedWork),
     });
     await runScan(adapter);
-    const app = createApp(adapter);
+    const app = createApp(adapter, library.app);
     return { harness: wrap(kind, adapter, app), dispose: () => app.shutdown() };
   }
 
@@ -195,7 +208,7 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
     );
     await configureRoot(adapter, root);
     await runScan(adapter);
-    const app = createApp(adapter);
+    const app = createApp(adapter, library.app);
     return {
       harness: wrap(kind, adapter, app),
       dispose: async () => {

@@ -1,11 +1,12 @@
 import { createElement } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataIntegrityWarningBanner } from "../../src/features/library/ui/DataIntegrityWarningBanner";
 import { apiError, mockApi } from "../helpers/api";
 import { buildScanDiagnostics } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 afterEach(cleanup);
 
@@ -13,7 +14,7 @@ function renderBanner() {
   render(
     createElement(
       QueryClientProvider,
-      { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+      { client: createTestQueryClient() },
       createElement(DataIntegrityWarningBanner),
     ),
   );

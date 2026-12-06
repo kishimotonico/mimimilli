@@ -1,12 +1,13 @@
 import { createElement, type ReactNode } from "react";
 import { PresenceWrapper, pressBackdrop } from "./dialogTestUtils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { workRegisterPreviewSchema } from "@mimimilli/shared";
 import { apiError, mockApi } from "../helpers/api";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import RegisterWorkDialog from "../../src/features/files/ui/RegisterWorkDialog";
+import { createTestQueryClient } from "../helpers/render";
 
 const preview = workRegisterPreviewSchema.parse({
   suggestedTitle: "テスト作品",
@@ -18,9 +19,7 @@ const preview = workRegisterPreviewSchema.parse({
 });
 
 function renderDialog(dialogPreview = preview) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
       PresenceWrapper,
@@ -46,9 +45,7 @@ describe("RegisterWorkDialog", () => {
   });
 
   it("targetKind=file のとき見出しをファイル向けにする", () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient();
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(
         PresenceWrapper,
@@ -80,9 +77,7 @@ describe("RegisterWorkDialog", () => {
   });
 
   it("配下に子作品があるとき警告を出し登録ボタンを無効化する", () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient();
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(
         PresenceWrapper,
@@ -119,9 +114,7 @@ describe("RegisterWorkDialog", () => {
       },
     });
     const onClose = vi.fn();
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient();
     render(
       <QueryClientProvider client={queryClient}>
         <RegisterWorkDialog

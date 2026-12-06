@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AnimatePresence } from "motion/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DialogLayer from "../../src/shared/ui/dialog/DialogLayer";
@@ -93,9 +93,7 @@ describe("DialogLayer", () => {
       );
     }
     render(<Nested />);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
-    });
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     fireEvent.click(screen.getByRole("button", { name: "子を開く" }));
     await pressEscape();
     expect(onCloseChild).toHaveBeenCalledTimes(1);
@@ -137,9 +135,7 @@ describe("DialogLayer", () => {
   it("変換中の Esc では閉じない", async () => {
     const onClose = vi.fn();
     render(<Toggle onClose={onClose} />);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
-    });
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     fireEvent.keyDown(screen.getByRole("button", { name: "中身" }), {
       key: "Process",
       keyCode: 229,
@@ -303,9 +299,7 @@ describe("DialogLayer のフォーカストラップ", () => {
     render(<TabHost />);
     const first = screen.getByRole("button", { name: "先頭", hidden: true });
     const last = screen.getByRole("button", { name: "末尾", hidden: true });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40));
-    });
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     last.focus();
     await user.tab();
     expect(first).toHaveFocus();

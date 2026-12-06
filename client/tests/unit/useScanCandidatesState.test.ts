@@ -7,6 +7,7 @@ import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
 import { useScanCandidatesState } from "../../src/features/scan/model/useScanCandidatesCache";
 import { apiError, mockApi } from "../helpers/api";
 import { buildScanCandidate } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const candidateA = buildScanCandidate({ path: "候補A", inferredTitle: "候補A" });
 
@@ -28,7 +29,7 @@ async function expectState(text: string) {
 }
 
 function newClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return createTestQueryClient();
 }
 
 describe("useScanCandidatesState", () => {

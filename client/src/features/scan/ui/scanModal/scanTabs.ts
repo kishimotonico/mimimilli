@@ -17,6 +17,41 @@ export function landingTab(counts: ScanTabCounts, pending: ScanTabPending): Scan
   return "unregistered";
 }
 
+export interface ActiveTabState {
+  /** 選んでいるタブ。着地が決まるまでは null */
+  tab: ScanTabKey | null;
+  /** 最後に見たスキャン完了の通し番号 */
+  seenRefreshed: number;
+  /** 完了を見たとき今のタブが空だった。着地が決まったら移る */
+  moveNeeded: boolean;
+}
+
+/**
+ * 着地・件数・完了の通し番号に、選んでいるタブを合わせる。最初は着地へ着き、完了を見たとき今のタブが空なら
+ * 着地へ移る（着地が決まらないあいだは移動を覚えておく）。変化がなければ同じ参照を返す
+ */
+export function settleActiveTab(
+  state: ActiveTabState,
+  input: { landing: ScanTabKey | null; counts: ScanTabCounts; refreshed: number },
+): ActiveTabState {
+  const { landing, counts, refreshed } = input;
+  let { tab, seenRefreshed, moveNeeded } = state;
+  if (tab === null && landing !== null) tab = landing;
+  if (seenRefreshed !== refreshed) {
+    seenRefreshed = refreshed;
+    if (tab !== null && counts[tab] === 0) moveNeeded = true;
+  }
+  if (moveNeeded && landing !== null) {
+    moveNeeded = false;
+    if (tab !== null && counts[tab] === 0) tab = landing;
+  }
+  return tab === state.tab &&
+    seenRefreshed === state.seenRefreshed &&
+    moveNeeded === state.moveNeeded
+    ? state
+    : { tab, seenRefreshed, moveNeeded };
+}
+
 export interface ScanTabSources {
   candidates: ScanCandidatesResponse | undefined;
   /** 要対応の行数。診断を読めるまでは undefined */

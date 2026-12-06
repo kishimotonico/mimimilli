@@ -2,7 +2,7 @@
 import { createElement, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UrlEntry, Work, WorkEditSnapshot } from "@mimimilli/shared";
 import { WorkPage } from "../../src/features/work-page/ui/WorkPage";
@@ -28,27 +28,11 @@ import {
   buildWorkSourceMutationResult,
 } from "../helpers/builders";
 import { nts } from "../helpers/tag";
+import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 import { toastRequests } from "../helpers/toasts";
-
-vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
-}));
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
-}));
-vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
-  WorkTrackList: () => <div data-testid="track-list" />,
-}));
-vi.mock("../../src/widgets/work-detail/ui/WorkStatusWarnings", () => ({
-  WorkStatusWarnings: () => null,
-}));
-vi.mock("../../src/entities/library/model/libraryNavigationHooks", () => ({
-  useLibraryActions: () => ({ clickTag: vi.fn() }),
-  useLibraryView: () => null,
-}));
-vi.mock("../../src/entities/library/model/useLibraryBookmarkMutation", () => ({
-  useLibraryBookmarkMutation: () => ({ isPending: false, error: null, reset: vi.fn() }),
-}));
+import { createTestQueryClient } from "../helpers/render";
 
 const official: UrlEntry = { label: "公式", url: "https://example.com/official" };
 
@@ -111,12 +95,14 @@ function installApi(overrides: ApiRoutes = {}) {
 }
 
 function renderPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
   const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client: queryClient }, children);
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(PlayerRuntimeProvider, null, children),
+    );
   render(
     <WorkPage
       work={makeWork()}
@@ -326,9 +312,7 @@ describe("作品ページの切り替え", () => {
     });
     const store = createStore();
     seedAppMode(store, { workPage: "w1" });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
     // 読み込み中の表示を挟むとそれだけで作品ページが外れるので、移る先は読み込み済みにしておく
     queryClient.setQueryData(workDetailQueryOptions("w2").queryKey, {
@@ -339,7 +323,11 @@ describe("作品ページの切り替え", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <WorkPageView />
+          <PlayerRuntimeProvider>
+            <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
+              <WorkPageView />
+            </LibraryNavigationStub>
+          </PlayerRuntimeProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );
@@ -361,14 +349,16 @@ describe("作品ページの保存の完了", () => {
     });
     const store = createStore();
     seedAppMode(store, { workPage: "w1" });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/lib" }));
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <WorkPageView />
+          <PlayerRuntimeProvider>
+            <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
+              <WorkPageView />
+            </LibraryNavigationStub>
+          </PlayerRuntimeProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );

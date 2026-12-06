@@ -1,6 +1,7 @@
+// 一覧・選択・フォーカス移動を差し替え、確認フローの分岐（失敗した作品の寄せ先・完了の通知）だけを見る。実の一覧と選択を通す検査は WorkListPane・WorkBulkActions 側が持つ
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,7 @@ import type { WorkResultsProps } from "../../src/widgets/work-list/ui/workResult
 import { buildWorkListItem } from "../helpers/builders";
 import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
+import { createTestQueryClient } from "../helpers/render";
 
 const mocks = vi.hoisted(() => ({
   unregister: vi.fn(),
@@ -53,7 +55,7 @@ const works = ["a", "b", "c", "d"].map((id) => buildWorkListItem({ id, title: id
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={createTestQueryClient()}>
       <JotaiProvider store={createStore()}>
         <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
           {children}

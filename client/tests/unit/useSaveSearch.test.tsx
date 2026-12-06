@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider, createStore } from "jotai";
 import { describe, expect, it } from "vitest";
 import { resolveLibraryView } from "../../src/entities/library/resolveLibraryView";
@@ -11,6 +11,7 @@ import { mockApi } from "../helpers/api";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
 import { toastRequests } from "../helpers/toasts";
+import { createTestQueryClient } from "../helpers/render";
 
 const own = buildSmartFolder({
   id: "sf-own",
@@ -34,9 +35,7 @@ function renderSaveSearch() {
       createElement(
         QueryClientProvider,
         {
-          client: new QueryClient({
-            defaultOptions: { queries: { retry: false } },
-          }),
+          client: createTestQueryClient(),
         },
         children,
       ),

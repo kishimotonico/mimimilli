@@ -5,6 +5,7 @@ import { hashKey, type Query, type QueryClient, type QueryKey } from "@tanstack/
 import {
   canonicalDlsiteProductCode,
   type PlayHistory,
+  type Resume,
   type ScanCandidatesResponse,
   type Work,
   type WorkEditSnapshot,
@@ -212,6 +213,68 @@ export async function updateCachesAfterPlayHistoryFailure(
   await Promise.all([
     invalidateWorkDetail(queryClient, workId),
     invalidateWorkStateViews(queryClient),
+  ]);
+}
+
+/** 再開位置の保存・聴了のリセットが成功した後。詳細の resume を保存した値へ差し替える。
+ *  一覧・グループ・件数は resume を持たないので触らない。同じ値なら書かず、再生中の再描画を避ける */
+export function updateCachesAfterResumeSave(
+  queryClient: QueryClient,
+  workId: string,
+  resume: Resume,
+): void {
+  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) => {
+    if (!prev) return prev;
+    const current = prev.resume;
+    if (
+      current?.playlistId === resume.playlistId &&
+      current.trackId === resume.trackId &&
+      current.offsetSec === resume.offsetSec
+    ) {
+      return prev;
+    }
+    return { ...prev, resume };
+  });
+}
+
+/** 再生中の定期的な再開位置の保存が成功した後。詳細は差し替えず stale にするだけで、開いている作品ページを描き直さない（次の表示で取り直す） */
+export function markWorkDetailStaleAfterResumeSave(
+  queryClient: QueryClient,
+  workId: string,
+): Promise<void> {
+  return invalidateFresh(queryClient, {
+    queryKey: WORK_QUERY_KEYS.detail(workId),
+    exact: true,
+    refetchType: "none",
+  });
+}
+
+/** 最終再生の更新が成功した後。詳細の lastPlayedAt をサーバーが決めた値へ差し替え、件数を取り直す。
+ *  一覧とグループの値は取り直さず stale にするだけで、再生中に開いている並びを動かさない（次の表示で取り直す） */
+export async function updateCachesAfterLastPlayed(
+  queryClient: QueryClient,
+  workId: string,
+  lastPlayedAt: string,
+): Promise<void> {
+  // 応答の順序が入れ替わっても、古い時刻では書かない（書くと success で fresh 扱いになる）。
+  // サーバーは toISOString で書くので、文字列の辞書順が時刻順になる
+  const key = WORK_QUERY_KEYS.detail(workId);
+  const prev = queryClient.getQueryData<Work>(key);
+  if (prev && (prev.lastPlayedAt === null || lastPlayedAt > prev.lastPlayedAt)) {
+    // 書くと stale が消える。再開位置の保存で付けた stale は、書いたあとに立て直す。取得が進行中なら、
+    // その古い応答が lastPlayedAt を戻して fresh で残らないよう、終わったあとにも stale にする
+    const state = queryClient.getQueryState(key);
+    const needsStale = state?.isInvalidated === true || state?.fetchStatus === "fetching";
+    queryClient.setQueryData<Work>(key, { ...prev, lastPlayedAt });
+    if (needsStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
+  }
+  await Promise.all([
+    invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),
+    invalidateFresh(queryClient, {
+      queryKey: SMART_FOLDER_QUERY_KEYS.allGroups(),
+      refetchType: "none",
+    }),
+    invalidateSmartFolderCounts(queryClient),
   ]);
 }
 

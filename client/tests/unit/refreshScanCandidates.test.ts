@@ -1,4 +1,6 @@
+import { settle } from "../helpers/settle";
 import { QueryClient } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ScanCandidate, ScanCandidatesResponse } from "@mimimilli/shared";
 import {
@@ -8,6 +10,7 @@ import {
 } from "../../src/entities/scan/scanCandidatesCache";
 import { mockApi } from "../helpers/api";
 import { buildScanCandidate } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const candidateA = buildScanCandidate({
   path: "候補A",
@@ -44,7 +47,7 @@ describe("refreshScanCandidates", () => {
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [candidateA, candidateB] },
     });
 
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const result = await refreshScanCandidates(queryClient);
 
     expect(result.candidates).toEqual([candidateA, candidateB]);
@@ -69,7 +72,7 @@ describe("refreshScanCandidates", () => {
       },
     });
 
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
 
     const first = refreshScanCandidates(queryClient);
     const second = refreshScanCandidates(queryClient);
@@ -88,11 +91,11 @@ describe("refreshScanCandidates", () => {
     mockApi({
       "GET /api/scan/candidates": async () => {
         callCount += 1;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise(() => {});
         return { scanCompleted: true, candidates: [candidateA] };
       },
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     const refresh = refreshScanCandidates(queryClient);
     await new Promise((resolve) => setTimeout(resolve, 0));
     queryClient.removeQueries({ queryKey: SCAN_CANDIDATES_QUERY_KEY });
@@ -105,19 +108,21 @@ describe("refreshScanCandidates", () => {
     const fixed = { ...candidateA, rjCode: "RJ000002", rjCodeEdited: true };
     const firstGate = Promise.withResolvers<void>();
     const secondGate = Promise.withResolvers<void>();
+    let firstResponded = false;
     let callCount = 0;
     mockApi({
       "GET /api/scan/candidates": async () => {
         callCount += 1;
         if (callCount === 1) {
           await firstGate.promise;
+          firstResponded = true;
           return { scanCompleted: true, candidates: [original, candidateB] };
         }
         await secondGate.promise;
         return { scanCompleted: true, candidates: [fixed, candidateB] };
       },
     });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(SCAN_CANDIDATES_QUERY_KEY, {
       scanCompleted: true,
       candidates: [original, candidateB],
@@ -132,7 +137,8 @@ describe("refreshScanCandidates", () => {
     expect(readCache(queryClient)).toEqual([fixed, candidateB]);
 
     firstGate.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitFor(() => expect(firstResponded).toBe(true));
+    await settle();
     expect(readCache(queryClient)).toEqual([fixed, candidateB]);
     expect(firstSettled).toBe(false);
 

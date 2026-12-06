@@ -65,9 +65,9 @@ export function buildDefaultTracks(workDir: string): Track[] {
   } else {
     const bySubdir = entries
       .filter((e) => e.isDirectory())
-      .map((e) => collectAudioRecursive(join(workDir, e.name)));
-    bySubdir.sort((a, b) => b.length - a.length);
-    files = bySubdir[0] ?? [];
+      .map((e) => ({ name: e.name, audio: collectAudioRecursive(join(workDir, e.name)) }));
+    bySubdir.sort((a, b) => b.audio.length - a.audio.length || naturalCompare(a.name, b.name));
+    files = bySubdir[0]?.audio ?? [];
   }
 
   files.sort(naturalCompare);

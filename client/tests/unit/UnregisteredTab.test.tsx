@@ -2,21 +2,32 @@ import { act, createElement, Fragment } from "react";
 import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ApiRequestError } from "../../src/shared/api/http";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { workspacePath, type ScanCandidate } from "@mimimilli/shared";
-import type { ScanCandidatesRegisterOutcome } from "../../src/entities/work/api";
+import {
+  SCAN_CANDIDATE_REGISTER_MAX_PATHS,
+  workspacePath,
+  type ScanCandidate,
+  type ScanCandidateExclusion,
+} from "@mimimilli/shared";
 import UnregisteredTab from "../../src/features/scan/ui/scanModal/unregistered/UnregisteredTab";
 import GlobalToast from "../../src/app/ui/GlobalToast";
-import * as scanApi from "../../src/features/scan/api";
-import * as workApi from "../../src/entities/work/api";
-import * as scanEntityApi from "../../src/entities/scan/api";
+import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
+import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import * as scanCandidatesCache from "../../src/entities/scan/scanCandidatesCache";
 import { scanCandidateSelectionAtom } from "../../src/entities/scan/model/atoms";
 import { dlsiteJobStoreAtom } from "../../src/entities/dlsite/model/dlsiteJobStore";
-import { mockApi } from "../helpers/api";
-import { buildScanCandidate } from "../helpers/builders";
+import {
+  apiError,
+  apiNoContent,
+  apiResponse,
+  mockApi,
+  type ApiMock,
+  type ApiRequest,
+  type ApiRoutes,
+} from "../helpers/api";
+import { buildScanCandidate, buildScanCandidatesRegisterResponse } from "../helpers/builders";
+import { settle } from "../helpers/settle";
 import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 import { createFakeDlsiteJobStore } from "../helpers/fakeJobStores";
 import { clearResizeObservers } from "./setup";
@@ -24,14 +35,119 @@ import {
   flushUnregisteredListSize,
   mockUnregisteredListSize,
 } from "../helpers/unregisteredListSize";
+import { createTestQueryClient } from "../helpers/render";
+
+const GET_CANDIDATES = "GET /api/scan/candidates";
+const EXCLUDE = "POST /api/scan/candidates/exclude";
+const RESTORE = "POST /api/scan/candidates/exclusions/restore";
+const RJ_CODE = "POST /api/scan/candidates/rj-code";
+const REGISTER = "POST /api/scan/candidates/register";
+
+/** サーバーが持つ候補・除外の状態。route の既定の応答はこれを読み書きする */
+interface ServerModel {
+  scanCompleted: boolean;
+  candidates: ScanCandidate[];
+  exclusions: ScanCandidateExclusion[];
+  excluded: Map<string, ScanCandidate>;
+  rjCodeResult: ScanCandidate | null;
+  /** スキャン時に検出した RJ コード。これと同じ値に直すと「直した記録」は残らない */
+  detectedRjCodes: Map<string, string | null>;
+}
+let server: ServerModel;
+let api: ApiMock;
+
+function pathsOf(request: ApiRequest): string[] {
+  return (request.body as { paths: string[] }).paths;
+}
+
+function rjCodeRoute(request: ApiRequest) {
+  const { path, rjCode } = request.body as { path: string; rjCode: string };
+  const base = server.candidates.find((candidate) => candidate.path === path)!;
+  const next = rjCode === "" ? null : rjCode;
+  const candidate = server.rjCodeResult ?? {
+    ...base,
+    rjCode: next,
+    rjCodeEdited: next !== (server.detectedRjCodes.get(path) ?? null),
+  };
+  server.candidates = server.candidates.map((entry) => (entry.path === path ? candidate : entry));
+  return { candidate };
+}
+
+function defaultRoutes(): ApiRoutes {
+  return {
+    [GET_CANDIDATES]: () => ({
+      scanCompleted: server.scanCompleted,
+      candidates: server.candidates,
+    }),
+    "GET /api/scan/candidates/exclusions": () => ({ exclusions: server.exclusions }),
+    [EXCLUDE]: (request) => {
+      const paths = pathsOf(request);
+      for (const candidate of server.candidates.filter((entry) => paths.includes(entry.path))) {
+        server.excluded.set(candidate.path, candidate);
+        server.exclusions = [
+          ...server.exclusions,
+          { path: workspacePath(candidate.path), rjCode: candidate.rjCode },
+        ];
+      }
+      server.candidates = server.candidates.filter((entry) => !paths.includes(entry.path));
+      return apiNoContent();
+    },
+    // 戻した候補は末尾に付く（実サーバーの並び順とは違う）
+    [RESTORE]: (request) => {
+      const paths = pathsOf(request);
+      server.exclusions = server.exclusions.filter((entry) => !paths.includes(entry.path));
+      for (const path of paths) {
+        const candidate = server.excluded.get(path);
+        if (candidate) server.candidates = [...server.candidates, candidate];
+      }
+      return apiNoContent();
+    },
+    [RJ_CODE]: rjCodeRoute,
+    [REGISTER]: (request) => {
+      const paths = pathsOf(request);
+      server.candidates = server.candidates.filter((entry) => !paths.includes(entry.path));
+      return buildScanCandidatesRegisterResponse({
+        registered: paths.map((path) => ({ path, workId: `w-${path}`, coverSkipped: null })),
+      });
+    },
+  };
+}
+
+/** 応答の registered を、サーバーの候補から外して返す route */
+function registerReply(reply: ReturnType<typeof buildScanCandidatesRegisterResponse>) {
+  return () => {
+    const done = reply.registered.map((entry) => entry.path);
+    server.candidates = server.candidates.filter((entry) => !done.includes(entry.path));
+    return reply;
+  };
+}
+
+/** 実サーバーは登録の応答を 201 で返す。route が返した応答の本体はそのまま 201 にする */
+function asCreated(handler: ApiRoutes[string]): ApiRoutes[string] {
+  return async (request) => {
+    const reply = typeof handler === "function" ? await handler(request) : handler;
+    return reply instanceof Response ? reply : apiResponse(reply, 201);
+  };
+}
+
+function useServer(overrides: ApiRoutes = {}): ApiMock {
+  const routes = { ...defaultRoutes(), ...overrides };
+  api = mockApi({ ...routes, [REGISTER]: asCreated(routes[REGISTER]!) });
+  return api;
+}
 
 let restoreSize: () => void;
 beforeEach(() => {
   restoreSize = mockUnregisteredListSize();
-  mockApi({
-    "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
-    "GET /api/scan/candidates/exclusions": { exclusions: [] },
-  });
+  server = {
+    scanCompleted: true,
+    candidates: [],
+    exclusions: [],
+    excluded: new Map(),
+    rjCodeResult: null,
+    detectedRjCodes: new Map(),
+  };
+  useServer();
 });
 
 afterEach(() => {
@@ -55,7 +171,8 @@ const candidateB = buildScanCandidate({
 });
 
 async function renderUnmountableTab(candidates: ScanCandidate[]) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  server.candidates = candidates;
+  const queryClient = createTestQueryClient();
   const store = createStore();
   store.set(dlsiteJobStoreAtom, createFakeDlsiteJobStore({}));
   queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, {
@@ -95,7 +212,12 @@ async function renderTab(
   jobOverrides: Parameters<typeof createFakeDlsiteJobStore>[0] = {},
   options: { status?: "ready" | "notScanned" | "error" } = {},
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  server.candidates = candidates;
+  server.detectedRjCodes = new Map(
+    candidates.map((candidate) => [candidate.path, candidate.rjCode]),
+  );
+  server.scanCompleted = options.status !== "notScanned";
+  const queryClient = createTestQueryClient();
   const store = createStore();
   const job = createFakeDlsiteJobStore(jobOverrides);
   store.set(dlsiteJobStoreAtom, job);
@@ -139,6 +261,7 @@ async function renderTab(
     job,
     rerenderWith: (list: ScanCandidate[]) =>
       act(async () => {
+        server.candidates = list;
         seed(list);
         await new Promise((resolve) => setTimeout(resolve, 0));
       }),
@@ -147,26 +270,23 @@ async function renderTab(
 
 describe("UnregisteredTab ツールバー", () => {
   it("未スキャンでも除外済みがあれば「除外済み」を出し、なければ帯ごと出さない", async () => {
-    const spy = vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([]);
     const view = await renderTab([], {}, { status: "notScanned" });
     expect(screen.queryByRole("button", { name: /除外済み/ })).toBeNull();
     expect(screen.queryByTestId("unregistered-toolbar")).toBeNull();
     view.unmount();
-    spy.mockResolvedValue([{ path: workspacePath("dlsite/除外した作品"), rjCode: null }]);
+    server.exclusions = [{ path: workspacePath("dlsite/除外した作品"), rjCode: null }];
     await renderTab([], {}, { status: "notScanned" });
     expect(await screen.findByRole("button", { name: /除外済み/ })).toBeInTheDocument();
     expect(screen.getByTestId("unregistered-toolbar")).toBeInTheDocument();
   });
 
   it("問題ありも除外済みも無ければ、一覧があっても帯ごと出さない", async () => {
-    vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([]);
     await renderTab([candidateA, candidateB]);
     expect(screen.getAllByRole("row").length).toBeGreaterThan(1);
     expect(screen.queryByTestId("unregistered-toolbar")).toBeNull();
   });
 
   it("問題ありの行があれば帯を出し、除外済みボタンは出さない", async () => {
-    vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([]);
     const notFound = buildScanCandidate({
       path: "d/nf",
       inferredTitle: "該当なし作品",
@@ -180,9 +300,7 @@ describe("UnregisteredTab ツールバー", () => {
   });
 
   it("除外済みだけがあるときも帯を出す", async () => {
-    vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([
-      { path: workspacePath("dlsite/除外"), rjCode: null },
-    ]);
+    server.exclusions = [{ path: workspacePath("dlsite/除外"), rjCode: null }];
     await renderTab([candidateA, candidateB]);
     expect(await screen.findByRole("button", { name: /除外済み/ })).toBeInTheDocument();
     expect(screen.getByTestId("unregistered-toolbar")).toBeInTheDocument();
@@ -270,11 +388,6 @@ describe("UnregisteredTab RJコード編集", () => {
   });
 
   it("1行のRJコードが不正でも、正常な行だけを選んで追加できる", async () => {
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [{ path: candidateB.path, workId: "w2", coverSkipped: null }],
-      failures: [],
-      interruptedBy: null,
-    });
     await renderTab([candidateA, candidateB]);
 
     fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
@@ -285,33 +398,35 @@ describe("UnregisteredTab RJコード編集", () => {
     expect(screen.getByLabelText(`「${candidateA.inferredTitle}」を選択`)).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "1件を追加" }));
 
-    await waitFor(() => expect(registerSpy).toHaveBeenCalledTimes(1));
-    expect(registerSpy.mock.calls[0]).toEqual([
-      [candidateB.path],
-      { title: true, cover: true, tags: true, url: true },
-    ]);
+    await waitFor(() => expect(api.requestsTo(REGISTER)).toHaveLength(1));
+    expect(api.requestsTo(REGISTER)[0]!.body).toEqual({
+      paths: [candidateB.path],
+      apply: { title: true, cover: true, tags: true, url: true },
+    });
   });
 
-  it("正しい値を確定すると修正APIを呼び、応答の候補で一覧キャッシュの行を置き換える", async () => {
-    const fixed: ScanCandidate = { ...candidateA, rjCode: "RJ200002" };
-    const setSpy = vi.spyOn(scanApi, "setScanCandidateRjCode").mockResolvedValue(fixed);
-    const refreshSpy = vi
-      .spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly")
-      .mockResolvedValue({ scanCompleted: true, candidates: [] });
-    const { queryClient } = await renderTab([candidateA, candidateB]);
-    queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, {
-      scanCompleted: true,
-      candidates: [candidateA, candidateB],
+  it("正しい値を確定すると修正APIを呼び、応答の候補で一覧の行を置き換える", async () => {
+    server.rjCodeResult = { ...candidateA, rjCode: "RJ200002" };
+    // 取り直しの応答は止めておき、行が応答の候補の差し替えだけで変わることを見る
+    const refreshGate = Promise.withResolvers<void>();
+    useServer({
+      [GET_CANDIDATES]: async () => {
+        await refreshGate.promise;
+        return { scanCompleted: true, candidates: [candidateA, candidateB] };
+      },
     });
+    await renderTab([candidateA, candidateB]);
 
     fireEvent.click(screen.getAllByTestId("rj-code-cell")[0]!);
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: " rj200002 " } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() => expect(setSpy).toHaveBeenCalledWith(candidateA.path, "RJ200002"));
+    await waitFor(() => expect(api.requestsTo(RJ_CODE)).toHaveLength(1));
+    expect(api.requestsTo(RJ_CODE)[0]!.body).toEqual({ path: candidateA.path, rjCode: "RJ200002" });
     await waitFor(() => expect(screen.queryByPlaceholderText("RJコード")).toBeNull());
-    expect(refreshSpy).toHaveBeenCalledWith(queryClient, { replace: fixed });
+    expect(screen.getByText("RJ200002")).toBeInTheDocument();
+    refreshGate.resolve();
   });
 
   it("形式エラーの行は未チェックの無効状態で数に入らず、すべて外すと全部外れてヘッダーも戻る", async () => {
@@ -344,37 +459,24 @@ describe("UnregisteredTab RJコード編集", () => {
       rjCode: "RJ000404",
       dlsite: { state: "failed" },
     });
-    vi.spyOn(scanApi, "setScanCandidateRjCode").mockResolvedValue({
+    server.rjCodeResult = {
       ...failedRow,
       rjCode: "RJ000405",
       rjCodeEdited: true,
       dlsite: { state: "none" },
-    });
-    vi.spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly").mockResolvedValue({
-      scanCompleted: true,
-      candidates: [],
-    });
-    const { rerenderWith } = await renderTab([failedRow, candidateB]);
+    };
+    await renderTab([failedRow, candidateB]);
     expect(screen.getByRole("button", { name: /件を追加/ })).not.toBeNull();
 
     fireEvent.click(screen.getByText("RJ000404"));
     const input = screen.getByPlaceholderText("RJコード");
     fireEvent.change(input, { target: { value: "RJ000405" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(scanApi.setScanCandidateRjCode).toHaveBeenCalled());
-    await rerenderWith([
-      { ...failedRow, rjCode: "RJ000405", rjCodeEdited: true, dlsite: { state: "none" } },
-      candidateB,
-    ]);
-
-    expect(screen.getByRole("button", { name: "DLsiteから取得 1件" })).not.toBeNull();
+    expect(await screen.findByRole("button", { name: "DLsiteから取得 1件" })).not.toBeNull();
     expect(screen.getByLabelText(`「${failedRow.inferredTitle}」を選択`)).toBeChecked();
   });
 
   it("RJコードを空にして確定すると、空文字で修正APIを呼ぶ", async () => {
-    const setSpy = vi
-      .spyOn(scanApi, "setScanCandidateRjCode")
-      .mockResolvedValue({ ...candidateB, rjCode: null });
     await renderTab([candidateB]);
 
     fireEvent.click(screen.getByTestId("rj-code-cell"));
@@ -382,27 +484,22 @@ describe("UnregisteredTab RJコード編集", () => {
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() => expect(setSpy).toHaveBeenCalledWith(candidateB.path, ""));
+    await waitFor(() => expect(api.requestsTo(RJ_CODE)).toHaveLength(1));
+    expect(api.requestsTo(RJ_CODE)[0]!.body).toEqual({ path: candidateB.path, rjCode: "" });
   });
 
   it("値を変えずに確定したときは修正APIを呼ばず編集だけ閉じる", async () => {
-    const setSpy = vi.spyOn(scanApi, "setScanCandidateRjCode");
     await renderTab([candidateB]);
 
     fireEvent.click(screen.getByTestId("rj-code-cell"));
     fireEvent.keyDown(screen.getByPlaceholderText("RJコード"), { key: "Enter" });
 
     expect(screen.queryByPlaceholderText("RJコード")).toBeNull();
-    expect(setSpy).not.toHaveBeenCalled();
+    expect(api.requestsTo(RJ_CODE)).toHaveLength(0);
   });
 
   it("候補が更新済み（409）のときは候補を取り直してメッセージを出す", async () => {
-    vi.spyOn(scanApi, "setScanCandidateRjCode").mockRejectedValue(
-      new ApiRequestError(409, "conflict", "候補プールが更新されました"),
-    );
-    const refreshSpy = vi
-      .spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly")
-      .mockResolvedValue({ scanCompleted: true, candidates: [] });
+    useServer({ [RJ_CODE]: apiError(409, "conflict", "候補プールが更新されました") });
     await renderTab([candidateA]);
 
     fireEvent.click(screen.getByTestId("rj-code-cell"));
@@ -410,7 +507,7 @@ describe("UnregisteredTab RJコード編集", () => {
     fireEvent.change(input, { target: { value: "RJ200002" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() => expect(refreshSpy).toHaveBeenCalled());
+    await waitFor(() => expect(api.requestsTo(GET_CANDIDATES)).toHaveLength(1));
     expect(screen.getByText(/候補が更新されたため表示を更新しました/)).not.toBeNull();
   });
 
@@ -687,7 +784,7 @@ describe("UnregisteredTab 取得と進捗", () => {
       }));
     });
     unmount();
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, {
       scanCompleted: true,
       candidates: [first],
@@ -718,45 +815,48 @@ describe("UnregisteredTab 除外", () => {
     userEvent.click(screen.getByRole("button", { name: `「${title}」の操作` }));
 
   it("ツールバーに除外ボタンは無く、行のメニューから除外して元に戻せる", async () => {
-    vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
-    const restoreSpy = vi
-      .spyOn(scanEntityApi, "restoreScanCandidateExclusions")
-      .mockResolvedValue(undefined);
-    vi.spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly").mockResolvedValue({
-      scanCompleted: true,
-      candidates: [],
-    });
     await renderTab([candidateA, candidateB]);
 
     expect(screen.queryByRole("button", { name: "除外" })).toBeNull();
     await openRowMenu(candidateA.inferredTitle);
     await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
 
-    await waitFor(() =>
-      expect(scanApi.excludeScanCandidates).toHaveBeenCalledWith([candidateA.path]),
-    );
+    await waitFor(() => expect(api.requestsTo(EXCLUDE)).toHaveLength(1));
+    expect(api.requestsTo(EXCLUDE)[0]!.body).toEqual({ paths: [candidateA.path] });
     await waitFor(() => expect(screen.getByText("「未検出作品」を除外しました")).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
-    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith([candidateA.path]));
+    await waitFor(() => expect(api.requestsTo(RESTORE)).toHaveLength(1));
+    expect(api.requestsTo(RESTORE)[0]!.body).toEqual({ paths: [candidateA.path] });
     await waitFor(() => expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull());
   });
 
-  it("行を除外してトリガーが消えたら、フォーカスは残った隣の行の︙へ移り、行が無くなればパネルへ移る", async () => {
-    vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
-    let remaining: ScanCandidate[] = [candidateB];
+  it("候補の除外では作品一覧・値一覧・スマートフォルダーの再取得を行わない", async () => {
     const { queryClient } = await renderTab([candidateA, candidateB]);
-    vi.spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly").mockImplementation(async () => {
-      const response = { scanCompleted: true as const, candidates: remaining };
-      queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, response);
-      return response;
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    await openRowMenu(candidateA.inferredTitle);
+    await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
+
+    await waitFor(() =>
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: SCAN_QUERY_KEYS.candidateExclusions(),
+      }),
+    );
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["works"] });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({
+      queryKey: SMART_FOLDER_QUERY_KEYS.allGroups(),
     });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["smartFolderWorks"] });
+  });
+
+  it("行を除外してトリガーが消えたら、フォーカスは残った隣の行の︙へ移り、行が無くなればパネルへ移る", async () => {
+    await renderTab([candidateA, candidateB]);
 
     await openRowMenu(candidateA.inferredTitle);
     await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
     const next = await screen.findByRole("button", { name: /」の操作$/ });
     await waitFor(() => expect(next).toHaveFocus());
 
-    remaining = [];
     await userEvent.click(next);
     await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /」の操作$/ })).toBeNull());
@@ -766,11 +866,11 @@ describe("UnregisteredTab 除外", () => {
   });
 
   it("行のメニューの除外は、選択ではなくその行だけに効く", async () => {
-    const spy = vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
     await renderTab([candidateA, candidateB]);
     await openRowMenu(candidateA.inferredTitle);
     await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
-    await waitFor(() => expect(spy).toHaveBeenCalledWith([candidateA.path]));
+    await waitFor(() => expect(api.requestsTo(EXCLUDE)).toHaveLength(1));
+    expect(api.requestsTo(EXCLUDE)[0]!.body).toEqual({ paths: [candidateA.path] });
   });
 
   it("絞り込み中の「すべて選択」と▾の「選択を除外」は表示中の行だけに効き、トーストは作品名と件数を出す", async () => {
@@ -780,18 +880,17 @@ describe("UnregisteredTab 除外", () => {
       rjCode: "RJ000404",
       dlsite: { state: "failed" },
     });
-    const spy = vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
     await renderTab([problem, candidateB]);
     fireEvent.click(screen.getByRole("button", { name: /問題あり/ }));
     fireEvent.click(screen.getByLabelText("すべて選択"));
     await userEvent.click(screen.getByRole("button", { name: "その他の操作" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "選択を除外" }));
-    await waitFor(() => expect(spy).toHaveBeenCalledWith([problem.path]));
+    await waitFor(() => expect(api.requestsTo(EXCLUDE)).toHaveLength(1));
+    expect(api.requestsTo(EXCLUDE)[0]!.body).toEqual({ paths: [problem.path] });
     await waitFor(() => expect(screen.getByText("「問題作品」を除外しました")).not.toBeNull());
   });
 
   it("複数を除外したトーストは「A」他N件で出す", async () => {
-    vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
     await renderTab([candidateA, candidateB]);
     await userEvent.click(screen.getByRole("button", { name: "その他の操作" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "選択を除外" }));
@@ -799,31 +898,22 @@ describe("UnregisteredTab 除外", () => {
   });
 
   it("「除外済み N」から除外した候補の一覧を開き、行ごとに戻せる。0件なら出さない", async () => {
-    mockApi({
-      "GET /api/scan/candidates": { scanCompleted: true, candidates: [candidateA] },
-      "GET /api/scan/candidates/exclusions": { exclusions: [] },
-    });
-    const getSpy = vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([
+    server.exclusions = [
       { path: workspacePath("dlsite/除外した作品"), rjCode: "RJ123456" },
       { path: workspacePath("dlsite/もう一つ"), rjCode: null },
-    ]);
-
-    const restoreSpy = vi
-      .spyOn(scanEntityApi, "restoreScanCandidateExclusions")
-      .mockResolvedValue(undefined);
+    ];
     await renderTab([candidateA]);
 
     fireEvent.click(await screen.findByRole("button", { name: /除外済み/ }));
     expect(screen.getByRole("list", { name: "除外済みの候補" })).not.toBeNull();
     expect(screen.getByText("RJ123456")).not.toBeNull();
-    getSpy.mockResolvedValue([{ path: workspacePath("dlsite/もう一つ"), rjCode: null }]);
     fireEvent.click(screen.getByRole("button", { name: "「除外した作品」を未登録に戻す" }));
-    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith(["dlsite/除外した作品"]));
+    await waitFor(() => expect(api.requestsTo(RESTORE)).toHaveLength(1));
+    expect(api.requestsTo(RESTORE)[0]!.body).toEqual({ paths: ["dlsite/除外した作品"] });
     await waitFor(() => expect(screen.queryByText("除外した作品")).toBeNull());
 
     expect(screen.getByText("「除外した作品」を戻しました")).not.toBeNull();
 
-    getSpy.mockResolvedValue([]);
     fireEvent.click(screen.getByRole("button", { name: "「もう一つ」を未登録に戻す" }));
     await waitFor(() => expect(screen.getByText("除外した候補はありません")).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "未登録" }));
@@ -834,9 +924,7 @@ describe("UnregisteredTab 除外", () => {
   });
 
   it("除外済みの一覧を開くと「未登録」へフォーカスが移り、元の画面は操作できない。閉じると「除外済み N」へ戻る", async () => {
-    vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([
-      { path: workspacePath("dlsite/除外した作品"), rjCode: null },
-    ]);
+    server.exclusions = [{ path: workspacePath("dlsite/除外した作品"), rjCode: null }];
     await renderTab([candidateA]);
     const trigger = await screen.findByRole("button", { name: /除外済み/ });
     trigger.focus();
@@ -849,13 +937,9 @@ describe("UnregisteredTab 除外", () => {
   });
 
   it("最後の1件を戻したら、フォーカスは「未登録」ボタンへ移る", async () => {
-    const getSpy = vi
-      .spyOn(scanEntityApi, "getScanCandidateExclusions")
-      .mockResolvedValue([{ path: workspacePath("dlsite/除外した作品"), rjCode: null }]);
-    vi.spyOn(scanEntityApi, "restoreScanCandidateExclusions").mockResolvedValue(undefined);
+    server.exclusions = [{ path: workspacePath("dlsite/除外した作品"), rjCode: null }];
     await renderTab([candidateA]);
     fireEvent.click(await screen.findByRole("button", { name: /除外済み/ }));
-    getSpy.mockResolvedValue([]);
     fireEvent.click(screen.getByRole("button", { name: "「除外した作品」を未登録に戻す" }));
     await waitFor(() => expect(screen.getByText("除外した候補はありません")).not.toBeNull());
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "未登録" }));
@@ -904,41 +988,24 @@ describe("UnregisteredTab 除外", () => {
   });
 
   it("除外が409（候補が古い）のときは、候補を取り直して選び直しを促す", async () => {
-    vi.spyOn(scanApi, "excludeScanCandidates").mockRejectedValue(
-      new ApiRequestError(409, "conflict", "stale"),
-    );
-    const refresh = vi
-      .spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly")
-      .mockResolvedValue({
-        scanCompleted: true,
-        candidates: [],
-      });
+    useServer({ [EXCLUDE]: apiError(409, "conflict", "stale") });
     await renderTab([candidateA]);
     await openRowMenu(candidateA.inferredTitle);
     await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
     await waitFor(() =>
       expect(screen.getByRole("alert").textContent).toContain("候補が更新されたため"),
     );
-    expect(refresh).toHaveBeenCalled();
+    expect(api.requestsTo(GET_CANDIDATES)).toHaveLength(1);
   });
 
   it("候補が0件でも、除外済みがあれば「除外済み N」を出す", async () => {
-    vi.spyOn(scanEntityApi, "getScanCandidateExclusions").mockResolvedValue([
-      { path: workspacePath("dlsite/除外した作品"), rjCode: null },
-    ]);
+    server.exclusions = [{ path: workspacePath("dlsite/除外した作品"), rjCode: null }];
     await renderTab([]);
     expect(await screen.findByRole("button", { name: /除外済み/ })).not.toBeNull();
   });
 
   it("最後の候補を除外してタブが外れても、トーストの「元に戻す」は動き、失敗の表示は消えない", async () => {
-    vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
-    const restoreSpy = vi
-      .spyOn(scanEntityApi, "restoreScanCandidateExclusions")
-      .mockRejectedValue(new Error("boom"));
-    vi.spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly").mockResolvedValue({
-      scanCompleted: true,
-      candidates: [],
-    });
+    useServer({ [RESTORE]: () => Promise.reject(new Error("boom")) });
     const { rerender } = await renderUnmountableTab([candidateA]);
     await openRowMenu(candidateA.inferredTitle);
     await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
@@ -946,22 +1013,21 @@ describe("UnregisteredTab 除外", () => {
 
     rerender(false);
     fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
-    await waitFor(() => expect(restoreSpy).toHaveBeenCalledWith([candidateA.path]));
+    await waitFor(() => expect(api.requestsTo(RESTORE)).toHaveLength(1));
+    expect(api.requestsTo(RESTORE)[0]!.body).toEqual({ paths: [candidateA.path] });
     await waitFor(() => expect(screen.getByText("元に戻せませんでした")).not.toBeNull());
   });
 
   it("選択はatomに残り、外した候補は追加の対象にならない", async () => {
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [],
-      failures: [],
-      interruptedBy: new Error("x"),
-    });
+    useServer({ [REGISTER]: apiError(500, "internal") });
     const { store } = await renderTab([candidateA, candidateB]);
     fireEvent.click(screen.getByLabelText(`「${candidateA.inferredTitle}」を選択`));
     expect(store.get(scanCandidateSelectionAtom).get(candidateA.path)?.selected).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "1件を追加" }));
-    await waitFor(() => expect(registerSpy).toHaveBeenCalled());
-    expect(registerSpy.mock.calls[0]?.[0]).toEqual([candidateB.path]);
+    await waitFor(() => expect(api.requestsTo(REGISTER)).toHaveLength(1));
+    expect((api.requestsTo(REGISTER)[0]!.body as { paths: string[] }).paths).toEqual([
+      candidateB.path,
+    ]);
   });
 });
 
@@ -971,11 +1037,6 @@ describe("UnregisteredTab 追加", () => {
       path: "d/f",
       inferredTitle: "取得中",
       rjCode: "RJ000001",
-    });
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [{ path: candidateB.path, workId: "w", coverSkipped: null }],
-      failures: [],
-      interruptedBy: null,
     });
     const { job } = await renderTab([fetching, candidateB, candidateA]);
     expect(screen.getByRole("button", { name: "DLsiteから取得 1件" })).not.toBeNull();
@@ -995,8 +1056,11 @@ describe("UnregisteredTab 追加", () => {
     expect(screen.queryByRole("button", { name: /件を追加/ })).toBeNull();
     fireEvent.click(screen.getByLabelText(`「${fetching.inferredTitle}」を選択`));
     fireEvent.click(screen.getByRole("button", { name: "2件を追加" }));
-    await waitFor(() => expect(registerSpy).toHaveBeenCalled());
-    expect(registerSpy.mock.calls[0]?.[0]).toEqual([candidateB.path, candidateA.path]);
+    await waitFor(() => expect(api.requestsTo(REGISTER)).toHaveLength(1));
+    expect((api.requestsTo(REGISTER)[0]!.body as { paths: string[] }).paths).toEqual([
+      candidateB.path,
+      candidateA.path,
+    ]);
   });
 
   it("未取得が選択にあれば主ボタンは取得で、▾の「取得せずに追加」で追加できる", async () => {
@@ -1005,28 +1069,27 @@ describe("UnregisteredTab 追加", () => {
       inferredTitle: "未取得",
       rjCode: "RJ000002",
     });
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [],
-      failures: [],
-      interruptedBy: new Error("x"),
-    });
+    useServer({ [REGISTER]: apiError(500, "internal") });
     await renderTab([unfetched, candidateB]);
     expect(screen.queryByRole("button", { name: /件を追加/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "その他の操作" }));
     expect(screen.getByRole("menuitem", { name: "項目を選んで追加…" })).toBeEnabled();
     expect(screen.getByRole("menuitem", { name: "選択を除外" })).toBeEnabled();
     await userEvent.click(screen.getByRole("menuitem", { name: "取得せずに追加" }));
-    await waitFor(() => expect(registerSpy).toHaveBeenCalled());
-    expect(registerSpy.mock.calls[0]?.[0]).toEqual([unfetched.path, candidateB.path]);
+    await waitFor(() => expect(api.requestsTo(REGISTER)).toHaveLength(1));
+    expect((api.requestsTo(REGISTER)[0]!.body as { paths: string[] }).paths).toEqual([
+      unfetched.path,
+      candidateB.path,
+    ]);
   });
 
   it("▾の「選択を除外」は選択中の行を除外する", async () => {
-    const spy = vi.spyOn(scanApi, "excludeScanCandidates").mockResolvedValue(undefined);
     await renderTab([candidateA, candidateB]);
     fireEvent.click(screen.getByLabelText(`「${FETCHED_TITLE}」を選択`));
     await userEvent.click(screen.getByRole("button", { name: "その他の操作" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "選択を除外" }));
-    await waitFor(() => expect(spy).toHaveBeenCalledWith([candidateA.path]));
+    await waitFor(() => expect(api.requestsTo(EXCLUDE)).toHaveLength(1));
+    expect(api.requestsTo(EXCLUDE)[0]!.body).toEqual({ paths: [candidateA.path] });
   });
 
   it("追加の対象にDLsite情報のない行が含まれると、その件数を出す。取得済みだけなら出さない", async () => {
@@ -1066,19 +1129,14 @@ describe("UnregisteredTab 追加", () => {
   });
 
   it("項目を選んで追加では、外した項目がfalseで送られる", async () => {
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [{ path: candidateA.path, workId: "w", coverSkipped: null }],
-      failures: [],
-      interruptedBy: null,
-    });
     await renderTab([candidateA]);
     await userEvent.click(screen.getByRole("button", { name: "その他の操作" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "項目を選んで追加…" }));
     fireEvent.click(screen.getByLabelText("カバー"));
     const dialog = screen.getByRole("dialog", { name: "追加する項目" });
     fireEvent.click(within(dialog).getByRole("button", { name: "1件を追加" }));
-    await waitFor(() => expect(registerSpy).toHaveBeenCalled());
-    expect(registerSpy.mock.calls[0]?.[1]).toEqual({
+    await waitFor(() => expect(api.requestsTo(REGISTER)).toHaveLength(1));
+    expect((api.requestsTo(REGISTER)[0]!.body as { apply: unknown }).apply).toEqual({
       title: true,
       cover: false,
       tags: true,
@@ -1115,10 +1173,10 @@ describe("UnregisteredTab 追加", () => {
   });
 
   it("サーバーの失敗理由をそのまま表示する", async () => {
-    vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      interruptedBy: null,
-      registered: [],
-      failures: [{ path: candidateA.path, message: "配下に登録済み作品が1件あります" }],
+    useServer({
+      [REGISTER]: buildScanCandidatesRegisterResponse({
+        failures: [{ path: candidateA.path, message: "配下に登録済み作品が1件あります" }],
+      }),
     });
     await renderTab([candidateA]);
     fireEvent.click(screen.getByRole("button", { name: "1件を追加" }));
@@ -1126,17 +1184,29 @@ describe("UnregisteredTab 追加", () => {
   });
 
   it("途中で候補変更が起きても、追加できた分はonRegisteredへ渡す", async () => {
-    vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [{ path: candidateA.path, workId: "w-a", coverSkipped: null }],
-      failures: [],
-      interruptedBy: new ApiRequestError(409, "conflict", "候補が更新されました"),
+    // 登録は20件ずつ送る。1回目で追加できたあと、2回目が候補の更新（409）で止まる
+    let registerCalls = 0;
+    useServer({
+      [REGISTER]: (request) => {
+        registerCalls += 1;
+        if (registerCalls > 1) return apiError(409, "conflict", "候補が更新されました");
+        // 実サーバーと同じく、送った全パスを追加できたか失敗かのどちらかで返す
+        const [, ...rest] = pathsOf(request);
+        return registerReply(
+          buildScanCandidatesRegisterResponse({
+            registered: [{ path: candidateA.path, workId: "w-a", coverSkipped: null }],
+            failures: rest.map((path) => ({ path, message: "失敗" })),
+          }),
+        )();
+      },
     });
-    vi.spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly").mockResolvedValue({
-      scanCompleted: true,
-      candidates: [],
-    });
-    const { onRegistered } = await renderTab([candidateA, candidateB]);
-    fireEvent.click(screen.getByRole("button", { name: "2件を追加" }));
+    const fillers = Array.from({ length: SCAN_CANDIDATE_REGISTER_MAX_PATHS - 1 }, (_, index) =>
+      buildScanCandidate({ path: `d/補充-${index}`, inferredTitle: `補充-${index}` }),
+    );
+    const { onRegistered } = await renderTab([candidateA, candidateB, ...fillers]);
+    fireEvent.click(
+      screen.getByRole("button", { name: `${SCAN_CANDIDATE_REGISTER_MAX_PATHS + 1}件を追加` }),
+    );
     await waitFor(() =>
       expect(
         screen.getByText("候補が更新されたため表示を更新しました。選び直してください。"),
@@ -1145,22 +1215,14 @@ describe("UnregisteredTab 追加", () => {
     expect(onRegistered).toHaveBeenCalledWith({
       registeredTitles: [candidateA.inferredTitle],
       coverSkipped: [],
-      failedCount: 0,
-      remainingCandidates: 0,
+      failedCount: SCAN_CANDIDATE_REGISTER_MAX_PATHS - 1,
+      remainingCandidates: SCAN_CANDIDATE_REGISTER_MAX_PATHS,
       interrupted: true,
     });
   });
 
   it("1件も追加できないまま止まったときは失敗を表示し、取り直した候補とともに0件の結果をonRegisteredへ渡す", async () => {
-    mockApi({
-      "GET /api/scan/candidates": { scanCompleted: true, candidates: [candidateA] },
-      "GET /api/scan/candidates/exclusions": { exclusions: [] },
-    });
-    vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [],
-      failures: [],
-      interruptedBy: new Error("通信エラー"),
-    });
+    useServer({ [REGISTER]: apiError(500, "internal", "通信エラー") });
     const { onRegistered } = await renderTab([candidateA]);
     fireEvent.click(screen.getByRole("button", { name: "1件を追加" }));
     await waitFor(() =>
@@ -1176,10 +1238,10 @@ describe("UnregisteredTab 追加", () => {
   });
 
   it("中断なしで全件失敗しても、失敗理由を表示し、0件の結果をonRegisteredへ渡す", async () => {
-    vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [],
-      failures: [{ path: candidateA.path, message: "配下に登録済み作品が1件あります" }],
-      interruptedBy: null,
+    useServer({
+      [REGISTER]: buildScanCandidatesRegisterResponse({
+        failures: [{ path: candidateA.path, message: "配下に登録済み作品が1件あります" }],
+      }),
     });
     const { onRegistered } = await renderTab([candidateA]);
     fireEvent.click(screen.getByRole("button", { name: "1件を追加" }));
@@ -1194,13 +1256,15 @@ describe("UnregisteredTab 追加", () => {
   });
 
   it("追加した作品名と、カバーを適用できなかった作品名をonRegisteredへ渡す。タイトルを反映するなら取得済みのDLsiteタイトルを使う", async () => {
-    vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [
-        { path: candidateA.path, workId: "w-a", coverSkipped: "not_cached" },
-        { path: candidateB.path, workId: "w-b", coverSkipped: "unreadable" },
-      ],
-      failures: [],
-      interruptedBy: null,
+    useServer({
+      [REGISTER]: registerReply(
+        buildScanCandidatesRegisterResponse({
+          registered: [
+            { path: candidateA.path, workId: "w-a", coverSkipped: "not_cached" },
+            { path: candidateB.path, workId: "w-b", coverSkipped: "unreadable" },
+          ],
+        }),
+      ),
     });
     const { onRegistered } = await renderTab([candidateA, candidateB]);
     fireEvent.click(screen.getByRole("button", { name: "2件を追加" }));
@@ -1219,18 +1283,15 @@ describe("UnregisteredTab 追加", () => {
   });
 
   it("追加後は、候補が取り直されて行が消えるまで操作中のままになる", async () => {
-    vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [{ path: candidateA.path, workId: "w-a", coverSkipped: null }],
-      failures: [],
-      interruptedBy: null,
-    });
     let releaseRefresh!: () => void;
     const refreshGate = new Promise<void>((resolve) => {
       releaseRefresh = resolve;
     });
-    const api = mockApi({
-      "GET /api/scan/candidates/exclusions": { exclusions: [] },
-      "GET /api/scan/candidates": async () => {
+    useServer({
+      [REGISTER]: buildScanCandidatesRegisterResponse({
+        registered: [{ path: candidateA.path, workId: "w-a", coverSkipped: null }],
+      }),
+      [GET_CANDIDATES]: async () => {
         await refreshGate;
         return { scanCompleted: true, candidates: [candidateB] };
       },
@@ -1239,7 +1300,7 @@ describe("UnregisteredTab 追加", () => {
     const addButton = () => screen.getByRole("button", { name: /件を追加/ });
     fireEvent.click(addButton());
 
-    await waitFor(() => expect(api.requestsTo("GET /api/scan/candidates")).toHaveLength(1));
+    await waitFor(() => expect(api.requestsTo(GET_CANDIDATES)).toHaveLength(1));
     expect(addButton()).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(candidateA.inferredTitle)).toBeInTheDocument();
 
@@ -1249,15 +1310,15 @@ describe("UnregisteredTab 追加", () => {
   });
 
   it("追加リクエスト中にタブがアンマウントされても、候補が取り直されonRegisteredへ結果が届く", async () => {
-    let resolveRegister!: (response: ScanCandidatesRegisterOutcome) => void;
-    vi.spyOn(workApi, "registerScanCandidates").mockReturnValue(
-      new Promise((resolve) => {
-        resolveRegister = resolve;
-      }),
-    );
-    const api = mockApi({
-      "GET /api/scan/candidates/exclusions": { exclusions: [] },
-      "GET /api/scan/candidates": { scanCompleted: true, candidates: [candidateB] },
+    let resolveRegister!: (
+      response: ReturnType<typeof buildScanCandidatesRegisterResponse>,
+    ) => void;
+    useServer({
+      [REGISTER]: () =>
+        new Promise((resolve) => {
+          resolveRegister = resolve;
+        }),
+      [GET_CANDIDATES]: { scanCompleted: true, candidates: [candidateB] },
     });
     const { onRegistered, unmount, queryClient } = await renderTab([candidateA, candidateB]);
     queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, {
@@ -1265,13 +1326,14 @@ describe("UnregisteredTab 追加", () => {
       candidates: [candidateA, candidateB],
     });
     fireEvent.click(screen.getByRole("button", { name: "2件を追加" }));
-    await waitFor(() => expect(workApi.registerScanCandidates).toHaveBeenCalled());
+    await waitFor(() => expect(api.requestsTo(REGISTER)).toHaveLength(1));
     unmount();
-    resolveRegister({
-      interruptedBy: null,
-      registered: [{ path: candidateA.path, workId: "w-a", coverSkipped: null }],
-      failures: [{ path: candidateB.path, message: "失敗" }],
-    });
+    resolveRegister(
+      buildScanCandidatesRegisterResponse({
+        registered: [{ path: candidateA.path, workId: "w-a", coverSkipped: null }],
+        failures: [{ path: candidateB.path, message: "失敗" }],
+      }),
+    );
     await waitFor(() =>
       expect(onRegistered).toHaveBeenCalledWith({
         registeredTitles: [candidateA.inferredTitle],
@@ -1281,7 +1343,7 @@ describe("UnregisteredTab 追加", () => {
         interrupted: false,
       }),
     );
-    expect(api.requestsTo("GET /api/scan/candidates")).toHaveLength(1);
+    expect(api.requestsTo(GET_CANDIDATES)).toHaveLength(1);
     expect(queryClient.getQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY)).toEqual({
       scanCompleted: true,
       candidates: [candidateB],
@@ -1291,9 +1353,6 @@ describe("UnregisteredTab 追加", () => {
 
 describe("UnregisteredTab 終端表示", () => {
   it("終わったジョブがある状態で開いても候補を取り直さない", async () => {
-    const refreshSpy = vi
-      .spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly")
-      .mockResolvedValue({ scanCompleted: true, candidates: [] });
     await renderTab([candidateB], {
       job: {
         jobId: "job-1",
@@ -1302,13 +1361,10 @@ describe("UnregisteredTab 終端表示", () => {
         progress: { processed: 0, total: 0 },
       },
     });
-    expect(refreshSpy).not.toHaveBeenCalled();
+    expect(api.requestsTo(GET_CANDIDATES)).toHaveLength(0);
   });
 
   it("候補を取り直さなくても、ジョブで見た終端の結果が候補より新しければ行に出す", async () => {
-    const refreshSpy = vi
-      .spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly")
-      .mockResolvedValue({ scanCompleted: true, candidates: [] });
     const candidate = { ...candidateB, rjCode: "RJ000777", dlsiteRevision: 5 };
     await renderTab([candidate], {
       results: new Map([
@@ -1326,7 +1382,7 @@ describe("UnregisteredTab 終端表示", () => {
       ]),
     });
     expect(await screen.findByText("取得したタイトル")).toBeInTheDocument();
-    expect(refreshSpy).not.toHaveBeenCalled();
+    expect(api.requestsTo(GET_CANDIDATES)).toHaveLength(0);
   });
 });
 
@@ -1335,9 +1391,8 @@ describe("UnregisteredTab 取り直し中のRJコード修正", () => {
     const fixed: ScanCandidate = { ...candidateA, rjCode: "RJ200002", rjCodeEdited: true };
     const firstGate = Promise.withResolvers<void>();
     let calls = 0;
-    mockApi({
-      "GET /api/scan/candidates/exclusions": { exclusions: [] },
-      "GET /api/scan/candidates": async () => {
+    useServer({
+      [GET_CANDIDATES]: async () => {
         calls += 1;
         if (calls === 1) {
           await firstGate.promise;
@@ -1345,9 +1400,9 @@ describe("UnregisteredTab 取り直し中のRJコード修正", () => {
         }
         return { scanCompleted: true, candidates: [fixed] };
       },
+      [RJ_CODE]: { candidate: fixed },
     });
-    vi.spyOn(scanApi, "setScanCandidateRjCode").mockResolvedValue(fixed);
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = createTestQueryClient();
     queryClient.setQueryData(scanCandidatesCache.SCAN_CANDIDATES_QUERY_KEY, {
       scanCompleted: true,
       candidates: [candidateA],
@@ -1382,9 +1437,7 @@ describe("UnregisteredTab 取り直し中のRJコード修正", () => {
 
     firstGate.resolve();
     await refreshing;
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await settle();
     expect(screen.getByText("RJ200002")).toBeInTheDocument();
     expect(calls).toBe(2);
   });
@@ -1392,11 +1445,13 @@ describe("UnregisteredTab 取り直し中のRJコード修正", () => {
 
 describe("UnregisteredTab RJコード保存中の操作", () => {
   it("保存の応答を待つあいだは別の行の編集を始められず、取得と追加も止まる。応答後は戻る", async () => {
-    const gate = Promise.withResolvers<ScanCandidate>();
-    vi.spyOn(scanApi, "setScanCandidateRjCode").mockReturnValue(gate.promise);
-    vi.spyOn(scanCandidatesCache, "refreshScanCandidatesQuietly").mockResolvedValue({
-      scanCompleted: true,
-      candidates: [],
+    const gate = Promise.withResolvers<void>();
+    server.rjCodeResult = { ...candidateA, rjCode: "RJ200002" };
+    useServer({
+      [RJ_CODE]: async (request) => {
+        await gate.promise;
+        return rjCodeRoute(request);
+      },
     });
     await renderTab([candidateA, candidateB]);
 
@@ -1417,7 +1472,7 @@ describe("UnregisteredTab RJコード保存中の操作", () => {
     }
     expect(screen.getAllByRole("button", { name: /の操作/ })[0]).toBeEnabled();
 
-    await act(async () => gate.resolve({ ...candidateA, rjCode: "RJ200002" }));
+    await act(async () => gate.resolve());
     await waitFor(() => expect(screen.queryByPlaceholderText("RJコード")).toBeNull());
     expect(screen.getAllByTestId("rj-code-cell")[0]!).toBeEnabled();
   });
@@ -1425,15 +1480,20 @@ describe("UnregisteredTab RJコード保存中の操作", () => {
 
 describe("UnregisteredTab 除外済みの取得失敗", () => {
   it("取得に失敗したときも「除外済み」を出し、一覧の中で再試行できる", async () => {
-    const spy = vi
-      .spyOn(scanEntityApi, "getScanCandidateExclusions")
-      .mockRejectedValue(new ApiRequestError(500, "internal_error", "失敗"));
+    let exclusionsFail = true;
+    useServer({
+      "GET /api/scan/candidates/exclusions": () =>
+        exclusionsFail
+          ? apiError(500, "internal_error", "失敗")
+          : { exclusions: server.exclusions },
+    });
     await renderTab([candidateA, candidateB]);
 
     fireEvent.click(await screen.findByRole("button", { name: /除外済み/ }));
     expect(screen.getByText("読み込みに失敗しました")).toBeInTheDocument();
 
-    spy.mockResolvedValue([{ path: workspacePath("dlsite/除外した作品"), rjCode: null }]);
+    exclusionsFail = false;
+    server.exclusions = [{ path: workspacePath("dlsite/除外した作品"), rjCode: null }];
     fireEvent.click(screen.getByRole("button", { name: "再試行" }));
     expect(await screen.findByRole("list", { name: "除外済みの候補" })).toBeInTheDocument();
   });

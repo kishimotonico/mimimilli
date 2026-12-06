@@ -1,4 +1,3 @@
-import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { Condition, SmartFolder } from "@mimimilli/shared";
 import { resolveLibraryView } from "../../src/entities/library/resolveLibraryView";
@@ -10,6 +9,7 @@ import {
 import { bookmarkActiveListHandler } from "../../src/entities/library/model/workPatchInvalidation";
 import { nt } from "../helpers/tag";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import { createTestQueryClient } from "../helpers/render";
 
 const tag = (value: string): Condition => ({ type: "tag", tag: value });
 const bookmarked: Condition = { type: "bookmarked" };
@@ -25,7 +25,7 @@ function handlerFor(condition: Condition) {
 
 async function applyBookmark(condition: Condition) {
   const handler = handlerFor(condition);
-  const queryClient = new QueryClient();
+  const queryClient = createTestQueryClient();
   const reset = vi.spyOn(queryClient, "resetQueries").mockResolvedValue();
   await handler?.apply(queryClient, { workId: "w1", bookmarked: true });
   return reset.mock.calls.length;

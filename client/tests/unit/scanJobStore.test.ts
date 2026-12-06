@@ -46,7 +46,7 @@ function createHarness(overrides: Partial<ScanJobDeps> = {}) {
       const source = new FakeEventSource();
       sources.push(source);
       urls.push(url);
-      return { source: source as unknown as EventSource, close: () => source.close() };
+      return source as unknown as EventSource;
     },
     ...overrides,
   };

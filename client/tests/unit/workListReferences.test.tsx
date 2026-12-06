@@ -2,11 +2,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, type InfiniteData } from "@tanstack/react-query";
+import { type InfiniteData } from "@tanstack/react-query";
 import type { GroupBy, WorksPage } from "@mimimilli/shared";
 import GroupValueList from "../../src/features/library/ui/GroupValueList";
 import { patchBookmarkedInQueryCache } from "../../src/entities/library/model/workPatchListCache";
 import { buildGroupValueItem, buildWorkListItem, buildWorksPage } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const rowBuilds = vi.hoisted(() => vi.fn());
 
@@ -37,7 +38,7 @@ describe("patchBookmarkedInQueryCache", () => {
     buildWorksPage(ids.map((id) => buildWorkListItem({ id, title: id })));
 
   it("切り替えた作品を含まないページは同じ参照のまま残る", () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     const pages = [page(["a", "b"]), page(["c", "d"]), page(["e"])];
     queryClient.setQueryData<InfiniteData<WorksPage>>(key, { pages, pageParams: [1, 2, 3] });
 
@@ -52,7 +53,7 @@ describe("patchBookmarkedInQueryCache", () => {
   });
 
   it("すでに同じ値なら、キャッシュを書き換えない", () => {
-    const queryClient = new QueryClient();
+    const queryClient = createTestQueryClient();
     const data = { pages: [page(["a"])], pageParams: [1] };
     queryClient.setQueryData<InfiniteData<WorksPage>>(key, data);
 

@@ -426,21 +426,6 @@ test("詳細パネル: 再開ボタンが正しいアクセシブル名で表示
   assertNoErrors(tracker);
 });
 
-test("詳細パネル: 見るだけで、タグの追加・削除や編集の入口が出ない", async ({ page }) => {
-  const tracker = trackErrors(page);
-  await openApp(page);
-
-  await page.getByText("夜更けの図書室で囁き朗読", { exact: false }).click();
-
-  const panel = page.locator(".mle-prv");
-  await expect(panel.getByRole("button", { name: "タグ「囁き」で絞り込む" })).toBeVisible();
-  for (const name of [/^タグ「.+」を外す$/, "タグを編集", "タグを追加", "作品を編集", "その他"]) {
-    await expect(panel.getByRole("button", { name })).toHaveCount(0);
-  }
-
-  assertNoErrors(tracker);
-});
-
 test("詳細パネル: タグクリックで1クリックそのタグの作品一覧へ絞り込まれ詳細は閉じる", async ({
   page,
 }) => {

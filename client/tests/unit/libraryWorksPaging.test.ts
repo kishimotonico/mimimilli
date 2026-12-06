@@ -4,7 +4,7 @@
 
 import { createElement, Suspense, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WORKS_DEFAULT_PAGE_SIZE, type WorkListItem } from "@mimimilli/shared";
 import { createInitialAppRoute } from "../../src/entities/navigation/model/appRoute";
@@ -15,6 +15,7 @@ import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { defaultSmartFolders } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
+import { createTestQueryClient } from "../helpers/render";
 
 const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
 
@@ -45,7 +46,7 @@ function installApi(options: { total?: number } = {}): ApiMock {
 }
 
 function newWrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(
       QueryClientProvider,

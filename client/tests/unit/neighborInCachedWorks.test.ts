@@ -1,14 +1,14 @@
-import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { folderWorksKey } from "../../src/entities/library/model/folderWorksRequest";
 import { neighborInCachedWorks } from "../../src/entities/library/model/neighborInCachedWorks";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { buildWorksView } from "./fixtures/libraryNav";
+import { createTestQueryClient } from "../helpers/render";
 
 const view = buildWorksView() as Extract<ReturnType<typeof buildWorksView>, { kind: "works" }>;
 
 function seed(pages: string[][]) {
-  const queryClient = new QueryClient();
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(folderWorksKey(view, ""), {
     pages: pages.map((ids) =>
       buildWorksPage(ids.map((id) => buildWorkListItem({ id, title: id }))),
@@ -42,7 +42,7 @@ describe("neighborInCachedWorks", () => {
   it("作品が見つからない、キャッシュが無い、works 以外の一覧のときは null", () => {
     const queryClient = seed([["a", "b"]]);
     expect(neighborInCachedWorks(queryClient, view, "", "x")).toBeNull();
-    expect(neighborInCachedWorks(new QueryClient(), view, "", "a")).toBeNull();
+    expect(neighborInCachedWorks(createTestQueryClient(), view, "", "a")).toBeNull();
     expect(
       neighborInCachedWorks(queryClient, { ...view, kind: "value-list" } as never, "", "a"),
     ).toBeNull();

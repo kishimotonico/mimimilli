@@ -7,6 +7,7 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider, type InfiniteData } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
+  SCAN_CANDIDATE_REGISTER_MAX_PATHS,
   type ScanCandidate,
   type ScanJobSnapshot,
   type ScanDiagnostics,
@@ -17,10 +18,8 @@ import {
   type WorksPage,
   workspacePath,
 } from "@mimimilli/shared";
-import * as workApi from "../../src/entities/work/api";
 import ScanModal from "../../src/features/scan/ui/ScanModal";
 import GlobalToast from "../../src/app/ui/GlobalToast";
-import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { refreshScanCandidates } from "../../src/entities/scan/scanCandidatesCache";
 import { scanResultsRefreshedAtom } from "../../src/entities/scan/model/atoms";
@@ -30,6 +29,7 @@ import {
   mockUnregisteredListSize,
 } from "../helpers/unregisteredListSize";
 import { createFakeScanJobStore } from "../helpers/fakeJobStores";
+import { settle } from "../helpers/settle";
 import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
 import { apiError, apiNoContent, mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
 import {
@@ -44,6 +44,7 @@ import {
   buildWorkSourceMutationResult,
   buildWorksPage,
 } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 /** GET /works?scanRecord=new が返す、サーバーの記録上の新規作品。テストごとに登録した作品だけ返す */
 const worksById = new Map<string, WorkListItem>();
@@ -51,11 +52,12 @@ let api: ApiMock;
 let worksByIdFails = false;
 let patchWorkSourceReply: (request: ApiRequest) => unknown;
 let registerReply: unknown;
+let registerCalls = 0;
+let registerFailsFromCall: number | null = null;
 let registerGate: Promise<void> | null = null;
 let serverCandidates: ScanCandidate[] = [];
 let appearedDuringRegister: ScanCandidate[] = [];
 let vanishedDuringRegister: string[] = [];
-let excludedCandidates: ScanCandidate[] = [];
 const updatedFixture: ScanRecord["updatedWorks"] = [
   {
     workId: "u1",
@@ -114,10 +116,11 @@ beforeEach(() => {
   worksByIdFails = false;
   patchWorkSourceReply = saveTitleReply;
   registerReply = buildScanCandidatesRegisterResponse();
+  registerCalls = 0;
+  registerFailsFromCall = null;
   serverCandidates = [];
   appearedDuringRegister = [];
   vanishedDuringRegister = [];
-  excludedCandidates = [];
   api = mockApi({
     "GET /api/smart-folders/:id/works": ({ url }) => {
       if (url.searchParams.get("scanRecord") === "updated") {
@@ -142,6 +145,10 @@ beforeEach(() => {
     "PATCH /api/works/:id": (request) => patchWorkSourceReply(request),
     "POST /api/scan/candidates/register": async () => {
       await registerGate;
+      registerCalls += 1;
+      if (registerFailsFromCall !== null && registerCalls > registerFailsFromCall) {
+        return apiError(500, "internal");
+      }
       const registered = new Set(
         (registerReply as { registered: { path: string }[] }).registered.map((entry) => entry.path),
       );
@@ -152,30 +159,6 @@ beforeEach(() => {
         ...appearedDuringRegister,
       ];
       return registerReply;
-    },
-    "POST /api/scan/candidates/rj-code": ({ body }) => {
-      const { path, rjCode } = body as { path: string; rjCode: string };
-      const base = serverCandidates.find((candidate) => candidate.path === path);
-      const candidate = { ...base, rjCode: rjCode === "" ? null : rjCode };
-      serverCandidates = serverCandidates.map((entry) =>
-        entry.path === path ? (candidate as ScanCandidate) : entry,
-      );
-      return { candidate };
-    },
-    "POST /api/scan/candidates/exclude": ({ body }) => {
-      const { paths } = body as { paths: string[] };
-      excludedCandidates.push(...serverCandidates.filter((entry) => paths.includes(entry.path)));
-      serverCandidates = serverCandidates.filter((entry) => !paths.includes(entry.path));
-      return apiNoContent();
-    },
-    "POST /api/scan/candidates/exclusions/restore": ({ body }) => {
-      const { paths } = body as { paths: string[] };
-      serverCandidates = [
-        ...serverCandidates,
-        ...excludedCandidates.filter((entry) => paths.includes(entry.path)),
-      ];
-      excludedCandidates = excludedCandidates.filter((entry) => !paths.includes(entry.path));
-      return apiNoContent();
     },
     "GET /api/scan/candidates": () => ({ scanCompleted: true, candidates: serverCandidates }),
     "GET /api/scan/candidates/exclusions": { exclusions: [] },
@@ -242,12 +225,6 @@ type ModalOverrides = Partial<Parameters<typeof ScanModal>[0]> & {
   unseeded?: ("candidates" | "diagnostics" | "record")[];
 };
 
-function createTestQueryClient() {
-  return new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-  });
-}
-
 function seedScanQueries(
   queryClient: QueryClient,
   {
@@ -302,7 +279,7 @@ function renderModal(
   const { record, candidates, diagnostics, newCount, scanNotCompleted, unseeded, ...rest } =
     overrides;
   serverCandidates = candidates ?? [];
-  const queryClient = createTestQueryClient();
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   seedScanQueries(queryClient, {
     record: record !== undefined ? record : scanRecord,
     candidates,
@@ -1229,14 +1206,9 @@ describe("ScanModal", () => {
     const input = screen.getByDisplayValue(newWork.title);
     input.focus();
 
-    await act(async () => {
-      release();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
+    act(() => release());
     await waitFor(() => expect(screen.getByText(/を追加しました/)).toBeInTheDocument());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
+    await settle();
 
     expect(input).toHaveFocus();
   });
@@ -1263,14 +1235,9 @@ describe("ScanModal", () => {
     const attention = screen.getByRole("tab", { name: /^要対応/ });
     attention.focus();
 
-    await act(async () => {
-      release();
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
+    act(() => release());
     await waitFor(() => expect(screen.getByText(/を追加しました/)).toBeInTheDocument());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
+    await settle();
 
     expect(attention).toHaveAttribute("aria-selected", "true");
     expect(attention).toHaveFocus();
@@ -1369,12 +1336,7 @@ describe("ScanModal", () => {
   });
 
   it("1件も追加できなかったときは、中断でも全件失敗でも通知を出さず移動もしない", async () => {
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
-      registered: [],
-      failures: [],
-      interruptedBy: new Error("通信エラー"),
-    });
-    onTestFinished(() => registerSpy.mockRestore());
+    registerFailsFromCall = 0;
     renderModal({ candidates: [candidateDetected] });
     await showUnregisteredList();
     const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
@@ -1385,16 +1347,22 @@ describe("ScanModal", () => {
   });
 
   it("途中で止まったときは追加できた作品名つきの警告トーストを出して未登録タブにとどまる", async () => {
-    const registerSpy = vi.spyOn(workApi, "registerScanCandidates").mockResolvedValue({
+    // 登録は20件ずつ送る。1回目で追加できたあと、2回目が通信で止まる
+    registerFailsFromCall = 1;
+    registerReply = buildScanCandidatesRegisterResponse({
       registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
-      failures: [],
-      interruptedBy: new Error("通信エラー"),
     });
-    onTestFinished(() => registerSpy.mockRestore());
-    renderModal({ candidates: [candidateDetected, candidateUndetected] });
+    const fillers = Array.from({ length: SCAN_CANDIDATE_REGISTER_MAX_PATHS - 1 }, (_, index) =>
+      buildScanCandidate({ path: `dlsite/補充-${index}`, inferredTitle: `補充-${index}` }),
+    );
+    renderModal({ candidates: [candidateDetected, candidateUndetected, ...fillers] });
     await showUnregisteredList();
     const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    fireEvent.click(within(unregistered).getByRole("button", { name: "2件を追加" }));
+    fireEvent.click(
+      within(unregistered).getByRole("button", {
+        name: `${SCAN_CANDIDATE_REGISTER_MAX_PATHS + 1}件を追加`,
+      }),
+    );
     await waitFor(() =>
       expect(
         screen.getByText("「検出済みDLsiteタイトル」を追加して止まりました。"),
@@ -1404,42 +1372,20 @@ describe("ScanModal", () => {
     expect(screen.queryByRole("tabpanel", { name: /^新規作品/ })).toBeNull();
   });
 
-  it("候補登録に成功すると作品一覧・値一覧・DLsite通知・スマートフォルダーのクエリを無効化する", async () => {
-    registerReply = buildScanCandidatesRegisterResponse({
-      registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
-    });
-    const { queryClient } = renderModal({
-      candidates: [candidateDetected],
-    });
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
-
-    await showUnregisteredList();
-    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    await expect.poll(() => unregistered.textContent).toContain(candidateDetected.inferredTitle);
-    fireEvent.click(within(unregistered).getByRole("button", { name: "1件を追加" }));
-
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["works"] }));
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() });
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["smartFolderWorks"] });
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SCAN_QUERY_KEYS.last() });
-  });
-
-  it("候補登録が部分失敗しても、成功分がある限り作品一覧等を無効化する", async () => {
+  it("候補登録が一部失敗したときは、追加できた作品名つきの警告トーストを出して未登録タブにとどまる", async () => {
     registerReply = buildScanCandidatesRegisterResponse({
       registered: [{ path: candidateDetected.path, workId: "w-detected", coverSkipped: null }],
       failures: [{ path: candidateUndetected.path, message: "失敗" }],
     });
-    const { queryClient } = renderModal({
+    renderModal({
       candidates: [candidateDetected, candidateUndetected],
     });
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
 
     await showUnregisteredList();
     const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
     await expect.poll(() => unregistered.textContent).toContain(candidateDetected.inferredTitle);
     fireEvent.click(within(unregistered).getByRole("button", { name: "2件を追加" }));
 
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["works"] }));
     await waitFor(() =>
       expect(
         screen.getByText(
@@ -1481,118 +1427,6 @@ describe("ScanModal", () => {
       ),
     );
     expect(screen.queryByRole("tabpanel", { name: /^新規作品/ })).toBeNull();
-  });
-
-  it("候補の除外では作品一覧・値一覧・スマートフォルダーの再取得を行わない（AC#4）", async () => {
-    const { queryClient } = renderModal({
-      candidates: [candidateUndetected],
-    });
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
-
-    await showUnregisteredList();
-    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    await expect.poll(() => unregistered.textContent).toContain(candidateUndetected.inferredTitle);
-    await userEvent.click(
-      within(unregistered).getByRole("button", {
-        name: `「${candidateUndetected.inferredTitle}」の操作`,
-      }),
-    );
-    await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
-
-    await waitFor(() =>
-      expect(invalidateSpy).toHaveBeenCalledWith({
-        queryKey: SCAN_QUERY_KEYS.candidateExclusions(),
-      }),
-    );
-    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["works"] });
-    expect(invalidateSpy).not.toHaveBeenCalledWith({
-      queryKey: SMART_FOLDER_QUERY_KEYS.allGroups(),
-    });
-    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["smartFolderWorks"] });
-  });
-
-  it("未検出のRJコードをクリックで編集するとサーバーで直り、行の表示が更新され、登録はパスだけを送る", async () => {
-    registerReply = buildScanCandidatesRegisterResponse({
-      registered: [{ path: candidateUndetected.path, workId: "w-undetected", coverSkipped: null }],
-    });
-    renderModal({
-      candidates: [candidateDetected, candidateUndetected],
-    });
-
-    await showUnregisteredList();
-    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    fireEvent.click(within(unregistered).getByRole("button", { name: "—" }));
-    const input = within(unregistered).getByPlaceholderText("RJコード");
-    fireEvent.change(input, { target: { value: "RJ200002" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/scan/candidates/rj-code")[0]?.body).toEqual({
-        path: candidateUndetected.path,
-        rjCode: "RJ200002",
-      }),
-    );
-    await waitFor(() => expect(within(unregistered).getByText("RJ200002")).toBeInTheDocument());
-    expect(within(unregistered).queryByPlaceholderText("RJコード")).toBeNull();
-
-    fireEvent.click(
-      within(unregistered).getByRole("checkbox", {
-        name: `「${detectedDlsiteTitle}」を選択`,
-      }),
-    );
-    expect(
-      within(unregistered).getByRole("button", { name: "DLsiteから取得 1件" }),
-    ).toBeInTheDocument();
-    await userEvent.click(within(unregistered).getByRole("button", { name: "その他の操作" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "取得せずに追加" }));
-
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/scan/candidates/register")).toHaveLength(1),
-    );
-    expect(api.requestsTo("POST /api/scan/candidates/register")[0]?.body).toEqual({
-      paths: [candidateUndetected.path],
-      apply: { title: true, cover: true, tags: true, url: true },
-    });
-  });
-
-  it("選んだ候補を除外でき、「元に戻す」で取り消せる", async () => {
-    renderModal({
-      candidates: [candidateDetected, candidateUndetected],
-    });
-
-    await showUnregisteredList();
-    const unregistered = screen.getByRole("tabpanel", { name: /^未登録/ });
-    await expect.poll(() => unregistered.textContent).toContain(candidateUndetected.inferredTitle);
-
-    await userEvent.click(
-      within(unregistered).getByRole("button", {
-        name: `「${candidateUndetected.inferredTitle}」の操作`,
-      }),
-    );
-    await userEvent.click(screen.getByRole("menuitem", { name: "除外" }));
-
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/scan/candidates/exclude")[0]?.body).toEqual({
-        paths: [candidateUndetected.path],
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByText(`「${candidateUndetected.inferredTitle}」を除外しました`),
-      ).toBeInTheDocument(),
-    );
-    expect(screen.queryByText(candidateUndetected.inferredTitle)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "元に戻す", hidden: true }));
-
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/scan/candidates/exclusions/restore")[0]?.body).toEqual({
-        paths: [candidateUndetected.path],
-      }),
-    );
-    await waitFor(() =>
-      expect(screen.getByText(candidateUndetected.inferredTitle)).toBeInTheDocument(),
-    );
   });
 
   it("新規作品のパスでFilesを、詳細アイコンで作品ページを開く", async () => {

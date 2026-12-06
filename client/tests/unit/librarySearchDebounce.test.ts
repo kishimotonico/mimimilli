@@ -3,7 +3,7 @@
 
 import { createElement, Suspense } from "react";
 import { act, render, renderHook } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLibraryDebouncedSearchQuery } from "../../src/entities/library/model/useLibraryDebouncedSearchQuery";
@@ -11,6 +11,7 @@ import { useSuspenseLibraryWorks } from "../../src/features/library/model/useLib
 import { buildWorksView } from "./fixtures/libraryNav";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorksPage } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const FOLDER_WORKS = "GET /api/smart-folders/:id/works";
 const resolvedView = buildWorksView();
@@ -18,7 +19,7 @@ if (resolvedView.kind !== "works") throw new Error("作品一覧のビューが�
 const view = resolvedView;
 
 function renderWorks(initialQuery: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   function WorksQuery({ query }: { query: string }) {
     useSuspenseLibraryWorks(view, query);
     return null;

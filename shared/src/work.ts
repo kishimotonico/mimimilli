@@ -401,16 +401,6 @@ export type Work = z.infer<typeof workSchema>;
 /** カタログへ保存する作品。relativePath は読み出すときにルートとセットで導く値なので持たない */
 export type WorkRecord = Omit<Work, "relativePath">;
 
-/** 詳細作品から一覧と同じデフォルトプレイリスト基準のトラック数を求める。 */
-export function getDefaultPlaylistTrackCount(
-  work: Pick<Work, "playlists" | "defaultPlaylistId">,
-): number {
-  const playlist =
-    work.playlists.find((candidate) => candidate.id === work.defaultPlaylistId) ??
-    work.playlists[0];
-  return playlist?.tracks.length ?? 0;
-}
-
 // ── タグ解析 ──────────────────────────────────────────────────
 
 export interface ParsedTag {

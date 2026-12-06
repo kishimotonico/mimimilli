@@ -3,7 +3,7 @@
 import { act, createElement } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import TopBar from "../../src/app/ui/TopBar";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
@@ -16,6 +16,7 @@ import { seedAppMode, seedLibraryRoute } from "../helpers/route";
 import { seedSmartFolders } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
+import { createTestQueryClient } from "../helpers/render";
 
 const PLACEHOLDER = /ライブラリを検索/;
 
@@ -24,9 +25,7 @@ function renderTopBar(initialQuery = "") {
   seedAppMode(store, "library");
   seedLibraryRoute(store, { q: initialQuery });
 
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   seedSmartFolders(queryClient);
   queryClient.setQueryData(SCAN_QUERY_KEYS.candidates(), { scanCompleted: true, candidates: [] });
   queryClient.setQueryData(SCAN_QUERY_KEYS.last(), buildScanRecord());
@@ -179,9 +178,7 @@ describe("TopBar の検索入力", () => {
   it("作品ページでも検索欄が使える", () => {
     const store = createStore();
     seedAppMode(store, { workPage: "RJ501012" });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-    });
+    const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
     seedSmartFolders(queryClient);
     queryClient.setQueryData(SCAN_QUERY_KEYS.candidates(), { scanCompleted: true, candidates: [] });
     queryClient.setQueryData(SCAN_QUERY_KEYS.last(), buildScanRecord());
@@ -207,9 +204,7 @@ describe("TopBar の検索入力", () => {
     // 作品ページを開く前にライブラリ側で選択していた作品。検索確定はプレビュー文脈を
     // 壊さない設計とし、クリアしない（クリアしてもプレビューが空になるだけで得るものがない）。
     seedLibraryRoute(store, { selectedWorkId: "RJ501011" });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-    });
+    const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
     seedSmartFolders(queryClient);
     queryClient.setQueryData(SCAN_QUERY_KEYS.candidates(), { scanCompleted: true, candidates: [] });
     queryClient.setQueryData(SCAN_QUERY_KEYS.last(), buildScanRecord());
@@ -239,9 +234,7 @@ describe("値一覧の検索語", () => {
     const store = createStore();
     seedAppMode(store, "library");
     seedLibraryRoute(store, { folderId: "by-cv", group: null, q: "foo" });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-    });
+    const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
     seedSmartFolders(queryClient);
     queryClient.setQueryData(SCAN_QUERY_KEYS.candidates(), { scanCompleted: true, candidates: [] });
     queryClient.setQueryData(SCAN_QUERY_KEYS.last(), buildScanRecord());
@@ -267,9 +260,7 @@ describe("スマートフォルダー一覧を取れるまで", () => {
   it("一覧が無い間は検索欄を入力できない", () => {
     const store = createStore();
     seedAppMode(store, "library");
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
-    });
+    const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
     queryClient.setQueryData(SCAN_QUERY_KEYS.candidates(), { scanCompleted: true, candidates: [] });
     queryClient.setQueryData(SCAN_QUERY_KEYS.last(), buildScanRecord());
     queryClient.setQueryData(SCAN_QUERY_KEYS.diagnostics(), buildScanDiagnostics());

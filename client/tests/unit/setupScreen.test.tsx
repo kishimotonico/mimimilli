@@ -1,7 +1,7 @@
 import { act, createElement, useMemo } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../../src/app/App";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
@@ -10,18 +10,14 @@ import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRun
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiError, apiNoContent, mockApi, type ApiMock } from "../helpers/api";
 import { buildSettings } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const SETUP_SETTINGS = buildSettings({ rootFolder: null });
 let api: ApiMock;
 let startReply: unknown;
 
 function renderSetupApp() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: Number.POSITIVE_INFINITY },
-      mutations: { retry: false },
-    },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), SETUP_SETTINGS);
 
   function Wrapper() {

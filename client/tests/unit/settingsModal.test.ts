@@ -4,13 +4,14 @@ import { createElement } from "react";
 import { PresenceWrapper, pressBackdrop, pressEscape } from "./dialogTestUtils";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import SettingsModal from "../../src/features/settings/ui/SettingsModal";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { ApiRequestError } from "../../src/shared/api/http";
 import { mockApi } from "../helpers/api";
 import { buildSettings } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 beforeEach(() => {
   mockApi({
@@ -29,9 +30,7 @@ interface RenderModalOptions {
 function renderModal(options: RenderModalOptions = {}) {
   const onClose = options.onClose ?? vi.fn<() => void>();
   const onChangeFolder = options.onChangeFolder ?? vi.fn<(path: string) => Promise<unknown>>();
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), buildSettings({ rootFolder: "/audio" }));
   const store = createStore();
   render(

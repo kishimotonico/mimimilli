@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { defaultGroupSort, SMART_FOLDER_TEMPLATES, type SmartFolder } from "@mimimilli/shared";
+import { createTestQueryClient } from "./render";
 
 /** groupBy を渡したときの値の並びはそのグループ分けの初期値。明示すれば上書きできる */
 export function buildSmartFolder(overrides: Partial<SmartFolder> = {}): SmartFolder {
@@ -45,7 +46,7 @@ export function seedSmartFolders(
 export function createSmartFolderQueryClient(
   folders: SmartFolder[] = defaultSmartFolders(),
 ): QueryClient {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   seedSmartFolders(queryClient, folders);
   return queryClient;
 }

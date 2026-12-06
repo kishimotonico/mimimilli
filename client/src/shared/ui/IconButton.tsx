@@ -17,7 +17,7 @@ const TONE_CLASS: Record<IconButtonTone, string> = {
   default: "text-ink-1",
   muted: "text-ink-2 hover:text-ink-0",
   faint: "text-ink-3 hover:text-ink-1 focus-visible:text-ink-1",
-  danger: "text-ink-1 hover:text-[var(--state-danger)]",
+  danger: "text-ink-1 hover:text-danger",
 };
 
 // 箱サイズ・角丸・アイコン描画サイズを対で固定し、呼び出し側での二重管理を無くす。

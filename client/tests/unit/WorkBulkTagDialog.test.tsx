@@ -1,20 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { AnimatePresence } from "motion/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { apiError, mockApi, type ApiRoutes } from "../helpers/api";
 import WorkBulkTagDialog from "../../src/widgets/work-list/ui/WorkBulkTagDialog";
+import { createTestQueryClient } from "../helpers/render";
 
-const mocks = vi.hoisted(() => ({
-  counts: vi.fn(),
-  allTags: vi.fn(),
-}));
-
-vi.mock("../../src/entities/work/api", () => ({ getBulkWorkTagCounts: mocks.counts }));
-vi.mock("../../src/entities/tag/api", () => ({ getAllTags: mocks.allTags }));
-
-function setup(onSelect = vi.fn()) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function setup(routes: ApiRoutes, onSelect = vi.fn()) {
+  mockApi({ "GET /api/tags": ["耳かき"], ...routes });
+  const client = createTestQueryClient();
   render(
     <QueryClientProvider client={client}>
       <AnimatePresence>
@@ -25,15 +20,11 @@ function setup(onSelect = vi.fn()) {
   return onSelect;
 }
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.allTags.mockResolvedValue(["耳かき"]);
-});
-
 describe("WorkBulkTagDialog", () => {
   it("件数が確定するまでは既存のタグを選べず、新しいタグは作れる", async () => {
-    mocks.counts.mockReturnValue(new Promise(() => {}));
-    const onSelect = setup();
+    const onSelect = setup({
+      "POST /api/works/bulk/tag-counts": () => new Promise<never>(() => {}),
+    });
     const user = userEvent.setup();
 
     await user.type(screen.getByRole("combobox"), "耳かき");
@@ -47,8 +38,7 @@ describe("WorkBulkTagDialog", () => {
   });
 
   it("件数の取得に失敗したら、既存のタグは選べないままエラーを出す", async () => {
-    mocks.counts.mockRejectedValue(new Error("boom"));
-    setup();
+    setup({ "POST /api/works/bulk/tag-counts": apiError(500, "internal") });
     const user = userEvent.setup();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -62,9 +52,10 @@ describe("WorkBulkTagDialog", () => {
   });
 
   it("全件に付いているタグは選べず、一部のタグは選べる", async () => {
-    mocks.allTags.mockResolvedValue(["耳かき", "囁き"]);
-    mocks.counts.mockResolvedValue({ 耳かき: 2, 囁き: 1 });
-    setup();
+    setup({
+      "GET /api/tags": ["耳かき", "囁き"],
+      "POST /api/works/bulk/tag-counts": { counts: { 耳かき: 2, 囁き: 1 } },
+    });
     const user = userEvent.setup();
 
     await user.type(screen.getByRole("combobox"), "き");

@@ -21,10 +21,10 @@ export default function ScanRuntime() {
   const queryClient = useQueryClient();
   const jotaiStore = useStore();
   const scanJob = useScanJobStore();
-  // dismiss()は発行元（useToastの呼び出し）単位でしか効かないため、終了通知用とエラー用で分ける。
-  const terminalToast = useToast();
-  const errorToast = useToast();
-  const failureToast = useToast();
+  // dismiss()は発行元（useToastの呼び出し）単位でしか効かない。ジョブの終端（中止・完了は通知、失敗はエラー）と、
+  // 接続エラーの状態を分ける。
+  const jobToast = useToast();
+  const connectionToast = useToast();
   const error = useScanJobState((state) => state.error);
   const modalOpen = useAtomValue(scanModalOpenAtom);
 
@@ -32,20 +32,20 @@ export default function ScanRuntime() {
     () =>
       scanJob.subscribeEvents((event) => {
         if (event.type === "started") {
-          errorToast.dismiss();
-          failureToast.dismiss();
-          terminalToast.dismiss();
+          connectionToast.dismiss();
+          jobToast.dismiss();
           return;
         }
         const job = event.job;
         // モーダルが開いている間は、終端の種別をサイドバーの状態欄が知らせる。
         const scanModalOpen = () => jotaiStore.get(scanModalOpenAtom);
         const openModal = () => jotaiStore.set(activeModalAtom, { kind: "scan" });
-        errorToast.dismiss();
-        failureToast.dismiss();
+        // started を経ない終端（既に実行中のジョブへの合流、再接続）でも、前の終端のトーストを残さない
+        connectionToast.dismiss();
+        jobToast.dismiss();
         if (job.status === "cancelled") {
           if (!scanModalOpen()) {
-            terminalToast.show({
+            jobToast.show({
               message: "スキャンを中止しました",
               variant: "info",
               actionLabel: "開く",
@@ -56,7 +56,7 @@ export default function ScanRuntime() {
         }
         if (job.status === "failed") {
           if (!scanModalOpen()) {
-            failureToast.show({
+            jobToast.show({
               message: `スキャンできませんでした（${job.error ?? SCAN_FAILED_FALLBACK_REASON}）`,
               variant: "error",
               actionLabel: "開く",
@@ -95,7 +95,7 @@ export default function ScanRuntime() {
           }
           if (openedAtFinish || scanModalOpen()) return;
           if (scanJob.getState().job?.id !== job.id) return;
-          terminalToast.show({
+          jobToast.show({
             message: changes ? scanChangesMessage(changes) : "スキャン完了",
             variant: "success",
             actionLabel: "開く",
@@ -103,7 +103,7 @@ export default function ScanRuntime() {
           });
         })();
       }),
-    [errorToast, failureToast, jotaiStore, queryClient, scanJob, terminalToast],
+    [connectionToast, jobToast, jotaiStore, queryClient, scanJob],
   );
 
   // 候補は明示的な取得でしか更新されないため、アプリ起動時に一度取得して未登録バッジを揃える。
@@ -121,15 +121,15 @@ export default function ScanRuntime() {
 
   useEffect(() => {
     if (!error) {
-      errorToast.dismiss();
+      connectionToast.dismiss();
       return;
     }
-    errorToast.show({
+    connectionToast.show({
       message: error,
       variant: "error",
       onDismiss: () => scanJob.clearError(),
     });
-  }, [error, errorToast, scanJob]);
+  }, [error, connectionToast, scanJob]);
 
   return modalOpen ? <ScanEntrySeenRecorder /> : null;
 }

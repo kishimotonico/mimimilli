@@ -1,11 +1,15 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { useQuery } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useResumePersistenceController } from "../../src/features/player/model/useResumePersistence";
 import { PlayerController } from "../../src/entities/player/model/playerController";
 import { resolveResume } from "../../src/entities/player/model/resolveResume";
-import type { ResolvedTrack, Track } from "../../src/entities/work/model";
-import { apiNoContent, mockApi, type ApiMock } from "../helpers/api";
+import type { ResolvedTrack, Track, Work } from "../../src/entities/work/model";
+import { apiError, apiNoContent, mockApi, type ApiMock } from "../helpers/api";
+import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { buildWork, buildWorkListItem, testUuid } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
+import { providersWrapper } from "../helpers/render";
 
 const RESUME_ROUTE = "POST /api/works/:id/resume";
 let api: ApiMock;
@@ -32,6 +36,12 @@ function loadedController() {
     },
   });
   return controller;
+}
+
+function queryWrapper() {
+  const queryClient = createTestQueryClient();
+  const wrapper = providersWrapper({ queryClient });
+  return { queryClient, wrapper };
 }
 
 function options() {
@@ -87,15 +97,20 @@ describe("resume persistence port", () => {
         });
       },
     });
-    const { result } = renderHook(() => useResumePersistenceController(options()));
+    const { wrapper } = queryWrapper();
+    const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
 
     act(() => {
-      result.current.saveCurrentResume(75);
-      result.current.enqueueResumeSave("work-1", {
-        playlistId,
-        trackId: track.id,
-        offsetSec: 0,
-      });
+      result.current.saveCurrentResume("flush", 75);
+      result.current.enqueueResumeSave(
+        "work-1",
+        {
+          playlistId,
+          trackId: track.id,
+          offsetSec: 0,
+        },
+        "completed",
+      );
     });
     expect(api.requestsTo(RESUME_ROUTE)).toHaveLength(1);
 
@@ -104,5 +119,80 @@ describe("resume persistence port", () => {
     const lastSave = api.requestsTo(RESUME_ROUTE)[1];
     expect(lastSave?.params.id).toBe("work-1");
     expect(lastSave?.body).toEqual({ playlistId, trackId: track.id, offsetSec: 0 });
+  });
+
+  it("保存が成功したら、作品の詳細の resume を保存した値へ差し替える", async () => {
+    const { queryClient, wrapper } = queryWrapper();
+    queryClient.setQueryData(
+      WORK_QUERY_KEYS.detail("work-1"),
+      buildWork({ id: "work-1", resume: null }),
+    );
+    const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
+
+    await act(() =>
+      result.current.enqueueResumeSave(
+        "work-1",
+        { playlistId, trackId: track.id, offsetSec: 12 },
+        "pause",
+      ),
+    );
+
+    expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail("work-1"))?.resume).toEqual({
+      playlistId,
+      trackId: track.id,
+      offsetSec: 12,
+    });
+  });
+
+  it("5秒ごとの interval 保存は成功しても詳細を差し替えず stale にするだけで、描き直さない。pause の保存は差し替える", async () => {
+    const { queryClient, wrapper } = queryWrapper();
+    const detail = buildWork({ id: "work-1", resume: null });
+    queryClient.setQueryData(WORK_QUERY_KEYS.detail("work-1"), detail);
+    let renders = 0;
+    renderHook(
+      () => {
+        renders += 1;
+        return useQuery({
+          queryKey: WORK_QUERY_KEYS.detail("work-1"),
+          queryFn: () => detail,
+          staleTime: Infinity,
+        }).data?.title;
+      },
+      { wrapper },
+    );
+    const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
+    const resume = { playlistId, trackId: track.id, offsetSec: 12 };
+    const rendersBefore = renders;
+
+    await act(() => result.current.enqueueResumeSave("work-1", resume, "interval"));
+    expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail("work-1"))).toBe(detail);
+    expect(queryClient.getQueryState(WORK_QUERY_KEYS.detail("work-1"))?.isInvalidated).toBe(true);
+    expect(renders).toBe(rendersBefore);
+    expect(api.requestsTo(RESUME_ROUTE)).toHaveLength(1);
+
+    await act(() => result.current.enqueueResumeSave("work-1", resume, "pause"));
+    expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail("work-1"))?.resume).toEqual(
+      resume,
+    );
+  });
+
+  it("保存が失敗したら、作品の詳細は変えない", async () => {
+    api = mockApi({ [RESUME_ROUTE]: () => apiError(500, "internal", "失敗") });
+    const { queryClient, wrapper } = queryWrapper();
+    queryClient.setQueryData(
+      WORK_QUERY_KEYS.detail("work-1"),
+      buildWork({ id: "work-1", resume: null }),
+    );
+    const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
+
+    await act(() =>
+      result.current.enqueueResumeSave(
+        "work-1",
+        { playlistId, trackId: track.id, offsetSec: 12 },
+        "pause",
+      ),
+    );
+
+    expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail("work-1"))?.resume).toBeNull();
   });
 });

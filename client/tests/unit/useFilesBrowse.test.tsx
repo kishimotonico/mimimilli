@@ -4,13 +4,14 @@
 import { createElement } from "react";
 import { renderHook, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { workspacePath, type FsEntry } from "@mimimilli/shared";
 import { useFilesBrowse } from "../../src/features/files/model/useFilesBrowse";
 import { selectFilesEntryAtom } from "../../src/features/files/model/filesNavigationActions";
 import { mockApi } from "../helpers/api";
 import { buildFsEntry, buildFsListing } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 function entry(overrides: Parameters<typeof buildFsEntry>[0]): FsEntry {
   return buildFsEntry({ size: 0, fileType: "", mediaKind: null, preview: null, ...overrides });
@@ -31,7 +32,7 @@ const childAudio = entry({
 });
 
 function renderBrowse() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   const store = createStore();
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     createElement(

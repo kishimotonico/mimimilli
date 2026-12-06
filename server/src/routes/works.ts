@@ -17,6 +17,7 @@ import {
   identityConflictReassignBodySchema,
   workRegisterPreviewQuerySchema,
   workProjectionBodySchema,
+  lastPlayedResponseSchema,
   workCreateResponseSchema,
   workSourceMutationResultSchema,
   workSourcePatchSchema,
@@ -208,9 +209,9 @@ export function worksRoute(adapter: DataAdapter): Hono {
   });
 
   app.post("/works/:id/last-played", async (c) => {
-    const ok = await adapter.touchLastPlayed(c.req.param("id"));
-    if (!ok) notFound(`作品が見つかりません: ${c.req.param("id")}`);
-    return c.body(null, 204);
+    const lastPlayedAt = await adapter.touchLastPlayed(c.req.param("id"));
+    if (lastPlayedAt === null) notFound(`作品が見つかりません: ${c.req.param("id")}`);
+    return c.json(lastPlayedResponseSchema.parse({ lastPlayedAt }));
   });
 
   app.delete("/works/:id/play-history", async (c) => {

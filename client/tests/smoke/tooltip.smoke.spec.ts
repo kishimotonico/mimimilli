@@ -33,6 +33,7 @@ test("ツールチップ: 層のトリガーでは、層を開いたあと戻っ
   page,
 }) => {
   const tracker = trackErrors(page);
+  await page.clock.install();
   await openApp(page);
 
   const trigger = page.getByRole("button", { name: "ソート", exact: true });
@@ -45,14 +46,14 @@ test("ツールチップ: 層のトリガーでは、層を開いたあと戻っ
 
   await page.getByRole("button", { name: "リスト", exact: true }).hover();
   await trigger.hover();
-  await page.waitForTimeout(700);
+  await page.clock.runFor(1000);
   await expect(tooltip(page)).toHaveCount(0);
 
   await page.mouse.move(600, 400);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toBeHidden();
   await expect(trigger).toBeFocused();
-  await page.waitForTimeout(700);
+  await page.clock.runFor(1000);
   await expect(tooltip(page)).toHaveCount(0);
 
   assertNoErrors(tracker);

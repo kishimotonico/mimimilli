@@ -4,7 +4,7 @@ import type { WorkListItem, WorkspacePath } from "@mimimilli/shared";
 import NewWorkRow from "../../src/features/scan/ui/scanModal/newWorks/NewWorkRow";
 import type { InlineTitleEdit } from "../../src/features/scan/ui/scanModal/newWorks/useInlineTitleEdit";
 
-vi.mock("../../src/entities/work/ui/SourceProjectionNotice", () => ({
+vi.mock(import("../../src/entities/work/ui/SourceProjectionNotice"), () => ({
   SourceProjectionNotice: () => null,
 }));
 

@@ -22,9 +22,21 @@ async function play(harness: ContractHarness, key: string) {
   const resume = { playlistId: playlist.id, trackId: playlist.tracks[0].id, offsetSec: 0.5 };
   const id = harness.workId(key);
   assert.equal((await harness.send("POST", `/api/works/${id}/resume`, resume)).status, 204);
-  assert.equal((await harness.send("POST", `/api/works/${id}/last-played`)).status, 204);
+  assert.equal((await harness.send("POST", `/api/works/${id}/last-played`)).status, 200);
   return resume;
 }
+
+contract("last-played の応答は、保存した最終再生日時そのもの", async (harness) => {
+  const id = harness.workId("played");
+
+  const touched = await harness.send("POST", `/api/works/${id}/last-played`);
+
+  assert.equal(touched.status, 200);
+  assert.equal(typeof touched.body.lastPlayedAt, "string");
+  assert.equal((await detail(harness, "played")).lastPlayedAt, touched.body.lastPlayedAt);
+  const missing = await harness.send("POST", `/api/works/${crypto.randomUUID()}/last-played`);
+  assert.equal(missing.status, 404);
+});
 
 contract("再生履歴を消すと再開位置と最後に再生が空になり、消す前の値を返す", async (harness) => {
   const resume = await play(harness, "played");

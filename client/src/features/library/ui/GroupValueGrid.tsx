@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import type { GroupValueItem } from "@mimimilli/shared";
 import type { GroupValueHierarchyRow, GroupValueValueRow } from "../model/groupValueHierarchy";
 import { GRID_COLUMN_GAP } from "../../../shared/lib/gridSizing";
@@ -84,10 +84,11 @@ export default function GroupValueGrid({
   // roving tabindexの現在位置。値の選択は多重（タグ集合）で「現在の1件」が無いため、
   // 作品グリッド（選択作品を対象にする）とは異なり、フォーカス移動
   // だけで独立管理する。
-  const [activeIndex, setActiveIndex] = useState(-1);
-  useEffect(() => {
-    setActiveIndex(-1);
-  }, [resetKey]);
+  const [activeState, setActiveState] = useState({ key: resetKey, index: -1 });
+  // 切り替わったら描画中に -1 へ書き換える。ここで読むだけだと、A→B→A で前の位置が戻る
+  if (activeState.key !== resetKey) setActiveState({ key: resetKey, index: -1 });
+  const activeIndex = activeState.index;
+  const setActiveIndex = (index: number) => setActiveState({ key: resetKey, index });
   const rovingIndex = useRovingIndex({
     itemCount: items.length,
     targetIndex: activeIndex >= 0 ? activeIndex : null,

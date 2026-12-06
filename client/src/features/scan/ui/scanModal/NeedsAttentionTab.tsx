@@ -74,7 +74,7 @@ export default function NeedsAttentionTab({ onOpenFiles, onOpenWorkPage }: Needs
               role="cell"
               className={cn(
                 "whitespace-nowrap font-medium leading-[26px]",
-                isFixable(row) ? "text-[var(--state-danger)]" : "text-ink-1",
+                isFixable(row) ? "text-danger" : "text-ink-1",
               )}
             >
               {KIND_LABEL[row.kind]}

@@ -1,7 +1,7 @@
 import { createElement, useMemo } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../src/app/App";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
@@ -20,6 +20,7 @@ import { workspacePath, type Settings } from "@mimimilli/shared";
 import { mockApi, type ApiMock } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { buildScanRecord, buildSettings } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 const DLSITE_JOB_START_ROUTE = "POST /api/dlsite/jobs";
 const DLSITE_JOB_CURRENT_ROUTE = "GET /api/dlsite/jobs/current";
@@ -36,12 +37,7 @@ function settingsOf(
 }
 
 function renderAppWithSettings(settings: Settings) {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, staleTime: Number.POSITIVE_INFINITY },
-      mutations: { retry: false },
-    },
-  });
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
   const store = createStore();
 

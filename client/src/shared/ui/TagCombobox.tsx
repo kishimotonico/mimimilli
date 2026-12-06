@@ -18,22 +18,46 @@ export type TagComboboxOption =
   | { kind: "suggestion"; value: string }
   | { kind: "create"; value: string };
 
-export interface GetTagComboboxOptionsParams {
-  excludeTags?: string[];
-  limit?: number;
-  canCreate?: (tag: string) => boolean;
+const DEFAULT_LIMIT = 8;
+const NO_TAGS: readonly string[] = [];
+
+interface TagIndexEntry {
+  /** 候補の表記（前後の空白を除いたもの） */
+  tag: string;
+  normalized: NormalizedTag;
+  /** 部分一致の照合に使う小文字 */
+  lower: string;
 }
 
-const DEFAULT_LIMIT = 8;
+/** 候補を、空・正規化できないもの・正規化後の重複（先に出た表記を残す）を除いて索引にする。入力のたびに作り直さない */
+export function buildTagIndex(suggestions: readonly string[]): TagIndexEntry[] {
+  const seen = new Set<NormalizedTag>();
+  const index: TagIndexEntry[] = [];
+  for (const suggestion of suggestions) {
+    const tag = suggestion.trim();
+    if (tag.length === 0) continue;
+    const normalized = normalizeTag(tag);
+    if (normalized === null || seen.has(normalized)) continue;
+    seen.add(normalized);
+    index.push({ tag, normalized, lower: normalized.toLowerCase() });
+  }
+  return index;
+}
 
-export function getTagComboboxOptions(
+export function normalizedTagSet(tags: readonly string[]): Set<NormalizedTag> {
+  const set = new Set<NormalizedTag>();
+  for (const tag of tags) {
+    const normalized = normalizeTag(tag);
+    if (normalized !== null) set.add(normalized);
+  }
+  return set;
+}
+
+export function matchTagOptions(
+  index: readonly TagIndexEntry[],
+  excluded: ReadonlySet<NormalizedTag>,
   input: string,
-  suggestions: string[],
-  {
-    excludeTags = [],
-    limit = DEFAULT_LIMIT,
-    canCreate = () => true,
-  }: GetTagComboboxOptionsParams = {},
+  limit = DEFAULT_LIMIT,
 ): TagComboboxOption[] {
   const query = input.trim();
   if (query.length === 0) return [];
@@ -41,48 +65,29 @@ export function getTagComboboxOptions(
   const normalizedQuery = normalizeTag(query);
   if (normalizedQuery === null) return [];
 
-  const excluded = new Set(
-    excludeTags.map(normalizeTag).filter((t): t is NonNullable<typeof t> => t !== null),
-  );
-  const seen = new Set<NormalizedTag>();
-  const matchedSuggestions: TagComboboxOption[] = [];
+  const lowerQuery = normalizedQuery.toLowerCase();
+  const matched: TagComboboxOption[] = [];
   let hasExactMatch = excluded.has(normalizedQuery);
 
-  for (const suggestion of suggestions) {
-    const tag = suggestion.trim();
-    if (tag.length === 0) continue;
-
-    const normalized = normalizeTag(tag);
-    if (normalized === null) continue;
-    if (seen.has(normalized)) continue;
-    seen.add(normalized);
-
+  for (const { tag, normalized, lower } of index) {
     if (normalized === normalizedQuery) hasExactMatch = true;
     if (excluded.has(normalized)) continue;
-    if (!normalized.toLowerCase().includes(normalizedQuery.toLowerCase())) continue;
-
-    if (matchedSuggestions.length < limit) {
-      matchedSuggestions.push({ kind: "suggestion", value: tag });
-    }
+    if (!lower.includes(lowerQuery)) continue;
+    if (matched.length < limit) matched.push({ kind: "suggestion", value: tag });
   }
 
-  if (!hasExactMatch && canCreate(query)) {
-    return [...matchedSuggestions, { kind: "create", value: query }];
-  }
-
-  return matchedSuggestions;
+  return hasExactMatch ? matched : [...matched, { kind: "create", value: query }];
 }
 
 export interface TagComboboxProps {
-  suggestions: string[];
-  excludeTags?: string[];
+  suggestions: readonly string[];
+  excludeTags?: readonly string[];
   disabled?: boolean;
   focusOnMount?: boolean;
   placeholder?: string;
   label?: string;
   /** px指定の固定幅、または親要素いっぱいに広げる "full"（狭幅レイアウト用） */
   width?: number | "full";
-  canCreate?: (tag: string) => boolean;
   /** 候補ごとの右端の注記（キーは候補のタグ）。disabled の候補は選べない */
   annotate?: (tag: string) => { note: string; disabled?: boolean } | null;
   /** 未一致の入力を候補末尾に添えるラベル。既定「新規作成」。呼び出し文脈によっては
@@ -103,13 +108,12 @@ interface ListItem {
 
 export default function TagCombobox({
   suggestions,
-  excludeTags = [],
+  excludeTags = NO_TAGS,
   disabled = false,
   focusOnMount = false,
   placeholder = "タグを追加",
   label = "追加するタグ",
   width = 220,
-  canCreate,
   annotate,
   createLabel = "新規作成",
   onSelect,
@@ -120,9 +124,13 @@ export default function TagCombobox({
   const [input, setInput] = useState("");
   const [wantOpen, setWantOpen] = useState(false);
 
+  // 候補の正規化と除外タグの集合は、入力のたびではなく候補・除外タグが変わったときだけ作る
+  const index = useMemo(() => buildTagIndex(suggestions), [suggestions]);
+  const excluded = useMemo(() => normalizedTagSet(excludeTags), [excludeTags]);
+
   const items = useMemo<ListItem[]>(
     () =>
-      getTagComboboxOptions(input, suggestions, { excludeTags, canCreate }).map((option) => {
+      matchTagOptions(index, excluded, input).map((option) => {
         const annotation = option.kind === "suggestion" ? annotate?.(option.value) : null;
         return {
           value: `${option.kind}:${option.value}`,
@@ -132,7 +140,7 @@ export default function TagCombobox({
           disabled: annotation?.disabled,
         };
       }),
-    [annotate, canCreate, excludeTags, input, suggestions],
+    [annotate, excluded, index, input],
   );
   const collection = useMemo(
     () => createListCollection({ items, isItemDisabled: (item) => item.disabled === true }),

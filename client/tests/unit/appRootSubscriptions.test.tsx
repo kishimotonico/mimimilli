@@ -21,6 +21,7 @@ import { mockApi } from "../helpers/api";
 import { buildScanRecord, buildSettings, buildWorkListItem } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
 import { defaultSmartFolders } from "../helpers/smartFolders";
+import { createTestQueryClient } from "../helpers/render";
 
 let appShellCallCount = 0;
 let jotaiProbeRenderCount = 0;
@@ -74,22 +75,15 @@ function seedQueryCache(queryClient: QueryClient) {
   queryClient.setQueryData(SMART_FOLDER_QUERY_KEYS.all(), defaultSmartFolders());
 }
 
-function createTestQueryClient() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        staleTime: Number.POSITIVE_INFINITY,
-      },
-    },
-  });
+function createSeededQueryClient() {
+  const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   seedQueryCache(queryClient);
   return queryClient;
 }
 
 function renderApp() {
   mockApi({ "GET /api/scan/candidates": { scanCompleted: true, candidates: [] } });
-  const queryClient = createTestQueryClient();
+  const queryClient = createSeededQueryClient();
   const store = createStore();
   const scanJob = createFakeScanJobStore();
   store.set(scanJobStoreAtom, scanJob);

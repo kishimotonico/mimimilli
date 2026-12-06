@@ -526,8 +526,8 @@ export function createWorkMethods(deps: {
       return user.saveResume(id, body);
     },
 
-    async touchLastPlayed(id: string): Promise<boolean> {
-      if (!catalog.workExists(id)) return false;
+    async touchLastPlayed(id: string): Promise<string | null> {
+      if (!catalog.workExists(id)) return null;
       return user.touchLastPlayed(id);
     },
 

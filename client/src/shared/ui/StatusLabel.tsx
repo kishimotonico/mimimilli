@@ -8,7 +8,7 @@ export type StatusTone = "done" | "work" | "attention" | "none";
 const TONE_CLASS: Record<StatusTone, string> = {
   done: "text-[var(--state-success)]",
   work: "text-ink-2",
-  attention: "text-[var(--state-danger)]",
+  attention: "text-danger",
   none: "",
 };
 

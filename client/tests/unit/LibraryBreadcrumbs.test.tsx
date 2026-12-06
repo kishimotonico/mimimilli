@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import LibraryBreadcrumbs from "../../src/features/library/ui/LibraryBreadcrumbs";
 import type { LibraryViewState } from "../../src/entities/library/model/libraryViewState";
@@ -12,6 +12,7 @@ import { buildGroupValueItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
 import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
+import { createTestQueryClient } from "../helpers/render";
 
 beforeEach(() => {
   mockApi({ "GET /api/tag-prefixes": [] });
@@ -23,7 +24,7 @@ afterEach(() => {
 });
 
 function breadcrumbsElement(state: LibraryViewState, actions: LibraryActions) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   return createElement(
     QueryClientProvider,
     { client: queryClient },

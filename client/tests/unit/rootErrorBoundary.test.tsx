@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RootErrorBoundary from "../../src/app/RootErrorBoundary";
 import { useRootFolder } from "../../src/entities/settings/useSettingsQuery";
 import { silenceConsoleError } from "../helpers/console";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
+import { createTestQueryClient } from "../helpers/render";
 
 function ThrowingChild({ message }: { message: string }): never {
   throw new Error(message);
@@ -17,7 +18,7 @@ function RootFolderReader() {
 }
 
 function renderWithMissingRootFolder() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), {
     rootFolder: null,
     lastScanTime: null,

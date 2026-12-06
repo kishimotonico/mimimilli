@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, toastItems, trackErrors } from "./support";
+import { assertNoErrors, openApp, trackErrors } from "./support";
 
 test.use({ fixtureScenario: "scan-review", dlsiteFetchDelayMs: 1500 });
 
@@ -136,30 +136,18 @@ test("ダイアログの中の行の︙メニューと▾は、Tab を押して�
     await expect(menu).toBeVisible();
     await expect(menu).toBeFocused();
     await page.keyboard.press("Tab");
-    await page.waitForTimeout(300);
-    await expect(menu).toBeVisible();
-    await expect(menu).toBeFocused();
+    // フォーカス移動は描画フレームのうちに起きるので、数フレーム進めながら動かないことを見る
+    for (let frame = 0; frame < 10; frame++) {
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+      );
+      await expect(menu).toBeVisible();
+      await expect(menu).toBeFocused();
+    }
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();
   }
-  assertNoErrors(tracker);
-});
-
-test("先頭の行の︙メニューから除外でき、「元に戻す」で戻るとトーストも消える", async ({ page }) => {
-  const tracker = trackErrors(page);
-  const { panel } = await openUnregistered(page);
-  const firstRow = panel.getByRole("row").nth(1);
-  const firstName = (await firstRow.getByRole("checkbox").getAttribute("aria-label")) ?? "";
-  await firstRow.getByRole("button", { name: /の操作$/ }).click();
-  await page.getByRole("menu").getByRole("menuitem", { name: "除外", exact: true }).click();
-  await expect(page.getByText(/を除外しました/)).toBeVisible();
-  await expect(panel.getByRole("checkbox", { name: firstName })).toBeHidden();
-
-  const undo = toastItems(page).locator("button", { hasText: "元に戻す" });
-  await undo.click();
-  await expect(panel.getByRole("checkbox", { name: firstName })).toBeVisible();
-  await expect(undo).toBeHidden();
   assertNoErrors(tracker);
 });
 

@@ -1,5 +1,5 @@
 import type { WorkspacePath } from "@mimimilli/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Tabs } from "@ark-ui/react/tabs";
 import { useQuery } from "@tanstack/react-query";
@@ -27,6 +27,8 @@ import { useNeedsAttentionRows } from "../model/useNeedsAttentionRows";
 import {
   computeScanTabCounts,
   landingTab,
+  settleActiveTab,
+  type ActiveTabState,
   type ScanTabCounts,
   type ScanTabPending,
 } from "./scanModal/scanTabs";
@@ -167,31 +169,18 @@ function useActiveTab(
   pending: ScanTabPending,
 ): [ScanTabKey | null, (tab: ScanTabKey) => void] {
   const landing = landingTab(counts, pending);
-  const [tab, setTab] = useState<ScanTabKey | null>(landing);
   const refreshed = useAtomValue(scanResultsRefreshedAtom);
-  const seenRefreshed = useRef(refreshed);
+  const [state, setState] = useState<ActiveTabState>(() => ({
+    tab: landing,
+    seenRefreshed: refreshed,
+    moveNeeded: false,
+  }));
+  const settled = settleActiveTab(state, { landing, counts, refreshed });
+  if (settled !== state) setState(settled);
 
-  useEffect(() => {
-    if (tab === null && landing !== null) setTab(landing);
-  }, [tab, landing]);
-
-  // 完了を見たとき今のタブが空なら、着地が決まった時点で移る（先頭側のタブの件数が読み込み中で着地が決まらないあいだも移動を落とさない）
-  const [moveNeeded, setMoveNeeded] = useState(false);
-  const selectTab = useCallback((next: ScanTabKey) => {
-    setMoveNeeded(false);
-    setTab(next);
+  const selectTab = useCallback((tab: ScanTabKey) => {
+    setState((previous) => ({ ...previous, tab, moveNeeded: false }));
   }, []);
-  useEffect(() => {
-    if (seenRefreshed.current === refreshed) return;
-    seenRefreshed.current = refreshed;
-    if (tab !== null && counts[tab] === 0) setMoveNeeded(true);
-  }, [refreshed, tab, counts]);
 
-  useEffect(() => {
-    if (!moveNeeded || landing === null) return;
-    setMoveNeeded(false);
-    if (tab !== null && counts[tab] === 0) setTab(landing);
-  }, [moveNeeded, landing, tab, counts]);
-
-  return [tab, selectTab];
+  return [settled.tab, selectTab];
 }

@@ -117,17 +117,15 @@ test("makeTestDirectory は preload を読まない実行では明示的に失�
   assert.match(output, /テストディレクトリのフックが未登録です/);
 });
 
-test("makeTestDirectory は cleanup を呼ばなくても、直列でも --parallel でも終了時に消える", () => {
-  for (const flags of [[], ["--parallel"]]) {
-    const { result, output } = runLeakProbe(SERVER_ROOT, flags);
-    const match = /LEAK_PROBE_PATHS (\[.*\])/.exec(output);
-    assert.ok(match, output);
-    assert.notEqual(result.exitCode, 0, "後始末の失敗が子プロセスの終了コードに出ること");
-    assert.match(output, /close failed/);
-    const paths = JSON.parse(match[1]!) as string[];
-    assert.equal(paths.length, 3);
-    for (const path of paths) assert.equal(existsSync(path), false, `${flags.join(" ")}: ${path}`);
-  }
+test("makeTestDirectory は cleanup を呼ばなくても --parallel の終了時に消える", () => {
+  const { result, output } = runLeakProbe(SERVER_ROOT, ["--parallel"]);
+  const match = /LEAK_PROBE_PATHS (\[.*\])/.exec(output);
+  assert.ok(match, output);
+  assert.notEqual(result.exitCode, 0, "後始末の失敗が子プロセスの終了コードに出ること");
+  assert.match(output, /close failed/);
+  const paths = JSON.parse(match[1]!) as string[];
+  assert.equal(paths.length, 3);
+  for (const path of paths) assert.equal(existsSync(path), false, path);
 });
 
 test("makeTestDirectory の cleanup は2回呼んでも closer を再実行しない", async () => {

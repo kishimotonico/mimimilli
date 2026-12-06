@@ -1,18 +1,19 @@
 // 値一覧の値と件数は、今のチップと検索語をかけた母集団で数える（ADR-0041）。
 import { createElement, type ReactNode } from "react";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useLibrarySupportingQueries } from "../../src/features/library/model/useLibraryQueries";
 import { buildWorksView } from "./fixtures/libraryNav";
 import { groupsQueryOf, mockApi, type ApiRequest } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
+import { createTestQueryClient } from "../helpers/render";
 
 const KEY = "GET /api/smart-folders/:id/groups";
 
 function wrapper({ children }: { children: ReactNode }) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   return createElement(QueryClientProvider, { client: queryClient }, children);
 }
 

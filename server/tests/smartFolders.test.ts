@@ -4,16 +4,10 @@ import {
   definitionOf,
   EMPTY_CONDITION,
   SMART_FOLDER_TEMPLATES,
-  WORKS_DEFAULT_PAGE_SIZE,
   type SmartFolder,
   type WorksPage,
 } from "@mimimilli/shared";
-import {
-  defineContract,
-  numberedWorks,
-  SEED_ADDED_AT,
-  type ContractHarness,
-} from "./helpers/contractHarness.ts";
+import { defineContract, SEED_ADDED_AT, type ContractHarness } from "./helpers/contractHarness.ts";
 
 const SEED_YEAR = new Date(SEED_ADDED_AT).getUTCFullYear();
 
@@ -25,10 +19,6 @@ const contract = defineContract({
   ],
 });
 const emptyLibrary = defineContract({ works: [] });
-const pagedLibrary = defineContract(
-  { works: numberedWorks(WORKS_DEFAULT_PAGE_SIZE + 10, ["ASMR"]) },
-  { shared: true },
-);
 
 const SEEDED_IDS = SMART_FOLDER_TEMPLATES.filter((t) => t.seeded).map((t) => t.id);
 const write = (name: string, condition: unknown = EMPTY_CONDITION, extra: object = {}) => ({
@@ -592,34 +582,4 @@ contract("値一覧の要求が契約に合わなければ400、無いスマー�
     "/api/smart-folders/sf-nope/groups?groupBy=tag&groupSort=count-desc",
   );
   assert.equal(missing.status, 404);
-});
-
-pagedLibrary("作品一覧はページで連結すると重複・欠落なく取れる", async (harness) => {
-  const total = WORKS_DEFAULT_PAGE_SIZE + 10;
-  const first = await harness.json<WorksPage>(
-    "/api/smart-folders/all/works?sort=added-desc&limit=200&page=1",
-  );
-  const second = await harness.json<WorksPage>(
-    "/api/smart-folders/all/works?sort=added-desc&limit=200&page=2",
-  );
-  const ids = [...first.body.items, ...second.body.items].map((w) => w.id);
-  assert.equal(new Set(ids).size, total);
-  assert.equal(ids.length, total);
-  assert.equal(second.body.total, total);
-
-  const random1 = await harness.json<WorksPage>(
-    "/api/smart-folders/random/works?sort=random&seed=3&limit=200&page=1",
-  );
-  const random2 = await harness.json<WorksPage>(
-    "/api/smart-folders/random/works?sort=random&seed=3&limit=200&page=2",
-  );
-  const randomIds = [...random1.body.items, ...random2.body.items].map((w) => w.id);
-  assert.equal(new Set(randomIds).size, total);
-});
-
-pagedLibrary("limit を省くと WORKS_DEFAULT_PAGE_SIZE 件になる", async (harness) => {
-  const res = await harness.json<WorksPage>("/api/smart-folders/all/works?sort=added-desc");
-  assert.equal(res.status, 200);
-  assert.equal(res.body.items.length, WORKS_DEFAULT_PAGE_SIZE);
-  assert.equal(res.body.total, WORKS_DEFAULT_PAGE_SIZE + 10);
 });

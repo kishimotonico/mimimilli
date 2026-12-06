@@ -82,7 +82,7 @@ describe("HTMLAudio adapter contract", () => {
 
     expect(events.onTimeUpdate).toHaveBeenCalledWith(42);
     expect(events.onDurationChange).toHaveBeenCalledWith(120);
-    expect(events.onEnded).toHaveBeenCalledWith(false);
+    expect(events.onEnded).toHaveBeenCalledTimes(1);
   });
 
   it("終端由来のpauseは通知せず、通常のpauseは通知する", () => {

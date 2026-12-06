@@ -3,7 +3,7 @@
 import { createElement, Fragment, useMemo } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
 import GlobalToast from "../../src/app/ui/GlobalToast";
@@ -11,6 +11,7 @@ import { scanJobStoreAtom } from "../../src/entities/scan/model/scanJobStore";
 import { scanEntrySeenAtom } from "../../src/features/scan/model/scanEntrySeen";
 import { activeModalAtom } from "../../src/shared/model/activeModalAtom";
 import { toastRequests } from "../helpers/toasts";
+import { settle } from "../helpers/settle";
 import type { ScanJobEvent } from "@mimimilli/shared";
 import { apiError, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
@@ -20,6 +21,7 @@ import {
   buildScanRecord,
   buildWorksPage,
 } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
 
 /** 現在表示中のerror variantトーストのメッセージ。無ければnull。 */
 function getErrorToastMessage(): string | null {
@@ -60,7 +62,7 @@ const CHANGES_ROUTES = {
 const UNSTRUCTURED_FAILURE = () => new Response("開始できませんでした", { status: 500 });
 
 function renderRuntime() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createTestQueryClient();
   const store = createStore();
 
   function Wrapper() {
@@ -338,9 +340,7 @@ describe("ScanRuntime", () => {
           "スキャンできませんでした（フォルダーが見つかりません）",
         ),
       );
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
+      await settle();
       expect(getErrorToastMessage()).toBe("スキャンできませんでした（フォルダーが見つかりません）");
     });
 
@@ -349,6 +349,7 @@ describe("ScanRuntime", () => {
       const lastGate = new Promise<void>((resolve) => {
         releaseLast = resolve;
       });
+      let lastServed = false;
       let posts = 0;
       const { store, source } = await startAndGetSource(
         {
@@ -362,6 +363,7 @@ describe("ScanRuntime", () => {
           }),
           "GET /api/scan/last": async () => {
             await lastGate;
+            lastServed = true;
             return buildScanRecord();
           },
         },
@@ -376,9 +378,9 @@ describe("ScanRuntime", () => {
         await store.get(scanJobStoreAtom).start();
       });
       releaseLast();
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      });
+      // 完了の確定の応答が返ったあとで、完了トーストが出ないことを見る
+      await waitFor(() => expect(lastServed).toBe(true));
+      await settle();
 
       expect(screen.queryByText(/^スキャン完了/)).toBeNull();
     });

@@ -7,6 +7,7 @@ import { smartFolderDialogAtom } from "../../src/features/library/model/atoms";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import SmartFolderDialogHost from "../../src/features/library/ui/SmartFolderDialogHost";
 import { apiError, mockApi } from "../helpers/api";
+import { settle } from "../helpers/settle";
 import { pressBackdrop, pressEscape } from "./dialogTestUtils";
 import { buildTagPrefix } from "../helpers/builders";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
@@ -153,9 +154,7 @@ describe("作成のあとの一覧の再取得が失敗したとき", () => {
     await user.click(await screen.findByRole("button", { name: "保存" }));
 
     await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
+    await settle();
     expect(store.get(libraryRouteAtom).folderId).toBe(folderA.id);
   });
 });

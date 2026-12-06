@@ -520,7 +520,7 @@ test("POST /works: 別パスのライブ作品と同一IDの孤立メタ復元�
   const lastPlayedRes = await app.request(`/api/works/${existingWork.id}/last-played`, {
     method: "POST",
   });
-  assert.equal(lastPlayedRes.status, 204);
+  assert.equal(lastPlayedRes.status, 200);
   const beforeExisting = await (await app.request(`/api/works/${existingWork.id}`)).json();
   assert.ok(beforeExisting.lastPlayedAt);
 
@@ -598,7 +598,7 @@ test("POST /works: missing の同一IDを別パスから復元すると再接続
   const lastPlayedRes = await app.request(`/api/works/${existingWork.id}/last-played`, {
     method: "POST",
   });
-  assert.equal(lastPlayedRes.status, 204);
+  assert.equal(lastPlayedRes.status, 200);
   const before = await (await app.request(`/api/works/${existingWork.id}`)).json();
   assert.ok(before.lastPlayedAt);
 

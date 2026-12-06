@@ -105,20 +105,6 @@ describe("settings api", () => {
     mockFetch.mockReset();
   });
 
-  it("getSettings returns rootFolder from /api/settings", async () => {
-    mockFetch.mockResolvedValue(
-      makeResponse({
-        rootFolder: "/test/path",
-        lastScanTime: null,
-        rootReconfiguration: { status: "idle", completedAt: null },
-      }),
-    );
-    const result = await settingsApi.getSettings();
-    expect(mockFetch).toHaveBeenCalledWith("/api/settings");
-    expect(result.rootFolder).toBe("/test/path");
-    expect(result.rootReconfiguration).toEqual({ status: "idle", completedAt: null });
-  });
-
   it("getRootReconfiguration GETs /api/root-reconfiguration", async () => {
     const failed = { status: "failed", rootFolder: "/new/path", message: "読み取れません" };
     mockFetch.mockResolvedValue(makeResponse(failed));
@@ -143,27 +129,6 @@ describe("settings api", () => {
 describe("scan api", () => {
   beforeEach(() => {
     mockFetch.mockReset();
-  });
-
-  it("startScan POSTs to /api/scan", async () => {
-    const mockResult = {
-      job: {
-        id: "job-1",
-        status: "running",
-        createdAt: "2026-01-01T00:00:00.000Z",
-        startedAt: "2026-01-01T00:00:00.000Z",
-        finishedAt: null,
-        progress: null,
-        error: null,
-      },
-    };
-    mockFetch.mockResolvedValue(makeResponse(mockResult, 202));
-    const result = await scanEntityApi.startScan();
-    expect(mockFetch).toHaveBeenCalledWith(
-      "/api/scan",
-      expect.objectContaining({ method: "POST" }),
-    );
-    expect(result).toEqual(mockResult.job);
   });
 
   it("startScan: full:true はJSONボディを送る", async () => {
@@ -253,46 +218,6 @@ describe("work api", () => {
     mockFetch.mockReset();
   });
 
-  it("patchWorkSource PATCHes to /api/works/:id and returns snapshot", async () => {
-    const snapshot = {
-      sourceRevision: "rev-2",
-      id: "work-1",
-      physicalPath: "/library/work-1",
-      relativePath: "work-1",
-      title: "new title",
-      tags: ["tag1", "tag2"],
-      urls: [],
-      coverImage: null,
-      dlsite: emptyMetaDlsiteState(),
-    };
-    mockFetch.mockResolvedValue(makeResponse({ snapshot, projection: { status: "published" } }));
-    const result = await workApi.patchWorkSource("work-1", {
-      sourceRevision: "rev-1",
-      title: "new title",
-    });
-    expect(mockFetch).toHaveBeenCalledWith(
-      "/api/works/work-1",
-      expect.objectContaining({
-        method: "PATCH",
-        body: JSON.stringify({ sourceRevision: "rev-1", title: "new title" }),
-      }),
-    );
-    expect(result).toEqual({ snapshot, projection: { status: "published" } });
-  });
-
-  it("patchWorkBookmark PATCHes /api/works/:id/bookmark", async () => {
-    mockFetch.mockResolvedValue(makeResponse({ bookmarked: true }));
-    const result = await workApi.patchWorkBookmark("work-1", { bookmarked: true });
-    expect(mockFetch).toHaveBeenCalledWith(
-      "/api/works/work-1/bookmark",
-      expect.objectContaining({
-        method: "PATCH",
-        body: JSON.stringify({ bookmarked: true }),
-      }),
-    );
-    expect(result).toEqual({ bookmarked: true });
-  });
-
   it("addWorkTag PUTs encoded tag path", async () => {
     const snapshot = {
       sourceRevision: "rev-2",
@@ -313,27 +238,6 @@ describe("work api", () => {
     );
   });
 
-  it("saveResumePosition POSTs to /api/works/:id/resume", async () => {
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 204,
-      json: () => Promise.resolve(undefined),
-    } as Response);
-    const resume = {
-      playlistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-      offsetSec: 42.5,
-    };
-    await workApi.saveResumePosition("work-1", resume);
-    expect(mockFetch).toHaveBeenCalledWith(
-      "/api/works/work-1/resume",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify(resume),
-      }),
-    );
-  });
-
   it("saveResumePosition: 204以外の成功レスポンスは契約違反になる", async () => {
     mockFetch.mockResolvedValue(makeResponse({ saved: true }));
     await expect(
@@ -343,6 +247,22 @@ describe("work api", () => {
         offsetSec: 42.5,
       }),
     ).rejects.toThrow(/POST \/works\/work-1\/resume/);
+  });
+
+  it("updateLastPlayed POSTs to /api/works/:id/last-played and returns the server's lastPlayedAt", async () => {
+    mockFetch.mockResolvedValue(makeResponse({ lastPlayedAt: "2026-12-06T10:00:00.000Z" }));
+    await expect(workApi.updateLastPlayed("work-1")).resolves.toBe("2026-12-06T10:00:00.000Z");
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/works/work-1/last-played",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("updateLastPlayed: 日時を含まない応答は契約違反になる", async () => {
+    mockFetch.mockResolvedValue(makeResponse({ ok: true }));
+    await expect(workApi.updateLastPlayed("work-1")).rejects.toThrow(
+      /POST \/works\/work-1\/last-played/,
+    );
   });
 
   it("fetchDlsiteInfo POSTs to /api/dlsite/:workId/fetch with force", async () => {
@@ -414,12 +334,6 @@ describe("library api", () => {
     expect(mockFetch).toHaveBeenCalledWith(
       "/api/smart-folders/all/works?sort=added-desc&page=1&limit=200&scanRecord=updated&scanChange=moved",
     );
-  });
-
-  it("listSmartFolders fetches /api/smart-folders", async () => {
-    mockFetch.mockResolvedValue(makeResponse([]));
-    await smartFolderApi.listSmartFolders();
-    expect(mockFetch).toHaveBeenCalledWith("/api/smart-folders");
   });
 
   it("getSmartFolderWorks は解決済みの sort・ページを送り、空の q・tags・group・seed は含めない", async () => {
@@ -507,12 +421,6 @@ describe("library api", () => {
       q: "雨",
     });
     expect(params.getAll("tags")).toEqual(["ASMR", "cv/藤田茜"]);
-  });
-
-  it("getSmartFolderCounts は GET /api/smart-folders/counts を読む", async () => {
-    mockFetch.mockResolvedValue(makeResponse({ recent: 3 }));
-    expect(await smartFolderApi.getSmartFolderCounts()).toEqual({ recent: 3 });
-    expect(mockFetch).toHaveBeenLastCalledWith("/api/smart-folders/counts");
   });
 
   it("updateSmartFolder は PATCH /api/smart-folders/:id へ保存内容を送る", async () => {

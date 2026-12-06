@@ -8,15 +8,16 @@ import {
   workGridLayoutModeAtom,
   workTileSizeAtom,
 } from "../../src/widgets/work-list/model/workGridAtoms";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { seedSmartFolders } from "../helpers/smartFolders";
 import { seedLibraryRoute } from "../helpers/route";
+import { createTestQueryClient } from "../helpers/render";
 
 afterEach(cleanup);
 
 function renderControls(store: ReturnType<typeof createStore>) {
-  const queryClient = new QueryClient();
+  const queryClient = createTestQueryClient();
   seedSmartFolders(queryClient);
   return render(
     <QueryClientProvider client={queryClient}>
