@@ -10,6 +10,7 @@ import { WorkDlsiteField } from "../../src/features/work-page/ui/WorkDlsiteField
 import { useWorkPageEditor } from "../../src/features/work-page/ui/useWorkPageEditor";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import { apiError, mockApi, type ApiRequest } from "../helpers/api";
+import { silenceConsoleError } from "../helpers/console";
 import {
   buildDlsitePreview,
   buildScanCandidate,
@@ -421,7 +422,7 @@ describe("WorkDlsiteField", () => {
     applyDlsiteInfo.mockReturnValue(
       new Response("invalidate.run is not a function", { status: 500 }),
     );
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    silenceConsoleError();
 
     renderField(makeWork());
     await applySelected();
@@ -437,7 +438,7 @@ describe("WorkDlsiteField", () => {
   it("失敗: 適用が失敗してキャンセルし、同じ作品で開き直しても前のエラーは残らない", async () => {
     fetchDlsiteInfo.mockReturnValue(buildDlsitePreview());
     applyDlsiteInfo.mockReturnValue(new Response("boom", { status: 500 }));
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    silenceConsoleError();
 
     renderField(makeWork());
     await applySelected();
@@ -463,7 +464,7 @@ describe("WorkDlsiteField", () => {
       await held;
       return new Response("boom", { status: 500 });
     });
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    silenceConsoleError();
 
     renderField(makeWork());
     await openDialog();
@@ -628,7 +629,7 @@ describe("WorkDlsiteField", () => {
 
   it("取得に失敗したらポップオーバーを開いたまま、エラーを出す", async () => {
     fetchDlsiteInfo.mockReturnValue(apiError(404, "not_found"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    silenceConsoleError();
 
     renderField(makeWork());
     fireEvent.click(await openPopover());

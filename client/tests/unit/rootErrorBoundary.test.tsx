@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RootErrorBoundary from "../../src/app/RootErrorBoundary";
 import { useRootFolder } from "../../src/entities/settings/useSettingsQuery";
+import { silenceConsoleError } from "../helpers/console";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 
 function ThrowingChild({ message }: { message: string }): never {
@@ -46,7 +47,7 @@ describe("RootErrorBoundary", () => {
   });
 
   it("子が例外を投げたときはエラー表示を出す", () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = silenceConsoleError();
 
     render(
       <RootErrorBoundary>
@@ -65,7 +66,7 @@ describe("RootErrorBoundary", () => {
   });
 
   it("技術的な詳細を展開するとスタックトレースが読める", () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = silenceConsoleError();
 
     render(
       <RootErrorBoundary>
@@ -80,7 +81,7 @@ describe("RootErrorBoundary", () => {
   });
 
   it("起動ゲートの不変条件が崩れrootFolderが無いときは起動状態の不整合として表示する", () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = silenceConsoleError();
 
     renderWithMissingRootFolder();
 

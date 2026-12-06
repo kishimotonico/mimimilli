@@ -12,6 +12,7 @@ import {
   useMotionMenu,
 } from "../../src/shared/ui/menu/MotionMenu";
 import { MenuLayerItem } from "../../src/shared/ui/menu/MenuLayerItem";
+import { silenceConsoleError } from "../helpers/console";
 import { nextTimer, pressBackdrop, pressEscape } from "./dialogTestUtils";
 
 afterEach(() => vi.restoreAllMocks());
@@ -44,7 +45,7 @@ function Toggle({
 
 describe("DialogLayer", () => {
   it("AnimatePresence の外に置くと開発時にエラーにする", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    silenceConsoleError();
     expect(() =>
       render(
         <DialogLayer label="親" onClose={() => {}}>
@@ -55,7 +56,7 @@ describe("DialogLayer", () => {
   });
 
   it("入れ子の子が自分の AnimatePresence を持たないと開発時にエラーにする", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    silenceConsoleError();
     expect(() =>
       render(
         <AnimatePresence>

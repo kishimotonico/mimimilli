@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom";
 import { toaster } from "../../src/shared/ui/toaster";
+import { consoleMessage, isRenderPhaseUpdateWarning } from "../helpers/console";
 
 // 未モックの fetch はテストを失敗させる。アプリ側が握りつぶしても afterEach で検出する。
 const unmockedFetchCalls: string[] = [];
@@ -25,23 +26,25 @@ global.fetch = defaultFetch;
 const renderPhaseUpdateWarnings: string[] = [];
 const originalConsoleError = console.error;
 console.error = (...args: unknown[]) => {
-  const message = args.map(String).join(" ");
-  if (message.includes("Cannot update a component") && message.includes("while rendering")) {
-    renderPhaseUpdateWarnings.push(message);
-  }
+  const message = consoleMessage(args);
+  if (isRenderPhaseUpdateWarning(message)) renderPhaseUpdateWarnings.push(message);
   originalConsoleError(...args);
 };
 
 afterEach(() => {
   toaster.remove();
   global.fetch = defaultFetch;
-  if (renderPhaseUpdateWarnings.length > 0) {
-    const warnings = renderPhaseUpdateWarnings.splice(0);
-    throw new Error(`描画中に別コンポーネントを更新しました:\n${warnings.join("\n")}`);
-  }
-  if (unmockedFetchCalls.length === 0) return;
+  const warnings = renderPhaseUpdateWarnings.splice(0);
   const calls = unmockedFetchCalls.splice(0);
-  throw new Error(`未モックの fetch 呼び出しがあります:\n${calls.map((c) => `- ${c}`).join("\n")}`);
+  const problems = [
+    ...(warnings.length > 0
+      ? [`描画中に別コンポーネントを更新しました:\n${warnings.join("\n")}`]
+      : []),
+    ...(calls.length > 0
+      ? [`未モックの fetch 呼び出しがあります:\n${calls.map((c) => `- ${c}`).join("\n")}`]
+      : []),
+  ];
+  if (problems.length > 0) throw new Error(problems.join("\n"));
 });
 
 // happy-dom では Element.scrollTo / scrollIntoView が未定義のため、テスト用にスタブを置く。

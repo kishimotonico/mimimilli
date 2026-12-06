@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appModeAtom } from "../../src/entities/navigation/model/appRouteStore";
+import { silenceConsoleError } from "../helpers/console";
 import {
   WorkBulkActionsProvider,
   useWorkBulkActions,
@@ -51,7 +52,7 @@ const shown = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  silenceConsoleError((message) => message.includes("元に戻せませんでした"));
 });
 
 describe("お気に入りの一括操作", () => {
