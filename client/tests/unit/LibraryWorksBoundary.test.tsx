@@ -24,14 +24,7 @@ function renderBoundary(children: Parameters<typeof LibraryWorksBoundary>[0]["ch
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <LibraryWorksBoundary
-        view={baseView}
-        searchQuery=""
-        viewMode="list"
-        isPending={false}
-        onNoResultsChange={() => undefined}
-        onWorksTotalChange={() => undefined}
-      >
+      <LibraryWorksBoundary view={baseView} searchQuery="" viewMode="list" isPending={false}>
         {children}
       </LibraryWorksBoundary>
     </QueryClientProvider>,
@@ -84,14 +77,7 @@ describe("LibraryWorksBoundary", () => {
         throw new Error("作品一覧のビューが必要です");
       }
       return (
-        <LibraryWorksBoundary
-          view={view}
-          searchQuery=""
-          viewMode="list"
-          isPending={isPending}
-          onNoResultsChange={() => undefined}
-          onWorksTotalChange={() => undefined}
-        >
+        <LibraryWorksBoundary view={view} searchQuery="" viewMode="list" isPending={isPending}>
           {(result, isPending) => (
             <div className={isPending ? "is-pending" : ""}>{result.works[0]?.title}</div>
           )}

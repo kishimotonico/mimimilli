@@ -2,7 +2,9 @@
 // コンポーネント側は返された view model を配線するだけにする。
 
 import {
+  infiniteQueryOptions,
   skipToken,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
   useSuspenseInfiniteQuery,
@@ -46,9 +48,9 @@ function getNextWorksPageParam(
   return { page: lastPageParam.page + 1 };
 }
 
-/** Suspense 境界配下でのみ使う作品一覧。解決済みの並びと seed をそのまま API に渡す。 */
-export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
-  const query = useSuspenseInfiniteQuery({
+/** 作品一覧の query の定義。解決済みの並びと seed をそのまま API に渡す。表示する側と、そのキャッシュを読む側で共有する */
+function folderWorksInfiniteQueryOptions(view: WorksView, searchQuery: string) {
+  return infiniteQueryOptions({
     queryKey: folderWorksKey(view, searchQuery),
     queryFn: ({ pageParam, signal }) =>
       getSmartFolderWorks(
@@ -63,6 +65,32 @@ export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
     initialPageParam: { page: 1 } as WorksPageParam,
     getNextPageParam: getNextWorksPageParam,
   });
+}
+
+export interface WorksSummary {
+  /** 絞り込み後の作品件数。キャッシュに無い間・取得に失敗している間は undefined */
+  total: number | undefined;
+  /** 読み込んだ作品が0件か。キャッシュに無い間は false */
+  isEmpty: boolean;
+}
+
+/** 表示している作品一覧と同じキーのキャッシュを読む。取得も Suspense もしない（取得は Suspense 境界の中が持つ）。
+ *  transition の間は、境界の外の画面が残っているので前の一覧の値が見える */
+export function useLibraryWorksSummary(view: WorksView, searchQuery: string): WorksSummary {
+  const { data } = useInfiniteQuery({
+    ...folderWorksInfiniteQueryOptions(view, searchQuery),
+    enabled: false,
+    select: (cached): WorksSummary => ({
+      total: cached.pages[cached.pages.length - 1]?.total,
+      isEmpty: cached.pages.every((page) => page.items.length === 0),
+    }),
+  });
+  return data ?? { total: undefined, isEmpty: false };
+}
+
+/** Suspense 境界配下でのみ使う作品一覧 */
+export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
+  const query = useSuspenseInfiniteQuery(folderWorksInfiniteQueryOptions(view, searchQuery));
   const lastPage = query.data.pages[query.data.pages.length - 1];
   return {
     works: query.data.pages.flatMap((page) => page.items),
