@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Menu } from "@ark-ui/react/menu";
 import { useSetAtom } from "jotai";
-import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
-import type { GroupSortId, SortId } from "@mimimilli/shared";
+import type { GroupBy, GroupSortId, SortId } from "@mimimilli/shared";
+import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
+import { shallowEqual } from "../../../shared/lib/shallowEqual";
 import { SORT_OPTIONS } from "../../../entities/library/types";
 import { reshuffleLibrarySeedAtom } from "../../../entities/library/model/navigationActions";
 import {
   useLibraryActions,
-  useLibraryView,
+  useLibraryViewSelect,
 } from "../../../entities/library/model/useLibraryNavigation";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import { getGroupSortLabel, groupSortOptions } from "../model/groupValueSort";
@@ -30,11 +31,45 @@ function getSortLabel(sortId: SortId): string | undefined {
   return SORT_OPTIONS.find((opt) => opt.id === sortId)?.label;
 }
 
+/** 並びのメニューに要る項目だけ。検索語の入力で描き直さない */
+type SortView =
+  | { kind: "works"; folderId: string; sort: SortId; sortDeviates: boolean }
+  | {
+      kind: "value-list";
+      folderId: string;
+      groupBy: GroupBy;
+      groupSort: GroupSortId;
+      groupSortDeviates: boolean;
+    };
+
+function selectSortView(state: LibraryViewState): SortView | null {
+  if (state.foldersStatus !== "ready") return null;
+  const { view } = state;
+  return view.kind === "works"
+    ? {
+        kind: "works",
+        folderId: view.folder.id,
+        sort: view.sort,
+        sortDeviates: view.sortDeviates,
+      }
+    : {
+        kind: "value-list",
+        folderId: view.folder.id,
+        groupBy: view.groupBy,
+        groupSort: view.groupSort,
+        groupSortDeviates: view.groupSortDeviates,
+      };
+}
+
+function sameSortView(a: SortView | null, b: SortView | null): boolean {
+  return a === null || b === null ? a === b : shallowEqual(a, b);
+}
+
 // 結果面が値一覧のときは今の値の並び（8種）、作品一覧のときは今の並び（9種）を、どちらも履歴エントリーの
 // 状態（ADR-0041）として変える。今の並びが解決後の既定から外れているときだけ「このソートを既定にする」を出し、
 // スマートフォルダーの既定の並び（値一覧なら値の並び）として保存する。
 export default function LibrarySortMenu() {
-  const view = useLibraryView();
+  const view = useLibraryViewSelect(selectSortView, sameSortView);
   const { setSort, setGroupSort } = useLibraryActions();
   if (view === null) {
     // 一覧が無い間は既定の並びが分からないので操作させない
@@ -52,7 +87,7 @@ function ReadySortMenu({
   setSort,
   setGroupSort,
 }: {
-  view: ResolvedLibraryView;
+  view: SortView;
   setSort: (sort: SortId) => void;
   setGroupSort: (groupSort: GroupSortId) => void;
 }) {
@@ -70,13 +105,13 @@ function ReadySortMenu({
     setSavingDefault(true);
     if (view.kind === "value-list") {
       await editor.patch(
-        view.folder.id,
+        view.folderId,
         { groupSort: view.groupSort },
         { failureMessage: "ソートを既定にできませんでした" },
       );
     } else {
       await editor.patch(
-        view.folder.id,
+        view.folderId,
         { sort: view.sort },
         { failureMessage: "ソートを既定にできませんでした" },
       );
