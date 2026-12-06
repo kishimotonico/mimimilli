@@ -9,7 +9,7 @@ import {
 import type { DataAdapter } from "../src/adapter/index.ts";
 import { WorkRegisterError } from "../src/errors.ts";
 import { buildFixtureAdapterWithCandidates } from "./helpers/fixtureCandidates.ts";
-import { runScan } from "./helpers/scanLibrary.ts";
+import { runScan, scanSessionOf } from "./helpers/scanLibrary.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { pollUntil } from "./helpers/poll.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
@@ -391,14 +391,29 @@ test("候補登録APIはファイル単位の FS エラーを固定文言の失�
 });
 
 test("候補登録APIはドメインエラーでもファイル単位の FS エラーでもない例外を 500 にする", async () => {
-  const app = await appWithRegister(["候補作品", "バグ作品"], async (folder) => {
-    if (folder.path === "バグ作品") throw new TypeError("プログラムのバグ");
-    return { workId: "work-ok", coverSkipped: null };
-  });
+  const adapter: DataAdapter = {
+    ...(await buildFixtureAdapterWithCandidates(
+      ["候補作品", "バグ作品"].map((path) => ({
+        path: workspacePath(path),
+        inferredTitle: path,
+        audioFileCount: 1,
+        audioBreakdown: [{ extension: "mp3", count: 1 }],
+        detectedRjCode: null,
+      })),
+    )),
+    registerCandidateFolder: async (folder) => {
+      if (folder.path === "バグ作品") throw new TypeError("プログラムのバグ");
+      return { workId: "work-ok", coverSkipped: null };
+    },
+  };
+  await runScan(adapter);
+  const app = createApp(adapter);
   try {
     const failed = await postRegister(app, ["候補作品", "バグ作品"]);
     assert.equal(failed.status, 500);
     assert.equal((await failed.json()).error.code, "internal");
+
+    assert.deepEqual(scanSessionOf(adapter).record.workIds("new"), ["work-ok"]);
   } finally {
     await app.shutdown();
   }

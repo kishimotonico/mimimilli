@@ -36,6 +36,24 @@ contract("存在しない作品は 404 not_found", async (harness) => {
   assert.equal(res.body.error.code, "not_found");
 });
 
+contract(
+  "存在しないパスの登録は 404 not_found",
+  async (harness) => {
+    const res = await harness.send("POST", "/api/works", {
+      path: "no-such-folder",
+      title: "登録できない",
+      rjCode: "",
+      applyCover: false,
+      applyUrl: false,
+    });
+
+    assert.equal(res.status, 404);
+    assert.equal(res.body.error.code, "not_found");
+  },
+  // fixture の作品登録はパスの実在を検証しない
+  { kinds: ["real"] },
+);
+
 contract("作品に属さない再開位置は 400 invalid_request", async (harness) => {
   const id = harness.workId("target");
 
