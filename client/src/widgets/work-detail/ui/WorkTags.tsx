@@ -6,20 +6,11 @@ import Tag from "../../../entities/work/ui/Tag";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { tagPrefixDefinition } from "../../../entities/tag/tagPrefixDefinition";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
+import type { SaveResult } from "../model/saveResult";
 import { TagAddPopover } from "./TagAddPopover";
 
 // 先頭に出すタグの数。残りは「+N」を押すと全部出る。
 const COLLAPSED_TAG_LIMIT = 8;
-
-/**
- * 保存の結果。busy は別の保存中で受け付けなかった、blocked は正本が読めず編集を止めた。
- * failed の conflict は、基準にした値が他で変わっていた（409 や、取り消す相手が見つからない）
- */
-export type SaveResult =
-  | { status: "saved" }
-  | { status: "busy" }
-  | { status: "blocked"; message: string }
-  | { status: "failed"; message: string; conflict: boolean };
 
 /** タグを編集する側（作品ページの編集フック）が渡す操作。右ペインは渡さない */
 export interface WorkTagsEditing {

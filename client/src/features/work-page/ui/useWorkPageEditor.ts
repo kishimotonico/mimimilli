@@ -33,7 +33,8 @@ import {
   type UrlOperation,
 } from "../model/workInlineEdit";
 import { sourceCommandBlockMessage } from "./WorkSourcePatchBlockedNotice";
-import type { SaveResult, WorkTagsEditing } from "../../../widgets/work-detail/ui/WorkTags";
+import type { SaveResult } from "../../../widgets/work-detail/model/saveResult";
+import type { WorkTagsEditing } from "../../../widgets/work-detail/ui/WorkTags";
 
 export const SOURCE_CHANGED_MESSAGE =
   "作品データが他で更新されました。最新の内容を読み込んだので、もう一度保存してください。";
