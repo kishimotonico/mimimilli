@@ -108,7 +108,7 @@ test("作品ID一覧は壊れた作品を一覧と同じく外し、並びも一
     const page = query.queryWorksByCondition({ ...request, page: 1, limit: 200 }, "/library", {
       now: Date.now(),
     });
-    const ids = query.queryWorkIdsByCondition(request, { now: Date.now() });
+    const ids = query.queryWorkIdsByCondition(request, "/library", { now: Date.now() });
     assert.deepEqual(
       ids.ids,
       page.items.map((item) => item.id),

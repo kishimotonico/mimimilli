@@ -86,7 +86,9 @@ const coverSnapshotRowsSchema = z.array(
 
 const integritySkipRowsSchema = z.array(z.object({ workId: z.string(), reason: z.string() }));
 
-const workIdRowsSchema = z.array(z.object({ id: z.string(), bookmarked: z.number() }));
+const workIdRowsSchema = z.array(
+  z.object({ id: z.string(), bookmarked: z.number(), physicalPath: z.string() }),
+);
 
 function previousPathOf(root: string, physicalPath: string): WorkspacePath | null {
   return relativeWithinRoot(physicalPath, root);
@@ -300,22 +302,27 @@ export class WorkQueryRepository {
 
   /**
    * 作品一覧と同じ条件・並び・同じ作品の集合（WORKS_QUERY_FROM）の作品IDと、そのうちお気に入りの作品ID。
-   * 作品の DTO は組み立てず、ID とお気に入りの列だけを読む
+   * 作品の DTO は組み立てず、ID・お気に入り・パスの列だけを読む。root の外を指す作品は一覧と同じく外す
    */
-  queryWorkIdsByCondition(query: ConditionWorkIdsQuery, ctx: EvalContext): WorkIdsResponse {
+  queryWorkIdsByCondition(
+    query: ConditionWorkIdsQuery,
+    root: string,
+    ctx: EvalContext,
+  ): WorkIdsResponse {
     const { whereSql, bindings } = this.worksWhere(query, ctx);
     const order = worksOrderOf(query.sort, query.seed);
     const rows = workIdRowsSchema.parse(
       this.db.sqlite
         .query(
-          `SELECT works.id AS id, work_states.bookmarked AS bookmarked ${WORKS_QUERY_FROM} ${whereSql}${
+          `SELECT works.id AS id, work_states.bookmarked AS bookmarked, works.physical_path AS physicalPath ${WORKS_QUERY_FROM} ${whereSql}${
             order.sort === "random" ? "" : ` ORDER BY ${worksOrderSql(order.sort)}`
           }`,
         )
         .all(...bindings),
     );
-    const ordered =
-      order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows;
+    const ordered = (
+      order.sort === "random" ? sortByRandomOrder(rows, order.seed, (row) => row.id) : rows
+    ).filter((row) => relativeWithinRoot(row.physicalPath, root) !== null);
     return {
       ids: ordered.map((row) => row.id),
       bookmarkedIds: ordered.filter((row) => row.bookmarked !== 0).map((row) => row.id),

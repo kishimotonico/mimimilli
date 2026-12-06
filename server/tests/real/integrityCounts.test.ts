@@ -52,7 +52,7 @@ test("不整合の作品を、total・統計・一覧の行・work-ids・値一�
     assert.equal(page.items.length, 2);
     assert.equal(page.stats.durationSec, 200);
 
-    const ids = query.queryWorkIdsByCondition(request, ctx);
+    const ids = query.queryWorkIdsByCondition(request, "/library", ctx);
     assert.deepEqual(
       ids.ids,
       page.items.map((item) => item.id),

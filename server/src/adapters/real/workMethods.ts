@@ -516,8 +516,7 @@ export function createWorkMethods(deps: {
     },
 
     async listWorkIds(idsQuery: ConditionWorkIdsQuery, ctx: EvalContext) {
-      requireRoot();
-      return query.queryWorkIdsByCondition(idsQuery, ctx);
+      return query.queryWorkIdsByCondition(idsQuery, requireRoot(), ctx);
     },
 
     async saveResume(id: string, body: ResumeBody): Promise<boolean> {
