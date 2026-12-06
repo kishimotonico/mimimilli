@@ -66,7 +66,7 @@ export function usePlayerRuntime() {
     return registerCapabilities({
       getCurrentPlaybackContext,
       flushCurrentResume: () =>
-        canSaveResume(controller.getState()) ? saveCurrentResume() : Promise.resolve(),
+        canSaveResume(controller.getState()) ? saveCurrentResume("flush") : Promise.resolve(),
     });
   }, [registerCapabilities, controller, getCurrentPlaybackContext, saveCurrentResume]);
 
@@ -99,17 +99,21 @@ export function usePlayerRuntime() {
           engine?.setChannelSwap(command.enabled);
           break;
         case "persistResume":
-          saveCurrentResume(undefined, previous.loaded);
+          saveCurrentResume(command.reason, undefined, previous.loaded);
           break;
         case "workCompleted": {
           if (command.item.source.kind !== "work") break;
           const firstTrack = command.item.tracks[0];
           if (command.item.playlistId === null || !firstTrack) break;
-          enqueueResumeSave(command.item.source.work.id, {
-            playlistId: command.item.playlistId,
-            trackId: firstTrack.id,
-            offsetSec: 0,
-          });
+          enqueueResumeSave(
+            command.item.source.work.id,
+            {
+              playlistId: command.item.playlistId,
+              trackId: firstTrack.id,
+              offsetSec: 0,
+            },
+            "completed",
+          );
           break;
         }
         case "loadTrack":

@@ -5,12 +5,23 @@ import { saveResumePosition } from "../../../entities/work/api";
 import { updateCachesAfterResumeSave } from "../../../entities/work/model/workCacheUpdates";
 import { isResolvedTrack, toTrackRelativeTime } from "../../../entities/player/model/trackTime";
 import type { LoadedTrack } from "../../../entities/player/model/loadedTrack";
-import type { PlayerController } from "../../../entities/player/model/playerController";
+import type {
+  PlayerController,
+  ResumeSaveReason,
+} from "../../../entities/player/model/playerController";
 import type { PlayerRuntimeRefs } from "../../../entities/player/model/playerRuntime";
 
 interface UseResumePersistenceOptions {
   engineRef: PlayerRuntimeRefs["engine"];
   controller: PlayerController;
+}
+
+/** 保存のきっかけ。completed は聴了、flush は離脱時などの明示的な保存 */
+export type ResumeSaveTrigger = ResumeSaveReason | "completed" | "flush";
+
+/** 5秒ごとの保存で詳細を入れ替えると、再生中に作品ページ全体が描き直される。節目の保存だけキャッシュへ書く */
+function writesCache(trigger: ResumeSaveTrigger): boolean {
+  return trigger !== "interval";
 }
 
 export function useResumePersistenceController({
@@ -21,11 +32,13 @@ export function useResumePersistenceController({
   const savePromiseRef = useRef<Promise<void> | null>(null);
 
   const enqueueResumeSave = useCallback(
-    (workId: string, resume: ResumeBody): Promise<void> => {
+    (workId: string, resume: ResumeBody, trigger: ResumeSaveTrigger): Promise<void> => {
       // 保存が成功したときだけキャッシュへ書く。失敗はサーバーの値が正なので触らない
       const save = () =>
         saveResumePosition(workId, resume)
-          .then(() => updateCachesAfterResumeSave(queryClient, workId, resume))
+          .then(() => {
+            if (writesCache(trigger)) updateCachesAfterResumeSave(queryClient, workId, resume);
+          })
           .catch(() => {});
       const currentSave = savePromiseRef.current;
       const nextSave = currentSave ? currentSave.then(save, save) : save();
@@ -43,6 +56,7 @@ export function useResumePersistenceController({
 
   const saveCurrentResume = useCallback(
     (
+      trigger: ResumeSaveTrigger,
       absolutePosition?: number,
       loadedTrack: LoadedTrack | null = controller.getState().loaded,
     ): Promise<void> => {
@@ -58,11 +72,15 @@ export function useResumePersistenceController({
         ? loadedTrack.track.durationSec
         : Number.POSITIVE_INFINITY;
       const offsetSec = toTrackRelativeTime(position, loadedTrack.track, trackDuration);
-      return enqueueResumeSave(loadedTrack.workId, {
-        playlistId: loadedTrack.playlistId,
-        trackId: loadedTrack.track.id,
-        offsetSec,
-      });
+      return enqueueResumeSave(
+        loadedTrack.workId,
+        {
+          playlistId: loadedTrack.playlistId,
+          trackId: loadedTrack.track.id,
+          offsetSec,
+        },
+        trigger,
+      );
     },
     [enqueueResumeSave, engineRef, controller],
   );

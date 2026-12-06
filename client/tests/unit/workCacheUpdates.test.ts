@@ -273,6 +273,19 @@ describe("最終再生の必須更新", () => {
   });
 });
 
+describe("最終再生の応答の順序", () => {
+  it("古い時刻の応答で、新しい lastPlayedAt を上書きしない", async () => {
+    const queryClient = seededClient();
+    queryClient.setQueryData(KEYS.detail1, makeWork({ lastPlayedAt: "2026-12-06T10:00:00.000Z" }));
+
+    await updateCachesAfterLastPlayed(queryClient, "w1", "2026-12-06T09:00:00.000Z");
+
+    expect(queryClient.getQueryData<Work>(KEYS.detail1)?.lastPlayedAt).toBe(
+      "2026-12-06T10:00:00.000Z",
+    );
+  });
+});
+
 describe("bookmark の必須更新", () => {
   it("詳細の bookmarked だけを書き換え、resume は触らない", async () => {
     const queryClient = seededClient();

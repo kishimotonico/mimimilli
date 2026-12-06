@@ -244,8 +244,11 @@ export async function updateCachesAfterLastPlayed(
   workId: string,
   lastPlayedAt: string,
 ): Promise<void> {
+  // 応答の順序が入れ替わっても、古い時刻で上書きしない（ISO 文字列は辞書順が時刻順）
   queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
-    prev && prev.lastPlayedAt !== lastPlayedAt ? { ...prev, lastPlayedAt } : prev,
+    prev && (prev.lastPlayedAt === null || lastPlayedAt > prev.lastPlayedAt)
+      ? { ...prev, lastPlayedAt }
+      : prev,
   );
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),

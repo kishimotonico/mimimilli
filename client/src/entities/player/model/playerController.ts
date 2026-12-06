@@ -73,7 +73,10 @@ export function canSaveResume(state: PlayerControllerState): boolean {
   return state.loaded !== null && state.engineReady && !state.trackEnded;
 }
 
-type ResumeSaveReason = Extract<PlayerControllerCommand, { type: "persistResume" }>["reason"];
+export type ResumeSaveReason = Extract<
+  PlayerControllerCommand,
+  { type: "persistResume" }
+>["reason"];
 
 function saveResume(state: PlayerControllerState, reason: ResumeSaveReason) {
   return canSaveResume(state) ? [{ type: "persistResume" as const, reason }] : [];
