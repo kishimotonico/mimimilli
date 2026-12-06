@@ -87,7 +87,7 @@ export function createDlsiteMethods(
     return result;
   }
 
-  /** realのprefetchCoverと同じ規則。キャッシュ済み・失敗の記録がTTL内（forceなら無視）なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
+  /** カバーの先読み。キャッシュ済み・失敗の記録がTTL内（forceなら無視）なら何もせず、取得不可コードは失敗を記録し、それ以外はカバーを置く */
   function prefetchCover(key: string, info: DlsiteWorkInfo, force: boolean): void {
     if (info.coverUrl === null) return;
     const coverKey = fixtureDlsiteCoverKey(info.coverUrl);
@@ -106,7 +106,7 @@ export function createDlsiteMethods(
     });
   }
 
-  /** realのDlsiteCacheと同じく、失敗の記録→取得済み→通信の順に判断する。forceは失敗の記録を無視して取り直す */
+  /** キャッシュの判断（失敗の記録→取得済み→通信）は core の resolveDlsiteCacheHead に従う。forceは失敗の記録を無視して取り直す */
   async function fetchInfo(
     rjCode: string,
     force: boolean,

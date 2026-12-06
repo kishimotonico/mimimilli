@@ -156,7 +156,7 @@ export function findTrackByFile(work: Work, relPath: string): ResolvedTrack | un
   return undefined;
 }
 
-/** scan・登録の境界で配置を検査する。不整合なら real と同じ文言で作品を error にする */
+/** scan・登録の境界で配置を検査する。不整合なら shared の resolveWorkPlacement の文言で作品を error にする */
 export function checkWorkPlacement(
   state: FixtureState,
   record: FixtureWorkRecord,

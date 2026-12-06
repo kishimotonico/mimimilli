@@ -41,7 +41,7 @@ export interface FixtureCoverColumns {
 }
 
 /** state.works が持つ作品レコード。DLsite合成状態（dlsite）を含まない。
- *  meta linkageはFixtureState.dlsiteLinkages、取得キャッシュ相当はdlsiteFetchFailuresが正本で、
+ *  meta linkageはFixtureState.dlsiteLinkages、取得キャッシュ相当はdlsiteFetchFailures・dlsiteFetchedが正本で、
  *  API向けの合成状態（WorkSummary.dlsite）はcomposeWorkが読み出し時に組み立てる。 */
 export type FixtureWorkRecord = Omit<WorkSummary, "dlsite" | "placementKind"> & {
   metaPath: string;
@@ -393,7 +393,7 @@ export const SEED_DLSITE_LINKAGES: ReadonlyMap<string, MetaDlsiteState> = new Ma
   }),
 );
 
-/** シードのDLsite取得キャッシュ相当（rjCode→取得失敗）。realのDlsiteCacheに対応する。
+/** シードのDLsite取得失敗の記録（rjCode→取得失敗）。
  *  nowMsは状態生成時刻（呼び出し側が決める）を使い、モジュール読込時刻には依存しない。 */
 export function buildSeedDlsiteFailures(nowMs: number): Map<string, FixtureDlsiteFailure> {
   return new Map([

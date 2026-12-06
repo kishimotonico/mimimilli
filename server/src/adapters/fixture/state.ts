@@ -74,15 +74,15 @@ export interface FixtureState {
    *  一度も完了していなければnull。 */
   rootReconfigurationCompletedAt: string | null;
   /** DLsite合成状態（dlsite）を含まない作品レコード。正本は works・dlsiteLinkages・
-   *  dlsiteFetchFailures の3つで、合成済みのAPI向け状態はどこにも保存しない。 */
+   *  dlsiteFetchFailures・dlsiteFetched で、合成済みのAPI向け状態はどこにも保存しない。 */
   works: FixtureWorkRecord[];
   /** rootの配下にないためcatalog相当の works から外した作品。物理ファイルの代わりで、user状態ごと保持する */
   detachedWorks: FixtureWorkRecord[];
   /** workIdごとのDLsite連携分類（meta linkage相当）。realのmimimilli.json.dlsiteに対応する。 */
   dlsiteLinkages: Map<string, MetaDlsiteState>;
-  /** rjCodeごとのDLsite取得キャッシュ相当。realのDlsiteCacheに対応する。 */
+  /** rjCodeごとの取得失敗の記録（realのdlsite_fetch_failures相当）。 */
   dlsiteFetchFailures: Map<string, FixtureDlsiteFailure>;
-  /** rjCodeごとの取得済み情報（realのDlsiteCacheのHTML snapshotと解析結果相当）。 */
+  /** rjCodeごとの取得済み情報（realのdlsite_html_snapshotsと解析結果相当）。 */
   dlsiteFetched: Map<string, FixtureDlsiteFetched>;
   /** カバーキャッシュのキーごとのカバー画像（realのdlsite_cover_entries相当）。 */
   dlsiteCovers: Map<string, FixtureDlsiteCover>;
