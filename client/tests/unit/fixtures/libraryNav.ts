@@ -7,7 +7,7 @@ import {
   type ResolvedLibraryView,
 } from "../../../src/entities/library/resolveLibraryView";
 import type { ReadyLibraryViewState } from "../../../src/entities/library/model/libraryViewState";
-import type { LibraryViewActions } from "../../../src/entities/library/model/libraryNavigationHooks";
+import type { LibraryActions } from "../../../src/entities/library/model/libraryNavigationHooks";
 import { defaultSmartFolders } from "../../helpers/smartFolders";
 
 /** 一覧の部品が受け取る解決済みのview。デフォルトは「すべて」・未選択。 */
@@ -27,7 +27,7 @@ export function buildReadyState(
 }
 
 /** 呼び出しを検証できる操作のスタブ */
-export function buildNavActions(): LibraryViewActions {
+export function buildNavActions(): LibraryActions {
   return {
     openFolder: vi.fn(),
     openGroupValue: vi.fn(),

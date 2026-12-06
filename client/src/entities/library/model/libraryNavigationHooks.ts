@@ -18,7 +18,7 @@ interface TagClickModifiers {
   metaKey: boolean;
 }
 
-export interface LibraryViewActions {
+export interface LibraryActions {
   /** サイドバーからの入り直し。今の並びを捨て、チップと検索語を消す */
   openFolder: (folderId: string) => void;
   openGroupValue: (folderId: string, group: string) => void;
@@ -41,7 +41,7 @@ export interface LibraryViewActions {
   refetchFolders: () => void;
 }
 
-export function useLibraryActions(): LibraryViewActions {
+export function useLibraryActions(): LibraryActions {
   const actions = useContext(LibraryActionsContext);
   if (actions === null) throw new Error("LibraryNavigationProvider が必要です");
   return actions;

@@ -6,7 +6,7 @@ import {
   useLibraryActions,
   useLibraryPending,
   useLibraryViewState,
-  type LibraryViewActions,
+  type LibraryActions,
 } from "../../../entities/library/model/libraryNavigationHooks";
 import { libraryViewModeAtom } from "../model/atoms";
 import { buildEmptyWorksMessage } from "../model/emptyWorks";
@@ -235,7 +235,7 @@ function WorksResults({
 }
 
 /** 値一覧が0件のとき、絞り込みが原因なら「すべて」で探す操作などを添える */
-function buildValueListEmptyState(view: ResolvedLibraryView, actions: LibraryViewActions) {
+function buildValueListEmptyState(view: ResolvedLibraryView, actions: LibraryActions) {
   if (!hasChipOrSearchRefinement(view)) return undefined;
   const query = normalizeSearchQuery(view.q);
   return {

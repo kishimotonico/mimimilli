@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { layerAtom } from "../../entities/navigation/model/appRouteStore";
-import { librarySidebarOpenAtom } from "../model/sidebarAtoms";
+import { sidebarOpenAtom } from "../model/sidebarAtoms";
 import { SHORTCUTS } from "../../shared/lib/shortcuts";
 import { I } from "../../shared/ui/Icon";
 import { hasDialogLayer } from "../../shared/ui/layer/layerDom";
@@ -14,7 +14,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 /** アドレスバー左端のサイドバー開閉ボタン。Ctrl+B（Mac は ⌘B）でも切り替える。入力欄では奪わない */
 export default function SidebarToggleButton() {
-  const [open, setOpen] = useAtom(librarySidebarOpenAtom);
+  const [open, setOpen] = useAtom(sidebarOpenAtom);
   // 集中モードの間は、サイドバーが下に隠れているので受け付けない
   const layerOpen = useAtomValue(layerAtom) !== null;
 

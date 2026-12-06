@@ -14,5 +14,3 @@ export const SORT_OPTIONS: { id: SortId; label: string }[] = [
 ];
 
 export type ViewMode = "list" | "grid";
-
-export type GridLayoutMode = "square" | "justified";

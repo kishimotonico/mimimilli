@@ -10,7 +10,8 @@ import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulk
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
 import { workGridLayoutModeAtom } from "../../src/widgets/work-list/model/workGridAtoms";
-import type { GridLayoutMode, ViewMode } from "../../src/entities/library/types";
+import type { ViewMode } from "../../src/entities/library/types";
+import type { GridLayoutMode } from "../../src/widgets/work-list/model/workGridAtoms";
 import { mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { buildWork, buildWorkListItem, buildWorksPage } from "../helpers/builders";

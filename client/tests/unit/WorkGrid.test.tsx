@@ -9,7 +9,7 @@ import {
   workGridLayoutModeAtom,
   workTileSizeAtom,
 } from "../../src/widgets/work-list/model/workGridAtoms";
-import type { GridLayoutMode } from "../../src/entities/library/types";
+import type { GridLayoutMode } from "../../src/widgets/work-list/model/workGridAtoms";
 import { seedLibraryRoute } from "../helpers/route";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { setPlayingWork } from "./fixtures/playerCore";

@@ -28,7 +28,7 @@ import {
   libraryGroupAtom,
   libraryViewRouteAtom,
 } from "../model/navigationAtoms";
-import type { LibraryViewActions } from "../model/libraryNavigationHooks";
+import type { LibraryActions } from "../model/libraryNavigationHooks";
 
 /** ライブラリの操作・遷移中・状態を配る。transition の持ち主はここの1つだけ */
 export function LibraryNavigationProvider({ children }: { children: ReactNode }) {
@@ -64,7 +64,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
     if (folders) normalizeFolder(folders);
   }, [folders, folderId, group, normalizeFolder]);
 
-  const actions = useMemo<LibraryViewActions>(() => {
+  const actions = useMemo<LibraryActions>(() => {
     const run = (action: () => void) =>
       startTransition(() => {
         action();

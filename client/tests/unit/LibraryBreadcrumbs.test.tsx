@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import LibraryBreadcrumbs from "../../src/features/library/ui/LibraryBreadcrumbs";
 import type { LibraryViewState } from "../../src/entities/library/model/libraryViewState";
-import type { LibraryViewActions } from "../../src/entities/library/model/libraryNavigationHooks";
+import type { LibraryActions } from "../../src/entities/library/model/libraryNavigationHooks";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 import { groupsQueryOf, mockApi } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
@@ -22,7 +22,7 @@ afterEach(() => {
   clearResizeObservers();
 });
 
-function breadcrumbsElement(state: LibraryViewState, actions: LibraryViewActions) {
+function breadcrumbsElement(state: LibraryViewState, actions: LibraryActions) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return createElement(
     QueryClientProvider,
