@@ -68,6 +68,12 @@ export type ResolvedLibraryView =
 
 export type WorksView = Extract<ResolvedLibraryView, { kind: "works" }>;
 
+/** 検索条件を、画面の下書きの検索条件に差し替えた view。保存の下書き・操作の判定（saveOps・savedQueryOf・defaultName）を、適用前の下書きにも当てるために使う */
+export function withDraftQuery<V extends ResolvedLibraryView>(view: V, query: LibraryQuery): V {
+  const changed = changedFields(view.folder.query, query);
+  return { ...view, query, changed, modified: changed.length > 0, queryRedundant: false };
+}
+
 /** グループ分けを持つ行の、グループ分けと値の並び（今の並び → 行の既定）。グループ分けの無い行は null */
 export function folderGrouping(
   folder: SmartFolder,

@@ -1,19 +1,10 @@
 import { useState } from "react";
-import { EMPTY_QUERY, tryNormalizeQuery } from "@mimimilli/shared";
 import { durationRangeValue } from "../../conditionSentence";
 import { parseIntegerInput } from "../../numberInput";
+import { isDurationDraftValid } from "./durationDraft";
 import { onEnterCommit } from "./keys";
 import type { EditorProps } from "./types";
 import { useFlush } from "./useFlush";
-
-/** 両方空は通らないのではなく「まだ何も入れていない」ので赤くしない。読めない整数・shared の欄の検証（範囲・下限 ≤ 上限）に通らない下書きは通らない */
-function isDraftValid(min: string, max: string): boolean {
-  const minMin = parseIntegerInput(min);
-  const maxMin = parseIntegerInput(max);
-  if (minMin === "invalid" || maxMin === "invalid") return false;
-  if (minMin === null && maxMin === null) return true;
-  return tryNormalizeQuery({ ...EMPTY_QUERY, duration: { minMin, maxMin } }).ok;
-}
 
 /** 長さ: `[下限] 〜 [上限] 分`。片方だけなら以上・以下。Enter・フォーカスが外れたとき・閉じたときに効かせる */
 export default function DurationEditor({
@@ -27,7 +18,7 @@ export default function DurationEditor({
   const [max, setMax] = useState(value.maxMin === null ? "" : String(value.maxMin));
   const [rejected, setRejected] = useState(false);
   // 打っている途中でも、下書きが通らなければ枠を --danger にする（効かせはしない）。範囲の規則は shared の正規化に任せる
-  const invalid = rejected || !isDraftValid(min, max);
+  const invalid = rejected || !isDurationDraftValid(min, max);
   const setInvalid = setRejected;
 
   /** 効かせたら true。両方空は効かせない（外すのは ×）。通らない値は枠を --danger にする */

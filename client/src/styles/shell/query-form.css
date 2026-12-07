@@ -1,0 +1,202 @@
+/* 条件のフォーム（features/library/ui/queryForm）と、条件のモーダルの足元。色はトークン経由 */
+
+.mll-qf-body {
+  display: block;
+  padding: 4px 16px 14px;
+  overflow-y: auto;
+}
+.mll-qf {
+  display: grid;
+  gap: 9px;
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  color: var(--ink-0);
+}
+
+/* 見出し・操作・右端の ×。3つの列の幅は固定で、どの行も同じ列から始まる */
+.mll-qf__row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 24px;
+  gap: 8px;
+  align-items: start;
+}
+.mll-qf__row > * {
+  min-width: 0;
+}
+.mll-qf__k {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.mll-qf__v {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
+.mll-qf__x {
+  display: grid;
+  place-items: center;
+  height: 28px;
+}
+.mll-qf__clear {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--ink-2);
+}
+.mll-qf__clear:hover {
+  background: var(--paper-3);
+  color: var(--ink-0);
+}
+.mll-qf__selected {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+}
+.mll-qf__tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
+.mll-qf__extra {
+  color: var(--ink-0);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* 値のボタン・長さ・2つのボタンは、高さ 28px・同じ枠と角丸で幅 140px にそろえる */
+.mll-qf__vb,
+.mll-qf__len,
+.mll-toggle {
+  box-sizing: border-box;
+  width: 140px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-1);
+}
+.mll-qf__vb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 8px;
+  color: var(--ink-0);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mll-qf__vb:hover {
+  background: var(--paper-2);
+}
+.mll-qf__vb[data-open] {
+  border-color: var(--acc);
+}
+.mll-qf__vb:focus-visible {
+  outline: none;
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--acc-soft);
+}
+.mll-qf__vb-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mll-qf__vb-caret {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-2);
+}
+
+.mll-qf__len {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  color: var(--ink-1);
+}
+.mll-qf__len input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-0);
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  text-align: right;
+  outline: none;
+}
+.mll-qf__len input::placeholder {
+  color: var(--ink-3);
+  font-family: var(--font-jp);
+}
+.mll-qf__len:focus-within {
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--acc-soft);
+}
+.mll-qf__len[data-invalid="true"],
+.mll-toggle[data-invalid="true"] {
+  border-color: var(--state-danger);
+}
+.mll-qf__len[data-invalid="true"]:focus-within {
+  border-color: var(--state-danger);
+  box-shadow: none;
+}
+
+/* ToggleGroup（shared/ui/ToggleGroup）: 2つのボタンを70pxずつ。選んだものをもう一度押すと外れる */
+.mll-toggle {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  overflow: hidden;
+}
+.mll-toggle__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-1);
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+}
+.mll-toggle__item + .mll-toggle__item {
+  border-left: 1px solid var(--line);
+}
+.mll-toggle__item:hover {
+  background: var(--paper-2);
+  color: var(--ink-0);
+}
+.mll-toggle__item[data-state="on"],
+.mll-toggle__item[aria-pressed="true"] {
+  background: var(--acc-soft);
+  color: var(--acc-ink);
+  font-weight: 600;
+}
+.mll-toggle__item:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--acc-soft);
+}
+
+/* 足元: 件数は左、操作は右 */
+.mll-qf-foot {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mll-qf__count {
+  margin-right: auto;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+}
+.mll-qf__count[data-stale] {
+  opacity: 0.55;
+}

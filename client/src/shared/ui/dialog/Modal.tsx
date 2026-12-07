@@ -42,6 +42,8 @@ interface ModalProps {
   fallbackFocus?: () => HTMLElement | null;
   /** 背景クリックで閉じてよいか。保存中などの条件を差し込む。 */
   canBackdropClose?: () => boolean;
+  /** 入力を持つポップオーバーをダイアログの中から開くときは false（DialogLayer の trapFocus）。 */
+  trapFocus?: boolean;
   /** 指定するとコンテンツ全体を form で包む。 */
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
@@ -56,6 +58,7 @@ export default function Modal({
   initialFocusEl,
   fallbackFocus,
   canBackdropClose,
+  trapFocus,
   onSubmit,
   children,
 }: ModalProps) {
@@ -68,6 +71,7 @@ export default function Modal({
       initialFocusEl={initialFocusEl}
       fallbackFocus={fallbackFocus}
       canBackdropClose={canBackdropClose}
+      trapFocus={trapFocus}
       contentClassName={cn(
         "m-auto flex flex-col overflow-hidden rounded-4 border border-line bg-paper-1 font-jp text-ink-0 shadow-modal",
         HEIGHT_CLASS[height],

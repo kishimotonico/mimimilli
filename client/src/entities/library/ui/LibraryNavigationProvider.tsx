@@ -133,6 +133,15 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         if (changed) run(() => setQuery(view.folder.query, result.query, history));
         return { ok: true, changed };
       },
+      applyQuery: (query) => {
+        const view = readView();
+        if (view === null) return { ok: false, message: "一覧を読み込み中です" };
+        const result = tryNormalizeQuery(query);
+        if (!result.ok) return { ok: false, message: result.message };
+        const changed = !sameQuery(view.query, result.query);
+        if (changed) run(() => setQuery(view.folder.query, result.query, "push"));
+        return { ok: true, changed };
+      },
       resetQuery: () => {
         const view = readView();
         if (view !== null) run(() => resetQuery(view.kind));

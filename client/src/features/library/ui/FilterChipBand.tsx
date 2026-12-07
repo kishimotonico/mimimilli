@@ -4,7 +4,10 @@ import { termKey, type TagSide } from "../../../entities/library/model/queryEdit
 import { isModifiedChip, queryChips, type QueryChip } from "../../../entities/library/queryChips";
 import Chip, { ChipSegments } from "../../../shared/ui/chip/Chip";
 import type { GroupValueScope } from "../model/useGroupValuesQuery";
+import { AnimatePresence } from "motion/react";
+import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import AddTagButton from "./AddTagButton";
+import QueryFilterModal from "./QueryFilterModal";
 import SelectedValueChip, { type SelectedGroupValue } from "./SelectedValueChip";
 import TagChip from "./TagChip";
 import { useChipEditor } from "../../../entities/library/ui/chipEditors/useChipEditor";
@@ -36,6 +39,8 @@ export interface FilterChipBandProps {
   groupValueScope?: GroupValueScope;
   /** 選んだグループの値。作品一覧のときだけ */
   selectedValue?: SelectedGroupValue;
+  /** 条件のモーダル（「条件」のボタン）を開くための、今の一覧。無ければボタンを出さない */
+  conditionsView?: ResolvedLibraryView;
   onPlaceTag: (term: TagTerm, side: TagSide) => void;
   onReplaceTag: (from: { side: TagSide; term: TagTerm }, to: TagTerm) => void;
   onRemoveChip: (chip: QueryChip) => void;
@@ -300,6 +305,7 @@ export default function FilterChipBand({
   savedQuery,
   groupValueScope,
   selectedValue,
+  conditionsView,
   onPlaceTag,
   onReplaceTag,
   onRemoveChip,
@@ -313,6 +319,7 @@ export default function FilterChipBand({
   const isValueListPane = valueList !== undefined;
   const selectedCount = selection && selection.count >= 2 ? selection.count : null;
   const { barRef, lastRef, measureRef, folded } = useFoldSave(save !== undefined);
+  const [conditionsOpen, setConditionsOpen] = useState(false);
 
   const countPart = (measure: boolean) => {
     const count = measure ? "mll-tagband__measure-count" : "mll-tagband__count";
@@ -341,6 +348,17 @@ export default function FilterChipBand({
 
   return (
     <div className="mll-tagband" ref={barRef}>
+      <AnimatePresence>
+        {conditionsOpen && conditionsView && (
+          <QueryFilterModal
+            key="conditions"
+            view={conditionsView}
+            tagPrefixes={tagPrefixes}
+            selectedValue={selectedValue}
+            onClose={() => setConditionsOpen(false)}
+          />
+        )}
+      </AnimatePresence>
       {selectedValue && (
         <SelectedValueChip
           selected={selectedValue}
@@ -369,6 +387,17 @@ export default function FilterChipBand({
             known={known}
             onPlace={onPlaceTag}
           />
+        )}
+        {conditionsView && (
+          <button
+            type="button"
+            className="mll-tagband__addtag"
+            data-conditions-button
+            onClick={() => setConditionsOpen(true)}
+          >
+            <I.sliders size={13} />
+            条件
+          </button>
         )}
       </div>
       <div className="mll-tagband__tail">

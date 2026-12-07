@@ -98,6 +98,7 @@ function LibraryViewBody({
             value: view.group,
           }
         : undefined,
+    conditionsView: view,
     onPlaceTag: actions.placeTag,
     onReplaceTag: actions.replaceTag,
     onRemoveChip: actions.removeChip,

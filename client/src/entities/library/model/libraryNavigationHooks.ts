@@ -53,6 +53,8 @@ export interface LibraryActions {
     value: LibraryQuery[K],
     history: "push" | "replace",
   ) => EditFieldResult;
+  /** 条件のモーダルの「適用」。下書きの検索条件を今の検索条件にする（履歴を1つ積む）。同じなら何もしない。通らなければ理由を返す */
+  applyQuery: (query: LibraryQuery) => EditFieldResult;
   /** 条件と、今いるページのソート（作品一覧は作品のソート、値一覧は値のソート）を保存どおりに戻す（履歴を積む）。「戻す」が使う */
   resetQuery: () => void;
   searchInAll: () => void;
