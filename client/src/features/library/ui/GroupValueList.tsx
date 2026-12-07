@@ -86,8 +86,8 @@ export default function GroupValueList({
           type="text"
           value={contextQuery}
           onChange={(e) => setContextQuery(e.target.value)}
-          placeholder={`${groupByLabel}を絞り込み`}
-          aria-label={`${groupByLabel}を絞り込み`}
+          placeholder={`${groupByLabel}を探す`}
+          aria-label={`${groupByLabel}を探す`}
         />
         {contextQuery && (
           <Button variant="ghost" icon={I.x} onClick={() => setContextQuery("")}>

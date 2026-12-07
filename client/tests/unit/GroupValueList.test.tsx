@@ -184,7 +184,7 @@ describe("GroupValueList list 表示（ADR-0012 §5）", () => {
     const header = document.querySelector(".mll-vlist-hd")!;
     expect(notice.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    await user.type(screen.getByPlaceholderText("cvを絞り込み"), "zzz");
+    await user.type(screen.getByPlaceholderText("cvを探す"), "zzz");
     expect(screen.getByText("該当するcvがありません")).toBeInTheDocument();
     expect(document.querySelector(".mll-vlist-hd")).toBeNull();
     sizeMock.restore();
@@ -449,7 +449,7 @@ describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
     expect(getRow(".mll-vrow", "藤田茜")).toBeInTheDocument();
     expect(getRow(".mll-vrow", "夜想曲サークル")).toBeInTheDocument();
 
-    const input = screen.getByPlaceholderText("cvを絞り込み");
+    const input = screen.getByPlaceholderText("cvを探す");
     await user.type(input, "藤田");
     await flushVirtualizer();
 
@@ -477,7 +477,7 @@ describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
     );
     await flushVirtualizer();
 
-    const input = screen.getByPlaceholderText("cvを絞り込み") as HTMLInputElement;
+    const input = screen.getByPlaceholderText("cvを探す") as HTMLInputElement;
     await user.type(input, "藤田");
     expect(input.value).toBe("藤田");
 
@@ -495,7 +495,7 @@ describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
     );
     await flushVirtualizer();
 
-    const inputAfter = screen.getByPlaceholderText("circleを絞り込み") as HTMLInputElement;
+    const inputAfter = screen.getByPlaceholderText("circleを探す") as HTMLInputElement;
     expect(inputAfter.value).toBe("");
     sizeMock.restore();
   });
@@ -511,9 +511,7 @@ describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
         <Profiler
           id="list"
           onRender={() => {
-            const input = document.querySelector<HTMLInputElement>(
-              "input[placeholder$='を絞り込み']",
-            );
+            const input = document.querySelector<HTMLInputElement>("input[placeholder$='を探す']");
             if (input) seen.push(input.value);
           }}
         >
@@ -530,7 +528,7 @@ describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
     );
     const { rerender } = render(tree(CV));
     await flushVirtualizer();
-    await user.type(screen.getByPlaceholderText("cvを絞り込み"), "藤田");
+    await user.type(screen.getByPlaceholderText("cvを探す"), "藤田");
 
     seen.length = 0;
     rerender(tree(CIRCLE));
@@ -560,14 +558,14 @@ describe("GroupValueList コンテキスト検索（ADR-0012 §6）", () => {
     );
     const { rerender } = render(tree(CV));
     await flushVirtualizer();
-    await user.type(screen.getByPlaceholderText("cvを絞り込み"), "藤田");
+    await user.type(screen.getByPlaceholderText("cvを探す"), "藤田");
 
     rerender(tree(CIRCLE));
     await flushVirtualizer();
     rerender(tree(CV));
     await flushVirtualizer();
 
-    expect((screen.getByPlaceholderText("cvを絞り込み") as HTMLInputElement).value).toBe("");
+    expect((screen.getByPlaceholderText("cvを探す") as HTMLInputElement).value).toBe("");
     sizeMock.restore();
   });
 });

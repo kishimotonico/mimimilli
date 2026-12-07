@@ -196,6 +196,39 @@ test("値一覧でも検索でき、同じ値一覧のまま値と件数が絞�
   assertNoErrors(tracker);
 });
 
+test("値一覧でバーにタグを足すと値と件数が絞られ、値の件数は値を選んだあとの作品一覧の件数と一致する", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  await railRow(page, "CV別").click();
+  const rows = page.locator(".mll-vrow");
+  await expect(rows.first()).toBeVisible();
+  const before = await rows.count();
+
+  await addTagFromBar(page, "asmr");
+  await expect(page).toHaveURL(/\/library\/by-cv\?/);
+  await expect.poll(() => rows.count()).toBeLessThan(before);
+
+  const row = rows.first();
+  const name = (await row.locator(".mll-vrow__nm").textContent())!;
+  const count = (await row.locator(".mll-vrow__count").textContent())!.trim();
+  await row.locator(".mll-vrow__main").click();
+
+  await expect(page).toHaveURL(/group=/);
+  expect(new URL(page.url()).searchParams.get("tag")).not.toBeNull();
+  await expect(selectedValueChip(page)).toContainText(name);
+  await expect(page.locator(".mll-tagband__count")).toHaveText(`${count} 件`);
+
+  // 値一覧へ戻っても、バーのタグは残る
+  await selectedValueChip(page).getByRole("button", { name: "値一覧へ戻る" }).click();
+  await expect(page.getByRole("group", { name: "CVの一覧" })).toBeVisible();
+  await expect(conditionChips(page)).toHaveCount(1);
+
+  assertNoErrors(tracker);
+});
+
 test("スマートフォルダーを切り替えるとチップと検索語が消える", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);
