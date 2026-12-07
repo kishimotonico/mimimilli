@@ -100,15 +100,24 @@ export function normalizeTree(node: Condition): Condition {
     case "and":
     case "or": {
       const type = node.type;
-      const flat = node.children
-        .map(normalizeTree)
-        .flatMap((child) => (child.type === type ? child.children : [child]));
+      const children: Condition[] = [];
       const seen = new Set<string>();
-      const children = flat.filter((child) => {
+      const add = (child: Condition) => {
         const key = conditionKey(child);
-        if (seen.has(key)) return false;
+        if (seen.has(key)) return;
         seen.add(key);
-        return true;
+        children.push(child);
+      };
+      const normalized = node.children.map(normalizeTree);
+      normalized.forEach((child, index) => {
+        // 平らにした結果が子の上限を超えるときは、その子を平らにしない（正規形が上限の検証を通るように）。
+        // あとに続く子は1つずつ入る余地を残す
+        const remaining = normalized.length - index - 1;
+        const fits =
+          child.type === type &&
+          children.length + child.children.length + remaining <= MAX_CONDITION_CHILDREN;
+        if (fits) child.children.forEach(add);
+        else add(child);
       });
       return children.length === 1 ? children[0]! : { type, children };
     }

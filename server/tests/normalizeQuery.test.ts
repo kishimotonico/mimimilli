@@ -1,0 +1,377 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  EMPTY_QUERY,
+  libraryQuerySchema,
+  normalizeQuery,
+  normalizeTree,
+  QUERY_FIELD_NAMES,
+  QUERY_FIELDS,
+  queryToCondition,
+  type Condition,
+  type LibraryQuery,
+  type NormalizedTag,
+  type QueryFieldDef,
+} from "@mimimilli/shared";
+import { createMatcher } from "../src/core/condition.ts";
+import { and, not, or, tag, under } from "./helpers/conditionTree.ts";
+import { makeWorkSummary } from "./helpers/workTestUtils.ts";
+import { nts } from "./helpers/tag.ts";
+
+const parse = (query: unknown) => libraryQuerySchema.safeParse(query);
+const accepted = (overrides: object): LibraryQuery => {
+  const result = parse({ ...EMPTY_QUERY, ...overrides });
+  assert.ok(result.success, JSON.stringify(result.error?.issues));
+  return result.data;
+};
+const rejected = (overrides: object) =>
+  assert.equal(parse({ ...EMPTY_QUERY, ...overrides }).success, false, JSON.stringify(overrides));
+
+const text = (q: string): Condition => ({ type: "text", q });
+const bookmarked: Condition = { type: "bookmarked" };
+const hasError: Condition = { type: "hasError" };
+const played: Condition = { type: "played" };
+const added = (op: "within" | "before", days: number): Condition => ({ type: "added", op, days });
+const duration = (op: "gte" | "lte", sec: number): Condition => ({ type: "duration", op, sec });
+const term = (t: string, exclude = false) => ({ text: t, exclude });
+const tagTerm = (name: string) => ({ kind: "tag" as const, tag: name as NormalizedTag });
+
+function assertFixedPoint(query: LibraryQuery) {
+  assert.deepEqual(normalizeQuery(query), query);
+  assert.deepEqual(libraryQuerySchema.parse(query), query);
+}
+
+// ── extra の検証 ────────────────────────────────────────────
+
+const nest = (depth: number): Condition => {
+  let node: Condition = tag("a");
+  for (let i = 0; i < depth; i++)
+    node = i % 2 === 0 ? or(node, tag(`b${i}`)) : and(node, tag(`c${i}`));
+  return node;
+};
+
+test("extra の上限: 深さ7段・子101・述語201・節401・空の or・入れ子の空の and は 400、根の空の and は null", () => {
+  accepted({ extra: nest(6) });
+  rejected({ extra: nest(7) });
+  rejected({ extra: not(not(not(not(not(not(not(tag("a")))))))) });
+  accepted({ extra: or(...Array.from({ length: 100 }, (_, i) => tag(`t${i}`))) });
+  rejected({ extra: or(...Array.from({ length: 101 }, (_, i) => tag(`t${i}`))) });
+  const hundred = (name: string) =>
+    or(...Array.from({ length: 100 }, (_, i) => tag(`${name}${i}`)));
+  accepted({ extra: and(hundred("a"), hundred("b")) });
+  rejected({ extra: and(hundred("a"), hundred("b"), or(tag("c"), tag("d"))) });
+  const group49 = (name: string) =>
+    and(...Array.from({ length: 49 }, (_, i) => not(tag(`${name}${i}`))));
+  const groups = [group49("a"), group49("b"), group49("c"), group49("d")];
+  accepted({ extra: and(...groups, not(tag("e")), tag("f")) });
+  rejected({ extra: and(...groups, not(tag("e")), not(tag("f"))) });
+  rejected({ extra: or() });
+  rejected({ extra: and(or(tag("a"), tag("b")), and()) });
+  rejected({ extra: not(or()) });
+  assert.equal(accepted({ extra: and() }).extra, null);
+});
+
+test("extra の述語の値は欄と同じ範囲で検証する。text の引用符は 400 にしない", () => {
+  rejected({ extra: { type: "added", op: "within", days: 0 } });
+  rejected({ extra: { type: "added", op: "within", days: 36501 } });
+  rejected({ extra: { type: "addedYear", year: "1969" } });
+  rejected({ extra: { type: "addedRange", from: "2023-02-29" } });
+  rejected({ extra: duration("lte", 360001) });
+  rejected({ extra: duration("lte", 1.5) });
+  rejected({ extra: tag("cv/*") });
+  rejected({ extra: { type: "withinDays", days: 1 } });
+  accepted({ extra: duration("lte", 360000) });
+  assert.deepEqual(accepted({ extra: or(text('a"b'), tag("x")) }).extra, or(text('a"b'), tag("x")));
+});
+
+// ── 木の正規化 ───────────────────────────────────────────────
+
+test("normalizeTree: not(not)・平らにする・重複・子が1つなら畳む", () => {
+  const a = tag("a");
+  const b = tag("b");
+  assert.deepEqual(normalizeTree(or(a, a)), a);
+  assert.deepEqual(normalizeTree(and(and(a, b), a)), and(a, b));
+  assert.deepEqual(normalizeTree(not(and(not(a)))), a);
+  assert.deepEqual(normalizeTree(not(not(or(a, b)))), or(a, b));
+  assert.deepEqual(normalizeTree(or(or(a, b), and(a))), or(a, b));
+  assert.deepEqual(normalizeTree(and(or(and(a)), b)), and(a, b));
+  assert.deepEqual(normalizeTree(or(and(a, b), and(a, b))), and(a, b));
+});
+
+// ── 欄へ寄せる ───────────────────────────────────────────────
+
+test("QUERY_FIELDS の absorb は、toConditions の出力を渡すと元の欄に戻る", () => {
+  const samples: LibraryQuery[] = [
+    accepted({ keyword: [term("a"), term("b c", true)] }),
+    accepted({
+      tags: { all: [tagTerm("a"), { kind: "under", path: "cv" }], none: [tagTerm("b")] },
+    }),
+    accepted({ added: { kind: "within", days: 7 } }),
+    accepted({ added: { kind: "before", days: 30 } }),
+    accepted({ added: { kind: "year", year: "2024" } }),
+    accepted({ added: { kind: "range", from: "2024-01-01", to: null } }),
+    accepted({ lastPlayed: { kind: "exists" } }),
+    accepted({ lastPlayed: { kind: "missing" } }),
+    accepted({ lastPlayed: { kind: "within", days: 1 } }),
+    accepted({ lastPlayed: { kind: "range", from: null, to: "2024-12-31" } }),
+    accepted({ duration: { minMin: 20, maxMin: 60 } }),
+    accepted({ duration: { minMin: null, maxMin: 0 } }),
+    accepted({ bookmarked: true }),
+    accepted({ bookmarked: false }),
+    accepted({ error: true }),
+    accepted({ error: false }),
+  ];
+  for (const sample of samples) {
+    for (const field of QUERY_FIELD_NAMES) {
+      const def = QUERY_FIELDS[field] as QueryFieldDef<unknown>;
+      let rebuilt: LibraryQuery = EMPTY_QUERY;
+      for (const condition of def.toConditions(sample[field])) {
+        const absorbed = def.absorb(rebuilt, condition);
+        assert.notEqual(absorbed, null, `${field}: ${JSON.stringify(condition)}`);
+        assert.notEqual(absorbed, "same");
+        rebuilt = absorbed as LibraryQuery;
+      }
+      assert.ok(
+        def.same(rebuilt[field], sample[field]),
+        `${field}: ${JSON.stringify(sample[field])}`,
+      );
+    }
+  }
+  assert.equal((QUERY_FIELDS.extra as QueryFieldDef<unknown>).absorb(EMPTY_QUERY, tag("a")), null);
+});
+
+test("欄へ寄せる規則: 寄せる・捨てる・残す", () => {
+  const norm = (overrides: object) => accepted(overrides);
+  // 例: 癒しは tags.all に入り、OR の部分だけが残る
+  const cure = norm({ extra: and(tag("癒し"), or(tag("添い寝"), tag("睡眠導入"))) });
+  assert.deepEqual(cure.tags.all, [tagTerm("癒し")]);
+  assert.deepEqual(cure.extra, or(tag("添い寝"), tag("睡眠導入")));
+
+  // キーワード
+  assert.deepEqual(norm({ extra: and(text("a"), not(text("b"))) }).keyword, [
+    term("a"),
+    term("b", true),
+  ]);
+  const ten = Array.from({ length: 10 }, (_, i) => term(`w${i}`));
+  assert.deepEqual(norm({ keyword: ten, extra: text("w10") }).extra, text("w10"));
+  assert.deepEqual(norm({ keyword: [term("雨")], extra: not(text("雨")) }).extra, not(text("雨")));
+  assert.deepEqual(norm({ extra: text('a"b') }).extra, text('a"b'));
+  const sameWord = norm({ keyword: [term("ASMR")], extra: text("asmr") });
+  assert.equal(sameWord.extra, null);
+  assert.deepEqual(sameWord.keyword, [term("ASMR")]);
+
+  // タグ
+  assert.deepEqual(
+    norm({ extra: and(tag("a"), under("cv"), not(tag("b")), not(under("x"))) }).tags,
+    {
+      all: [tagTerm("a"), { kind: "under", path: "cv" }],
+      none: [tagTerm("b"), { kind: "under", path: "x" }],
+    },
+  );
+  assert.deepEqual(
+    norm({ tags: { all: [tagTerm("a")], none: [] }, extra: not(tag("a")) }).extra,
+    not(tag("a")),
+  );
+  const eighty = Array.from({ length: 80 }, (_, i) => tagTerm(`t${i}`));
+  assert.deepEqual(norm({ tags: { all: eighty, none: [] }, extra: tag("t80") }).extra, tag("t80"));
+  assert.equal(norm({ tags: { all: [tagTerm("a")], none: [] }, extra: tag("a") }).extra, null);
+
+  // 追加日・最終再生
+  assert.deepEqual(
+    norm({ extra: and({ type: "addedYear", year: "2024" }, { type: "addedYear", year: "2025" }) })
+      .added,
+    {
+      kind: "year",
+      year: "2024",
+    },
+  );
+  assert.deepEqual(
+    norm({ extra: and({ type: "addedYear", year: "2024" }, { type: "addedYear", year: "2025" }) })
+      .extra,
+    { type: "addedYear", year: "2025" },
+  );
+  assert.deepEqual(
+    norm({ added: { kind: "within", days: 7 }, extra: added("within", 30) }).extra,
+    added("within", 30),
+  );
+  assert.equal(norm({ added: { kind: "within", days: 7 }, extra: added("within", 7) }).extra, null);
+  assert.deepEqual(norm({ extra: not(added("within", 7)) }).extra, not(added("within", 7)));
+  assert.deepEqual(norm({ extra: not({ type: "addedYear", year: "2024" }) }).added, null);
+  assert.deepEqual(norm({ extra: not(played) }).lastPlayed, { kind: "missing" });
+  assert.deepEqual(norm({ extra: played }).lastPlayed, { kind: "exists" });
+  assert.deepEqual(norm({ lastPlayed: { kind: "exists" }, extra: not(played) }).extra, not(played));
+  assert.deepEqual(
+    norm({ extra: not({ type: "played", op: "within", days: 7 }) }).extra,
+    not({ type: "played", op: "within", days: 7 }),
+  );
+
+  // 長さ
+  assert.deepEqual(norm({ extra: and(duration("gte", 1200), duration("lte", 3600)) }).duration, {
+    minMin: 20,
+    maxMin: 60,
+  });
+  assert.deepEqual(norm({ extra: duration("lte", 90) }).extra, duration("lte", 90));
+  assert.deepEqual(norm({ extra: duration("gte", 0) }).extra, duration("gte", 0));
+  assert.deepEqual(
+    norm({ duration: { minMin: 20, maxMin: null }, extra: duration("gte", 1800) }).extra,
+    duration("gte", 1800),
+  );
+  assert.equal(
+    norm({ duration: { minMin: 20, maxMin: null }, extra: duration("gte", 1200) }).extra,
+    null,
+  );
+  assert.deepEqual(
+    norm({ duration: { minMin: 30, maxMin: null }, extra: duration("lte", 600) }).extra,
+    duration("lte", 600),
+  );
+
+  // あり・なし
+  assert.equal(norm({ extra: bookmarked }).bookmarked, true);
+  assert.equal(norm({ extra: not(hasError) }).error, false);
+  assert.deepEqual(norm({ bookmarked: true, extra: not(bookmarked) }).extra, not(bookmarked));
+  assert.equal(norm({ bookmarked: true, extra: bookmarked }).extra, null);
+
+  // or・and を含む項は寄せない
+  assert.deepEqual(norm({ extra: or(bookmarked, hasError) }).extra, or(bookmarked, hasError));
+});
+
+// ── 不動点 ───────────────────────────────────────────────────
+
+test("normalizeQuery は不動点: 決め打ちの例", () => {
+  const cases: object[] = [
+    { extra: or(tag("a"), tag("a")) },
+    { extra: and(and(tag("a"), or(tag("b"), tag("c"))), tag("a")) },
+    { extra: not(and(not(or(tag("a"), tag("b"))))) },
+    { tags: { all: [tagTerm("a")], none: [] }, extra: and(not(tag("a")), or(tag("x"), tag("y"))) },
+    {
+      keyword: Array.from({ length: 10 }, (_, i) => term(`w${i}`)),
+      extra: and(text("w10"), or(text("x"), tag("y"))),
+    },
+    {
+      tags: { all: Array.from({ length: 80 }, (_, i) => tagTerm(`t${i}`)), none: [] },
+      extra: and(tag("t80"), not(tag("t81"))),
+    },
+    { added: { kind: "within", days: 7 }, extra: and(added("before", 30), added("within", 7)) },
+    { extra: and({ type: "addedYear", year: "2024" }, { type: "addedYear", year: "2025" }) },
+  ];
+  for (const overrides of cases) assertFixedPoint(accepted(overrides));
+  assert.throws(() =>
+    normalizeQuery({ ...EMPTY_QUERY, tags: { all: [], none: [], any: [] } } as never),
+  );
+});
+
+function rng(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = Math.imul(state ^ (state >>> 15), state | 1);
+    state ^= state + Math.imul(state ^ (state >>> 7), state | 61);
+    return ((state ^ (state >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const predicatePool: Condition[] = [
+  tag("a"),
+  tag("b"),
+  tag("c"),
+  under("cv"),
+  under("x/y"),
+  text("雨"),
+  text("ねこ"),
+  text("a b"),
+  bookmarked,
+  hasError,
+  played,
+  { type: "played", op: "within", days: 7 },
+  { type: "played", op: "before", days: 30 },
+  { type: "playedRange", from: "2026-01-01" as never },
+  added("within", 30),
+  added("before", 400),
+  { type: "addedYear", year: "2025" },
+  { type: "addedYear", year: "2026" },
+  duration("gte", 600),
+  duration("lte", 1800),
+  duration("gte", 90),
+  duration("lte", 3600),
+];
+
+function randomTree(random: () => number, depth: number): Condition {
+  const roll = random();
+  if (depth === 0 || roll < 0.35)
+    return predicatePool[Math.floor(random() * predicatePool.length)]!;
+  if (roll < 0.5) return not(randomTree(random, depth - 1));
+  const children = Array.from({ length: 1 + Math.floor(random() * 3) }, () =>
+    randomTree(random, depth - 1),
+  );
+  return roll < 0.75 ? and(...children) : or(...children);
+}
+
+function randomFields(random: () => number): Partial<LibraryQuery> {
+  const fields: Partial<LibraryQuery> = {};
+  if (random() < 0.3) fields.keyword = [term(random() < 0.5 ? "雨" : "ねこ", random() < 0.3)];
+  if (random() < 0.4) {
+    fields.tags = {
+      all: random() < 0.5 ? [tagTerm("a")] : [],
+      none: random() < 0.4 ? [tagTerm("b")] : [],
+    };
+  }
+  if (random() < 0.3) fields.added = { kind: "within", days: 30 };
+  if (random() < 0.3) fields.lastPlayed = random() < 0.5 ? { kind: "exists" } : { kind: "missing" };
+  if (random() < 0.3) fields.duration = { minMin: 10, maxMin: random() < 0.5 ? 60 : null };
+  if (random() < 0.3) fields.bookmarked = random() < 0.5;
+  if (random() < 0.2) fields.error = random() < 0.5;
+  return fields;
+}
+
+const works = Array.from({ length: 48 }, (_, i) =>
+  makeWorkSummary({
+    id: `w${i}`,
+    title: i % 3 === 0 ? "雨の音 a b" : i % 3 === 1 ? "ねこ" : "その他",
+    tags: nts([
+      ...(i % 2 ? ["a"] : []),
+      ...(i % 3 ? ["b"] : []),
+      ...(i % 5 ? [] : ["c", "cv/x"]),
+      ...(i % 7 ? [] : ["x/y/z"]),
+    ]),
+    bookmarked: i % 4 === 0,
+    status: i % 11 === 0 ? "error" : "ok",
+    totalDurationSec: [null, 60, 90, 600, 1800, 3600][i % 6]!,
+    addedAt: [`2025-0${(i % 9) + 1}-15T00:00:00.000Z`, "2026-03-01T00:00:00.000Z"][i % 2]!,
+    lastPlayedAt: i % 3 === 0 ? null : `2026-0${(i % 5) + 1}-10T00:00:00.000Z`,
+  }),
+);
+const ctx = { now: Date.parse("2026-06-15T12:00:00.000Z"), timeZone: "UTC" };
+const matchingIds = (condition: Condition): string[] =>
+  works.filter(createMatcher(condition, ctx)).map((work) => work.id);
+
+test("ランダムな木と欄の検索条件: 不動点で、正規化の前後で作品の集合が変わらない", () => {
+  const random = rng(20261207);
+  let absorbedSomething = 0;
+  for (let round = 0; round < 1500; round++) {
+    const fields = randomFields(random);
+    const extra = randomTree(random, 1 + Math.floor(random() * 5));
+    const raw = { ...EMPTY_QUERY, ...fields, extra };
+    const result = parse(raw);
+    if (!result.success) continue;
+    const query = result.data;
+    assertFixedPoint(query);
+    const before = and(queryToCondition({ ...EMPTY_QUERY, ...fields }), extra);
+    assert.deepEqual(
+      matchingIds(queryToCondition(query)),
+      matchingIds(before),
+      JSON.stringify(raw),
+    );
+    if (JSON.stringify(query.extra) !== JSON.stringify(normalizeTree(extra))) absorbedSomething++;
+  }
+  assert.ok(absorbedSomething > 100, `寄せた例が少ない: ${absorbedSomething}`);
+});
+
+test("平らにすると子が100を超えるときは平らにせず、それでも不動点で上限の検証を通る", () => {
+  const group49 = (name: string) =>
+    and(...Array.from({ length: 49 }, (_, i) => not(tag(`${name}${i}`))));
+  const query = accepted({
+    extra: and(group49("a"), group49("b"), group49("c"), group49("d"), not(tag("e")), tag("f")),
+  });
+  assertFixedPoint(query);
+  assert.ok(query.extra !== null && query.extra.type === "and");
+  assert.ok(query.extra.children.length <= 100);
+});

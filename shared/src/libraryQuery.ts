@@ -478,6 +478,16 @@ export function normalizeQuery(query: LibraryQuery): LibraryQuery {
   for (const field of QUERY_FIELD_NAMES)
     fields[field] = QUERY_FIELDS[field].schema.parse(query[field]);
   let current = fields as unknown as LibraryQuery;
+  // 項を寄せると兄弟が減り、平らにできなかった子が平らにできるようになる。形が変わらなくなるまで繰り返す
+  for (let key = ""; key !== JSON.stringify(current); ) {
+    key = JSON.stringify(current);
+    current = absorbExtra(current);
+  }
+  return current;
+}
+
+function absorbExtra(query: LibraryQuery): LibraryQuery {
+  let current = query;
   const kept: Condition[] = [];
   for (const term of extraParts(current.extra === null ? null : normalizeTree(current.extra))) {
     let absorbed: Absorbed = null;

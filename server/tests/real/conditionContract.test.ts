@@ -8,6 +8,10 @@ import {
   emptyDlsiteState,
   groupSortIdSchema,
   sortIdSchema,
+  EMPTY_QUERY,
+  extraViolation,
+  libraryQuerySchema,
+  queryToCondition,
   type Condition,
   type GroupValueItem,
   type GroupBy,
@@ -719,4 +723,121 @@ test("日本時間の1月1日 0:30 の追加は、述語とグループの両方
       );
     }
   }
+});
+
+// ── extra（任意の入れ子）と、欄と extra の混在 ──────────────────
+
+/** 節400ちょうどの最悪の形の extra。6段の背骨の各段の先頭の子に次の段を置き、残りは not(述語) で埋める */
+function worstCaseExtra(): Condition {
+  const levels = 6;
+  const fillerCount = [33, 33, 33, 33, 33, 32];
+  let spine: Condition = tag("cv/水瀬なずな");
+  for (let level = levels - 1; level >= 0; level--) {
+    const isAnd = level % 2 === 0;
+    const fillers = Array.from({ length: fillerCount[level]! }, (_, i) =>
+      isAnd ? not(tag(`nope-${level}-${i}`)) : tag(`nope-${level}-${i}`),
+    );
+    spine = isAnd ? and(spine, ...fillers) : or(spine, ...fillers);
+  }
+  return spine;
+}
+
+/** SQL は and・or の子を左結合の AND・OR でつなぐ。先頭の子が最も深い（子 n 個なら先頭は n-1 段）。述語は CASE で3段 */
+function sqlDepthEstimate(condition: Condition): number {
+  switch (condition.type) {
+    case "not":
+      return sqlDepthEstimate(condition.child) + 1;
+    case "and":
+    case "or": {
+      const n = condition.children.length;
+      return (
+        Math.max(
+          ...condition.children.map(
+            (child, i) => sqlDepthEstimate(child) + (i === 0 ? n - 1 : n - i),
+          ),
+        ) + 1
+      );
+    }
+    default:
+      return 3;
+  }
+}
+
+test("最悪の形の木（ルートの子100で extra を先頭、6段、節400ちょうど）で、SQL は式の深さの上限に届かず core と同じ結果になる", async () => {
+  const { fixture, real } = await setup();
+  const extra = worstCaseExtra();
+  assert.equal(extraViolation(extra), null);
+  const root = and(extra, ...Array.from({ length: 99 }, (_, i) => not(tag(`nope-root-${i}`))));
+  assert.equal(root.type === "and" && root.children.length, 100);
+  const depth = sqlDepthEstimate(root);
+  assert.ok(depth >= 100 && depth < 1000, `SQL の式の深さの見積もり: ${depth}`);
+  const query = { condition: root, sort: "id-asc" as const, page: 1, limit: 500 };
+  const expected = await fixture.queryWorks(query, ctx);
+  const actual = await real.queryWorks(query, ctx);
+  assert.deepEqual(
+    actual.items.map((work) => work.id),
+    expected.items.map((work) => work.id),
+  );
+  assert.ok(expected.total > 0 && expected.total < datasetItems().length);
+  assert.deepEqual(
+    await real.countByConditions([root], ctx),
+    await fixture.countByConditions([root], ctx),
+  );
+});
+
+const extraPool: Condition[] = [
+  tag("cv/水瀬なずな"),
+  tag("asmr"),
+  tag("催眠"),
+  under("cv"),
+  under("気分"),
+  under("hoge/fuga"),
+  { type: "text", q: "asmr" },
+  { type: "text", q: "かたかな" },
+  { type: "bookmarked" },
+  { type: "hasError" },
+  { type: "played" },
+  { type: "played", op: "within", days: 7 },
+  { type: "played", op: "before", days: 30 },
+  dateRange("playedRange", { from: "2026-03-15" }),
+  { type: "added", op: "within", days: 30 },
+  { type: "added", op: "before", days: 400 },
+  { type: "addedYear", year: "2026" },
+  dateRange("addedRange", { from: "2025-12-31", to: "2026-01-01" }),
+  { type: "duration", op: "gte", sec: 600 },
+  { type: "duration", op: "lte", sec: 3600 },
+  { type: "duration", op: "gte", sec: 90 },
+];
+
+function randomExtra(depth: number): Condition {
+  const roll = next() % 10;
+  if (depth === 0 || roll < 4) return pick(extraPool);
+  if (roll < 6) return not(randomExtra(depth - 1));
+  const children = Array.from({ length: (next() % 3) + 1 }, () => randomExtra(depth - 1));
+  return roll < 8 ? and(...children) : or(...children);
+}
+
+test("任意の入れ子の extra と、欄と extra を混ぜた検索条件は、fixture と real で同じ結果になる", async () => {
+  const { fixture, real } = await setup();
+  let mixed = 0;
+  for (let round = 0; round < 150; round++) {
+    const raw = {
+      ...EMPTY_QUERY,
+      ...(next() % 3 === 0 ? { bookmarked: next() % 2 === 0 } : {}),
+      ...(next() % 3 === 0 ? { tags: { all: [{ kind: "tag", tag: "asmr" }], none: [] } } : {}),
+      ...(next() % 3 === 0 ? { lastPlayed: { kind: "exists" } } : {}),
+      extra: randomExtra(1 + (next() % 4)),
+    };
+    const parsed = libraryQuerySchema.safeParse(raw);
+    if (!parsed.success) continue;
+    const condition = queryToCondition(parsed.data);
+    if (parsed.data.extra !== null && parsed.data.bookmarked !== null) mixed++;
+    const query = { condition, sort: "id-asc" as const, page: 1, limit: 500 };
+    assert.deepEqual(
+      (await real.queryWorks(query, ctx)).items.map((work) => work.id),
+      (await fixture.queryWorks(query, ctx)).items.map((work) => work.id),
+      JSON.stringify(raw),
+    );
+  }
+  assert.ok(mixed > 5, `欄と extra の混在が少ない: ${mixed}`);
 });
