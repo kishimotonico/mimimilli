@@ -69,6 +69,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -125,6 +129,10 @@
                   "../../../../../app/**"
                 ],
                 "message": "shared から entities/widgets/features/app への import は禁止"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -179,6 +187,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -233,6 +245,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -287,6 +303,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -407,6 +427,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -527,6 +551,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -647,6 +675,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -767,6 +799,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -887,6 +923,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1007,6 +1047,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1127,6 +1171,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1247,6 +1295,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1367,6 +1419,10 @@
                 "group": ["@ark-ui/react"],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1390,6 +1446,10 @@
                   "../../../../../adapters/**"
                 ],
                 "message": "routes から adapters への直接 import は禁止"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1413,6 +1473,10 @@
                   "../../../../../routes/**"
                 ],
                 "message": "adapters から routes への import は禁止"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1447,6 +1511,10 @@
                   "../../../../../adapters/**"
                 ],
                 "message": "core から adapters への import は禁止"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1475,6 +1543,10 @@
                   "../../../../../real/**"
                 ],
                 "message": "adapters/fixture から adapters/real への import は禁止"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1503,6 +1575,10 @@
                   "../../../../../fixture/**"
                 ],
                 "message": "adapters/real から adapters/fixture への import は禁止"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1539,6 +1615,10 @@
                 "group": ["@ark-ui/react"],
                 "importNamePattern": "^(Tooltip|useTooltip)",
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
           }
@@ -1549,6 +1629,27 @@
       "files": ["**/FilePreview.tsx"],
       "rules": {
         "jsx-a11y/media-has-caption": "off"
+      }
+    },
+    {
+      "files": ["**/tests/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              }
+            ]
+          }
+        ]
       }
     }
   ],
@@ -1565,6 +1666,10 @@
             "group": ["@ark-ui/react"],
             "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
             "importNamePattern": "^(Tooltip|useTooltip)"
+          },
+          {
+            "group": ["@mimimilli/shared/testing"],
+            "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
           }
         ]
       }

@@ -17,6 +17,7 @@ const keywordTextOf = (state: LibraryViewState): string =>
  * 描画の遷移（transition）に遅れない値。入力欄の表示と、下書きがどのスマートフォルダーのものかの判定は、
  * 移った直後の入力が遅れた描画の値と食い違わないよう、store の今の値を読む
  */
+// この hook の判定（表示・下書きの帰属・履歴の適用）は、すべて store の今の値で行う。描画の値を混ぜない
 function useUrgent<T>(atom: Atom<T>): T {
   const store = useStore();
   const subscribe = useCallback((onChange: () => void) => store.sub(atom, onChange), [store, atom]);

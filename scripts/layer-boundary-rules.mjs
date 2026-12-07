@@ -42,6 +42,14 @@ export const TOOLTIP_IMPORT_RESTRICTIONS = [
   },
 ];
 
+const TEST_ONLY_IMPORT_MESSAGE =
+  "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない";
+
+/** どの層でも守る。tests/ だけが @mimimilli/shared/testing を読める */
+export const TEST_ONLY_IMPORT_RESTRICTIONS = [
+  { group: ["@mimimilli/shared/testing"], message: TEST_ONLY_IMPORT_MESSAGE },
+];
+
 const TOOLTIP_FOLDER_GLOB = "**/client/src/shared/ui/tooltip/**";
 
 export const SLICE_SIBLING_MESSAGE = (layer, from, to) =>
@@ -146,14 +154,23 @@ export function buildOxlintLayerOverrides(slices) {
     overrides.push({
       files: [`**/client/src/${rule.from}/**`],
       rules: {
-        "no-restricted-imports": oxlintRestricted([...patterns, ...TOOLTIP_IMPORT_RESTRICTIONS]),
+        "no-restricted-imports": oxlintRestricted([
+          ...patterns,
+          ...TOOLTIP_IMPORT_RESTRICTIONS,
+          ...TEST_ONLY_IMPORT_RESTRICTIONS,
+        ]),
       },
     });
     if (rule.from === "shared") {
       // tooltip/ の中だけは Ark のツールチップを import できる。shared の規則は後勝ちで置き換わるので再掲する
       overrides.push({
         files: [TOOLTIP_FOLDER_GLOB],
-        rules: { "no-restricted-imports": oxlintRestricted(patterns) },
+        rules: {
+          "no-restricted-imports": oxlintRestricted([
+            ...patterns,
+            ...TEST_ONLY_IMPORT_RESTRICTIONS,
+          ]),
+        },
       });
     }
   }
@@ -174,6 +191,7 @@ export function buildOxlintLayerOverrides(slices) {
             message: SLICE_SIBLING_MESSAGE(layer, from, to),
           })),
         ...TOOLTIP_IMPORT_RESTRICTIONS,
+        ...TEST_ONLY_IMPORT_RESTRICTIONS,
       ];
       overrides.push({
         files: [`**/client/src/${layer}/${from}/**`],
@@ -194,12 +212,13 @@ export function buildOxlintLayerOverrides(slices) {
     overrides.push({
       files: [`**/server/src/${from}/**`],
       rules: {
-        "no-restricted-imports": oxlintRestricted(
-          rules.map((rule) => ({
+        "no-restricted-imports": oxlintRestricted([
+          ...rules.map((rule) => ({
             group: relativeAndGlobGroups(rule.to.split("/")),
             message: rule.message,
           })),
-        ),
+          ...TEST_ONLY_IMPORT_RESTRICTIONS,
+        ]),
       },
     });
   }
