@@ -240,6 +240,25 @@ describe("FilterChipBand のチップ", () => {
     await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
   });
 
+  it("NOT に入っているタグも、打つと件数なしの行で出て、選ぶと含むへ移る", async () => {
+    const onPlaceTag = vi.fn();
+    api = mockApi({
+      "POST /api/library/groups": { items: [tagItem("cv/藤田茜", 4)], paths: [] },
+    });
+    renderFilterChipBand(undefined, { onPlaceTag });
+    await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
+
+    // Ark の Combobox は、描画より速い連打（遅延 0）で文字を落とす（TagCombobox でも同じ）。打鍵に間を置く
+    await userEvent
+      .setup({ delay: 20 })
+      .type(screen.getByPlaceholderText("タグ名（-付きで NOT）"), "asmr");
+    const option = await screen.findByRole("option", { name: "ASMR" });
+    expect(option).not.toHaveTextContent(/\d/);
+    await userEvent.keyboard("{Enter}");
+
+    expect(onPlaceTag).toHaveBeenLastCalledWith({ kind: "tag", tag: "ASMR" }, "all");
+  });
+
   it("含むに入っているタグは、-付きで打つと NOT の行で出て、選ぶと NOT へ移る", async () => {
     const onPlaceTag = vi.fn();
     mockCandidates();
