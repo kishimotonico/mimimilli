@@ -173,13 +173,17 @@ export function setLibraryQuery(
   };
 }
 
-/** 「戻す」。検索条件とこのページで選んだソートを捨てて保存どおりにする。履歴を積む */
-export function resetLibraryQuery(route: AppRoute): Transition | null {
+/** 「戻す」。検索条件と、今いるページのソートを捨てて保存どおりにする。履歴を積む。
+ *  作品一覧（値を選んでいても）は作品のソート、値一覧は値のソートで、別のページのソートは触らない */
+export function resetLibraryQuery(
+  route: AppRoute,
+  heldKind: "works" | "value-list",
+): Transition | null {
   const { query, sort, groupSort } = route.library;
-  if (query === null && sort === null && groupSort === null) return null;
-  return {
-    route: withLibrary(route, { query: null, sort: null, groupSort: null, selectedWorkId: null }),
-  };
+  const own = heldKind === "value-list" ? { groupSort } : { sort };
+  if (query === null && Object.values(own).every((value) => value === null)) return null;
+  const reset = heldKind === "value-list" ? { groupSort: null } : { sort: null };
+  return { route: withLibrary(route, { query: null, ...reset, selectedWorkId: null }) };
 }
 
 /** タグの Ctrl+クリック・クイックオーバーレイの追加ボタン・「＋タグ」。今の検索条件の含む・NOT の側へタグ・パターンを足す（反対側にあれば移る） */

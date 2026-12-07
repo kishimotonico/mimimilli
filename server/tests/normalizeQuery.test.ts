@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   EMPTY_QUERY,
+  extraViolation,
   libraryQuerySchema,
   normalizeQuery,
   QueryNormalizationError,
@@ -349,6 +350,14 @@ test("正規化したあとの and・or の子が100を超えたら 400（スキ
   const accepted2 = accepted({ extra: and(and(...tags), x51) });
   assert.equal(accepted2.tags.none.length, 60);
   assertFixedPoint(accepted2);
+});
+
+test("子が非常に多い and は、全部の子を積む前に節の上限で弾く", () => {
+  const huge = { type: "and", children: Array.from({ length: 100_000 }, () => tag("a")) };
+  const violation = extraViolation(huge);
+
+  assert.equal(violation, "条件式は400個までです");
+  rejected({ extra: huge });
 });
 
 test("子の上限は欄へ寄せたあとの木に当てる。子が100個の extra に、欄へ入る述語を足しても通り、入らない述語を足すと失敗する", () => {

@@ -124,7 +124,10 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         }
         add({ kind: "tag", tag }, "all");
       },
-      resetQuery: () => run(() => resetQuery()),
+      resetQuery: () => {
+        const view = readView();
+        if (view !== null) run(() => resetQuery(view.kind));
+      },
       restoreField: (field) => {
         const view = readView();
         if (view === null) return;

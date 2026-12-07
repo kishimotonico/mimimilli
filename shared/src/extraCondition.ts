@@ -50,6 +50,10 @@ export function extraViolation(raw: unknown): string | null {
     if (children.length === 0 && !(type === "and" && root)) {
       return "子の無い and・or は使えません";
     }
+    // 積む前に数える。積んだ節は必ず数えられるので、巨大な and の子を全部積んでから弾くことはしない
+    if (nodes + stack.length + children.length > MAX_EXTRA_NODES) {
+      return `条件式は${MAX_EXTRA_NODES}個までです`;
+    }
     for (const c of children) stack.push({ node: c, depth: depth + 1, root: false });
   }
   return null;

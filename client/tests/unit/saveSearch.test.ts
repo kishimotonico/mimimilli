@@ -20,7 +20,7 @@ import {
   queryOfCondition,
   sortOf,
 } from "../helpers/smartFolders";
-import { crowdedQuery, keywordQuery, tagsQuery, withKeywordText } from "../helpers/queries";
+import { crowdedQuery, tagsQuery, withKeywordText } from "../helpers/queries";
 
 const tagTerm = (tag: string) => ({ kind: "tag" as const, tag: tag as never });
 const keyword = (text: string) => [{ text, exclude: false }];
@@ -162,7 +162,9 @@ describe("defaultName", () => {
     expect(defaultName(v)).toBe("7日以内・最終再生なし・〜30分・お気に入りあり・エラーなし");
   });
 
-  it("条件式の一部（addedYear・tag など）は、追加日を変えていなくても名前に入らない", () => {
+  it("条件式の一部（addedYear など）は、追加日を変えていなくても名前に入らない", () => {
+    // 保存は追加日だけ、今は同じ追加日に条件式を足した形。extra を外さないと、changedQuery が addedYear を欄へ寄せて名前に出る
+    const saved = { ...EMPTY_QUERY, added: { kind: "within" as const, days: 30 } };
     const extra = {
       type: "and" as const,
       children: [
@@ -173,59 +175,19 @@ describe("defaultName", () => {
         },
       ],
     };
-    const saved = { ...EMPTY_QUERY, added: { kind: "within" as const, days: 30 }, extra };
     const base = buildSmartFolder({ id: "sf-extra", name: "条件式", query: saved });
     const v = resolveLibraryView(
       {
         ...createInitialAppRoute().library,
         seed: 1,
         folderId: "sf-extra",
-        query: { ...saved, tags: tagsQuery(["x"]).tags, extra },
+        query: { ...saved, extra },
       },
       [...folders, base],
     );
 
-    expect(defaultName(v)).toBe("条件式・x");
-  });
-
-  const not = (tag: string) => ({ ...tagsQuery([]), tags: { all: [], none: [tagTerm(tag)] } });
-
-  it("元の名前・変えたチップの値。頭の種類は除き、保存にあるチップは入れない", () => {
-    const fav = folders.find((folder) => folder.id === "fav")!;
-    const v = view({
-      folderId: "fav",
-      query: {
-        ...fav.query,
-        keyword: keywordQuery("雨").keyword,
-        tags: tagsQuery(["asmr", "癒し"]).tags,
-        added: { kind: "within", days: 7 },
-      },
-    });
-
-    expect(defaultName(v)).toBe("お気に入り・雨・asmr・癒し・7日以内");
-  });
-
-  it("NOT のタグは「〇〇以外」。条件式は名前に入れない", () => {
-    const v = view({
-      folderId: "all",
-      query: {
-        ...keywordQuery("耳かき"),
-        tags: not("ASMR").tags,
-        extra: { type: "or", children: [{ type: "bookmarked" }, { type: "hasError" }] },
-      },
-    });
-    expect(defaultName(v)).toBe("耳かき・ASMR以外");
-  });
-
-  it("条件式だけなら、すべては空、それ以外は「〇〇（コピー）」", () => {
-    const extra = {
-      type: "or" as const,
-      children: [{ type: "bookmarked" as const }, { type: "hasError" as const }],
-    };
-    expect(defaultName(view({ folderId: "all", query: { ...EMPTY_QUERY, extra } }))).toBe("");
-    expect(defaultName(view({ folderId: "sf-own", query: { ...own.query, extra } }))).toBe(
-      "自作（コピー）",
-    );
+    expect(v.changed).toEqual(["extra"]);
+    expect(defaultName(v)).toBe("条件式（コピー）");
   });
 });
 

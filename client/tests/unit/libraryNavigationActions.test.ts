@@ -446,7 +446,7 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     expect(lib(store).query).toEqual(tagsQuery(["b"], ["a"]));
   });
 
-  it("resetLibraryQueryAtom: 条件・このページのソート・値のソートを保存どおりに戻し、選択中の作品を外す", () => {
+  it("resetLibraryQueryAtom: 値を選んだ作品一覧は、条件と作品のソートを戻し、値のソートは残す。選択中の作品を外す", () => {
     const store = setup({
       folderId: "by-cv",
       query: tagsQuery(["a"]),
@@ -455,24 +455,44 @@ describe("タグの行き先（ADR-0041 の表）", () => {
       selectedWorkId: "work-1",
     });
 
-    store.set(resetLibraryQueryAtom);
+    store.set(resetLibraryQueryAtom, "works");
 
     expect(lib(store)).toMatchObject({
       query: null,
       sort: null,
-      groupSort: null,
+      groupSort: "name-asc",
       selectedWorkId: null,
     });
   });
 
-  it("resetLibraryQueryAtom: 値のソートだけを変えていても戻す。何も変えていなければ何もしない", () => {
+  it("resetLibraryQueryAtom: 値一覧は条件と値のソートを戻し、作品のソートは触らない", () => {
+    const store = setup({
+      folderId: "by-cv",
+      query: tagsQuery(["a"]),
+      sort: "title-asc",
+      groupSort: "name-asc",
+    });
+
+    store.set(resetLibraryQueryAtom, "value-list");
+
+    expect(lib(store)).toMatchObject({ query: null, sort: "title-asc", groupSort: null });
+  });
+
+  it("resetLibraryQueryAtom: 値一覧は値のソートだけを変えていても戻す。何も変えていなければ何もしない", () => {
     const store = setup({ folderId: "by-cv", groupSort: "name-asc" });
-    store.set(resetLibraryQueryAtom);
+    store.set(resetLibraryQueryAtom, "value-list");
     expect(lib(store).groupSort).toBeNull();
 
     clearPendingOps(store);
-    store.set(resetLibraryQueryAtom);
+    store.set(resetLibraryQueryAtom, "value-list");
     expect(pendingWrites(store)).toEqual([]);
+
+    // 作品一覧では、値のソートだけが違っても何もしない
+    const works = setup({ folderId: "by-cv", group: "藤田", groupSort: "name-asc" });
+    clearPendingOps(works);
+    works.set(resetLibraryQueryAtom, "works");
+    expect(lib(works).groupSort).toBe("name-asc");
+    expect(pendingWrites(works)).toEqual([]);
   });
 
   it("setLibraryQueryAtom（push）はチップの操作として選択中の作品をクリアし、保存と同じ検索条件は null で書く", () => {

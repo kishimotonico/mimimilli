@@ -43,7 +43,7 @@ export interface LibraryActions {
   clickTag: (tag: NormalizedTag, modifiers: TagClickModifiers) => void;
   /** その欄だけを保存の値に戻す（履歴を積む）。0件の案内の「検索語を外す」「絞り込みを外す」が使う */
   restoreField: (field: QueryField) => void;
-  /** 条件とこのページのソートを保存どおりに戻す（履歴を積む）。「戻す」が使う */
+  /** 条件と、今いるページのソート（作品一覧は作品のソート、値一覧は値のソート）を保存どおりに戻す（履歴を積む）。「戻す」が使う */
   resetQuery: () => void;
   searchInAll: () => void;
   /** 検索欄の入力。今の一覧のキーワードを置き換える（履歴は置き換え）。実際に書いた（正規化したあとの）キーワードを返す。組めないときは理由を返し、何も変えない */
