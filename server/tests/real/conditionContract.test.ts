@@ -431,7 +431,7 @@ const semanticCases: Array<{ name: string; condition: Condition; expected: () =>
     expected: ids((w) => w.tags.some((t) => t.startsWith("cv/"))),
   },
   {
-    name: "tagUnder は深いパスに一致し、同じ段の別名（hoge/fuga/ccc は hoge/fugb に属さない）を含まない",
+    name: "tagUnder は深いパスに一致し、同じ段の別名（hoge/fugax/1 と素の hoge/fuga）を含まない",
     condition: and(under("hoge/fuga")),
     expected: ids((w) => w.tags.some((t) => t.startsWith("hoge/fuga/"))),
   },
