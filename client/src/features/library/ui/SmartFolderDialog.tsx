@@ -8,7 +8,6 @@ import {
   type SortId,
   type TagPrefix,
 } from "@mimimilli/shared";
-import { queryChips, removeChip } from "../../../entities/library/queryChips";
 import { groupSortOptions } from "../model/groupValueSort";
 import { SORT_OPTIONS } from "../../../entities/library/types";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
@@ -17,6 +16,7 @@ import Button from "../../../shared/ui/Button";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import Modal from "../../../shared/ui/dialog/Modal";
+import QueryForm from "./queryForm/QueryForm";
 import SmartFolderSelect from "./SmartFolderSelect";
 import {
   duplicateDraft,
@@ -66,6 +66,8 @@ export default function SmartFolderDialog({
   const [initial] = useState(() => initialDraft(target, tagPrefixes));
   const [draft, setDraft] = useState<SmartFolderWrite>(initial);
   const [saving, setSaving] = useState(false);
+  const [queryValid, setQueryValid] = useState(true);
+  const formRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const sortRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -75,7 +77,6 @@ export default function SmartFolderDialog({
     if (!saving) onClose();
   };
 
-  const chips = queryChips(draft.query);
   const groupByChoices = useMemo(
     () => [
       ...(target.kind !== "group" ? [{ value: "", label: "なし" }] : []),
@@ -99,7 +100,7 @@ export default function SmartFolderDialog({
     [],
   );
   const groupByLabel = draft.groupBy === null ? "" : getGroupByLabel(draft.groupBy, tagPrefixes);
-  const canSave = !saving && draft.name.trim() !== "";
+  const canSave = !saving && queryValid && draft.name.trim() !== "";
 
   const save = async () => {
     if (!canSave) return;
@@ -119,6 +120,8 @@ export default function SmartFolderDialog({
       canBackdropClose={() => !saving}
       onSubmit={(event) => {
         event.preventDefault();
+        // 条件のフォームの中の Enter（タグの入力など）は、その入力の確定で、保存ではない
+        if (formRef.current?.contains(document.activeElement)) return;
         void save();
       }}
     >
@@ -141,28 +144,16 @@ export default function SmartFolderDialog({
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           />
         </div>
-        <div className="mll-fld is-top">
-          <span className="lb">条件</span>
-          {chips.length === 0 ? (
-            <div className="mll-condsum">なし（すべての作品）</div>
-          ) : (
-            <div className="mll-condlist">
-              {chips.map((chip) => (
-                <div key={`${chip.field}:${chip.text}`} className="mll-condrow">
-                  <span>{chip.text}</span>
-                  {!isAll && (
-                    <IconButton
-                      icon={I.x}
-                      label="この条件を外す"
-                      size="xs"
-                      disabled={saving}
-                      onClick={() => setDraft({ ...draft, query: removeChip(draft.query, chip) })}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="mll-dlg-b__form" ref={formRef}>
+          <QueryForm
+            query={draft.query}
+            onQueryChange={(query) => setDraft((current) => ({ ...current, query }))}
+            savedQuery={initial.query}
+            tagPrefixes={[...tagPrefixes]}
+            group={null}
+            disabled={isAll || saving}
+            onValidityChange={setQueryValid}
+          />
         </div>
         <div className="mll-fld">
           <SmartFolderSelect
@@ -225,7 +216,7 @@ export default function SmartFolderDialog({
           type="submit"
           variant="primary"
           size="sm"
-          disabled={draft.name.trim() === ""}
+          disabled={draft.name.trim() === "" || !queryValid}
           softDisabled={saving}
         >
           保存

@@ -289,31 +289,8 @@
   color: var(--ink-2);
   cursor: not-allowed;
 }
-.mll-condsum {
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--paper-2);
-  font-size: var(--fs-body);
-  line-height: 1.6;
-  color: var(--ink-1);
-}
-.mll-condlist {
-  display: grid;
-  gap: 4px;
-}
-.mll-condrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 4px 3px 10px;
-  border-radius: 6px;
-  background: var(--paper-2);
-  font-size: var(--fs-body);
-  color: var(--ink-1);
-}
-.mll-condrow > span {
-  flex: 1;
-  min-width: 0;
+.mll-dlg-b__form {
+  grid-column: 1 / -1;
 }
 .mll-dlg-f {
   display: flex;

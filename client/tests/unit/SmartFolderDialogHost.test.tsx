@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createStore, Provider } from "jotai";
 import { smartFolderDialogAtom } from "../../src/features/library/model/atoms";
@@ -16,6 +16,7 @@ import {
   buildSmartFolder,
   createSmartFolderQueryClient,
   defaultSmartFolders,
+  queryOfCondition,
   sortOf,
 } from "../helpers/smartFolders";
 import { EMPTY_QUERY, type SmartFolder } from "@mimimilli/shared";
@@ -277,7 +278,12 @@ describe("保存中の入力欄", () => {
     await user.click(screen.getByRole("button", { name: "保存" }));
 
     expect(screen.getByLabelText("名前")).toHaveAttribute("readonly");
-    expect(screen.getByRole("button", { name: "この条件を外す" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "お気に入りを外す" })).toBeNull();
+    expect(
+      within(screen.getByRole("radiogroup", { name: "お気に入り" })).getByRole("radio", {
+        name: "あり",
+      }),
+    ).toBeDisabled();
     expect(screen.getByLabelText("グループ分け")).toBeDisabled();
     expect(screen.getByLabelText("追加年のソート")).toBeDisabled();
     expect(screen.getByLabelText("作品のソート")).toBeDisabled();
@@ -510,8 +516,8 @@ describe("グループ分けがあるときの並びの欄", () => {
   });
 });
 
-describe("条件のチップ", () => {
-  it("欄の値を chipText の文言で並べ、外した結果の検索条件だけを保存で送る", async () => {
+describe("条件のフォーム", () => {
+  it("全種類の行に欄の値を並べ、外した結果の検索条件だけを保存で送る", async () => {
     const folder = buildSmartFolder({
       id: "sf-00000000-0000-4000-8000-0000000000c1",
       name: "丙",
@@ -531,11 +537,16 @@ describe("条件のチップ", () => {
 
     act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder }));
     await screen.findByLabelText("名前");
-    const removers = screen.getAllByRole("button", { name: "この条件を外す" });
-    expect(removers).toHaveLength(2);
+    expect(screen.getByLabelText("キーワード")).toHaveValue("雨");
+    expect(
+      within(screen.getByRole("radiogroup", { name: "お気に入り" })).getByRole("radio", {
+        name: "あり",
+      }),
+    ).toBeChecked();
 
-    await user.click(removers[0]!);
-    expect(screen.getAllByRole("button", { name: "この条件を外す" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "キーワードを外す" }));
+    expect(screen.getByLabelText("キーワード")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "キーワードを外す" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "保存" }));
 
     await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
@@ -544,6 +555,61 @@ describe("条件のチップ", () => {
     };
     expect(sent.query.keyword).toBeNull();
     expect(sent.query.bookmarked).toBe(true);
+  });
+
+  it("条件の行の下書きが通らない間は、保存を押せない（保存の操作で送らない）", async () => {
+    const folder = buildSmartFolder({
+      id: "sf-00000000-0000-4000-8000-0000000000c2",
+      name: "丁",
+      query: { ...EMPTY_QUERY, bookmarked: true },
+    });
+    const api = mockApi({
+      "GET /api/tag-prefixes": [],
+      "GET /api/smart-folders": [...defaultSmartFolders(), folder],
+      "PATCH /api/smart-folders/:id": ({ body }) => ({ ...folder, ...(body as object) }),
+    });
+    const store = renderHost([...defaultSmartFolders(), folder]);
+    const user = userEvent.setup();
+
+    act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder }));
+    await screen.findByLabelText("名前");
+    await user.type(screen.getByRole("textbox", { name: "下限" }), "60");
+    await user.type(screen.getByRole("textbox", { name: "上限" }), "30");
+
+    expect(screen.getByRole("button", { name: "保存" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "保存" }));
+    expect(api.requestsTo("PATCH /api/smart-folders/:id")).toHaveLength(0);
+  });
+
+  it("条件式を持つビューは、読み取りの行で見せ、名前を直して保存しても条件式が保たれる", async () => {
+    const extra = {
+      type: "or" as const,
+      children: [{ type: "tag" as const, tag: "雨" }, { type: "hasError" as const }],
+    };
+    const folder = buildSmartFolder({
+      id: "sf-00000000-0000-4000-8000-0000000000c3",
+      name: "戊",
+      query: queryOfCondition({ type: "and", children: [extra] }),
+    });
+    const api = mockApi({
+      "GET /api/tag-prefixes": [],
+      "GET /api/smart-folders": [...defaultSmartFolders(), folder],
+      "PATCH /api/smart-folders/:id": ({ body }) => ({ ...folder, ...(body as object) }),
+    });
+    const store = renderHost([...defaultSmartFolders(), folder]);
+    const user = userEvent.setup();
+
+    act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder }));
+    const name = await screen.findByLabelText("名前");
+    expect(screen.getByText("そのほか")).toBeInTheDocument();
+    await user.clear(name);
+    await user.type(name, "己");
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
+    // 条件を直していないので、条件（条件式）は送らず、保存済みのまま残る
+    const sent = api.requestsTo("PATCH /api/smart-folders/:id")[0]?.body as { name: string };
+    expect(sent).toEqual({ name: "己" });
   });
 });
 

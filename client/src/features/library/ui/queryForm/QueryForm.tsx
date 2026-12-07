@@ -144,7 +144,7 @@ export default function QueryForm({
         />
       ))}
       <Row label={FORM_ROW_LABELS.tags}>
-        <div className="mll-qf__tags">
+        <fieldset className="mll-qf__tags" disabled={disabled}>
           {tagChips.map((chip) => (
             <TagChip
               key={`${chip.side}:${termKeyOf(query.tags[chip.side][chip.index]!)}`}
@@ -166,7 +166,7 @@ export default function QueryForm({
             known={[...query.tags.all, ...query.tags.none]}
             onPlace={(term, side) => setTags(placeTagTerm(query, term, side))}
           />
-        </div>
+        </fieldset>
       </Row>
       {ROW_ORDER.slice(1).map((field) => (
         <FieldRow
