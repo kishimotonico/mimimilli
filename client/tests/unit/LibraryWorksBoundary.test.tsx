@@ -65,7 +65,7 @@ describe("LibraryWorksBoundary", () => {
     function SortControl() {
       const { setSort } = useLibraryActions();
       return (
-        <button type="button" onClick={() => setSort("random")}>
+        <button type="button" onClick={() => setSort("random", "added-desc")}>
           ランダム順へ
         </button>
       );

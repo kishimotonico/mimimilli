@@ -10,7 +10,6 @@ import {
   tryNormalizeQuery,
   type LibraryQuery,
   type NormalizeQueryResult,
-  type SmartFolder,
   type SmartFolderPatch,
   type SmartFolderWrite,
 } from "@mimimilli/shared";
@@ -43,11 +42,7 @@ export function isRefined(view: ResolvedLibraryView): boolean {
 /** チップ列の右端に出す保存の操作。無ければ null */
 export function saveOffer(view: ResolvedLibraryView): SaveOffer | null {
   if (!savedQueryOf(view).ok) return null;
-  if (
-    view.kind === "works" &&
-    isOverwritable(view) &&
-    (view.selectedTags.length > 0 || view.sortDeviates)
-  ) {
+  if (view.kind === "works" && isOverwritable(view) && view.selectedTags.length > 0) {
     return "overwrite";
   }
   return isRefined(view) ? "save" : null;
@@ -86,15 +81,10 @@ function defaultName(view: ResolvedLibraryView): string {
   return q !== "" ? q : `${view.folder.name}（コピー）`;
 }
 
-/** 並びを変えていないときに写す元の既定の並び。「すべて」は継承（null）にして、同じ並びで見え続けるようにする */
-function savedSortOf(folder: SmartFolder) {
-  return folder.id === ALL_SMART_FOLDER_ID ? null : folder.sort;
-}
-
 /** 「検索を保存」「別名で保存」の下書き。グループの値を選んでいれば条件に入るのでグループ分けは外し、
  *  選んでいなければ（値一覧で絞り込んだとき）グループ分けと値の並びを保つ。値の並びは、今の並びを
- *  変えていればその並び、変えていなければ元の値の並び。既定の並びは、変えていなければ元の既定の並びを写し
- *  （「すべて」からは継承）、変えていればその並び。
+ *  変えていればその並び、変えていなければ元の値の並び。既定の並びは、変えていなければ元の既定の並び（固定も）を写し、
+ *  変えていればその並び（固定なし）。
  */
 export function saveSearchDraft(view: ResolvedLibraryView): SmartFolderWrite {
   const { folder } = view;
@@ -104,30 +94,23 @@ export function saveSearchDraft(view: ResolvedLibraryView): SmartFolderWrite {
     name: defaultName(view),
     query: requireSavedQuery(view),
     sort:
-      view.kind === "works" && view.sortDeviates
-        ? { id: view.sort, fixed: false }
-        : savedSortOf(folder),
+      view.kind === "works" && view.sortDeviates ? { id: view.sort, fixed: false } : folder.sort,
     groupBy: keepsGrouping ? folder.groupBy : null,
     groupSort: keepsGrouping ? (groupSortDeviates ? view.groupSort : folder.groupSort) : null,
   };
 }
 
-/** 「上書き」で更新する項目。条件に今の絞り込みを足し、並びを変えていればそれを既定の並びにする。
- *  名前・グループ分け・値の並びと、変えない既定の並びは送らない */
+/** 「上書き」で更新する項目。条件に今の絞り込みを足すだけで、ソートは送らない（ソートは「このソートを既定にする」で別に保存する）。
+ *  名前・グループ分け・値の並び・既定の並びは送らない */
 export function overwriteChange(view: WorksView): SmartFolderPatch {
   return {
     query: requireSavedQuery(view),
-    ...(view.sortDeviates ? { sort: { id: view.sort, fixed: false } } : {}),
   };
 }
 
-/** 「元に戻す」で戻す項目。上書きが更新した項目だけを上書き前の値にする */
+/** 「元に戻す」で戻す項目。上書きが更新した検索条件を上書き前の値にする */
 export function overwriteUndoChange(view: WorksView): SmartFolderPatch {
-  const { folder } = view;
-  return {
-    query: folder.query,
-    ...(view.sortDeviates ? { sort: folder.sort } : {}),
-  };
+  return { query: view.folder.query };
 }
 
 export function saveDialogTarget(view: ResolvedLibraryView): SmartFolderDialogTarget {

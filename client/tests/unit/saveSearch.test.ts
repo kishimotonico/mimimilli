@@ -62,9 +62,9 @@ describe("saveOffer", () => {
     expect(saveOffer(view({ folderId: "all", sort: "title-asc" }))).toBeNull();
   });
 
-  it("既定のスマートフォルダーも自作と同じく、チップを足すか並びを変えると「上書き」", () => {
+  it("既定のスマートフォルダーも自作と同じく、チップを足すと「上書き」。ソートだけを変えても出さない", () => {
     expect(saveOffer(view({ folderId: "fav", selectedTags: nts(["ASMR"]) }))).toBe("overwrite");
-    expect(saveOffer(view({ folderId: "fav", sort: "title-asc" }))).toBe("overwrite");
+    expect(saveOffer(view({ folderId: "fav", sort: "title-asc" }))).toBeNull();
   });
 
   it("グループ分けを持つ自作は値を選んでいれば「検索を保存」で、上書きは出さない", () => {
@@ -80,9 +80,9 @@ describe("saveOffer", () => {
     expect(saveOffer(view({ folderId: "sf-grouped", q: "  " }))).toBeNull();
   });
 
-  it("自作でグループ分けなしは、チップか並びの変更で上書き、検索語だけなら「検索を保存」", () => {
+  it("自作でグループ分けなしは、チップで上書き、検索語だけなら「検索を保存」。ソートだけなら出さない", () => {
     expect(saveOffer(view({ folderId: "sf-own", selectedTags: nts(["ASMR"]) }))).toBe("overwrite");
-    expect(saveOffer(view({ folderId: "sf-own", sort: "added-desc" }))).toBe("overwrite");
+    expect(saveOffer(view({ folderId: "sf-own", sort: "added-desc" }))).toBeNull();
     expect(saveOffer(view({ folderId: "sf-own", q: "雨" }))).toBe("save");
     expect(saveOffer(view({ folderId: "sf-own", sort: "title-asc" }))).toBeNull();
   });
@@ -167,6 +167,12 @@ describe("saveSearchDraft", () => {
     expect(saveSearchDraft(works({ folderId: "all", q: "雨" })).sort).toBeNull();
   });
 
+  it("固定のビューの並びは、変えていなければ固定のまま写す", () => {
+    expect(saveSearchDraft(works({ folderId: "random", q: "雨", sort: "title-asc" })).sort).toEqual(
+      sortOf("random", true),
+    );
+  });
+
   it("並びを変えていればその並びを既定にする", () => {
     const draft = saveSearchDraft(works({ folderId: "all", q: "雨", sort: "title-asc" }));
     expect(draft.sort).toEqual(sortOf("title-asc"));
@@ -187,7 +193,7 @@ describe("saveSearchDraft", () => {
 });
 
 describe("overwriteChange", () => {
-  it("条件にチップと検索語を足し、並びを変えていればそれを既定の並びにする。名前などは送らない", () => {
+  it("条件にチップと検索語を足すだけで、ソートは送らない（チップと一緒にソートを変えていても）。名前などは送らない", () => {
     const v = works({
       folderId: "sf-own",
       selectedTags: nts(["cv/藤田"]),
@@ -202,23 +208,15 @@ describe("overwriteChange", () => {
         tags: { all: [tagTerm("asmr"), tagTerm("cv/藤田")], none: [] },
         keyword: keyword("雨"),
       },
-      sort: sortOf("added-desc"),
     });
+    expect(
+      overwriteChange(works({ folderId: "sf-own", selectedTags: nts(["x"]) })),
+    ).not.toHaveProperty("sort");
   });
 
-  it("並びを変えていなければ既定の並びは送らない", () => {
-    const v = works({ folderId: "sf-own", selectedTags: nts(["x"]) });
-    expect(overwriteChange(v)).not.toHaveProperty("sort");
-  });
-
-  it("取り消しは、上書きが更新した項目だけを上書き前の値にする", () => {
+  it("取り消しは、上書きが更新した検索条件だけを上書き前の値にする", () => {
     const changed = works({ folderId: "sf-own", selectedTags: nts(["x"]), sort: "added-desc" });
-    const kept = works({ folderId: "sf-own", selectedTags: nts(["x"]) });
 
-    expect(overwriteUndoChange(changed)).toEqual({
-      query: changed.folder.query,
-      sort: sortOf("title-asc"),
-    });
-    expect(overwriteUndoChange(kept)).not.toHaveProperty("sort");
+    expect(overwriteUndoChange(changed)).toEqual({ query: changed.folder.query });
   });
 });

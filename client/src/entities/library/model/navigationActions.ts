@@ -27,6 +27,7 @@ import {
   setLibraryGroupSort,
   setLibrarySearchQuery,
   setLibrarySort,
+  syncCarriedSort,
   settleLibraryFolder,
 } from "./libraryRouteTransitions";
 
@@ -75,6 +76,7 @@ export const settleLibraryFolderAtom = atom(
     set(settleTransitionAtom, folderId, overwrite ?? false);
   },
 );
+export const syncCarriedSortAtom = appRouteCorrection(syncCarriedSort);
 export const normalizeLibraryFolderAtom = appRouteCorrection(normalizeLibraryFolder);
 export const dropLibraryGroupAtom = appRouteCorrection(dropLibraryGroup);
 /** 選択中の作品が絞り込みから外れた・存在しないときの選択解除 */

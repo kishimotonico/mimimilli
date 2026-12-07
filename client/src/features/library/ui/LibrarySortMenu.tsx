@@ -11,9 +11,14 @@ import {
   useLibraryViewSelect,
 } from "../../../entities/library/model/libraryNavigationHooks";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
-import { getGroupSortLabel, groupSortOptions } from "../model/groupValueSort";
+import {
+  getGroupSortLabel,
+  getGroupSortShortLabel,
+  groupSortOptions,
+} from "../model/groupValueSort";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
+import ToolButton from "../../../shared/ui/ToolButton";
 import {
   MenuPopup,
   MotionMenuRoot,
@@ -27,13 +32,22 @@ import {
   menuItemClass,
 } from "../../../shared/ui/menu/menuStyles";
 
-function getSortLabel(sortId: SortId): string | undefined {
-  return SORT_OPTIONS.find((opt) => opt.id === sortId)?.label;
+function getSortOption(sortId: SortId) {
+  return SORT_OPTIONS.find((opt) => opt.id === sortId);
 }
+
+const FIXED_NOTICE = "ソートは固定されています";
 
 /** 並びのメニューに要る項目だけ。検索語の入力で描き直さない */
 type SortView =
-  | { kind: "works"; folderId: string; sort: SortId; sortDeviates: boolean }
+  | {
+      kind: "works";
+      folderId: string;
+      sort: SortId;
+      sortFixed: boolean;
+      sortDeviates: boolean;
+      canSaveSortAsDefault: boolean;
+    }
   | {
       kind: "value-list";
       folderId: string;
@@ -50,7 +64,9 @@ function selectSortView(state: LibraryViewState): SortView | null {
         kind: "works",
         folderId: view.folder.id,
         sort: view.sort,
+        sortFixed: view.sortFixed,
         sortDeviates: view.sortDeviates,
+        canSaveSortAsDefault: view.canSaveSortAsDefault,
       }
     : {
         kind: "value-list",
@@ -66,8 +82,9 @@ function sameSortView(a: SortView | null, b: SortView | null): boolean {
 }
 
 // 結果面が値一覧のときは今の値の並び（8種）、作品一覧のときは今の並び（9種）を、どちらも履歴エントリーの
-// 状態（ADR-0041）として変える。今の並びが解決後の既定から外れているときだけ「このソートを既定にする」を出し、
-// スマートフォルダーの既定の並び（値一覧なら値の並び）として保存する。
+// 状態（ADR-0041）として変える。作品一覧の並びは、既定を持たないビューでは常に、既定を持つビューでは
+// このページで変えたときだけ「このソートを既定にする」でスマートフォルダーの既定の並びとして保存できる。
+// 固定のビューは並びを変えられない。値一覧では値の並びを同じように扱う。
 export default function LibrarySortMenu() {
   const view = useLibraryViewSelect(selectSortView, sameSortView);
   const { setSort, setGroupSort } = useLibraryActions();
@@ -88,7 +105,7 @@ function ReadySortMenu({
   setGroupSort,
 }: {
   view: SortView;
-  setSort: (sort: SortId) => void;
+  setSort: (sort: SortId, resolvedSort: SortId) => void;
   setGroupSort: (groupSort: GroupSortId) => void;
 }) {
   const editor = useSmartFolderEditor();
@@ -96,10 +113,15 @@ function ReadySortMenu({
   const reshuffle = useSetAtom(reshuffleLibrarySeedAtom);
 
   const sort = view.kind === "works" ? view.sort : null;
+  const sortFixed = view.kind === "works" && view.sortFixed;
   const currentSortLabel =
     view.kind === "value-list"
       ? getGroupSortLabel(view.groupSort, view.groupBy)
-      : sort && getSortLabel(sort);
+      : sort && getSortOption(sort)?.label;
+  const buttonText =
+    view.kind === "value-list"
+      ? getGroupSortShortLabel(view.groupSort, view.groupBy)
+      : ((sort && getSortOption(sort)?.short) ?? "ソート");
 
   const saveAsDefault = async () => {
     setSavingDefault(true);
@@ -119,7 +141,9 @@ function ReadySortMenu({
     setSavingDefault(false);
   };
 
-  const buttonTooltip = currentSortLabel ? `ソート: ${currentSortLabel}` : "ソート";
+  const buttonTooltip = currentSortLabel
+    ? `ソート: ${currentSortLabel}${sortFixed ? "（固定）" : ""}`
+    : "ソート";
 
   const options: { id: string; label: string; select: () => void }[] =
     view.kind === "value-list"
@@ -128,7 +152,11 @@ function ReadySortMenu({
           label,
           select: () => setGroupSort(id),
         }))
-      : SORT_OPTIONS.map(({ id, label }) => ({ id, label, select: () => setSort(id) }));
+      : SORT_OPTIONS.map(({ id, label }) => ({
+          id,
+          label,
+          select: () => setSort(id, view.sort),
+        }));
   const currentValue = view.kind === "value-list" ? view.groupSort : sort;
   const menu = useMotionMenu({
     positioning: { placement: "bottom-end" },
@@ -137,20 +165,23 @@ function ReadySortMenu({
 
   const showReshuffle = view.kind === "works" && sort === "random";
   const canSaveAsDefault =
-    (view.kind === "works" && view.sortDeviates) ||
+    (view.kind === "works" && view.canSaveSortAsDefault) ||
     (view.kind === "value-list" && view.groupSortDeviates);
 
   return (
     <div className="flex items-center">
       <MotionMenuRoot handle={menu}>
         <MotionMenuTrigger>
-          <IconButton
-            size="sm"
-            icon={I.sort}
-            label="ソート"
+          <ToolButton
+            icon={sortFixed ? I.lock : I.sort}
+            compact
+            aria-label="ソート"
             tooltip={buttonTooltip}
             active={menu.open}
-          />
+            dot={view.kind === "works" ? view.sortDeviates : view.groupSortDeviates}
+          >
+            {buttonText}
+          </ToolButton>
         </MotionMenuTrigger>
         {showReshuffle && (
           <IconButton
@@ -171,6 +202,7 @@ function ReadySortMenu({
                 key={opt.id}
                 value={opt.id}
                 valueText={opt.label}
+                disabled={sortFixed}
                 className={menuItemClass()}
               >
                 <MenuCheckColumn />
@@ -178,6 +210,20 @@ function ReadySortMenu({
               </Menu.RadioItem>
             ))}
           </Menu.RadioItemGroup>
+          {sortFixed && (
+            <>
+              <Menu.Separator className={MENU_SEPARATOR_CLASS} />
+              <Menu.Item
+                value="fixed-notice"
+                valueText={FIXED_NOTICE}
+                disabled
+                className={menuItemClass()}
+              >
+                <MenuCheckSpacer />
+                <span className={MENU_LABEL_CLASS}>{FIXED_NOTICE}</span>
+              </Menu.Item>
+            </>
+          )}
           {canSaveAsDefault && (
             <>
               <Menu.Separator className={MENU_SEPARATOR_CLASS} />

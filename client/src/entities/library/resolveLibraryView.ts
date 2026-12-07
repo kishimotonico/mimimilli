@@ -3,7 +3,6 @@
 
 import {
   ALL_SMART_FOLDER_ID,
-  INITIAL_SORT,
   type GroupBy,
   type GroupSortId,
   type NormalizedTag,
@@ -15,11 +14,13 @@ import type { LibraryRoute } from "../navigation/model/appRoute";
 /** 一覧の見え方を決める route の項目。作品の選択は含まない */
 export type LibraryViewRoute = Pick<
   LibraryRoute,
-  "folderId" | "group" | "selectedTags" | "q" | "sort" | "groupSort" | "seed"
+  "folderId" | "group" | "selectedTags" | "q" | "sort" | "carriedSort" | "groupSort" | "seed"
 >;
 
 interface ResolvedBase {
   folder: SmartFolder;
+  /** route が持っている、引き継いだ並び */
+  carriedSort: SortId;
   selectedTags: NormalizedTag[];
   q: string;
 }
@@ -31,12 +32,18 @@ export type ResolvedLibraryView =
       groupBy: GroupBy | null;
       /** グループ分けのある行の解決済みの値の並び。値を選んだあとの兄弟値の一覧が使う */
       groupSort: GroupSortId | null;
-      /** 解決済みの並び（今の並び → フォルダーの既定 → 「すべて」の既定） */
+      /** 解決済みの並び（固定 → このページで選んだ並び → 既定 → 引き継いだ並び） */
       sort: SortId;
-      /** 今の並びが解決後の既定から外れているか（「このソートを既定にする」を出すか） */
+      /** 並びが固定されている（変えられず、次のビューへ渡さない） */
+      sortFixed: boolean;
+      /** このページで、既定と違う並びを選んでいる（引き継いだ並びは含まない） */
       sortDeviates: boolean;
+      /** 「このソートを既定にする」を出すか */
+      canSaveSortAsDefault: boolean;
       /** サーバーに渡す seed。random のときだけ持つ */
       seed: number | undefined;
+      /** 次のビューへ渡す並び */
+      carryOut: SortId;
       breadcrumb: string[];
     })
   | (ResolvedBase & {
@@ -46,6 +53,8 @@ export type ResolvedLibraryView =
       groupSort: GroupSortId;
       /** 今の並びが既定から外れているか（「このソートを既定にする」を出すか） */
       groupSortDeviates: boolean;
+      /** 次のビューへ渡す並び（値一覧は作品の並びを持たないので、引き継いだ並びのまま） */
+      carryOut: SortId;
       breadcrumb: string[];
     });
 
@@ -75,29 +84,38 @@ export function resolveLibraryView(
     return {
       folder,
       kind: "value-list",
+      carriedSort: library.carriedSort,
       selectedTags: library.selectedTags,
       q: library.q,
       groupBy: grouping.groupBy,
       groupSort: grouping.groupSort,
       groupSortDeviates: library.groupSort !== null && library.groupSort !== folder.groupSort,
+      carryOut: library.carriedSort,
       breadcrumb: [folder.name],
     };
   }
 
-  const defaultSort = folder.sort?.id ?? all?.sort?.id ?? INITIAL_SORT;
-  const sort = library.sort ?? defaultSort;
+  const sortFixed = folder.sort?.fixed ?? false;
+  const sort = folder.sort?.fixed
+    ? folder.sort.id
+    : (library.sort ?? folder.sort?.id ?? library.carriedSort);
+  const sortDeviates = !sortFixed && library.sort !== null && library.sort !== folder.sort?.id;
 
   const group = groupBy === null ? null : library.group;
   return {
     folder,
     kind: "works",
+    carriedSort: library.carriedSort,
     selectedTags: library.selectedTags,
     q: library.q,
     group,
     groupBy,
     groupSort: grouping?.groupSort ?? null,
     sort,
-    sortDeviates: library.sort !== null && library.sort !== defaultSort,
+    sortFixed,
+    sortDeviates,
+    canSaveSortAsDefault: !sortFixed && (folder.sort === null || sortDeviates),
+    carryOut: sortFixed ? library.carriedSort : sort,
     seed: sort === "random" ? library.seed : undefined,
     breadcrumb: group === null ? [folder.name] : [folder.name, group],
   };

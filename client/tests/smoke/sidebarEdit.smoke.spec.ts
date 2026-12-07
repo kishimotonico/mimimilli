@@ -256,7 +256,7 @@ test("「すべて」だけ編集が限られ、既定は自作と同じに編�
   await expect(dialog(page).getByRole("combobox", { name: "グループ分け" })).toBeEnabled();
   await dialog(page).getByRole("button", { name: "キャンセル" }).click();
 
-  // 「すべて」: 名前・グループ分けは変えられず、削除もできない。並びは「すべて」と同じを選べない
+  // 「すべて」: 名前・グループ分けは変えられず、削除もできない。並びは「既定なし（引き継ぐ）」も選べる
   await folderRow(page, "all")
     .getByRole("button", { name: /を編集$/ })
     .click();
@@ -264,7 +264,7 @@ test("「すべて」だけ編集が限られ、既定は自作と同じに編�
   await expect(dialog(page).getByRole("combobox", { name: "グループ分け" })).toBeDisabled();
   await dialog(page).getByRole("combobox", { name: "既定のソート" }).click();
   await expect(page.getByRole("option", { name: "追加日（新しい順）" })).toBeVisible();
-  await expect(page.getByRole("option", { name: /^「すべて」と同じ/ })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: /^既定なし/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("option")).toHaveCount(0);
   await dialog(page).getByRole("button", { name: "キャンセル" }).click();

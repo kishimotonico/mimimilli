@@ -98,47 +98,63 @@ describe("resolveLibraryView: 値一覧と作品一覧", () => {
   });
 });
 
-describe("resolveLibraryView: 並びの解決（今の並び → フォルダーの既定 → 「すべて」の既定）", () => {
-  it("今の並びが最優先", () => {
-    const view = resolveLibraryView(route({ folderId: "recent", sort: "title-asc" }), folders);
+describe("resolveLibraryView: 並びの解決（固定 → このページで選んだ並び → 既定 → 引き継いだ並び）", () => {
+  const resolved = (patch: Partial<LibraryRoute>, list = folders) =>
+    works(resolveLibraryView(route(patch), list));
 
-    expect(works(view).sort).toBe("title-asc");
-    expect(works(view).sortDeviates).toBe(true);
+  it("このページで選んだ並びが、既定より優先される", () => {
+    const view = resolved({ folderId: "recent", sort: "title-asc" });
+
+    expect(view).toMatchObject({ sort: "title-asc", sortDeviates: true, sortFixed: false });
+    expect(view.canSaveSortAsDefault).toBe(true);
   });
 
-  it("今の並びが無ければフォルダーの既定の並び", () => {
-    const view = resolveLibraryView(route({ folderId: "recent" }), folders);
+  it("選んでいなければ、既定を持つビューは既定の並び。引き継いだ並びは使わない", () => {
+    const view = resolved({ folderId: "recent", carriedSort: "title-asc" });
 
-    expect(works(view).sort).toBe("last-played");
-    expect(works(view).sortDeviates).toBe(false);
+    expect(view).toMatchObject({ sort: "last-played", sortDeviates: false });
+    expect(view.canSaveSortAsDefault).toBe(false);
   });
 
-  it("フォルダーの既定が null（「すべて」と同じ）なら「すべて」の既定に従う", () => {
-    const changedAll = folders.map((f) =>
+  it("既定を持たないビューは、引き継いだ並び。引き継いだ並びはこのページで選んだ並びではない", () => {
+    const view = resolved({ folderId: "fav", carriedSort: "title-asc" });
+
+    expect(view).toMatchObject({ sort: "title-asc", sortDeviates: false, sortFixed: false });
+    expect(view.canSaveSortAsDefault).toBe(true);
+  });
+
+  it("「すべて」も既定を持たなければ引き継ぐ。持てば既定になる", () => {
+    expect(resolved({ folderId: "all", carriedSort: "id-asc" }).sort).toBe("id-asc");
+    const withDefault = folders.map((f) =>
       f.id === "all" ? { ...f, sort: sortOf("title-desc") } : f,
     );
-
-    expect(works(resolveLibraryView(route({ folderId: "fav" }), folders)).sort).toBe("added-desc");
-    expect(works(resolveLibraryView(route({ folderId: "fav" }), changedAll)).sort).toBe(
+    expect(resolved({ folderId: "fav", carriedSort: "id-asc" }, withDefault).sort).toBe("id-asc");
+    expect(resolved({ folderId: "all", carriedSort: "id-asc" }, withDefault).sort).toBe(
       "title-desc",
     );
   });
 
-  it("今の並びが解決後の既定と同じなら外れていない（メニューに保存を出さない）", () => {
-    expect(
-      works(resolveLibraryView(route({ folderId: "fav", sort: "added-desc" }), folders))
-        .sortDeviates,
-    ).toBe(false);
-    expect(
-      works(resolveLibraryView(route({ folderId: "fav", sort: "title-asc" }), folders))
-        .sortDeviates,
-    ).toBe(true);
+  it("選んだ並びが既定と同じなら外れていない。既定を持たないビューで選べば外れている", () => {
+    expect(resolved({ folderId: "recent", sort: "last-played" }).sortDeviates).toBe(false);
+    expect(resolved({ folderId: "fav", sort: "title-asc" }).sortDeviates).toBe(true);
+    expect(resolved({ folderId: "fav", sort: null }).sortDeviates).toBe(false);
   });
 
-  it("今の並びが null なら外れない", () => {
-    expect(
-      works(resolveLibraryView(route({ folderId: "all", sort: null }), folders)).sortDeviates,
-    ).toBe(false);
+  it("固定のビューは固定の並びで、選んでいても変わらない。外れず、既定にもできない", () => {
+    const view = resolved({ folderId: "random", sort: "title-asc", carriedSort: "id-asc" });
+
+    expect(view).toMatchObject({ sort: "random", sortFixed: true, sortDeviates: false });
+    expect(view.canSaveSortAsDefault).toBe(false);
+  });
+
+  it("次のビューへ渡す並び: 固定でない作品一覧は今の並び、固定のビューと値一覧は引き継いだ並びのまま", () => {
+    expect(resolved({ folderId: "recent", carriedSort: "id-asc" }).carryOut).toBe("last-played");
+    expect(resolved({ folderId: "fav", sort: "title-asc", carriedSort: "id-asc" }).carryOut).toBe(
+      "title-asc",
+    );
+    expect(resolved({ folderId: "random", carriedSort: "id-asc" }).carryOut).toBe("id-asc");
+    const list = resolveLibraryView(route({ folderId: "by-cv", carriedSort: "id-asc" }), folders);
+    expect(list).toMatchObject({ kind: "value-list", carryOut: "id-asc" });
   });
 });
 
@@ -214,12 +230,12 @@ describe("resolveLibraryView: seed", () => {
     expect(view.kind === "works" && view.seed).toBeUndefined();
   });
 
-  it("今の並びで random 以外へ外れたら、既定が random でも seed は渡さない", () => {
+  it("固定の random は、選んだ並びがあっても random のまま seed を渡す", () => {
     const view = resolveLibraryView(
       route({ folderId: "random", sort: "title-asc", seed: 9 }),
       folders,
     );
 
-    expect(view.kind === "works" && view.seed).toBeUndefined();
+    expect(view.kind === "works" && view.seed).toBe(9);
   });
 });

@@ -335,7 +335,7 @@ describe("保存中の操作", () => {
 });
 
 describe("セレクト", () => {
-  it("値が空の「すべて」と同じを選んで保存すると、並びは null で保存される", async () => {
+  it("値が空の「既定なし」を選んで保存すると、並びは null で保存される", async () => {
     const api = mockApi({
       "GET /api/tag-prefixes": [],
       "GET /api/smart-folders": [...defaultSmartFolders(), folderA],
@@ -353,10 +353,10 @@ describe("セレクト", () => {
     const sort = await screen.findByRole("combobox", { name: "既定のソート" });
     expect(sort).toHaveTextContent("タイトル（A→Z）");
 
-    await choose(user, "既定のソート", /^「すべて」と同じ/);
-    expect(sort).toHaveTextContent("「すべて」と同じ");
+    await choose(user, "既定のソート", /^既定なし/);
+    expect(sort).toHaveTextContent("既定なし（引き継ぐ）");
     await user.click(sort);
-    expect(await screen.findByRole("option", { name: /^「すべて」と同じ/ })).toHaveAttribute(
+    expect(await screen.findByRole("option", { name: /^既定なし/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -383,11 +383,11 @@ describe("セレクト", () => {
     act(() => sort.focus());
 
     await user.keyboard("{Home}");
-    expect(sort).toHaveTextContent("「すべて」と同じ");
+    expect(sort).toHaveTextContent("既定なし（引き継ぐ）");
     await user.keyboard("{ArrowRight}");
     expect(sort).toHaveTextContent("追加日（新しい順）");
     await user.keyboard("{ArrowLeft}");
-    expect(sort).toHaveTextContent("「すべて」と同じ");
+    expect(sort).toHaveTextContent("既定なし（引き継ぐ）");
   });
 
   it("セレクトを開いたまま backdrop を押すとセレクトだけ閉じてトリガーへ戻り、もう一度押すとダイアログが閉じる", async () => {
@@ -544,5 +544,64 @@ describe("条件のチップ", () => {
     };
     expect(sent.query.keyword).toBeNull();
     expect(sent.query.bookmarked).toBe(true);
+  });
+});
+
+describe("ソートの欄", () => {
+  it("どのビューにも既定を設定できる。選んでいるときだけ「このソートで固定する」を出し、保存した値が開き直すと効いている", async () => {
+    const api = mockApi({
+      "GET /api/tag-prefixes": [],
+      "GET /api/smart-folders": [...defaultSmartFolders(), folderA],
+      "PATCH /api/smart-folders/:id": ({ body }) => ({ ...folderA, ...(body as object) }),
+    });
+    const store = renderHost();
+    const user = userEvent.setup();
+
+    act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: folderA }));
+    expect(await screen.findByRole("combobox", { name: "既定のソート" })).toHaveTextContent(
+      "既定なし（引き継ぐ）",
+    );
+    expect(screen.queryByRole("checkbox", { name: "このソートで固定する" })).toBeNull();
+
+    await choose(user, "既定のソート", /^タイトル（A→Z）/);
+    await user.click(screen.getByRole("checkbox", { name: "このソートで固定する" }));
+    await user.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
+    expect(api.requestsTo("PATCH /api/smart-folders/:id")[0]?.body).toEqual({
+      sort: { id: "title-asc", fixed: true },
+    });
+  });
+
+  it("固定したビューを開くと、そのソートと固定が効いていて、既定なしに戻すと固定の欄が消える", async () => {
+    mockApi({ "GET /api/tag-prefixes": [] });
+    const store = renderHost();
+    const user = userEvent.setup();
+
+    act(() =>
+      store.set(smartFolderDialogAtom, {
+        kind: "edit",
+        folder: { ...folderA, sort: { id: "title-asc", fixed: true } },
+      }),
+    );
+    expect(await screen.findByRole("combobox", { name: "既定のソート" })).toHaveTextContent(
+      "タイトル（A→Z）",
+    );
+    expect(screen.getByRole("checkbox", { name: "このソートで固定する" })).toBeChecked();
+
+    await choose(user, "既定のソート", /^既定なし/);
+    expect(screen.queryByRole("checkbox", { name: "このソートで固定する" })).toBeNull();
+  });
+
+  it("「すべて」にも既定と固定を設定できる", async () => {
+    mockApi({ "GET /api/tag-prefixes": [] });
+    const store = renderHost();
+
+    act(() =>
+      store.set(smartFolderDialogAtom, {
+        kind: "edit",
+        folder: defaultSmartFolders().find((folder) => folder.id === "all")!,
+      }),
+    );
+    expect(await screen.findByRole("combobox", { name: "既定のソート" })).toBeEnabled();
   });
 });

@@ -32,6 +32,7 @@ import {
   libraryViewRouteAtom,
 } from "../model/navigationAtoms";
 import type { LibraryActions } from "../model/libraryNavigationHooks";
+import { CarriedSortSync } from "./CarriedSortSync";
 
 /** ライブラリの操作・遷移中・状態を配る。transition の持ち主はここの1つだけ */
 export function LibraryNavigationProvider({ children }: { children: ReactNode }) {
@@ -101,7 +102,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
       clearTags: () => run(() => clearTags()),
       searchInAll: () => run(() => searchInAll()),
       setSearchQuery: (q) => run(() => setSearchQuery(q)),
-      setSort: (sort) => run(() => setSort(sort)),
+      setSort: (sort, resolvedSort) => run(() => setSort(sort, resolvedSort)),
       setGroupSort: (groupSort) => run(() => setGroupSort(groupSort)),
       backToValueList: () => run(() => backToValueList()),
       refetchFolders: () => void refetch(),
@@ -127,6 +128,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
     <LibraryActionsContext.Provider value={actions}>
       <LibraryPendingContext.Provider value={isPending}>
         <LibraryViewStateAtomContext.Provider value={viewStateAtom}>
+          <CarriedSortSync />
           {children}
         </LibraryViewStateAtomContext.Provider>
       </LibraryPendingContext.Provider>

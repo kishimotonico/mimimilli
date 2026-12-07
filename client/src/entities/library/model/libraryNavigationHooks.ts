@@ -33,7 +33,8 @@ export interface LibraryActions {
   searchInAll: () => void;
   /** 検索欄の入力。今の一覧で検索する */
   setSearchQuery: (q: string) => void;
-  setSort: (sort: SortId) => void;
+  /** resolvedSort は今見えている並び。同じ並びを選んでも route を書かない */
+  setSort: (sort: SortId, resolvedSort: SortId) => void;
   setGroupSort: (groupSort: GroupSortId) => void;
   /** グループの値の作品一覧から、そのスマートフォルダーの値一覧へ戻る */
   backToValueList: () => void;

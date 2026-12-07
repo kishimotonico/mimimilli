@@ -34,7 +34,13 @@ function setup(initialState: unknown = null, url = BELOW_URL) {
 function popToBelow(seed: number) {
   const state = {
     __mimimilliNavigation: { index: 0 },
-    __mimimilliRouteEntry: { sort: null, groupSort: null, seed, layer: null },
+    __mimimilliRouteEntry: {
+      sort: null,
+      carriedSort: "added-desc",
+      groupSort: null,
+      seed,
+      layer: null,
+    },
   };
   history.replaceState(state, "", BELOW_URL);
   (history.replaceState as { mockClear?: () => void }).mockClear?.();

@@ -42,6 +42,7 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Lock,
   SearchX,
   Star,
   GripVertical,
@@ -259,6 +260,7 @@ export const I = {
   grip: lucideIcon(GripVertical),
   minimize: lucideIcon(Minimize),
   sliders: lucideIcon(SlidersHorizontal),
+  lock: lucideIcon(Lock),
 } as const satisfies Record<string, IconFC>;
 
 export type IconName = keyof typeof I;

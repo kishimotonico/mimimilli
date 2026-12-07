@@ -90,7 +90,7 @@ describe("複数選択の寿命（遷移）", () => {
   it("並びの変更・集中モードを開く操作では残る", () => {
     const store = storeWithMulti();
 
-    store.set(setLibrarySortAtom, "title-asc");
+    store.set(setLibrarySortAtom, "title-asc", "added-desc");
     store.set(openFocusModeAtom);
 
     expect(multiOf(store)).toBe(multi);

@@ -189,10 +189,22 @@ export function selectLibraryWorks(route: AppRoute, next: WorkSelection): Transi
   };
 }
 
-/** ソートメニューでの変更。今の並びとして履歴エントリーへ書く */
-export function setLibrarySort(route: AppRoute, sort: SortId): Transition | null {
-  if (route.library.sort === sort) return null;
+/** ソートメニューでの変更。今の並びとして履歴エントリーへ書く。今見えている（解決済みの）並びと同じなら書かない */
+export function setLibrarySort(
+  route: AppRoute,
+  sort: SortId,
+  resolvedSort: SortId,
+): Transition | null {
+  if (sort === resolvedSort) return null;
   return { route: withLibrary(route, { sort }), replace: true };
+}
+
+/** 引き継ぐ並びを、表示中のビューが次へ渡す並び（carryOut）に合わせる（補正）。入り直しの遷移は folders を知らず、
+ *  この補正が保った carriedSort を次のビューの解決に使う */
+export function syncCarriedSort(route: AppRoute, carryOut: SortId): LibraryRoute | null {
+  return route.library.carriedSort === carryOut
+    ? null
+    : { ...route.library, carriedSort: carryOut };
 }
 
 /** 値一覧の並びメニューでの変更。今の値の並びとして履歴エントリーへ書く */

@@ -28,8 +28,6 @@ import {
 
 interface SmartFolderDialogProps {
   target: SmartFolderDialogTarget;
-  /** 「すべて」の並び（「すべて」と同じ、の表示に使う） */
-  allSort: SortId;
   tagPrefixes: readonly TagPrefix[];
   /** 保存できたら true。失敗はダイアログを開いたままにする */
   onSave: (draft: SmartFolderWrite) => Promise<boolean>;
@@ -51,12 +49,6 @@ function titleOf(target: SmartFolderDialogTarget): string {
   return "グループ分けを追加";
 }
 
-/** 括弧の中に括弧が入らないよう、並び名の（）は「・」に置き換える */
-function sortLabel(sort: SortId): string {
-  const label = SORT_OPTIONS.find((option) => option.id === sort)?.label ?? sort;
-  return label.replace(/（(.*)）/, "・$1");
-}
-
 /** 開いた元が消えたときの戻し先。保存して開いたフォルダーの行、サイドバーを閉じていれば結果面（一覧は移動先の読み込みで作り直されるので、一覧の行は使わない） */
 function focusReturnFallback(): HTMLElement | null {
   return (
@@ -67,7 +59,6 @@ function focusReturnFallback(): HTMLElement | null {
 
 export default function SmartFolderDialog({
   target,
-  allSort,
   tagPrefixes,
   onSave,
   onClose,
@@ -102,10 +93,10 @@ export default function SmartFolderDialog({
   );
   const sortChoices = useMemo(
     () => [
-      ...(!isAll ? [{ value: "", label: `「すべて」と同じ（${sortLabel(allSort)}）` }] : []),
+      { value: "", label: "既定なし（引き継ぐ）" },
       ...SORT_OPTIONS.map((option) => ({ value: option.id, label: option.label })),
     ],
-    [isAll, allSort],
+    [],
   );
   const groupByLabel = draft.groupBy === null ? "" : getGroupByLabel(draft.groupBy, tagPrefixes);
   const canSave = !saving && draft.name.trim() !== "";
@@ -209,6 +200,22 @@ export default function SmartFolderDialog({
             }
           />
         </div>
+        {draft.sort !== null && (
+          <div className="mll-fld">
+            <span aria-hidden="true" />
+            <label className="mll-fld__check">
+              <input
+                type="checkbox"
+                checked={draft.sort.fixed}
+                disabled={saving}
+                onChange={(event) =>
+                  setDraft({ ...draft, sort: { id: draft.sort!.id, fixed: event.target.checked } })
+                }
+              />
+              このソートで固定する
+            </label>
+          </div>
+        )}
       </div>
       <div className="mll-dlg-f">
         <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={close}>

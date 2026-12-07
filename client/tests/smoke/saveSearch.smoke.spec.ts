@@ -135,13 +135,11 @@ test("自作のスマートフォルダーにチップを足して上書きし�
     id: string;
     sort: { id: string; fixed: boolean } | null;
   }[];
-  expect(overwritten.find((item) => item.id === id)?.sort).toEqual({
-    id: "title-desc",
-    fixed: false,
-  });
+  // 上書きは検索条件だけを更新する。選んでいたソートは引き継がれて見え続けるが、保存はしない
+  expect(overwritten.find((item) => item.id === id)?.sort).toBeNull();
 
   await page.getByRole("button", { name: "元に戻す" }).click();
-  await expect.poll(() => workTitles(page)).toEqual(original);
+  await expect.poll(async () => (await workTitles(page)).toSorted()).toEqual(original.toSorted());
   const restored = await page.request.get("/api/smart-folders");
   const folders = (await restored.json()) as {
     id: string;

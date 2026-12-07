@@ -533,7 +533,7 @@ describe("履歴の積み方", () => {
     const store = setup({ folderId: "sf-own" });
     clearPendingOps(store);
 
-    store.set(setLibrarySortAtom, "title-asc");
+    store.set(setLibrarySortAtom, "title-asc", "added-desc");
 
     expect(ops(store)).toEqual(["replace"]);
   });
@@ -735,7 +735,7 @@ describe("今の並びとランダムの seed", () => {
     const store = setup();
     clearPendingOps(store);
 
-    store.set(setLibrarySortAtom, "title-asc");
+    store.set(setLibrarySortAtom, "title-asc", "added-desc");
 
     expect(lib(store).sort).toBe("title-asc");
     expect(pendingWrites(store)).toEqual(["replace"]);
@@ -745,7 +745,7 @@ describe("今の並びとランダムの seed", () => {
     const store = setup({ sort: "title-asc" });
     clearPendingOps(store);
 
-    store.set(setLibrarySortAtom, "title-asc");
+    store.set(setLibrarySortAtom, "title-asc", "title-asc");
 
     expect(pendingWrites(store)).toEqual([]);
   });

@@ -322,3 +322,8 @@
   padding: 10px 16px 14px;
   border-top: 1px solid var(--line-soft);
 }
+.mll-fld .mll-fld__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
