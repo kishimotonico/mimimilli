@@ -64,7 +64,7 @@ export function orderSelectedTags(tags: readonly NormalizedTag[]): NormalizedTag
  *   - 正規化して空になるタグ
  *   - "@" で始まるが擬似タグとして解釈できない形（@year・@year/・@/2024 等。正規化後の値で判定）
  *   - 未知の擬似タグ
- *   - 4桁の数字でない year 値（@year/banana 等）
+ *   - 1970〜9998 の年でない year 値（@year/banana 等）
  *   - 複数の year 擬似タグ（2件目以降）
  * UI操作は常に置き換え・単一選択を強制するが、URL・HTTPクエリは直接編集され得るため、
  * ここで同じ制約を検証する（ADR-0012 §2）。
@@ -91,7 +91,7 @@ export function splitSelectedTags(selectedTags: string[]): SplitSelectedTagsResu
         continue;
       }
       if (!isYearValue(builtin.value)) {
-        warnings.push(`year擬似タグの値が4桁の数字ではありません: ${rawTag}`);
+        warnings.push(`year擬似タグの値が 1970〜9998 の年ではありません: ${rawTag}`);
         continue;
       }
       if (yearValue !== null) {

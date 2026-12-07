@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   normalizeTag,
+  TAG_UNREGISTERABLE_MESSAGE,
   tagEquals,
   type NormalizedTag,
   type UrlEntry,
@@ -323,7 +324,16 @@ export function useWorkPageEditor(work: Work): WorkPageEditor {
 
   const addTag = async (raw: string): Promise<SaveResult> => {
     const tag = normalizeTag(raw);
-    if (!tag) return { status: "saved" };
+    if (!tag) {
+      if (raw.trim().length === 0) return { status: "saved" };
+      const result: SaveResult = {
+        status: "failed",
+        message: TAG_UNREGISTERABLE_MESSAGE,
+        conflict: false,
+      };
+      report(result);
+      return result;
+    }
     return changeTag(tag, "add");
   };
 

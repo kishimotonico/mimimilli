@@ -38,7 +38,7 @@ function selectedGroup(
   if (normalized === null) {
     invalidRequest(
       by.kind === "addedYear"
-        ? "追加年は4桁の年で指定してください"
+        ? "追加年は 1970〜9998 の年で指定してください"
         : `「${folder.name}」のグループの指定が不正です`,
     );
   }

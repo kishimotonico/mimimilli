@@ -125,11 +125,16 @@ export const normalizedTagArraySchema = z.array(z.string()).transform((tags, ctx
 /** 組み込みの擬似タグ専用の予約文字（ADR-0012 §2）。実タグでの使用は禁止する */
 export const RESERVED_TAG_PREFIX = "@";
 
+/** 空でない入力が normalizeTag で弾かれる理由（空の段、またはパターンの記法と衝突する最後の段 *） */
+export const TAG_UNREGISTERABLE_MESSAGE =
+  "空の段があるタグと、最後の段が * だけのタグは登録できません";
+
 /** 実タグの書き込み検証。判定はすべて normalizeTag した後の値に対して行う。 */
 export const tagSchema = z
   .string()
-  .refine((tag) => normalizeTag(tag) !== null, {
-    message: "空になるタグは登録できません",
+  .refine((tag) => tag.trim().length > 0, { message: "空になるタグは登録できません" })
+  .refine((tag) => tag.trim().length === 0 || normalizeTag(tag) !== null, {
+    message: TAG_UNREGISTERABLE_MESSAGE,
   })
   .refine((tag) => !(normalizeTag(tag)?.startsWith(RESERVED_TAG_PREFIX) ?? false), {
     message: `タグを予約文字 "${RESERVED_TAG_PREFIX}" から始めることはできません`,

@@ -8,6 +8,7 @@ import {
   type WorksPage,
 } from "@mimimilli/shared";
 import { defineContract, SEED_ADDED_AT, type ContractHarness } from "./helpers/contractHarness.ts";
+import { under } from "./helpers/conditionTree.ts";
 
 const SEED_YEAR = new Date(SEED_ADDED_AT).getUTCFullYear();
 
@@ -433,7 +434,7 @@ contract("値一覧は groupSort の並びで返り、groupSort の省略は400"
 contract("作品一覧は条件・チップ・検索語・グループの値を AND で評価する", async (harness) => {
   const folder = await create(harness, "cv", {
     type: "and",
-    children: [{ type: "tagUnder", path: "cv" }],
+    children: [under("cv")],
   });
   const works = await harness.json<WorksPage>(
     `/api/smart-folders/${folder.id}/works?sort=title-asc`,

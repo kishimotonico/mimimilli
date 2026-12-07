@@ -2,14 +2,20 @@
 // 評価（createMatcher / compileCondition）は server 側の責務でここには置かない。
 import { z } from "zod";
 import { isYearValue } from "./dateValue.ts";
-import { normalizeTag, normalizeTagPath, tagSchema } from "./tagNormalize.ts";
+import {
+  normalizeTag,
+  normalizeTagPath,
+  RESERVED_TAG_PREFIX,
+  tagSchema,
+  type TagPath,
+} from "./tagNormalize.ts";
 
 export type Condition =
   | { type: "and"; children: Condition[] }
   | { type: "or"; children: Condition[] }
   | { type: "not"; child: Condition }
   | { type: "tag"; tag: string }
-  | { type: "tagUnder"; path: string }
+  | { type: "tagUnder"; path: TagPath }
   | { type: "duration"; op: "gte" | "lte"; sec: number }
   | { type: "bookmarked" }
   | { type: "played"; withinDays?: number }
@@ -50,6 +56,13 @@ const tagPathSchema = z.string().transform((s, ctx) => {
   const path = normalizeTagPath(s);
   if (path === null) {
     ctx.addIssue({ code: "custom", message: "タグのパスを正規化できません" });
+    return z.NEVER;
+  }
+  if (path.startsWith(RESERVED_TAG_PREFIX)) {
+    ctx.addIssue({
+      code: "custom",
+      message: `タグを予約文字 "${RESERVED_TAG_PREFIX}" から始めることはできません`,
+    });
     return z.NEVER;
   }
   return path;

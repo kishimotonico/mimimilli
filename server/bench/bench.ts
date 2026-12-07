@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
   WORKS_DEFAULT_PAGE_SIZE,
+  normalizeTagPath,
   type Condition,
   type GroupBy,
   type SortId,
@@ -315,7 +316,9 @@ async function main(): Promise<void> {
             ...countConditions,
             {
               type: "and",
-              children: [{ type: "not", child: { type: "tagUnder", path: "cv" } }],
+              children: [
+                { type: "not", child: { type: "tagUnder", path: normalizeTagPath("cv")! } },
+              ],
             },
           ],
           ctx,

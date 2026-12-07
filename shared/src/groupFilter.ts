@@ -41,7 +41,7 @@ export function defaultGroupSort(groupBy: GroupBy): GroupSortId {
 }
 
 /** グループの値を、グループ分けの種類に合わせて検証・正規化する。使えない値は null。
- *  tag は完全なタグ、prefix は prefix を除いた値、addedYear は4桁の年 */
+ *  tag は完全なタグ、prefix は prefix を除いた値、addedYear は 1970〜9998 の年 */
 export function normalizeGroupValue(by: GroupBy, value: string): string | null {
   switch (by.kind) {
     case "addedYear":

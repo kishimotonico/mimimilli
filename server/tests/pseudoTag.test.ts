@@ -96,7 +96,7 @@ test("splitSelectedTags: 擬似タグとして解釈できない @ 始まりの�
   assert.match(splitSelectedTags(["@/2024"]).warnings[0]!, /擬似タグとして解釈できない/);
 });
 
-test("splitSelectedTags: 4桁の数字でない year 値は警告付きで拒否する", () => {
+test("splitSelectedTags: 1970〜9998 の年でない year 値は警告付きで拒否する", () => {
   for (const badTag of ["@year/banana", "@year/24", "@year/20245"]) {
     const result = splitSelectedTags([badTag]);
     assert.deepEqual(result.tags, [], badTag);

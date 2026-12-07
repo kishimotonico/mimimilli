@@ -1,5 +1,5 @@
 // スマートフォルダーの条件の木の評価（ADR-0040）。real の compileCondition と同じ意味表に従う。
-import { type Condition, type WorkSummary } from "@mimimilli/shared";
+import type { Condition, WorkSummary } from "@mimimilli/shared";
 import type { EvalContext } from "../adapter/condition.ts";
 import { textMatcher } from "./worksQuery.ts";
 

@@ -16,7 +16,7 @@ import {
   SMART_FOLDER_TEMPLATES,
   type Condition,
 } from "@mimimilli/shared";
-import { and, not, or, tag } from "./helpers/conditionTree.ts";
+import { and, not, or, tag, under, underRaw } from "./helpers/conditionTree.ts";
 
 function accepted(input: unknown): Condition {
   const parsed = conditionSchema.safeParse(input);
@@ -28,7 +28,7 @@ test("保存できる形: 述語・not(述語)・述語だけの or・not(or) �
   const input = and(
     tag("a"),
     not(tag("b")),
-    or(tag("c"), { type: "tagUnder", path: "cv" }),
+    or(tag("c"), under("cv")),
     not(or(tag("d"), tag("e"))),
   );
   assert.deepEqual(accepted(input), input);
@@ -82,10 +82,10 @@ test("正規化: キー順を無視した構造一致で同じ親の重複を落
 
 test("正規化: タグは prefix を小文字化し trim する。tagUnder は最初の段だけ小文字化し後ろの段の末尾の空白を残す", () => {
   assert.deepEqual(
-    accepted(and(tag(" CV/ 水瀬 "), { type: "tagUnder", path: " CV / Aa " })),
-    and(tag("cv/水瀬"), { type: "tagUnder", path: "cv/Aa " }),
+    accepted(and(tag(" CV/ 水瀬 "), underRaw(" CV / Aa "))),
+    and(tag("cv/水瀬"), under("cv/Aa ")),
   );
-  assert.equal(conditionSchema.safeParse(and({ type: "tagUnder", path: "cv/*" })).success, false);
+  assert.equal(conditionSchema.safeParse(and(underRaw("cv/*"))).success, false);
   assert.equal(conditionSchema.safeParse(and(tag("@year/2025"))).success, false);
 });
 
