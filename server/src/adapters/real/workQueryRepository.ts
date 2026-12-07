@@ -3,12 +3,15 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   canonicalDlsiteProductCode,
+  LIBRARY_LOOKUP_LIMIT,
   relativeWithinRoot,
   withNormalizeTagBatchCache,
 } from "@mimimilli/shared";
 import type {
   GroupSortId,
   GroupValueItem,
+  LibraryLookupResponse,
+  NormalizedTag,
   PathCount,
   Condition,
   GroupBy,
@@ -27,6 +30,7 @@ import type {
 import { worksOrderOf, type WorksOrder } from "../../core/worksQuery.ts";
 import { sortByRandomOrder } from "../../core/randomOrder.ts";
 import { buildPathCounts } from "../../core/groupValues.ts";
+import type { LookupKeys } from "../../core/libraryLookup.ts";
 import { yearBuckets } from "../../core/yearBuckets.ts";
 import { compileCondition } from "./conditionSql.ts";
 import type { CoverSnapshotInput } from "./coverSnapshot.ts";
@@ -52,6 +56,7 @@ import {
 } from "./workMediaQueries.ts";
 import {
   groupValueSql,
+  rjCodeNormalizedSql,
   chunk,
   inClausePlaceholders,
   SQLITE_IN_CHUNK_SIZE,
@@ -559,15 +564,34 @@ export class WorkQueryRepository {
   /** 条件に一致する作品のタグから、パスごとの作品数を求める */
   groupPathCountsByCondition(query: ConditionGroupQuery, ctx: EvalContext): PathCount[] {
     const compiled = compileCondition(query.condition, ctx);
+    return this.pathCounts(compiled.sql, compiled.bindings);
+  }
+
+  /** 畳んだパス（`cv`）の配下のタグが1つでもあるか。tags.search_key の前方一致（`cv/`） */
+  hasTagUnder(foldedPath: string): boolean {
+    // `/` の次の文字 `0` までが、`<パス>/` で始まる文字列の範囲
+    return (
+      this.db.sqlite
+        .query("SELECT 1 FROM main.tags WHERE search_key >= ? AND search_key < ? LIMIT 1")
+        .get(`${foldedPath}/`, `${foldedPath}0`) !== null
+    );
+  }
+
+  /** 全作品のパスごとの作品数（パレットの under）。条件つきの数え方と同じ定義 */
+  pathCountsOfAllWorks(): PathCount[] {
+    return this.pathCounts("1 = 1", []);
+  }
+
+  private pathCounts(whereSql: string, bindings: Array<string | number>): PathCount[] {
     const rows = this.db.sqlite
       .query(
         `SELECT works.id AS workId, tags.name AS name
          ${WORKS_QUERY_FROM}
          INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
          INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
-         WHERE ${compiled.sql}`,
+         WHERE ${whereSql}`,
       )
-      .all(...compiled.bindings) as Array<{ workId: string; name: string }>;
+      .all(...bindings) as Array<{ workId: string; name: string }>;
     const tagsByWork = new Map<string, string[]>();
     for (const { workId, name } of rows) {
       const tags = tagsByWork.get(workId);
@@ -575,6 +599,46 @@ export class WorkQueryRepository {
       else tagsByWork.set(workId, [name]);
     }
     return buildPathCounts(tagsByWork.values());
+  }
+
+  /**
+   * パレットの候補。タグは部分一致（tags.search_key）で全作品での件数の多い順・同数は名前のバイト順、作品は RJ の完全一致 → タイトルの前方一致 → 部分一致の順位をつけて
+   * 順位・タイトルのキー・id の順に並べる（どちらも上限5件。core/libraryLookup の定義と同じ）
+   */
+  lookupTagsAndWorks(keys: LookupKeys): Pick<LibraryLookupResponse, "tags" | "works"> {
+    const tags = this.db.sqlite
+      .query(
+        `SELECT matched.name AS tag, COUNT(*) AS count
+         /* マッチしたタグから先に絞って work_tags を引き、作品の集合は WORKS_QUERY_FROM（件数の母集団の定義）で1件ずつ確かめる */
+         FROM (SELECT id, name FROM main.tags WHERE instr(search_key, ?) > 0) AS matched
+         CROSS JOIN main.work_tags AS work_tags ON work_tags.tag_id = matched.id
+         WHERE EXISTS (
+           SELECT 1 ${WORKS_QUERY_FROM} WHERE works.id = work_tags.work_id
+         )
+         GROUP BY matched.id
+         ORDER BY count DESC, matched.name COLLATE BINARY ASC
+         LIMIT ${LIBRARY_LOOKUP_LIMIT}`,
+      )
+      .all(keys.key) as Array<{ tag: NormalizedTag; count: number }>;
+    const works = this.db.sqlite
+      .query(
+        `SELECT id, title, rjCode FROM (
+           SELECT works.id AS id, works.title AS title, works.title_sort_key AS titleKey,
+                  json_extract(lookup_dlsite.state_json, '$.rjCode') AS rjCode,
+                  CASE
+                    WHEN ?1 IS NOT NULL AND ${rjCodeNormalizedSql("lookup_dlsite")} = ?1 THEN 0
+                    WHEN instr(works.title_sort_key, ?2) = 1 THEN 1
+                    WHEN instr(works.title_sort_key, ?2) > 0 THEN 2
+                  END AS rank
+           ${WORKS_QUERY_FROM}
+           LEFT JOIN main.work_dlsite AS lookup_dlsite ON lookup_dlsite.work_id = works.id
+         )
+         WHERE rank IS NOT NULL
+         ORDER BY rank, titleKey COLLATE BINARY ASC, id COLLATE BINARY ASC
+         LIMIT ${LIBRARY_LOOKUP_LIMIT}`,
+      )
+      .all(keys.rj, keys.key) as Array<{ id: string; title: string; rjCode: string | null }>;
+    return { tags, works };
   }
 
   /** 条件ごとの一致件数を1回の走査で数える。入力と同じ順で返す */

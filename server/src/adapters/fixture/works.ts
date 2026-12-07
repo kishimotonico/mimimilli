@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 import {
   META_FILE_NAME,
+  japaneseSortKey,
   isAudioFileName,
   isWithinRoot,
   META_SIDECAR_SUFFIX,
@@ -33,6 +34,8 @@ import type {
 } from "@mimimilli/shared";
 import { SourceChangedError } from "../../errors.ts";
 import type { WorkAdapter } from "../../adapter/work.ts";
+import { buildPathCounts } from "../../core/groupValues.ts";
+import { lookupFromWorks, lookupKeys, matchUnder } from "../../core/libraryLookup.ts";
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { fileRegisterNaming, folderRegisterNaming } from "../../core/workRegisterPreview.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
@@ -200,6 +203,21 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
     },
     async groupPathCounts(query, ctx) {
       return groupPathCountsByCondition(composeWorks(state), query, ctx);
+    },
+
+    async lookupLibrary(q) {
+      const works = composeWorks(state);
+      const keys = lookupKeys(q);
+      const under = `${keys.key}/`;
+      return {
+        under: matchUnder(
+          keys,
+          state.tagPrefixes,
+          works.some((work) => work.tags.some((tag) => japaneseSortKey(tag).startsWith(under))),
+          () => buildPathCounts(works.map((work) => work.tags)),
+        ),
+        ...lookupFromWorks(works, keys),
+      };
     },
 
     async countByConditions(conditions, ctx) {

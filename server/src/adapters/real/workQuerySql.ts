@@ -39,7 +39,7 @@ export function worksOrderSql(sort: Exclude<SortId, "random">): string {
   }
 }
 
-function rjCodeNormalizedSql(alias: string): string {
+export function rjCodeNormalizedSql(alias: string): string {
   return (
     `CASE WHEN substr(UPPER(json_extract(${alias}.state_json, '$.rjCode')), 1, 2) IN ('RJ', 'VJ') ` +
     `THEN substr(UPPER(json_extract(${alias}.state_json, '$.rjCode')), 3) ` +

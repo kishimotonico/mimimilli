@@ -44,6 +44,91 @@ function Toggle({
 }
 
 describe("DialogLayer", () => {
+  it("入れ子（ポップオーバーの中の日付のカレンダー）の閉じる途中の子が DOM に残っていても、閉じたあとの Esc は誰にも受けられないまま window へ漏れない", async () => {
+    const popover = document.createElement("div");
+    popover.setAttribute("data-scope", "popover");
+    popover.setAttribute("data-part", "content");
+    popover.setAttribute("data-state", "open");
+    const picker = document.createElement("div");
+    picker.setAttribute("data-scope", "date-picker");
+    picker.setAttribute("data-part", "content");
+    picker.setAttribute("data-state", "open");
+    popover.appendChild(picker);
+    document.body.appendChild(popover);
+    // zag の層の積みの代わり: 開いている一番手前の層を、閉じた印（data-state）にして消費する。閉じる途中の要素は DOM に残り、自分には inert が付かない
+    const stack = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const open = [...document.querySelectorAll('[data-part="content"][data-state="open"]')];
+      const top = open[open.length - 1];
+      if (!top) return;
+      top.setAttribute("data-state", "closed");
+      event.preventDefault();
+    };
+    document.addEventListener("keydown", stack);
+    let leaked = 0;
+    const count = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) leaked += 1;
+    };
+    window.addEventListener("keydown", count);
+
+    render(<Toggle />);
+
+    expect(await screen.findByRole("dialog", { name: "親" })).toBeInTheDocument();
+    expect(popover).toHaveAttribute("data-state", "closed");
+    expect(picker).toHaveAttribute("data-state", "closed");
+    expect(picker.isConnected).toBe(true);
+    expect(leaked).toBe(0);
+    document.removeEventListener("keydown", stack);
+    window.removeEventListener("keydown", count);
+    popover.remove();
+  });
+
+  it("Esc で閉じない層が背後にあっても、待ち続けずにダイアログを描く", async () => {
+    const stubborn = document.createElement("div");
+    stubborn.setAttribute("data-scope", "popover");
+    stubborn.setAttribute("data-part", "content");
+    stubborn.setAttribute("data-state", "open");
+    document.body.appendChild(stubborn);
+    const escapes = vi.fn();
+    stubborn.addEventListener("keydown", escapes);
+
+    render(<Toggle />);
+
+    expect(await screen.findByRole("dialog", { name: "親" })).toBeInTheDocument();
+    expect(escapes).toHaveBeenCalled();
+    stubborn.remove();
+  });
+
+  it("背後に層（メニュー・ポップオーバー）が開いていると、手前から Esc で全部閉じ終えてから描く。何も開いていなければすぐ描く", async () => {
+    const layer = (scope: string) => {
+      const element = document.createElement("div");
+      element.setAttribute("data-scope", scope);
+      element.setAttribute("data-part", "content");
+      element.setAttribute("data-state", "open");
+      document.body.appendChild(element);
+      return element;
+    };
+    const popover = layer("popover");
+    const menu = layer("menu");
+    const escaped: string[] = [];
+    for (const [name, element] of [
+      ["popover", popover],
+      ["menu", menu],
+    ] as const) {
+      element.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        escaped.push(name);
+        element.remove();
+      });
+    }
+
+    render(<Toggle />);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("dialog", { name: "親" })).toBeInTheDocument();
+    expect(escaped).toEqual(["menu", "popover"]);
+  });
+
   it("AnimatePresence の外に置くと開発時にエラーにする", () => {
     silenceConsoleError();
     expect(() =>
@@ -124,6 +209,7 @@ describe("DialogLayer", () => {
     const layer = document.createElement("div");
     layer.setAttribute("data-scope", "menu");
     layer.setAttribute("data-part", "content");
+    layer.setAttribute("data-state", "open");
     document.body.appendChild(layer);
     await pressBackdrop();
     expect(onClose).not.toHaveBeenCalled();

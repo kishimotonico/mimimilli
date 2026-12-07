@@ -1,5 +1,6 @@
 import type {
   GroupValueItem,
+  LibraryLookupResponse,
   Condition,
   DataIntegrityWarning,
   IdentityConflictReassignBody,
@@ -38,6 +39,8 @@ export interface WorkAdapter {
   groupWorks(query: ConditionGroupQuery, ctx: EvalContext): Promise<GroupValueItem[]>;
   /** 条件に一致する作品のタグから、パスごと（`cv` など）の作品数を求める。同じ作品は1回だけ数える */
   groupPathCounts(query: ConditionGroupQuery, ctx: EvalContext): Promise<PathCount[]>;
+  /** パレットの候補。タグ（部分一致・全作品での件数の多い順）・作品（RJ の完全一致 → タイトルの前方一致 → 部分一致）・入力が当たるパス/prefix（under）。q は trim 済みで空でない */
+  lookupLibrary(q: string): Promise<LibraryLookupResponse>;
   /** 条件ごとの一致件数。入力と同じ順で返す */
   countByConditions(conditions: Condition[], ctx: EvalContext): Promise<number[]>;
   getWorkRegisterPreview(path: WorkspacePath): Promise<WorkRegisterPreview | null>;

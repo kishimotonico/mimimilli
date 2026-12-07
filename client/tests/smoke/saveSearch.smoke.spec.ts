@@ -10,13 +10,14 @@ import {
   openFocusFromBar,
   focusMode,
   toastItems,
+  narrowByPalette,
+  setKeywordByModal,
   trackErrors,
 } from "./support";
 
 const rail = (page: Page) => page.locator(".mll-sidebar");
 const railRow = (page: Page, name: string | RegExp) =>
   rail(page).getByRole("button", typeof name === "string" ? { name, exact: true } : { name });
-const search = (page: Page) => page.getByPlaceholder(/ライブラリを検索/);
 const workTitles = (page: Page) =>
   page
     .locator(".mll-results")
@@ -39,7 +40,7 @@ test("CV別で値を選んで検索し、「検索を保存」して開き直す
     .getByRole("button", { name: /^霧島レイ(?!を)/ })
     .click();
   await expect(page).toHaveURL(/\/library\/by-cv\?group=/);
-  await search(page).fill("ボイス");
+  await narrowByPalette(page, "ボイス");
   await expect.poll(async () => (await workTitles(page)).length).toBe(3);
   const before = await workTitles(page);
 
@@ -75,7 +76,8 @@ test("CV別の値一覧で検索して「検索を保存」すると、グルー
   await expect(valueList.getByRole("button").first()).toBeVisible();
   const names = async () => valueList.getByRole("button").allTextContents();
   const unfiltered = await names();
-  await search(page).fill("ボイス");
+  // 値一覧のまま語で絞る（パレットの「一覧を絞る」は値一覧からは「すべて」を絞るので、条件のモーダルのキーワードで入れる）
+  await setKeywordByModal(page, "ボイス");
   await expect(page).toHaveURL(/\/library\/by-cv\?kw=/);
   await expect.poll(names).not.toEqual(unfiltered);
   const before = await names();
@@ -257,7 +259,7 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
   const sidebarToggle = page.getByRole("button", { name: "サイドバー" });
   const openSave = async () => {
     await railRow(page, "すべて").click();
-    await search(page).fill("ボイス");
+    await narrowByPalette(page, "ボイス");
   };
   const scenarios = [
     {
@@ -416,7 +418,7 @@ test("サイドバーを閉じたままでも「検索を保存」でダイア�
 }) => {
   const tracker = trackErrors(page);
   await openApp(page);
-  await search(page).fill("ボイス");
+  await narrowByPalette(page, "ボイス");
   await expect.poll(async () => (await workTitles(page)).length).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "サイドバー" }).click();

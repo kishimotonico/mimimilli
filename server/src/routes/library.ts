@@ -2,10 +2,12 @@
 //   POST /library/works      作品一覧（limit: 0 は件数だけ。scanRecord でスキャン記録の作品に絞れる）
 //   POST /library/work-ids   作品一覧と同じ条件・並びの作品ID（ページングなし）
 //   POST /library/groups     値一覧（groupBy が tag のときはパスごとの作品数も）
+//   GET  /library/lookup     パレットの候補（タグ・作品・パターン）。検索条件とは切り離している
 // 木を作るのは shared の queryToCondition の1か所で、ここは検証済みの値を渡すだけ（ADR-0008）。
 import { Hono } from "hono";
 import {
   libraryGroupsRequestSchema,
+  libraryLookupQuerySchema,
   libraryWorkIdsRequestSchema,
   libraryWorksRequestSchema,
   queryToCondition,
@@ -87,6 +89,12 @@ export function libraryRoute(
       paths: request.groupBy.kind === "tag" ? await adapter.groupPathCounts(query, ctx) : null,
     };
     return c.json(response);
+  });
+
+  app.get("/library/lookup", async (c) => {
+    const parsed = libraryLookupQuerySchema.safeParse({ q: c.req.query("q") });
+    if (!parsed.success) invalidRequest("lookup の q は1〜100文字で指定してください");
+    return c.json(await adapter.lookupLibrary(parsed.data.q));
   });
 
   return app;

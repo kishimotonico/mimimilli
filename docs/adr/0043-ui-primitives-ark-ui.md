@@ -104,7 +104,7 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
 - Ark UI の Dialog は top layer を使わず、body へポータルする。重なりの階層はアプリ側（design-system.md の階層表。ダイアログは z-index 40、層は 50）
 - トースト本体の中の操作でダイアログは閉じない。zag の toast group が自分の region を dismissable の branch に登録するため、ダイアログの外側の操作に数えられない（ダイアログ側の手当ては要らない）
 - 入れ子の子は親の退出を受け取らない。外から親を閉じたとき、子は親の退出の 0.12s のあいだ残り、親と一緒に消える
-- 背後でキーを受ける処理（再生のショートカット、一覧の Esc、集中モードの Esc、サイドバーの Ctrl+B、検索欄の ⌘K）は、`hasDialogLayer()`（開いている・退出中を問わずダイアログの content があるか）で止める。退出中の2回目の Esc も背後へ渡さない
+- 背後でキーを受ける処理（再生のショートカット、一覧の Esc、集中モードの Esc、サイドバーの Ctrl+B、パレットを開く ⌘K）は、`hasDialogLayer()`（開いている・退出中を問わずダイアログの content があるか）で止める。退出中の2回目の Esc も背後へ渡さない
 
 ### トースト
 
@@ -175,7 +175,7 @@ ADR-0014 の基盤（`AnimatePresence` と条件レンダー）をそのまま�
   - ダイアログの `onInteractOutside` が、層を開いているときの backdrop の判定を層の外側クリックより先に受ける順序に頼る。modal の間に開いている層は最前面のダイアログのものだけという前提（ポップオーバーからダイアログを開かない）
   - zag の dismissable が、`onInteractOutside` の `event.detail.target` に外側クリックの対象を渡す
   - サブメニューの Esc の置き換え（使い始めたとき）
-- メニューを開いたままプログラムの `focus()`（⌘K での検索欄など）で外の要素へ移すと、Ark UI の閉じ方がトリガーへ奪い返す。共通のメニューフックは、外へのフォーカス移動を `onInteractOutside`（`defaultPrevented` は zag のツリー判定の結果）で受け、`restoreFocus: false` の CLOSE で閉じて移動先のフォーカスを保つ。`restoreFocus` を付けられるのは `service.send` だけなので、メニューの CLOSE の送信（外へのフォーカス移動と `MenuLayerItem`）にはこれを使う。スクロールで閉じるときは公開の `api.setOpen(false)` で、トリガーへ戻る
+- メニューを開いたままプログラムの `focus()` で外の要素へ移すと、Ark UI の閉じ方がトリガーへ奪い返す。共通のメニューフックは、外へのフォーカス移動を `onInteractOutside`（`defaultPrevented` は zag のツリー判定の結果）で受け、`restoreFocus: false` の CLOSE で閉じて移動先のフォーカスを保つ。`restoreFocus` を付けられるのは `service.send` だけなので、メニューの CLOSE の送信（外へのフォーカス移動と `MenuLayerItem`）にはこれを使う。スクロールで閉じるときは公開の `api.setOpen(false)` で、トリガーへ戻る
 - ポップオーバーは軽い層なので、外側をクリックしたら内側のメニューごと閉じ、クリックされた要素の操作は通す。ダイアログの backdrop は操作要素ではないので、層だけを閉じてダイアログは残す
 - メニューの外のフォーカスできない領域をクリックすると、メニューは閉じてトリガーへ戻る。ボタン起点のメニューで、Esc・外側クリック（フォーカスできる要素とできない領域）を各10回、項目の実行を主要なメニューで測り、フォーカスの記録（focusin と activeElement の変化）で body を経由しなかった。ただしフォーカスできない領域のクリックでは、ブラウザの既定動作が mousedown で約10ms だけフォーカスを body へ移してから Ark UI がトリガーへ戻す。focusin は発生せず最終状態は正しいので、この例外は受け入れる。項目の実行でトリガー自体が消える場合（未登録の候補の除外・追加、作品の登録解除）も、body を経由しない
 - メニューの位置は `strategy: "fixed"` にする。`hideWhenDetached` で隠すと Chrome がフォーカスを外して body に落ち、矢印も効かなくなるので使わない。代わりに、トリガーを含む領域がスクロールしたらメニューを閉じる（フォーカスはトリガーへ戻る）。配置の結果（reference hidden）は、Ark UI の positioning から取れない（zag の menu が `onComplete` を上書きする）

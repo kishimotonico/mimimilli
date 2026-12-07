@@ -125,7 +125,8 @@ export function createApiHandler(
       const params = matchSegments(route.segments, url.pathname);
       if (!params) continue;
       const body = parseBody(init);
-      if (url.pathname.startsWith("/api/library/")) url.search = libraryBodySearch(body);
+      if (method !== "GET" && url.pathname.startsWith("/api/library/"))
+        url.search = libraryBodySearch(body);
       const request: ApiRequest = { method, url, params, body, init };
       record?.(route.key, request);
       const reply =

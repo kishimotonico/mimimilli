@@ -9,8 +9,11 @@ import {
   conditionChips,
   fileRow,
   expectNoHorizontalOverflow,
+  narrowByPalette,
   openApp,
+  openPalette,
   selectedValueChip,
+  setKeywordByModal,
   toastItems,
   trackErrors,
 } from "./support";
@@ -18,7 +21,6 @@ import {
 const rail = (page: Page) => page.locator(".mll-sidebar");
 const railRow = (page: Page, name: string | RegExp) =>
   rail(page).getByRole("button", typeof name === "string" ? { name, exact: true } : { name });
-const search = (page: Page) => page.getByPlaceholder(/ライブラリを検索/);
 
 test("ライブラリシェル: サイドバー・結果面・チップ列が表示される", async ({ page }) => {
   const tracker = trackErrors(page);
@@ -178,11 +180,10 @@ test("値一覧でも検索でき、同じ値一覧のまま値と件数が絞�
   await expect(valueList.getByRole("button").first()).toBeVisible();
   const before = await valueList.getByRole("button").count();
 
-  await expect(search(page)).toBeEnabled();
   await expect(valueList.getByRole("button", { name: /をAND追加/ })).toHaveCount(0);
   await expect(page.locator(".mll-tagband__count")).toHaveText(/^\S+ \d+ 件$/);
 
-  await search(page).fill("霧島");
+  await setKeywordByModal(page, "霧島");
   await expect(page).toHaveURL(/\/library\/by-cv\?kw=/);
   await expect(railRow(page, "CV別")).toHaveAttribute("aria-current", "true");
   await expect(valueList.getByRole("button", { name: /^霧島レイ(?!を)/ })).toBeVisible();
@@ -191,7 +192,7 @@ test("値一覧でも検索でき、同じ値一覧のまま値と件数が絞�
   await valueList.getByRole("button", { name: /^霧島レイ(?!を)/ }).click();
   await expect(page).toHaveURL(/group=/);
   expect(new URL(page.url()).searchParams.get("kw")).toBe("霧島");
-  await expect(search(page)).toHaveValue("霧島");
+  await expect(conditionChips(page)).toContainText(["霧島"]);
 
   assertNoErrors(tracker);
 });
@@ -254,15 +255,14 @@ test("スマートフォルダーを切り替えるとチップと検索語が�
   const tracker = trackErrors(page);
   await openApp(page);
 
-  await search(page).fill("霧島");
+  await narrowByPalette(page, "霧島");
+  await expect(conditionChips(page)).toHaveCount(1);
   await railRow(page, "CV別").click();
 
-  await expect(search(page)).toHaveValue("");
   await expect(conditionChips(page)).toHaveCount(0);
 
   // パンくずの先頭は値を選ぶ前の値一覧のまま。「すべて」へ戻ると条件なしの一覧になる
   await railRow(page, "すべて").click();
-  await expect(search(page)).toHaveValue("");
   await expect(conditionChips(page)).toHaveCount(0);
 
   assertNoErrors(tracker);
@@ -282,7 +282,7 @@ test("0件のとき「すべて」で探すと、同じチップと検索語で�
   await railRow(page, "CV別").hover();
   await quickList.getByRole("button", { name: "霧島レイをAND追加" }).click();
   await expect(conditionChips(page)).toHaveText(["cv/霧島レイ"]);
-  await search(page).fill("存在しない検索語");
+  await setKeywordByModal(page, "存在しない検索語");
   const valueList = page.locator(".is-group-values");
   await expect(
     valueList.getByText("「存在しない検索語」と選択中の絞り込みに一致する作品はありません"),
@@ -291,7 +291,6 @@ test("0件のとき「すべて」で探すと、同じチップと検索語で�
 
   await expect(page).toHaveURL(/\/library\/all\?/);
   expect(new URL(page.url()).searchParams.get("kw")).toBe("存在しない検索語");
-  await expect(search(page)).toHaveValue("存在しない検索語");
   await expect(railRow(page, "すべて")).toHaveAttribute("aria-current", "true");
   await expect(conditionChips(page)).toHaveText(["存在しない検索語", "cv/霧島レイ"]);
 
@@ -1038,8 +1037,12 @@ test("Files: 未登録の音声ファイルを作品として登録できる", a
   await expect(preview.getByRole("button", { name: "登録解除" })).toBeVisible();
 
   await page.getByRole("button", { name: "ライブラリへ戻る" }).click();
-  await page.getByPlaceholder("ライブラリを検索（タイトル · CV · タグ · RJ ...）").fill("d00001");
-  await expect(page.getByRole("button", { name: /FANZA単一ファイル|d00001/ })).toBeVisible();
+  // 登録した作品は、パレットの作品の候補に出る（タイトルの部分一致）
+  await (await openPalette(page)).fill("d00001");
+  await expect(
+    page.getByRole("option", { name: /FANZA単一ファイル|d00001/ }).filter({ hasNotText: "で絞る" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
 
   assertNoErrors(tracker);
 });
@@ -1080,9 +1083,11 @@ test("サイドバー: アドレスバーのボタンと Ctrl+B で隠す・出�
   await page.keyboard.press("Control+b");
   await expect(rail(page)).toBeVisible();
 
-  await search(page).click();
+  // パレットが開いている間は、Ctrl+B で背後のサイドバーを切り替えない
+  await openPalette(page);
   await page.keyboard.press("Control+b");
   await expect(rail(page)).toBeVisible();
+  await page.keyboard.press("Escape");
 
   assertNoErrors(tracker);
 });
@@ -1121,7 +1126,7 @@ test("ファイル: トップバーのファイルボタンで全幅のカラム
   await openApp(page);
 
   await railRow(page, /^お気に入り/).click();
-  await search(page).fill("朗読");
+  await narrowByPalette(page, "朗読");
   await expect(page).toHaveURL(/\/library\/fav\?kw=/);
   const libraryUrl = page.url();
 

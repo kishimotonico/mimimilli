@@ -70,6 +70,7 @@ import {
 } from "./workEditSource.ts";
 import { registrationTargetOfPath } from "./registrationTarget.ts";
 import { buildWorkRegisterPreview, createWorkFromPath, unregisterWork } from "./workRegister.ts";
+import { lookupKeys, matchUnder } from "../../core/libraryLookup.ts";
 import { chunk } from "./workQuerySql.ts";
 
 const scanLogger = getCategoryLogger("scan");
@@ -284,6 +285,16 @@ export function createWorkMethods(deps: {
 
     async groupPathCounts(groupQuery: ConditionGroupQuery, ctx: EvalContext) {
       return query.groupPathCountsByCondition(groupQuery, ctx);
+    },
+
+    async lookupLibrary(q: string) {
+      const keys = lookupKeys(q);
+      return {
+        under: matchUnder(keys, user.listTagPrefixes(), query.hasTagUnder(keys.key), () =>
+          query.pathCountsOfAllWorks(),
+        ),
+        ...query.lookupTagsAndWorks(keys),
+      };
     },
 
     async countByConditions(conditions: Condition[], ctx: EvalContext) {

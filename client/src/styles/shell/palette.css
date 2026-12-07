@@ -1,0 +1,134 @@
+/* Ctrl+K のパレット（.mll-pal*、features/palette）。モックの .pal に合わせる。色はトークン経由 */
+
+.mll-pal {
+  align-self: flex-start;
+  margin-top: 14vh;
+  width: min(480px, calc(100vw - 32px));
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-1);
+  box-shadow: var(--shadow-modal);
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--ink-0);
+}
+.mll-pal__root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.mll-pal__q {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-2);
+}
+.mll-pal__q input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink-0);
+  font: inherit;
+}
+.mll-pal__q input::placeholder {
+  color: var(--ink-3);
+}
+.mll-pal__bd {
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+  outline: none;
+  transition: opacity 0.12s;
+}
+.mll-pal__bd.is-stale {
+  opacity: 0.55;
+}
+.mll-pal__h {
+  padding: 6px 8px 2px;
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+}
+.mll-pal__note {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--ink-2);
+}
+.mll-pal__it {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--ink-0);
+  cursor: pointer;
+}
+.mll-pal__it[data-highlighted] {
+  background: var(--paper-3);
+}
+.mll-pal__it[data-disabled] {
+  color: var(--ink-3);
+  cursor: default;
+}
+.mll-pal__it > svg {
+  flex: none;
+  color: var(--ink-2);
+}
+.mll-pal__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mll-pal__dim {
+  margin-left: 8px;
+  color: var(--ink-2);
+}
+.mll-pal__r {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+}
+.mll-pal__dest {
+  color: var(--ink-1);
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+}
+.mll-pal__ft {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink-2);
+}
+.mll-pal__ft span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.mll-pal__ft kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--paper-1);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+}

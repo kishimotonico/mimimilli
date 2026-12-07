@@ -213,3 +213,35 @@ export async function addTagFromBar(page: Page, text: string) {
   await page.keyboard.press("Enter");
   await expect(page.getByPlaceholder("タグ名（-付きで NOT）")).toHaveCount(0);
 }
+
+/** トップバーの「検索」ボタン（バーの「検索を保存」とは別） */
+export const searchButton = (page: Page) => page.locator("button.mle-tool", { hasText: /^検索/ });
+
+/** Ctrl+K のパレットを開く（実際のキー操作）。入力の「検索」を返す */
+export async function openPalette(page: Page) {
+  // goto のあとでも、トップバーが組み上がって（キーの購読が済んで）からキーを押す
+  await expect(searchButton(page)).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const input = page.getByRole("textbox", { name: "検索", exact: true });
+  await expect(input).toBeFocused();
+  return input;
+}
+
+/** パレットの「一覧を絞る」で text で絞る（保持している一覧のキーワードを置き換える。値一覧からは「すべて」を絞る） */
+export async function narrowByPalette(page: Page, text: string) {
+  const input = await openPalette(page);
+  await input.fill(text);
+  await page.getByRole("option", { name: new RegExp(`『${text}』で絞る`) }).click();
+  await expect(page.locator(".mll-pal")).toHaveCount(0);
+}
+
+/** 条件のモーダルのキーワードの行に text を入れて適用する（値一覧でも、その一覧のまま絞る） */
+export async function setKeywordByModal(page: Page, text: string) {
+  await page.getByRole("button", { name: "条件", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const keyword = dialog.getByLabel("キーワード", { exact: true });
+  await keyword.fill(text);
+  await keyword.press("Enter");
+  await dialog.getByRole("button", { name: "適用" }).click();
+  await expect(dialog).toHaveCount(0);
+}

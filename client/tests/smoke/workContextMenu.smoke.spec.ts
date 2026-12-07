@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, trackErrors } from "./support";
+import { assertNoErrors, narrowByPalette, openApp, openPalette, trackErrors } from "./support";
 
 const works = (page: Page) => page.locator("[data-work-id][data-flat-index]");
 const selected = (page: Page) => page.locator("[data-work-id].is-on");
@@ -308,7 +308,9 @@ test("ブラウザの右クリックメニューを止め、入力欄の上だ�
       });
   expect(await prevented(".mll-sidebar")).toBe(true);
   expect(await prevented(".mll-tagband")).toBe(true);
-  expect(await prevented("input[placeholder*='ライブラリを検索']")).toBe(false);
+  await openPalette(page);
+  expect(await prevented(".mll-pal input")).toBe(false);
+  await page.keyboard.press("Escape");
 
   assertNoErrors(tracker);
 });
@@ -321,7 +323,7 @@ test("背景のメニューは絞り込み中だけ「検索を保存」を出�
   await expect(menu(page).getByRole("menuitem", { name: "検索を保存" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  await page.getByPlaceholder(/ライブラリを検索/).fill("a");
+  await narrowByPalette(page, "a");
   await expect(works(page).first()).toBeVisible();
   await page.locator("[data-work-list]").click({ button: "right", position: { x: 4, y: 590 } });
   await expect(menu(page).getByRole("menuitem", { name: "検索を保存" })).toBeVisible();

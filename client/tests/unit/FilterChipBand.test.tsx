@@ -256,12 +256,15 @@ describe("FilterChipBand のチップ", () => {
     renderFilterChipBand(undefined, { onPlaceTag });
     await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
 
-    // Ark の Combobox は、描画より速い連打（遅延 0）で文字を落とす（TagCombobox でも同じ）。打鍵に間を置く
-    await userEvent
-      .setup({ delay: 20 })
-      .type(screen.getByPlaceholderText("タグ名（-付きで NOT）"), "asmr");
+    // Ark の Combobox は、続けて打つと負荷のあるときに文字を落とす（TASK-573）。このテストは打鍵ではなく候補と選択を見るので、1回の入力で入れる
+    const field = screen.getByPlaceholderText("タグ名（-付きで NOT）");
+    await userEvent.click(field);
+    await userEvent.paste("asmr");
+    expect(field).toHaveValue("asmr");
     const option = await screen.findByRole("option", { name: "ASMR" });
     expect(option).not.toHaveTextContent(/\d/);
+    // 強調（Enter で選ばれる行）が付いてから押す
+    await waitFor(() => expect(option).toHaveAttribute("data-highlighted"));
     await userEvent.keyboard("{Enter}");
 
     expect(onPlaceTag).toHaveBeenLastCalledWith({ kind: "tag", tag: "ASMR" }, "all");

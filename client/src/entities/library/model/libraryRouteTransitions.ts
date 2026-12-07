@@ -207,7 +207,7 @@ export function addLibraryTag(
   };
 }
 
-/** キーワードで絞る。値一覧にいるときは「すべて」＋そのキーワード、それ以外は今のキーワードを置き換える */
+/** パレットの「一覧を絞る」。値一覧にいるときは「すべて」＋そのキーワード、それ以外は今のキーワードを置き換える（履歴を積む） */
 export function narrowLibraryByKeyword(
   route: AppRoute,
   baseQuery: LibraryQuery,
@@ -225,7 +225,7 @@ export function narrowLibraryByKeyword(
   }
   const next = withKeyword(route.library.query ?? baseQuery, terms);
   if (!next.ok) return null;
-  return setLibraryQuery(route, baseQuery, next.query, "replace");
+  return setLibraryQuery(route, baseQuery, next.query, "push");
 }
 
 type WorkSelectionPatch = Pick<LibraryRoute, "selectedWorkId" | "workSelection">;

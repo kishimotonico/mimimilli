@@ -149,11 +149,11 @@ describe("LibraryNavigationProvider", () => {
     await waitFor(() => expect(store.get(libraryRouteAtom).folderId).toBe("fav"));
 
     expect(result.current.placeTag).toBe(before.placeTag);
-    expect(result.current.setKeyword).toBe(before.setKeyword);
+    expect(result.current.narrowByKeyword).toBe(before.narrowByKeyword);
     expect(result.current.backToValueList).toBe(before.backToValueList);
 
     act(() => {
-      before.setKeyword(parseKeyword("藤田"));
+      before.narrowByKeyword(parseKeyword("藤田"));
     });
     expect(store.get(libraryRouteAtom)).toMatchObject({ folderId: "fav" });
     expect(store.get(libraryRouteAtom).query?.keyword).toEqual([{ text: "藤田", exclude: false }]);

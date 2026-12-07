@@ -704,11 +704,11 @@ describe("同じ場所への入り直しは履歴を積まない", () => {
   });
 });
 
-describe("キーワードの入力（setLibraryQueryAtom の replace・narrowLibraryByKeywordAtom）", () => {
+describe("キーワードの置き換え（narrowLibraryByKeywordAtom は push。setLibraryQueryAtom の replace はチップのポップオーバーの2回目から）", () => {
   const saved = (id: string) => folders.find((folder) => folder.id === id)!.query;
   const withWords = (query: ReturnType<typeof saved>, text: string) => withKeywordText(query, text);
 
-  it("作品一覧ならその一覧のキーワードを置き換える（replace）。ほかの欄は保つ", () => {
+  it("作品一覧ならその一覧のキーワードを置き換える（履歴を積む）。ほかの欄は保つ", () => {
     const store = setup({ folderId: "fav", query: tagsQuery(["ASMR"]) });
     clearPendingOps(store);
 
@@ -718,7 +718,7 @@ describe("キーワードの入力（setLibraryQueryAtom の replace・narrowLib
       folderId: "fav",
       query: queryOf({ tags: ["ASMR"], q: "藤田" }),
     });
-    expect(pendingWrites(store)).toEqual(["replace"]);
+    expect(pendingWrites(store)).toEqual(["push"]);
   });
 
   it("作品ページ・ファイルからの最初の入力は履歴を積み、そのあとのライブラリの中の入力は置き換える", () => {

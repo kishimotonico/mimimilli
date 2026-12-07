@@ -1,14 +1,16 @@
 // 作品一覧・作品ID・値一覧の API（ADR-0049）。検索条件を本文で送る。
 // 依存方向: shared/api/http のみを参照する。
-import { postParsed } from "../../shared/api/http";
+import { getParsed, postParsed } from "../../shared/api/http";
 import {
   EMPTY_QUERY,
   libraryGroupsResponseSchema,
+  libraryLookupResponseSchema,
   workIdsResponseSchema,
   worksPageSchema,
   type GroupBy,
   type GroupSortId,
   type LibraryGroupsResponse,
+  type LibraryLookupResponse,
   type LibraryQuery,
   type ScanRecordKind,
   type SortId,
@@ -61,6 +63,18 @@ export async function getLibraryGroups(
   options?: { signal?: AbortSignal },
 ): Promise<LibraryGroupsResponse> {
   return postParsed(libraryGroupsResponseSchema, "/library/groups", request, options);
+}
+
+/** パレットの候補（タグ・作品・パターン）。検索条件とは切り離している */
+export async function getLibraryLookup(
+  q: string,
+  options?: { signal?: AbortSignal },
+): Promise<LibraryLookupResponse> {
+  return getParsed(
+    libraryLookupResponseSchema,
+    `/library/lookup?q=${encodeURIComponent(q)}`,
+    options,
+  );
 }
 
 /** 「すべて」の作品一覧（空の検索条件）。ライブラリ全体の件数・統計と、スキャン記録の作品の取得に使う */

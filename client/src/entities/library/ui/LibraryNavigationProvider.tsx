@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useTransition, type ReactNode } from "react";
 import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useQuery } from "@tanstack/react-query";
-import { sameQuery, tryNormalizeQuery, type TagTerm } from "@mimimilli/shared";
+import { EMPTY_QUERY, sameQuery, tryNormalizeQuery, type TagTerm } from "@mimimilli/shared";
 import { smartFoldersQueryOptions } from "../../smart-folder/queryOptions";
 import { useToast } from "../../../shared/ui/useToast";
 import {
@@ -16,6 +16,7 @@ import {
   normalizeLibraryFolderAtom,
   openLibraryFolderAtom,
   openLibraryGroupValueAtom,
+  narrowLibraryByKeywordAtom,
   openLibraryTagAtom,
   resetLibraryQueryAtom,
   searchLibraryInAllAtom,
@@ -62,6 +63,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
   const resetQuery = useSetAtom(resetLibraryQueryAtom);
   const addTag = useSetAtom(addLibraryTagAtom);
   const openTag = useSetAtom(openLibraryTagAtom);
+  const narrowByKeyword = useSetAtom(narrowLibraryByKeywordAtom);
   const searchInAll = useSetAtom(searchLibraryInAllAtom);
   const setSort = useSetAtom(setLibrarySortAtom);
   const setGroupSort = useSetAtom(setLibraryGroupSortAtom);
@@ -117,6 +119,22 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         }
         run(() => setQuery(view.folder.query, result.query, "push"));
       },
+      openTagTerm: (term) => run(() => openTag(term)),
+      narrowByKeyword: (terms) => {
+        const view = readView();
+        if (view === null) return { ok: false, message: "一覧を読み込み中です" };
+        const base = view.kind === "value-list" ? EMPTY_QUERY : view.query;
+        const result = withKeyword(base, terms);
+        if (!result.ok) return { ok: false, message: result.message };
+        run(() =>
+          narrowByKeyword(
+            view.folder.query,
+            terms,
+            view.kind === "value-list" ? "value-list" : "works",
+          ),
+        );
+        return { ok: true };
+      },
       clickTag: (tag, { ctrlKey, metaKey }) => {
         if (!ctrlKey && !metaKey) {
           run(() => openTag({ kind: "tag", tag }));
@@ -158,14 +176,6 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         const carried = changedQuery(view.folder.query, view.query);
         run(() => searchInAll(carried));
       },
-      setKeyword: (terms) => {
-        const view = readView();
-        if (view === null) return { ok: false, message: "一覧を読み込み中です" };
-        const result = withKeyword(view.query, terms);
-        if (!result.ok) return { ok: false, message: result.message };
-        run(() => setQuery(view.folder.query, result.query, "replace"));
-        return { ok: true, keyword: result.query.keyword };
-      },
       setSort: (sort, resolvedSort) => run(() => setSort(sort, resolvedSort)),
       setGroupSort: (groupSort) => run(() => setGroupSort(groupSort)),
       backToValueList: () => run(() => backToValueList()),
@@ -182,6 +192,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
     addTag,
     toast,
     openTag,
+    narrowByKeyword,
     searchInAll,
     setSort,
     setGroupSort,

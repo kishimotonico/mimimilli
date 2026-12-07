@@ -366,6 +366,17 @@
               },
               {
                 "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/dlsite から features/palette への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/player/**",
                   "../player/**",
                   "../../player/**",
@@ -487,6 +498,17 @@
                   "../../../../../navigation/**"
                 ],
                 "message": "features/files から features/navigation への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/files から features/palette への sibling import は禁止"
               },
               {
                 "group": [
@@ -614,6 +636,17 @@
               },
               {
                 "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/library から features/palette への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/player/**",
                   "../player/**",
                   "../../player/**",
@@ -738,6 +771,17 @@
               },
               {
                 "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/navigation から features/palette への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/player/**",
                   "../player/**",
                   "../../player/**",
@@ -790,6 +834,141 @@
                   "../../../../../work-page/**"
                 ],
                 "message": "features/navigation から features/work-page への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/client/src/features/palette/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "features から app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/dlsite/**",
+                  "../dlsite/**",
+                  "../../dlsite/**",
+                  "../../../dlsite/**",
+                  "../../../../dlsite/**",
+                  "../../../../../dlsite/**"
+                ],
+                "message": "features/palette から features/dlsite への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/files/**",
+                  "../files/**",
+                  "../../files/**",
+                  "../../../files/**",
+                  "../../../../files/**",
+                  "../../../../../files/**"
+                ],
+                "message": "features/palette から features/files への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/library/**",
+                  "../library/**",
+                  "../../library/**",
+                  "../../../library/**",
+                  "../../../../library/**",
+                  "../../../../../library/**"
+                ],
+                "message": "features/palette から features/library への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/navigation/**",
+                  "../navigation/**",
+                  "../../navigation/**",
+                  "../../../navigation/**",
+                  "../../../../navigation/**",
+                  "../../../../../navigation/**"
+                ],
+                "message": "features/palette から features/navigation への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/player/**",
+                  "../player/**",
+                  "../../player/**",
+                  "../../../player/**",
+                  "../../../../player/**",
+                  "../../../../../player/**"
+                ],
+                "message": "features/palette から features/player への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/scan/**",
+                  "../scan/**",
+                  "../../scan/**",
+                  "../../../scan/**",
+                  "../../../../scan/**",
+                  "../../../../../scan/**"
+                ],
+                "message": "features/palette から features/scan への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/settings/**",
+                  "../settings/**",
+                  "../../settings/**",
+                  "../../../settings/**",
+                  "../../../../settings/**",
+                  "../../../../../settings/**"
+                ],
+                "message": "features/palette から features/settings への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/setup/**",
+                  "../setup/**",
+                  "../../setup/**",
+                  "../../../setup/**",
+                  "../../../../setup/**",
+                  "../../../../../setup/**"
+                ],
+                "message": "features/palette から features/setup への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/palette から features/work-page への sibling import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -870,6 +1049,17 @@
                   "../../../../../navigation/**"
                 ],
                 "message": "features/player から features/navigation への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/player から features/palette への sibling import は禁止"
               },
               {
                 "group": [
@@ -997,6 +1187,17 @@
               },
               {
                 "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/scan から features/palette への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/player/**",
                   "../player/**",
                   "../../player/**",
@@ -1118,6 +1319,17 @@
                   "../../../../../navigation/**"
                 ],
                 "message": "features/settings から features/navigation への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/settings から features/palette への sibling import は禁止"
               },
               {
                 "group": [
@@ -1245,6 +1457,17 @@
               },
               {
                 "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/setup から features/palette への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/player/**",
                   "../player/**",
                   "../../player/**",
@@ -1366,6 +1589,17 @@
                   "../../../../../navigation/**"
                 ],
                 "message": "features/work-page から features/navigation への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/work-page から features/palette への sibling import は禁止"
               },
               {
                 "group": [

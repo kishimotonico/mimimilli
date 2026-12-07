@@ -79,7 +79,7 @@ export default function GroupValueList({
 
   return (
     <div className={`mle-col is-results is-group-values ${viewMode === "grid" ? "is-grid" : ""}`}>
-      <div className="mll-vsearch">
+      <div className="mll-vsearch" data-search-shortcut-scope>
         <I.search size={13} />
         <input
           {...NO_AUTOFILL_PROPS}

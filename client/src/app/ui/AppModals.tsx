@@ -6,6 +6,7 @@ import { activeModalAtom } from "../../shared/model/activeModalAtom";
 
 const SettingsModal = lazy(() => import("../../features/settings/ui/SettingsModal"));
 const ScanModal = lazy(() => import("../../features/scan/ui/ScanModal"));
+const CommandPalette = lazy(() => import("../../features/palette/ui/CommandPalette"));
 
 interface AppModalsProps {
   lastScanTime: string | null;
@@ -37,6 +38,11 @@ export default function AppModals({
             onChangeFolder={onChangeFolder}
             onExport={onExport}
           />
+        </Suspense>
+      )}
+      {activeModal?.kind === "palette" && (
+        <Suspense key="palette" fallback={null}>
+          <CommandPalette onClose={handleClose} />
         </Suspense>
       )}
       {activeModal?.kind === "scan" && (

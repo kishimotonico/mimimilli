@@ -7,6 +7,8 @@ export const LIBRARY_QUERY_KEYS = {
   workIds: (body: object) => ["libraryWorks", body, "ids"] as const,
   /** 条件のモーダルの件数（POST /library/works の limit: 0）。作品一覧と同じ無効化の対象になる */
   count: (body: object) => ["libraryWorks", body, "count"] as const,
+  /** パレットの候補。作品・タグが変わると作品一覧と同じ無効化で取り直す */
+  lookup: (q: string) => ["libraryWorks", { lookup: q }, "lookup"] as const,
   allGroups: () => ["libraryGroups"] as const,
   groups: (body: object) => ["libraryGroups", body] as const,
 } as const;
