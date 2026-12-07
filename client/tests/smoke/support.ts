@@ -211,4 +211,5 @@ export async function addTagFromBar(page: Page, text: string) {
   await page.getByPlaceholder("タグ名（-付きで NOT）").fill(text);
   await expect(page.getByRole("option").first()).toBeVisible();
   await page.keyboard.press("Enter");
+  await expect(page.getByPlaceholder("タグ名（-付きで NOT）")).toHaveCount(0);
 }

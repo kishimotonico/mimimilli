@@ -251,6 +251,28 @@ describe("FilterChipBand のチップ", () => {
     expect(onPlaceTag).toHaveBeenLastCalledWith({ kind: "tag", tag: "cv/藤田茜" }, "none");
   });
 
+  it("Enter・Esc で閉じると「＋タグ」のボタンへフォーカスが戻り、blur で閉じたときは戻らない", async () => {
+    mockCandidates();
+    renderFilterChipBand();
+    const open = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
+      return screen.getByPlaceholderText("タグ名（-付きで NOT）");
+    };
+
+    await userEvent.type(await open(), "癒し");
+    await screen.findByRole("option", { name: /癒し/ });
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "＋タグ" })).toHaveFocus());
+
+    await open();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "＋タグ" })).toHaveFocus());
+
+    fireEvent.blur(await open());
+    await waitFor(() => expect(screen.getByRole("button", { name: "＋タグ" })).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "＋タグ" })).not.toHaveFocus();
+  });
+
   it("同じ側にすでに入っているタグの行は選べない", async () => {
     const onPlaceTag = vi.fn();
     mockCandidates();
@@ -276,6 +298,74 @@ describe("FilterChipBand のチップ", () => {
     fireEvent.keyDown(input, { key: "Enter", isComposing: true, keyCode: 229 });
 
     expect(onPlaceTag).not.toHaveBeenCalled();
+  });
+});
+
+describe("FilterChipBand の保存の操作の畳み", () => {
+  const SAVE = { offer: "save" as const, folderName: "x", onSave: () => {}, onOverwrite: () => {} };
+  let lastRight = 0;
+
+  beforeEach(() => {
+    lastRight = 0;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const right = this.classList.contains("mll-tagband")
+          ? 400
+          : this.classList.contains("mll-tagband__last")
+            ? lastRight
+            : 0;
+        return {
+          right,
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 0,
+          height: 0,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        };
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.classList.contains("mll-tagband__measure") ? 114 : 0;
+      },
+    );
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("最後の行に全部並べる空きが無ければ「保存 ▾」に畳み、チップが外れて空きができると、大きさが変わらなくても展開する", () => {
+    lastRight = 350;
+    const { rerender } = renderFilterChipBand(1, { save: SAVE });
+    const bar = (total: number, query = EMPTY_QUERY) => (
+      <QueryClientProvider client={createTestQueryClient()}>
+        <FilterChipBand
+          tagPrefixes={[]}
+          savedQuery={EMPTY_QUERY}
+          query={query}
+          groupValueScope={{ query, definition: EMPTY_QUERY, group: null }}
+          onPlaceTag={() => {}}
+          onReplaceTag={() => {}}
+          onRemoveChip={() => {}}
+          worksTotal={total}
+          save={SAVE}
+        />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByRole("button", { name: "保存" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "検索を保存" })).toBeNull();
+    // 同じ寸法のまま描き直しても往復しない
+    rerender(bar(2));
+    rerender(bar(3));
+    expect(screen.getByRole("button", { name: "保存" })).toBeInTheDocument();
+
+    lastRight = 100;
+    rerender(bar(4));
+    expect(screen.getByRole("button", { name: "検索を保存" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
   });
 });
 

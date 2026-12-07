@@ -31,7 +31,7 @@ export interface LibraryActions {
   /** サイドバーからの入り直し。このページで選んだ並びと足した検索条件を捨て、保存どおりで開く */
   openFolder: (folderId: string) => void;
   openGroupValue: (folderId: string, group: string) => void;
-  /** 値一覧の値・パンくずの兄弟値。開いているスマートフォルダーの中で値を選ぶ */
+  /** 値一覧の値・選んだ値のチップの兄弟値。開いているスマートフォルダーの中で値を選ぶ */
   selectGroupValue: (group: string) => void;
   /** チップの × で、そのチップだけを外す（履歴を積む） */
   removeChip: (chip: QueryChip) => void;

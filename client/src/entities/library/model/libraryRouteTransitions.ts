@@ -125,7 +125,7 @@ export function openLibraryGroupValue(
   return enter(route, { folderId, group, query: null });
 }
 
-/** 開いているスマートフォルダーの値を選ぶ。値一覧からは作品一覧へ、作品一覧のパンくずからは
+/** 開いているスマートフォルダーの値を選ぶ。値一覧からは作品一覧へ、作品一覧の選んだ値のチップからは
  *  兄弟の値へ移る。チップ・検索語・並びは保つ */
 export function selectLibraryGroupValue(route: AppRoute, group: string): Transition | null {
   if (route.library.group === group) return null;

@@ -47,6 +47,14 @@ export default function AddTagButton({
 }: AddTagButtonProps) {
   const [editing, setEditing] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  // Enter・Esc で閉じたときだけ、作り直したボタンへフォーカスを戻す（blur で閉じたときは次の操作を奪わない）
+  useEffect(() => {
+    if (!editing && returnFocus.current) {
+      returnFocus.current = false;
+      buttonRef.current?.focus({ preventScroll: true });
+    }
+  }, [editing]);
 
   if (!editing) {
     return (
@@ -67,13 +75,17 @@ export default function AddTagButton({
       placed={placed}
       known={known}
       onPlace={onPlace}
-      onClose={() => setEditing(false)}
+      onClose={(restoreFocus) => {
+        returnFocus.current = restoreFocus;
+        setEditing(false);
+      }}
     />
   );
 }
 
-interface TagFilterInputProps extends Omit<AddTagButtonProps, never> {
-  onClose: () => void;
+interface TagFilterInputProps extends AddTagButtonProps {
+  /** restoreFocus: 閉じたあと「＋タグ」のボタンへフォーカスを戻す */
+  onClose: (restoreFocus: boolean) => void;
 }
 
 function TagFilterInput({
@@ -133,7 +145,7 @@ function TagFilterInput({
     onSelect: (details) => {
       const item = collection.items.find((candidate) => candidate.value === details.itemValue);
       if (!item) return;
-      onClose();
+      onClose(true);
       onPlace(item.row.term, item.row.not ? "none" : "all");
     },
   });
@@ -142,7 +154,7 @@ function TagFilterInput({
   useCloseOnAnchorScroll(
     open,
     () => inputRef.current,
-    () => onClose(),
+    () => onClose(false),
   );
 
   const latest = useLatest({ onClose });
@@ -158,7 +170,7 @@ function TagFilterInput({
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      latest.current.onClose();
+      latest.current.onClose(true);
     };
     window.addEventListener("keydown", handle, true);
     return () => window.removeEventListener("keydown", handle, true);
@@ -179,7 +191,7 @@ function TagFilterInput({
               onBlur={(event) => {
                 const next = event.relatedTarget;
                 if (next instanceof Node && rootRef.current?.contains(next)) return;
-                onClose();
+                onClose(false);
               }}
             />
           </Combobox.Input>

@@ -43,6 +43,14 @@ describe("tagCandidates", () => {
     expect(single.some((row) => row.term.kind === "under")).toBe(false);
   });
 
+  it("入力と完全に一致するタグがあれば、パターンより先に置く。無ければパターンが先頭", () => {
+    const rows = tagCandidates("asmr", ITEMS, PATHS, []);
+
+    expect(rows.slice(0, 2).map((row) => row.text)).toEqual(["asmr", "asmr/*"]);
+    expect(rows[0]!.term).toEqual({ kind: "tag", tag: "asmr" });
+    expect(tagCandidates("cv", ITEMS, PATHS, [])[0]!.text).toBe("cv/*");
+  });
+
   it("先頭の -・－・ー は NOT。残りで引き、後ろが空なら候補なし。-cv の先頭は cv/* の NOT", () => {
     for (const mark of ["-", "－"]) {
       const rows = tagCandidates(`${mark}癒し`, ITEMS, PATHS, []);
@@ -68,8 +76,8 @@ describe("tagCandidates: 検索条件に入っている項の補い", () => {
     const rows = tagCandidates("asmr", ITEMS, PATHS, [], known);
 
     expect(rows.map((row) => [row.text, row.count])).toEqual([
-      ["asmr/*", 7],
       ["asmr", 20],
+      ["asmr/*", 7],
       ["asmr/バイノーラル", 5],
       ["asmr/耳かき", 3],
       ["ASMR", null],
@@ -87,6 +95,20 @@ describe("tagCandidates: 検索条件に入っている項の補い", () => {
 
     expect(rows.filter((row) => row.text === "ASMR")).toHaveLength(1);
     expect(rows.find((row) => row.text === "ASMR")).toMatchObject({ not: true, count: null });
+  });
+});
+
+describe("tagCandidates: 下のタグの数え方", () => {
+  it("パターンの行と同じく prefix の大文字小文字を区別しない", () => {
+    const items = [item("ASMR/a", 2), item("ASMR/b", 1)];
+    const paths = [{ path: "asmr", count: 3 }];
+
+    expect(tagCandidates("asmr", items, paths, [])[0]).toMatchObject({ text: "asmr/*", count: 3 });
+    expect(samePrefixRows(tagTerm("asmr/z"), items, paths).map((row) => row.text)).toEqual([
+      "asmr/*",
+      "ASMR/a",
+      "ASMR/b",
+    ]);
   });
 });
 

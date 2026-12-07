@@ -23,7 +23,7 @@ describe("smartFolderDefinitions", () => {
     expect(getGroupByLabel({ kind: "addedYear" })).toBe("追加年");
   });
 
-  it("buildGroupByRows は定義済みの prefix 全部（定義順）＋タグ＋追加年（ADR-0041「＋絞り込み」）", () => {
+  it("buildGroupByRows は定義済みの prefix 全部（定義順）＋タグ＋追加年", () => {
     const rows = buildGroupByRows(PREFIXES);
     expect(rows.map((r) => r.groupBy)).toEqual([
       { kind: "prefix", prefix: "cv" },

@@ -212,27 +212,32 @@ function useFoldSave(enabled: boolean) {
   const lastRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [folded, setFolded] = useState(false);
+  const measureNow = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const bar = barRef.current;
     const last = lastRef.current;
     const measure = measureRef.current;
     if (!enabled || !bar || !last || !measure) {
-      setFolded(false);
+      measureNow.current = () => setFolded(false);
+      measureNow.current();
       return;
     }
-    const update = () => {
+    measureNow.current = () => {
       const style = getComputedStyle(bar);
-      const innerRight = bar.getBoundingClientRect().right - parseFloat(style.paddingRight);
-      const free = innerRight - last.getBoundingClientRect().right - parseFloat(style.columnGap);
+      const innerRight = bar.getBoundingClientRect().right - (parseFloat(style.paddingRight) || 0);
+      const free =
+        innerRight - last.getBoundingClientRect().right - (parseFloat(style.columnGap) || 0);
       setFolded(free < measure.offsetWidth);
     };
-    update();
-    const observer = new ResizeObserver(update);
+    measureNow.current();
+    const observer = new ResizeObserver(() => measureNow.current());
     observer.observe(bar);
     observer.observe(last);
     observer.observe(measure);
     return () => observer.disconnect();
   }, [enabled]);
+  // 最後のチップが外れて「＋タグ」が左へ動いても、各要素の大きさは変わらない。描画のたびに測り直す
+  useLayoutEffect(() => measureNow.current());
   return { barRef, lastRef, measureRef, folded };
 }
 

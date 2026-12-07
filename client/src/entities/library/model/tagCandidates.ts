@@ -7,6 +7,7 @@ import {
   type TagPrefix,
   type TagTerm,
 } from "@mimimilli/shared";
+import { termKey } from "./queryEdits";
 
 /** 先頭に付けると NOT で足す印。全角のハイフンマイナスと長音も同じに読む */
 const NOT_MARKS = new Set(["-", "－", "ー"]);
@@ -26,7 +27,13 @@ export interface TagCandidateRow {
 }
 
 export const candidateKey = (row: TagCandidateRow): string =>
-  `${row.not ? "none" : "all"}:${row.term.kind === "tag" ? `tag:${row.term.tag}` : `under:${row.term.path}`}`;
+  `${row.not ? "none" : "all"}:${termKey(row.term)}`;
+
+/** path の配下（path/ で始まる）のタグ。prefix の大文字小文字は区別しない */
+function tagsUnder(items: readonly GroupValueItem[], path: string): GroupValueItem[] {
+  const lower = `${path.toLowerCase()}/`;
+  return items.filter((item) => item.value.toLowerCase().startsWith(lower));
+}
 
 function underRow(entry: PathCount, not: boolean): TagCandidateRow[] {
   const path = normalizeTagPath(entry.path);
@@ -54,7 +61,7 @@ function patternRows(
     .map((prefix) => prefix.prefix);
   return paths
     .filter((entry) => japaneseSortKey(entry.path) === stripped || labelPaths.includes(entry.path))
-    .filter((entry) => items.filter((item) => item.value.startsWith(`${entry.path}/`)).length >= 2)
+    .filter((entry) => tagsUnder(items, entry.path).length >= 2)
     .flatMap((entry) => underRow(entry, not));
 }
 
@@ -76,9 +83,14 @@ function rowsFor(
       count: item.count,
       not,
     }));
+  // 入力と完全に一致するタグ（`asmr` と `asmr/…` が並ぶときの `asmr`）は、パターンより先に置く
+  const exact = tags.filter(
+    (row) => row.term.kind === "tag" && japaneseSortKey(row.term.tag) === key,
+  );
   return [
+    ...exact,
     ...patternRows(key, not, items, paths, tagPrefixes),
-    ...tags,
+    ...tags.filter((row) => !exact.includes(row)),
     ...absentRows(key, not, items, tagPrefixes, known),
   ];
 }
@@ -150,7 +162,7 @@ export function samePrefixRows(
 ): TagCandidateRow[] {
   const parent = tagParentPath(term).toLowerCase();
   const own = candidateKey({ term, text: "", count: 0, not: false });
-  const siblings = items.filter((item) => item.value.toLowerCase().startsWith(`${parent}/`));
+  const siblings = tagsUnder(items, parent);
   const rows: TagCandidateRow[] = siblings.map((item) => ({
     term: { kind: "tag", tag: item.value } as TagTerm,
     text: item.value,

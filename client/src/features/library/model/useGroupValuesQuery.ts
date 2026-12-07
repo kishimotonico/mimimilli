@@ -1,5 +1,5 @@
 // 値の候補（POST /library/groups）の共通フック。値一覧・クイックオーバーレイ・
-// パンくずの値・「＋タグ」が同じ取得ロジックを共有し、母集団が同じなら query キーも共有する。
+// 選んだ値のチップ・「＋タグ」が同じ取得ロジックを共有し、母集団が同じなら query キーも共有する。
 
 import { hashKey, queryOptions, useQuery } from "@tanstack/react-query";
 import {
