@@ -4,15 +4,13 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createStore, Provider } from "jotai";
 import { describe, expect, it } from "vitest";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { getSmartFolderWorks } from "../../src/entities/smart-folder/api";
-import {
-  folderWorksKey,
-  folderWorksParams,
-} from "../../src/entities/library/model/folderWorksRequest";
+import { getLibraryWorks } from "../../src/entities/library/api";
+import { folderWorksKey } from "../../src/entities/library/model/folderWorksRequest";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { useLibraryViewState } from "../../src/entities/library/model/libraryNavigationHooks";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
-import { mockApi } from "../helpers/api";
+import { mockApi, worksQueryOf } from "../helpers/api";
+import { requireRequest, worksSelection } from "../../src/entities/library/model/libraryRequest";
 import { buildWorksPage } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
 import {
@@ -70,8 +68,8 @@ describe("グループ分けを変えた保存", () => {
         useQuery({
           queryKey: view ? folderWorksKey(view, view.q) : ["idle"],
           queryFn: () =>
-            getSmartFolderWorks(view!.folder.id, {
-              ...folderWorksParams(view!, view!.q),
+            getLibraryWorks({
+              ...requireRequest(worksSelection(view!, view!.q)),
               page: 1,
               limit: 50,
             }),
@@ -82,9 +80,7 @@ describe("グループ分けを変えた保存", () => {
       { wrapper },
     );
     await waitFor(() => expect(api.requestsTo("POST /api/library/works")).toHaveLength(1));
-    expect(
-      api.requestsTo("POST /api/library/works")[0]!.url.searchParams.get("group"),
-    ).toBe("サークルA");
+    expect(worksQueryOf(api.requestsTo("POST /api/library/works")[0]!).group).toBe("サークルA");
 
     await result.current.editor.patch(BY_ID, { groupBy: byYear.groupBy });
 

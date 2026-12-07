@@ -167,9 +167,7 @@ describe("LibrarySidebarPanel", () => {
     renderSidebar({});
 
     fireEvent.keyDown(screen.getByRole("button", { name: "追加年別" }), { key: "ArrowRight" });
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1),
-    );
+    await waitFor(() => expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1));
     expect(groupsQueryOf(api.requestsTo("POST /api/library/groups")[0]!)).toMatchObject({
       groupSort: "name-desc",
     });
@@ -177,9 +175,7 @@ describe("LibrarySidebarPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: /^ソート/ }));
     await userEvent.click(screen.getByRole("button", { name: "件数" }));
 
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(2),
-    );
+    await waitFor(() => expect(api.requestsTo("POST /api/library/groups")).toHaveLength(2));
     expect(groupsQueryOf(api.requestsTo("POST /api/library/groups")[1]!)).toMatchObject({
       groupSort: "count-desc",
     });

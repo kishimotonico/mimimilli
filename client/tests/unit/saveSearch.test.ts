@@ -12,8 +12,12 @@ import {
   saveOffer,
   saveSearchDraft,
 } from "../../src/features/library/model/saveSearch";
-import { queryOfCondition } from "../../src/entities/library/queryCondition";
-import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
+import {
+  buildSmartFolder,
+  defaultSmartFolders,
+  queryOfCondition,
+  sortOf,
+} from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
 
 const tagTerm = (tag: string) => ({ kind: "tag" as const, tag: tag as never });
@@ -96,12 +100,12 @@ describe("saveSearchDraft", () => {
     expect(libraryQuerySchema.safeParse(blank.query).success).toBe(true);
   });
 
-  it("元の条件・値・チップ・@year・検索語を条件にまとめ、グループ分けを外し、並びを変えていなければ継承", () => {
+  it("元の条件・値・チップ・検索語を条件にまとめ、グループ分けを外し、並びを変えていなければ継承", () => {
     const draft = saveSearchDraft(
       works({
         folderId: "sf-grouped",
         group: "藤田",
-        selectedTags: nts(["asmr", "@year/2025"]),
+        selectedTags: nts(["asmr"]),
         q: "雨",
       }),
     );
@@ -110,8 +114,7 @@ describe("saveSearchDraft", () => {
       query: {
         ...EMPTY_QUERY,
         bookmarked: true,
-        tags: { all: [tagTerm("cv/藤田"), tagTerm("asmr")], none: [] },
-        added: { kind: "year", year: "2025" },
+        tags: { all: [tagTerm("asmr"), tagTerm("cv/藤田")], none: [] },
         keyword: keyword("雨"),
       } satisfies LibraryQuery,
       sort: null,
@@ -119,6 +122,13 @@ describe("saveSearchDraft", () => {
       groupSort: null,
     });
     expect(libraryQuerySchema.safeParse(draft.query).success).toBe(true);
+  });
+
+  it("追加年を選んだ一覧の保存は、その年を added の欄に入れ、グループ分けを外す", () => {
+    const draft = saveSearchDraft(works({ folderId: "by-year", group: "2025" }));
+    expect(draft.query).toEqual({ ...EMPTY_QUERY, added: { kind: "year", year: "2025" } });
+    expect(draft.groupBy).toBeNull();
+    expect(draft.groupSort).toBeNull();
   });
 
   it("値一覧で絞り込んだときは、チップ・検索語を条件に入れ、グループ分けと値の並びを保つ", () => {

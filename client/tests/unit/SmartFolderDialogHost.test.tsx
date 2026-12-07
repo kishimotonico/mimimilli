@@ -509,3 +509,40 @@ describe("グループ分けがあるときの並びの欄", () => {
     });
   });
 });
+
+describe("条件のチップ", () => {
+  it("欄の値を chipText の文言で並べ、外した結果の検索条件だけを保存で送る", async () => {
+    const folder = buildSmartFolder({
+      id: "sf-00000000-0000-4000-8000-0000000000c1",
+      name: "丙",
+      query: {
+        ...EMPTY_QUERY,
+        bookmarked: true,
+        keyword: [{ text: "雨", exclude: false }],
+      },
+    });
+    const api = mockApi({
+      "GET /api/tag-prefixes": [],
+      "GET /api/smart-folders": [...defaultSmartFolders(), folder],
+      "PATCH /api/smart-folders/:id": ({ body }) => ({ ...folder, ...(body as object) }),
+    });
+    const store = renderHost([...defaultSmartFolders(), folder]);
+    const user = userEvent.setup();
+
+    act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder }));
+    await screen.findByLabelText("名前");
+    const removers = screen.getAllByRole("button", { name: "この条件を外す" });
+    expect(removers).toHaveLength(2);
+
+    await user.click(removers[0]!);
+    expect(screen.getAllByRole("button", { name: "この条件を外す" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
+    const sent = api.requestsTo("PATCH /api/smart-folders/:id")[0]?.body as {
+      query: { keyword: unknown; bookmarked: unknown };
+    };
+    expect(sent.query.keyword).toBeNull();
+    expect(sent.query.bookmarked).toBe(true);
+  });
+});

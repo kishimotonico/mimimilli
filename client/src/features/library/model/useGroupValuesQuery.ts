@@ -1,7 +1,7 @@
 // 値の候補（POST /library/groups）の共通フック。値一覧・クイックオーバーレイ・
 // パンくずの値・「＋絞り込み」が同じ取得ロジックを共有し、母集団が同じなら query キーも共有する。
 
-import { useQuery } from "@tanstack/react-query";
+import { hashKey, useQuery } from "@tanstack/react-query";
 import {
   normalizeSearchQuery,
   type GroupBy,
@@ -50,7 +50,8 @@ export function useGroupValuesQuery(
       )
     : null;
   return useQuery({
-    queryKey: LIBRARY_QUERY_KEYS.groups(part ? requestKeyPart(part) : {}),
+    // 3つ目は定義の検索条件。同じ定義の前の結果だけを、取り直す間の placeholder にするための印（結果は本文だけで決まる）
+    queryKey: [...LIBRARY_QUERY_KEYS.groups(part ? requestKeyPart(part) : {}), hashKey([query])],
     queryFn: async ({ signal }) => {
       const response = await getLibraryGroups(requireRequest(part!), { signal });
       return { ...response, items: assertGroupValueItems(groupBy!, response.items) };
@@ -62,7 +63,8 @@ export function useGroupValuesQuery(
           const key = previousQuery?.queryKey[1] as { groupBy?: GroupBy } | undefined;
           return key?.groupBy !== undefined &&
             groupBy !== null &&
-            groupByKey(key.groupBy) === groupByKey(groupBy)
+            groupByKey(key.groupBy) === groupByKey(groupBy) &&
+            previousQuery?.queryKey[2] === hashKey([query])
             ? previous
             : undefined;
         }

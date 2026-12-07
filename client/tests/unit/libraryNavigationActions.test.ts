@@ -376,29 +376,12 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     expect(pendingWrites(store)).toEqual([]);
   });
 
-  it("addLibraryTagAtom: 組み込み擬似タグは同じキーで排他してから追加する（year）", () => {
-    const store = setup({ selectedTags: nts(["cv/藤田茜", "@year/2023"]) });
-
-    store.set(addLibraryTagAtom, nt("@year/2024"));
-
-    expect(lib(store).selectedTags).toEqual(["cv/藤田茜", "@year/2024"]);
-  });
-
-  it("addLibraryTagAtom: 追加年の擬似タグを先に足しても、チップは URL と同じ正準の並び（擬似タグは末尾）になる", () => {
-    const store = setup({ folderId: "fav" });
-
-    store.set(addLibraryTagAtom, nt("@year/2024"));
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
-
-    expect(lib(store).selectedTags).toEqual(["cv/藤田茜", "@year/2024"]);
-  });
-
-  it("addLibraryTagAtom: 実タグ year/2025 は単一選択の対象にならず共存する", () => {
+  it("addLibraryTagAtom: タグは足した順に並ぶ（year/2025 のような名前も単なる実タグ）", () => {
     const store = setup({ selectedTags: nts(["year/2025"]) });
 
-    store.set(addLibraryTagAtom, nt("@year/2024"));
+    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
 
-    expect(lib(store).selectedTags).toEqual(["year/2025", "@year/2024"]);
+    expect(lib(store).selectedTags).toEqual(["year/2025", "cv/藤田茜"]);
   });
 
   it("連続操作は反映先の route から判定する: 主クリックのあとの Ctrl+クリックで、先のチップが消えない", () => {

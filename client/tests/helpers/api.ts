@@ -63,6 +63,37 @@ function matchSegments(pattern: string[], pathname: string): Record<string, stri
   return params;
 }
 
+/**
+ * /api/library/* の POST 本文の要点を url の search に写す。画面の状態（並び・ページ・選んだ値・チップ・検索語）を
+ * request.url.searchParams と urlsTo で読めるようにするための、テスト用の観測の窓（本文そのものは request.body）
+ */
+function libraryBodySearch(body: unknown): string {
+  const params = new URLSearchParams();
+  if (typeof body !== "object" || body === null) return "";
+  const b = body as Record<string, unknown>;
+  const scalar = (key: string) => {
+    if (b[key] !== undefined) params.set(key, String(b[key]));
+  };
+  if (b.groupBy) params.set("groupBy", groupByKey(b.groupBy as GroupBy));
+  scalar("groupSort");
+  scalar("sort");
+  scalar("seed");
+  scalar("page");
+  scalar("limit");
+  scalar("scanRecord");
+  scalar("scanChange");
+  const group = b.group as { value: string } | undefined;
+  if (group) params.set("group", group.value);
+  const query = b.query as LibraryQuery | undefined;
+  if (query) {
+    const state = viewStateOf(query);
+    if (state.q !== undefined) params.set("q", state.q);
+    for (const tag of state.tags ?? []) params.append("tags", tag);
+  }
+  const search = params.toString();
+  return search === "" ? "" : `?${search}`;
+}
+
 function parseBody(init?: RequestInit): unknown {
   return typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
 }
@@ -93,7 +124,9 @@ export function createApiHandler(
       if (route.method !== method) continue;
       const params = matchSegments(route.segments, url.pathname);
       if (!params) continue;
-      const request: ApiRequest = { method, url, params, body: parseBody(init), init };
+      const body = parseBody(init);
+      if (url.pathname.startsWith("/api/library/")) url.search = libraryBodySearch(body);
+      const request: ApiRequest = { method, url, params, body, init };
       record?.(route.key, request);
       const reply =
         typeof route.handler === "function"

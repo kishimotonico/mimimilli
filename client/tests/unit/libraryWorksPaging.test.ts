@@ -111,7 +111,7 @@ describe("ライブラリ作品一覧のページング", () => {
   it("解決済みの sort をフォルダーの works に必ず渡す（「すべて」の既定、今の並び）", async () => {
     const { result } = renderWorks(worksView());
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
-    expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("/api/smart-folders/all/works?");
+    expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("/api/library/works?");
     expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("sort=added-desc");
 
     const { result: current } = renderWorks(worksView({ sort: "title-asc" }));
@@ -129,7 +129,7 @@ describe("ライブラリ作品一覧のページング", () => {
     });
 
     const urls = api.urlsTo(FOLDER_WORKS_ROUTE);
-    expect(urls[0]).toContain("/api/smart-folders/random/works?");
+    expect(urls[0]).toContain("/api/library/works?");
     expect(urls[0]).toContain("sort=random");
     expect(urls[0]).toContain("seed=42195");
     const page2 = urls.filter((u) => u.includes("page=2"));
@@ -192,12 +192,6 @@ describe("作品一覧への条件の渡し方", () => {
     expect(url).not.toContain("tagMode");
   });
 
-  it("year 擬似タグも tags として渡す（サーバー側で解釈する）", async () => {
-    const { result } = renderWorks(worksView({ selectedTags: nts(["@year/2024"]) }));
-    await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
-    expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("tags=%40year%2F2024");
-  });
-
   it("作品検索 q を渡し、空文字なら含めない", async () => {
     const { result } = renderWorks(worksView(), "藤田茜");
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
@@ -213,7 +207,7 @@ describe("作品一覧への条件の渡し方", () => {
     const { result } = renderWorks(worksView({ folderId: "by-cv", group: "藤田茜" }));
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
     const url = api.urlsTo(FOLDER_WORKS_ROUTE)[0]!;
-    expect(url).toContain("/api/smart-folders/by-cv/works?");
+    expect(url).toContain("/api/library/works?");
     expect(url).toContain("group=" + encodeURIComponent("藤田茜"));
   });
 

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { isHasErrorOnly } from "@mimimilli/shared";
+import { folderShape, isErrorOnly } from "../../src/entities/library/folderShape";
 import LibraryResultsPane from "../../src/features/library/ui/LibraryResultsPane";
 import { mockApi } from "../helpers/api";
 import { buildScanDiagnostics, buildWorkListItem } from "../helpers/builders";
@@ -50,7 +50,7 @@ function renderPane(folderId: string) {
           isPending: false,
           showGrid: false,
           dockedBarActive: false,
-          isErrorRow: isHasErrorOnly((view as Extract<typeof view, { kind: "works" }>).condition),
+          isErrorRow: isErrorOnly(folderShape(view.folder.query)),
           missingWorksCount: 0,
           searchQuery: "",
           onClearSearch: vi.fn(),

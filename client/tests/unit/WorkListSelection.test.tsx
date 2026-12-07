@@ -8,10 +8,10 @@ import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
 import type { ResolvedLibraryView, WorksView } from "../../src/entities/library/resolveLibraryView";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { appRouteStore } from "../../src/entities/navigation/model/appRouteStore";
-import { smartFolderWorkIdsQueryOptions } from "../../src/entities/smart-folder/queryOptions";
+import { libraryWorkIdsQueryOptions } from "../../src/entities/library/queryOptions";
+import { worksSelection } from "../../src/entities/library/model/libraryRequest";
 import {
   folderWorksKey,
-  folderWorksParams,
   viewSelectionScopeKey,
 } from "../../src/entities/library/model/folderWorksRequest";
 import type { WorkIdsSource } from "../../src/widgets/work-list/ui/workResultsProps";
@@ -227,10 +227,9 @@ describe("FilterChipBand の選択件数", () => {
 describe("全件のID一覧", () => {
   it("ID一覧の取得キーは、作品一覧のキーの末尾に ids を足した形で、同じ無効化の対象になる", () => {
     const view = buildWorksView() as WorksView;
-    const key = smartFolderWorkIdsQueryOptions(
-      view.folder.id,
-      folderWorksParams(view, "雨"),
-    ).queryKey;
+    const part = worksSelection(view, "雨");
+    if (!part.ok) throw new Error(part.message);
+    const key = libraryWorkIdsQueryOptions(part.value).queryKey;
     expect(key).toEqual([...folderWorksKey(view, "雨"), "ids"]);
   });
 

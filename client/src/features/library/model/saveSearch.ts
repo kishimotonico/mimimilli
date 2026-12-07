@@ -27,7 +27,6 @@ export function isOverwritable(view: WorksView): boolean {
 }
 
 function groupOf(view: ResolvedLibraryView): string | null {
-  if (!savedQueryOf(view).ok) return null;
   return view.kind === "works" ? view.group : null;
 }
 
@@ -38,6 +37,7 @@ export function isRefined(view: ResolvedLibraryView): boolean {
 
 /** チップ列の右端に出す保存の操作。無ければ null */
 export function saveOffer(view: ResolvedLibraryView): SaveOffer | null {
+  if (!savedQueryOf(view).ok) return null;
   if (
     view.kind === "works" &&
     isOverwritable(view) &&

@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { GroupValueItem, NormalizedTag } from "@mimimilli/shared";
+import type { GroupValueItem } from "@mimimilli/shared";
 import { ApiRequestError } from "../../src/shared/api/http";
-import { nt } from "../helpers/tag";
 import { buildGroupValueItem } from "../helpers/builders";
 import {
   buildFilterTag,
   computeCollectionStatsDisplay,
   assertGroupValueItems,
-  formatFilterChipLabel,
   shouldClearSelectionOnFilterMiss,
   shouldClearSelectionOnWorkNotFound,
 } from "../../src/features/library/model/libraryPresentation";
@@ -23,8 +21,8 @@ describe("buildFilterTag", () => {
   it("prefix のグループ分けは prefix/値 の実タグを組み立てる", () => {
     expect(buildFilterTag({ kind: "prefix", prefix: "cv" }, "藤田茜")).toBe("cv/藤田茜");
   });
-  it("addedYear（タグ由来でない）は @year/値 の擬似タグを組み立てる", () => {
-    expect(buildFilterTag({ kind: "addedYear" }, "2024")).toBe("@year/2024");
+  it("addedYear はタグにならないので組み立てられず、投げる", () => {
+    expect(() => buildFilterTag({ kind: "addedYear" }, "2024")).toThrow();
   });
 });
 
@@ -111,20 +109,5 @@ describe("computeCollectionStatsDisplay", () => {
     expect(
       computeCollectionStatsDisplay(false, false, 11, { trackCount: 87, durationSec: 45296 }),
     ).toEqual({ status: "ready", count: 11, trackCount: 87, durationSec: 45296 });
-  });
-});
-
-describe("formatFilterChipLabel（チップの内部表現を隠す）", () => {
-  it("組み込みの擬似タグは「グループ分けのラベル/値」に変換する", () => {
-    expect(formatFilterChipLabel(nt("@year/2024"))).toBe("追加年/2024");
-  });
-
-  it("実タグはフルパスのまま変更しない", () => {
-    expect(formatFilterChipLabel(nt("cv/藤田茜"))).toBe("cv/藤田茜");
-    expect(formatFilterChipLabel(nt("ASMR"))).toBe("ASMR");
-  });
-
-  it("組み込みのキーでない擬似タグは変換しない", () => {
-    expect(formatFilterChipLabel("@other/2024" as NormalizedTag)).toBe("@other/2024");
   });
 });

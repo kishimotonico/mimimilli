@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
 import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { nt, nts } from "../helpers/tag";
 import { createTestQueryClient } from "../helpers/render";
 
@@ -25,7 +26,12 @@ function renderFilterChipBand(
       <FilterChipBand
         tagPrefixes={[]}
         selectedTags={nts(["cv/藤田茜", "サークル/月白製作所"])}
-        groupValueScope={{ folderId: "fav", group: null, tags: nts(["cv/藤田茜"]), q: "雨" }}
+        groupValueScope={{
+          query: { ...EMPTY_QUERY, bookmarked: true },
+          group: null,
+          tags: nts(["cv/藤田茜"]),
+          q: "雨",
+        }}
         onAddTag={() => {}}
         onRemoveTag={() => {}}
         worksTotal={worksTotal}
@@ -56,17 +62,15 @@ describe("FilterChipBand のチップ", () => {
     expect(screen.queryByText("AND")).toBeNull();
   });
 
-  it("「＋絞り込み」の候補は開いている一覧の条件・チップ・検索語を母集団にして GET /:id/groups で取る", async () => {
+  it("「＋絞り込み」の候補は開いている一覧の条件・チップ・検索語を母集団にして POST /library/groups で取る", async () => {
     renderFilterChipBand();
 
     await userEvent.click(screen.getByRole("button", { name: /絞り込み$/ }));
     await userEvent.click(screen.getByRole("button", { name: "タグ" }));
 
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1),
-    );
+    await waitFor(() => expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1));
     const [request] = api.requestsTo("POST /api/library/groups");
-    expect(request?.params.id).toBe("fav");
+    expect((request!.body as { query: { bookmarked: boolean } }).query.bookmarked).toBe(true);
     expect(request && groupsQueryOf(request)).toEqual({
       groupBy: "tag",
       groupSort: "count-desc",
@@ -75,7 +79,7 @@ describe("FilterChipBand のチップ", () => {
     });
   });
 
-  it("「＋絞り込み」のグループ分けは定義済みの prefix 全部・タグ・追加年", async () => {
+  it("「＋絞り込み」のグループ分けは定義済みの prefix 全部とタグ（追加年は出ない）", async () => {
     renderFilterChipBand(undefined, {
       tagPrefixes: [
         { prefix: "cv", label: "CV", color: "cv", protected: true, displayPriority: 0 } as never,
@@ -85,7 +89,7 @@ describe("FilterChipBand のチップ", () => {
     await userEvent.click(screen.getByRole("button", { name: /絞り込み$/ }));
     const picker = screen.getByRole("group", { name: "絞り込みの種類" });
     const groupByButtons = within(picker).getAllByRole("button");
-    expect(groupByButtons.map((b) => b.textContent)).toEqual(["CV", "タグ", "追加年"]);
+    expect(groupByButtons.map((b) => b.textContent)).toEqual(["CV", "タグ"]);
   });
 
   it("段を切り替えても同じポップオーバーを保ち、Esc で選んだ項目へ戻る", async () => {
@@ -98,13 +102,13 @@ describe("FilterChipBand のチップ", () => {
     const [first] = within(picker).getAllByRole("button");
     await waitFor(() => expect(first).toHaveFocus());
 
-    await user.click(within(picker).getByRole("button", { name: "追加年" }));
+    await user.click(within(picker).getByRole("button", { name: "タグ" }));
     expect(screen.getByRole("dialog")).toBe(popup);
-    expect(within(popup).getByRole("textbox", { name: "追加年を検索" })).toHaveFocus();
+    expect(within(popup).getByRole("textbox", { name: "タグを検索" })).toHaveFocus();
 
     await user.keyboard("{Escape}");
     expect(screen.getByRole("dialog")).toBe(popup);
-    expect(within(popup).getByRole("button", { name: "追加年" })).toHaveFocus();
+    expect(within(popup).getByRole("button", { name: "タグ" })).toHaveFocus();
 
     await user.keyboard("{Escape}");
     expect(trigger).toHaveAttribute("aria-expanded", "false");

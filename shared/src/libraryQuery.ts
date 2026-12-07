@@ -40,7 +40,7 @@ export interface LibraryQuery {
   duration: { minMin: number | null; maxMin: number | null } | null;
   bookmarked: boolean | null;
   error: boolean | null;
-  /** 画面の「条件式」。検証と正規化は conditionSchema で行う */
+  /** 画面の「条件式」。検証と正規化は extraSchema で行う */
   extra: Condition | null;
 }
 

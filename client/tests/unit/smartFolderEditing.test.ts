@@ -11,8 +11,12 @@ import {
   reorderIds,
   withoutRootChild,
 } from "../../src/features/library/model/smartFolderEditing";
-import { queryOfCondition } from "../../src/entities/library/queryCondition";
-import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
+import {
+  buildSmartFolder,
+  defaultSmartFolders,
+  queryOfCondition,
+  sortOf,
+} from "../helpers/smartFolders";
 
 describe("reorderIds", () => {
   const ids = ["a", "b", "c", "d"];

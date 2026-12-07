@@ -8,6 +8,7 @@ import {
   resetReconfigurationAffectedQueries,
 } from "../../src/app/model/rootReconfigurationController";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { TAG_QUERY_KEYS } from "../../src/entities/tag/queryKeys";
 import { SCAN_QUERY_KEYS } from "../../src/entities/scan/queryKeys";
@@ -17,9 +18,9 @@ import { createTestQueryClient } from "../helpers/render";
 const AFFECTED_KEYS = [
   WORK_QUERY_KEYS.list({}),
   WORK_QUERY_KEYS.detail("work-1"),
-  SMART_FOLDER_QUERY_KEYS.allGroups(),
+  LIBRARY_QUERY_KEYS.allGroups(),
   SMART_FOLDER_QUERY_KEYS.all(),
-  SMART_FOLDER_QUERY_KEYS.works("folder-1"),
+  LIBRARY_QUERY_KEYS.works({ name: "folder-1" }),
   TAG_QUERY_KEYS.all(),
   TAG_QUERY_KEYS.prefixes(),
   SCAN_QUERY_KEYS.last(),

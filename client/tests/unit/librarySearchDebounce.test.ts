@@ -74,7 +74,7 @@ describe("ライブラリ検索のデバウンス", () => {
     });
     const urls = api.urlsTo(FOLDER_WORKS);
     expect(urls).toHaveLength(1);
-    expect(urls[0]).toContain(`/api/smart-folders/all/works?q=${encodeURIComponent("あいう")}`);
+    expect(urls[0]).toContain(`q=${encodeURIComponent("あいう")}`);
   });
 
   it("検索クリア（空文字）はデバウンスなしで即時リクエストされる", () => {

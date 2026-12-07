@@ -20,7 +20,9 @@ export function chipAddFailure(
   if (folder === undefined) return null;
   const result = viewQuery({
     query: folder.query,
-    selectedTags: route.selectedTags.includes(tag) ? route.selectedTags : [...route.selectedTags, tag],
+    selectedTags: route.selectedTags.includes(tag)
+      ? route.selectedTags
+      : [...route.selectedTags, tag],
     q: route.q,
   });
   return result.ok ? null : result.message;

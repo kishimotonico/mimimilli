@@ -4,7 +4,7 @@ import { emptyDlsiteState, workspacePath, type Work } from "@mimimilli/shared";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { buildScanCandidatesRegisterResponse } from "../helpers/builders";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
-import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import {
   useBookmarkWorkMutation,
   usePatchWorkSourceMutation,
@@ -21,7 +21,7 @@ afterEach(() => {
 
 const activeKey = WORK_QUERY_KEYS.list({ sort: "added-desc" });
 const otherKey = WORK_QUERY_KEYS.list({ sort: "added-desc", scanRecord: "new" });
-const smartKey = SMART_FOLDER_QUERY_KEYS.works("sf-1");
+const smartKey = LIBRARY_QUERY_KEYS.works({ name: "sf-1" });
 const emptyPages = { pages: [{ items: [], total: 0 }], pageParams: [{ page: 1 }] };
 
 function makeWork(id: string): Work {

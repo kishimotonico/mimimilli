@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLibrarySupportingQueries } from "../../src/features/library/model/useLibraryQueries";
 import type { ResolvedLibraryView } from "../../src/entities/library/resolveLibraryView";
 import { buildWorksView } from "./fixtures/libraryNav";
-import { mockApi } from "../helpers/api";
+import { groupsQueryOf, mockApi } from "../helpers/api";
 import { buildGroupValueItem, buildScanDiagnostics, buildWorksPage } from "../helpers/builders";
 import { createTestQueryClient } from "../helpers/render";
 
@@ -18,8 +18,8 @@ const baseView = buildWorksView({ folderId: "by-cv" });
 describe("グループ分け切替時の groupValueItems 系列（R2 機序調査）", () => {
   beforeEach(() => {
     mockApi({
-      "POST /api/library/groups": ({ params }) =>
-        params.id === "by-cv"
+      "POST /api/library/groups": (request) =>
+        groupsQueryOf(request).groupBy === "prefix:cv"
           ? Array.from({ length: 8 }, (_, i) => buildGroupValueItem({ value: `cv${i}` }))
           : [],
       "GET /api/scan/diagnostics": buildScanDiagnostics(),

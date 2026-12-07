@@ -52,18 +52,7 @@ describe("navigation URL codec", () => {
     expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
   });
 
-  it("round-trips a year pseudo-tag filter as the reserved @ form (ADR-0012 §2)", () => {
-    const state: NavigationUrlState = {
-      mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["@year/2024"]) },
-    };
-
-    const url = serializeNavigationUrl(state);
-    expect(url).toBe("/library/all?tags=%40year%2F2024");
-    expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
-  });
-
-  it("round-trips a real tag literally named year/2025 distinctly from the pseudo-tag form", () => {
+  it("round-trips a real tag literally named year/2025", () => {
     const state: NavigationUrlState = {
       mode: "library",
       library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["year/2025"]) },
@@ -222,7 +211,7 @@ describe("navigation URL codec", () => {
     expect(url).toBe("/library/all");
   });
 
-  it("rejects an unknown builtin pseudo-tag with a warning instead of leaving a dead chip (ADR-0012 §2)", () => {
+  it("rejects a tag starting with the reserved @ with a warning instead of leaving a dead chip", () => {
     const result = parseNavigationUrl(
       "/library/all?tags=%40unknown%2F2024&tags=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C",
     );
@@ -231,19 +220,20 @@ describe("navigation URL codec", () => {
       mode: "library",
       library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["cv/藤田茜"]) },
     });
-    expect(result.warnings[0]).toContain("選択タグを検証しました");
+    expect(result.warnings[0]).toContain("選択タグを拒否しました");
     expect(result.warnings[0]).toContain("@unknown/2024");
   });
 
-  it("normalizes multiple year pseudo-tags to the first one with a warning, matching the single-selection UI constraint", () => {
+  it("rejects year pseudo-tags (@year/…) left in old URLs, one warning each", () => {
     const result = parseNavigationUrl("/library/all?tags=%40year%2F2023&tags=%40year%2F2024");
 
     expect(result.state).toEqual({
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["@year/2023"]) },
+      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: [] },
     });
-    expect(result.warnings[0]).toContain("選択タグを検証しました");
-    expect(result.warnings[0]).toContain("@year/2024");
+    expect(result.warnings).toHaveLength(2);
+    expect(result.warnings[0]).toContain("@year/2023");
+    expect(result.warnings[1]).toContain("@year/2024");
   });
 
   it("round-trips the full-screen work detail route", () => {

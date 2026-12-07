@@ -80,9 +80,7 @@ describe("LibraryBreadcrumbs", () => {
     await waitFor(() => {
       expect(document.querySelector('.mll-qlist__body[role="group"]')).toBeInTheDocument();
     });
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1),
-    );
+    await waitFor(() => expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1));
     expect(groupsQueryOf(api.requestsTo("POST /api/library/groups")[0]!)).toEqual({
       groupBy: "prefix:cv",
       groupSort: "count-desc",
@@ -131,9 +129,7 @@ describe("LibraryBreadcrumbs", () => {
     );
 
     await userEvent.click(screen.getByRole("button", { name: "藤田茜" }));
-    await waitFor(() =>
-      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1),
-    );
+    await waitFor(() => expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1));
     expect(groupsQueryOf(api.requestsTo("POST /api/library/groups")[0]!)).toEqual({
       groupBy: "prefix:cv",
       groupSort: "count-desc",

@@ -6,9 +6,8 @@ import {
   getGroupByLabel,
   getSmartFolderIcon,
 } from "../../src/entities/library/smartFolderDefinitions";
-import { queryOfCondition } from "../../src/entities/library/queryCondition";
 import { buildTagPrefix } from "../helpers/builders";
-import { sortOf } from "../helpers/smartFolders";
+import { queryOfCondition, sortOf } from "../helpers/smartFolders";
 
 const PREFIXES: TagPrefix[] = [
   buildTagPrefix({ prefix: "cv", label: "CV", protected: true }),

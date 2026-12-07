@@ -33,7 +33,7 @@ contract(
 
     const groups = await harness.json(...groupsPost({ groupBy: { kind: "tag" } }));
     assert.equal(groups.status, 200);
-    const tag = groups.body.find((group: { value: string }) => group.value === "タグ");
+    const tag = groups.body.items.find((group: { value: string }) => group.value === "タグ");
     assert.equal(tag.count, 2);
     assert.deepEqual(
       tag.covers.map((cover: { workId: string; version: string }) => [cover.workId, cover.version]),

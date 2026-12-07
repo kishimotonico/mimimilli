@@ -3,7 +3,10 @@ import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKe
 import {
   defaultGroupSort,
   EMPTY_QUERY,
+  libraryQuerySchema,
   SMART_FOLDER_TEMPLATES,
+  type Condition,
+  type LibraryQuery,
   type SmartFolder,
   type SortId,
 } from "@mimimilli/shared";
@@ -22,6 +25,11 @@ export function buildSmartFolder(overrides: Partial<SmartFolder> = {}): SmartFol
     createdAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
   };
+}
+
+/** 条件の木を、欄へ寄せた検索条件にする（テストで条件を書く手段） */
+export function queryOfCondition(condition: Condition): LibraryQuery {
+  return libraryQuerySchema.parse({ ...EMPTY_QUERY, extra: condition });
 }
 
 /** 既定の並び（固定でない）。null は既定なし */

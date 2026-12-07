@@ -8,8 +8,12 @@ import { createInitialAppRoute } from "../../src/entities/navigation/model/appRo
 import { useSaveSearch } from "../../src/features/library/model/useSaveSearch";
 import { useToast } from "../../src/shared/ui/useToast";
 import { mockApi } from "../helpers/api";
-import { queryOfCondition } from "../../src/entities/library/queryCondition";
-import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
+import {
+  buildSmartFolder,
+  defaultSmartFolders,
+  queryOfCondition,
+  sortOf,
+} from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
 import { toastRequests } from "../helpers/toasts";
 import { createTestQueryClient } from "../helpers/render";

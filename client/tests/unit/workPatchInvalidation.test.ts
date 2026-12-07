@@ -2,14 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { Condition, SmartFolder } from "@mimimilli/shared";
 import { resolveLibraryView } from "../../src/entities/library/resolveLibraryView";
 import { createInitialAppRoute } from "../../src/entities/navigation/model/appRoute";
-import {
-  folderWorksParams,
-  folderWorksResetKey,
-} from "../../src/entities/library/model/folderWorksRequest";
+import { folderWorksResetKey } from "../../src/entities/library/model/folderWorksRequest";
+import { worksSelection } from "../../src/entities/library/model/libraryRequest";
 import { bookmarkActiveListHandler } from "../../src/entities/library/model/workPatchInvalidation";
 import { nt } from "../helpers/tag";
-import { queryOfCondition } from "../../src/entities/library/queryCondition";
-import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import { buildSmartFolder, defaultSmartFolders, queryOfCondition } from "../helpers/smartFolders";
 import { createTestQueryClient } from "../helpers/render";
 
 const tag = (value: string): Condition => ({ type: "tag", tag: value });
@@ -74,16 +71,26 @@ describe("bookmarkActiveListHandler: 条件がお気に入りに依存するか"
   });
 });
 
-describe("folderWorksParams: 検索語", () => {
-  it("前後の空白を落とした正規形を要求とキーに使う", () => {
+describe("worksSelection: 検索語", () => {
+  it("語に分け、前後の空白を落とした正規形を要求とキーに使う。空白だけなら語を足さない", () => {
     const view = resolveLibraryView(
       { ...createInitialAppRoute().library, folderId: "fav", q: " 藤田 " },
       defaultSmartFolders(),
     );
     if (view.kind !== "works") throw new Error("works ではありません");
 
-    expect(folderWorksParams(view, " 藤田 ").q).toBe("藤田");
-    expect(folderWorksParams(view, "  ").q).toBe("");
+    const keywordOf = (q: string) => {
+      const part = worksSelection(view, q);
+      if (!part.ok) throw new Error(part.message);
+      return part.value.query.keyword;
+    };
+    expect(keywordOf(" 藤田 ")).toEqual([{ text: "藤田", exclude: false }]);
+    expect(keywordOf("耳かき 雨")).toEqual([
+      { text: "耳かき", exclude: false },
+      { text: "雨", exclude: false },
+    ]);
+    expect(keywordOf('"耳かき 雨"')).toEqual([{ text: "耳かき 雨", exclude: false }]);
+    expect(keywordOf("  ")).toBeNull();
   });
 });
 
