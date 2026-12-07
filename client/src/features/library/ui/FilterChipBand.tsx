@@ -1,12 +1,8 @@
-import {
-  parseTag,
-  resolveTagPrefix,
-  type LibraryQuery,
-  type NormalizedTag,
-  type TagPrefix,
-} from "@mimimilli/shared";
-import { queryChips, type QueryChip } from "../../../entities/library/queryChips";
-import { tagPrefixColorToCss } from "../../../entities/work/tagPrefixColor";
+import type { LibraryQuery, NormalizedTag, TagPrefix } from "@mimimilli/shared";
+import { isModifiedChip, queryChips, type QueryChip } from "../../../entities/library/queryChips";
+import { tagPrefixTextColor } from "../../../entities/work/tagPrefixColor";
+import Chip, { ChipSegments } from "../../../shared/ui/chip/Chip";
+import TagText from "../../../shared/ui/TagText";
 import type { GroupValueScope } from "../model/useGroupValuesQuery";
 import FilterChipAddButton from "./FilterChipAddButton";
 import type { SaveOffer } from "../model/saveSearch";
@@ -14,13 +10,16 @@ import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 
-// 今の検索条件のチップ列（ADR-0049）。タグは × で外せ、「＋絞り込み」で足せる。ほかの条件（キーワード・期間・長さ・
-// お気に入り・エラー・条件式）は chipText の文言で読み取りだけ。欄の間は AND。グループの値はチップではなくパンくずで扱う（ADR-0041）。
+// 今の検索条件のチップ列（ADR-0049）。全部のチップに × があり、保存と違うチップには点が付く。含むタグは値札、
+// 除外のタグ・条件式は左に演算子のセルを持つ1つの角丸、ほかは「種類: 値」。「＋絞り込み」でタグを足せる。
+// 欄の間は AND。グループの値はチップではなくパンくずで扱う（ADR-0041）。
 
 export interface FilterChipBandProps {
   tagPrefixes: TagPrefix[];
   /** 今の検索条件 */
   query: LibraryQuery;
+  /** 開いている定義の検索条件。保存と違うチップを見分ける */
+  savedQuery: LibraryQuery;
   /** 「＋絞り込み」の候補を数える母集団（開いている一覧の今の検索条件・値） */
   groupValueScope?: GroupValueScope;
   onAddTag: (tag: NormalizedTag) => void;
@@ -40,48 +39,98 @@ export interface FilterChipBandProps {
   };
 }
 
-function FilterChip({
-  tag,
-  negated,
+/** タグの文字列は省いて出す（16em の幅に収まる字数） */
+const TAG_MAX_CHARS = 24;
+
+function QueryChipView({
+  chip,
+  query,
+  savedQuery,
   tagPrefixes,
   onRemove,
 }: {
-  tag: string;
-  negated: boolean;
+  chip: QueryChip;
+  query: LibraryQuery;
+  savedQuery: LibraryQuery;
   tagPrefixes: TagPrefix[];
   onRemove: () => void;
 }) {
-  const parsed = tag.endsWith("/*") ? null : parseTag(tag as NormalizedTag);
-  const annotated = parsed?.kind === "annotated" ? parsed : null;
-  return (
-    <span className="mll-tagband__chip relative">
-      <span className="lbl">
-        {negated && <i className="not">NOT </i>}
-        {annotated ? (
-          <>
-            <b
-              style={{
-                color: tagPrefixColorToCss(resolveTagPrefix(annotated.prefix, tagPrefixes).color),
-              }}
-            >
-              {tag.slice(0, annotated.prefix.length + 1)}
-            </b>
-            {annotated.value}
-          </>
-        ) : (
-          tag
-        )}
-      </span>
-      <button type="button" className="x" aria-label={`${tag}を解除`} onClick={onRemove}>
-        <I.x size={9} />
-      </button>
-    </span>
-  );
+  const common = {
+    modified: isModifiedChip(chip, query, savedQuery),
+    onRemove,
+    removeLabel: `${chip.text}を解除`,
+  };
+  switch (chip.field) {
+    case "tags": {
+      const term = query.tags[chip.side][chip.index]!;
+      const text = term.kind === "tag" ? term.tag : `${term.path}/*`;
+      const tag = (
+        <span className="mll-chip__value">
+          <TagText
+            tag={text}
+            prefixColor={tagPrefixTextColor(text, tagPrefixes)}
+            maxChars={TAG_MAX_CHARS}
+          />
+        </span>
+      );
+      if (chip.side === "all") {
+        return (
+          <Chip variant="tag" {...common} removeLabel={`${text}を解除`}>
+            {tag}
+          </Chip>
+        );
+      }
+      return (
+        <Chip variant="operator" cell="NOT" {...common} removeLabel={`${text}を解除`}>
+          <span className="mll-chip__head">タグ:</span>
+          {tag}
+        </Chip>
+      );
+    }
+    case "keyword":
+      return (
+        <Chip variant="label" icon={I.search} {...common}>
+          <ChipSegments segments={chip.segments} head={false} />
+        </Chip>
+      );
+    case "extra":
+      return (
+        <Chip variant="operator" cell="条件式" maxWidth="expression" {...common}>
+          <ChipSegments segments={chip.segments} head={false} />
+        </Chip>
+      );
+    case "added":
+    case "lastPlayed":
+      return (
+        <Chip
+          variant="label"
+          maxWidth={
+            chip.segments.some((segment) => segment.text.includes("〜")) ? "none" : "default"
+          }
+          {...common}
+        >
+          <ChipSegments segments={chip.segments} head />
+        </Chip>
+      );
+    default:
+      return (
+        <Chip variant="label" {...common}>
+          <ChipSegments segments={chip.segments} head />
+        </Chip>
+      );
+  }
+}
+
+function chipKey(chip: QueryChip, query: LibraryQuery): string {
+  if (chip.field !== "tags") return `${chip.field}:${chip.text}`;
+  const term = query.tags[chip.side][chip.index]!;
+  return `${chip.side}:${term.kind === "tag" ? term.tag : term.path + "/*"}`;
 }
 
 export default function FilterChipBand({
   tagPrefixes,
   query,
+  savedQuery,
   groupValueScope,
   onAddTag,
   onRemoveChip,
@@ -96,26 +145,16 @@ export default function FilterChipBand({
   const selectedCount = selection && selection.count >= 2 ? selection.count : null;
   return (
     <div className="mll-tagband">
-      {chips.map((chip) => {
-        if (chip.field !== "tags") {
-          return (
-            <span key={`${chip.field}:${chip.text}`} className="mll-tagband__chip is-readonly">
-              <span className="lbl">{chip.text}</span>
-            </span>
-          );
-        }
-        const term = query.tags[chip.side][chip.index]!;
-        const text = term.kind === "tag" ? term.tag : `${term.path}/*`;
-        return (
-          <FilterChip
-            key={`${chip.side}:${text}`}
-            tag={text}
-            negated={chip.side === "none"}
-            tagPrefixes={tagPrefixes}
-            onRemove={() => onRemoveChip(chip)}
-          />
-        );
-      })}
+      {chips.map((chip) => (
+        <QueryChipView
+          key={chipKey(chip, query)}
+          chip={chip}
+          query={query}
+          savedQuery={savedQuery}
+          tagPrefixes={tagPrefixes}
+          onRemove={() => onRemoveChip(chip)}
+        />
+      ))}
       {groupValueScope && (
         <FilterChipAddButton
           tagPrefixes={tagPrefixes}

@@ -141,3 +141,34 @@ describe("conditionSentence", () => {
     expect(conditionSentence({ type: "duration", op: "lte", sec: 1200 })).toBe("長さ: 〜20分");
   });
 });
+
+describe("QUERY_FIELD_UI.chipSegments", () => {
+  it("ラベル・演算子・値に分かれ、つなげると chipText と同じ", () => {
+    const extra = {
+      type: "or" as const,
+      children: [
+        { type: "tag" as const, tag: "添い寝" },
+        {
+          type: "and" as const,
+          children: [{ type: "tag" as const, tag: "癒し" }, { type: "played" as const }],
+        },
+      ],
+    };
+    const segments = QUERY_FIELD_UI.extra.chipSegments(extra);
+
+    expect(segments.map((segment) => segment.text).join("")).toBe(
+      QUERY_FIELD_UI.extra.chipText(extra),
+    );
+    expect(
+      segments.filter((segment) => segment.kind === "op").map((segment) => segment.text),
+    ).toEqual([" or ", "(", " and ", ")"]);
+    expect(segments.filter((segment) => segment.kind === "label")).toHaveLength(3);
+  });
+
+  it("日付の欄は、先頭がラベル（追加日:）で、残りが値", () => {
+    expect(QUERY_FIELD_UI.added.chipSegments({ kind: "within", days: 7 })).toEqual([
+      { kind: "label", text: "追加日:" },
+      { kind: "value", text: " 7日以内" },
+    ]);
+  });
+});

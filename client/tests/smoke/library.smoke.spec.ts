@@ -44,7 +44,7 @@ test("スマートフォルダーを選ぶと値一覧が出て、値を選ぶ�
   await expect(page).toHaveURL(/\/library\/by-cv\?group=/);
   expect(new URL(page.url()).searchParams.get("group")).toBe("霧島レイ");
   expect(new URL(page.url()).searchParams.has("sort")).toBe(false);
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveCount(0);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveCount(0);
   await expect(page.locator(".mle-crumbs").getByRole("button", { name: "CV別" })).toBeVisible();
   await expect(page.locator(".mle-crumbs").getByRole("button", { name: "霧島レイ" })).toBeVisible();
   await expect(railRow(page, "CV別")).toHaveAttribute("aria-current", "true");
@@ -66,7 +66,7 @@ test("パンくずの値から兄弟の値へ移れる", async ({ page }) => {
   await page.getByRole("button", { name: /^天音かなで/ }).click();
 
   await expect.poll(() => new URL(page.url()).searchParams.get("group")).toBe("天音かなで");
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveCount(0);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveCount(0);
 
   assertNoErrors(tracker);
 });
@@ -119,7 +119,7 @@ test("値の作品一覧で「＋絞り込み」からチップを足せる", as
     .getByRole("button", { name: /^月白製作所/ })
     .click();
 
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText(["サークル/月白製作所"]);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveText(["サークル/月白製作所"]);
   expect(new URL(page.url()).searchParams.get("group")).toBe("霧島レイ");
   await expect(page.locator(".mll-results")).toBeVisible();
 
@@ -137,25 +137,25 @@ test("サイドバーのクイックオーバーレイ: 値の主クリックで
   await quickList.getByRole("button", { name: /^霧島レイ(?!を)/ }).click();
   await expect(page).toHaveURL(/\/library\/by-cv\?group=/);
   expect(new URL(page.url()).searchParams.get("group")).toBe("霧島レイ");
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveCount(0);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveCount(0);
 
   // 作品一覧が開いているとき、追加ボタンはその一覧にチップを足す
   await railRow(page, "CV別").hover();
   await expect(quickList.getByRole("button", { name: "霧島レイをAND追加" })).toHaveCount(0);
   await quickList.getByRole("button", { name: "天音かなでをAND追加" }).click();
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText(["cv/天音かなで"]);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveText(["cv/天音かなで"]);
   expect(new URL(page.url()).searchParams.get("group")).toBe("霧島レイ");
 
   // 値一覧が開いているとき、追加ボタンは値一覧のままチップを足す
   await railRow(page, "CV別").click();
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveCount(0);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveCount(0);
   await page.mouse.move(1200, 600);
   await expect(page.getByRole("dialog", { name: "CV", exact: true })).toHaveCount(0);
   await railRow(page, "CV別").hover();
   await quickList.getByRole("button", { name: "霧島レイをAND追加" }).click();
   await expect(page).toHaveURL(/\/library\/by-cv\?/);
   expect(new URL(page.url()).searchParams.has("group")).toBe(false);
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText(["cv/霧島レイ"]);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveText(["cv/霧島レイ"]);
   await expect(page.locator(".mll-tagband__count")).toHaveText(/^\S+ \d+ 件$/);
 
   assertNoErrors(tracker);
@@ -196,12 +196,12 @@ test("スマートフォルダーを切り替えるとチップと検索語が�
   await railRow(page, "CV別").click();
 
   await expect(search(page)).toHaveValue("");
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveCount(0);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveCount(0);
 
   // パンくずの先頭は値を選ぶ前の値一覧のまま。「すべて」へ戻ると条件なしの一覧になる
   await railRow(page, "すべて").click();
   await expect(search(page)).toHaveValue("");
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveCount(0);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveCount(0);
 
   assertNoErrors(tracker);
 });
@@ -219,7 +219,7 @@ test("0件のとき「すべて」で探すと、同じチップと検索語で�
   await expect(quickList).toHaveCount(0);
   await railRow(page, "CV別").hover();
   await quickList.getByRole("button", { name: "霧島レイをAND追加" }).click();
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText(["cv/霧島レイ"]);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveText(["cv/霧島レイ"]);
   await search(page).fill("存在しない検索語");
   const valueList = page.locator(".is-group-values");
   await expect(
@@ -231,7 +231,7 @@ test("0件のとき「すべて」で探すと、同じチップと検索語で�
   expect(new URL(page.url()).searchParams.get("kw")).toBe("存在しない検索語");
   await expect(search(page)).toHaveValue("存在しない検索語");
   await expect(railRow(page, "すべて")).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText([
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveText([
     "存在しない検索語",
     "cv/霧島レイ",
   ]);
@@ -442,7 +442,7 @@ test("詳細パネル: タグクリックで1クリックそのタグの作品�
   await panel.getByRole("button", { name: "タグ「囁き」で絞り込む" }).click();
 
   await expect(panel).toBeHidden();
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText(["囁き"]);
+  await expect(page.locator(".mll-tagband .mll-chip")).toHaveText(["囁き"]);
   await expect(railRow(page, "すべて")).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".mle-col.is-results")).toBeVisible();
 

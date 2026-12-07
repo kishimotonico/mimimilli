@@ -25,6 +25,7 @@ function renderFilterChipBand(
     <QueryClientProvider client={queryClient}>
       <FilterChipBand
         tagPrefixes={[]}
+        savedQuery={EMPTY_QUERY}
         query={{
           ...queryOf({ tags: ["cv/藤田茜", "サークル/月白製作所"], none: ["ASMR"], q: "雨" }),
           bookmarked: true,
@@ -72,13 +73,37 @@ describe("FilterChipBand のチップ", () => {
     expect(screen.queryByText("AND")).toBeNull();
   });
 
-  it("タグ以外の条件（キーワード・長さ・お気に入り）は chipText の文言で、× なしの読み取りで出る", () => {
-    renderFilterChipBand();
+  it("タグ以外の条件（キーワード・長さ・お気に入り）も、chipText の文言のチップで出て、× で外せる", async () => {
+    const onRemoveChip = vi.fn();
+    renderFilterChipBand(undefined, { onRemoveChip });
+    const chipOf = (label: string) =>
+      screen.getByRole("button", { name: label }).closest(".mll-chip")!;
 
-    expect(screen.getByText("雨")).toBeInTheDocument();
-    expect(screen.getByText("お気に入り: あり")).toBeInTheDocument();
-    expect(screen.getByText("長さ: 20分〜")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /お気に入り.*を解除/ })).toBeNull();
+    expect(chipOf("雨を解除")).toHaveTextContent("雨");
+    expect(chipOf("お気に入り: ありを解除")).toHaveTextContent("お気に入り:あり");
+    expect(chipOf("長さ: 20分〜を解除")).toHaveTextContent("長さ:20分〜");
+
+    await userEvent.click(screen.getByRole("button", { name: "お気に入り: ありを解除" }));
+    expect(onRemoveChip).toHaveBeenCalledWith(expect.objectContaining({ field: "bookmarked" }));
+  });
+
+  it("保存と違うチップだけに点が付く。条件式・NOT は左にセルを持ち、含むタグは値札", () => {
+    renderFilterChipBand(undefined, {
+      savedQuery: { ...EMPTY_QUERY, bookmarked: true },
+    });
+    const dotsIn = (label: string) =>
+      screen
+        .getByRole("button", { name: label })
+        .closest(".mll-chip")!
+        .querySelectorAll(".mll-chip__dot").length;
+
+    expect(dotsIn("お気に入り: ありを解除")).toBe(0);
+    expect(dotsIn("長さ: 20分〜を解除")).toBe(1);
+    expect(dotsIn("ASMRを解除")).toBe(1);
+    expect(screen.getByText("NOT")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "cv/藤田茜を解除" }).closest(".mll-chip"),
+    ).toHaveClass("mll-chip--tag");
   });
 
   it("「＋絞り込み」の候補は開いている一覧の今の検索条件を母集団にして POST /library/groups で取る", async () => {

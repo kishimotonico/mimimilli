@@ -81,6 +81,7 @@ function LibraryViewBody({
   const band: ChipBandBaseProps = {
     tagPrefixes: supporting.tagPrefixes,
     query: view.query,
+    savedQuery: view.folder.query,
     groupValueScope: {
       query: view.query,
       definition: view.folder.query,

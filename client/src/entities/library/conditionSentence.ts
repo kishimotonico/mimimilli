@@ -100,8 +100,25 @@ export const PREDICATE_WORDING: { [T in PredicateType]: (p: PredicateOf<T>) => P
     hasError: () => ({ label: QUERY_LABELS.error, value: PRESENT }),
   };
 
-export function wordingText({ label, value }: PredicateWording): string {
-  return `${label}: ${value}`;
+/** 文の部分。ラベル（`タグ:`）と演算子（`and`・`or`・`not`・かっこ）は薄く、値は本文の色で描くために分ける。空白は部分の文字列に含め、つなげると文になる */
+export interface SentenceSegment {
+  kind: "label" | "op" | "value";
+  text: string;
+}
+
+export function segmentsText(segments: readonly SentenceSegment[]): string {
+  return segments.map((segment) => segment.text).join("");
+}
+
+export function wordingSegments({ label, value }: PredicateWording): SentenceSegment[] {
+  return [
+    { kind: "label", text: `${label}:` },
+    { kind: "value", text: ` ${value}` },
+  ];
+}
+
+export function wordingText(wording: PredicateWording): string {
+  return segmentsText(wordingSegments(wording));
 }
 
 function predicateWording(predicate: Predicate): PredicateWording {
@@ -124,31 +141,38 @@ function flatten(type: "and" | "or", children: Condition[]): Condition[] {
   );
 }
 
-function render(condition: Condition, context: Context): string {
+function render(condition: Condition, context: Context): SentenceSegment[] {
   switch (condition.type) {
     case "and":
     case "or": {
       const operands = flatten(condition.type, condition.children);
       if (operands.length === 1) return render(operands[0]!, context);
-      const text = operands
-        .map((child) => render(child, condition.type))
-        .join(` ${condition.type} `);
-      return context !== null && context !== condition.type ? `(${text})` : text;
+      const parts = operands.flatMap((child, index): SentenceSegment[] => [
+        ...(index === 0 ? [] : [{ kind: "op" as const, text: ` ${condition.type} ` }]),
+        ...render(child, condition.type),
+      ]);
+      return context !== null && context !== condition.type
+        ? [{ kind: "op", text: "(" }, ...parts, { kind: "op", text: ")" }]
+        : parts;
     }
     case "not": {
       const child = condition.child;
       if (child.type === "not") return render(child.child, context);
       if (child.type !== "and" && child.type !== "or" && isPresenceOnly(child)) {
-        return wordingText({ ...predicateWording(child), value: ABSENT });
+        return wordingSegments({ ...predicateWording(child), value: ABSENT });
       }
-      return `not ${render(child, "not")}`;
+      return [{ kind: "op", text: "not " }, ...render(child, "not")];
     }
     default:
-      return wordingText(predicateWording(condition));
+      return wordingSegments(predicateWording(condition));
   }
 }
 
-/** 条件式を読み取り専用の文にする。正規形（空の and・or を含まない）が前提。読み戻せることは約束しない */
-export function conditionSentence(condition: Condition): string {
+/** 条件式を読み取り専用の文の部分にする。正規形（空の and・or を含まない）が前提。読み戻せることは約束しない */
+export function conditionSegments(condition: Condition): SentenceSegment[] {
   return render(condition, null);
+}
+
+export function conditionSentence(condition: Condition): string {
+  return segmentsText(conditionSegments(condition));
 }

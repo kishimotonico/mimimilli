@@ -1,6 +1,7 @@
-import { resolveTagPrefix, type TagPrefix } from "@mimimilli/shared";
+import type { TagPrefix } from "@mimimilli/shared";
 import { parseTag } from "../model";
-import { tagPrefixColorToCss } from "../tagPrefixColor";
+import { tagPrefixTextColor } from "../tagPrefixColor";
+import TagText from "../../../shared/ui/TagText";
 import { cn } from "../../../shared/lib/cn";
 import { I } from "../../../shared/ui/Icon";
 
@@ -53,24 +54,8 @@ const OVERLAY_REMOVE =
   "group-hover/tag:opacity-100 group-hover/tag:pointer-events-auto hover:text-ink-0 focus-visible:opacity-100 focus-visible:pointer-events-auto";
 
 function TagLabel({ tag, definition }: { tag: string; definition?: TagPrefix | null }) {
-  const parsed = parseTag(tag);
-  if (parsed.kind === "flat") return <>{parsed.value}</>;
-  // ラベル・色の解決は resolveTagPrefix（shared/src/tagPrefix.ts）に集約し、
-  // smartFolderDefinitions.getGroupByLabel と結果を揃える。definition は呼び出し側が
-  // 既に見つけている単一の定義なので、それを1件のリストとして渡す。
-  const { label: catLabel, color } = resolveTagPrefix(
-    parsed.prefix,
-    definition ? [definition] : [],
-  );
   return (
-    <>
-      <span className="max-w-[64px] overflow-hidden text-ellipsis font-mono text-label uppercase text-ink-2">
-        {catLabel}
-      </span>
-      <span className="font-medium" style={{ color: tagPrefixColorToCss(color) }}>
-        {parsed.value}
-      </span>
-    </>
+    <TagText tag={tag} prefixColor={tagPrefixTextColor(tag, definition ? [definition] : [])} />
   );
 }
 
