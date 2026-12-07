@@ -138,22 +138,23 @@ function placedKeys(query: LibraryQuery): Set<string> {
 
 type SaveProps = NonNullable<FilterChipBandProps["save"]>;
 
-/** 保存の操作を並べた形。状態で出すものが決まる */
-function SaveButtons({ save }: { save: SaveProps }) {
+/** 保存の操作を並べた形。状態で出すものが決まる。measure は幅を測る複製で、検索やテストに当たらないよう別のクラスを付ける */
+function SaveButtons({ save, measure = false }: { save: SaveProps; measure?: boolean }) {
+  const className = measure ? "mll-tagband__measure-save" : "mll-tagband__save";
   return (
     <>
       {save.offer === "overwrite" && (
-        <button type="button" className="mll-tagband__save" onClick={save.onOverwrite}>
+        <button type="button" className={className} onClick={save.onOverwrite}>
           {`「${save.folderName}」を上書き`}
         </button>
       )}
       {save.offer === "overwrite" && (
-        <button type="button" className="mll-tagband__save" onClick={save.onSave}>
+        <button type="button" className={className} onClick={save.onSave}>
           別名で保存
         </button>
       )}
       {save.offer === "save" && (
-        <button type="button" className="mll-tagband__save" onClick={save.onSave}>
+        <button type="button" className={className} onClick={save.onSave}>
           <I.bookmark size={12} />
           検索を保存
         </button>
@@ -261,27 +262,30 @@ export default function FilterChipBand({
   const selectedCount = selection && selection.count >= 2 ? selection.count : null;
   const { barRef, lastRef, measureRef, folded } = useFoldSave(save !== undefined);
 
-  const countPart = isValueListPane ? (
-    <span className="mll-tagband__count">
-      {valueList.label} {valueList.count} 件
-    </span>
-  ) : selectedCount !== null ? (
-    <>
-      <span className="mll-tagband__count is-selection">
-        {worksTotal != null ? `${selectedCount} / ${worksTotal}` : selectedCount} 件を選択
+  const countPart = (measure: boolean) => {
+    const count = measure ? "mll-tagband__measure-count" : "mll-tagband__count";
+    return isValueListPane ? (
+      <span className={count}>
+        {valueList.label} {valueList.count} 件
       </span>
-      <IconButton
-        icon={I.x}
-        size="xs"
-        tone="muted"
-        label="選択を解除"
-        shortcut={SHORTCUTS.clearSelection}
-        onClick={selection?.onClear}
-      />
-    </>
-  ) : (
-    worksTotal != null && <span className="mll-tagband__count">{worksTotal} 件</span>
-  );
+    ) : selectedCount !== null ? (
+      <>
+        <span className={`${count} is-selection`}>
+          {worksTotal != null ? `${selectedCount} / ${worksTotal}` : selectedCount} 件を選択
+        </span>
+        <IconButton
+          icon={I.x}
+          size="xs"
+          tone="muted"
+          label="選択を解除"
+          shortcut={SHORTCUTS.clearSelection}
+          onClick={selection?.onClear}
+        />
+      </>
+    ) : (
+      worksTotal != null && <span className={count}>{worksTotal} 件</span>
+    );
+  };
 
   return (
     <div className="mll-tagband" ref={barRef}>
@@ -317,12 +321,12 @@ export default function FilterChipBand({
       </div>
       <div className="mll-tagband__tail">
         {save && (folded ? <SaveMenu save={save} /> : <SaveButtons save={save} />)}
-        {countPart}
+        {countPart(false)}
       </div>
       {save && (
         <div className="mll-tagband__measure" ref={measureRef} aria-hidden="true" inert>
-          <SaveButtons save={save} />
-          {countPart}
+          <SaveButtons save={save} measure />
+          {countPart(true)}
         </div>
       )}
     </div>

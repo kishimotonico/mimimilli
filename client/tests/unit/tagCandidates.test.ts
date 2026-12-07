@@ -51,6 +51,25 @@ describe("tagCandidates", () => {
     expect(tagCandidates("cv", ITEMS, PATHS, [])[0]!.text).toBe("cv/*");
   });
 
+  it("完全一致のタグは、候補の上限で切られる位置にあっても先頭に出る", () => {
+    const many = [...Array.from({ length: 60 }, (_, i) => item(`x${i}`, 100 - i)), item("x", 1)];
+    const rows = tagCandidates("x", many, [], []);
+
+    expect(rows[0]).toMatchObject({ text: "x", count: 1 });
+  });
+
+  it("反対側に入っていて値一覧に載らないタグも、完全一致なら先頭に出る", () => {
+    const items = [item("asmr/a", 2), item("asmr/b", 1)];
+    const rows = tagCandidates("asmr", items, [{ path: "asmr", count: 3 }], [], [tagTerm("asmr")]);
+
+    expect(rows.map((row) => [row.text, row.count])).toEqual([
+      ["asmr", null],
+      ["asmr/*", 3],
+      ["asmr/a", 2],
+      ["asmr/b", 1],
+    ]);
+  });
+
   it("先頭の -・－・ー は NOT。残りで引き、後ろが空なら候補なし。-cv の先頭は cv/* の NOT", () => {
     for (const mark of ["-", "－"]) {
       const rows = tagCandidates(`${mark}癒し`, ITEMS, PATHS, []);
@@ -77,10 +96,10 @@ describe("tagCandidates: 検索条件に入っている項の補い", () => {
 
     expect(rows.map((row) => [row.text, row.count])).toEqual([
       ["asmr", 20],
+      ["ASMR", null],
       ["asmr/*", 7],
       ["asmr/バイノーラル", 5],
       ["asmr/耳かき", 3],
-      ["ASMR", null],
     ]);
   });
 

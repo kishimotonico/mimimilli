@@ -74,24 +74,26 @@ function rowsFor(
   known: readonly TagTerm[],
 ): TagCandidateRow[] {
   const key = japaneseSortKey(input.trim());
-  const tags: TagCandidateRow[] = items
+  const matched: TagCandidateRow[] = items
     .filter((item) => key === "" || item.sortKey.includes(key))
-    .slice(0, key === "" ? EMPTY_INPUT_LIMIT : MATCH_LIMIT)
     .map((item) => ({
       term: { kind: "tag", tag: item.value } as TagTerm,
       text: item.value,
       count: item.count,
       not,
     }));
-  // 入力と完全に一致するタグ（`asmr` と `asmr/…` が並ぶときの `asmr`）は、パターンより先に置く
-  const exact = tags.filter(
-    (row) => row.term.kind === "tag" && japaneseSortKey(row.term.tag) === key,
-  );
+  const absent = absentRows(key, not, items, tagPrefixes, known);
+  // 入力と完全に一致するタグ（`asmr` と `asmr/…` が並ぶときの `asmr`）は、上限で切る前から探し、パターンより先に置く
+  const isExact = (row: TagCandidateRow) =>
+    row.term.kind === "tag" && japaneseSortKey(row.term.tag) === key;
   return [
-    ...exact,
+    ...matched.filter(isExact),
+    ...absent.filter(isExact),
     ...patternRows(key, not, items, paths, tagPrefixes),
-    ...tags.filter((row) => !exact.includes(row)),
-    ...absentRows(key, not, items, tagPrefixes, known),
+    ...matched
+      .filter((row) => !isExact(row))
+      .slice(0, key === "" ? EMPTY_INPUT_LIMIT : MATCH_LIMIT),
+    ...absent.filter((row) => !isExact(row)),
   ];
 }
 

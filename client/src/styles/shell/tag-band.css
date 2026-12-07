@@ -62,17 +62,20 @@
   gap: 8px;
   margin-left: auto;
 }
-.mll-tagband__count {
+.mll-tagband__count,
+.mll-tagband__measure-count {
   font-family: var(--font-mono);
   font-size: var(--fs-mono);
   line-height: var(--lh-mono);
   color: var(--ink-2);
 }
-.mll-tagband__count.is-selection {
+.mll-tagband__count.is-selection,
+.mll-tagband__measure-count.is-selection {
   color: var(--ink-0);
   font-weight: 600;
 }
-.mll-tagband__save {
+.mll-tagband__save,
+.mll-tagband__measure-save {
   display: inline-flex;
   align-items: center;
   gap: 4px;
