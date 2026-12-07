@@ -155,6 +155,7 @@ export default function DateChoiceList({
         inputMode="numeric"
         autoComplete="off"
         className="mll-ce__input is-num"
+        data-choice-input
         aria-label={`${DAY_LABELS[row]}の日数`}
         aria-invalid={isInvalid(row) || undefined}
         value={drafts[row]}
@@ -193,6 +194,8 @@ export default function DateChoiceList({
                 label="年"
                 hideLabel
                 size="inline"
+                triggerClassName="mll-ce__input"
+                triggerData={{ "data-choice-input": true }}
                 placeholder="年"
                 value={drafts.year}
                 invalid={isInvalid("year")}

@@ -32,6 +32,10 @@ interface AppSelectProps {
   /** field: ダイアログのフィールド（高さ 26px、幅いっぱい）。inline: 行の中の入力（高さ 28px、内容の幅） */
   size?: "field" | "inline";
   triggerRef?: Ref<HTMLButtonElement>;
+  /** トリガーの見た目を呼び出し側の class に任せる（size の枠・地・高さを付けない）。行の中の入力とそろえるとき */
+  triggerClassName?: string;
+  /** トリガーに付ける data 属性（呼び出し側が印として使う） */
+  triggerData?: Record<`data-${string}`, string | boolean>;
   onChange: (value: string) => void;
 }
 
@@ -61,6 +65,8 @@ export default function AppSelect({
   invalid = false,
   size = "field",
   triggerRef,
+  triggerClassName,
+  triggerData,
   onChange,
 }: AppSelectProps) {
   const items = useMemo(
@@ -98,7 +104,12 @@ export default function AppSelect({
         <Select.Trigger
           ref={triggerRef}
           aria-invalid={invalid || undefined}
-          className={cn(TRIGGER_CLASS[size], invalid && "border-danger")}
+          {...triggerData}
+          className={
+            triggerClassName
+              ? cn("flex items-center gap-1.5 text-left", triggerClassName)
+              : cn(TRIGGER_CLASS[size], invalid && "border-danger")
+          }
         >
           <Select.ValueText placeholder={placeholder} className="min-w-0 flex-1 truncate" />
           <I.chevD size={12} className="shrink-0 text-ink-2" />

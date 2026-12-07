@@ -135,9 +135,9 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
     initialFocusEl: () =>
       // 選択肢は、選ばれている行の入力へ（先頭の行に移すと、その行が選ばれてしまう）
       contentRef.current?.querySelector<HTMLElement>(
-        ".mll-choice__row.is-selected input, .mll-choice__row.is-selected select, .mll-choice__row.is-selected .mll-choice__radio",
+        ".mll-choice__row.is-selected [data-choice-input], .mll-choice__row.is-selected .mll-choice__radio",
       ) ??
-      contentRef.current?.querySelector<HTMLElement>("input, select, .mll-ce__flag") ??
+      contentRef.current?.querySelector<HTMLElement>("input, .mll-ce__flag") ??
       null,
     onOpenChange: ({ open: next }) => {
       if (!next) finish();

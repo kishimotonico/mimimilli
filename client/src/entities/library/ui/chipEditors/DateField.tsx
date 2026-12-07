@@ -76,6 +76,7 @@ export default function DateField({
           type="text"
           inputMode="numeric"
           autoComplete="off"
+          data-choice-input
           placeholder="日付"
           aria-label={label}
           aria-invalid={invalid || undefined}

@@ -20,6 +20,7 @@ interface ChoiceListProps {
   /** 丸（と、入力を持たない行の文）を押した */
   onToggle: (id: string) => void;
   /** 行の中の入力にフォーカスが移った */
+  /** 行の中の入力（data-choice-input を付けた要素）にフォーカスが移った */
   onFocusRow?: (id: string) => void;
   "aria-label": string;
 }
@@ -39,8 +40,8 @@ export default function ChoiceList({
           data-choice-row={row.id}
           onFocusCapture={(event) => {
             const target = event.target as HTMLElement;
-            // 行の中の入力にフォーカスが移ったときだけ（丸や、入力を持たない行の文を押すのは onToggle の役目）
-            if (target.matches("input, select, textarea")) onFocusRow?.(row.id);
+            // 行の中の入力（data-choice-input の印があるもの）にフォーカスが移ったときだけ。丸や、入力を持たない行の文を押すのは onToggle の役目
+            if (target.closest("[data-choice-input]")) onFocusRow?.(row.id);
           }}
         >
           <button

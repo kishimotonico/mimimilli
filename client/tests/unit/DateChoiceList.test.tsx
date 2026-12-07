@@ -12,20 +12,22 @@ function Harness({
   initial,
   onApply,
   recent = [],
+  field = "lastPlayed",
 }: {
   initial: DateValue | null;
   onApply: (next: DateValue | null) => void;
   recent?: DateValue[];
+  field?: "added" | "lastPlayed";
 }) {
   const [value, setValue] = useState<DateValue | null>(initial);
   return (
     <DateChoiceList
-      field="lastPlayed"
+      field={field}
       value={value}
       recent={recent}
       apply={(next) => {
         // 値の検証は shared の欄のスキーマ（始め ≤ 終わり・日数の範囲）に通す
-        const result = tryNormalizeQuery({ ...EMPTY_QUERY, lastPlayed: next as never });
+        const result = tryNormalizeQuery({ ...EMPTY_QUERY, [field]: next as never });
         if (!result.ok) return { ok: false, message: result.message };
         onApply(next);
         setValue(next);
@@ -85,6 +87,24 @@ describe("DateChoiceList", () => {
         .every((item) => !item.getAttribute("aria-checked")?.includes("true")),
     ).toBe(true);
     expect(within).toHaveValue("7");
+  });
+
+  it("年の行も、ほかの入力と同じ規則にそろう。トリガーにフォーカスすると行が選ばれ、選ばれていない間は薄い（入力と同じ class）", async () => {
+    const onApply = vi.fn();
+    render(<Harness field="added" initial={{ kind: "within", days: 7 }} onApply={onApply} />);
+    const trigger = screen.getByRole("combobox", { name: "年" });
+    const row = trigger.closest(".mll-choice__row")!;
+
+    expect(trigger).toHaveClass("mll-ce__input");
+    expect(trigger).toHaveAttribute("data-choice-input");
+    expect(row).not.toHaveClass("is-selected");
+    expect(radio("日以内")).toBeChecked();
+
+    await userEvent.click(trigger);
+
+    expect(radio("年")).toBeChecked();
+    expect(row).toHaveClass("is-selected");
+    expect(onApply).not.toHaveBeenCalled();
   });
 
   it("「再生したことがある・ない」は押したときに効く", async () => {

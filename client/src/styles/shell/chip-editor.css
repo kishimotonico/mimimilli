@@ -39,6 +39,11 @@
   border-color: var(--acc-line);
   box-shadow: 0 0 0 2px var(--acc-soft);
 }
+/* AppSelect のトリガー（button）を入力とそろえる */
+button.mll-ce__input {
+  min-width: 64px;
+  cursor: default;
+}
 .mll-ce__input.is-num {
   width: 52px;
   padding: 0 6px;
