@@ -180,7 +180,7 @@ function SaveMenu({ save }: { save: SaveProps }) {
       <MotionPopoverTrigger>
         <button type="button" className="mll-tagband__save">
           保存
-          <I.chevD size={11} />
+          <span aria-hidden="true">▾</span>
         </button>
       </MotionPopoverTrigger>
       <PopoverPopup className="w-max p-1" aria-label="保存">
