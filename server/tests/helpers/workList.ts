@@ -16,6 +16,6 @@ export function listWorks(
       limit: options.limit ?? 500,
       ...(options.ids ? { ids: options.ids } : {}),
     },
-    { now: Date.now() },
+    { now: Date.now(), timeZone: "UTC" },
   );
 }

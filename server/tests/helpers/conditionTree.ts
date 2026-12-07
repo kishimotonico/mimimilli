@@ -1,4 +1,10 @@
-import { normalizeTagPath, type Condition, type TagPath } from "@mimimilli/shared";
+import {
+  normalizeTagPath,
+  parseIsoDate,
+  type Condition,
+  type IsoDate,
+  type TagPath,
+} from "@mimimilli/shared";
 
 export const tag = (name: string): Condition => ({ type: "tag", tag: name });
 export const and = (...children: Condition[]): Condition => ({ type: "and", children });
@@ -16,3 +22,19 @@ export const under = (path: string): Condition => {
 
 /** 検証前の入力を再現する。正規化の前後を比べるテスト専用 */
 export const underRaw = (path: string): Condition => ({ type: "tagUnder", path: path as TagPath });
+
+/** 日付の範囲。実在しない日付は例外 */
+export const dateRange = (
+  type: "addedRange" | "playedRange",
+  range: { from?: string; to?: string },
+): Condition => {
+  const parse = (value: string | undefined): IsoDate | undefined => {
+    if (value === undefined) return undefined;
+    const date = parseIsoDate(value);
+    if (date === null) throw new Error(`テストの日付が不正です: ${value}`);
+    return date;
+  };
+  const from = parse(range.from);
+  const to = parse(range.to);
+  return { type, ...(from ? { from } : {}), ...(to ? { to } : {}) };
+};

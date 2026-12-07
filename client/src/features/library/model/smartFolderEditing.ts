@@ -67,6 +67,14 @@ function durationText(sec: number): string {
   return sec % 60 === 0 ? `${sec / 60}分` : `${sec}秒`;
 }
 
+function dayOpText(predicate: { op: "within" | "before"; days: number }): string {
+  return `${predicate.days}日${predicate.op === "within" ? "以内" : "より前"}`;
+}
+
+function rangeText(range: { from?: string; to?: string }): string {
+  return `${range.from ?? ""}〜${range.to ?? ""}`;
+}
+
 function predicateText(predicate: Predicate, negated: boolean): string {
   switch (predicate.type) {
     case "tag":
@@ -80,12 +88,14 @@ function predicateText(predicate: Predicate, negated: boolean): string {
     case "bookmarked":
       return negated ? "お気に入りでない" : "お気に入り";
     case "played":
-      if (predicate.withinDays === undefined) {
-        return negated ? "再生したことがない" : "再生したことがある";
-      }
-      return `${predicate.withinDays}日以内に再生${negated ? "していない" : ""}`;
+      if (!("op" in predicate)) return negated ? "再生したことがない" : "再生したことがある";
+      return `${dayOpText(predicate)}に再生${negated ? "していない" : ""}`;
+    case "playedRange":
+      return `${rangeText(predicate)}に再生${negated ? "していない" : ""}`;
     case "added":
-      return `${predicate.withinDays}日以内に追加${negated ? "していない" : ""}`;
+      return `${dayOpText(predicate)}に追加${negated ? "していない" : ""}`;
+    case "addedRange":
+      return `${rangeText(predicate)}に追加${negated ? "していない" : ""}`;
     case "addedYear":
       return `${predicate.year}年に追加${negated ? "していない" : ""}`;
     case "hasError":

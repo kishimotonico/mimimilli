@@ -83,7 +83,7 @@ test("DLsite の状態を書き直して読めるようになった作品は、�
     query.queryWorksByCondition(
       { condition: all, sort: "id-asc", page: 1, limit: 10 },
       "/library",
-      { now: Date.now() },
+      { now: Date.now(), timeZone: "UTC" },
     ).total;
   assert.equal(countAll(), 0);
 

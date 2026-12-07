@@ -27,18 +27,19 @@ import {
   parseSmartFolderGroupsRequest,
   parseSmartFolderWorkIdsRequest,
   parseSmartFolderWorksRequest,
+  createEvalContext,
   queryFolderGroups,
   queryFolderWorkIds,
   queryFolderWorks,
 } from "./smartFolderQuery.ts";
 
 /** 件数を出す行だけを1往復で数える。応答のキーは行の ID */
-async function countFolders(adapter: DataAdapter): Promise<SmartFolderCounts> {
+async function countFolders(adapter: DataAdapter, timeZone: string): Promise<SmartFolderCounts> {
   const targets = (await adapter.listSmartFolders()).filter(showsCount);
   if (targets.length === 0) return {};
   const counts = await adapter.countByConditions(
     targets.map((folder) => folder.condition),
-    { now: Date.now() },
+    createEvalContext(timeZone),
   );
   return Object.fromEntries(targets.map((folder, i) => [folder.id, counts[i]!]));
 }
@@ -58,14 +59,18 @@ async function requireFolder(adapter: DataAdapter, id: string) {
   return { name: row.name, condition: row.condition, groupBy: row.groupBy };
 }
 
-export function smartFoldersRoute(adapter: DataAdapter, scanRecord: ScanRecordStore): Hono {
+export function smartFoldersRoute(
+  adapter: DataAdapter,
+  scanRecord: ScanRecordStore,
+  timeZone: string,
+): Hono {
   const app = new Hono();
 
   app.get("/smart-folders", async (c) => {
     return c.json(await adapter.listSmartFolders());
   });
 
-  app.get("/smart-folders/counts", async (c) => c.json(await countFolders(adapter)));
+  app.get("/smart-folders/counts", async (c) => c.json(await countFolders(adapter, timeZone)));
 
   app.post("/smart-folders", async (c) => {
     const {
@@ -122,7 +127,7 @@ export function smartFoldersRoute(adapter: DataAdapter, scanRecord: ScanRecordSt
       invalidRequest("scanChange は scanRecord=updated のときだけ指定できます");
     }
     const ids = recordKind ? scanRecord.workIds(recordKind, scanChange) : undefined;
-    return c.json(await queryFolderWorks(adapter, folder, request, ids));
+    return c.json(await queryFolderWorks(adapter, timeZone, folder, request, ids));
   });
 
   app.get("/smart-folders/:id/work-ids", async (c) => {
@@ -131,7 +136,7 @@ export function smartFoldersRoute(adapter: DataAdapter, scanRecord: ScanRecordSt
       ...c.req.query(),
       tags: c.req.queries("tags"),
     });
-    return c.json(await queryFolderWorkIds(adapter, folder, request));
+    return c.json(await queryFolderWorkIds(adapter, timeZone, folder, request));
   });
 
   app.get("/smart-folders/:id/groups", async (c) => {
@@ -140,7 +145,7 @@ export function smartFoldersRoute(adapter: DataAdapter, scanRecord: ScanRecordSt
       ...c.req.query(),
       tags: c.req.queries("tags"),
     });
-    return c.json(await queryFolderGroups(adapter, folder, request));
+    return c.json(await queryFolderGroups(adapter, timeZone, folder, request));
   });
 
   return app;

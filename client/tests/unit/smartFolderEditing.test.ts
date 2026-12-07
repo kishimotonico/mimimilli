@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { definitionOf, type Condition, type SmartFolder } from "@mimimilli/shared";
+import { definitionOf, type Condition, type IsoDate, type SmartFolder } from "@mimimilli/shared";
 import { buildSidebarRows } from "../../src/features/library/model/sidebarRows";
 import {
   changedColumns,
@@ -35,7 +35,10 @@ describe("条件の行", () => {
     { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] },
     {
       type: "not",
-      child: { type: "or", children: [{ type: "played" }, { type: "added", withinDays: 7 }] },
+      child: {
+        type: "or",
+        children: [{ type: "played" }, { type: "added", op: "within", days: 7 }],
+      },
     },
     { type: "duration", op: "lte", sec: 3600 },
   ];
@@ -48,6 +51,18 @@ describe("条件の行", () => {
       "どれでもない: 再生したことがある、7日以内に追加",
       "60分以下",
     ]);
+  });
+
+  it("日付の述語は以内・より前・範囲を日付の書き方で読む", () => {
+    const row = (condition: Condition) => conditionRowText(condition);
+    expect(row({ type: "played", op: "before", days: 30 })).toBe("30日より前に再生");
+    expect(row({ type: "not", child: { type: "added", op: "within", days: 7 } })).toBe(
+      "7日以内に追加していない",
+    );
+    expect(
+      row({ type: "addedRange", from: "2024-01-01" as IsoDate, to: "2024-01-31" as IsoDate }),
+    ).toBe("2024-01-01〜2024-01-31に追加");
+    expect(row({ type: "playedRange", to: "2024-01-31" as IsoDate })).toBe("〜2024-01-31に再生");
   });
 
   it("長さの否定は以上・以下を保ち、末尾で一度だけ否定する", () => {

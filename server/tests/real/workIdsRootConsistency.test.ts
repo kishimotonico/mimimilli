@@ -16,7 +16,7 @@ test("root の外を指す作品は、一覧と work-ids の両方から外れ�
     user,
     makeWork({ id: "work-outside", status: "missing", physicalPath: "/old-root/work-outside" }),
   );
-  const ctx = { now: Date.now() };
+  const ctx = { now: Date.now(), timeZone: "UTC" };
   const request = { condition: { type: "and" as const, children: [] }, sort: "id-asc" as const };
 
   const page = query.queryWorksByCondition({ ...request, page: 1, limit: 100 }, "/library", ctx);

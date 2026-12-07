@@ -10,7 +10,7 @@ import { makeTestScope } from "../helpers/testDirectory.ts";
 import { nts } from "../helpers/tag.ts";
 
 const all = { type: "and" as const, children: [] };
-const ctx = { now: Date.now() };
+const ctx = { now: Date.now(), timeZone: "UTC" };
 
 function seed() {
   const scope = makeTestScope();

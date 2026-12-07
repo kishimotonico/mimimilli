@@ -61,6 +61,7 @@ export function groupWorksByCondition(
     query.groupBy,
     works.filter(createMatcher(query.condition, ctx)),
     query.groupSort,
+    ctx.timeZone,
   );
 }
 

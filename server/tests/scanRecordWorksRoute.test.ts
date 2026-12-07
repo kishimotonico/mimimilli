@@ -35,7 +35,7 @@ function setup() {
   const store = new ScanRecordStore();
   const app = new Hono()
     .route("/api", worksRoute(adapter))
-    .route("/api", smartFoldersRoute(adapter, store));
+    .route("/api", smartFoldersRoute(adapter, store, "UTC"));
   return { adapter, store, app };
 }
 
@@ -115,7 +115,7 @@ async function reassignWithRecord(path: string) {
   const store = new ScanRecordStore();
   const app = new Hono()
     .route("/api", worksRoute(adapter))
-    .route("/api", smartFoldersRoute(adapter, store));
+    .route("/api", smartFoldersRoute(adapter, store, "UTC"));
   store.replace(
     result({
       insertedWorkIds: ["RJ501001", "RJ501002"],
@@ -166,7 +166,7 @@ test("fixtureのスキャンは、登録解除した新規作品を次のスキ�
   const store = new ScanRecordStore();
   const app = new Hono()
     .route("/api", worksRoute(adapter))
-    .route("/api", smartFoldersRoute(adapter, store));
+    .route("/api", smartFoldersRoute(adapter, store, "UTC"));
 
   const first = await runScan(adapter);
   store.replace(first, "t1");

@@ -85,7 +85,7 @@ function query(
       page: options.page ?? 1,
       limit: options.limit ?? 100,
     },
-    { now: NOW },
+    { now: NOW, timeZone: "UTC" },
   );
 }
 
@@ -172,7 +172,7 @@ test("ページング: 全sortでページ連結が全件と一致する（重�
       const result = queryWorksByCondition(
         many,
         { condition: ALL, sort, seed: sort === "random" ? 42 : undefined, page, limit: 3 },
-        { now: NOW },
+        { now: NOW, timeZone: "UTC" },
       );
       total = result.total;
       collected.push(...ids(result));

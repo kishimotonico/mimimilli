@@ -1,6 +1,7 @@
 // グループ分けの値一覧（件数・総時間・代表カバー）の集計。
 import { compareUtf8Bytes, japaneseSortKey, parseTag } from "@mimimilli/shared";
 import type { GroupValueItem, GroupBy, GroupSortId, WorkSummary } from "@mimimilli/shared";
+import { yearBuckets, yearOf } from "./yearBuckets.ts";
 
 /** 代表カバーとして残す最大件数（値一覧の2×2コラージュ用、ADR-0012 §5） */
 const MAX_COVERS = 4;
@@ -10,6 +11,7 @@ export function buildGroupValues(
   groupBy: GroupBy,
   works: WorkSummary[],
   groupSort: GroupSortId,
+  timeZone: string,
 ): GroupValueItem[] {
   const membersByValue = new Map<string, WorkSummary[]>();
   const addMember = (value: string, work: WorkSummary) => {
@@ -17,9 +19,17 @@ export function buildGroupValues(
     if (members) members.push(work);
     else membersByValue.set(value, [work]);
   };
+  const buckets =
+    groupBy.kind === "addedYear" && works.length > 0
+      ? yearBuckets(
+          works.reduce((min, work) => (work.addedAt < min ? work.addedAt : min), works[0]!.addedAt),
+          works.reduce((max, work) => (work.addedAt > max ? work.addedAt : max), works[0]!.addedAt),
+          timeZone,
+        )
+      : [];
   for (const work of works) {
     if (groupBy.kind === "addedYear") {
-      addMember(work.addedAt.slice(0, 4), work);
+      addMember(yearOf(buckets, work.addedAt), work);
       continue;
     }
     for (const tag of work.tags) {

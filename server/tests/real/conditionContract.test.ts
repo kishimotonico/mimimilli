@@ -24,7 +24,7 @@ import { configureRoot } from "../helpers/rootFolder.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { writeSampleCover } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory, type TestDirectory } from "../helpers/testDirectory.ts";
-import { and, not, or, tag, under } from "../helpers/conditionTree.ts";
+import { and, dateRange, not, or, tag, under } from "../helpers/conditionTree.ts";
 import { nts } from "../helpers/tag.ts";
 import {
   coverFieldsFromCover,
@@ -36,7 +36,9 @@ import {
 } from "../helpers/workTestUtils.ts";
 
 const NOW = Date.parse("2026-06-15T12:00:00.000Z");
-const ctx: EvalContext = { now: NOW };
+const JST = "Asia/Tokyo";
+const JST_OFFSET = 9 * 3_600_000;
+const ctx: EvalContext = { now: NOW, timeZone: JST };
 const DAY = 86_400_000;
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -59,6 +61,9 @@ const addedAts = [
   "2026-01-01T00:00:00.000Z",
   iso(NOW - 400 * DAY),
   iso(NOW),
+  "2025-12-31T15:00:00.000Z",
+  "2025-12-31T14:59:59.999Z",
+  "2025-12-31T15:30:00.000Z",
 ];
 const playedAts = [
   null,
@@ -68,6 +73,9 @@ const playedAts = [
   iso(NOW),
   null,
   iso(NOW - 200 * DAY),
+  "2026-03-14T15:00:00.000Z",
+  "2026-03-15T14:59:59.999Z",
+  "2026-03-15T15:00:00.000Z",
 ];
 const tagSets = [
   ["cv/水瀬なずな", "asmr", "気分/睡眠用"],
@@ -169,10 +177,20 @@ const leaves: Condition[] = [
   { type: "duration", op: "lte", sec: 0 },
   { type: "bookmarked" },
   { type: "played" },
-  { type: "played", withinDays: 7 },
-  { type: "played", withinDays: 1 },
-  { type: "added", withinDays: 30 },
-  { type: "added", withinDays: 1 },
+  { type: "played", op: "within", days: 7 },
+  { type: "played", op: "within", days: 1 },
+  { type: "played", op: "before", days: 7 },
+  { type: "played", op: "before", days: 1 },
+  { type: "added", op: "within", days: 30 },
+  { type: "added", op: "within", days: 1 },
+  { type: "added", op: "before", days: 30 },
+  { type: "added", op: "before", days: 1 },
+  dateRange("addedRange", { from: "2026-01-01", to: "2026-01-01" }),
+  dateRange("addedRange", { from: "2025-12-31" }),
+  dateRange("addedRange", { to: "2025-12-31" }),
+  dateRange("playedRange", { from: "2026-03-15", to: "2026-03-15" }),
+  dateRange("playedRange", { from: "2026-03-15" }),
+  dateRange("playedRange", { to: "2026-03-14" }),
   { type: "addedYear", year: "2026" },
   { type: "addedYear", year: "2025" },
   { type: "addedYear", year: "1999" },
@@ -368,6 +386,10 @@ test("条件の木の件数は fixture と real で一致し、入力順に返�
   assert.deepEqual(await fixture.countByConditions([], ctx), []);
 });
 
+/** 日本時間の暦日（YYYY-MM-DD）。UTC の時刻に +9 時間して切り出す、core・SQL と独立の計算 */
+const jstDate = (instant: string): string =>
+  new Date(Date.parse(instant) + JST_OFFSET).toISOString().slice(0, 10);
+
 const ids = (predicate: (work: WorkSummary) => boolean) => (): string[] =>
   datasetItems()
     .filter(predicate)
@@ -391,19 +413,59 @@ const semanticCases: Array<{ name: string; condition: Condition; expected: () =>
     expected: ids((w) => w.lastPlayedAt === null),
   },
   {
-    name: "played withinDays は基準時刻ちょうどを含み、1ms 前を含まない",
-    condition: and({ type: "played", withinDays: 7 }),
+    name: "played within は基準時刻ちょうどを含み、1ms 前を含まない",
+    condition: and({ type: "played", op: "within", days: 7 }),
     expected: ids((w) => w.lastPlayedAt !== null && w.lastPlayedAt >= iso(NOW - 7 * DAY)),
   },
   {
-    name: "not(played withinDays) は未再生と範囲外",
-    condition: and(not({ type: "played", withinDays: 7 })),
+    name: "played before は一度も再生していない作品を含まない",
+    condition: and({ type: "played", op: "before", days: 7 }),
+    expected: ids((w) => w.lastPlayedAt !== null && w.lastPlayedAt < iso(NOW - 7 * DAY)),
+  },
+  {
+    name: "not(played within) は未再生と範囲外",
+    condition: and(not({ type: "played", op: "within", days: 7 })),
     expected: ids((w) => w.lastPlayedAt === null || w.lastPlayedAt < iso(NOW - 7 * DAY)),
   },
   {
-    name: "added withinDays は基準時刻ちょうどを含む",
-    condition: and({ type: "added", withinDays: 30 }),
+    name: "added within は基準時刻ちょうどを含む",
+    condition: and({ type: "added", op: "within", days: 30 }),
     expected: ids((w) => w.addedAt >= iso(NOW - 30 * DAY)),
+  },
+  {
+    name: "added before は基準時刻ちょうどを含まない",
+    condition: and({ type: "added", op: "before", days: 30 }),
+    expected: ids((w) => w.addedAt < iso(NOW - 30 * DAY)),
+  },
+  {
+    name: "addedRange は始めの日の 0:00 ちょうどから終わりの日の 23:59:59.999 までを日本時間で含む",
+    condition: and(dateRange("addedRange", { from: "2026-01-01", to: "2026-01-01" })),
+    expected: ids((w) => jstDate(w.addedAt) === "2026-01-01"),
+  },
+  {
+    name: "addedRange は始めだけでも終わりだけでも使える",
+    condition: and(dateRange("addedRange", { from: "2026-01-01" })),
+    expected: ids((w) => jstDate(w.addedAt) >= "2026-01-01"),
+  },
+  {
+    name: "addedRange の終わりだけは、その日の終わりまでを含む",
+    condition: and(dateRange("addedRange", { to: "2025-12-31" })),
+    expected: ids((w) => jstDate(w.addedAt) <= "2025-12-31"),
+  },
+  {
+    name: "playedRange は日本時間の暦日で境を比べ、未再生を含まない",
+    condition: and(dateRange("playedRange", { from: "2026-03-15", to: "2026-03-15" })),
+    expected: ids((w) => w.lastPlayedAt !== null && jstDate(w.lastPlayedAt) === "2026-03-15"),
+  },
+  {
+    name: "playedRange の始めだけ・終わりだけ",
+    condition: and(dateRange("playedRange", { from: "2026-03-15" })),
+    expected: ids((w) => w.lastPlayedAt !== null && jstDate(w.lastPlayedAt) >= "2026-03-15"),
+  },
+  {
+    name: "playedRange の終わりだけは未再生を含まない",
+    condition: and(dateRange("playedRange", { to: "2026-03-14" })),
+    expected: ids((w) => w.lastPlayedAt !== null && jstDate(w.lastPlayedAt) <= "2026-03-14"),
   },
   {
     name: "not(tagUnder) はそのパス配下のタグを持たない作品",
@@ -456,19 +518,19 @@ const semanticCases: Array<{ name: string; condition: Condition; expected: () =>
     expected: ids((w) => !w.bookmarked),
   },
   {
-    name: "addedYear は追加日時の UTC の年で、年の境目の前後で分かれる",
+    name: "addedYear は日本時間の1月1日 0:00 で年が分かれる",
     condition: and({ type: "addedYear", year: "2025" }),
-    expected: ids((w) => w.addedAt.startsWith("2025-")),
+    expected: ids((w) => jstDate(w.addedAt).startsWith("2025-")),
   },
   {
-    name: "addedYear 2026 は 2026-01-01T00:00:00.000Z ちょうどを含む",
+    name: "addedYear 2026 は日本時間の元日 0:00 ちょうどと 0:30 を含む",
     condition: and({ type: "addedYear", year: "2026" }),
-    expected: ids((w) => w.addedAt.startsWith("2026-")),
+    expected: ids((w) => jstDate(w.addedAt).startsWith("2026-")),
   },
   {
     name: "not(addedYear) はほかの年の作品",
     condition: and(not({ type: "addedYear", year: "2026" })),
-    expected: ids((w) => !w.addedAt.startsWith("2026-")),
+    expected: ids((w) => !jstDate(w.addedAt).startsWith("2026-")),
   },
   {
     name: "text は全角・半角と大文字小文字を区別せず、タイトルとタグに一致する",
@@ -572,5 +634,82 @@ test("sort=random で seed が無いと fixture も real も拒否する", async
   const query = { condition: and(), sort: "random" as const, page: 1, limit: 5 };
   for (const adapter of [adapters.fixture, adapters.real]) {
     await assert.rejects(adapter.queryWorks(query, ctx), /seed/);
+  }
+});
+
+const ZONES = ["UTC", "Asia/Tokyo", "America/New_York", "America/Santiago"] as const;
+
+test("日付の述語・追加年のグループは、どのタイムゾーンでも fixture と real で一致する", async () => {
+  const { fixture, real } = await setup();
+  const dateTrees = leaves
+    .filter((leaf) => /^(added|played)/.test(leaf.type))
+    .flatMap((leaf) => [leaf, not(leaf)]);
+  for (const timeZone of ZONES) {
+    const zoned: EvalContext = { now: NOW, timeZone };
+    for (const condition of dateTrees) {
+      const query = { condition, sort: "id-asc" as const, page: 1, limit: 500 };
+      const label = `${timeZone} ${JSON.stringify(condition)}`;
+      assert.deepEqual(
+        (await real.queryWorks(query, zoned)).items.map((work) => work.id),
+        (await fixture.queryWorks(query, zoned)).items.map((work) => work.id),
+        label,
+      );
+    }
+    assert.deepEqual(
+      await real.countByConditions(dateTrees, zoned),
+      await fixture.countByConditions(dateTrees, zoned),
+      timeZone,
+    );
+    for (const groupSort of groupSortIdSchema.options) {
+      const groupQuery = { condition: and(), groupBy: { kind: "addedYear" as const }, groupSort };
+      assert.deepEqual(
+        normalizeGroupValues(await real.groupWorks(groupQuery, zoned)),
+        normalizeGroupValues(await fixture.groupWorks(groupQuery, zoned)),
+        `${timeZone} ${groupSort}`,
+      );
+    }
+  }
+});
+
+test("日本時間の1月1日 0:30 の追加は、述語とグループの両方でその年に入り、年の件数と一覧が一致する", async () => {
+  const { fixture, real } = await setup();
+  const jstYear = (instant: string): string => jstDate(instant).slice(0, 4);
+  const expectedCounts = new Map<string, number>();
+  for (const work of datasetItems()) {
+    expectedCounts.set(jstYear(work.addedAt), (expectedCounts.get(jstYear(work.addedAt)) ?? 0) + 1);
+  }
+  const newYear = datasetItems().find((work) => work.addedAt === "2025-12-31T15:30:00.000Z");
+  assert.ok(newYear, "データに日本時間の元日 0:30 の作品がある");
+  assert.equal(jstYear(newYear.addedAt), "2026");
+  for (const [kind, adapter] of [
+    ["fixture", fixture],
+    ["real", real],
+  ] as const) {
+    const groups = await adapter.groupWorks(
+      { condition: and(), groupBy: { kind: "addedYear" }, groupSort: "name-desc" },
+      ctx,
+    );
+    assert.deepEqual(
+      groups.map((group) => [group.value, group.count]),
+      [...expectedCounts].sort(([a], [b]) => (a < b ? 1 : -1)),
+      `${kind}: 年の値と件数`,
+    );
+    for (const [year, count] of expectedCounts) {
+      const page = await adapter.queryWorks(
+        {
+          condition: and({ type: "addedYear", year }),
+          sort: "id-asc",
+          page: 1,
+          limit: 500,
+        },
+        ctx,
+      );
+      assert.equal(page.total, count, `${kind}: ${year} の一覧`);
+      assert.equal(
+        page.items.some((work) => work.id === newYear.id),
+        year === "2026",
+        `${kind}: ${year}`,
+      );
+    }
   }
 });

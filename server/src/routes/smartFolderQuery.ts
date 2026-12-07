@@ -17,6 +17,7 @@ import {
   type WorkIdsResponse,
   type WorksPage,
 } from "@mimimilli/shared";
+import type { EvalContext } from "../adapter/condition.ts";
 import type { DataAdapter } from "../adapter/index.ts";
 import { invalidRequest } from "../lib/httpError.ts";
 
@@ -62,13 +63,18 @@ export function parseSmartFolderGroupsRequest(raw: unknown): SmartFolderGroupsRe
   return parsed.data;
 }
 
+/** 評価の文脈。基準時刻はリクエストごとに1回作る */
+export function createEvalContext(timeZone: string): EvalContext {
+  return { now: Date.now(), timeZone };
+}
+
 export async function queryFolderWorks(
   adapter: DataAdapter,
+  timeZone: string,
   folder: QueriedSmartFolder,
   request: SmartFolderWorksRequest,
   ids?: string[],
 ): Promise<WorksPage> {
-  const now = Date.now();
   return adapter.queryWorks(
     {
       condition: buildEffectiveCondition({
@@ -83,7 +89,7 @@ export async function queryFolderWorks(
       page: request.page ?? 1,
       limit: request.limit ?? WORKS_DEFAULT_PAGE_SIZE,
     },
-    { now },
+    createEvalContext(timeZone),
   );
 }
 
@@ -98,6 +104,7 @@ export function parseSmartFolderWorkIdsRequest(raw: unknown): SmartFolderWorkIds
 /** 作品一覧（queryFolderWorks）と同じ条件・並びで、作品IDだけを返す */
 export async function queryFolderWorkIds(
   adapter: DataAdapter,
+  timeZone: string,
   folder: QueriedSmartFolder,
   request: SmartFolderWorkIdsRequest,
 ): Promise<WorkIdsResponse> {
@@ -112,16 +119,16 @@ export async function queryFolderWorkIds(
       sort: request.sort,
       seed: request.seed,
     },
-    { now: Date.now() },
+    createEvalContext(timeZone),
   );
 }
 
 export async function queryFolderGroups(
   adapter: DataAdapter,
+  timeZone: string,
   folder: QueriedSmartFolder,
   request: SmartFolderGroupsRequest,
 ): Promise<GroupValueItem[]> {
-  const now = Date.now();
   return adapter.groupWorks(
     {
       condition: buildEffectiveCondition({
@@ -133,6 +140,6 @@ export async function queryFolderGroups(
       groupBy: request.groupBy,
       groupSort: request.groupSort,
     },
-    { now },
+    createEvalContext(timeZone),
   );
 }

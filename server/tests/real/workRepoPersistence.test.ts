@@ -87,7 +87,7 @@ test("works.status が不正なら queryWorks は当該作品を隔離して続�
   const page = query.queryWorksByCondition(
     { condition: { type: "and", children: [] }, sort: "id-asc", page: 1, limit: 200 },
     "/library",
-    { now: Date.now() },
+    { now: Date.now(), timeZone: "UTC" },
   );
   assert.equal(page.items.length, 1);
   assert.equal(page.items[0]!.id, good.id);
@@ -188,7 +188,7 @@ test("works.meta_path がメタファイル名でなければ、一覧と listSu
   const page = query.queryWorksByCondition(
     { condition: { type: "and", children: [] }, sort: "id-asc", page: 1, limit: 200 },
     "/library",
-    { now: Date.now() },
+    { now: Date.now(), timeZone: "UTC" },
   );
   assert.deepEqual(
     page.items.map((item) => item.id),

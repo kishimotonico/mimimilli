@@ -95,7 +95,7 @@ contract(
   },
 );
 
-const CTX = { now: Date.parse("2026-06-15T12:00:00.000Z") };
+const CTX = { now: Date.parse("2026-06-15T12:00:00.000Z"), timeZone: "UTC" };
 const ALL_CONDITION = { type: "and" as const, children: [] };
 
 contract(

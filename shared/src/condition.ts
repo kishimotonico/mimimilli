@@ -1,7 +1,7 @@
 // スマートフォルダーの条件の木（ADR-0040）。保存できる形の検証・正規化・形の判定を持つ。
 // 評価（createMatcher / compileCondition）は server 側の責務でここには置かない。
 import { z } from "zod";
-import { isYearValue } from "./dateValue.ts";
+import { isIsoDate, isYearValue, type IsoDate } from "./dateValue.ts";
 import {
   normalizeTag,
   normalizeTagPath,
@@ -9,6 +9,9 @@ import {
   tagSchema,
   type TagPath,
 } from "./tagNormalize.ts";
+
+/** 「N日以内」は基準時刻の N×24 時間前以降、「N日より前」はその前 */
+export type DayOp = "within" | "before";
 
 export type Condition =
   | { type: "and"; children: Condition[] }
@@ -18,8 +21,11 @@ export type Condition =
   | { type: "tagUnder"; path: TagPath }
   | { type: "duration"; op: "gte" | "lte"; sec: number }
   | { type: "bookmarked" }
-  | { type: "played"; withinDays?: number }
-  | { type: "added"; withinDays: number }
+  | { type: "played" }
+  | { type: "played"; op: DayOp; days: number }
+  | { type: "playedRange"; from?: IsoDate; to?: IsoDate }
+  | { type: "added"; op: DayOp; days: number }
+  | { type: "addedRange"; from?: IsoDate; to?: IsoDate }
   | { type: "addedYear"; year: string }
   | { type: "hasError" }
   | { type: "text"; q: string };
@@ -33,7 +39,9 @@ const PREDICATE_TYPES: ReadonlySet<string> = new Set<PredicateType>([
   "duration",
   "bookmarked",
   "played",
+  "playedRange",
   "added",
+  "addedRange",
   "addedYear",
   "hasError",
   "text",
@@ -72,6 +80,30 @@ const tagPathSchema = z.string().transform((s, ctx) => {
 const MAX_WITHIN_DAYS = 36500;
 const positiveInt = z.number().int().positive().max(MAX_WITHIN_DAYS);
 
+const isoDateSchema = z.custom<IsoDate>((value) => typeof value === "string" && isIsoDate(value), {
+  message: "日付は実在する 1970-01-01〜9998-12-31 の YYYY-MM-DD で指定してください",
+});
+const dayOpSchema = z.enum(["within", "before"]);
+
+/** 片方は省ける。両方空は不可で、両方あるときは from <= to */
+function dateRangeSchema<T extends "addedRange" | "playedRange">(type: T) {
+  return z
+    .strictObject({
+      type: z.literal(type),
+      from: isoDateSchema.optional(),
+      to: isoDateSchema.optional(),
+    })
+    .refine((range) => range.from !== undefined || range.to !== undefined, {
+      message: "日付の範囲は始めか終わりのどちらかが必要です",
+    })
+    .refine(
+      (range) => range.from === undefined || range.to === undefined || range.from <= range.to,
+      {
+        message: "日付の範囲は始めが終わりより後です",
+      },
+    );
+}
+
 const writeTreeSchema: z.ZodType<Condition> = z.lazy(() =>
   z.union([
     z.strictObject({ type: z.literal("and"), children: z.array(writeTreeSchema) }),
@@ -85,8 +117,11 @@ const writeTreeSchema: z.ZodType<Condition> = z.lazy(() =>
       sec: z.number().int().nonnegative(),
     }),
     z.strictObject({ type: z.literal("bookmarked") }),
-    z.strictObject({ type: z.literal("played"), withinDays: positiveInt.optional() }),
-    z.strictObject({ type: z.literal("added"), withinDays: positiveInt }),
+    z.strictObject({ type: z.literal("played") }),
+    z.strictObject({ type: z.literal("played"), op: dayOpSchema, days: positiveInt }),
+    dateRangeSchema("playedRange"),
+    z.strictObject({ type: z.literal("added"), op: dayOpSchema, days: positiveInt }),
+    dateRangeSchema("addedRange"),
     z.strictObject({ type: z.literal("addedYear"), year: z.string().refine(isYearValue) }),
     z.strictObject({ type: z.literal("hasError") }),
     z.strictObject({ type: z.literal("text"), q: z.string().trim().min(1) }),

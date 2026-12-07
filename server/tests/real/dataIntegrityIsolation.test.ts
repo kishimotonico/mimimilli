@@ -83,7 +83,7 @@ test("条件の木の一覧は壊れた候補を除外して WorksPage を返す
       limit: 200,
     },
     "/library",
-    { now: Date.now() },
+    { now: Date.now(), timeZone: "UTC" },
   );
   assert.deepEqual(
     page.items.map((item) => item.id),
@@ -107,8 +107,12 @@ test("作品ID一覧は壊れた作品を一覧と同じく外し、並びも一
     const request = { condition, sort, seed: 3 };
     const page = query.queryWorksByCondition({ ...request, page: 1, limit: 200 }, "/library", {
       now: Date.now(),
+      timeZone: "UTC",
     });
-    const ids = query.queryWorkIdsByCondition(request, "/library", { now: Date.now() });
+    const ids = query.queryWorkIdsByCondition(request, "/library", {
+      now: Date.now(),
+      timeZone: "UTC",
+    });
     assert.deepEqual(
       ids.ids,
       page.items.map((item) => item.id),
@@ -130,7 +134,7 @@ test("診断のデータ不整合は作品一覧から外れる作品と同じ",
   const page = query.queryWorksByCondition(
     { condition: { type: "and", children: [] }, sort: "id-asc", page: 1, limit: 200 },
     "/library",
-    { now: Date.now() },
+    { now: Date.now(), timeZone: "UTC" },
   );
   assert.deepEqual(
     page.items.map((item) => item.id),

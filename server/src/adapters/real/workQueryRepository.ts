@@ -25,6 +25,7 @@ import type {
 } from "../../adapter/condition.ts";
 import { worksOrderOf, type WorksOrder } from "../../core/worksQuery.ts";
 import { sortByRandomOrder } from "../../core/randomOrder.ts";
+import { yearBuckets } from "../../core/yearBuckets.ts";
 import { compileCondition } from "./conditionSql.ts";
 import type { CoverSnapshotInput } from "./coverSnapshot.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
@@ -544,7 +545,13 @@ export class WorkQueryRepository {
   /** 条件の木に一致する作品を、グループ分けの値ごとに集計する（ADR-0040） */
   groupWorksByCondition(query: ConditionGroupQuery, ctx: EvalContext): GroupValueItem[] {
     const compiled = compileCondition(query.condition, ctx);
-    return this.groupValueItems(query.groupBy, query.groupSort, [compiled.sql], compiled.bindings);
+    return this.groupValueItems(
+      query.groupBy,
+      query.groupSort,
+      [compiled.sql],
+      compiled.bindings,
+      ctx.timeZone,
+    );
   }
 
   /** 条件ごとの一致件数を1回の走査で数える。入力と同じ順で返す */
@@ -558,22 +565,44 @@ export class WorkQueryRepository {
     return compiled.map((_, index) => row[`c${index}`]!);
   }
 
+  /** 追加年の CASE 式。ライブラリ全体の最古〜最新の追加日から年の境を作る。作品が無ければ null */
+  private addedYearCase(timeZone: string): { sql: string; bindings: string[] } | null {
+    const range = this.db.sqlite
+      .query(
+        `SELECT MIN(work_states.added_at) AS minAddedAt, MAX(work_states.added_at) AS maxAddedAt ${WORKS_QUERY_FROM}`,
+      )
+      .get() as { minAddedAt: string | null; maxAddedAt: string | null };
+    if (range.minAddedAt === null || range.maxAddedAt === null) return null;
+    const buckets = yearBuckets(range.minAddedAt, range.maxAddedAt, timeZone);
+    const [oldest, ...newer] = buckets;
+    if (oldest === undefined) return null;
+    const latestFirst = newer.reverse();
+    if (latestFirst.length === 0) return { sql: "?", bindings: [oldest.year] };
+    return {
+      sql: `CASE ${latestFirst.map(() => "WHEN work_states.added_at >= ? THEN ?").join(" ")} ELSE ? END`,
+      bindings: [...latestFirst.flatMap((b) => [b.startIso, b.year]), oldest.year],
+    };
+  }
+
   private groupValueItems(
     groupBy: GroupBy,
     groupSort: GroupSortId,
     conditions: string[],
     bindings: Array<string | number>,
+    timeZone: string,
   ): GroupValueItem[] {
     const filterWhere = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
     let rows: unknown[];
 
     if (groupBy.kind === "addedYear") {
+      const year = this.addedYearCase(timeZone);
+      if (year === null) return [];
       rows = this.db.sqlite
         .query(
           groupValueSql(
             `
-            SELECT substr(work_states.added_at, 1, 4) AS value,
+            SELECT ${year.sql} AS value,
                    works.id AS work_id,
                    work_states.added_at AS added_at,
                    work_states.last_played_at AS last_played_at,
@@ -581,14 +610,14 @@ export class WorkQueryRepository {
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
                    works.cover_height AS cover_height,
-                   substr(work_states.added_at, 1, 4) AS sort_key
+                   ${year.sql} AS sort_key
             ${WORKS_QUERY_FROM}
             ${filterWhere}
           `,
             groupSort,
           ),
         )
-        .all(...bindings);
+        .all(...year.bindings, ...year.bindings, ...bindings);
     } else if (groupBy.kind === "tag") {
       rows = this.db.sqlite
         .query(

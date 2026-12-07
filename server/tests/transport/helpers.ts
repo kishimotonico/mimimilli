@@ -14,9 +14,14 @@ export type FixtureTransportServer = {
 
 export function serveFixtureTransport(
   adapter: DataAdapter = createFixtureAdapter(),
-  options: CreateAppOptions = {},
+  options: Omit<CreateAppOptions, "timeZone"> = {},
 ): FixtureTransportServer {
-  const { app, server } = serveMimimilli({ adapter, port: 0, appOptions: options });
+  const { app, server } = serveMimimilli({
+    adapter,
+    port: 0,
+    timeZone: "UTC",
+    appOptions: options,
+  });
   return {
     app: withDefaultHost(app),
     server,

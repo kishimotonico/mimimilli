@@ -61,7 +61,7 @@ export const SMART_FOLDER_TEMPLATES: readonly SmartFolderTemplate[] = [
   {
     id: "added",
     name: "最近追加",
-    condition: and({ type: "added", withinDays: 30 }),
+    condition: and({ type: "added", op: "within", days: 30 }),
     sort: "added-desc",
     groupBy: null,
     groupSort: null,

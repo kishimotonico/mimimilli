@@ -179,11 +179,11 @@ async function main(): Promise<void> {
 
   const countConditions: Condition[] = [
     { type: "and", children: [{ type: "played" }] },
-    { type: "and", children: [{ type: "added", withinDays: 30 }] },
+    { type: "and", children: [{ type: "added", op: "within", days: 30 }] },
     { type: "and", children: [{ type: "bookmarked" }] },
     { type: "and", children: [{ type: "hasError" }] },
   ];
-  const ctx = { now: Date.now() };
+  const ctx = { now: Date.now(), timeZone: "UTC" };
   const emptyCondition: Condition = { type: "and", children: [] };
   const cvCondition: Condition = {
     type: "and",

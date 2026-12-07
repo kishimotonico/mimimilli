@@ -7,7 +7,7 @@ import { createWorkRepos, makeWork, upsertTestWork } from "../helpers/workTestUt
 import { makeTestScope } from "../helpers/testDirectory.ts";
 
 const and = (): Condition => ({ type: "and", children: [] });
-const ctx = { now: Date.parse("2026-06-15T12:00:00.000Z") };
+const ctx = { now: Date.parse("2026-06-15T12:00:00.000Z"), timeZone: "UTC" };
 
 function seedWorks(count: number) {
   const scope = makeTestScope();

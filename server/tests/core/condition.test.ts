@@ -97,7 +97,7 @@ test("グループの値の検証・述語・チップは1か所の規則で決�
 });
 
 test("createMatcher は長さ不明・未再生・基準時刻ちょうどを意味表どおりに扱う", () => {
-  const ctx = { now: NOW };
+  const ctx = { now: NOW, timeZone: "UTC" };
   const matches = (condition: Condition, work: WorkSummary) => createMatcher(condition, ctx)(work);
   const unknown = makeWorkSummary({ totalDurationSec: null, lastPlayedAt: null });
   const edge = makeWorkSummary({
@@ -110,10 +110,13 @@ test("createMatcher は長さ不明・未再生・基準時刻ちょうどを意
   assert.equal(matches({ type: "not", child: lte }, unknown), true);
   assert.equal(matches(lte, edge), true);
   assert.equal(matches({ type: "played" }, unknown), false);
-  assert.equal(matches({ type: "played", withinDays: 7 }, edge), true);
-  assert.equal(matches({ type: "played", withinDays: 7 }, unknown), false);
-  assert.equal(matches({ type: "added", withinDays: 30 }, edge), true);
-  assert.equal(matches({ type: "added", withinDays: 29 }, edge), false);
+  assert.equal(matches({ type: "played", op: "within", days: 7 }, edge), true);
+  assert.equal(matches({ type: "played", op: "within", days: 7 }, unknown), false);
+  assert.equal(matches({ type: "played", op: "before", days: 7 }, edge), false);
+  assert.equal(matches({ type: "played", op: "before", days: 7 }, unknown), false);
+  assert.equal(matches({ type: "added", op: "within", days: 30 }, edge), true);
+  assert.equal(matches({ type: "added", op: "within", days: 29 }, edge), false);
+  assert.equal(matches({ type: "added", op: "before", days: 29 }, edge), true);
   assert.equal(matches({ type: "or", children: [] }, edge), false);
   assert.equal(matches({ type: "and", children: [] }, edge), true);
 });
@@ -163,6 +166,7 @@ test("queryFolderWorks / queryFolderGroups は条件・グループの値・チ�
   };
   const page = await queryFolderWorks(
     adapter,
+    "UTC",
     folder,
     parseSmartFolderWorksRequest({ sort: "random", seed: "5", group: "a", tags: [] }),
   );
@@ -173,6 +177,7 @@ test("queryFolderWorks / queryFolderGroups は条件・グループの値・チ�
 
   const groups = await queryFolderGroups(
     adapter,
+    "UTC",
     folder,
     parseSmartFolderGroupsRequest({
       groupBy: "prefix:cv",
@@ -187,6 +192,7 @@ test("queryFolderWorks / queryFolderGroups は条件・グループの値・チ�
   await assert.rejects(
     queryFolderWorks(
       adapter,
+      "UTC",
       { name: folder.name, condition: folder.condition, groupBy: null },
       parseSmartFolderWorksRequest({ sort: "id-asc", group: "a", tags: [] }),
     ),
@@ -203,7 +209,7 @@ test("グループの値は正規化し、不正なら 400 にする", async () 
     groupBy: { kind: "prefix", prefix: "cv" } as const,
   };
   // 値の trim・正規化はタグと同じ（前後に空白のある " a " が、正規形の "a" と一致する）
-  const page = await queryFolderWorks(adapter, cv, { ...request, group: " a " });
+  const page = await queryFolderWorks(adapter, "UTC", cv, { ...request, group: " a " });
   assert.deepEqual(
     page.items.map((item) => item.id),
     ["w1"],
@@ -214,7 +220,7 @@ test("グループの値は正規化し、不正なら 400 にする", async () 
     group: string,
   ) => {
     await assert.rejects(
-      queryFolderWorks(adapter, folder, { ...request, group }),
+      queryFolderWorks(adapter, "UTC", folder, { ...request, group }),
       (error) => error instanceof HTTPException && error.status === 400,
     );
   };
@@ -231,6 +237,7 @@ test("グループの値は正規化し、不正なら 400 にする", async () 
   await rejected({ name: cv.name, condition: cv.condition, groupBy: { kind: "addedYear" } }, "25");
   const year = await queryFolderWorks(
     adapter,
+    "UTC",
     { name: cv.name, condition: cv.condition, groupBy: { kind: "addedYear" } },
     { ...request, group: "2026" },
   );

@@ -246,10 +246,25 @@ test("一覧の1行は condition が null だと読めない", () => {
   assert.ok(smartFolderSchema.safeParse({ ...row, condition: and() }).success);
 });
 
-test("withinDays は 36500 日まで", () => {
+test("日数は 36500 日まで", () => {
   for (const type of ["added", "played"] as const) {
-    assert.ok(conditionSchema.safeParse(and({ type, withinDays: 36500 })).success);
-    assert.ok(!conditionSchema.safeParse(and({ type, withinDays: 36501 })).success);
-    assert.ok(!conditionSchema.safeParse(and({ type, withinDays: 1e9 })).success);
+    const days = (n: number) => and({ type, op: "within", days: n } as Condition);
+    assert.ok(conditionSchema.safeParse(days(36500)).success);
+    assert.ok(!conditionSchema.safeParse(days(36501)).success);
+    assert.ok(!conditionSchema.safeParse(days(1e9)).success);
+  }
+});
+
+test("日付の範囲は片方だけを通し、両方空・逆順・実在しない日付・範囲外の年を弾く", () => {
+  for (const type of ["addedRange", "playedRange"]) {
+    const ok = (range: object) => conditionSchema.safeParse(and({ type, ...range } as Condition));
+    assert.ok(ok({ from: "2024-02-29" }).success);
+    assert.ok(ok({ to: "9998-12-31" }).success);
+    assert.ok(ok({ from: "2024-01-01", to: "2024-01-01" }).success);
+    assert.ok(!ok({}).success);
+    assert.ok(!ok({ from: "2024-01-02", to: "2024-01-01" }).success);
+    assert.ok(!ok({ from: "2023-02-29" }).success);
+    assert.ok(!ok({ to: "1969-12-31" }).success);
+    assert.ok(!ok({ from: "2024-1-1" }).success);
   }
 });

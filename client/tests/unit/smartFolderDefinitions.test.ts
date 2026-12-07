@@ -43,7 +43,7 @@ describe("smartFolderDefinitions", () => {
     expect(getSmartFolderIcon(folder(and({ type: "bookmarked" })))).toBe("star");
     expect(getSmartFolderIcon(folder(and({ type: "hasError" })))).toBe("err");
     expect(getSmartFolderIcon(folder(and({ type: "played" })))).toBe("clock");
-    expect(getSmartFolderIcon(folder(and({ type: "added", withinDays: 30 })))).toBe("add");
+    expect(getSmartFolderIcon(folder(and({ type: "added", op: "within", days: 30 })))).toBe("add");
     expect(getSmartFolderIcon(folder(and({ type: "bookmarked" }, { type: "hasError" })))).toBe(
       "funnel",
     );
