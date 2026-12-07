@@ -7,6 +7,8 @@ import type { GroupValueScope } from "../model/useGroupValuesQuery";
 import AddTagButton from "./AddTagButton";
 import SelectedValueChip, { type SelectedGroupValue } from "./SelectedValueChip";
 import TagChip from "./TagChip";
+import { useChipEditor } from "../../../entities/library/ui/chipEditors/useChipEditor";
+import type { EditableField } from "../../../entities/library/ui/chipEditors";
 import type { SaveOp } from "../model/saveSearch";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
@@ -70,41 +72,71 @@ function QueryChipView({
   onRemove,
   onReplaceTag,
 }: QueryChipViewProps) {
+  const modified = isModifiedChip(chip, query, savedQuery);
+  if (chip.field === "tags") {
+    return (
+      <TagChip
+        chip={chip}
+        term={query.tags[chip.side][chip.index]!}
+        side={chip.side}
+        modified={modified}
+        tagPrefixes={tagPrefixes}
+        query={query}
+        definition={savedQuery}
+        onRemove={onRemove}
+        onReplace={onReplaceTag}
+      />
+    );
+  }
+  return (
+    <EditableFieldChip
+      chip={chip as QueryChip & { field: EditableField }}
+      query={query}
+      modified={modified}
+      onRemove={onRemove}
+    />
+  );
+}
+
+/** タグ以外のチップ。本文を押すと、その欄の値だけを直すポップオーバー（ChipEditor）が開く */
+function EditableFieldChip({
+  chip,
+  query,
+  modified,
+  onRemove,
+}: {
+  chip: QueryChip & { field: EditableField };
+  query: LibraryQuery;
+  modified: boolean;
+  onRemove: () => void;
+}) {
+  const editor = useChipEditor(chip.field, query);
   const common = {
-    modified: isModifiedChip(chip, query, savedQuery),
+    modified,
     onRemove,
     removeLabel: `${chip.text}を解除`,
+    open: editor.open,
+    trigger: { ...editor.trigger, label: `${chip.text}（値を直す）` },
   };
+  let body;
   switch (chip.field) {
-    case "tags":
-      return (
-        <TagChip
-          chip={chip}
-          term={query.tags[chip.side][chip.index]!}
-          side={chip.side}
-          modified={common.modified}
-          tagPrefixes={tagPrefixes}
-          query={query}
-          definition={savedQuery}
-          onRemove={onRemove}
-          onReplace={onReplaceTag}
-        />
-      );
     case "keyword":
-      return (
+      body = (
         <Chip variant="label" icon={I.search} {...common}>
           <ChipSegments segments={chip.segments} head={false} />
         </Chip>
       );
+      break;
     case "extra":
-      return (
+      body = (
         <Chip variant="operator" cell="条件式" maxWidth="expression" {...common}>
           <ChipSegments segments={chip.segments} head={false} />
         </Chip>
       );
+      break;
     case "added":
     case "lastPlayed":
-      return (
+      body = (
         <Chip
           variant="label"
           maxWidth={
@@ -115,17 +147,25 @@ function QueryChipView({
           <ChipSegments segments={chip.segments} head />
         </Chip>
       );
+      break;
     default:
-      return (
+      body = (
         <Chip variant="label" {...common}>
           <ChipSegments segments={chip.segments} head />
         </Chip>
       );
   }
+  return (
+    <>
+      {body}
+      {editor.popup}
+    </>
+  );
 }
 
 function chipKey(chip: QueryChip, query: LibraryQuery): string {
-  if (chip.field !== "tags") return `${chip.field}:${chip.text}`;
+  // タグ以外は欄ごとに1つのチップ。値が変わってもチップを作り直さない（ポップオーバーが開いたまま値を直せる）
+  if (chip.field !== "tags") return chip.field;
   return `${chip.side}:${termKey(query.tags[chip.side][chip.index]!)}`;
 }
 

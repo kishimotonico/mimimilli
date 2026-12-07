@@ -3,7 +3,7 @@
 /** 年の値の形。範囲は isYearValue で確かめる */
 export const YEAR_VALUE_PATTERN = /^\d{4}$/;
 
-const MIN_YEAR = 1970;
+export const MIN_YEAR = 1970;
 /** 範囲の終わりの翌日・年の翌年の1月1日が4桁の年に収まる上限 */
 const MAX_YEAR = 9998;
 

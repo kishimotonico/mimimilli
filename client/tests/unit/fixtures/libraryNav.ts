@@ -36,6 +36,7 @@ export function buildNavActions(): LibraryActions {
     placeTag: vi.fn(),
     replaceTag: vi.fn(),
     clickTag: vi.fn(),
+    editField: vi.fn(() => ({ ok: true as const, changed: false })),
     resetQuery: vi.fn(),
     restoreField: vi.fn(),
     searchInAll: vi.fn(),

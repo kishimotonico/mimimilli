@@ -1,0 +1,192 @@
+// チップのポップオーバー（ChipEditor）。LibraryView と実際のナビゲーションを通して、履歴・効かせる時点・戻し方を確かめる。
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Provider as JotaiProvider, createStore } from "jotai";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_QUERY, type LibraryQuery } from "@mimimilli/shared";
+import LibraryView from "../../src/features/library/ui/LibraryView";
+import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
+import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
+import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
+import { RECENT_VALUES_STORAGE_KEY } from "../../src/entities/library/recentValues";
+import { mockApi } from "../helpers/api";
+import { appShellRoutes } from "../helpers/appShellApi";
+import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
+import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
+import { createSmartFolderQueryClient } from "../helpers/smartFolders";
+
+vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
+  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+}));
+
+beforeEach(() => localStorage.clear());
+afterEach(cleanup);
+
+function renderWithQuery(query: LibraryQuery) {
+  mockApi(
+    appShellRoutes({
+      "POST /api/library/works": () =>
+        buildWorksPage([buildWorkListItem({ id: "a", title: "作品a" })]),
+      "POST /api/library/groups": [],
+    }),
+  );
+  const store = createStore();
+  seedLibraryRoute(store, { folderId: "all", group: null, query });
+  render(
+    <QueryClientProvider client={createSmartFolderQueryClient()}>
+      <JotaiProvider store={store}>
+        <WorkBulkActionsProvider>
+          <LibraryNavigationProvider>
+            <LibraryView dockedBarActive={false} />
+          </LibraryNavigationProvider>
+        </WorkBulkActionsProvider>
+      </JotaiProvider>
+    </QueryClientProvider>,
+  );
+  clearPendingOps(store);
+  return store;
+}
+
+const query = (patch: Partial<LibraryQuery>): LibraryQuery => ({ ...EMPTY_QUERY, ...patch });
+const chipButton = (name: RegExp) => screen.findByRole("button", { name });
+const routeQuery = (store: ReturnType<typeof createStore>) => store.get(libraryRouteAtom).query;
+
+describe("ChipEditor: 日数", () => {
+  it("「追加日: 30日以内」を 7 にして Enter すると 7日以内になり、履歴が1つだけ積まれて閉じる", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "日以内の日数" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "7");
+    await userEvent.keyboard("{Enter}");
+
+    expect(routeQuery(store)?.added).toEqual({ kind: "within", days: 7 });
+    expect(pendingWrites(store)).toEqual(["push"]);
+    expect(await chipButton(/^追加日: 7日以内（値を直す）/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("radiogroup")).toBeNull());
+  });
+
+  it("開いている間は、1回目に効かせたとき push、2回目からは replace。打っている途中では効かせない", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "日以内の日数" });
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "9");
+    expect(pendingWrites(store)).toEqual([]);
+    await userEvent.tab();
+    expect(pendingWrites(store)).toEqual(["push"]);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "5");
+    await userEvent.keyboard("{Enter}");
+
+    expect(pendingWrites(store)).toEqual(["push", "replace"]);
+    expect(routeQuery(store)?.added).toEqual({ kind: "within", days: 5 });
+  });
+
+  it("日本語入力の変換確定の Enter（isComposing）では効かせない", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "日以内の日数" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "7");
+
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true, keyCode: 229 });
+
+    expect(pendingWrites(store)).toEqual([]);
+    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+  });
+
+  it("閉じると、打ちかけの値を効かせ、最近使った値に記録する", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "日以内の日数" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "12");
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(routeQuery(store)?.added).toEqual({ kind: "within", days: 12 }));
+    const recent = JSON.parse(localStorage.getItem(RECENT_VALUES_STORAGE_KEY)!);
+    expect(recent.added).toEqual([{ kind: "within", days: 12 }]);
+  });
+});
+
+describe("ChipEditor: 長さ", () => {
+  it("下限 > 上限は効かせず枠を danger にし、開いたまま。そのまま閉じると開く前の値に戻る", async () => {
+    const store = renderWithQuery(query({ duration: { minMin: null, maxMin: 30 } }));
+    await userEvent.click(await chipButton(/^長さ: 〜30分（値を直す）/));
+    const min = await screen.findByRole("textbox", { name: "下限" });
+
+    await userEvent.type(min, "40");
+    await userEvent.keyboard("{Enter}");
+
+    expect(min).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("textbox", { name: "上限" })).toHaveAttribute("aria-invalid", "true");
+    expect(pendingWrites(store)).toEqual([]);
+    expect(screen.getByRole("textbox", { name: "下限" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "下限" })).toBeNull());
+    expect(routeQuery(store)?.duration).toEqual({ minMin: null, maxMin: 30 });
+    expect(pendingWrites(store)).toEqual([]);
+    expect(await chipButton(/^長さ: 〜30分（値を直す）/)).toBeInTheDocument();
+  });
+
+  it("片方だけなら以上・以下。両方入れれば範囲になる", async () => {
+    const store = renderWithQuery(query({ duration: { minMin: null, maxMin: 30 } }));
+    await userEvent.click(await chipButton(/^長さ: 〜30分（値を直す）/));
+    await userEvent.type(await screen.findByRole("textbox", { name: "下限" }), "10");
+    await userEvent.keyboard("{Enter}");
+
+    expect(routeQuery(store)?.duration).toEqual({ minMin: 10, maxMin: 30 });
+  });
+});
+
+describe("ChipEditor: ほかの欄", () => {
+  it("お気に入りは「なし」を押すと効かせて閉じる", async () => {
+    const store = renderWithQuery(query({ bookmarked: true }));
+    await userEvent.click(await chipButton(/^お気に入り: あり（値を直す）/));
+
+    await userEvent.click(await screen.findByRole("button", { name: "なし" }));
+
+    expect(routeQuery(store)?.bookmarked).toBe(false);
+    expect(pendingWrites(store)).toEqual(["push"]);
+  });
+
+  it("キーワードは Enter で語を置き換える。- の付いた語は除外", async () => {
+    const store = renderWithQuery(query({ keyword: [{ text: "耳かき", exclude: false }] }));
+    await userEvent.click(await chipButton(/^耳かき（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "キーワード" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "雨 -風");
+    await userEvent.keyboard("{Enter}");
+
+    expect(routeQuery(store)?.keyword).toEqual([
+      { text: "雨", exclude: false },
+      { text: "風", exclude: true },
+    ]);
+  });
+
+  it("条件式は全文を読むだけで、入力を持たない", async () => {
+    renderWithQuery(
+      query({
+        extra: {
+          type: "or",
+          children: [
+            { type: "tag", tag: "a" as never },
+            { type: "tag", tag: "b" as never },
+          ],
+        },
+      }),
+    );
+    await userEvent.click(await chipButton(/^タグ: a or タグ: b（値を直す）/));
+
+    expect(await screen.findByText("タグ: a or タグ: b", { selector: "p" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});

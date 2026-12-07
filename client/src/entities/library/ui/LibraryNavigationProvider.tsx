@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useTransition, type ReactNode } from "react";
 import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useQuery } from "@tanstack/react-query";
-import { tryNormalizeQuery, type TagTerm } from "@mimimilli/shared";
+import { sameQuery, tryNormalizeQuery, type TagTerm } from "@mimimilli/shared";
 import { smartFoldersQueryOptions } from "../../smart-folder/queryOptions";
 import { useToast } from "../../../shared/ui/useToast";
 import {
@@ -123,6 +123,15 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
           return;
         }
         add({ kind: "tag", tag }, "all");
+      },
+      editField: (field, value, history) => {
+        const view = readView();
+        if (view === null) return { ok: false, message: "一覧を読み込み中です" };
+        const result = tryNormalizeQuery({ ...view.query, [field]: value });
+        if (!result.ok) return { ok: false, message: result.message };
+        const changed = !sameQuery(view.query, result.query);
+        if (changed) run(() => setQuery(view.folder.query, result.query, history));
+        return { ok: true, changed };
       },
       resetQuery: () => {
         const view = readView();

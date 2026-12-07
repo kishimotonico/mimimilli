@@ -19,6 +19,7 @@
 @import "./sidebar.css" layer(components);
 @import "./tool-button.css" layer(components);
 @import "./chip.css" layer(components);
+@import "./chip-editor.css" layer(components);
 @import "./work-row.css" layer(components);
 @import "./tag-band.css" layer(components);
 @import "./collage.css" layer(components);

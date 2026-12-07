@@ -7,6 +7,7 @@ import { selectAtom } from "jotai/utils";
 import type {
   GroupSortId,
   KeywordTerm,
+  LibraryQuery,
   NormalizedTag,
   QueryField,
   SortId,
@@ -27,6 +28,9 @@ interface TagClickModifiers {
   metaKey: boolean;
 }
 
+/** editField の結果。changed は検索条件が実際に変わったか（同じ値を効かせても履歴は積まない） */
+export type EditFieldResult = { ok: true; changed: boolean } | { ok: false; message: string };
+
 export interface LibraryActions {
   /** サイドバーからの入り直し。このページで選んだ並びと足した検索条件を捨て、保存どおりで開く */
   openFolder: (folderId: string) => void;
@@ -43,6 +47,12 @@ export interface LibraryActions {
   clickTag: (tag: NormalizedTag, modifiers: TagClickModifiers) => void;
   /** その欄だけを保存の値に戻す（履歴を積む）。0件の案内の「検索語を外す」「絞り込みを外す」が使う */
   restoreField: (field: QueryField) => void;
+  /** チップのポップオーバーが、その欄の値だけを直す。null で欄を外す。shared の正規化に通らなければ理由を返し、何も変えない */
+  editField: <K extends QueryField>(
+    field: K,
+    value: LibraryQuery[K],
+    history: "push" | "replace",
+  ) => EditFieldResult;
   /** 条件と、今いるページのソート（作品一覧は作品のソート、値一覧は値のソート）を保存どおりに戻す（履歴を積む）。「戻す」が使う */
   resetQuery: () => void;
   searchInAll: () => void;

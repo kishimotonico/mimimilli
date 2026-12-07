@@ -1,0 +1,281 @@
+/* チップのポップオーバー（ChipEditor）と、縦の選択肢（shared/ui/ChoiceList）。色はトークン経由 */
+
+.mll-ce {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  color: var(--ink-0);
+}
+.mll-ce__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
+.mll-ce__unit {
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+
+.mll-ce__input {
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-1);
+  color: var(--ink-0);
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  outline: none;
+}
+.mll-ce__input::placeholder {
+  color: var(--ink-2);
+}
+.mll-ce__input:focus {
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--acc-soft);
+}
+.mll-ce__input.is-num {
+  width: 52px;
+  padding: 0 6px;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.mll-ce__input.is-wide {
+  flex: 1 1 180px;
+  width: 100%;
+}
+.mll-ce__input[aria-invalid="true"],
+.mll-datefield[data-invalid="true"] {
+  border-color: var(--state-danger);
+}
+.mll-ce__input[aria-invalid="true"]:focus {
+  border-color: var(--state-danger);
+  box-shadow: none;
+}
+
+.mll-ce__message {
+  margin: 0;
+  color: var(--state-danger);
+  font-size: var(--fs-control);
+}
+
+.mll-ce__flags {
+  display: flex;
+  gap: 4px;
+}
+.mll-ce__flag {
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-1);
+  color: var(--ink-1);
+}
+.mll-ce__flag:hover {
+  background: var(--paper-2);
+  color: var(--ink-0);
+}
+.mll-ce__flag[aria-pressed="true"] {
+  border-color: var(--acc-line);
+  background: var(--acc-soft);
+  color: var(--acc-ink);
+  font-weight: 600;
+}
+
+.mll-ce__sentence {
+  margin: 0;
+  max-width: 340px;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mll-ce__recent {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  color: var(--ink-2);
+}
+.mll-ce__recent-item {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--paper-2);
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.mll-ce__recent-item:hover {
+  background: var(--paper-3);
+  color: var(--ink-0);
+}
+
+/* ChoiceList */
+.mll-choice {
+  display: grid;
+  gap: 2px;
+}
+.mll-choice__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 30px;
+  color: var(--ink-1);
+}
+.mll-choice__row.is-selected {
+  color: var(--ink-0);
+}
+.mll-choice__radio {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper-1);
+}
+.mll-choice__radio:hover {
+  border-color: var(--ink-2);
+}
+.mll-choice__row.is-selected .mll-choice__radio {
+  border: 4px solid var(--acc);
+}
+.mll-choice__body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.mll-choice__body.is-button {
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+/* 選ばれていない行の入力は薄くする（値は残る） */
+.mll-choice__row:not(.is-selected) .mll-ce__input,
+.mll-choice__row:not(.is-selected) .mll-datefield {
+  color: var(--ink-2);
+  background: var(--paper-2);
+}
+
+/* 日付の入力（テキスト + カレンダーのボタン） */
+.mll-datefield {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-1);
+}
+.mll-datefield:focus-within {
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--acc-soft);
+}
+.mll-datefield[data-invalid="true"]:focus-within {
+  border-color: var(--state-danger);
+  box-shadow: none;
+}
+.mll-datefield input {
+  width: 92px;
+  height: 100%;
+  padding: 0 4px 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  outline: none;
+}
+.mll-datefield input::placeholder {
+  color: var(--ink-2);
+}
+.mll-datefield__cal {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 100%;
+  color: var(--ink-2);
+}
+.mll-datefield__cal:hover {
+  color: var(--ink-0);
+}
+
+/* カレンダー */
+.mll-cal {
+  min-width: 232px;
+  padding: 8px;
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  color: var(--ink-1);
+}
+.mll-cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.mll-cal__nav,
+.mll-cal__title {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  color: var(--ink-1);
+}
+.mll-cal__nav:hover,
+.mll-cal__title:hover {
+  background: var(--paper-2);
+  color: var(--ink-0);
+}
+.mll-cal__title {
+  font-weight: 600;
+  color: var(--ink-0);
+}
+.mll-cal table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.mll-cal th {
+  height: 24px;
+  color: var(--ink-2);
+  font-weight: 500;
+  font-size: var(--fs-control);
+}
+.mll-cal td {
+  padding: 1px;
+  text-align: center;
+}
+.mll-cal__cell {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ink-0);
+}
+.mll-cal__cell:hover {
+  background: var(--paper-2);
+}
+.mll-cal__cell[data-outside-range],
+.mll-cal__cell[data-disabled] {
+  color: var(--ink-3);
+}
+.mll-cal__cell[data-today] {
+  border: 1px solid var(--line-strong);
+}
+.mll-cal__cell[data-selected] {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--paper-1);
+}
+.mll-cal__cell[data-focus]:not([data-selected]) {
+  background: var(--acc-soft);
+}

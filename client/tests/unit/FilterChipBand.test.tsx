@@ -10,6 +10,11 @@ import { buildGroupValueItem } from "../helpers/builders";
 import { queryOf } from "../helpers/queries";
 import { createTestQueryClient } from "../helpers/render";
 
+import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
+
+const NAV = { state: buildReadyState(), actions: buildNavActions() };
+
 let api: ApiMock;
 
 beforeEach(() => {
@@ -42,25 +47,27 @@ function renderFilterChipBand(
   const queryClient = createTestQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
-      <FilterChipBand
-        tagPrefixes={[]}
-        savedQuery={EMPTY_QUERY}
-        query={{
-          ...queryOf({ tags: ["cv/藤田茜", "サークル/月白製作所"], none: ["ASMR"], q: "雨" }),
-          bookmarked: true,
-          duration: { minMin: 20, maxMin: null },
-        }}
-        groupValueScope={{
-          query: { ...EMPTY_QUERY, bookmarked: true },
-          definition: EMPTY_QUERY,
-          group: null,
-        }}
-        onPlaceTag={() => {}}
-        onReplaceTag={() => {}}
-        onRemoveChip={() => {}}
-        worksTotal={worksTotal}
-        {...overrides}
-      />
+      <LibraryNavigationStub {...NAV}>
+        <FilterChipBand
+          tagPrefixes={[]}
+          savedQuery={EMPTY_QUERY}
+          query={{
+            ...queryOf({ tags: ["cv/藤田茜", "サークル/月白製作所"], none: ["ASMR"], q: "雨" }),
+            bookmarked: true,
+            duration: { minMin: 20, maxMin: null },
+          }}
+          groupValueScope={{
+            query: { ...EMPTY_QUERY, bookmarked: true },
+            definition: EMPTY_QUERY,
+            group: null,
+          }}
+          onPlaceTag={() => {}}
+          onReplaceTag={() => {}}
+          onRemoveChip={() => {}}
+          worksTotal={worksTotal}
+          {...overrides}
+        />
+      </LibraryNavigationStub>
     </QueryClientProvider>,
   );
 }
@@ -367,17 +374,19 @@ describe("FilterChipBand の保存の操作の畳み", () => {
     const { rerender } = renderFilterChipBand(1, { save: SAVE });
     const bar = (total: number, query = EMPTY_QUERY) => (
       <QueryClientProvider client={createTestQueryClient()}>
-        <FilterChipBand
-          tagPrefixes={[]}
-          savedQuery={EMPTY_QUERY}
-          query={query}
-          groupValueScope={{ query, definition: EMPTY_QUERY, group: null }}
-          onPlaceTag={() => {}}
-          onReplaceTag={() => {}}
-          onRemoveChip={() => {}}
-          worksTotal={total}
-          save={SAVE}
-        />
+        <LibraryNavigationStub {...NAV}>
+          <FilterChipBand
+            tagPrefixes={[]}
+            savedQuery={EMPTY_QUERY}
+            query={query}
+            groupValueScope={{ query, definition: EMPTY_QUERY, group: null }}
+            onPlaceTag={() => {}}
+            onReplaceTag={() => {}}
+            onRemoveChip={() => {}}
+            worksTotal={total}
+            save={SAVE}
+          />
+        </LibraryNavigationStub>
       </QueryClientProvider>
     );
 
