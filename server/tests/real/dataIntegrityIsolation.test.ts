@@ -178,7 +178,7 @@ test("HTTP smart folder は壊れた作品を除外する", async () => {
     createdAt: "2026-07-19T00:00:00.000Z",
   })!;
   const adapter = fileAdapter(directory);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const res = await app.request(`/api/smart-folders/${folder.id}/works?sort=id-asc`);
   assert.equal(res.status, 200);
   const body = (await res.json()) as {
@@ -210,7 +210,7 @@ test("GET /api/works は不正な status の作品を除外し、診断のデー
   refreshIntegrity(db);
   user.setUserSetting("root_folder", "/library");
   const adapter = fileAdapter(directory);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
   assert.equal(res.status, 200);
   const body = (await res.json()) as {
@@ -239,7 +239,7 @@ test("データ不整合の作品名が文字列でなくても診断は読め�
   db.sqlite.run("UPDATE main.works SET title = X'00FF' WHERE id = ?", [badId]);
   refreshIntegrity(db);
   user.setUserSetting("root_folder", "/library");
-  const app = createApp(fileAdapter(directory));
+  const app = createApp(fileAdapter(directory), { timeZone: "UTC" });
   const res = await app.request("/api/scan/diagnostics");
   assert.equal(res.status, 200);
   assert.deepEqual((await res.json()).dataIntegrityWorks, [{ workId: badId, title: null }]);

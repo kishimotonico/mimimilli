@@ -79,7 +79,9 @@ test("POST /api/works/unregister-missing: fixtureアダプタでmissingのみを
     { ...baseWork, id: "error-1", status: "error" },
     ...missingIds.map((id) => ({ ...baseWork, id, status: "missing" }) as WorkSummary),
   ];
-  const app = createApp(createFixtureAdapter({ works: works.map(folderFixtureWork) }));
+  const app = createApp(createFixtureAdapter({ works: works.map(folderFixtureWork) }), {
+    timeZone: "UTC",
+  });
   await assertMissingBulkDeleteContract(app, { missing: missingIds, error: "error-1", ok: "ok-1" });
 });
 
@@ -92,7 +94,7 @@ test("POST /api/works/unregister-missing: realアダプタでmissingのみを一
   const adapter = directory.own(
     createTestRealAdapter({ database: { kind: "files", catalogPath, userPath } }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   mkdirSync(root, { recursive: true });
   await configureRoot(adapter, root);
 
@@ -138,7 +140,7 @@ test("POST /api/works/unregister-missing: 解除の直前に missing でなく�
   const adapter = directory.own(
     createTestRealAdapter({ database: { kind: "files", catalogPath, userPath } }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   mkdirSync(root, { recursive: true });
   await configureRoot(adapter, root);
 

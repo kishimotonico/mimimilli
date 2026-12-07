@@ -116,7 +116,7 @@ async function assertCandidatesUnscannedThenScanned(adapter: DataAdapter, app: A
 
 test("fixture: 診断は5種類をスキャンを待たずに返し、ライブラリの一覧と一致する", async () => {
   const adapter = createFixtureAdapter({ scenario: "needs-attention" });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const diagnostics = await diagnosticsOf(app);
     assert.equal(diagnostics.identityConflicts.length, 1);
@@ -142,7 +142,7 @@ test("fixture: 診断は5種類をスキャンを待たずに返し、ライブ�
 
 test("fixture: 候補一覧は未スキャンと0件を区別し、記録は完了時刻と更新済みだけ", async () => {
   const adapter = createFixtureAdapter({ scenario: "new-work" });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     await assertCandidatesUnscannedThenScanned(adapter, app);
   } finally {
@@ -157,7 +157,7 @@ test("real: 診断は行方不明をすべて返し、ライブラリの一覧�
   writeWork(root, "b", ID_B, "作品B");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, root);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     await runScan(adapter);
     assert.deepEqual((await diagnosticsOf(app)).missingWorks, []);
@@ -192,7 +192,7 @@ test("real: 候補一覧は未スキャンと0件を区別し、記録は完了�
   writeWork(root, "a", ID_A, "作品A");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, root);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     await assertCandidatesUnscannedThenScanned(adapter, app);
   } finally {
@@ -246,7 +246,7 @@ test(
     };
     const restarted = directory.own(createRealAdapter(adapterOptions));
     await configureRoot(restarted, root);
-    const app = createApp(restarted);
+    const app = createApp(restarted, { timeZone: "UTC" });
     try {
       assert.deepEqual((await diagnosticsOf(app)).unreadablePaths, ["locked"]);
       await waitForScan(app);
@@ -280,7 +280,7 @@ test("real: 読めない作品は、要対応のデータ不整合とライブ�
       dlsiteCache: { path: join(directory.path, "dlsite-cache.sqlite") },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const diagnostics = await diagnosticsOf(app);
     assert.deepEqual(
@@ -345,7 +345,7 @@ test("real: rootの外を指す行方不明の作品は previousPath が null �
       dlsiteCache: { path: join(directory.path, "dlsite-cache.sqlite") },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const diagnostics = await diagnosticsOf(app);
     const byId = new Map(diagnostics.missingWorks.map((work) => [work.workId, work.previousPath]));

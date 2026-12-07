@@ -157,7 +157,7 @@ test("rootフォルダー消失後の候補登録はCandidatePoolChangedError(40
   // 外付けドライブのアンマウント等を模して、スキャン後にrootごと消す
   rmSync(root, { recursive: true, force: true });
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request("/api/scan/candidates/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -262,7 +262,7 @@ test("スキャン候補の親登録は配下の子作品がある場合に失�
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, root);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const childRes = await app.request("/api/works", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -12,7 +12,6 @@
 //                             ("default" | "empty" | "new-work" | "errors"、省略時 "default")
 //   MIMIMILLI_MOCK_DLSITE_FETCH_DELAY_MS … fixture アダプタのDLsite取得の遅延（ミリ秒）
 //   MIMIMILLI_STATIC_DIR    … client/dist 等の静的配信ルート（未設定ならAPIのみ）
-import { resolveServerTimeZone } from "./lib/timeZone.ts";
 import { resolve } from "node:path";
 import { createFixtureAdapter } from "./adapters/fixture/index.ts";
 import { resolveDataPaths } from "./adapters/real/dataRoot.ts";
@@ -35,6 +34,7 @@ import { createShutdownHandler, performGracefulShutdown } from "./serverLifecycl
 import { resolveServerConfig, type ServerConfig } from "./serverConfig.ts";
 import { serveMimimilli } from "./serve.ts";
 import { buildStartupLogProperties } from "./lib/startupLog.ts";
+import { resolveServerTimeZone } from "./lib/timeZone.ts";
 
 const config = resolveServerConfig();
 const dataPaths = config.adapterKind === "real" ? resolveDataPaths() : undefined;

@@ -27,6 +27,7 @@ export function buildGroupValues(
           timeZone,
         )
       : [];
+  if (groupBy.kind === "addedYear" && buckets.length === 0) return [];
   for (const work of works) {
     if (groupBy.kind === "addedYear") {
       addMember(yearOf(buckets, work.addedAt), work);

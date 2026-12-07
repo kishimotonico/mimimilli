@@ -63,7 +63,7 @@ const fixtureHarness: HarnessFactory = async (t) => {
   const adapter = createFixtureAdapter({ rootRebuildStepMs: 1 });
   const harness: Harness = {
     adapter,
-    app: createApp(adapter),
+    app: createApp(adapter, { timeZone: "UTC" }),
     oldRoot: "/library",
     newRoot: "/library/dlsite/夜想曲スタジオ",
     unreadableRoot: FIXTURE_UNREADABLE_ROOT,
@@ -71,7 +71,7 @@ const fixtureHarness: HarnessFactory = async (t) => {
     droppedWorkId: "RJ501003",
     async restart() {
       await harness.app.shutdown();
-      harness.app = createApp(adapter);
+      harness.app = createApp(adapter, { timeZone: "UTC" });
     },
   };
   t.after(() => harness.app.shutdown());
@@ -109,7 +109,7 @@ const realHarness: HarnessFactory = async (t) => {
   let adapter = openAdapter();
   const harness: Harness = {
     adapter,
-    app: createApp(adapter),
+    app: createApp(adapter, { timeZone: "UTC" }),
     oldRoot: realpathSync(oldRoot),
     newRoot: realpathSync(newRoot),
     unreadableRoot: realpathSync(unreadableRoot),
@@ -120,7 +120,7 @@ const realHarness: HarnessFactory = async (t) => {
       await adapter.close();
       adapter = openAdapter();
       harness.adapter = adapter;
-      harness.app = createApp(adapter);
+      harness.app = createApp(adapter, { timeZone: "UTC" });
     },
   };
   t.after(async () => {
@@ -361,7 +361,7 @@ for (const [kind, createHarness] of harnesses) {
 
 test("fixture: 開始時に実行中のscanジョブを取り消し、再設定中は開始要求を409 conflictで拒否する", async (t) => {
   const adapter = createFixtureAdapter({ rootRebuildStepMs: 20 });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   t.after(() => app.shutdown());
   const scan = await app.request("/api/scan", { method: "POST" });
   assert.equal(scan.status, 202);
@@ -383,6 +383,7 @@ test("fixture: 開始時に実行中のscanジョブを取り消し、再設定�
 test("fixture: root-reconfiguration-failed シナリオは失敗状態で起動し、旧rootへの再試行で作品が戻る", async (t) => {
   const app = createApp(
     createFixtureAdapter({ scenario: "root-reconfiguration-failed", rootRebuildStepMs: 1 }),
+    { timeZone: "UTC" },
   );
   t.after(() => app.shutdown());
   const state = await getState(app);

@@ -94,7 +94,7 @@ async function waitForTerminal(
 }
 
 test("POST /scan はbody省略で202を返し、full:trueも受け付ける", async () => {
-  const app = createApp(createFixtureAdapter({ scenario: "new-work" }));
+  const app = createApp(createFixtureAdapter({ scenario: "new-work" }), { timeZone: "UTC" });
   const noBody = await app.request("/api/scan", { method: "POST" });
   assert.equal(noBody.status, 202);
   await waitForTerminal(app, (await noBody.json()).job.id);
@@ -109,7 +109,7 @@ test("POST /scan はbody省略で202を返し、full:trueも受け付ける", as
 });
 
 test("POST /scan は不正なbodyを400で拒否する", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const res = await app.request("/api/scan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -120,7 +120,7 @@ test("POST /scan は不正なbodyを400で拒否する", async () => {
 });
 
 test("POST /scan は壊れたJSON・nullは400、非JSON bodyは415で拒否する", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const broken = await app.request("/api/scan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -151,7 +151,7 @@ test("POST /scan は壊れたJSON・nullは400、非JSON bodyは415で拒否す�
 });
 
 test("POST /scan は202とLocationを即時返し、完了状態はjobから取得できる", async () => {
-  const app = createApp(createFixtureAdapter({ scenario: "new-work" }));
+  const app = createApp(createFixtureAdapter({ scenario: "new-work" }), { timeZone: "UTC" });
   const { id, location } = await start(app);
   assert.equal(location, `/api/scan/${id}`);
   const job = await waitForTerminal(app, id);
@@ -160,7 +160,7 @@ test("POST /scan は202とLocationを即時返し、完了状態はjobから取�
 });
 
 test("active jobは409でsnapshotを返し、終了後はactiveが204になる", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const { id } = await start(app);
   const conflict = await app.request("/api/scan", { method: "POST" });
   assert.equal(conflict.status, 409);
@@ -170,7 +170,7 @@ test("active jobは409でsnapshotを返し、終了後はactiveが204になる",
 });
 
 test("GET /scan/last は未スキャンなら finishedAt が null の空の記録、完了後は今回の記録を返す", async () => {
-  const app = createApp(createFixtureAdapter({ scenario: "new-work" }));
+  const app = createApp(createFixtureAdapter({ scenario: "new-work" }), { timeZone: "UTC" });
   const empty = await app.request("/api/scan/last");
   assert.equal(empty.status, 200);
   assert.deepEqual(await empty.json(), {
@@ -211,7 +211,7 @@ test("GET /scan/last は未スキャンなら finishedAt が null の空の記�
 });
 
 test("候補から追加した作品は、スキャンで自動登録された作品とともに記録の新規作品に入る", async () => {
-  const app = createApp(createFixtureAdapter({ scenario: "new-work" }));
+  const app = createApp(createFixtureAdapter({ scenario: "new-work" }), { timeZone: "UTC" });
   await waitForTerminal(app, (await start(app)).id);
   const registered = await app.request("/api/scan/candidates/register", {
     method: "POST",
@@ -280,7 +280,7 @@ test("job scoped SSEは接続時に現在snapshotをstateで1件送り、以後�
 });
 
 test("終了済みjobへの接続は終端snapshotのstateを1件送って閉じる", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const { id } = await start(app);
   const terminal = await waitForTerminal(app, id);
 
@@ -312,7 +312,7 @@ test("subscribeはsnapshot取得と購読を1手で行い、直後の完了を�
 });
 
 test("SSE subscriberが切断してもjobは継続する", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const { id } = await start(app);
   const stream = await app.request(`/api/scan/${id}/events`);
   const reader = stream.body!.getReader();
@@ -322,7 +322,7 @@ test("SSE subscriberが切断してもjobは継続する", async () => {
 });
 
 test("DELETE /scan/:id は取消を要求し、終了済みjobには冪等", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const { id } = await start(app);
   const cancelling = await app.request(`/api/scan/${id}`, { method: "DELETE" });
   assert.equal(cancelling.status, 200);
@@ -387,7 +387,7 @@ test("app.shutdown は実行中スキャンの完了後に解決する", async (
         );
       }),
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const { id } = await start(app);
   await started;
 
@@ -400,7 +400,7 @@ test("app.shutdown は実行中スキャンの完了後に解決する", async (
 });
 
 test("unknown jobは404", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   assert.equal((await app.request("/api/scan/missing")).status, 404);
   assert.equal((await app.request("/api/scan/missing/events")).status, 404);
 });
@@ -419,7 +419,9 @@ test("同期的に重いadapterでもPOST応答のcall stackではscanを開始�
       return Promise.resolve(scanExecutionOf(emptyResult));
     },
   } satisfies DataAdapter;
-  const response = await createApp(adapter).request("/api/scan", { method: "POST" });
+  const response = await createApp(adapter, { timeZone: "UTC" }).request("/api/scan", {
+    method: "POST",
+  });
   assert.equal(response.status, 202);
   assert.equal(scanStarted, false);
 });

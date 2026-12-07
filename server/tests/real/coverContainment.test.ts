@@ -19,7 +19,7 @@ async function setup() {
   const lib = makeSampleLibrary();
   const outside = makeTestDirectory("cover-containment-outside");
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   const works = (await (

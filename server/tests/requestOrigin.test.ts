@@ -238,7 +238,7 @@ contract("本文なしの任意ボディrouteは通る", async (harness) => {
 contract("静的配信にもHost検証が効く", async (harness) => {
   const dir = makeTestDirectory("origin").path;
   writeFileSync(join(dir, "index.html"), "<!doctype html><body>app</body>");
-  const app = createApp(harness.adapter, { staticDir: dir });
+  const app = createApp(harness.adapter, { timeZone: "UTC", staticDir: dir });
   try {
     const evil = await app.request("/", { headers: { Host: "evil.example" } });
     assert.equal(evil.status, 403);

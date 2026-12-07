@@ -95,7 +95,7 @@ test("スキャン完了・候補登録・作品登録3経路・root再設定の
       }),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   await scanToCompletion(app);
@@ -155,7 +155,7 @@ test("スキャン完了・候補登録・作品登録3経路・root再設定の
 
 test("スキャン完了・root再設定でDLsite取得ジョブが作られない（fixture）", async (t) => {
   const adapter = createFixtureAdapter({ scenario: "new-work", rootRebuildStepMs: 1 });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   t.after(() => app.shutdown());
 
   await scanToCompletion(app);
@@ -208,7 +208,7 @@ async function setupApplyAdapter(options: { coverFails?: boolean; clock?: () => 
       }),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   await scanToCompletion(app);
   return { app, adapter, calls, root };

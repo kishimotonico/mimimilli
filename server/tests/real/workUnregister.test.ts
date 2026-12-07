@@ -73,7 +73,7 @@ async function setupRegisteredWork() {
   writeFileSync(join(folder, "readme.txt"), "notes");
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const createRes = await app.request("/api/works", {
@@ -156,7 +156,7 @@ test("DELETE /works/:id: 存在しない作品IDは 404", async () => {
   mkdirSync(root, { recursive: true });
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const res = await app.request("/api/works/00000000-0000-4000-8000-000000000000", {
@@ -171,7 +171,7 @@ test("DELETE /works/:id: 不正な作品IDは 404", async () => {
   mkdirSync(root, { recursive: true });
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const res = await app.request("/api/works/not-a-valid-id", { method: "DELETE" });
@@ -254,7 +254,7 @@ test("unregisterWork: DB削除失敗時に退避したメタ正本を復元す�
       database: { kind: "files", catalogPath, userPath },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const createRes = await app.request("/api/works", {
@@ -302,7 +302,7 @@ test("unregisterWork: catalog削除後のuser削除失敗時はメタを復元�
       database: { kind: "files", catalogPath, userPath },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const createRes = await app.request("/api/works", {
@@ -374,7 +374,7 @@ test("unregisterWork: 退避済みメタのまま再実行するとDB削除後�
       database: { kind: "files", catalogPath, userPath },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const createRes = await app.request("/api/works", {
@@ -419,7 +419,7 @@ test("スキャン: 退避のみ残存（catalogあり）でメタ正本を復�
       database: { kind: "files", catalogPath, userPath },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const createRes = await app.request("/api/works", {
@@ -462,7 +462,7 @@ test("スキャン: 退避のみ残存（catalogなし）で孤児退避ファ�
       database: { kind: "files", catalogPath, userPath },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const createRes = await app.request("/api/works", {
@@ -501,7 +501,7 @@ test("スキャン: 正本と退避の併存では退避を削除し、その後
       database: { kind: "files", catalogPath, userPath },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const createRes = await app.request("/api/works", {
@@ -545,7 +545,7 @@ test(
         database: { kind: "files", catalogPath, userPath },
       }),
     );
-    const app = createApp(adapter);
+    const app = createApp(adapter, { timeZone: "UTC" });
     await configureRoot(adapter, root);
 
     const createRes = await app.request("/api/works", {

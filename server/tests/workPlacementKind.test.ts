@@ -49,6 +49,7 @@ test("placementKind: fixtureアダプタはmetaPathから配置形式を返す",
         { ...file, metaPath: "/library/a/b.mimimilli.json" },
       ],
     }),
+    { timeZone: "UTC" },
   );
   assert.deepEqual(await placementKindsOf(app, { folder: folder.id, file: file.id }), EXPECTED);
 });
@@ -57,7 +58,7 @@ test("placementKind: realアダプタは登録した形式を返す", async () =
   const directory = makeTestDirectory("work-placement-kind");
   const root = join(directory.path, "lib");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   mkdirSync(root, { recursive: true });
   await configureRoot(adapter, root);
 

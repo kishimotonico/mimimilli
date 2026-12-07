@@ -1,5 +1,7 @@
 // タイムゾーンの暦日を UTC の時刻の境に直す。日付ライブラリは使わず Intl の壁時計だけで求める。
 
+const DAY_MS = 86_400_000;
+
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 function formatterOf(timeZone: string): Intl.DateTimeFormat {
@@ -55,8 +57,8 @@ export function yearInZone(utcMs: number, timeZone: string): number {
 export function localDayStartUtc(date: string, timeZone: string): number {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   const t0 = Date.UTC(year, month - 1, day);
-  const candidates = [t0 - offsetMs(t0, timeZone)];
-  candidates.push(t0 - offsetMs(candidates[0]!, timeZone));
+  // 前後の日のオフセットで候補を作る。0:00 を跨ぐ切り替えの前後どちらのオフセットでも、答えがどちらかに入る
+  const candidates = [t0 - offsetMs(t0 - DAY_MS, timeZone), t0 - offsetMs(t0 + DAY_MS, timeZone)];
   const atMidnight = candidates.filter((candidate) => {
     const w = wallClockAt(candidate, timeZone);
     return (

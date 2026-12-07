@@ -22,7 +22,7 @@ async function setup(): Promise<{ app: App; workId: string }> {
   const lib = makeSampleLibrary();
   writeFileSync(join(lib.root, "secret.txt"), "library-secret");
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   const works = (await (

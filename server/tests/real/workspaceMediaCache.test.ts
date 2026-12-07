@@ -16,7 +16,7 @@ async function setup() {
   writeFileSync(file, "0123456789");
   utimesSync(file, 1_700_000_000, 1_700_000_000);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   return { app, file };
 }

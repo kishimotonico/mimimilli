@@ -17,7 +17,7 @@ async function setupMissingCoverListQuery() {
   writeFileSync(metaPath, JSON.stringify({ ...meta, coverImage: "cover.jpg" }));
 
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
 
@@ -42,7 +42,7 @@ test("real: カバー実体欠損作品を含む一覧は成功し cover は nul
 test("real: スキャン後にカバー実体を消しても、一覧・詳細・値一覧の cover はスキャンまで保存値のまま", async () => {
   const lib = makeSampleLibrary();
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   const listCovers = async () => {

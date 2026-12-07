@@ -125,7 +125,7 @@ for (const { id, column, row } of UNREADABLE_ROWS) {
   test(`読めない行(${id})があると、一覧とその行を引く口が 500 で、行の ID・理由・DB のパス・DELETE のコマンドを返す`, async () => {
     const directory = makeTestDirectory("sf-broken");
     const adapter = openAdapter(directory);
-    const app = createApp(adapter);
+    const app = createApp(adapter, { timeZone: "UTC" });
     insertRows(directory, [{ id, name: "壊れた行", position: 100, ...row }]);
     const userPath = join(directory.path, "user.sqlite");
 
@@ -169,7 +169,7 @@ for (const { id, column, row } of UNREADABLE_ROWS) {
 test("「すべて」の行を手で書き換えて形を壊すと、読めない行として 500 で案内する", async () => {
   const directory = makeTestDirectory("sf-broken-all");
   const adapter = openAdapter(directory);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const db = directory.own(
     openDb({
       kind: "files",
@@ -200,7 +200,7 @@ test("「すべて」の行を手で書き換えて形を壊すと、読めな�
 test("読めない行が複数あれば、すべての行を1つの応答にまとめる。行を消すと一覧は読める", async () => {
   const directory = makeTestDirectory("sf-broken-many");
   const adapter = openAdapter(directory);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   insertRows(directory, [
     { id: "broken-a", name: "A", position: 100, conditionJson: "{" },
     { id: "broken-b", name: "B", position: 101, sort: "unknown" },

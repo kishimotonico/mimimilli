@@ -602,22 +602,28 @@ export class WorkQueryRepository {
         .query(
           groupValueSql(
             `
-            SELECT ${year.sql} AS value,
-                   works.id AS work_id,
+            SELECT year_of.value AS value, year_of.work_id AS work_id,
+                   year_of.added_at AS added_at, year_of.last_played_at AS last_played_at,
+                   year_of.duration_sec AS duration_sec, year_of.cover_image AS cover_image,
+                   year_of.cover_width AS cover_width, year_of.cover_height AS cover_height,
+                   year_of.value AS sort_key
+            FROM (
+              SELECT ${year.sql} AS value,
+                     works.id AS work_id,
                    work_states.added_at AS added_at,
                    work_states.last_played_at AS last_played_at,
                    works.total_duration_sec AS duration_sec,
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
-                   works.cover_height AS cover_height,
-                   ${year.sql} AS sort_key
-            ${WORKS_QUERY_FROM}
-            ${filterWhere}
+                     works.cover_height AS cover_height
+              ${WORKS_QUERY_FROM}
+              ${filterWhere}
+            ) AS year_of
           `,
             groupSort,
           ),
         )
-        .all(...year.bindings, ...year.bindings, ...bindings);
+        .all(...year.bindings, ...bindings);
     } else if (groupBy.kind === "tag") {
       rows = this.db.sqlite
         .query(

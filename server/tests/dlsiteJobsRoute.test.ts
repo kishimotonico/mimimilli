@@ -164,7 +164,7 @@ test("createApp経由で開始したジョブの進捗をSSEで全部受信す�
       return { state: "fetched", title: "タイトル", cover: { state: "none" } };
     },
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
 
   await app.request("/api/dlsite/jobs", {
     method: "POST",
@@ -182,8 +182,8 @@ test("createApp経由で開始したジョブの進捗をSSEで全部受信す�
 });
 
 test("createApp ごとにDLsiteジョブ状態が隔離される", async () => {
-  const appA = createApp(createFixtureAdapter());
-  const appB = createApp(createFixtureAdapter());
+  const appA = createApp(createFixtureAdapter(), { timeZone: "UTC" });
+  const appB = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   await appA.request("/api/dlsite/jobs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

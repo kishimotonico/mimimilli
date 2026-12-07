@@ -94,7 +94,7 @@ async function main(): Promise<void> {
     thumbnailCacheDir: join(dataDir, "cache", "thumbnails"),
     dlsiteCache: { path: join(dataDir, "db", "dlsite-cache.sqlite") },
   });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const request = (path: string) => app.request(path, { headers: { Host: "127.0.0.1:8080" } });
 
   const cases: Array<{ name: string; path: string; run: () => Promise<Response> }> = [

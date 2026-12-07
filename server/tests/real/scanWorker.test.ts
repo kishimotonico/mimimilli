@@ -60,7 +60,7 @@ test("file scan Workerの同期停止中もworks/Range mediaへ応答し、cance
       onScanWorkerTestGateReady: ready,
     }),
   );
-  const app = library.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = library.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
 
   const worksBefore = (await (
     await app.request("/api/smart-folders/all/works?sort=added-desc")
@@ -154,7 +154,7 @@ test("app shutdown は同期停止中のfile scan Workerを終了まで待機す
       onScanWorkerTestGateReady: ready,
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const startedResponse = await app.request("/api/scan", { method: "POST" });
   const started = (await startedResponse.json()) as { job: ScanJobSnapshot };
   await workerReady;

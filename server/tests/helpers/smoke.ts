@@ -7,7 +7,7 @@ import { makeSampleLibrary } from "./sampleLibrary.ts";
 
 const { root, cleanup } = makeSampleLibrary({ manual: true });
 const adapter = createTestRealAdapter({ database: { kind: "memory" } });
-const app = createApp(adapter);
+const app = createApp(adapter, { timeZone: "UTC" });
 
 try {
   async function json(path: string, init?: RequestInit) {

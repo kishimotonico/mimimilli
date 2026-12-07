@@ -5,7 +5,7 @@ import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 
 function buildApp() {
-  return createApp(createFixtureAdapter());
+  return createApp(createFixtureAdapter(), { timeZone: "UTC" });
 }
 
 async function assertEmptyPayloadRejected(

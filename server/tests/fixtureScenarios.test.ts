@@ -32,7 +32,7 @@ import { configureRoot } from "./helpers/rootFolder.ts";
 
 /** createFixtureAdapter同様の合成だが、候補一覧だけを差し替えられる（候補登録の契約テスト用） */
 function buildApp(scenario?: string) {
-  return createApp(createFixtureAdapter({ scenario }));
+  return createApp(createFixtureAdapter({ scenario }), { timeZone: "UTC" });
 }
 
 test("シナリオ省略時は default として動作する", async () => {
@@ -256,6 +256,7 @@ test("候補登録APIは、サーバーが持つ実効RJコード（検出値・
       folder("値指定", null),
       folder("検出なし", null),
     ]),
+    { timeZone: "UTC" },
   );
   try {
     const setRjCode = async (path: string, rjCode: string) => {
@@ -527,7 +528,7 @@ test("fixture: 異なるrootへの変更で候補プールを破棄し、次のs
 test("scan-review: 候補が取得状態ごとの表示になり、直した行だけ rjCodeEdited になる", async () => {
   const adapter = createFixtureAdapter({ scenario: "scan-review" });
   await runScan(adapter);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const list = async () => {
       const response = await app.request("/api/scan/candidates");

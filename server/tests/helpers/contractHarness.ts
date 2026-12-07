@@ -46,7 +46,7 @@ export interface ContractLibrary {
   /** fixture側の追加オプション（シナリオ等）。worksは指定できない */
   fixture?: Omit<FixtureAdapterOptions, "works">;
   /** createApp へ渡すオプション（メディア配信のチャンク上限など） */
-  app?: Parameters<typeof createApp>[1];
+  app?: Omit<Parameters<typeof createApp>[1], "timeZone">;
   /** real側の追加オプション（DLsiteの通信モック等） */
   real?: Omit<RealAdapterOptions, "database" | "dlsiteCache">;
 }
@@ -189,7 +189,7 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
       works: library.works.map(fixtureSeedWork),
     });
     await runScan(adapter);
-    const app = createApp(adapter, library.app);
+    const app = createApp(adapter, { timeZone: "UTC", ...library.app });
     return { harness: wrap(kind, adapter, app), dispose: () => app.shutdown() };
   }
 
@@ -208,7 +208,7 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
     );
     await configureRoot(adapter, root);
     await runScan(adapter);
-    const app = createApp(adapter, library.app);
+    const app = createApp(adapter, { timeZone: "UTC", ...library.app });
     return {
       harness: wrap(kind, adapter, app),
       dispose: async () => {

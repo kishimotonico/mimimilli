@@ -269,7 +269,10 @@ test("POST /api/dlsite/:id/fetch は取得分類をHTTPエラーコードへ反�
   ] as const) {
     const adapter = createFixtureAdapter();
     adapter.dlsiteFetch = async () => ({ ok: false, kind, message: `${kind} message` });
-    const res = await createApp(adapter).request("/api/dlsite/RJ000001/fetch", { method: "POST" });
+    const res = await createApp(adapter, { timeZone: "UTC" }).request(
+      "/api/dlsite/RJ000001/fetch",
+      { method: "POST" },
+    );
     assert.equal(res.status, status);
     const body = await res.json();
     assert.equal(body.error.code, kind);
@@ -278,7 +281,7 @@ test("POST /api/dlsite/:id/fetch は取得分類をHTTPエラーコードへ反�
 });
 
 test("GET /api/dlsite/jobs/current は実行中・終了後のジョブをPOSTのjobId付きで返し、未実行時はnull", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const idle = await app.request("/api/dlsite/jobs/current");
   assert.equal(idle.status, 200);
   assert.equal((await idle.json()).job, null);
@@ -291,7 +294,7 @@ test("GET /api/dlsite/jobs/current は実行中・終了後のジョブをPOST�
     options.signal?.throwIfAborted();
     return { state: "fetched", title: "タイトル", cover: { state: "none" } };
   };
-  const gatedApp = createApp(adapter);
+  const gatedApp = createApp(adapter, { timeZone: "UTC" });
 
   const start = await postJob(gatedApp, { productCodes: ["RJ000001"] });
   assert.equal(start.status, 202);
@@ -326,7 +329,7 @@ test("GET /api/dlsite/jobs/current は実行中・終了後のジョブをPOST�
 });
 
 test("DLsite取得ジョブは202で開始し、SSEにsnapshotと完了を配信する", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const start = await postJob(app, { productCodes: ["RJ000001", "rj000002"] });
   assert.equal(start.status, 202);
   const events = await app.request("/api/dlsite/jobs/events");
@@ -339,7 +342,7 @@ test("DLsite取得ジョブは202で開始し、SSEにsnapshotと完了を配信
 
 test("POST /api/dlsite/jobs は不正なコードを400で拒否し、オフラインでは offline で拒否してジョブを作らない", async () => {
   const adapter = createFixtureAdapter();
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   assert.equal((await postJob(app, { productCodes: ["abc"] })).status, 400);
   assert.equal((await postJob(app, { productCodes: [] })).status, 400);
 
@@ -358,7 +361,7 @@ test("DELETE /api/dlsite/jobs/:jobId は待機中のまとめてだけを外し�
     await gate;
     return { state: "fetched", title: "タイトル", cover: { state: "none" } };
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const start = await postJob(app, {
     productCodes: ["RJ000001", "RJ000002", "RJ000003"],
   });
@@ -385,7 +388,7 @@ test("POST /api/__test__/reset は実行中スキャンを取消して完了待�
     }
     throw signal.reason ?? new Error("aborted");
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
 
   const start = await app.request("/api/scan", {
     method: "POST",
@@ -419,7 +422,7 @@ test("POST /api/__test__/reset は実行中DLsite取得ジョブを打ち切っ�
     }
     throw signal.reason;
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
 
   const start = await postJob(app, { productCodes: ["RJ000001", "RJ000002"] });
   assert.equal(start.status, 202);

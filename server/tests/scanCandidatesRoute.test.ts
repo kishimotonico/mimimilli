@@ -308,7 +308,7 @@ async function appWithRegister(paths: string[], registerCandidateFolder: Registe
     registerCandidateFolder,
   };
   await runScan(adapter);
-  return createApp(adapter);
+  return createApp(adapter, { timeZone: "UTC" });
 }
 
 const postRegister = (app: ReturnType<typeof createApp>, paths: string[], apply = APPLY_ALL) =>
@@ -420,7 +420,7 @@ test("候補登録APIはドメインエラーでもファイル単位の FS エ�
     },
   };
   await runScan(adapter);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const failed = await postRegister(app, ["候補作品", "バグ作品"]);
     assert.equal(failed.status, 500);

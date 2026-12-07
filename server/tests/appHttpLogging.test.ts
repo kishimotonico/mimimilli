@@ -37,7 +37,7 @@ function httpRequestRecords(records: ReturnType<typeof categoryRecords>) {
 test("2xx リクエストは http カテゴリの DEBUG で requestId 等を記録する（ファイルのみ）", async () => {
   await captureLogs(
     async (records) => {
-      const app = createApp(createFixtureAdapter());
+      const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
       const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
       assert.equal(res.status, 200);
 
@@ -58,7 +58,7 @@ test("2xx リクエストは http カテゴリの DEBUG で requestId 等を記�
 test("404 リクエストは http カテゴリの WARN で記録する", async () => {
   await captureLogs(
     async (records) => {
-      const app = createApp(createFixtureAdapter());
+      const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
       const res = await app.request("/api/unknown-route");
       assert.equal(res.status, 404);
 
@@ -75,7 +75,7 @@ test("404 リクエストは http カテゴリの WARN で記録する", async (
 test("HTTPException(4xx) は http カテゴリの WARN で記録する", async () => {
   await captureLogs(
     async (records) => {
-      const app = createApp(createFixtureAdapter());
+      const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
       const res = await app.request("/api/root-reconfiguration", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -109,7 +109,7 @@ test("内部エラー(5xx) は http カテゴリの ERROR で記録する", asyn
           throw new Error("fixture internal failure");
         },
       });
-      const app = createApp(adapter);
+      const app = createApp(adapter, { timeZone: "UTC" });
       const res = await app.request("/api/settings");
       assert.equal(res.status, 500);
 
@@ -136,7 +136,7 @@ test("2xx のアクセスログはコンソールへ出さず、5xx はコンソ
     const requestCalls = () =>
       calls.filter((call) => call.text.includes("HTTPリクエストを処理しました"));
 
-    const ok = await createApp(createFixtureAdapter()).request(
+    const ok = await createApp(createFixtureAdapter(), { timeZone: "UTC" }).request(
       "/api/smart-folders/all/works?sort=added-desc",
     );
     assert.equal(ok.status, 200);
@@ -148,6 +148,7 @@ test("2xx のアクセスログはコンソールへ出さず、5xx はコンソ
           throw new Error("fixture internal failure");
         },
       }),
+      { timeZone: "UTC" },
     );
     const res = await failing.request("/api/settings");
     assert.equal(res.status, 500);

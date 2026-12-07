@@ -49,7 +49,7 @@ test("resolveStaticDir は index.html が無いディレクトリで起動エラ
 });
 
 test("staticDir 未設定時は非API GET が JSON 404 になる", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const res = await app.request("/");
   assert.equal(res.status, 404);
   const body = await res.json();
@@ -58,7 +58,7 @@ test("staticDir 未設定時は非API GET が JSON 404 になる", async () => {
 
 test("staticDir 設定時は index.html と /assets を配信する", async () => {
   const staticDir = createStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const indexRes = await app.request("/");
   assert.equal(indexRes.status, 200);
@@ -73,7 +73,7 @@ test("staticDir 設定時は index.html と /assets を配信する", async () =
 
 test("staticDir 設定時は未知パスを index.html へフォールバックする", async () => {
   const staticDir = createStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/works/RJ501001");
   assert.equal(res.status, 200);
@@ -83,7 +83,7 @@ test("staticDir 設定時は未知パスを index.html へフォールバック�
 
 test("staticDir 設定時は /apifoo を API ではなく SPA フォールバックする", async () => {
   const staticDir = createStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/apifoo");
   assert.equal(res.status, 200);
@@ -103,7 +103,7 @@ test(
     writeFileSync(secretPath, "LEAKED_SECRET");
     symlinkSync(secretPath, join(staticDir, "leak.txt"));
 
-    const app = createApp(createFixtureAdapter(), { staticDir });
+    const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
     const res = await app.request("/leak.txt");
     assert.equal(res.status, 200);
     const body = await res.text();
@@ -114,7 +114,7 @@ test(
 
 test("staticDir 設定時も /api は API ハンドラが優先される", async () => {
   const staticDir = createStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
   assert.equal(res.status, 200);
@@ -124,7 +124,7 @@ test("staticDir 設定時も /api は API ハンドラが優先される", async
 
 test("staticDir 設定時の非GETは静的配信せず JSON 404 になる", async () => {
   const staticDir = createStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/", { method: "POST" });
   assert.equal(res.status, 404);
@@ -153,7 +153,7 @@ test("Bun.serve 経由でも静的配信と /api が共存する", async (t) => 
 
 test("createStaticMiddleware は /api 配下を通過させる", async () => {
   const staticDir = createStaticFixture();
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   app.use("*", createStaticMiddleware(staticDir));
 
   const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
@@ -162,7 +162,7 @@ test("createStaticMiddleware は /api 配下を通過させる", async () => {
 
 test("Accept-Encoding: br のリクエストは .br を Content-Encoding: br で配信する", async () => {
   const staticDir = createCompressedStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/assets/app.abc123.js", {
     headers: { "Accept-Encoding": "br" },
@@ -177,7 +177,7 @@ test("Accept-Encoding: br のリクエストは .br を Content-Encoding: br で
 
 test("Accept-Encoding: gzip のみのリクエストは .gz を Content-Encoding: gzip で配信する", async () => {
   const staticDir = createCompressedStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/assets/app.abc123.js", {
     headers: { "Accept-Encoding": "gzip" },
@@ -192,7 +192,7 @@ test("Accept-Encoding: gzip のみのリクエストは .gz を Content-Encoding
 
 test("Accept-Encoding 未指定時は素のファイルを配信する", async () => {
   const staticDir = createCompressedStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/assets/app.abc123.js");
   assert.equal(res.status, 200);
@@ -204,7 +204,7 @@ test("Accept-Encoding 未指定時は素のファイルを配信する", async (
 
 test("圧縮ファイルが無いアセットは従来通り素のファイルを配信する", async () => {
   const staticDir = createStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/assets/app.abc123.js", {
     headers: { "Accept-Encoding": "br, gzip" },
@@ -216,7 +216,7 @@ test("圧縮ファイルが無いアセットは従来通り素のファイル�
 
 test("SPA フォールバックも圧縮版 index.html を配信する", async () => {
   const staticDir = createCompressedStaticFixture();
-  const app = createApp(createFixtureAdapter(), { staticDir });
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
   const res = await app.request("/works/RJ501001", {
     headers: { "Accept-Encoding": "br" },

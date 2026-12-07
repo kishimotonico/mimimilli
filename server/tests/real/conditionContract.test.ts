@@ -76,6 +76,13 @@ const playedAts = [
   "2026-03-14T15:00:00.000Z",
   "2026-03-15T14:59:59.999Z",
   "2026-03-15T15:00:00.000Z",
+  null,
+  iso(NOW - 3 * DAY),
+  iso(NOW - 60 * DAY),
+  iso(NOW - 1),
+  "2026-03-16T00:00:00.000Z",
+  iso(NOW - 30 * DAY),
+  null,
 ];
 const tagSets = [
   ["cv/水瀬なずな", "asmr", "気分/睡眠用"],

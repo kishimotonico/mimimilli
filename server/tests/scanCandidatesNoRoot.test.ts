@@ -34,7 +34,7 @@ const builders = {
 
 for (const [kind, build] of Object.entries(builders)) {
   test(`ルート未設定の候補一覧は空を返す (${kind})`, async () => {
-    const app = createApp(build());
+    const app = createApp(build(), { timeZone: "UTC" });
     try {
       const res = await app.request("/api/scan/candidates");
       assert.equal(res.status, 200);

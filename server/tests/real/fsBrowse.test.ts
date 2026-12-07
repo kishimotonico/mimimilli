@@ -32,7 +32,7 @@ async function setup(prepare?: (root: string) => void) {
   const lib = makeSampleLibrary();
   prepare?.(lib.root);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   return { app, root: resolve(lib.root), existingWorkId: lib.existingWorkId };
@@ -108,7 +108,7 @@ test("listing 自身の workId と parent、mimimilli.json の非表示", async 
 test("ID重複の対象になっているメタファイルだけが一覧に出て、再採番すると隠れる", async () => {
   const lib = makeSampleLibrary();
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   const meta = {
     formatVersion: 1,

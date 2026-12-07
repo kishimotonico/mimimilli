@@ -35,7 +35,7 @@ async function setup() {
       thumbnailCacheDir: cacheDir,
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
 

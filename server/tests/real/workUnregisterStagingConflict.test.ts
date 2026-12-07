@@ -26,7 +26,7 @@ async function setup(name: string) {
   mkdirSync(folder, { recursive: true });
   writeWav(join(folder, "track.wav"), 2);
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   const created = await app.request("/api/works", {
     method: "POST",

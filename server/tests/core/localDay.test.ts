@@ -61,3 +61,9 @@ test("resolveServerTimeZone: 名前が取れないとき・ICU が知らない�
   );
   assert.deepEqual(warnings, []);
 });
+
+test("localDayStartUtc: UTC より東のゾーンでも、0:00 が2回ある日は早いほう・無い日は遅いほう", () => {
+  assert.equal(start("2021-10-29", "Asia/Amman"), "2021-10-28T21:00:00.000Z");
+  assert.equal(start("2021-03-28", "Asia/Beirut"), "2021-03-27T22:00:00.000Z");
+  assert.equal(start("2021-03-29", "Asia/Beirut"), "2021-03-28T21:00:00.000Z");
+});

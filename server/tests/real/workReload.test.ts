@@ -35,7 +35,7 @@ async function setup() {
   );
   const otherId = registered.registered[0]!.workId;
   const targetId = lib.existingWorkId;
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const db = lib.own(openDb(database));
 
   const corrupt = (id: string) =>

@@ -53,7 +53,7 @@ async function setupReplacedCover() {
       thumbnailCacheDir: join(lib.baseDir, "cache"),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
 
@@ -141,7 +141,7 @@ async function setupRealCoverRoute() {
       thumbnailCacheDir: join(lib.baseDir, "cache"),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   const works = (await (
@@ -184,7 +184,7 @@ test("real: v無しは ETag 一致で 304、v付きは 304 にしない", async 
 });
 
 test("fixture: v付きカバーは immutable Cache-Control、v無しは must-revalidate", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const work = await createFixtureAdapter().getWork("RJ501001");
   assert.ok(work?.cover);
   const version = work.cover.version;
