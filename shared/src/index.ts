@@ -18,7 +18,6 @@ export * from "./smartFolder.ts";
 export * from "./smartFolderRequests.ts";
 export * from "./libraryRequests.ts";
 export * from "./smartFolderTemplates.ts";
-export * from "./pseudoTag.ts";
 export * from "./dateValue.ts";
 export * from "./japaneseSortKey.ts";
 export * from "./tagPrefix.ts";

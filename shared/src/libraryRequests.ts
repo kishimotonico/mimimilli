@@ -5,7 +5,12 @@ import { groupBySchema, normalizeGroupValue } from "./groupFilter.ts";
 import { groupSortIdSchema, MAX_RANDOM_SEED, sortIdSchema } from "./library.ts";
 import { libraryQuerySchema } from "./libraryQuery.ts";
 import { scanRecordKindSchema, workChangeKindSchema } from "./scan.ts";
-import { randomNeedsSeed } from "./smartFolderRequests.ts";
+
+const randomNeedsSeed = {
+  check: (query: { sort: string; seed?: number | undefined }) =>
+    query.sort !== "random" || query.seed !== undefined,
+  params: { message: "sort=random には seed が必要です", path: ["seed"] },
+};
 
 /** 選んだ値。値は groupBy に合わせて検証・正規化する */
 const groupSelectionSchema = z

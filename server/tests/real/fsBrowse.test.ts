@@ -16,6 +16,7 @@ import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestScope } from "../helpers/testDirectory.ts";
 import { upsertTestWork } from "../helpers/workTestUtils.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 function sampleWork(id: string, physicalPath: string): WorkRecord {
   return makeWork({
@@ -76,7 +77,7 @@ test("作品ディレクトリには workId、作品配下のファイルには 
 
   // 作品配下のサブフォルダー内ファイル（mp3/01_intro.wav）
   const works = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const generated = works.items.find((w) => w.title.includes("RJ900001"))!;
   const mp3 = await listing(app, "dlsite/RJ900001_テスト作品/mp3");

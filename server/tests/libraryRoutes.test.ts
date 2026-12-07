@@ -1,29 +1,26 @@
 // POST /api/library/works・work-ids・groups（ADR-0049）を fixture / real の両方で検証する。
-// 検索条件を本文で受け、旧口（/smart-folders/:id/…）と同じ作品・件数を返す。
+// 期待値は、作品のタグから独立に書いた作品IDの集合と、値・件数の表。
 import assert from "node:assert/strict";
 import {
   EMPTY_QUERY,
   japaneseSortKey,
-  type GroupValueItem,
   type LibraryGroupsResponse,
   type LibraryQuery,
-  type SmartFolder,
   type WorkIdsResponse,
   type WorksPage,
 } from "@mimimilli/shared";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 
-const contract = defineContract({
-  works: [
-    { key: "a", tags: ["cv/x", "cv/y", "aa/bb/c", "ASMR"] },
-    { key: "b", tags: ["cv/y", "ASMR"] },
-    { key: "c", tags: ["耳かき"] },
-    { key: "d", tags: ["cv/z"] },
-  ],
-});
+const WORKS = [
+  { key: "a", tags: ["cv/x", "cv/y", "aa/bb/c", "ASMR"] },
+  { key: "b", tags: ["cv/y", "ASMR"] },
+  { key: "c", tags: ["耳かき"] },
+  { key: "d", tags: ["cv/z"] },
+];
+const contract = defineContract({ works: WORKS });
 
-const underTerm = (path: string) => ({ kind: "under" as const, path: path as never });
 const tagTerm = (tag: string) => ({ kind: "tag" as const, tag: tag as never });
+const underTerm = (path: string) => ({ kind: "under" as const, path: path as never });
 const query = (overrides: Partial<LibraryQuery>): LibraryQuery => ({
   ...EMPTY_QUERY,
   ...overrides,
@@ -34,27 +31,35 @@ const orOfTags = (...tags: string[]) => ({
   children: tags.map((tag) => ({ type: "tag" as const, tag })),
 });
 
-/** 同じ検索条件を保存した定義を作り、旧口で引く */
-async function savedFolder(harness: ContractHarness, saved: LibraryQuery): Promise<string> {
-  const res = await harness.send<SmartFolder>("POST", "/api/smart-folders", {
-    name: "同じ条件",
-    query: saved,
-    sort: null,
-    groupBy: null,
-    groupSort: null,
-  });
-  assert.equal(res.status, 201, JSON.stringify(res.body));
-  return res.body.id;
-}
-
 const SORT = "title-asc";
+const FAVORITE = "b";
 
-const QUERIES: Array<[string, LibraryQuery]> = [
-  ["空", EMPTY_QUERY],
-  ["タグ", query({ tags: { all: [tagTerm("cv/y")], none: [] } })],
-  ["パターンと除外", query({ tags: { all: [underTerm("cv")], none: [tagTerm("ASMR")] } })],
-  ["お気に入り", query({ bookmarked: true })],
-  ["extra の OR", query({ extra: orOfTags("cv/x", "耳かき") })],
+type Expected = (work: (typeof WORKS)[number]) => boolean;
+const hasTag = (work: (typeof WORKS)[number], tag: string) => work.tags.includes(tag);
+const underCv = (work: (typeof WORKS)[number]) => work.tags.some((tag) => tag.startsWith("cv/"));
+
+/** 検索条件と、独立に書いた「当たる作品」の条件。作品 b だけをお気に入りにしてある */
+const QUERIES: Array<[label: string, query: LibraryQuery, expected: Expected]> = [
+  ["空", EMPTY_QUERY, () => true],
+  ["タグ", query({ tags: { all: [tagTerm("cv/y")], none: [] } }), (w) => hasTag(w, "cv/y")],
+  [
+    "パターンと除外",
+    query({ tags: { all: [underTerm("cv")], none: [tagTerm("ASMR")] } }),
+    (w) => underCv(w) && !hasTag(w, "ASMR"),
+  ],
+  ["パターンの除外", query({ tags: { all: [], none: [underTerm("cv")] } }), (w) => !underCv(w)],
+  ["お気に入り", query({ bookmarked: true }), (w) => w.key === FAVORITE],
+  ["お気に入りでない", query({ bookmarked: false }), (w) => w.key !== FAVORITE],
+  [
+    "extra の OR",
+    query({ extra: orOfTags("cv/x", "耳かき") }),
+    (w) => hasTag(w, "cv/x") || hasTag(w, "耳かき"),
+  ],
+  [
+    "欄と extra",
+    query({ tags: { all: [tagTerm("ASMR")], none: [] }, extra: orOfTags("cv/x", "cv/z") }),
+    (w) => hasTag(w, "ASMR") && (hasTag(w, "cv/x") || hasTag(w, "cv/z")),
+  ],
   [
     "キーワードの含む語と除外する語",
     query({
@@ -63,53 +68,52 @@ const QUERIES: Array<[string, LibraryQuery]> = [
         { text: "耳かき", exclude: true },
       ],
     }),
+    (w) => hasTag(w, "ASMR") && !hasTag(w, "耳かき"),
   ],
-  ["追加日 N日以内", query({ added: { kind: "within", days: 7 } })],
-  ["追加日 N日より前", query({ added: { kind: "before", days: 7 } })],
+  ["追加日 N日以内", query({ added: { kind: "within", days: 7 } }), () => true],
+  ["追加日 N日より前", query({ added: { kind: "before", days: 7 } }), () => false],
   [
     "追加日の範囲",
     query({ added: { kind: "range", from: "2020-01-01" as never, to: "2099-12-31" as never } }),
+    () => true,
   ],
-  ["最終再生 なし", query({ lastPlayed: { kind: "missing" } })],
-  ["最終再生 N日より前", query({ lastPlayed: { kind: "before", days: 30 } })],
-  ["長さの両端", query({ duration: { minMin: 1, maxMin: 120 } })],
-  ["パターンの除外", query({ tags: { all: [], none: [underTerm("cv")] } })],
-  [
-    "欄と extra",
-    query({ tags: { all: [tagTerm("ASMR")], none: [] }, extra: orOfTags("cv/x", "cv/z") }),
-  ],
+  ["最終再生 なし", query({ lastPlayed: { kind: "missing" } }), () => true],
+  ["最終再生 N日より前", query({ lastPlayed: { kind: "before", days: 30 } }), () => false],
 ];
 
-for (const [label, saved] of QUERIES) {
-  contract(`作品一覧・作品ID は旧口と同じ作品を返す: ${label}`, async (harness) => {
-    if (saved.bookmarked !== null) {
-      await harness.send("PATCH", `/api/works/${harness.workId("b")}/bookmark`, {
-        bookmarked: true,
-      });
-    }
-    const folderId = await savedFolder(harness, saved);
-    const old = await harness.json<WorksPage>(`/api/smart-folders/${folderId}/works?sort=${SORT}`);
-    assert.equal(old.status, 200);
+async function setup(harness: ContractHarness): Promise<void> {
+  const res = await harness.send("PATCH", `/api/works/${harness.workId(FAVORITE)}/bookmark`, {
+    bookmarked: true,
+  });
+  assert.equal(res.status, 200);
+}
+
+const idsOf = (harness: ContractHarness, expected: Expected): string[] =>
+  WORKS.filter(expected)
+    .map((work) => harness.workId(work.key))
+    .sort();
+
+for (const [label, saved, expected] of QUERIES) {
+  contract(`作品一覧・作品ID は検索条件に当たる作品を返す: ${label}`, async (harness) => {
+    await setup(harness);
     const next = await harness.send<WorksPage>("POST", "/api/library/works", {
       query: saved,
       sort: SORT,
     });
     assert.equal(next.status, 200, JSON.stringify(next.body));
-    assert.deepEqual(
-      next.body.items.map((w) => w.id),
-      old.body.items.map((w) => w.id),
-    );
-    assert.equal(next.body.total, old.body.total);
+    assert.deepEqual(next.body.items.map((w) => w.id).sort(), idsOf(harness, expected));
+    assert.equal(next.body.total, idsOf(harness, expected).length);
 
-    const oldIds = await harness.json<WorkIdsResponse>(
-      `/api/smart-folders/${folderId}/work-ids?sort=${SORT}`,
-    );
-    const nextIds = await harness.send<WorkIdsResponse>("POST", "/api/library/work-ids", {
+    const ids = await harness.send<WorkIdsResponse>("POST", "/api/library/work-ids", {
       query: saved,
       sort: SORT,
     });
-    assert.equal(nextIds.status, 200);
-    assert.deepEqual(nextIds.body, oldIds.body);
+    assert.equal(ids.status, 200);
+    assert.deepEqual([...ids.body.ids].sort(), idsOf(harness, expected));
+    assert.deepEqual(
+      ids.body.bookmarkedIds,
+      ids.body.ids.filter((id) => id === harness.workId(FAVORITE)),
+    );
   });
 }
 
@@ -130,23 +134,35 @@ contract("limit: 0 は件数だけを返す", async (harness) => {
   assert.equal(over.status, 400);
 });
 
-contract("選んだ値は検索条件に足され、値が不正なら400", async (harness) => {
-  const res = await harness.send<WorksPage>("POST", "/api/library/works", {
-    query: query({ tags: { all: [underTerm("cv")], none: [] } }),
-    group: { by: { kind: "prefix", prefix: "cv" }, value: "y" },
-    sort: SORT,
+contract("選んだ値は検索条件に足され、値は正規化し、不正なら400", async (harness) => {
+  const cv = { kind: "prefix" as const, prefix: "cv" };
+  const works = async (group: unknown) =>
+    harness.send<WorksPage>("POST", "/api/library/works", {
+      query: query({ tags: { all: [underTerm("cv")], none: [] } }),
+      group,
+      sort: SORT,
+    });
+  const ok = await works({ by: cv, value: " y " });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.deepEqual(ok.body.items.map((w) => w.id).sort(), [
+    harness.workId("a"),
+    harness.workId("b"),
+  ]);
+  for (const bad of [
+    { by: cv, value: "   " },
+    { by: { kind: "tag" }, value: "@year/2025" },
+    { by: { kind: "tag" }, value: "" },
+    { by: { kind: "addedYear" }, value: "20x5" },
+    { by: { kind: "addedYear" }, value: "25" },
+  ]) {
+    assert.equal((await works(bad)).status, 400, JSON.stringify(bad));
+  }
+  const year = await works({
+    by: { kind: "addedYear" },
+    value: String(new Date().getUTCFullYear()),
   });
-  assert.equal(res.status, 200, JSON.stringify(res.body));
-  assert.deepEqual(
-    res.body.items.map((w) => w.id).sort(),
-    [harness.workId("a"), harness.workId("b")].sort(),
-  );
-  const bad = await harness.send("POST", "/api/library/works", {
-    query: EMPTY_QUERY,
-    group: { by: { kind: "addedYear" }, value: "20x5" },
-    sort: SORT,
-  });
-  assert.equal(bad.status, 400);
+  assert.equal(year.status, 200);
+  assert.equal(year.body.total, 3);
 });
 
 contract(
@@ -162,83 +178,144 @@ contract(
       { query: EMPTY_QUERY, sort: SORT, scanChange: "added" },
     ];
     for (const body of bodies) {
-      for (const path of ["/api/library/works", "/api/library/work-ids"]) {
-        const res = await harness.send(
-          "POST",
-          path,
-          path.endsWith("work-ids") && (body as { scanChange?: string }).scanChange
-            ? undefined
-            : body,
-        );
-        if (path.endsWith("work-ids") && (body as { scanChange?: string }).scanChange) continue;
-        assert.equal(res.status, 400, `${path} ${JSON.stringify(body)}`);
-      }
+      const res = await harness.send("POST", "/api/library/works", body);
+      assert.equal(res.status, 400, JSON.stringify(body));
     }
-    const seeded = await harness.send("POST", "/api/library/works", {
+    const noSeed = await harness.send("POST", "/api/library/work-ids", {
+      query: EMPTY_QUERY,
+      sort: "random",
+    });
+    assert.equal(noSeed.status, 400);
+    const unknownKey = await harness.send("POST", "/api/library/work-ids", {
+      query: EMPTY_QUERY,
+      sort: SORT,
+      page: 1,
+    });
+    assert.equal(unknownKey.status, 400);
+    const seeded = await harness.send<WorksPage>("POST", "/api/library/works", {
       query: EMPTY_QUERY,
       sort: "random",
       seed: 7,
     });
     assert.equal(seeded.status, 200);
+    assert.equal(seeded.body.items.length, WORKS.length);
+  },
+);
+
+contract("タグは80個まで。超えたら作品一覧も値一覧も400", async (harness) => {
+  const tags = (n: number) => Array.from({ length: n }, (_, i) => tagTerm(`t/${i}`));
+  const tagsQuery = (n: number) => query({ tags: { all: tags(n), none: [] } });
+  assert.equal(
+    (await harness.send("POST", "/api/library/works", { query: tagsQuery(80), sort: SORT })).status,
+    200,
+  );
+  assert.equal(
+    (await harness.send("POST", "/api/library/works", { query: tagsQuery(81), sort: SORT })).status,
+    400,
+  );
+  const groups = (n: number) => group(harness, { query: tagsQuery(n), groupBy: { kind: "tag" } });
+  assert.equal((await groups(80)).status, 200);
+  assert.equal((await groups(81)).status, 400);
+});
+
+const group = (
+  harness: ContractHarness,
+  body: { query?: LibraryQuery; groupBy: unknown; groupSort?: string },
+) =>
+  harness.send<LibraryGroupsResponse>("POST", "/api/library/groups", {
+    query: EMPTY_QUERY,
+    groupSort: "count-desc",
+    ...body,
+  });
+
+const pairs = (response: LibraryGroupsResponse) =>
+  response.items.map((item) => [item.value, item.count]);
+
+contract(
+  "値一覧は件数の多い順で、同数なら読み→値のバイト順。各値に検索用のキー（sortKey）が入る",
+  async (harness) => {
+    const withoutEarpick = query({ tags: { all: [], none: [tagTerm("耳かき")] } });
+    const tag = await group(harness, { query: withoutEarpick, groupBy: { kind: "tag" } });
+    assert.equal(tag.status, 200, JSON.stringify(tag.body));
+    assert.deepEqual(pairs(tag.body), [
+      ["ASMR", 2],
+      ["cv/y", 2],
+      ["aa/bb/c", 1],
+      ["cv/x", 1],
+      ["cv/z", 1],
+    ]);
+    const prefix = await group(harness, {
+      query: withoutEarpick,
+      groupBy: { kind: "prefix", prefix: "cv" },
+    });
+    assert.deepEqual(pairs(prefix.body), [
+      ["y", 2],
+      ["x", 1],
+      ["z", 1],
+    ]);
+    const year = await group(harness, { query: withoutEarpick, groupBy: { kind: "addedYear" } });
+    assert.deepEqual(pairs(year.body), [[String(new Date().getUTCFullYear()), 3]]);
+    for (const response of [tag, prefix]) {
+      for (const item of response.body.items)
+        assert.equal(item.sortKey, japaneseSortKey(item.value));
+    }
+    for (const item of year.body.items) assert.equal(item.sortKey, item.value);
+    assert.equal(tag.body.paths !== null, true);
+    assert.equal(prefix.body.paths, null);
+    assert.equal(year.body.paths, null);
   },
 );
 
 contract(
-  "値一覧は旧口と同じ値・件数を返し、各値に検索用のキー（sortKey）が入る",
+  "値一覧は groupSort の並びで返り、groupSort の省略・不正な groupBy は400",
   async (harness) => {
-    const saved = query({ tags: { all: [], none: [tagTerm("耳かき")] } });
-    const folderId = await savedFolder(harness, saved);
-    for (const [groupBy, key] of [
-      [{ kind: "tag" }, "tag"],
-      [{ kind: "prefix", prefix: "cv" }, "prefix:cv"],
-      [{ kind: "addedYear" }, "addedYear"],
-    ] as const) {
-      const old = await harness.json<GroupValueItem[]>(
-        `/api/smart-folders/${folderId}/groups?groupBy=${encodeURIComponent(key)}&groupSort=count-desc`,
-      );
-      const next = await harness.send<LibraryGroupsResponse>("POST", "/api/library/groups", {
-        query: saved,
-        groupBy,
-        groupSort: "count-desc",
-      });
-      assert.equal(next.status, 200, JSON.stringify(next.body));
-      assert.deepEqual(next.body.items, old.body, key);
-      for (const item of next.body.items) {
-        assert.equal(
-          item.sortKey,
-          groupBy.kind === "addedYear" ? item.value : japaneseSortKey(item.value),
-        );
-      }
-      assert.equal(next.body.paths === null, groupBy.kind !== "tag", key);
-    }
+    const names = async (groupSort: string) =>
+      (
+        await group(harness, { groupBy: { kind: "prefix", prefix: "cv" }, groupSort })
+      ).body.items.map((item) => item.value);
+    assert.deepEqual(await names("name-asc"), ["x", "y", "z"]);
+    assert.deepEqual(await names("name-desc"), ["z", "y", "x"]);
+    const omitted = await harness.send("POST", "/api/library/groups", {
+      query: EMPTY_QUERY,
+      groupBy: { kind: "tag" },
+    });
+    assert.equal(omitted.status, 400);
+    assert.equal((await group(harness, { groupBy: { kind: "nope" } })).status, 400);
+    assert.equal(
+      (await group(harness, { groupBy: { kind: "tag" }, groupSort: "random" })).status,
+      400,
+    );
   },
 );
 
 contract("tag の値一覧はパスごとの作品数を、同じ作品を1回だけ数えて返す", async (harness) => {
-  const res = await harness.send<LibraryGroupsResponse>("POST", "/api/library/groups", {
-    query: EMPTY_QUERY,
-    groupBy: { kind: "tag" },
-    groupSort: "count-desc",
-  });
+  const res = await group(harness, { groupBy: { kind: "tag" } });
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.paths, [
     { path: "aa", count: 1 },
     { path: "aa/bb", count: 1 },
     { path: "cv", count: 3 },
   ]);
-  const narrowed = await harness.send<LibraryGroupsResponse>("POST", "/api/library/groups", {
+  const narrowed = await group(harness, {
     query: query({ tags: { all: [], none: [tagTerm("cv/z")] } }),
     groupBy: { kind: "tag" },
-    groupSort: "count-desc",
   });
   assert.deepEqual(narrowed.body.paths, [
     { path: "aa", count: 1 },
     { path: "aa/bb", count: 1 },
     { path: "cv", count: 2 },
   ]);
-  const missing = await harness.send("POST", "/api/library/groups", {
-    query: EMPTY_QUERY,
+});
+
+contract("値一覧は検索条件・選んだ値で母集団を絞る", async (harness) => {
+  const narrowed = await group(harness, {
+    query: query({ tags: { all: [tagTerm("cv/y")], none: [] } }),
     groupBy: { kind: "tag" },
   });
-  assert.equal(missing.status, 400);
+  assert.deepEqual(pairs(narrowed.body), [
+    ["ASMR", 2],
+    ["cv/y", 2],
+    ["aa/bb/c", 1],
+    ["cv/x", 1],
+  ]);
 });

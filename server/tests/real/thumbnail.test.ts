@@ -12,6 +12,7 @@ import { createApp } from "../helpers/testApp.ts";
 import { scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
 import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 async function writeCoverJpeg(
   path: string,
@@ -39,7 +40,7 @@ async function setup() {
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
 
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   const works = (await res.json()) as WorksPage;
   const work = works.items.find((w) => w.title.includes("RJ900001"))!;
   return { app, adapter, work, coverPath, cacheDir };

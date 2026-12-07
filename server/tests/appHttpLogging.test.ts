@@ -5,6 +5,7 @@ import type { DataAdapter } from "../src/adapter/index.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { dispose, initLogger } from "../src/lib/logger.ts";
 import { captureLogs, categoryRecords, recordMessage } from "./helpers/logCapture.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 function withStubAdapter(overrides: Partial<DataAdapter>): DataAdapter {
   return { ...createFixtureAdapter(), ...overrides };
@@ -38,7 +39,7 @@ test("2xx リクエストは http カテゴリの DEBUG で requestId 等を記�
   await captureLogs(
     async (records) => {
       const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
-      const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+      const res = await app.request(...worksPost({ sort: "added-desc" }));
       assert.equal(res.status, 200);
 
       const logged = httpRequestRecords(categoryRecords(records, "http"));
@@ -46,8 +47,8 @@ test("2xx リクエストは http カテゴリの DEBUG で requestId 等を記�
       assert.equal(logged[0]!.level, "debug");
       const properties = logged[0]!.properties;
       assert.ok(typeof properties.requestId === "string" && properties.requestId.length > 0);
-      assert.equal(properties.method, "GET");
-      assert.equal(properties.path, "/api/smart-folders/all/works");
+      assert.equal(properties.method, "POST");
+      assert.equal(properties.path, "/api/library/works");
       assert.equal(properties.status, 200);
       assert.equal(typeof properties.durationMs, "number");
     },
@@ -137,7 +138,7 @@ test("2xx のアクセスログはコンソールへ出さず、5xx はコンソ
       calls.filter((call) => call.text.includes("HTTPリクエストを処理しました"));
 
     const ok = await createApp(createFixtureAdapter(), { timeZone: "UTC" }).request(
-      "/api/smart-folders/all/works?sort=added-desc",
+      ...worksPost({ sort: "added-desc" }),
     );
     assert.equal(ok.status, 200);
     assert.deepEqual(requestCalls(), []);

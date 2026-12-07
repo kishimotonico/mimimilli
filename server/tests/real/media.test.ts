@@ -11,6 +11,7 @@ import { runScan, scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
 import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 async function setup() {
   const lib = makeSampleLibrary();
@@ -21,7 +22,7 @@ async function setup() {
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
 
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   const works = (await res.json()) as WorksPage;
   const generated = works.items.find((w) => w.title.includes("RJ900001"))!;
   const existing = works.items.find((w) => w.title === "既存メタの作品")!;

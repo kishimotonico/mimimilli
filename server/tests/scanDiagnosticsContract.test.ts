@@ -29,6 +29,8 @@ import { runScan } from "./helpers/scanLibrary.ts";
 import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 
 const ID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -57,8 +59,12 @@ function writeWork(root: string, folder: string, id: string, title: string): voi
 
 type App = ReturnType<typeof createApp>;
 
-async function getJson(app: App, path: string): Promise<{ status: number; body: any }> {
-  const res = await app.request(path);
+async function getJson(
+  app: App,
+  path: string,
+  init?: RequestInit,
+): Promise<{ status: number; body: any }> {
+  const res = await app.request(path, init);
   return { status: res.status, body: await res.json() };
 }
 
@@ -72,7 +78,15 @@ async function diagnosticsOf(app: App) {
 async function assertMatchesLibrary(app: App): Promise<void> {
   const diagnostics = await diagnosticsOf(app);
   const errorView = (
-    await getJson(app, "/api/smart-folders/error/works?sort=added-desc&page=1&limit=500")
+    await getJson(
+      app,
+      ...worksPost({
+        query: { ...EMPTY_QUERY, error: true },
+        sort: "added-desc",
+        page: 1,
+        limit: 500,
+      }),
+    )
   ).body;
   assert.deepEqual(
     diagnostics.missingWorks.map((work) => work.workId).sort(),
@@ -291,9 +305,8 @@ test("real: 読めない作品は、要対応のデータ不整合とライブ�
       ],
     );
 
-    const list = (
-      await getJson(app, "/api/smart-folders/all/works?sort=added-desc&page=1&limit=500")
-    ).body;
+    const list = (await getJson(app, ...worksPost({ sort: "added-desc", page: 1, limit: 500 })))
+      .body;
     assert.deepEqual(
       list.items.map((item: { id: string }) => item.id),
       ["work-good"],

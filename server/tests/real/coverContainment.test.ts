@@ -11,6 +11,7 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { runScan, scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
 import { makeSampleLibrary, writeSampleCover } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 const FIFO_SUPPORTED = process.platform !== "win32";
 const TEST_TIMEOUT_MS = 10_000;
@@ -23,7 +24,7 @@ async function setup() {
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   const works = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const workId = works.items.find((entry) => entry.title.includes("RJ900001"))!.id;
   const workDir = join(lib.root, "dlsite", "RJ900001_テスト作品");

@@ -16,7 +16,7 @@ import type { DataAdapter } from "../adapter/index.ts";
 import { invalidRequest } from "../lib/httpError.ts";
 import { readJsonBody } from "../lib/jsonBody.ts";
 import type { ScanRecordStore } from "../scanRecord.ts";
-import { createEvalContext } from "./smartFolderQuery.ts";
+import { createEvalContext } from "../lib/evalContext.ts";
 import { writeInvalidMessage } from "./smartFolders.ts";
 
 export function libraryRoute(

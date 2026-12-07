@@ -8,6 +8,7 @@ import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { createStaticMiddleware, resolveStaticDir } from "../src/staticServe.ts";
 import { serveFixtureTransport } from "./transport/helpers.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 function createStaticFixture(): string {
   const dir = makeTestDirectory("static").path;
@@ -116,7 +117,7 @@ test("staticDir 設定時も /api は API ハンドラが優先される", async
   const staticDir = createStaticFixture();
   const app = createApp(createFixtureAdapter(), { timeZone: "UTC", staticDir });
 
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(Array.isArray(body.items));
@@ -145,7 +146,8 @@ test("Bun.serve 経由でも静的配信と /api が共存する", async (t) => 
   assert.equal(spaRes.status, 200);
   assert.match(await spaRes.text(), /app/);
 
-  const apiRes = await fetch(`${baseUrl}/api/smart-folders/all/works?sort=added-desc`);
+  const [worksPath, worksInit] = worksPost({ sort: "added-desc" });
+  const apiRes = await fetch(`${baseUrl}${worksPath}`, worksInit);
   assert.equal(apiRes.status, 200);
   const body = await apiRes.json();
   assert.ok(body.items.length > 0);
@@ -156,7 +158,7 @@ test("createStaticMiddleware は /api 配下を通過させる", async () => {
   const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   app.use("*", createStaticMiddleware(staticDir));
 
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   assert.equal(res.status, 200);
 });
 

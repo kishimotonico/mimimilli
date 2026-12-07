@@ -11,6 +11,7 @@ import { pollUntil } from "../helpers/poll.ts";
 import { runFileScanInWorker, terminateScanWorkers } from "../../src/adapters/real/scanRunner.ts";
 import { DlsiteCache, resolveDlsiteCacheConfig } from "../../src/adapters/real/dlsiteCache.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 async function waitForTerminal(
   app: ReturnType<typeof createApp>,
@@ -63,7 +64,7 @@ test("file scan Workerの同期停止中もworks/Range mediaへ応答し、cance
   const app = library.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
 
   const worksBefore = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const generated = worksBefore.items.find((work) => work.title.includes("RJ900001"));
   assert.ok(generated);
@@ -88,10 +89,7 @@ test("file scan Workerの同期停止中もworks/Range mediaへ応答し、cance
       Promise.resolve(request),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error(message)), 20_000)),
     ]);
-  assert.equal(
-    (await withDeadline(app.request("/api/smart-folders/all/works?sort=added-desc"))).status,
-    200,
-  );
+  assert.equal((await withDeadline(app.request(...worksPost({ sort: "added-desc" })))).status, 200);
   const media = await withDeadline(
     app.request(`/api/media/audio/${generated.id}/mp3/01_intro.wav`, {
       headers: { Range: "bytes=44-143" },
@@ -107,7 +105,7 @@ test("file scan Workerの同期停止中もworks/Range mediaへ応答し、cance
   assert.deepEqual(await adapter.getSettings(), settingsBeforeCancel);
   assert.equal(existsSync(orphanThumbnail), true);
   const worksAfterCancel = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   assert.deepEqual(
     worksAfterCancel.items.map((work) => [work.id, work.status]),

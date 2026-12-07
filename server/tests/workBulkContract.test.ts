@@ -1,16 +1,17 @@
-// 作品の一括操作（POST /api/works/bulk/*、GET /api/smart-folders/:id/work-ids）を
+// 作品の一括操作（POST /api/works/bulk/*、POST /api/library/work-ids）を
 // real/fixture 両 adapter の HTTP で同じ期待値に通す（ADR-0045）。
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spyOn } from "bun:test";
-import { META_FILE_NAME } from "@mimimilli/shared";
+import { EMPTY_QUERY, META_FILE_NAME } from "@mimimilli/shared";
 import { CatalogWorkRepository } from "../src/adapters/real/catalogWorkRepository.ts";
 import * as metaModule from "../src/adapters/real/meta.ts";
 import { Scanner } from "../src/adapters/real/scanner.ts";
 import { MetaLockTimeoutError } from "../src/errors.ts";
 import { nts } from "./helpers/tag.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
+import { postJson, workIdsPost, worksPost } from "./helpers/libraryApi.ts";
 
 const contract = defineContract({
   works: [
@@ -35,24 +36,34 @@ contract("work-ids は作品一覧と同じ条件・並びで、件数が total 
   const [a, b, c] = ids(harness);
   await harness.send("PATCH", `/api/works/${b}/bookmark`, { bookmarked: true });
 
-  const list = await harness.json("/api/smart-folders/all/works?sort=title-desc&limit=1");
+  const list = await harness.json(...worksPost({ sort: "title-desc", limit: 1 }));
   assert.equal(list.body.items.length, 1);
-  const res = await harness.json("/api/smart-folders/all/work-ids?sort=title-desc");
+  const res = await harness.json(...workIdsPost({ sort: "title-desc" }));
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { ids: [c, b, a], bookmarkedIds: [b] });
   assert.equal(
     res.body.ids.length,
-    (await harness.json("/api/smart-folders/all/works?sort=title-desc")).body.total,
+    (await harness.json(...worksPost({ sort: "title-desc" }))).body.total,
   );
 
-  const filtered = await harness.json("/api/smart-folders/all/work-ids?sort=title-asc&tags=y");
+  const filtered = await harness.json(
+    ...workIdsPost({
+      sort: "title-asc",
+      query: { ...EMPTY_QUERY, tags: { all: [{ kind: "tag", tag: "y" as never }], none: [] } },
+    }),
+  );
   assert.deepEqual(filtered.body, { ids: [a], bookmarkedIds: [] });
 
-  const searched = await harness.json("/api/smart-folders/all/work-ids?sort=title-asc&q=い");
+  const searched = await harness.json(
+    ...workIdsPost({
+      sort: "title-asc",
+      query: { ...EMPTY_QUERY, keyword: [{ text: "い", exclude: false }] },
+    }),
+  );
   assert.deepEqual(searched.body.ids, [b]);
 
-  const randomList = await harness.json("/api/smart-folders/all/works?sort=random&seed=7");
-  const randomIds = await harness.json("/api/smart-folders/all/work-ids?sort=random&seed=7");
+  const randomList = await harness.json(...worksPost({ sort: "random", seed: 7 }));
+  const randomIds = await harness.json(...workIdsPost({ sort: "random", seed: 7 }));
   assert.deepEqual(
     randomIds.body.ids,
     randomList.body.items.map((item: { id: string }) => item.id),
@@ -60,19 +71,18 @@ contract("work-ids は作品一覧と同じ条件・並びで、件数が total 
 
   const pagedIds: string[] = [];
   for (let page = 1; page <= 3; page++) {
-    const paged = await harness.json(
-      `/api/smart-folders/all/works?sort=title-asc&limit=1&page=${page}`,
-    );
+    const paged = await harness.json(...worksPost({ sort: "title-asc", limit: 1, page }));
     pagedIds.push(...paged.body.items.map((item: { id: string }) => item.id));
   }
-  assert.deepEqual(
-    (await harness.json("/api/smart-folders/all/work-ids?sort=title-asc")).body.ids,
-    pagedIds,
-  );
+  assert.deepEqual((await harness.json(...workIdsPost({ sort: "title-asc" }))).body.ids, pagedIds);
 
-  assert.equal((await harness.json("/api/smart-folders/all/work-ids?sort=random")).status, 400);
+  assert.equal((await harness.json(...workIdsPost({ sort: "random" }))).status, 400);
   assert.equal(
-    (await harness.json("/api/smart-folders/all/work-ids?sort=title-asc&page=1")).status,
+    (
+      await harness.json(
+        ...postJson("/api/library/work-ids", { query: EMPTY_QUERY, sort: "title-asc", page: 1 }),
+      )
+    ).status,
     400,
   );
 });
@@ -168,10 +178,7 @@ contract("一括の登録解除は解除できた作品と失敗した作品を�
   assert.deepEqual(res.body, { deletedIds: [a, b], failedIds: [MISSING] });
   assert.equal((await harness.json(`/api/works/${a}`)).status, 404);
   assert.equal((await harness.json(`/api/works/${c}`)).status, 200);
-  assert.deepEqual(
-    (await harness.json("/api/smart-folders/all/work-ids?sort=title-asc")).body.ids,
-    [c],
-  );
+  assert.deepEqual((await harness.json(...workIdsPost({ sort: "title-asc" }))).body.ids, [c]);
 });
 
 contract(

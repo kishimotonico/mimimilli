@@ -26,6 +26,7 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 const skipOnWindows =
   process.platform === "win32" && "Windows の chmod はフォルダーを書込不可にしない";
@@ -122,7 +123,7 @@ test("DELETE /works/:id: メタファイルとDB上の作品データ（履歴�
   const gone = await app.request(`/api/works/${work.id}`);
   assert.equal(gone.status, 404);
 
-  const listRes = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const listRes = await app.request(...worksPost({ sort: "added-desc" }));
   assert.equal(listRes.status, 200);
   const listBody = await listRes.json();
   assert.ok(!listBody.items.some((item: { id: string }) => item.id === work.id));

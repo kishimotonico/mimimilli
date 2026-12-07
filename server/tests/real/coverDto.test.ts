@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { groupValueListSchema, type WorksPage } from "@mimimilli/shared";
+import { libraryGroupsResponseSchema, type WorksPage } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { groupsPost, worksPost } from "../helpers/libraryApi.ts";
 
 /** RJ900002 の作品情報ファイルが cover.jpg を指すが、ファイルは無い（欠損）。RJ900001 は実体あり */
 async function setupMissingCoverListQuery() {
@@ -22,7 +23,7 @@ async function setupMissingCoverListQuery() {
   await scanAndRegisterCandidates(adapter);
 
   const page = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const present = page.items.find((item) => item.title.includes("RJ900001"));
   assert.ok(present);
@@ -32,7 +33,7 @@ async function setupMissingCoverListQuery() {
 test("real: カバー実体欠損作品を含む一覧は成功し cover は null", async () => {
   const { app, missingId, presentId } = await setupMissingCoverListQuery();
 
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   assert.equal(res.status, 200);
   const page = (await res.json()) as WorksPage;
   assert.equal(page.items.find((entry) => entry.id === missingId)?.cover, null);
@@ -47,7 +48,7 @@ test("real: スキャン後にカバー実体を消しても、一覧・詳細�
   await scanAndRegisterCandidates(adapter);
   const listCovers = async () => {
     const page = (await (
-      await app.request("/api/smart-folders/all/works?sort=added-desc")
+      await app.request(...worksPost({ sort: "added-desc" }))
     ).json()) as WorksPage;
     return page.items.find((item) => item.title.includes("RJ900001"))!;
   };
@@ -58,11 +59,9 @@ test("real: スキャン後にカバー実体を消しても、一覧・詳細�
 
   assert.deepEqual((await listCovers()).cover, before.cover);
   assert.deepEqual((await adapter.getWork(before.id))?.cover, before.cover);
-  const groups = groupValueListSchema.parse(
-    await (
-      await app.request("/api/smart-folders/all/groups?groupBy=addedYear&groupSort=count-desc")
-    ).json(),
-  );
+  const groups = libraryGroupsResponseSchema.parse(
+    await (await app.request(...groupsPost({ groupBy: { kind: "addedYear" } }))).json(),
+  ).items;
   assert.equal(
     groups.flatMap((group) => group.covers).find((cover) => cover.workId === before.id)?.version,
     before.cover.version,
@@ -72,11 +71,9 @@ test("real: スキャン後にカバー実体を消しても、一覧・詳細�
 test("real: カバー実体欠損作品は値一覧の covers から除外される", async () => {
   const { app, missingId, presentId } = await setupMissingCoverListQuery();
 
-  const res = await app.request(
-    "/api/smart-folders/all/groups?groupBy=addedYear&groupSort=count-desc",
-  );
+  const res = await app.request(...groupsPost({ groupBy: { kind: "addedYear" } }));
   assert.equal(res.status, 200);
-  const items = groupValueListSchema.parse(await res.json());
+  const items = libraryGroupsResponseSchema.parse(await res.json()).items;
   const year = items.find((item) => item.value === String(new Date().getFullYear()));
   assert.ok(year);
   assert.equal(year.count, 2);

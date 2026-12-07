@@ -37,6 +37,7 @@ import { SAMPLE_COVER_JPEG_BASE64, writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 const OK_CODE = "RJ000001";
 const FOLDER_TITLE = "未登録作品";
@@ -469,8 +470,7 @@ test("fixtureの候補1000件を、上限ごとの分割で全件追加できる
     };
     assert.equal(listed.candidates.length, 0);
     assert.equal(
-      (await (await app.request("/api/smart-folders/all/works?sort=added-desc&limit=1")).json())
-        .total,
+      (await (await app.request(...worksPost({ sort: "added-desc", limit: 1 }))).json()).total,
       1000,
     );
   } finally {

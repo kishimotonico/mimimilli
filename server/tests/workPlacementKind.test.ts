@@ -12,6 +12,7 @@ import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { makeWorkSummary } from "./helpers/workTestUtils.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 type PlacementKind = "folder" | "audio-file";
 
@@ -24,7 +25,7 @@ async function placementKindsOf(
     const detail = await (await app.request(`/api/works/${id}`)).json();
     result[`detail:${key}`] = detail.placementKind;
   }
-  const list = await (await app.request("/api/smart-folders/all/works?sort=added-desc")).json();
+  const list = await (await app.request(...worksPost({ sort: "added-desc" }))).json();
   for (const item of list.items as Array<{ id: string; placementKind: PlacementKind }>) {
     const key = item.id === ids.folder ? "folder" : "file";
     result[`list:${key}`] = item.placementKind;

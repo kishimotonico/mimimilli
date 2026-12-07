@@ -1,6 +1,7 @@
 // 同じ作品のカバーの版が、一覧・値一覧・詳細のどの経路でも一致することを real/fixture 両 adapter で縛る。
 import assert from "node:assert/strict";
 import { defineContract } from "./helpers/contractHarness.ts";
+import { groupsPost, worksPost } from "./helpers/libraryApi.ts";
 
 const contract = defineContract({
   works: [
@@ -15,7 +16,7 @@ contract(
     const withCover = harness.workId("cover-a");
     const noCover = harness.workId("cover-b");
 
-    const list = await harness.json("/api/smart-folders/all/works?sort=id-asc");
+    const list = await harness.json(...worksPost({ sort: "id-asc" }));
     assert.equal(list.status, 200);
     const listed = new Map<string, { cover: { version: string; dimensions: unknown } | null }>(
       list.body.items.map((item: { id: string }) => [item.id, item]),
@@ -30,9 +31,7 @@ contract(
     assert.equal(detail.body.cover.version, listedCover.version);
     assert.equal((await harness.json(`/api/works/${noCover}`)).body.cover, null);
 
-    const groups = await harness.json(
-      "/api/smart-folders/all/groups?groupBy=tag&groupSort=count-desc",
-    );
+    const groups = await harness.json(...groupsPost({ groupBy: { kind: "tag" } }));
     assert.equal(groups.status, 200);
     const tag = groups.body.find((group: { value: string }) => group.value === "タグ");
     assert.equal(tag.count, 2);

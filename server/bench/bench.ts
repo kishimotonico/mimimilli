@@ -1,12 +1,17 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
+  EMPTY_QUERY,
   WORKS_DEFAULT_PAGE_SIZE,
   normalizeTagPath,
+  parseKeyword,
   type Condition,
   type GroupBy,
+  type LibraryQuery,
+  type NormalizedTag,
   type SortId,
 } from "@mimimilli/shared";
+import { groupsPost, worksPost } from "../tests/helpers/libraryApi.ts";
 import { createApp } from "../src/app.ts";
 import { createRealAdapter } from "../src/adapters/real/index.ts";
 import { openDb } from "../src/adapters/real/db.ts";
@@ -78,8 +83,6 @@ function formatMarkdown(report: BenchReport): string {
   return `${lines.join("\n")}\n`;
 }
 
-const ALL_WORKS = "/api/smart-folders/all/works?sort=added-desc";
-
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const dataDir = resolve(requireArg(args, "data-dir"));
@@ -95,70 +98,61 @@ async function main(): Promise<void> {
     dlsiteCache: { path: join(dataDir, "db", "dlsite-cache.sqlite") },
   });
   const app = createApp(adapter, { timeZone: "UTC" });
+  const call = (args: [string, RequestInit]) =>
+    app.request(args[0], {
+      ...args[1],
+      headers: { ...(args[1].headers as Record<string, string>), Host: "127.0.0.1:8080" },
+    });
   const request = (path: string) => app.request(path, { headers: { Host: "127.0.0.1:8080" } });
+  const tagQuery = (tag: string): LibraryQuery => ({
+    ...EMPTY_QUERY,
+    tags: { all: [{ kind: "tag", tag: tag as NormalizedTag }], none: [] },
+  });
+  const post = (name: string, args: [string, RequestInit]) => ({
+    name,
+    path: args[0],
+    run: async () => call(args),
+  });
 
   const cases: Array<{ name: string; path: string; run: () => Promise<Response> }> = [
-    {
-      name: "works-page-1",
-      path: ALL_WORKS,
-      run: async () => request(ALL_WORKS),
-    },
-    {
-      name: "works-deep-page",
-      path: `${ALL_WORKS}&page=${manifest.deepPage}`,
-      run: async () => request(`${ALL_WORKS}&page=${manifest.deepPage}`),
-    },
-    {
-      name: "works-search-q",
-      path: `${ALL_WORKS}&q=${encodeURIComponent(manifest.sampleSearchQ)}`,
-      run: async () => request(`${ALL_WORKS}&q=${encodeURIComponent(manifest.sampleSearchQ)}`),
-    },
-    {
-      name: "works-search-tag",
-      path: `${ALL_WORKS}&tags=${encodeURIComponent(manifest.sampleTag)}`,
-      run: async () => request(`${ALL_WORKS}&tags=${encodeURIComponent(manifest.sampleTag)}`),
-    },
-    ...manifest.sorts.map((sort) => {
-      const query =
-        sort === "random" ? `sort=random&seed=42&limit=${WORKS_DEFAULT_PAGE_SIZE}` : `sort=${sort}`;
-      const path = `/api/smart-folders/all/works?${query}`;
-      return {
-        name: `works-sort-${sort}`,
-        path,
-        run: async () => request(path),
-      };
-    }),
-    {
-      name: "smart-folder-no-rules",
-      path: `/api/smart-folders/${manifest.smartFolderAllId}/works?sort=added-desc`,
-      run: async () =>
-        request(`/api/smart-folders/${manifest.smartFolderAllId}/works?sort=added-desc`),
-    },
-    {
-      name: "smart-folder-with-rules",
-      path: `/api/smart-folders/${manifest.smartFolderTaggedId}/works?sort=added-desc`,
-      run: async () =>
-        request(`/api/smart-folders/${manifest.smartFolderTaggedId}/works?sort=added-desc`),
-    },
+    post("works-page-1", worksPost({ sort: "added-desc" })),
+    post("works-deep-page", worksPost({ sort: "added-desc", page: manifest.deepPage })),
+    post(
+      "works-search-q",
+      worksPost({
+        sort: "added-desc",
+        query: { ...EMPTY_QUERY, keyword: parseKeyword(manifest.sampleSearchQ) },
+      }),
+    ),
+    post(
+      "works-search-tag",
+      worksPost({ sort: "added-desc", query: tagQuery(manifest.sampleTag) }),
+    ),
+    ...manifest.sorts.map((sort) =>
+      post(
+        `works-sort-${sort}`,
+        worksPost(
+          sort === "random" ? { sort, seed: 42, limit: WORKS_DEFAULT_PAGE_SIZE } : { sort },
+        ),
+      ),
+    ),
+    post("smart-folder-no-rules", worksPost({ sort: "added-desc" })),
+    post(
+      "smart-folder-with-rules",
+      worksPost({ sort: "added-desc", query: tagQuery("cv/水瀬なずな") }),
+    ),
     ...(
       [
-        ["cv", "prefix:cv"],
-        ["サークル", "prefix:サークル"],
-        ["tag", "tag"],
-        ["year", "addedYear"],
+        ["cv", { kind: "prefix", prefix: "cv" }],
+        ["サークル", { kind: "prefix", prefix: "サークル" }],
+        ["tag", { kind: "tag" }],
+        ["year", { kind: "addedYear" }],
       ] as const
-    ).map(([name, groupBy]) => {
-      const path = `/api/smart-folders/all/groups?groupBy=${encodeURIComponent(groupBy)}&groupSort=count-desc`;
-      return { name: `values-${name}`, path, run: async () => request(path) };
-    }),
-    {
-      name: "values-cv-in-smart-folder",
-      path: `/api/smart-folders/${manifest.smartFolderTaggedId}/groups?groupBy=prefix:cv&groupSort=count-desc`,
-      run: async () =>
-        request(
-          `/api/smart-folders/${manifest.smartFolderTaggedId}/groups?groupBy=prefix:cv&groupSort=count-desc`,
-        ),
-    },
+    ).map(([name, groupBy]) => post(`values-${name}`, groupsPost({ groupBy }))),
+    post(
+      "values-cv-in-smart-folder",
+      groupsPost({ query: tagQuery("cv/水瀬なずな"), groupBy: { kind: "prefix", prefix: "cv" } }),
+    ),
     {
       name: "counts-smart-folders",
       path: "/api/smart-folders/counts",

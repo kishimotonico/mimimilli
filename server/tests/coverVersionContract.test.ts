@@ -12,6 +12,7 @@ import { runScan, scanAndRegisterCandidates } from "./helpers/scanLibrary.ts";
 import { makeSampleLibrary, writeSampleCover } from "./helpers/sampleLibrary.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { applyFetchedDlsite, fetchDlsiteForWork } from "./helpers/dlsiteApply.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 test("fixture: measured cover DTO に version が付き、同一内容なら安定する", async () => {
   const adapter = createFixtureAdapter();
@@ -58,7 +59,7 @@ async function setupReplacedCover() {
   await scanAndRegisterCandidates(adapter);
 
   const works = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const work = works.items.find((item) => item.title.includes("RJ900001"));
   assert.ok(work?.cover);
@@ -145,7 +146,7 @@ async function setupRealCoverRoute() {
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   const works = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const work = works.items.find((item) => item.title.includes("RJ900001"));
   assert.ok(work?.cover);

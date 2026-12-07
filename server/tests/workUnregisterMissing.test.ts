@@ -16,6 +16,7 @@ import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { folderFixtureWork } from "./helpers/workTestUtils.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 function workspace(root: string, absolutePath: string) {
   return workspacePath(absolutePath.slice(root.length + 1));
@@ -50,7 +51,7 @@ async function assertMissingBulkDeleteContract(
 
   assert.equal((await app.request(`/api/works/${ids.ok}`)).status, 200);
 
-  const listBody = await (await app.request("/api/smart-folders/all/works?sort=added-desc")).json();
+  const listBody = await (await app.request(...worksPost({ sort: "added-desc" }))).json();
   assert.equal(listBody.total, 2);
 
   const recountRes = await app.request("/api/works/missing-count");

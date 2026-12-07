@@ -5,9 +5,6 @@
 //   PUT    /smart-folders/order            全件の順序を置き換える
 //   PATCH  /smart-folders/:id              部分更新（送った列だけ）
 //   DELETE /smart-folders/:id              削除
-//   GET    /smart-folders/:id/works        作品一覧（scanRecord でスキャン記録の作品に絞れる）
-//   GET    /smart-folders/:id/work-ids     作品一覧と同じ条件・並びの作品ID（ページングなし）
-//   GET    /smart-folders/:id/groups       値一覧・「＋絞り込み」候補
 import { Hono } from "hono";
 import type { ZodError } from "zod";
 import {
@@ -23,16 +20,7 @@ import {
 import type { DataAdapter } from "../adapter/index.ts";
 import { conflict, invalidRequest, notFound } from "../lib/httpError.ts";
 import { readJsonBody } from "../lib/jsonBody.ts";
-import type { ScanRecordStore } from "../scanRecord.ts";
-import {
-  parseSmartFolderGroupsRequest,
-  parseSmartFolderWorkIdsRequest,
-  parseSmartFolderWorksRequest,
-  createEvalContext,
-  queryFolderGroups,
-  queryFolderWorkIds,
-  queryFolderWorks,
-} from "./smartFolderQuery.ts";
+import { createEvalContext } from "../lib/evalContext.ts";
 
 /** 件数を出す行だけを1往復で数える。応答のキーは行の ID */
 async function countFolders(adapter: DataAdapter, timeZone: string): Promise<SmartFolderCounts> {
@@ -54,17 +42,7 @@ function notFoundFolder(id: string): never {
   notFound(`見つかりません: ${id}`);
 }
 
-async function requireFolder(adapter: DataAdapter, id: string) {
-  const row = await adapter.getSmartFolder(id);
-  if (!row) notFoundFolder(id);
-  return { name: row.name, condition: queryToCondition(row.query), groupBy: row.groupBy };
-}
-
-export function smartFoldersRoute(
-  adapter: DataAdapter,
-  scanRecord: ScanRecordStore,
-  timeZone: string,
-): Hono {
+export function smartFoldersRoute(adapter: DataAdapter, timeZone: string): Hono {
   const app = new Hono();
 
   app.get("/smart-folders", async (c) => {
@@ -114,39 +92,6 @@ export function smartFoldersRoute(
     if (id === ALL_SMART_FOLDER_ID) invalidRequest("「すべて」は削除できません");
     if (!(await adapter.deleteSmartFolder(id))) notFoundFolder(id);
     return c.body(null, 204);
-  });
-
-  app.get("/smart-folders/:id/works", async (c) => {
-    const folder = await requireFolder(adapter, c.req.param("id"));
-    // 契約にないキーも検証に渡し、黙って無視せず 400 にする
-    const request = parseSmartFolderWorksRequest({
-      ...c.req.query(),
-      tags: c.req.queries("tags"),
-    });
-    const { scanRecord: recordKind, scanChange } = request;
-    if (scanChange !== undefined && recordKind !== "updated") {
-      invalidRequest("scanChange は scanRecord=updated のときだけ指定できます");
-    }
-    const ids = recordKind ? scanRecord.workIds(recordKind, scanChange) : undefined;
-    return c.json(await queryFolderWorks(adapter, timeZone, folder, request, ids));
-  });
-
-  app.get("/smart-folders/:id/work-ids", async (c) => {
-    const folder = await requireFolder(adapter, c.req.param("id"));
-    const request = parseSmartFolderWorkIdsRequest({
-      ...c.req.query(),
-      tags: c.req.queries("tags"),
-    });
-    return c.json(await queryFolderWorkIds(adapter, timeZone, folder, request));
-  });
-
-  app.get("/smart-folders/:id/groups", async (c) => {
-    const folder = await requireFolder(adapter, c.req.param("id"));
-    const request = parseSmartFolderGroupsRequest({
-      ...c.req.query(),
-      tags: c.req.queries("tags"),
-    });
-    return c.json(await queryFolderGroups(adapter, timeZone, folder, request));
   });
 
   return app;

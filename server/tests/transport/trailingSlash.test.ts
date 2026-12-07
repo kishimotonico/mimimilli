@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { serveFixtureTransport } from "./helpers.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 async function expectSameResponse(
   baseUrl: string,
@@ -37,7 +38,8 @@ test("実在ルートは末尾スラッシュなしで正しく応答する", as
   const settingsBody = await settings.json();
   assert.equal(typeof settingsBody.rootFolder, "string");
 
-  const works = await fetch(`${baseUrl}/api/smart-folders/all/works?sort=added-desc`);
+  const [worksPath, worksInit] = worksPost({ sort: "added-desc" });
+  const works = await fetch(`${baseUrl}${worksPath}`, worksInit);
   assert.equal(works.status, 200);
   const worksBody = await works.json();
   assert.ok(Array.isArray(worksBody.items));

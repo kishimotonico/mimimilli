@@ -20,6 +20,7 @@ import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { SAMPLE_COVER_JPEG_BASE64, writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 const SAMPLE_COVER = new Uint8Array(Buffer.from(SAMPLE_COVER_JPEG_BASE64, "base64"));
 const OWNER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -160,11 +161,8 @@ test("スキャン完了・root再設定でDLsite取得ジョブが作られな�
 
   await scanToCompletion(app);
   assert.ok(
-    (
-      await (
-        await app.request("/api/smart-folders/all/works?sort=added-desc&scanRecord=new")
-      ).json()
-    ).total > 0,
+    (await (await app.request(...worksPost({ sort: "added-desc", scanRecord: "new" }))).json())
+      .total > 0,
   );
   await assertNoDlsiteJob(app);
 

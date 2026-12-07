@@ -15,7 +15,12 @@ import { groupPredicate, type GroupBy } from "./groupFilter.ts";
 import { hasQuote, keywordKey, type KeywordTerm } from "./queryKeyword.ts";
 import { normalizeTag, tagSchema, type NormalizedTag, type TagPath } from "./tagNormalize.ts";
 
-export { formatKeyword, parseKeyword, type KeywordTerm } from "./queryKeyword.ts";
+export {
+  formatKeyword,
+  normalizeSearchQuery,
+  parseKeyword,
+  type KeywordTerm,
+} from "./queryKeyword.ts";
 
 export type TagTerm = { kind: "tag"; tag: NormalizedTag } | { kind: "under"; path: TagPath };
 
@@ -273,6 +278,28 @@ function rangeBounds(range: { from: IsoDate | null; to: IsoDate | null }) {
   };
 }
 
+/** 追加日の欄の値が表す条件（欄の値は条件1つになる） */
+export function addedFieldCondition(value: NonNullable<LibraryQuery["added"]>): Condition {
+  return value.kind === "year" ? { type: "addedYear", year: value.year } : addedCondition(value);
+}
+
+/** 最終再生の欄の値が表す条件（欄の値は条件1つになる） */
+export function lastPlayedFieldCondition(
+  value: NonNullable<LibraryQuery["lastPlayed"]>,
+): Condition {
+  if (value.kind === "exists") return { type: "played" };
+  if (value.kind === "missing") return { type: "not", child: { type: "played" } };
+  return playedCondition(value);
+}
+
+/** お気に入り・エラーの欄の値が表す条件 */
+export function flagFieldCondition(
+  value: boolean,
+  predicate: "bookmarked" | "hasError",
+): Condition {
+  return value ? { type: predicate } : { type: "not", child: { type: predicate } };
+}
+
 function addedCondition(value: DateCond): Condition {
   return value.kind === "range"
     ? { type: "addedRange", ...rangeBounds(value) }
@@ -294,7 +321,7 @@ const tagCondition = (term: TagTerm): Condition =>
   term.kind === "tag" ? { type: "tag", tag: term.tag } : { type: "tagUnder", path: term.path };
 
 const flag = (value: boolean | null, predicate: "bookmarked" | "hasError"): Condition[] =>
-  value === null ? [] : [value ? { type: predicate } : { type: "not", child: { type: predicate } }];
+  value === null ? [] : [flagFieldCondition(value, predicate)];
 
 /** 欄の名前をキーにした表。Record なので、欄を足したときの書き忘れは型検査で分かる */
 export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> } = {
@@ -349,9 +376,7 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
     schema: z.union([dateCondSchema, yearCondSchema]).nullable(),
     isEmpty: (value) => value === null,
     toConditions: (value) => {
-      if (value === null) return [];
-      if (value.kind === "year") return [{ type: "addedYear", year: value.year }];
-      return [addedCondition(value)];
+      return value === null ? [] : [addedFieldCondition(value)];
     },
     same: (a, b) => sameDateValue(a, b),
     absorb: (query, term) => {
@@ -379,10 +404,7 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
       .nullable(),
     isEmpty: (value) => value === null,
     toConditions: (value) => {
-      if (value === null) return [];
-      if (value.kind === "exists") return [{ type: "played" }];
-      if (value.kind === "missing") return [{ type: "not", child: { type: "played" } }];
-      return [playedCondition(value)];
+      return value === null ? [] : [lastPlayedFieldCondition(value)];
     },
     same: (a, b) => sameDateValue(a, b),
     absorb: (query, term) => {
@@ -497,11 +519,43 @@ const OVERSIZED_EXTRA_MESSAGE = `正規化したあとの条件式の and・or �
  */
 export function normalizeQuery(query: LibraryQuery): LibraryQuery {
   const fields: Record<string, unknown> = {};
-  for (const field of QUERY_FIELD_NAMES)
-    fields[field] = QUERY_FIELDS[field].schema.parse(query[field]);
+  const issues: string[] = [];
+  for (const field of QUERY_FIELD_NAMES) {
+    const parsed = QUERY_FIELDS[field].schema.safeParse(query[field]);
+    if (parsed.success) fields[field] = parsed.data;
+    else issues.push(...parsed.error.issues.map((issue) => issue.message));
+  }
+  if (issues.length > 0) throw new QueryNormalizationError(issues);
   const normalized = absorbExtra(fields as unknown as LibraryQuery);
-  if (normalized === null) throw new Error(OVERSIZED_EXTRA_MESSAGE);
+  if (normalized === null) throw new QueryNormalizationError([OVERSIZED_EXTRA_MESSAGE]);
   return normalized;
+}
+
+/** normalizeQuery が投げる唯一のエラー。欄の検証を通らない・正規化後の条件式が上限を超える、のどちらもこの型 */
+export class QueryNormalizationError extends Error {
+  readonly issues: readonly string[];
+
+  constructor(issues: readonly string[]) {
+    super(issues[0] ?? "検索条件を正規形にできません");
+    this.name = "QueryNormalizationError";
+    this.issues = issues;
+  }
+}
+
+export type NormalizeQueryResult =
+  | { ok: true; query: LibraryQuery }
+  | { ok: false; message: string; issues: readonly string[] };
+
+/** normalizeQuery を、例外ではなく結果で返す。client の遷移・保存の下書きはこちらで分岐する */
+export function tryNormalizeQuery(query: LibraryQuery): NormalizeQueryResult {
+  try {
+    return { ok: true, query: normalizeQuery(query) };
+  } catch (error) {
+    if (error instanceof QueryNormalizationError) {
+      return { ok: false, message: error.message, issues: error.issues };
+    }
+    throw error;
+  }
 }
 
 /** 検証済みの欄を受け取り、extra を正規化して項を欄へ寄せる。正規化したあとの子が上限を超えるなら null */
@@ -555,6 +609,14 @@ export function sameQuery(a: LibraryQuery, b: LibraryQuery): boolean {
 }
 
 // ── 形の判定 ─────────────────────────────────────────────────
+
+/** 空でない欄が1つだけのとき、その欄の名前。ほかは null（サイドバーのアイコン・ドロップ先の判定に使う） */
+export function singleFieldOf(query: LibraryQuery): QueryField | null {
+  const filled = QUERY_FIELD_NAMES.filter(
+    (field) => !(QUERY_FIELDS[field] as QueryFieldDef<unknown>).isEmpty(query[field]),
+  );
+  return filled.length === 1 ? filled[0]! : null;
+}
 
 function onlyField(query: LibraryQuery, field: QueryField): boolean {
   return QUERY_FIELD_NAMES.every(

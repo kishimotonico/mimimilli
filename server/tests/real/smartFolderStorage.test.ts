@@ -82,6 +82,13 @@ test("「すべて」の行を消して起動し直すと戻り、ほかの既�
   await second.close?.();
 });
 
+/** その行を引く口（読めない行は 500 で案内する） */
+const patchName: RequestInit = {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "名前" }),
+};
+
 function insertRows(
   directory: ReturnType<typeof makeTestDirectory>,
   rows: Array<Record<string, unknown>>,
@@ -122,7 +129,7 @@ const UNREADABLE_ROWS: Array<{ id: string; column: string; row: Record<string, u
 ];
 
 for (const { id, column, row } of UNREADABLE_ROWS) {
-  test(`読めない行(${id})があると、一覧とその行を引く口が 500 で、行の ID・理由・DB のパス・DELETE のコマンドを返す`, async () => {
+  test(`読めない行(${id})があると、一覧とその行を更新する口が 500 で、行の ID・理由・DB のパス・DELETE のコマンドを返す`, async () => {
     const directory = makeTestDirectory("sf-broken");
     const adapter = openAdapter(directory);
     const app = createApp(adapter, { timeZone: "UTC" });
@@ -131,11 +138,11 @@ for (const { id, column, row } of UNREADABLE_ROWS) {
 
     await captureLogs(
       async (records) => {
-        for (const path of [
-          "/api/smart-folders",
-          `/api/smart-folders/${id}/works?sort=added-desc`,
-        ]) {
-          const res = await app.request(path);
+        for (const [path, init] of [
+          ["/api/smart-folders", undefined],
+          [`/api/smart-folders/${id}`, patchName],
+        ] as const) {
+          const res = await app.request(path, init);
           assert.equal(res.status, 500, path);
           const message = ((await res.json()) as { error: { message: string } }).error.message;
           assert.ok(message.includes(`ID: ${id}`), message);
@@ -184,8 +191,11 @@ test("「すべて」の行を手で書き換えて形を壊すと、読めな�
     .run();
   const userPath = join(directory.path, "user.sqlite");
 
-  for (const path of ["/api/smart-folders", "/api/smart-folders/all/works?sort=added-desc"]) {
-    const res = await app.request(path);
+  for (const [path, init] of [
+    ["/api/smart-folders", undefined],
+    ["/api/smart-folders/all", patchName],
+  ] as const) {
+    const res = await app.request(path, init);
     assert.equal(res.status, 500, path);
     const message = ((await res.json()) as { error: { message: string } }).error.message;
     assert.ok(message.includes("ID: all") && message.includes("query_json"), message);

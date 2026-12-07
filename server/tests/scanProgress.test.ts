@@ -8,6 +8,7 @@ import { scanExecutionOf } from "./helpers/scanLibrary.ts";
 import { scanRoute } from "../src/routes/scan.ts";
 import { ScanJobManager } from "../src/scanJobManager.ts";
 import { pollUntil } from "./helpers/poll.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 function createScanJobManager(adapter: DataAdapter, terminalLimit?: number): ScanJobManager {
   return new ScanJobManager(adapter, { terminalLimit });
@@ -178,11 +179,8 @@ test("GET /scan/last は未スキャンなら finishedAt が null の空の記�
     updatedWorks: [],
   });
   assert.equal(
-    (
-      await (
-        await app.request("/api/smart-folders/all/works?sort=added-desc&scanRecord=new")
-      ).json()
-    ).total,
+    (await (await app.request(...worksPost({ sort: "added-desc", scanRecord: "new" }))).json())
+      .total,
     0,
   );
 
@@ -202,7 +200,7 @@ test("GET /scan/last は未スキャンなら finishedAt が null の空の記�
   );
   assert.deepEqual(diagnostics.unreadablePaths, ["権限なし/フォルダー"]);
   const created = await (
-    await app.request("/api/smart-folders/all/works?sort=id-asc&scanRecord=new")
+    await app.request(...worksPost({ sort: "id-asc", scanRecord: "new" }))
   ).json();
   assert.deepEqual(
     created.items.map((item: { id: string }) => item.id),
@@ -226,9 +224,7 @@ test("候補から追加した作品は、スキャンで自動登録された�
   const addedId = entries[0].workId as string;
   const ids = async () =>
     (
-      await (
-        await app.request("/api/smart-folders/all/works?sort=added-desc&scanRecord=new")
-      ).json()
+      await (await app.request(...worksPost({ sort: "added-desc", scanRecord: "new" }))).json()
     ).items.map((item: { id: string }) => item.id);
   assert.ok((await ids()).includes(addedId));
   assert.ok((await ids()).includes("RJ501011"));

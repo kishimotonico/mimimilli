@@ -3,6 +3,8 @@
 // fixture ベースで adapter メソッドを差し替えて検証する。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { EMPTY_QUERY } from "@mimimilli/shared";
+import { worksPost } from "./helpers/libraryApi.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
@@ -17,7 +19,10 @@ const contract = defineContract({
   ],
 });
 
-const ALL_WORKS = "/api/smart-folders/all/works?sort=added-desc";
+const tagQuery = (...tags: string[]) => ({
+  ...EMPTY_QUERY,
+  tags: { all: tags.map((tag) => ({ kind: "tag" as const, tag: tag as never })), none: [] },
+});
 const ALL_IDS = ["a", "b", "c"].map((key) => ({ key }));
 
 function idsOf(harness: ContractHarness, keys: string[]): string[] {
@@ -35,65 +40,54 @@ async function sourceRevisionOf(harness: ContractHarness, id: string): Promise<s
   return body.sourceRevision;
 }
 
-contract(
-  "GET /api/smart-folders/:id/works は登録済みの全作品を {items, total} で返す",
-  async (harness) => {
-    const { status, body } = await harness.json(ALL_WORKS);
-    assert.equal(status, 200);
-    assert.equal(body.total, ALL_IDS.length);
-    assert.deepEqual(sortedIds(body.items), idsOf(harness, ["a", "b", "c"]));
-  },
-);
+contract("POST /api/library/works は登録済みの全作品を {items, total} で返す", async (harness) => {
+  const { status, body } = await harness.json(...worksPost({ sort: "added-desc" }));
+  assert.equal(status, 200);
+  assert.equal(body.total, ALL_IDS.length);
+  assert.deepEqual(sortedIds(body.items), idsOf(harness, ["a", "b", "c"]));
+});
 
 contract(
-  "GET /api/smart-folders/:id/works は複数の tags を配列で受け、タグ内のカンマを保持する",
+  "POST /api/library/works は複数のタグを受け、タグ内のカンマを保持する",
   async (harness) => {
-    const matched = await harness.json(`${ALL_WORKS}&tags=tag%2Cone&tags=ASMR`);
+    const matched = await harness.json(
+      ...worksPost({ sort: "added-desc", query: tagQuery("tag,one", "ASMR") }),
+    );
     assert.equal(matched.status, 200);
     assert.deepEqual(sortedIds(matched.body.items), idsOf(harness, ["a"]));
 
-    const split = await harness.json(`${ALL_WORKS}&tags=tag&tags=one`);
+    const split = await harness.json(
+      ...worksPost({ sort: "added-desc", query: tagQuery("tag", "one") }),
+    );
     assert.equal(split.status, 200);
     assert.equal(split.body.total, 0);
   },
 );
 
-contract(
-  "GET /api/smart-folders/:id/works は擬似タグとして解釈できない @ 始まりのtagsを400で拒否する",
-  async (harness) => {
-    for (const badTag of ["@year", "@year/", "@/2024", "@year/banana", "@unknown/2024"]) {
-      const { status, body } = await harness.json(
-        `${ALL_WORKS}&tags=${encodeURIComponent(badTag)}`,
-      );
-      assert.equal(status, 400, badTag);
-      assert.equal(body.error.code, "invalid_request", badTag);
-    }
-  },
-);
-
-contract(
-  "GET /api/smart-folders/:id/works は正しい @year/YYYY 擬似タグで追加年に絞り込む",
-  async (harness) => {
-    const thisYear = await harness.json(`${ALL_WORKS}&tags=${encodeURIComponent(`@year/${YEAR}`)}`);
-    assert.equal(thisYear.status, 200);
-    assert.equal(thisYear.body.total, ALL_IDS.length);
-
-    const otherYear = await harness.json(`${ALL_WORKS}&tags=${encodeURIComponent("@year/1999")}`);
-    assert.equal(otherYear.status, 200);
-    assert.equal(otherYear.body.total, 0);
-  },
-);
-
-contract(
-  "GET /api/smart-folders/:id/works は先頭に空白を挟んだ擬似タグも正規化後の値で判定し受理する",
-  async (harness) => {
+contract("POST /api/library/works は予約文字 @ で始まるタグを400で拒否する", async (harness) => {
+  for (const badTag of ["@year", "@year/", "@/2024", "@year/banana", "@unknown/2024"]) {
     const { status, body } = await harness.json(
-      `${ALL_WORKS}&tags=${encodeURIComponent(` @year/${YEAR}`)}`,
+      ...worksPost({ sort: "added-desc", query: tagQuery(badTag) }),
     );
-    assert.equal(status, 200);
-    assert.equal(body.total, ALL_IDS.length);
-  },
-);
+    assert.equal(status, 400, badTag);
+    assert.equal(body.error.code, "invalid_request", badTag);
+  }
+});
+
+contract("POST /api/library/works は追加年の欄で絞り込む", async (harness) => {
+  const yearQuery = (year: string) => ({ ...EMPTY_QUERY, added: { kind: "year" as const, year } });
+  const thisYear = await harness.json(
+    ...worksPost({ sort: "added-desc", query: yearQuery(String(YEAR)) }),
+  );
+  assert.equal(thisYear.status, 200);
+  assert.equal(thisYear.body.total, ALL_IDS.length);
+
+  const otherYear = await harness.json(
+    ...worksPost({ sort: "added-desc", query: yearQuery("1999") }),
+  );
+  assert.equal(otherYear.status, 200);
+  assert.equal(otherYear.body.total, 0);
+});
 
 const CTX = { now: Date.parse("2026-06-15T12:00:00.000Z"), timeZone: "UTC" };
 const ALL_CONDITION = { type: "and" as const, children: [] };

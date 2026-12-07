@@ -1,6 +1,11 @@
 // 検索条件のキーワード欄の語。文字列との往復（parseKeyword / formatKeyword）と語の検証を持つ。
 import { japaneseSortKey } from "./japaneseSortKey.ts";
 
+/** 検索語の正規形（前後の空白を落とす）。空なら絞り込みに効かない */
+export function normalizeSearchQuery(q: string | undefined): string {
+  return q?.trim() ?? "";
+}
+
 export interface KeywordTerm {
   text: string;
   exclude: boolean;

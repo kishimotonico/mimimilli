@@ -1,5 +1,7 @@
 // real アダプタの手動スモーク（`pnpm smoke:real`、実体は bun tests/helpers/smoke.ts）。
 // 一時ライブラリを生成し、root再設定 → スキャン → 検索 → fs → メディア（Range）まで一気に確認する。
+import { EMPTY_QUERY } from "@mimimilli/shared";
+import { groupsPost, worksPost } from "./libraryApi.ts";
 import { createApp } from "./testApp.ts";
 import { pollUntil } from "./poll.ts";
 import { createTestRealAdapter } from "./realAdapter.ts";
@@ -26,22 +28,15 @@ try {
   await pollUntil(async () => (await json("/api/root-reconfiguration")).body.status !== "running");
   console.log("== settings ==", await json("/api/settings"));
   console.log("== scan ==", JSON.stringify(await json("/api/scan", { method: "POST" })));
-  const works = await json("/api/smart-folders/all/works?sort=title-asc");
+  const works = await json(...worksPost({ sort: "title-asc" }));
   console.log("== works ==", JSON.stringify(works.body, null, 1).slice(0, 1200));
-  const errWork = await json("/api/smart-folders/error/works?sort=added-desc");
+  const errWork = await json(
+    ...worksPost({ query: { ...EMPTY_QUERY, error: true }, sort: "added-desc" }),
+  );
   console.log("== error view ==", JSON.stringify(errWork.body));
   console.log(
     "== groups/cv ==",
-    JSON.stringify(
-      await json("/api/smart-folders/all/groups", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          groupBy: { kind: "prefix", prefix: "cv" },
-          groupSort: "count-desc",
-        }),
-      }),
-    ),
+    JSON.stringify(await json(...groupsPost({ groupBy: { kind: "prefix", prefix: "cv" } }))),
   );
   console.log("== fs ==", JSON.stringify((await json(`/api/fs?path=dlsite`)).body).slice(0, 600));
 

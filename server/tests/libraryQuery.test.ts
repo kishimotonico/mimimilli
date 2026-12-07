@@ -12,6 +12,7 @@ import {
   QUERY_FIELDS,
   queryToCondition,
   sameQuery,
+  singleFieldOf,
   singleTagOfQuery,
   usesBookmarkedQuery,
   type Condition,
@@ -292,6 +293,20 @@ test("QUERY_FIELDS は欄の名前を全部持つ表で、1つ欠けると型検
   // @ts-expect-error 欄が1つ足りない表は型エラーになる
   const incomplete: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> } = rest;
   assert.ok(incomplete);
+});
+
+test("空でない欄が1つだけのとき、その欄の名前を返す", () => {
+  assert.equal(singleFieldOf(EMPTY_QUERY), null);
+  assert.equal(singleFieldOf(accepted({ bookmarked: false })), "bookmarked");
+  assert.equal(
+    singleFieldOf(accepted({ tags: { all: [tagTerm("a")], none: [tagTerm("b")] } })),
+    "tags",
+  );
+  assert.equal(singleFieldOf(accepted({ bookmarked: true, error: true })), null);
+  assert.equal(
+    singleFieldOf(accepted({ extra: or(tagCondition("a"), tagCondition("b")) })),
+    "extra",
+  );
 });
 
 test("形の判定", () => {

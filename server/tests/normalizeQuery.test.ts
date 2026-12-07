@@ -4,6 +4,8 @@ import {
   EMPTY_QUERY,
   libraryQuerySchema,
   normalizeQuery,
+  QueryNormalizationError,
+  tryNormalizeQuery,
   normalizeTree,
   QUERY_FIELD_NAMES,
   QUERY_FIELDS,
@@ -426,4 +428,64 @@ test("子が40〜60個の and・or を含む木: 100の境の前後で、不動�
     assert.deepEqual(matchingIds(queryToCondition(result.data)), matchingIds(extra));
   }
   assert.ok(over > 10 && under > 10, `境の前後の例が少ない: ${over} / ${under}`);
+});
+
+test("extra の述語: text は trim して空を弾き、日数と日付の範囲を欄と同じ規則で検証する", () => {
+  rejected({ extra: or(text("  "), tag("a")) });
+  assert.deepEqual(accepted({ extra: or(text(" 雨 "), tag("a")) }).extra, or(text("雨"), tag("a")));
+  for (const type of ["added", "played"] as const) {
+    const days = (n: number) => ({
+      extra: or({ type, op: "within", days: n } as Condition, tag("a")),
+    });
+    accepted(days(36500));
+    rejected(days(36501));
+    rejected(days(0));
+  }
+  const range = (type: string, value: object) => ({
+    extra: or({ type, ...value } as Condition, tag("a")),
+  });
+  for (const type of ["addedRange", "playedRange"]) {
+    accepted(range(type, { from: "2024-02-29" }));
+    accepted(range(type, { to: "9998-12-31" }));
+    rejected(range(type, {}));
+    rejected(range(type, { from: "2024-01-02", to: "2024-01-01" }));
+    rejected(range(type, { from: "2023-02-29" }));
+    rejected(range(type, { to: "1969-12-31" }));
+  }
+});
+
+test("normalizeQuery の失敗は QueryNormalizationError にそろい、tryNormalizeQuery は結果で返す", () => {
+  const overLimit = {
+    ...EMPTY_QUERY,
+    tags: { all: Array.from({ length: 81 }, (_, i) => tagTerm(`t${i}`)), none: [] },
+  };
+  const conflict = {
+    ...EMPTY_QUERY,
+    tags: { all: [tagTerm("a")], none: [tagTerm("a")] },
+  };
+  const tooManyWords = {
+    ...EMPTY_QUERY,
+    keyword: Array.from({ length: 11 }, (_, i) => term(`w${i}`)),
+  };
+  for (const bad of [overLimit, conflict, tooManyWords]) {
+    assert.throws(() => normalizeQuery(bad), QueryNormalizationError);
+    const result = tryNormalizeQuery(bad);
+    assert.equal(result.ok, false);
+    assert.ok(!result.ok && result.message.length > 0 && result.issues.length > 0);
+  }
+  const groupOf = (name: string, op: "within" | "before") =>
+    and(
+      ...Array.from({ length: 51 }, (_, i) => not({ type: "added", op, days: i + 1 })),
+      tag(name),
+    );
+  assert.throws(
+    () =>
+      normalizeQuery({
+        ...EMPTY_QUERY,
+        extra: and(groupOf("a", "within"), groupOf("b", "before")),
+      }),
+    QueryNormalizationError,
+  );
+  const ok = tryNormalizeQuery({ ...EMPTY_QUERY, bookmarked: true });
+  assert.ok(ok.ok && ok.query.bookmarked === true);
 });

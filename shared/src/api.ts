@@ -1,4 +1,4 @@
-// エンドポイント横断の契約: ページングエンベロープ、タグ絞り込みのクエリ、部分更新、エラー形式。
+// エンドポイント横断の契約: ページングエンベロープ、部分更新、エラー形式。
 import { z } from "zod";
 import { dataIntegrityWarningSchema } from "./dataIntegrity.ts";
 import {
@@ -16,31 +16,14 @@ import {
   urlEntrySchema,
   workListItemSchema,
 } from "./work.ts";
-import { MAX_SELECTED_TAGS, splitSelectedTags, type TagFilters } from "./pseudoTag.ts";
 import { rjCodeFormatSchema } from "./dlsite.ts";
 import { workspacePathSchema } from "./media.ts";
 
-// ── 作品一覧（GET /api/smart-folders/:id/works）───────────────
+// ── 作品一覧（POST /api/library/works）───────────────
 
 /** 作品一覧のページサイズ。limit 未指定時にサーバー側で適用するデフォルト。
  *  client の追加読み込みも同じサイズでページを要求する */
 export const WORKS_DEFAULT_PAGE_SIZE = 200;
-
-/** tags= クエリを実タグと year 値へ一度だけ分解する。警告がある入力は拒否する。 */
-export const tagFiltersQuerySchema = z
-  .array(z.string())
-  .max(MAX_SELECTED_TAGS, { message: `絞り込みのタグは${MAX_SELECTED_TAGS}個までです` })
-  .default([])
-  .superRefine((rawTags, ctx) => {
-    const { warnings } = splitSelectedTags(rawTags);
-    if (warnings.length > 0) {
-      ctx.addIssue({ code: "custom", message: warnings.join(" / ") });
-    }
-  })
-  .transform((rawTags): TagFilters => {
-    const { tags, yearValue } = splitSelectedTags(rawTags);
-    return { tags, yearValue };
-  });
 
 /** 検索・フィルター後・ページング前の集合に対する集計。件数は total 側で持つため含まない。
  *  durationSec は totalDurationSec が未知（null）の作品を除いた合計。 */

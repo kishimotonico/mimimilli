@@ -13,6 +13,7 @@ import { tags, works } from "../../src/adapters/real/catalogSchema.ts";
 import { createWorkRepos, makeWork, upsertTestWork } from "../helpers/workTestUtils.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 import { nts } from "../helpers/tag.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 function seedCorruptedPair(
   catalog: ReturnType<typeof createWorkRepos>["catalog"],
@@ -180,7 +181,7 @@ test("HTTP smart folder は壊れた作品を除外する", async () => {
   })!;
   const adapter = fileAdapter(directory);
   const app = createApp(adapter, { timeZone: "UTC" });
-  const res = await app.request(`/api/smart-folders/${folder.id}/works?sort=id-asc`);
+  const res = await app.request(...worksPost({ query: folder.query, sort: "id-asc" }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as {
     items: Array<{ id: string }>;
@@ -212,7 +213,7 @@ test("GET /api/works は不正な status の作品を除外し、診断のデー
   user.setUserSetting("root_folder", "/library");
   const adapter = fileAdapter(directory);
   const app = createApp(adapter, { timeZone: "UTC" });
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as {
     items: Array<{ id: string }>;

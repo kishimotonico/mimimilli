@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { EMPTY_QUERY, type ApiError, type SmartFolder } from "@mimimilli/shared";
 import { createApp } from "./helpers/testApp.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 const contract = defineContract({ works: [{ key: "a" }] }, { shared: true });
@@ -58,8 +59,10 @@ async function assertAccepted(
 contract("外部Hostは拒否し、状態を変えない", async (harness) => {
   for (const host of ["evil.example", "127.0.0.1.evil.example", "localhost.evil.example"]) {
     await assertRejected(harness, `host-${host}`, { Host: host });
-    const get = await harness.app.request("/api/smart-folders/all/works?sort=added-desc", {
-      headers: { Host: host },
+    const [worksPath, worksInit] = worksPost({ sort: "added-desc" });
+    const get = await harness.app.request(worksPath, {
+      ...worksInit,
+      headers: { ...(worksInit.headers as Record<string, string>), Host: host },
     });
     assert.equal(get.status, 403, host);
   }
@@ -82,11 +85,10 @@ contract("loopbackのHostは通す（ポート・大文字小文字を問わな�
 });
 
 contract("Hostヘッダーが無い要求は要求URLがlocalhostでも拒否する", async (harness) => {
-  for (const url of [
-    "http://localhost/api/smart-folders/all/works?sort=added-desc",
-    "http://evil.example/api/smart-folders/all/works?sort=added-desc",
-  ]) {
-    const res = await harness.app.fetch(new Request(url));
+  for (const origin of ["http://localhost", "http://evil.example"]) {
+    const [worksPath, worksInit] = worksPost({ sort: "added-desc" });
+    const url = `${origin}${worksPath}`;
+    const res = await harness.app.fetch(new Request(url, worksInit));
     assert.equal(res.status, 403, url);
   }
   const post = await harness.app.fetch(
@@ -165,7 +167,7 @@ contract("本文なしの外部Origin POSTも拒否する", async (harness) => {
 contract(
   "GETは外部Originでも出所検証の対象外で、OPTIONSにCORSヘッダーを付けない",
   async (harness) => {
-    const get = await harness.app.request("/api/smart-folders/all/works?sort=added-desc", {
+    const get = await harness.app.request("/api/smart-folders", {
       headers: { Origin: "http://evil.example", "Sec-Fetch-Site": "cross-site" },
     });
     assert.equal(get.status, 200);

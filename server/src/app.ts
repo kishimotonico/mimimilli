@@ -98,7 +98,7 @@ export function createApp(adapter: DataAdapter, options: CreateAppOptions): App 
   api.route("/", scanRoute(scanJobs, { revision: () => dlsiteJobs.revision }));
   api.route("/", worksRoute(adapter));
   api.route("/", tagPrefixesRoute(adapter));
-  api.route("/", smartFoldersRoute(adapter, scanJobs.session.record, options.timeZone));
+  api.route("/", smartFoldersRoute(adapter, options.timeZone));
   api.route("/", libraryRoute(adapter, scanJobs.session.record, options.timeZone));
   api.route("/", fsRoute(adapter));
   api.route("/", mediaRoute(adapter, options.media));
