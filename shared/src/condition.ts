@@ -1,14 +1,9 @@
 // スマートフォルダーの条件の木（ADR-0040）。保存できる形の検証・正規化・形の判定を持つ。
 // 評価（createMatcher / compileCondition）は server 側の責務でここには置かない。
 import { z } from "zod";
-import { isIsoDate, isYearValue, type IsoDate } from "./dateValue.ts";
-import {
-  normalizeTag,
-  normalizeTagPath,
-  RESERVED_TAG_PREFIX,
-  tagSchema,
-  type TagPath,
-} from "./tagNormalize.ts";
+import type { IsoDate } from "./dateValue.ts";
+import { normalizeTag, type TagPath } from "./tagNormalize.ts";
+import { predicateSchema } from "./predicateParts.ts";
 
 /** 「N日以内」は基準時刻の N×24 時間前以降、「N日より前」はその前 */
 export type DayOp = "within" | "before";
@@ -51,6 +46,8 @@ export function isPredicate(condition: Condition): condition is Predicate {
   return PREDICATE_TYPES.has(condition.type);
 }
 
+const savedPredicateSchema = predicateSchema({});
+
 /** prefix の正規形（trim・小文字化。スラッシュを含まない） */
 export const prefixSchema = z
   .string()
@@ -59,75 +56,12 @@ export const prefixSchema = z
   .transform((s) => s.toLowerCase())
   .refine((s) => !s.includes("/"), { message: "prefix にスラッシュは使えません" });
 
-/** タグのパターン `path/*` の path（`/*` は含めない）の正規形 */
-export const tagPathSchema = z.string().transform((s, ctx) => {
-  const path = normalizeTagPath(s);
-  if (path === null) {
-    ctx.addIssue({ code: "custom", message: "タグのパスを正規化できません" });
-    return z.NEVER;
-  }
-  if (path.startsWith(RESERVED_TAG_PREFIX)) {
-    ctx.addIssue({
-      code: "custom",
-      message: `タグを予約文字 "${RESERVED_TAG_PREFIX}" から始めることはできません`,
-    });
-    return z.NEVER;
-  }
-  return path;
-});
-
-/** 日数の上限（約100年）。基準時刻からの日付計算が範囲外にならない値 */
-const MAX_WITHIN_DAYS = 36500;
-const positiveInt = z.number().int().positive().max(MAX_WITHIN_DAYS);
-
-export const isoDateSchema = z.custom<IsoDate>(
-  (value) => typeof value === "string" && isIsoDate(value),
-  {
-    message: "日付は実在する 1970-01-01〜9998-12-31 の YYYY-MM-DD で指定してください",
-  },
-);
-const dayOpSchema = z.enum(["within", "before"]);
-
-/** 片方は省ける。両方空は不可で、両方あるときは from <= to */
-function dateRangeSchema<T extends "addedRange" | "playedRange">(type: T) {
-  return z
-    .strictObject({
-      type: z.literal(type),
-      from: isoDateSchema.optional(),
-      to: isoDateSchema.optional(),
-    })
-    .refine((range) => range.from !== undefined || range.to !== undefined, {
-      message: "日付の範囲は始めか終わりのどちらかが必要です",
-    })
-    .refine(
-      (range) => range.from === undefined || range.to === undefined || range.from <= range.to,
-      {
-        message: "日付の範囲は始めが終わりより後です",
-      },
-    );
-}
-
 const writeTreeSchema: z.ZodType<Condition> = z.lazy(() =>
   z.union([
     z.strictObject({ type: z.literal("and"), children: z.array(writeTreeSchema) }),
     z.strictObject({ type: z.literal("or"), children: z.array(writeTreeSchema) }),
     z.strictObject({ type: z.literal("not"), child: writeTreeSchema }),
-    z.strictObject({ type: z.literal("tag"), tag: tagSchema }),
-    z.strictObject({ type: z.literal("tagUnder"), path: tagPathSchema }),
-    z.strictObject({
-      type: z.literal("duration"),
-      op: z.enum(["gte", "lte"]),
-      sec: z.number().int().nonnegative(),
-    }),
-    z.strictObject({ type: z.literal("bookmarked") }),
-    z.strictObject({ type: z.literal("played") }),
-    z.strictObject({ type: z.literal("played"), op: dayOpSchema, days: positiveInt }),
-    dateRangeSchema("playedRange"),
-    z.strictObject({ type: z.literal("added"), op: dayOpSchema, days: positiveInt }),
-    dateRangeSchema("addedRange"),
-    z.strictObject({ type: z.literal("addedYear"), year: z.string().refine(isYearValue) }),
-    z.strictObject({ type: z.literal("hasError") }),
-    z.strictObject({ type: z.literal("text"), q: z.string().trim().min(1) }),
+    savedPredicateSchema,
   ]),
 );
 

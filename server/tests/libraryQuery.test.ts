@@ -20,7 +20,7 @@ import {
   type QueryField,
   type QueryFieldDef,
 } from "@mimimilli/shared";
-import { and, tag as tagCondition } from "./helpers/conditionTree.ts";
+import { and, or, tag as tagCondition } from "./helpers/conditionTree.ts";
 
 const parse = (query: unknown) => libraryQuerySchema.safeParse(query);
 const accepted = (overrides: object): LibraryQuery => {
@@ -212,7 +212,7 @@ test("queryToCondition: 欄ごとの写し", () => {
     duration: { minMin: 20, maxMin: 60 },
     bookmarked: false,
     error: true,
-    extra: and(tagCondition("e")),
+    extra: or(tagCondition("e1"), tagCondition("e2")),
   });
   assert.deepEqual(queryToCondition(query, { by: { kind: "addedYear" }, value: "2025" }), {
     type: "and",
@@ -228,7 +228,7 @@ test("queryToCondition: 欄ごとの写し", () => {
       { type: "duration", op: "lte", sec: 3600 },
       { type: "not", child: { type: "bookmarked" } },
       { type: "hasError" },
-      and(tagCondition("e")),
+      or(tagCondition("e1"), tagCondition("e2")),
       { type: "addedYear", year: "2025" },
     ],
   });
@@ -251,7 +251,9 @@ test("欄を上限まで埋めた検索条件と選んだ値で、ルートの�
     duration: { minMin: 0, maxMin: 6000 },
     bookmarked: true,
     error: true,
-    extra: and(...Array.from({ length: 100 }, (_, i) => tagCondition(`e${i}`))),
+    extra: and(
+      ...Array.from({ length: 100 }, (_, i) => or(tagCondition(`e${i}`), tagCondition(`f${i}`))),
+    ),
   });
   const root = queryToCondition(query, { by: { kind: "tag" }, value: "選んだ" });
   assert.equal(root.type, "and");
@@ -265,12 +267,12 @@ test("sameQuery / changedFields: タグの順・キーワードの打った順�
   const a = accepted({
     keyword: [term("a"), term("b", true), term("c")],
     tags: { all: [tagTerm("x"), tagTerm("y")], none: [tagTerm("z")] },
-    extra: and(tagCondition("p"), tagCondition("q")),
+    extra: and(or(tagCondition("p"), tagCondition("q")), or(tagCondition("r"), tagCondition("s"))),
   });
   const b = accepted({
     keyword: [term("c"), term("a"), term("b", true)],
     tags: { all: [tagTerm("y"), tagTerm("x")], none: [tagTerm("z")] },
-    extra: and(tagCondition("q"), tagCondition("p")),
+    extra: and(or(tagCondition("r"), tagCondition("s")), or(tagCondition("p"), tagCondition("q"))),
   });
   assert.ok(sameQuery(a, b));
   assert.deepEqual(changedFields(a, b), []);

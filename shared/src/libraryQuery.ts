@@ -1,17 +1,10 @@
 // ライブラリの検索条件（ADR-0049）。欄を持つ1つの記録で、保存形・route・URL・API の型の正本。
 // 欄ごとの処理（スキーマ・空の判定・木への写し・同じかどうか）は QUERY_FIELDS の表に集める。
 import { z } from "zod";
-import {
-  conditionKey,
-  conditionSchema,
-  EMPTY_CONDITION,
-  isEmptyCondition,
-  isoDateSchema,
-  tagPathSchema,
-  usesBookmarked,
-  type Condition,
-} from "./condition.ts";
-import { isYearValue, type IsoDate } from "./dateValue.ts";
+import { conditionKey, EMPTY_CONDITION, usesBookmarked, type Condition } from "./condition.ts";
+import type { IsoDate } from "./dateValue.ts";
+import { extraSchema, normalizeTree } from "./extraCondition.ts";
+import { isoDateSchema, tagPathSchema, yearSchema } from "./predicateParts.ts";
 import { groupPredicate, type GroupBy } from "./groupFilter.ts";
 import { hasQuote, keywordKey, type KeywordTerm } from "./queryKeyword.ts";
 import { normalizeTag, tagSchema, type NormalizedTag, type TagPath } from "./tagNormalize.ts";
@@ -84,17 +77,14 @@ const dateCondSchema = z.union([
   rangeSchema,
 ]);
 
-const yearSchema = z.strictObject({
-  kind: z.literal("year"),
-  year: z.string().refine(isYearValue, { message: "年は 1970〜9998 で指定してください" }),
-});
+const yearCondSchema = z.strictObject({ kind: z.literal("year"), year: yearSchema });
 
 const keywordTermSchema = z.strictObject({ text: z.string(), exclude: z.boolean() });
 
 /** 語の検証。空の語は落とし、同じキーと印の語は後を落とす。含むと除外の衝突・10語超・引用符・前後の空白は不可 */
 const keywordSchema = z
   .array(keywordTermSchema)
-  .max(MAX_RAW_KEYWORD_TERMS)
+  .max(MAX_RAW_KEYWORD_TERMS, { message: `語は${MAX_RAW_KEYWORD_TERMS}個までです` })
   .transform((terms, ctx): KeywordTerm[] | null => {
     const kept: KeywordTerm[] = [];
     const included = new Set<string>();
@@ -148,8 +138,12 @@ function dedupeTagTerms(terms: TagTerm[]): TagTerm[] {
 
 const tagsSchema = z
   .strictObject({
-    all: z.array(tagTermSchema).max(MAX_RAW_TAG_TERMS),
-    none: z.array(tagTermSchema).max(MAX_RAW_TAG_TERMS),
+    all: z
+      .array(tagTermSchema)
+      .max(MAX_RAW_TAG_TERMS, { message: `タグは片側${MAX_RAW_TAG_TERMS}個までです` }),
+    none: z
+      .array(tagTermSchema)
+      .max(MAX_RAW_TAG_TERMS, { message: `タグは片側${MAX_RAW_TAG_TERMS}個までです` }),
   })
   .transform((tags, ctx) => {
     const all = dedupeTagTerms(tags.all);
@@ -188,7 +182,59 @@ export interface QueryFieldDef<T> {
   /** ルートの and の子にする条件 */
   toConditions: (value: T) => Condition[];
   same: (a: T, b: T) => boolean;
+  /**
+   * extra の項を欄へ寄せる。toConditions のちょうど逆。欄に入れた検索条件、欄と同じ意味で捨てる "same"、
+   * 寄せない（形が違う・欄の検証を通らない・別の値がある）null を返す
+   */
+  absorb: (query: LibraryQuery, term: Condition) => LibraryQuery | "same" | null;
 }
+
+type Absorbed = LibraryQuery | "same" | null;
+
+/** 欄に候補の値を入れる。欄の検証を通らなければ null、今の値と同じなら "same" */
+function settle<K extends QueryField>(query: LibraryQuery, field: K, next: unknown): Absorbed {
+  const def = QUERY_FIELDS[field] as QueryFieldDef<LibraryQuery[K]>;
+  const parsed = def.schema.safeParse(next);
+  if (!parsed.success) return null;
+  if (def.same(query[field], parsed.data)) return "same";
+  return { ...query, [field]: parsed.data };
+}
+
+/** 1つの値を取る欄（日付・あり/なし）。今が空なら入れ、同じ値なら捨て、別の値なら寄せない */
+function absorbFlag(
+  query: LibraryQuery,
+  term: Condition,
+  field: "bookmarked" | "error",
+  predicate: "bookmarked" | "hasError",
+): Absorbed {
+  if (term.type === predicate) return settleSingle(query, field, true);
+  if (term.type === "not" && term.child.type === predicate) {
+    return settleSingle(query, field, false);
+  }
+  return null;
+}
+
+function settleSingle<K extends QueryField>(
+  query: LibraryQuery,
+  field: K,
+  next: unknown,
+): Absorbed {
+  if (query[field] === null) return settle(query, field, next);
+  const parsed = QUERY_FIELDS[field].schema.safeParse(next);
+  if (!parsed.success) return null;
+  return (QUERY_FIELDS[field] as QueryFieldDef<LibraryQuery[K]>).same(
+    query[field],
+    parsed.data as LibraryQuery[K],
+  )
+    ? "same"
+    : null;
+}
+
+const rangeValue = (term: { from?: IsoDate; to?: IsoDate }) => ({
+  kind: "range" as const,
+  from: term.from ?? null,
+  to: term.to ?? null,
+});
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
   const left = new Set(a);
@@ -255,6 +301,15 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
         (terms ?? []).filter((t) => t.exclude === exclude).map((t) => keywordKey(t.text));
       return sameSet(keys(a, false), keys(b, false)) && sameSet(keys(a, true), keys(b, true));
     },
+    absorb: (query, term) => {
+      const found =
+        term.type === "text"
+          ? { text: term.q, exclude: false }
+          : term.type === "not" && term.child.type === "text"
+            ? { text: term.child.q, exclude: true }
+            : null;
+      return found === null ? null : settle(query, "keyword", [...(query.keyword ?? []), found]);
+    },
   },
   tags: {
     schema: tagsSchema,
@@ -266,9 +321,26 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
     same: (a, b) =>
       sameSet(a.all.map(tagTermKey), b.all.map(tagTermKey)) &&
       sameSet(a.none.map(tagTermKey), b.none.map(tagTermKey)),
+    absorb: (query, term) => {
+      const negated = term.type === "not";
+      const inner = term.type === "not" ? term.child : term;
+      const found: TagTerm | null =
+        inner.type === "tag"
+          ? { kind: "tag", tag: inner.tag as NormalizedTag }
+          : inner.type === "tagUnder"
+            ? { kind: "under", path: inner.path }
+            : null;
+      if (found === null) return null;
+      const { all, none } = query.tags;
+      return settle(
+        query,
+        "tags",
+        negated ? { all, none: [...none, found] } : { all: [...all, found], none },
+      );
+    },
   },
   added: {
-    schema: z.union([dateCondSchema, yearSchema]).nullable(),
+    schema: z.union([dateCondSchema, yearCondSchema]).nullable(),
     isEmpty: (value) => value === null,
     toConditions: (value) => {
       if (value === null) return [];
@@ -276,6 +348,20 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
       return [addedCondition(value)];
     },
     same: (a, b) => sameDateValue(a, b),
+    absorb: (query, term) => {
+      switch (term.type) {
+        case "added":
+          return "op" in term
+            ? settleSingle(query, "added", { kind: term.op, days: term.days })
+            : null;
+        case "addedYear":
+          return settleSingle(query, "added", { kind: "year", year: term.year });
+        case "addedRange":
+          return settleSingle(query, "added", rangeValue(term));
+        default:
+          return null;
+      }
+    },
   },
   lastPlayed: {
     schema: z
@@ -293,6 +379,24 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
       return [playedCondition(value)];
     },
     same: (a, b) => sameDateValue(a, b),
+    absorb: (query, term) => {
+      switch (term.type) {
+        case "played":
+          return settleSingle(
+            query,
+            "lastPlayed",
+            "op" in term ? { kind: term.op, days: term.days } : { kind: "exists" },
+          );
+        case "playedRange":
+          return settleSingle(query, "lastPlayed", rangeValue(term));
+        case "not":
+          return term.child.type === "played" && !("op" in term.child)
+            ? settleSingle(query, "lastPlayed", { kind: "missing" })
+            : null;
+        default:
+          return null;
+      }
+    },
   },
   duration: {
     schema: durationSchema,
@@ -309,32 +413,47 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
       return conditions;
     },
     same: (a, b) => a?.minMin === b?.minMin && a?.maxMin === b?.maxMin,
+    absorb: (query, term) => {
+      if (term.type !== "duration" || term.sec % 60 !== 0) return null;
+      const minutes = term.sec / 60;
+      const lower = term.op === "gte";
+      // 下限 0 は欄では「指定なし」に畳まれ、長さ不明の作品の扱いが変わるので寄せない
+      if (lower && minutes === 0) return null;
+      const current = query.duration;
+      const existing = lower ? current?.minMin : current?.maxMin;
+      if (existing !== null && existing !== undefined) return existing === minutes ? "same" : null;
+      return settle(query, "duration", {
+        minMin: lower ? minutes : (current?.minMin ?? null),
+        maxMin: lower ? (current?.maxMin ?? null) : minutes,
+      });
+    },
   },
   bookmarked: {
     schema: z.boolean().nullable(),
     isEmpty: (value) => value === null,
     toConditions: (value) => flag(value, "bookmarked"),
     same: (a, b) => a === b,
+    absorb: (query, term) => absorbFlag(query, term, "bookmarked", "bookmarked"),
   },
   error: {
     schema: z.boolean().nullable(),
     isEmpty: (value) => value === null,
     toConditions: (value) => flag(value, "hasError"),
     same: (a, b) => a === b,
+    absorb: (query, term) => absorbFlag(query, term, "error", "hasError"),
   },
   extra: {
-    schema: conditionSchema
-      .nullable()
-      .transform((c) => (c !== null && isEmptyCondition(c) ? null : c)),
+    schema: extraSchema,
     isEmpty: (value) => value === null,
     toConditions: (value) => (value === null ? [] : [value]),
     same: (a, b) => sameSet(extraParts(a).map(conditionKey), extraParts(b).map(conditionKey)),
+    absorb: () => null,
   },
 };
 
 export const QUERY_FIELD_NAMES = Object.keys(QUERY_FIELDS) as QueryField[];
 
-export const libraryQuerySchema: z.ZodType<LibraryQuery, unknown> = z.strictObject({
+const libraryQueryFieldsSchema = z.strictObject({
   keyword: QUERY_FIELDS.keyword.schema,
   tags: QUERY_FIELDS.tags.schema,
   added: QUERY_FIELDS.added.schema,
@@ -344,6 +463,35 @@ export const libraryQuerySchema: z.ZodType<LibraryQuery, unknown> = z.strictObje
   error: QUERY_FIELDS.error.schema,
   extra: QUERY_FIELDS.extra.schema,
 });
+
+/** 欄の検証を通った検索条件を正規形にして返す。API・保存・DB・URL の入口はすべてこのスキーマを通す */
+export const libraryQuerySchema: z.ZodType<LibraryQuery, unknown> =
+  libraryQueryFieldsSchema.transform((query) => normalizeQuery(query));
+
+/**
+ * 検索条件を正規形にする。各欄を欄のスキーマに通して正規形にし（通らなければ呼び出し側の誤りとして例外）、
+ * extra の木を正規化して、根の and の項を前から欄へ寄せる。寄せられなかった項だけが extra に残る。
+ * client の遷移関数と、server・DB・URL の入口が同じ関数を通す。normalizeQuery(normalizeQuery(x)) は normalizeQuery(x)
+ */
+export function normalizeQuery(query: LibraryQuery): LibraryQuery {
+  const fields: Record<string, unknown> = {};
+  for (const field of QUERY_FIELD_NAMES)
+    fields[field] = QUERY_FIELDS[field].schema.parse(query[field]);
+  let current = fields as unknown as LibraryQuery;
+  const kept: Condition[] = [];
+  for (const term of extraParts(current.extra === null ? null : normalizeTree(current.extra))) {
+    let absorbed: Absorbed = null;
+    for (const field of QUERY_FIELD_NAMES) {
+      absorbed = (QUERY_FIELDS[field] as QueryFieldDef<unknown>).absorb(current, term);
+      if (absorbed !== null) break;
+    }
+    if (absorbed === null) kept.push(term);
+    else if (absorbed !== "same") current = absorbed;
+  }
+  const extra: Condition | null =
+    kept.length === 0 ? null : kept.length === 1 ? kept[0]! : { type: "and", children: kept };
+  return { ...current, extra };
+}
 
 // ── 木への写し・比べ方 ─────────────────────────────────────────
 
