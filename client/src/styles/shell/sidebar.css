@@ -244,54 +244,6 @@
 .mll-dlg-h > span {
   flex: 1;
 }
-.mll-dlg-b {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 12px 10px;
-  padding: 4px 16px 14px;
-  overflow-y: auto;
-}
-.mll-fld {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: center;
-}
-.mll-fld.is-top {
-  align-items: start;
-}
-.mll-fld.is-top > .lb {
-  padding-top: 6px;
-}
-.mll-fld label,
-.mll-fld > .lb {
-  font-family: var(--font-sans);
-  font-size: var(--fs-control);
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.mll-fld input[type="text"] {
-  min-width: 0;
-  height: 26px;
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--paper-1);
-  color: var(--ink-0);
-  font: inherit;
-}
-.mll-fld input[type="text"]:focus {
-  outline: none;
-  border-color: var(--ink-3);
-}
-.mll-fld input:read-only {
-  background: var(--paper-2);
-  color: var(--ink-2);
-  cursor: not-allowed;
-}
-.mll-dlg-b__form {
-  grid-column: 1 / -1;
-}
 .mll-dlg-f {
   display: flex;
   justify-content: flex-end;

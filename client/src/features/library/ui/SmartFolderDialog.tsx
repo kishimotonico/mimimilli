@@ -16,6 +16,7 @@ import Button from "../../../shared/ui/Button";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import Modal from "../../../shared/ui/dialog/Modal";
+import FormRow from "./queryForm/FormRow";
 import QueryForm from "./queryForm/QueryForm";
 import SmartFolderSelect from "./SmartFolderSelect";
 import {
@@ -71,7 +72,6 @@ export default function SmartFolderDialog({
   const nameRef = useRef<HTMLInputElement>(null);
   const sortRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  const nameId = useId();
   const isAll = target.kind === "edit" && target.folder.id === ALL_SMART_FOLDER_ID;
   const close = () => {
     if (!saving) onClose();
@@ -121,7 +121,8 @@ export default function SmartFolderDialog({
       onSubmit={(event) => {
         event.preventDefault();
         // 条件のフォームの中の Enter（タグの入力など）は、その入力の確定で、保存ではない
-        if (formRef.current?.contains(document.activeElement)) return;
+        const active = document.activeElement;
+        if (active !== nameRef.current && formRef.current?.contains(active)) return;
         void save();
       }}
     >
@@ -129,84 +130,92 @@ export default function SmartFolderDialog({
         <span id={titleId}>{titleOf(target)}</span>
         <IconButton icon={I.x} label="閉じる" size="sm" disabled={saving} onClick={close} />
       </div>
-      <div className="mll-dlg-b">
-        <div className="mll-fld">
-          <label htmlFor={nameId}>名前</label>
-          <input
-            {...NO_AUTOFILL_PROPS}
-            ref={nameRef}
-            id={nameId}
-            type="text"
-            value={draft.name}
-            placeholder="名前"
-            disabled={isAll}
-            readOnly={saving}
-            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-          />
-        </div>
-        <div className="mll-dlg-b__form" ref={formRef}>
-          <QueryForm
-            query={draft.query}
-            onQueryChange={(query) => setDraft((current) => ({ ...current, query }))}
-            savedQuery={initial.query}
-            tagPrefixes={[...tagPrefixes]}
-            group={null}
-            disabled={isAll || saving}
-            onValidityChange={setQueryValid}
-          />
-        </div>
-        <div className="mll-fld">
-          <SmartFolderSelect
-            label="グループ分け"
-            value={groupByKey(draft.groupBy)}
-            options={groupByChoices}
-            disabled={isAll || saving}
-            onChange={(key) => setDraft(withGroupBy(draft, groupByFromKey(key), initial))}
-          />
-        </div>
-        {draft.groupSort !== null && (
-          <div className="mll-fld">
-            <SmartFolderSelect
-              label={`${groupByLabel}のソート`}
-              value={draft.groupSort}
-              options={groupSortChoices}
-              disabled={saving}
-              onChange={(value) => setDraft({ ...draft, groupSort: value as GroupSortId })}
-            />
-          </div>
-        )}
-        <div className="mll-fld">
-          <SmartFolderSelect
-            label={draft.groupBy === null ? "既定のソート" : "作品のソート"}
-            value={draft.sort?.id ?? ""}
-            options={sortChoices}
-            disabled={saving}
-            triggerRef={sortRef}
-            onChange={(value) =>
-              setDraft({
-                ...draft,
-                sort:
-                  value === "" ? null : { id: value as SortId, fixed: draft.sort?.fixed ?? false },
-              })
-            }
-          />
-        </div>
-        {draft.sort !== null && (
-          <div className="mll-fld">
-            <span aria-hidden="true" />
-            <label className="mll-fld__check">
+      <div className="mll-qf-body" ref={formRef}>
+        <QueryForm
+          query={draft.query}
+          onQueryChange={(query) => setDraft((current) => ({ ...current, query }))}
+          savedQuery={initial.query}
+          tagPrefixes={[...tagPrefixes]}
+          group={null}
+          disabled={isAll || saving}
+          onValidityChange={setQueryValid}
+          header={
+            <FormRow label="名前">
               <input
-                type="checkbox"
-                checked={draft.sort.fixed}
-                disabled={saving}
-                onChange={(event) =>
-                  setDraft({ ...draft, sort: { id: draft.sort!.id, fixed: event.target.checked } })
-                }
+                {...NO_AUTOFILL_PROPS}
+                ref={nameRef}
+                type="text"
+                className="mll-ce__input is-wide"
+                aria-label="名前"
+                value={draft.name}
+                placeholder="名前"
+                disabled={isAll}
+                readOnly={saving}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
-              このソートで固定する
-            </label>
-          </div>
-        )}
+            </FormRow>
+          }
+          footer={
+            <>
+              <FormRow label="グループ分け">
+                <SmartFolderSelect
+                  label="グループ分け"
+                  value={groupByKey(draft.groupBy)}
+                  options={groupByChoices}
+                  disabled={isAll || saving}
+                  onChange={(key) => setDraft(withGroupBy(draft, groupByFromKey(key), initial))}
+                />
+              </FormRow>
+              {draft.groupSort !== null && (
+                <FormRow label={`${groupByLabel}のソート`}>
+                  <SmartFolderSelect
+                    label={`${groupByLabel}のソート`}
+                    value={draft.groupSort}
+                    options={groupSortChoices}
+                    disabled={saving}
+                    onChange={(value) => setDraft({ ...draft, groupSort: value as GroupSortId })}
+                  />
+                </FormRow>
+              )}
+              <FormRow label={draft.groupBy === null ? "既定のソート" : "作品のソート"}>
+                <SmartFolderSelect
+                  label={draft.groupBy === null ? "既定のソート" : "作品のソート"}
+                  value={draft.sort?.id ?? ""}
+                  options={sortChoices}
+                  disabled={saving}
+                  triggerRef={sortRef}
+                  onChange={(value) =>
+                    setDraft({
+                      ...draft,
+                      sort:
+                        value === ""
+                          ? null
+                          : { id: value as SortId, fixed: draft.sort?.fixed ?? false },
+                    })
+                  }
+                />
+              </FormRow>
+              {draft.sort !== null && (
+                <FormRow label="">
+                  <label className="mll-qf__check">
+                    <input
+                      type="checkbox"
+                      checked={draft.sort.fixed}
+                      disabled={saving}
+                      onChange={(event) =>
+                        setDraft({
+                          ...draft,
+                          sort: { id: draft.sort!.id, fixed: event.target.checked },
+                        })
+                      }
+                    />
+                    このソートで固定する
+                  </label>
+                </FormRow>
+              )}
+            </>
+          }
+        />
       </div>
       <div className="mll-dlg-f">
         <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={close}>

@@ -207,3 +207,48 @@
 .mll-qf__count[data-stale] {
   opacity: 0.55;
 }
+
+/* 保存・編集のダイアログの名前・セレクト・固定のチェック。QueryForm の行と同じ列・高さ・字の大きさ */
+.mll-qf__v > .mll-ce__input.is-wide {
+  flex: 1 1 0;
+}
+.mll-qf__v > .mll-ce__input:disabled,
+.mll-qf__v > .mll-ce__input:read-only {
+  background: var(--paper-2);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+.mll-qf__select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.mll-qf__select [data-part="root"] {
+  display: flex;
+  width: 100%;
+}
+.mll-qf__select [data-part="control"] {
+  flex: 1 1 0;
+}
+.mll-qf__select button.mll-ce__input {
+  width: 100%;
+  text-align: left;
+}
+.mll-qf__select button.mll-ce__input:disabled {
+  background: var(--paper-2);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+.mll-qf__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 条件の行が無効のとき（「すべて」の編集・保存中）は、入力と同じく地を --paper-2、字を --ink-2 にする */
+.mll-qf__vb:disabled,
+.mll-qf__len input:disabled,
+.mll-toggle[data-disabled] {
+  background: var(--paper-2);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}

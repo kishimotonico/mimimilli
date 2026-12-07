@@ -12,7 +12,11 @@ interface SmartFolderSelectProps {
   onChange: (value: string) => void;
 }
 
-/** 検索の保存ダイアログのフィールド。`.mll-fld` の直下に置き、ラベルと入力を並べる */
+/** 保存・編集のダイアログのセレクト。見出しは FormRow が出すので、部品のラベルは読み上げ用に隠す。操作の列いっぱいに伸ばす */
 export default function SmartFolderSelect(props: SmartFolderSelectProps) {
-  return <AppSelect {...props} size="field" />;
+  return (
+    <div className="mll-qf__select">
+      <AppSelect {...props} hideLabel size="inline" triggerClassName="mll-ce__input" />
+    </div>
+  );
 }

@@ -19,6 +19,7 @@ import { tagPrefixTextColor } from "../../../../entities/work/tagPrefixColor";
 import { useToast } from "../../../../shared/ui/useToast";
 import { I } from "../../../../shared/ui/Icon";
 import TagText from "../../../../shared/ui/TagText";
+import FormRow from "./FormRow";
 import { FORM_ROW_LABELS, QUERY_FORM_ROWS, type FormRowField } from "./queryFormRows";
 import AddTagButton from "../AddTagButton";
 import TagChip from "../TagChip";
@@ -120,7 +121,7 @@ export default function QueryForm({
     <div className="mll-qf">
       {header}
       {selectedValue && (
-        <Row label="選んだ値">
+        <FormRow label="選んだ値">
           <span className="mll-qf__selected">
             {selectedValue.tag !== null ? (
               <TagText
@@ -131,7 +132,7 @@ export default function QueryForm({
               selectedValue.yearText
             )}
           </span>
-        </Row>
+        </FormRow>
       )}
       {ROW_ORDER.slice(0, 1).map((field) => (
         <FieldRow
@@ -143,7 +144,7 @@ export default function QueryForm({
           setInvalid={setInvalid}
         />
       ))}
-      <Row label={FORM_ROW_LABELS.tags}>
+      <FormRow label={FORM_ROW_LABELS.tags}>
         <fieldset className="mll-qf__tags" disabled={disabled}>
           {tagChips.map((chip) => (
             <TagChip
@@ -167,7 +168,7 @@ export default function QueryForm({
             onPlace={(term, side) => setTags(placeTagTerm(query, term, side))}
           />
         </fieldset>
-      </Row>
+      </FormRow>
       {ROW_ORDER.slice(1).map((field) => (
         <FieldRow
           key={field}
@@ -203,25 +204,6 @@ function toggled(current: ReadonlySet<string>, id: string, invalid: boolean): Re
   return next;
 }
 
-/** 行の枠: 見出し・操作・右端の ×（値のある行）。3つの列の幅は固定で、どの行も同じ列から始まる */
-function Row({
-  label,
-  children,
-  clear,
-}: {
-  label: string;
-  children: ReactNode;
-  clear?: ReactNode;
-}) {
-  return (
-    <div className="mll-qf__row">
-      <span className="mll-qf__k">{label}</span>
-      <div className="mll-qf__v">{children}</div>
-      <div className="mll-qf__x">{clear}</div>
-    </div>
-  );
-}
-
 function FieldRow({
   field,
   query,
@@ -242,7 +224,7 @@ function FieldRow({
     [field, setInvalid],
   );
   return (
-    <Row
+    <FormRow
       label={FORM_ROW_LABELS[field]}
       clear={
         value !== null &&
@@ -264,6 +246,6 @@ function FieldRow({
         disabled={disabled}
         onValidityChange={onValidityChange}
       />
-    </Row>
+    </FormRow>
   );
 }
