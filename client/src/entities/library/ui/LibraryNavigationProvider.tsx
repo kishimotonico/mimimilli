@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useTransition, type ReactNode } from "react";
-import { atom, useAtomValue, useSetAtom } from "jotai";
+import { useEffect, useMemo, useTransition, type ReactNode } from "react";
+import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useQuery } from "@tanstack/react-query";
-import type { NormalizedTag } from "@mimimilli/shared";
+import { tryNormalizeQuery, type TagTerm } from "@mimimilli/shared";
 import { smartFoldersQueryOptions } from "../../smart-folder/queryOptions";
 import { useToast } from "../../../shared/ui/useToast";
-import { chipAddFailure } from "../model/chipGuard";
 import {
   LibraryActionsContext,
   LibraryPendingContext,
@@ -14,16 +13,14 @@ import { toLibraryFoldersState, toLibraryViewState } from "../model/libraryViewS
 import {
   addLibraryTagAtom,
   backToLibraryValueListAtom,
-  clearLibraryTagsAtom,
   normalizeLibraryFolderAtom,
   openLibraryFolderAtom,
   openLibraryGroupValueAtom,
   openLibraryTagAtom,
-  removeLibraryTagAtom,
   searchLibraryInAllAtom,
   selectLibraryGroupValueAtom,
   setLibraryGroupSortAtom,
-  setLibrarySearchQueryAtom,
+  setLibraryQueryAtom,
   setLibrarySortAtom,
 } from "../model/navigationActions";
 import {
@@ -32,7 +29,9 @@ import {
   libraryViewRouteAtom,
 } from "../model/navigationAtoms";
 import type { LibraryActions } from "../model/libraryNavigationHooks";
-import { CarriedSortSync } from "./CarriedSortSync";
+import { changedQuery, withKeyword, withTagTerm } from "../model/queryEdits";
+import { removeChip } from "../queryChips";
+import { LibraryRouteSync } from "./LibraryRouteSync";
 
 /** ライブラリの操作・遷移中・状態を配る。transition の持ち主はここの1つだけ */
 export function LibraryNavigationProvider({ children }: { children: ReactNode }) {
@@ -48,15 +47,14 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
     [foldersState],
   );
 
+  const store = useStore();
   const openFolder = useSetAtom(openLibraryFolderAtom);
   const openGroupValue = useSetAtom(openLibraryGroupValueAtom);
   const selectGroupValue = useSetAtom(selectLibraryGroupValueAtom);
-  const removeTag = useSetAtom(removeLibraryTagAtom);
+  const setQuery = useSetAtom(setLibraryQueryAtom);
   const addTag = useSetAtom(addLibraryTagAtom);
   const openTag = useSetAtom(openLibraryTagAtom);
-  const clearTags = useSetAtom(clearLibraryTagsAtom);
   const searchInAll = useSetAtom(searchLibraryInAllAtom);
-  const setSearchQuery = useSetAtom(setLibrarySearchQueryAtom);
   const setSort = useSetAtom(setLibrarySortAtom);
   const setGroupSort = useSetAtom(setLibraryGroupSortAtom);
   const backToValueList = useSetAtom(backToLibraryValueListAtom);
@@ -64,10 +62,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
   const normalizeFolder = useSetAtom(normalizeLibraryFolderAtom);
   const folderId = useAtomValue(libraryFolderIdAtom);
   const group = useAtomValue(libraryGroupAtom);
-  const route = useAtomValue(libraryViewRouteAtom);
   const toast = useToast();
-  const guardRef = useRef({ route, folders });
-  guardRef.current = { route, folders };
   useEffect(() => {
     if (folders) normalizeFolder(folders);
   }, [folders, folderId, group, normalizeFolder]);
@@ -77,47 +72,76 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
       startTransition(() => {
         action();
       });
+    /** 操作の時点の、解決済みのビュー。一覧が揃うまでは無い */
+    const readView = () => {
+      const state = store.get(viewStateAtom);
+      return state.foldersStatus === "ready" ? state.view : null;
+    };
     /** 足すと検索条件を組めなくなるタグは、理由を知らせて足さない */
-    const guardedAdd = (tag: NormalizedTag): boolean => {
-      const reason = chipAddFailure(guardRef.current.route, guardRef.current.folders, tag);
-      if (reason === null) return true;
-      toast.error(reason);
-      return false;
+    const add = (tag: TagTerm) => {
+      const view = readView();
+      if (view === null) return;
+      const result = withTagTerm(view.query, tag);
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      run(() => addTag(view.folder.query, tag));
     };
     return {
       openFolder: (id) => run(() => openFolder(id)),
       openGroupValue: (id, value) => run(() => openGroupValue(id, value)),
       selectGroupValue: (value) => run(() => selectGroupValue(value)),
-      removeTag: (tag) => run(() => removeTag(tag)),
-      addTag: (tag) => {
-        if (guardedAdd(tag)) run(() => addTag(tag));
+      removeChip: (chip) => {
+        const view = readView();
+        if (view === null) return;
+        const next = removeChip(view.query, chip);
+        run(() => setQuery(view.folder.query, next, "push"));
       },
+      addTag: (tag) => add({ kind: "tag", tag }),
       clickTag: (tag, { ctrlKey, metaKey }) => {
         if (!ctrlKey && !metaKey) {
-          run(() => openTag(tag));
+          run(() => openTag({ kind: "tag", tag }));
           return;
         }
-        if (guardedAdd(tag)) run(() => addTag(tag));
+        add({ kind: "tag", tag });
       },
-      clearTags: () => run(() => clearTags()),
-      searchInAll: () => run(() => searchInAll()),
-      setSearchQuery: (q) => run(() => setSearchQuery(q)),
+      restoreField: (field) => {
+        const view = readView();
+        if (view === null) return;
+        const next = tryNormalizeQuery({ ...view.query, [field]: view.folder.query[field] });
+        if (next.ok) run(() => setQuery(view.folder.query, next.query, "push"));
+      },
+      searchInAll: () => {
+        const view = readView();
+        if (view === null) return;
+        const carried = changedQuery(view.folder.query, view.query);
+        run(() => searchInAll(carried));
+      },
+      setKeyword: (terms) => {
+        const view = readView();
+        if (view === null) return { ok: false, message: "一覧を読み込み中です" };
+        const result = withKeyword(view.query, terms);
+        if (!result.ok) return { ok: false, message: result.message };
+        run(() => setQuery(view.folder.query, result.query, "replace"));
+        return { ok: true };
+      },
       setSort: (sort, resolvedSort) => run(() => setSort(sort, resolvedSort)),
       setGroupSort: (groupSort) => run(() => setGroupSort(groupSort)),
       backToValueList: () => run(() => backToValueList()),
       refetchFolders: () => void refetch(),
     };
   }, [
+    store,
+    viewStateAtom,
     openFolder,
     openGroupValue,
     selectGroupValue,
-    removeTag,
+    setQuery,
     addTag,
     toast,
     openTag,
-    clearTags,
     searchInAll,
-    setSearchQuery,
     setSort,
     setGroupSort,
     backToValueList,
@@ -128,7 +152,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
     <LibraryActionsContext.Provider value={actions}>
       <LibraryPendingContext.Provider value={isPending}>
         <LibraryViewStateAtomContext.Provider value={viewStateAtom}>
-          <CarriedSortSync />
+          <LibraryRouteSync />
           {children}
         </LibraryViewStateAtomContext.Provider>
       </LibraryPendingContext.Provider>

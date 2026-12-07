@@ -1,4 +1,5 @@
 // 複数選択の寿命は route の遷移の1か所（normalizeAppRoute）で決まる（ADR-0045）。
+import { queryOf, tagTerm } from "../helpers/queries";
 import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import {
@@ -30,7 +31,6 @@ import {
   toggleWork,
 } from "../../src/entities/library/workSelection";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
-import { nt } from "../helpers/tag";
 
 const multi = toggleWork(singleWorkSelection("a"), "b");
 
@@ -59,17 +59,17 @@ describe("normalizeAppRoute", () => {
     expect(normalizeAppRoute(current, current)).toBe(current);
   });
 
-  it("検索語・チップ・スマートフォルダー・グループが変わると捨てる。空白だけの検索語の違いは範囲を変えない", () => {
+  it("検索条件・スマートフォルダー・グループが変わると捨てる。検索条件が変わらなければ範囲を変えない", () => {
     const current = routeWithMulti();
     const dropped = (patch: Partial<AppRoute["library"]>) =>
       normalizeAppRoute(current, { ...current, library: { ...current.library, ...patch } }).library
         .workSelection;
 
-    expect(dropped({ q: "雨" })).toBeNull();
-    expect(dropped({ selectedTags: [nt("ASMR")] })).toBeNull();
+    expect(dropped({ query: queryOf({ q: "雨" }) })).toBeNull();
+    expect(dropped({ query: queryOf({ tags: ["ASMR"] }) })).toBeNull();
     expect(dropped({ folderId: "fav" })).toBeNull();
     expect(dropped({ group: "藤田茜" })).toBeNull();
-    expect(dropped({ q: "  " })).toBe(multi);
+    expect(dropped({ query: null })).toBe(multi);
   });
 
   it("ライブラリ以外の画面・単一選択（?work=）が付くと捨てる", () => {
@@ -98,7 +98,7 @@ describe("複数選択の寿命（遷移）", () => {
 
   it("タグの選択でスコープが変わると捨てる", () => {
     const store = storeWithMulti();
-    store.set(openLibraryTagAtom, nt("ASMR"));
+    store.set(openLibraryTagAtom, tagTerm("ASMR"));
     expect(multiOf(store)).toBeNull();
   });
 
@@ -219,7 +219,7 @@ describe("複数選択の寿命（履歴の移動）", () => {
 
   it("範囲の違うエントリー・別の画面のエントリーへ移ると捨てる", () => {
     const store = storeWithMulti();
-    restore(store, "/library/all?q=%E9%9B%A8");
+    restore(store, "/library/all?kw=%E9%9B%A8");
     expect(multiOf(store)).toBeNull();
 
     const files = storeWithMulti();

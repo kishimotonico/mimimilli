@@ -1,4 +1,5 @@
 // 層は履歴エントリーの状態にだけ持つ。開くと積み、層の間の補正は層のエントリーだけを書き換える（ADR-0041）。
+import { queryOf } from "../helpers/queries";
 import { act, render } from "@testing-library/react";
 import { createElement } from "react";
 import { Provider, createStore } from "jotai";
@@ -8,7 +9,7 @@ import { createRouteStore } from "../../src/shared/model/routeStore";
 import { useRouteHistorySync } from "../../src/shared/model/useRouteHistorySync";
 
 const initialUrl = `${window.location.pathname}${window.location.search}`;
-const BELOW_URL = "/library/sf-own?tags=ASMR&q=%E9%9B%A8";
+const BELOW_URL = "/library/sf-own?kw=%E9%9B%A8&tag=ASMR";
 
 function currentUrl(): string {
   return `${window.location.pathname}${window.location.search}`;
@@ -96,7 +97,7 @@ describe("層の履歴エントリー", () => {
 
     expect(store.get(routeStore.routeAtom)).toMatchObject({
       layer: { kind: "focus" },
-      library: { folderId: "sf-own", selectedTags: ["ASMR"], q: "雨" },
+      library: { folderId: "sf-own", query: queryOf({ tags: ["ASMR"], q: "雨" }) },
     });
     expect(currentUrl()).toBe(BELOW_URL);
   });
@@ -108,7 +109,7 @@ describe("層の履歴エントリー", () => {
     act(() =>
       store.set(
         routeStore.navigateAtom,
-        (route) => ({ ...route, library: { ...route.library, selectedTags: [], q: "" } }),
+        (route) => ({ ...route, library: { ...route.library, query: null } }),
         { replace: true },
       ),
     );
@@ -119,7 +120,7 @@ describe("層の履歴エントリー", () => {
 
     expect(store.get(routeStore.routeAtom)).toMatchObject({
       layer: null,
-      library: { folderId: "sf-own", selectedTags: ["ASMR"], q: "雨" },
+      library: { folderId: "sf-own", query: queryOf({ tags: ["ASMR"], q: "雨" }) },
     });
     expect(currentUrl()).toBe(BELOW_URL);
   });
@@ -134,7 +135,7 @@ describe("層の履歴エントリー", () => {
 
     expect(store.get(routeStore.routeAtom)).toMatchObject({
       layer: null,
-      library: { folderId: "sf-own", selectedTags: ["ASMR"], q: "雨" },
+      library: { folderId: "sf-own", query: queryOf({ tags: ["ASMR"], q: "雨" }) },
     });
     expect(replaceState).not.toHaveBeenCalled();
   });

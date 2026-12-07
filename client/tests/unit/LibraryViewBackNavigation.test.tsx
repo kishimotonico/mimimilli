@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { queryOf } from "../helpers/queries";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
@@ -31,7 +32,7 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
       }),
     );
     const store = createStore();
-    seedLibraryRoute(store, { folderId: "all", q: "zzz", sort: "added-desc" });
+    seedLibraryRoute(store, { folderId: "all", query: queryOf({ q: "zzz" }), sort: "added-desc" });
     render(
       <QueryClientProvider client={createTestQueryClient()}>
         <JotaiProvider store={store}>
@@ -49,7 +50,7 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
     try {
       await screen.findByRole("button", { name: "検索をクリア" });
 
-      act(() => seedLibraryRoute(store, { q: "", selectedWorkId: "w1" }));
+      act(() => seedLibraryRoute(store, { query: queryOf({ q: "" }), selectedWorkId: "w1" }));
       // 検索語を外した一覧の取得が始まったあと（応答は止めてある）で、選択が残ることを見る
       await waitFor(() =>
         expect(

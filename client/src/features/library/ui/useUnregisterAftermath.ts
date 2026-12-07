@@ -15,12 +15,12 @@ import {
  * 選択を外して一覧を描き直し（404 起点の選択解除 useLibrarySelectionCleanup は非同期に後から走る）、
  * 隣の行（解除できなかった作品があればその先頭）へフォーカスを移す。getRemovedRoot は、消える詳細など、フォーカスが中にあれば移す要素
  */
-export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQuery: string) {
+export function useUnregisterAftermath(view: ResolvedLibraryView | null) {
   const queryClient = useQueryClient();
   const deselectUnregisteredWork = useSetAtom(deselectUnregisteredWorkAtom);
   return useCallback(
     (workIds: readonly string[], getRemovedRoot: () => Element | null = () => null) => {
-      const neighborId = neighborInCachedWorks(queryClient, view, searchQuery, workIds);
+      const neighborId = neighborInCachedWorks(queryClient, view, workIds);
       return (removedIds: readonly string[] = workIds, failedIds: readonly string[] = []) => {
         // 描き直すと詳細は外れるので、フォーカスが中にあったかは描き直す前に求める
         const active = document.activeElement;
@@ -39,6 +39,6 @@ export function useUnregisterAftermath(view: ResolvedLibraryView | null, searchQ
         else focusListAfterFailedRemoval(firstFailed, wasInRemovedRoot);
       };
     },
-    [queryClient, view, searchQuery, deselectUnregisteredWork],
+    [queryClient, view, deselectUnregisteredWork],
   );
 }

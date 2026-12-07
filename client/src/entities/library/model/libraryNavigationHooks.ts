@@ -4,7 +4,14 @@
 import { useCallback, useContext, useMemo } from "react";
 import { useAtomValue, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
-import type { GroupSortId, NormalizedTag, SortId } from "@mimimilli/shared";
+import type {
+  GroupSortId,
+  KeywordTerm,
+  NormalizedTag,
+  QueryField,
+  SortId,
+} from "@mimimilli/shared";
+import type { QueryChip } from "../queryChips";
 import type { ResolvedLibraryView } from "../resolveLibraryView";
 import {
   LibraryActionsContext,
@@ -19,20 +26,22 @@ interface TagClickModifiers {
 }
 
 export interface LibraryActions {
-  /** サイドバーからの入り直し。今の並びを捨て、チップと検索語を消す */
+  /** サイドバーからの入り直し。このページで選んだ並びと足した検索条件を捨て、保存どおりで開く */
   openFolder: (folderId: string) => void;
   openGroupValue: (folderId: string, group: string) => void;
   /** 値一覧の値・パンくずの兄弟値。開いているスマートフォルダーの中で値を選ぶ */
   selectGroupValue: (group: string) => void;
-  removeTag: (tag: NormalizedTag) => void;
-  /** 追加ボタン・Ctrl+クリック用。今の一覧にチップを足す */
+  /** チップの × で、そのチップだけを外す（履歴を積む） */
+  removeChip: (chip: QueryChip) => void;
+  /** 追加ボタン・Ctrl+クリック用。今の検索条件に含むタグを足す */
   addTag: (tag: NormalizedTag) => void;
   /** プレビュー・作品ページのタグ。主クリックは「すべて」＋そのタグ、Ctrl/Cmd+クリックは addTag */
   clickTag: (tag: NormalizedTag, modifiers: TagClickModifiers) => void;
-  clearTags: () => void;
+  /** その欄だけを保存の値に戻す（履歴を積む）。0件の案内の「検索語を外す」「絞り込みを外す」が使う */
+  restoreField: (field: QueryField) => void;
   searchInAll: () => void;
-  /** 検索欄の入力。今の一覧で検索する */
-  setSearchQuery: (q: string) => void;
+  /** 検索欄の入力。今の一覧のキーワードを置き換える（履歴は置き換え）。組めないときは理由を返し、何も変えない */
+  setKeyword: (terms: readonly KeywordTerm[]) => { ok: true } | { ok: false; message: string };
   /** resolvedSort は今見えている並び。同じ並びを選んでも route を書かない */
   setSort: (sort: SortId, resolvedSort: SortId) => void;
   setGroupSort: (groupSort: GroupSortId) => void;

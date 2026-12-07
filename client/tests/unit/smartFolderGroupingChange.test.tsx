@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from "react";
+import { queryOf } from "../helpers/queries";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createStore, Provider } from "jotai";
@@ -10,7 +11,7 @@ import { LibraryNavigationProvider } from "../../src/entities/library/ui/Library
 import { useLibraryViewState } from "../../src/entities/library/model/libraryNavigationHooks";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
 import { mockApi, worksQueryOf } from "../helpers/api";
-import { requireRequest, worksSelection } from "../../src/entities/library/model/libraryRequest";
+import { worksSelection } from "../../src/entities/library/model/libraryRequest";
 import { buildWorksPage } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
 import {
@@ -18,7 +19,6 @@ import {
   createSmartFolderQueryClient,
   defaultSmartFolders,
 } from "../helpers/smartFolders";
-import { nts } from "../helpers/tag";
 
 const BY_ID = "by-circle";
 const byCircle = buildSmartFolder({
@@ -45,8 +45,7 @@ describe("グループ分けを変えた保存", () => {
     seedLibraryRoute(store, {
       folderId: BY_ID,
       group: "サークルA",
-      selectedTags: nts(["ASMR"]),
-      q: "雨",
+      query: queryOf({ tags: ["ASMR"], q: "雨" }),
       sort: "title-asc",
     });
     const queryClient = createSmartFolderQueryClient([...defaultSmartFolders(), byCircle]);
@@ -66,10 +65,10 @@ describe("グループ分けを変えた保存", () => {
         const editor = useSmartFolderEditor();
         const view = nav.foldersStatus === "ready" && nav.view.kind === "works" ? nav.view : null;
         useQuery({
-          queryKey: view ? folderWorksKey(view, view.q) : ["idle"],
+          queryKey: view ? folderWorksKey(view) : ["idle"],
           queryFn: () =>
             getLibraryWorks({
-              ...requireRequest(worksSelection(view!, view!.q)),
+              ...worksSelection(view!),
               page: 1,
               limit: 50,
             }),
@@ -88,8 +87,7 @@ describe("グループ分けを変えた保存", () => {
     expect(store.get(libraryRouteAtom)).toMatchObject({
       folderId: BY_ID,
       group: null,
-      selectedTags: ["ASMR"],
-      q: "雨",
+      query: queryOf({ tags: ["ASMR"], q: "雨" }),
       sort: "title-asc",
     });
     const worksRequests = api.requestsTo("POST /api/library/works");

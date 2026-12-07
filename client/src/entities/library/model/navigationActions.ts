@@ -9,7 +9,9 @@ import {
 import type { WorkSelection } from "../workSelection";
 import {
   addLibraryTag,
-  clearLibraryTags,
+  narrowLibraryByKeyword,
+  resetLibraryQuery,
+  setLibraryQuery,
   deselectLibraryWork,
   deselectLibraryWorkIfSelected,
   dropLibraryGroup,
@@ -18,16 +20,14 @@ import {
   openLibraryGroupValue,
   normalizeLibraryFolder,
   openLibraryTag,
-  removeLibraryTag,
   reshuffleLibrarySeed,
   searchLibraryInAll,
   selectLibraryGroupValue,
   selectLibraryWorks,
   setLibraryWorkSelection,
   setLibraryGroupSort,
-  setLibrarySearchQuery,
   setLibrarySort,
-  syncCarriedSort,
+  syncLibraryRoute,
   settleLibraryFolder,
 } from "./libraryRouteTransitions";
 
@@ -36,8 +36,9 @@ export const openLibraryGroupValueAtom = appRouteAction(openLibraryGroupValue);
 export const selectLibraryGroupValueAtom = appRouteAction(selectLibraryGroupValue);
 export const openLibraryTagAtom = appRouteAction(openLibraryTag);
 export const addLibraryTagAtom = appRouteAction(addLibraryTag);
-export const removeLibraryTagAtom = appRouteAction(removeLibraryTag);
-export const clearLibraryTagsAtom = appRouteAction(clearLibraryTags);
+export const setLibraryQueryAtom = appRouteAction(setLibraryQuery);
+export const resetLibraryQueryAtom = appRouteAction(resetLibraryQuery);
+export const narrowLibraryByKeywordAtom = appRouteAction(narrowLibraryByKeyword);
 /** 作品の選択の操作。履歴を積む（未選択→1件）ときだけ画面へ進む操作として層を落とし、
  *  置き換えになる増減・切り替え・解除は補正と同じく層と遷移の向きを動かさない */
 export const selectLibraryWorksAtom = appRouteStore.action(
@@ -61,7 +62,6 @@ export const selectLibraryWorksAtom = appRouteStore.action(
 export const setLibrarySortAtom = appRouteAction(setLibrarySort);
 export const setLibraryGroupSortAtom = appRouteAction(setLibraryGroupSort);
 export const reshuffleLibrarySeedAtom = appRouteAction(reshuffleLibrarySeed);
-export const setLibrarySearchQueryAtom = appRouteAction(setLibrarySearchQuery);
 export const searchLibraryInAllAtom = appRouteAction(searchLibraryInAll);
 export const backToLibraryValueListAtom = appRouteAction(backToLibraryValueList);
 
@@ -76,7 +76,7 @@ export const settleLibraryFolderAtom = atom(
     set(settleTransitionAtom, folderId, overwrite ?? false);
   },
 );
-export const syncCarriedSortAtom = appRouteCorrection(syncCarriedSort);
+export const syncLibraryRouteAtom = appRouteCorrection(syncLibraryRoute);
 export const normalizeLibraryFolderAtom = appRouteCorrection(normalizeLibraryFolder);
 export const dropLibraryGroupAtom = appRouteCorrection(dropLibraryGroup);
 /** 選択中の作品が絞り込みから外れた・存在しないときの選択解除 */

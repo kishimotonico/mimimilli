@@ -1,3 +1,5 @@
+import { EMPTY_QUERY } from "@mimimilli/shared";
+import { queryOf } from "../helpers/queries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
@@ -200,9 +202,9 @@ describe("FilterChipBand の選択件数", () => {
     render(
       <FilterChipBand
         tagPrefixes={[]}
-        selectedTags={[]}
+        query={EMPTY_QUERY}
         onAddTag={() => {}}
-        onRemoveTag={() => {}}
+        onRemoveChip={() => {}}
         worksTotal={248}
         selection={{ count, onClear }}
       />,
@@ -227,10 +229,8 @@ describe("FilterChipBand の選択件数", () => {
 describe("全件のID一覧", () => {
   it("ID一覧の取得キーは、作品一覧のキーの末尾に ids を足した形で、同じ無効化の対象になる", () => {
     const view = buildWorksView() as WorksView;
-    const part = worksSelection(view, "雨");
-    if (!part.ok) throw new Error(part.message);
-    const key = libraryWorkIdsQueryOptions(part.value).queryKey;
-    expect(key).toEqual([...folderWorksKey(view, "雨"), "ids"]);
+    const key = libraryWorkIdsQueryOptions(worksSelection(view)).queryKey;
+    expect(key).toEqual([...folderWorksKey(view), "ids"]);
   });
 
   it("選択が空のとき、フォーカス中の行がカーソルになり、一覧は動かずフォーカスが残る", async () => {
@@ -275,7 +275,7 @@ describe("全件のID一覧", () => {
 
     await user.click(row(2));
     await user.keyboard("{Control>}a{/Control}");
-    rerender(source, buildWorksView({ q: "雨" }));
+    rerender(source, buildWorksView({ query: queryOf({ q: "雨" }) }));
     await act(async () => resolve({ ids: allIds, bookmarkedIds: [] }));
     expect(selectedIds()).toEqual(["w2"]);
 

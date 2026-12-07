@@ -52,8 +52,6 @@ function renderPane(folderId: string) {
           dockedBarActive: false,
           isErrorRow: isErrorOnly(folderShape(view.folder.query)),
           missingWorksCount: 0,
-          searchQuery: "",
-          onClearSearch: vi.fn(),
           onTagClick: vi.fn(),
           workIds: { data: undefined, fetchAll: vi.fn() },
         }),

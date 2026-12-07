@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from "react";
+import { queryOf, tagsQuery } from "../helpers/queries";
 import { renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createStore, Provider } from "jotai";
@@ -11,7 +12,6 @@ import { useSmartFolderEditor } from "../../src/features/library/model/useSmartF
 import { toastRequests } from "../helpers/toasts";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
-import { nts } from "../helpers/tag";
 import { EMPTY_QUERY } from "@mimimilli/shared";
 import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
 import { createTestQueryClient } from "../helpers/render";
@@ -206,15 +206,14 @@ describe("保存のあとの行き先（保存を始めたときの route から
   it("作成は新しいスマートフォルダーを絞り込みなしで開き、履歴を積む", async () => {
     mockApi({ "POST /api/smart-folders": () => ({ ...userFolder }) });
     const editor = setup();
-    seedLibraryRoute(store, { folderId: "all", selectedTags: nts(["ASMR"]), q: "雨" });
+    seedLibraryRoute(store, { folderId: "all", query: queryOf({ tags: ["ASMR"], q: "雨" }) });
     clearPendingOps(store);
 
     await editor.create(write);
 
     expect(store.get(libraryRouteAtom)).toMatchObject({
       folderId: USER_ID,
-      selectedTags: [],
-      q: "",
+      query: null,
     });
     expect(pendingWrites(store)).toEqual(["push"]);
   });
@@ -228,38 +227,45 @@ describe("保存のあとの行き先（保存を始めたときの route から
       },
     });
     const editor = setup();
-    seedLibraryRoute(store, { folderId: "all", q: "雨" });
+    seedLibraryRoute(store, { folderId: "all", query: queryOf({ q: "雨" }) });
     const pending = editor.create(write);
     await vi.waitFor(() => expect(release).toBeTypeOf("function"));
-    seedLibraryRoute(store, { q: "雨宿り" });
+    seedLibraryRoute(store, { query: queryOf({ q: "雨宿り" }) });
     clearPendingOps(store);
 
     release();
     expect(await pending).toEqual(userFolder);
 
-    expect(store.get(libraryRouteAtom)).toMatchObject({ folderId: "all", q: "雨宿り" });
+    expect(store.get(libraryRouteAtom)).toMatchObject({
+      folderId: "all",
+      query: queryOf({ q: "雨宿り" }),
+    });
     expect(pendingWrites(store)).toEqual([]);
   });
 
   it("上書き（reenter）は同じスマートフォルダーへ置き換えで入り直し、取り消しは動かさない", async () => {
     mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...userFolder }) });
     const editor = setup();
-    seedLibraryRoute(store, { folderId: USER_ID, selectedTags: nts(["ASMR"]), sort: "title-desc" });
+    seedLibraryRoute(store, {
+      folderId: USER_ID,
+      query: queryOf({ tags: ["ASMR"] }),
+      sort: "title-desc",
+    });
     clearPendingOps(store);
 
     await editor.patch(USER_ID, { query: write.query }, { reenter: true });
 
     expect(store.get(libraryRouteAtom)).toMatchObject({
       folderId: USER_ID,
-      selectedTags: [],
+      query: null,
       sort: null,
     });
     expect(pendingWrites(store)).toEqual(["replace"]);
 
-    seedLibraryRoute(store, { selectedTags: nts(["ASMR"]) });
+    seedLibraryRoute(store, { query: queryOf({ tags: ["ASMR"] }) });
     clearPendingOps(store);
     await editor.patch(USER_ID, { query: write.query });
-    expect(store.get(libraryRouteAtom).selectedTags).toEqual(["ASMR"]);
+    expect(store.get(libraryRouteAtom).query).toEqual(tagsQuery(["ASMR"]));
     expect(pendingWrites(store)).toEqual([]);
   });
 
@@ -272,7 +278,7 @@ describe("保存のあとの行き先（保存を始めたときの route から
       },
     });
     const editor = setup();
-    seedLibraryRoute(store, { folderId: USER_ID, selectedTags: nts(["ASMR"]) });
+    seedLibraryRoute(store, { folderId: USER_ID, query: queryOf({ tags: ["ASMR"] }) });
     const pending = editor.patch(USER_ID, { query: write.query }, { reenter: true });
     await vi.waitFor(() => expect(release).toBeTypeOf("function"));
     store.set(openFocusModeAtom);
@@ -282,7 +288,7 @@ describe("保存のあとの行き先（保存を始めたときの route から
     await pending;
 
     expect(store.get(appRouteAtom)).toMatchObject({ layer: { kind: "focus" } });
-    expect(store.get(libraryRouteAtom).selectedTags).toEqual(["ASMR"]);
+    expect(store.get(libraryRouteAtom).query).toEqual(tagsQuery(["ASMR"]));
     expect(pendingWrites(store)).toEqual([]);
   });
 });
@@ -457,8 +463,7 @@ describe("更新とグループ分けの変更", () => {
       folderId: USER_ID,
       group: "cv/x",
       groupSort: "name-asc",
-      selectedTags: nts(["ASMR"]),
-      q: "雨",
+      query: queryOf({ tags: ["ASMR"], q: "雨" }),
       sort: "title-asc",
     });
     const groupWhenCached: Array<string | null> = [];
@@ -474,8 +479,7 @@ describe("更新とグループ分けの変更", () => {
     expect(store.get(libraryRouteAtom)).toMatchObject({
       group: null,
       groupSort: null,
-      selectedTags: ["ASMR"],
-      q: "雨",
+      query: queryOf({ tags: ["ASMR"], q: "雨" }),
       sort: "title-asc",
     });
   });
@@ -547,7 +551,7 @@ describe("削除", () => {
     mockApi({ "DELETE /api/smart-folders/:id": apiNoContent() });
     const editor = setup();
     queryClient.setQueryData(SMART_FOLDER_QUERY_KEYS.all(), [...defaultSmartFolders(), userFolder]);
-    seedLibraryRoute(store, { folderId: USER_ID, q: "x" });
+    seedLibraryRoute(store, { folderId: USER_ID, query: queryOf({ q: "x" }) });
     clearPendingOps(store);
     vi.spyOn(queryClient, "invalidateQueries").mockImplementation(async () => {});
 
@@ -558,7 +562,10 @@ describe("削除", () => {
         .getQueryData<{ id: string }[]>(SMART_FOLDER_QUERY_KEYS.all())
         ?.some((folder) => folder.id === USER_ID),
     ).toBe(false);
-    expect(store.get(libraryRouteAtom)).toMatchObject({ folderId: USER_ID, q: "x" });
+    expect(store.get(libraryRouteAtom)).toMatchObject({
+      folderId: USER_ID,
+      query: queryOf({ q: "x" }),
+    });
     expect(pendingWrites(store)).toEqual([]);
     expect(toasts()[0]).toMatchObject({
       message: "「自作」を削除しました",

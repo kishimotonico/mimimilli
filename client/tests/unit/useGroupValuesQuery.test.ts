@@ -13,7 +13,7 @@ import {
 } from "../../src/features/library/model/useGroupValuesQuery";
 import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
-import { nts } from "../helpers/tag";
+import { queryOf, tagsQuery } from "../helpers/queries";
 import { createTestQueryClient } from "../helpers/render";
 
 const KEY = "POST /api/library/groups";
@@ -56,10 +56,12 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     const { result } = renderGroupValues(
       { kind: "prefix", prefix: "cv" },
       {
-        query: { ...EMPTY_QUERY, bookmarked: true },
+        query: {
+          ...queryOf({ tags: ["cv/藤田茜", "サークル/月白製作所"], q: "雨" }),
+          bookmarked: true,
+        },
+        definition: { ...EMPTY_QUERY, bookmarked: true },
         group: { by: { kind: "prefix", prefix: "サークル" }, value: "月白製作所" },
-        tags: nts(["cv/藤田茜", "サークル/月白製作所"]),
-        q: "雨",
       },
     );
 
@@ -94,7 +96,10 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
   });
 
   it("スコープが定義の検索条件だけなら絞り込みを足さない", async () => {
-    const { result } = renderGroupValues({ kind: "prefix", prefix: "cv" }, { query: EMPTY_QUERY });
+    const { result } = renderGroupValues(
+      { kind: "prefix", prefix: "cv" },
+      { query: EMPTY_QUERY, definition: EMPTY_QUERY },
+    );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -105,9 +110,12 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
   });
 
   it("タグ・追加年の groupBy をそのまま送る", async () => {
-    const tag = renderGroupValues({ kind: "tag" }, { query: EMPTY_QUERY });
+    const tag = renderGroupValues({ kind: "tag" }, { query: EMPTY_QUERY, definition: EMPTY_QUERY });
     await waitFor(() => expect(tag.result.current.isSuccess).toBe(true));
-    const year = renderGroupValues({ kind: "addedYear" }, { query: EMPTY_QUERY });
+    const year = renderGroupValues(
+      { kind: "addedYear" },
+      { query: EMPTY_QUERY, definition: EMPTY_QUERY },
+    );
     await waitFor(() => expect(year.result.current.isSuccess).toBe(true));
 
     expect(api.requestsTo(KEY).map(groupsQueryOf)).toEqual([
@@ -119,7 +127,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
   it("値の並びは要求に含め、変わると別クエリとして取り直す", async () => {
     const { result, rerender } = renderGroupValues(
       { kind: "prefix", prefix: "cv" },
-      { query: EMPTY_QUERY },
+      { query: EMPTY_QUERY, definition: EMPTY_QUERY },
       "name-asc",
     );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -127,7 +135,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
 
     rerender({
       groupBy: { kind: "prefix", prefix: "cv" },
-      scope: { query: EMPTY_QUERY },
+      scope: { query: EMPTY_QUERY, definition: EMPTY_QUERY },
       groupSort: "last-played",
     });
 
@@ -151,7 +159,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
       ({ q }: { q: string }) =>
         useGroupValuesQuery(
           { kind: "prefix", prefix: "cv" },
-          { query: EMPTY_QUERY, q },
+          { query: queryOf({ q }), definition: EMPTY_QUERY },
           "count-desc",
           { keepPrevious: true },
         ),
@@ -185,9 +193,12 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     });
     const { result, rerender } = renderHook(
       ({ bookmarked, groupBy }: { bookmarked: boolean | null; groupBy: GroupBy }) =>
-        useGroupValuesQuery(groupBy, { query: { ...EMPTY_QUERY, bookmarked } }, "count-desc", {
-          keepPrevious: true,
-        }),
+        useGroupValuesQuery(
+          groupBy,
+          { query: { ...EMPTY_QUERY, bookmarked }, definition: { ...EMPTY_QUERY, bookmarked } },
+          "count-desc",
+          { keepPrevious: true },
+        ),
       {
         wrapper: wrapperFor(queryClient),
         initialProps: {
@@ -207,13 +218,17 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
   });
 
   it("値の並びが null のときは取得しない", () => {
-    renderGroupValues({ kind: "prefix", prefix: "cv" }, { query: EMPTY_QUERY }, null);
+    renderGroupValues(
+      { kind: "prefix", prefix: "cv" },
+      { query: EMPTY_QUERY, definition: EMPTY_QUERY },
+      null,
+    );
 
     expect(api.requestsTo(KEY)).toHaveLength(0);
   });
 
   it("groupBy が null のときは取得しない", () => {
-    renderGroupValues(null, { query: EMPTY_QUERY });
+    renderGroupValues(null, { query: EMPTY_QUERY, definition: EMPTY_QUERY });
 
     expect(api.requestsTo(KEY)).toHaveLength(0);
   });
@@ -225,7 +240,7 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
         useGroupValuesQuery({ kind: "prefix", prefix: "cv" }, scope, "count-desc"),
       {
         wrapper: wrapperFor(queryClient),
-        initialProps: { scope: { query: EMPTY_QUERY } as GroupValueScope },
+        initialProps: { scope: { query: EMPTY_QUERY, definition: EMPTY_QUERY } as GroupValueScope },
       },
     );
 
@@ -233,7 +248,9 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     api.clear();
 
-    rerender({ scope: { query: EMPTY_QUERY, tags: nts(["サークル/月白製作所"]) } });
+    rerender({
+      scope: { query: tagsQuery(["サークル/月白製作所"]), definition: EMPTY_QUERY },
+    });
 
     await waitFor(() => expect(api.requestsTo(KEY)).toHaveLength(1));
     expect(groupsQueryOf(api.requestsTo(KEY)[0]!)).toEqual({
@@ -253,7 +270,10 @@ describe("購読が外れたとき", () => {
         return new Promise(() => {});
       },
     });
-    const { unmount } = renderGroupValues({ kind: "tag" }, { query: EMPTY_QUERY });
+    const { unmount } = renderGroupValues(
+      { kind: "tag" },
+      { query: EMPTY_QUERY, definition: EMPTY_QUERY },
+    );
     await vi.waitFor(() => expect(signal).toBeDefined());
 
     unmount();

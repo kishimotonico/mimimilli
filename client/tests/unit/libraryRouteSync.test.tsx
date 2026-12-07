@@ -1,11 +1,15 @@
-// ソートの引き継ぎ（ADR-0049）: 入り直しのたびに前の作品一覧のソートが渡り、既定を持つビューでは既定に変わる。
+// route の補正（LibraryRouteSync）と、それが保つ引き継ぎ・保存どおりの検索条件（ADR-0049）。
+// ソートの引き継ぎ: 入り直しのたびに前の作品一覧のソートが渡り、既定を持つビューでは既定に変わる。
 // 固定のビューと値一覧は前のソートを通す。補正の effect は冪等で、履歴を置き換えるだけ。
+import { queryOf, tagsQuery } from "../helpers/queries";
+import { nt } from "../helpers/tag";
+import { queryChips } from "../../src/entities/library/queryChips";
 import { createElement } from "react";
 import { act, render, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { INITIAL_SORT, type SmartFolder, type SortId } from "@mimimilli/shared";
+import { EMPTY_QUERY, INITIAL_SORT, type SmartFolder, type SortId } from "@mimimilli/shared";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import {
   useLibraryActions,
@@ -23,10 +27,14 @@ import { appRouteCodec, createInitialAppRoute } from "../../src/entities/navigat
 import { appRouteAtom, appRouteStore } from "../../src/entities/navigation/model/appRouteStore";
 import { mockApi } from "../helpers/api";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
-import { defaultSmartFolders, seedSmartFolders } from "../helpers/smartFolders";
+import { buildSmartFolder, defaultSmartFolders, seedSmartFolders } from "../helpers/smartFolders";
 import { createTestQueryClient } from "../helpers/render";
 
-const FOLDERS: SmartFolder[] = defaultSmartFolders();
+const SAVED_TAGS = buildSmartFolder({
+  id: "sf-tags",
+  query: { ...tagsQuery(["a", "b"]), bookmarked: true },
+});
+const FOLDERS: SmartFolder[] = [...defaultSmartFolders(), SAVED_TAGS];
 
 function renderLibrary(
   initial: Parameters<typeof seedLibraryRoute>[1] = {},
@@ -181,8 +189,8 @@ describe("carriedSort の補正", () => {
     await waitFor(() => expect(store.get(libraryRouteAtom).carriedSort).toBe("added-desc"));
     // 補正のあとに解決し直しても、もう一度補正は走らない
     act(() => {
-      seedLibraryRoute(store, { q: "x" });
-      seedLibraryRoute(store, { q: "" });
+      seedLibraryRoute(store, { query: queryOf({ q: "x" }) });
+      seedLibraryRoute(store, { query: queryOf({ q: "" }) });
     });
     await act(async () => {});
 
@@ -262,5 +270,101 @@ describe("引き継ぎの初期値", () => {
     expect(
       appRouteCodec.parse("/library/fav", undefined).apply(createInitialAppRoute()).library,
     ).toMatchObject({ folderId: "fav", carriedSort: "duration-desc" });
+  });
+});
+
+describe("保存どおりの検索条件（query を null に戻す補正）", () => {
+  const urlOf = (store: ReturnType<typeof createStore>) =>
+    appRouteCodec.serialize(store.get(appRouteAtom)).url;
+  const savedAdded = FOLDERS.find((folder) => folder.id === "added")!.query;
+
+  it("route の検索条件が保存と同じなら、履歴を置き換える補正が1回だけ走って null に戻り、URL から欄が消える", async () => {
+    const queries: unknown[] = [];
+    const { store } = renderLibrary({ folderId: "added", carriedSort: "added-desc" }, (s) => {
+      seedLibraryRoute(s, { query: { ...savedAdded }, groupByKey: "" });
+      expect(urlOf(s)).toContain("added=30d");
+      clearPendingOps(s);
+      let previous = s.get(appRouteAtom).library.query;
+      s.sub(appRouteAtom, () => {
+        const next = s.get(appRouteAtom).library.query;
+        if (next !== previous) queries.push(next);
+        previous = next;
+      });
+    });
+
+    await waitFor(() => expect(store.get(libraryRouteAtom).query).toBeNull());
+    await act(async () => {});
+
+    expect(queries).toEqual([null]);
+    expect(pendingWrites(store)).toEqual(["replace"]);
+    expect(urlOf(store)).toBe("/library/added");
+  });
+
+  it("引き継ぎと検索条件の両方がずれていても、補正は1回の置き換えで、互いに書き合わず止まる", async () => {
+    const { store } = renderLibrary({ folderId: "added", carriedSort: "title-asc" }, (s) => {
+      seedLibraryRoute(s, { query: { ...savedAdded }, groupByKey: "" });
+      clearPendingOps(s);
+    });
+
+    await waitFor(() => expect(store.get(libraryRouteAtom).query).toBeNull());
+    await act(async () => {});
+
+    expect(store.get(libraryRouteAtom).carriedSort).toBe("added-desc");
+    expect(pendingWrites(store)).toEqual(["replace"]);
+  });
+
+  it("保存と違う検索条件は動かさない", async () => {
+    const { store } = renderLibrary({ folderId: "added", query: queryOf({ q: "雨" }) });
+    clearPendingOps(store);
+
+    await act(async () => {});
+
+    expect(store.get(libraryRouteAtom).query).toEqual(queryOf({ q: "雨" }));
+    expect(pendingWrites(store)).toEqual([]);
+  });
+
+  it("保存のタグを × で外すと、not= ではなく保存の条件から外した形（tag= が減り、ほかの欄は残る）の URL になる", async () => {
+    const { store, seen, run } = renderLibrary({ folderId: "sf-tags" });
+    const chip = (text: string) => queryChips(seen.view!.query).find((item) => item.text === text)!;
+
+    run((a) => a.removeChip(chip("a")));
+    expect(urlOf(store)).toBe("/library/sf-tags?tag=b&fav=1");
+    expect(urlOf(store)).not.toContain("not=");
+
+    run((a) => a.removeChip(chip("b")));
+    expect(urlOf(store)).toBe("/library/sf-tags?fav=1");
+  });
+
+  it("保存の条件を全部外すと ?none になり、保存どおりに戻すと null で URL の欄が消える", async () => {
+    const { store, seen, run } = renderLibrary({ folderId: "sf-tags" });
+    const chips = () => queryChips(seen.view!.query);
+
+    while (chips().length > 0) run((a) => a.removeChip(chips()[0]!));
+    expect(urlOf(store)).toBe("/library/sf-tags?none");
+    expect(store.get(libraryRouteAtom).query).toEqual(EMPTY_QUERY);
+
+    run((a) => a.restoreField("tags"));
+    run((a) => a.restoreField("bookmarked"));
+    expect(store.get(libraryRouteAtom).query).toBeNull();
+    expect(urlOf(store)).toBe("/library/sf-tags");
+  });
+
+  it("外したタグを足し直して保存と同じ集合になれば null に戻る（並びの違いは同じ）", async () => {
+    const { store, seen, run } = renderLibrary({ folderId: "sf-tags" });
+    run((a) => a.removeChip(queryChips(seen.view!.query)[0]!));
+    expect(store.get(libraryRouteAtom).query).not.toBeNull();
+
+    run((a) => a.addTag(nt("a")));
+
+    expect(store.get(libraryRouteAtom).query).toBeNull();
+    expect(urlOf(store)).toBe("/library/sf-tags");
+  });
+
+  it("保存済みの条件がチップの文言で出る（最近追加の追加日・お気に入り）", () => {
+    const { seen } = renderLibrary({ folderId: "added" });
+    expect(queryChips(seen.view!.query).map((chip) => chip.text)).toEqual(["追加日: 30日以内"]);
+
+    const fav = renderLibrary({ folderId: "fav" });
+    expect(queryChips(fav.seen.view!.query).map((chip) => chip.text)).toEqual(["お気に入り: あり"]);
   });
 });

@@ -5,7 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
 import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
 import { EMPTY_QUERY } from "@mimimilli/shared";
-import { nt, nts } from "../helpers/tag";
+import { queryOf } from "../helpers/queries";
 import { createTestQueryClient } from "../helpers/render";
 
 let api: ApiMock;
@@ -25,15 +25,18 @@ function renderFilterChipBand(
     <QueryClientProvider client={queryClient}>
       <FilterChipBand
         tagPrefixes={[]}
-        selectedTags={nts(["cv/藤田茜", "サークル/月白製作所"])}
+        query={{
+          ...queryOf({ tags: ["cv/藤田茜", "サークル/月白製作所"], none: ["ASMR"], q: "雨" }),
+          bookmarked: true,
+          duration: { minMin: 20, maxMin: null },
+        }}
         groupValueScope={{
           query: { ...EMPTY_QUERY, bookmarked: true },
+          definition: EMPTY_QUERY,
           group: null,
-          tags: nts(["cv/藤田茜"]),
-          q: "雨",
         }}
         onAddTag={() => {}}
-        onRemoveTag={() => {}}
+        onRemoveChip={() => {}}
         worksTotal={worksTotal}
         {...overrides}
       />
@@ -51,18 +54,34 @@ describe("FilterChipBand のチップ", () => {
     expect(api.requestsTo("POST /api/library/groups")).toHaveLength(0);
   });
 
-  it("×で個別解除でき、AND ラベルと「すべてクリア」は無い", async () => {
-    const onRemoveTag = vi.fn();
-    renderFilterChipBand(undefined, { onRemoveTag });
+  it("タグは × で個別解除でき（除外のタグは NOT つき）、AND ラベルと「すべてクリア」は無い", async () => {
+    const onRemoveChip = vi.fn();
+    renderFilterChipBand(undefined, { onRemoveChip });
 
     await userEvent.click(screen.getByRole("button", { name: "cv/藤田茜を解除" }));
-    expect(onRemoveTag).toHaveBeenCalledWith(nt("cv/藤田茜"));
+    expect(onRemoveChip).toHaveBeenCalledWith(
+      expect.objectContaining({ field: "tags", side: "all", index: 0 }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "ASMRを解除" }));
+    expect(onRemoveChip).toHaveBeenLastCalledWith(
+      expect.objectContaining({ field: "tags", side: "none", index: 0 }),
+    );
+    expect(screen.getByText("NOT")).toBeInTheDocument();
 
     expect(screen.queryByRole("button", { name: "すべてクリア" })).toBeNull();
     expect(screen.queryByText("AND")).toBeNull();
   });
 
-  it("「＋絞り込み」の候補は開いている一覧の条件・チップ・検索語を母集団にして POST /library/groups で取る", async () => {
+  it("タグ以外の条件（キーワード・長さ・お気に入り）は chipText の文言で、× なしの読み取りで出る", () => {
+    renderFilterChipBand();
+
+    expect(screen.getByText("雨")).toBeInTheDocument();
+    expect(screen.getByText("お気に入り: あり")).toBeInTheDocument();
+    expect(screen.getByText("長さ: 20分〜")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /お気に入り.*を解除/ })).toBeNull();
+  });
+
+  it("「＋絞り込み」の候補は開いている一覧の今の検索条件を母集団にして POST /library/groups で取る", async () => {
     renderFilterChipBand();
 
     await userEvent.click(screen.getByRole("button", { name: /絞り込み$/ }));
@@ -71,11 +90,9 @@ describe("FilterChipBand のチップ", () => {
     await waitFor(() => expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1));
     const [request] = api.requestsTo("POST /api/library/groups");
     expect((request!.body as { query: { bookmarked: boolean } }).query.bookmarked).toBe(true);
-    expect(request && groupsQueryOf(request)).toEqual({
+    expect(request && groupsQueryOf(request)).toMatchObject({
       groupBy: "tag",
       groupSort: "count-desc",
-      tags: ["cv/藤田茜"],
-      q: "雨",
     });
   });
 

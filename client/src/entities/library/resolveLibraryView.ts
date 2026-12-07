@@ -3,9 +3,11 @@
 
 import {
   ALL_SMART_FOLDER_ID,
+  changedFields,
   type GroupBy,
   type GroupSortId,
-  type NormalizedTag,
+  type LibraryQuery,
+  type QueryField,
   type SmartFolder,
   type SortId,
 } from "@mimimilli/shared";
@@ -14,15 +16,21 @@ import type { LibraryRoute } from "../navigation/model/appRoute";
 /** 一覧の見え方を決める route の項目。作品の選択は含まない */
 export type LibraryViewRoute = Pick<
   LibraryRoute,
-  "folderId" | "group" | "selectedTags" | "q" | "sort" | "carriedSort" | "groupSort" | "seed"
+  "folderId" | "group" | "query" | "sort" | "carriedSort" | "groupSort" | "seed"
 >;
 
 interface ResolvedBase {
   folder: SmartFolder;
   /** route が持っている、引き継いだ並び */
   carriedSort: SortId;
-  selectedTags: NormalizedTag[];
-  q: string;
+  /** 今の検索条件（route の検索条件 → 定義の検索条件）。作品一覧・値一覧の本文になる */
+  query: LibraryQuery;
+  /** 定義の検索条件から変わっている欄 */
+  changed: QueryField[];
+  /** 定義の検索条件から変わっているか */
+  modified: boolean;
+  /** route が検索条件を持つが、定義の検索条件と同じ（補正で null に戻す） */
+  queryRedundant: boolean;
 }
 
 export type ResolvedLibraryView =
@@ -78,6 +86,14 @@ export function resolveLibraryView(
   const folder = folders.find((item) => item.id === library.folderId) ?? all;
   if (!folder) throw new Error("「すべて」の行がありません");
 
+  const query = library.query ?? folder.query;
+  const changed = library.query === null ? [] : changedFields(folder.query, library.query);
+  const queryFields = {
+    query,
+    changed,
+    modified: changed.length > 0,
+    queryRedundant: library.query !== null && changed.length === 0,
+  };
   const groupBy = folder.groupBy;
   const grouping = folderGrouping(folder, library.groupSort);
   if (grouping !== null && library.group === null) {
@@ -85,8 +101,7 @@ export function resolveLibraryView(
       folder,
       kind: "value-list",
       carriedSort: library.carriedSort,
-      selectedTags: library.selectedTags,
-      q: library.q,
+      ...queryFields,
       groupBy: grouping.groupBy,
       groupSort: grouping.groupSort,
       groupSortDeviates: library.groupSort !== null && library.groupSort !== folder.groupSort,
@@ -106,8 +121,7 @@ export function resolveLibraryView(
     folder,
     kind: "works",
     carriedSort: library.carriedSort,
-    selectedTags: library.selectedTags,
-    q: library.q,
+    ...queryFields,
     group,
     groupBy,
     groupSort: grouping?.groupSort ?? null,

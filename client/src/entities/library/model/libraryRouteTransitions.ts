@@ -1,16 +1,22 @@
 // Library の各操作が現在のrouteから次のrouteとpush/replaceを決める（ADR-0013・ADR-0031・ADR-0041）。
 import {
   ALL_SMART_FOLDER_ID,
+  EMPTY_QUERY,
   createRandomSeed,
   normalizeGroupValue,
-  type NormalizedTag,
-  type SmartFolder,
+  sameQuery,
+  tryNormalizeQuery,
   type GroupSortId,
+  type KeywordTerm,
+  type LibraryQuery,
+  type SmartFolder,
   type SortId,
+  type TagTerm,
 } from "@mimimilli/shared";
 import type { RouteTransition } from "../../../shared/model/routeStore";
 import { groupByKey } from "../../smart-folder/groupByKey";
 import type { AppRoute, LibraryRoute } from "../../navigation/model/appRoute";
+import { withKeyword, withTagTerm } from "./queryEdits";
 import { singleWorkSelection, urlWorkIdOfSelection, type WorkSelection } from "../workSelection";
 
 type Transition = RouteTransition<AppRoute>;
@@ -24,24 +30,28 @@ function withLibrary(route: AppRoute, patch: Partial<LibraryRoute>): AppRoute {
   };
 }
 
-function sameTags(a: readonly NormalizedTag[], b: readonly NormalizedTag[]): boolean {
-  return a.length === b.length && a.every((tag, index) => tag === b[index]);
+/** route に持つ検索条件。定義の検索条件と同じなら null（保存どおり） */
+function storedQuery(base: LibraryQuery, next: LibraryQuery): LibraryQuery | null {
+  return sameQuery(base, next) ? null : next;
+}
+
+function sameStored(a: LibraryQuery | null, b: LibraryQuery | null): boolean {
+  return a === null || b === null ? a === b : sameQuery(a, b);
 }
 
 /** 入り直し。今の並び（作品・値）を捨て、新しい seed にする。行き先が今のライブラリ画面と同じ場所なら
  *  履歴を積まず置き換える（サイドバーで開いている行を押し直す、など） */
 function enter(
   route: AppRoute,
-  patch: Pick<LibraryRoute, "folderId" | "group" | "selectedTags" | "q">,
+  patch: Pick<LibraryRoute, "folderId" | "group" | "query">,
 ): Transition {
   const { library } = route;
   const sameDestination =
     route.mode === "library" &&
     library.folderId === patch.folderId &&
     library.group === patch.group &&
-    library.q === patch.q &&
     library.selectedWorkId === null &&
-    sameTags(library.selectedTags, patch.selectedTags);
+    sameStored(library.query, patch.query);
   return {
     route: withLibrary(route, {
       ...patch,
@@ -54,9 +64,9 @@ function enter(
   };
 }
 
-/** サイドバーからスマートフォルダーへ入る。チップと検索語は持ち越さない */
+/** サイドバーからスマートフォルダーへ入る。このページで足した検索条件は持ち越さない（保存どおりで開く） */
 export function openLibraryFolder(route: AppRoute, folderId: string): Transition {
-  return enter(route, { folderId, group: null, selectedTags: [], q: "" });
+  return enter(route, { folderId, group: null, query: null });
 }
 
 /** await をはさんだ保存・作成のあと、そのスマートフォルダーを絞り込みなしで開く。新規は履歴を積み、
@@ -112,7 +122,7 @@ export function openLibraryGroupValue(
   folderId: string,
   group: string,
 ): Transition {
-  return enter(route, { folderId, group, selectedTags: [], q: "" });
+  return enter(route, { folderId, group, query: null });
 }
 
 /** 開いているスマートフォルダーの値を選ぶ。値一覧からは作品一覧へ、作品一覧のパンくずからは
@@ -124,36 +134,90 @@ export function selectLibraryGroupValue(route: AppRoute, group: string): Transit
 
 /** プレビュー・作品ページなどでのタグの主クリック。常に「すべて」＋そのタグ（ADR-0041）。
  *  すでに「すべて」にいるときは並びと seed を保つ */
-export function openLibraryTag(route: AppRoute, tag: NormalizedTag): Transition {
+export function openLibraryTag(route: AppRoute, term: TagTerm): Transition {
+  const query = withTagTerm(EMPTY_QUERY, term);
+  if (!query.ok) throw new Error(query.message);
   if (route.library.folderId === ALL_SMART_FOLDER_ID) {
-    return { route: withLibrary(route, { selectedTags: [tag], q: "", selectedWorkId: null }) };
+    return {
+      route: withLibrary(route, {
+        group: null,
+        query: storedQuery(EMPTY_QUERY, query.query),
+        selectedWorkId: null,
+      }),
+    };
   }
-  return enter(route, { folderId: ALL_SMART_FOLDER_ID, group: null, selectedTags: [tag], q: "" });
+  return enter(route, {
+    folderId: ALL_SMART_FOLDER_ID,
+    group: null,
+    query: storedQuery(EMPTY_QUERY, query.query),
+  });
 }
 
-/** タグの Ctrl+クリック・クイックオーバーレイの追加ボタン・「＋絞り込み」。今の一覧にチップを足す */
-export function addLibraryTag(route: AppRoute, tag: NormalizedTag): Transition | null {
-  const prev = route.library.selectedTags;
-  if (prev.includes(tag) && route.mode === "library" && route.layer === null) return null;
+/** 今の検索条件を next にする。定義の検索条件（baseQuery）と同じなら null（保存どおり）を書く。
+ *  next は呼び出し側が組んだ正規形で、正規形にできなければ何もしない（理由は呼び出し側が先に出す） */
+export function setLibraryQuery(
+  route: AppRoute,
+  baseQuery: LibraryQuery,
+  next: LibraryQuery,
+  history: "push" | "replace",
+): Transition | null {
+  const normalized = tryNormalizeQuery(next);
+  if (!normalized.ok) return null;
+  const query = storedQuery(baseQuery, normalized.query);
+  if (sameStored(route.library.query, query)) return null;
+  // 打鍵（replace）は選択中の作品を動かさない。チップの操作（push）は選択を外す
+  const selected = history === "replace" ? {} : { selectedWorkId: null };
+  return {
+    route: withLibrary(route, { query, ...selected }),
+    ...(history === "replace" && route.mode === "library" ? { replace: true } : {}),
+  };
+}
+
+/** 「戻す」。検索条件とこのページで選んだソートを捨てて保存どおりにする。履歴を積む */
+export function resetLibraryQuery(route: AppRoute): Transition | null {
+  if (route.library.query === null && route.library.sort === null) return null;
+  return { route: withLibrary(route, { query: null, sort: null, selectedWorkId: null }) };
+}
+
+/** タグの Ctrl+クリック・クイックオーバーレイの追加ボタン・「＋絞り込み」。今の検索条件に含むタグを足す */
+export function addLibraryTag(
+  route: AppRoute,
+  baseQuery: LibraryQuery,
+  term: TagTerm,
+): Transition | null {
+  const current = route.library.query ?? baseQuery;
+  const next = withTagTerm(current, term);
+  if (!next.ok) return null;
+  if (sameQuery(current, next.query) && route.mode === "library" && route.layer === null) {
+    return null;
+  }
   return {
     route: withLibrary(route, {
-      selectedTags: prev.includes(tag) ? prev : [...prev, tag],
+      query: storedQuery(baseQuery, next.query),
       selectedWorkId: null,
     }),
   };
 }
 
-export function removeLibraryTag(route: AppRoute, tag: NormalizedTag): Transition {
-  return {
-    route: withLibrary(route, {
-      selectedTags: route.library.selectedTags.filter((t) => t !== tag),
-      selectedWorkId: null,
-    }),
-  };
-}
-
-export function clearLibraryTags(route: AppRoute): Transition {
-  return { route: withLibrary(route, { selectedTags: [], selectedWorkId: null }) };
+/** キーワードで絞る。値一覧にいるときは「すべて」＋そのキーワード、それ以外は今のキーワードを置き換える */
+export function narrowLibraryByKeyword(
+  route: AppRoute,
+  baseQuery: LibraryQuery,
+  terms: readonly KeywordTerm[],
+  heldKind: "works" | "value-list",
+): Transition | null {
+  if (heldKind === "value-list") {
+    const query = withKeyword(EMPTY_QUERY, terms);
+    if (!query.ok) return null;
+    return enter(route, {
+      folderId: ALL_SMART_FOLDER_ID,
+      group: null,
+      query: storedQuery(EMPTY_QUERY, query.query),
+    });
+  }
+  const next = withKeyword(route.library.query ?? baseQuery, terms);
+  if (!next.ok) return null;
+  return setLibraryQuery(route, baseQuery, next.query, "replace");
 }
 
 type WorkSelectionPatch = Pick<LibraryRoute, "selectedWorkId" | "workSelection">;
@@ -199,12 +263,19 @@ export function setLibrarySort(
   return { route: withLibrary(route, { sort }), replace: true };
 }
 
-/** 引き継ぐ並びを、表示中のビューが次へ渡す並び（carryOut）に合わせる（補正）。入り直しの遷移は folders を知らず、
- *  この補正が保った carriedSort を次のビューの解決に使う */
-export function syncCarriedSort(route: AppRoute, carryOut: SortId): LibraryRoute | null {
-  return route.library.carriedSort === carryOut
-    ? null
-    : { ...route.library, carriedSort: carryOut };
+/** 補正: 表示中のビューが次へ渡す並び（carryOut）を carriedSort に合わせ、検索条件が定義の検索条件と同じなら
+ *  null（保存どおり）に戻す。入り直しの遷移は folders を知らず、ここで合わせた carriedSort を次のビューの解決に使う。
+ *  carryOut は検索条件を読まず、null への補正は carriedSort を読まないので、補正は1回で止まる */
+export function syncLibraryRoute(
+  route: AppRoute,
+  carryOut: SortId,
+  savedQuery: LibraryQuery,
+): LibraryRoute | null {
+  const { library } = route;
+  const query =
+    library.query !== null && sameQuery(savedQuery, library.query) ? null : library.query;
+  if (library.carriedSort === carryOut && query === library.query) return null;
+  return { ...library, carriedSort: carryOut, query };
 }
 
 /** 値一覧の並びメニューでの変更。今の値の並びとして履歴エントリーへ書く */
@@ -233,16 +304,13 @@ export function reshuffleLibrarySeed(route: AppRoute): Transition {
   return { route: withLibrary(route, { seed: createRandomSeed() }), replace: true };
 }
 
-/** 検索欄の入力。今の一覧で検索する（ライブラリの中なら履歴を置き換え、作品ページ・ファイルからは積む） */
-export function setLibrarySearchQuery(route: AppRoute, q: string): Transition | null {
-  if (route.library.q === q) return null;
-  return { route: withLibrary(route, { q }), replace: route.mode === "library" };
-}
-
-/** 0件のとき、同じチップと検索語のまま「すべて」で探す */
-export function searchLibraryInAll(route: AppRoute): Transition {
-  const { selectedTags, q } = route.library;
-  return enter(route, { folderId: ALL_SMART_FOLDER_ID, group: null, selectedTags, q });
+/** 0件のとき、保存と違う条件（carried）だけを持って「すべて」で探す */
+export function searchLibraryInAll(route: AppRoute, carried: LibraryQuery): Transition {
+  return enter(route, {
+    folderId: ALL_SMART_FOLDER_ID,
+    group: null,
+    query: storedQuery(EMPTY_QUERY, carried),
+  });
 }
 
 /** グループの値の作品一覧から、そのスマートフォルダーの値一覧へ戻る。チップ・検索語・並びは保つ */

@@ -89,6 +89,7 @@
   flex: 1;
 }
 .mll-bar__search {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -131,4 +132,18 @@
 }
 .mll-bar__pulse.is-link:hover .lbl {
   color: var(--ink-0);
+}
+.mll-bar__search-error {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--paper-1);
+  border: 1px solid var(--line-strong);
+  color: var(--state-danger);
+  font-size: var(--fs-control);
+  line-height: var(--lh-control);
+  z-index: 1;
 }

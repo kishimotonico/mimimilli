@@ -1,4 +1,11 @@
-import { parseTag, resolveTagPrefix, type NormalizedTag, type TagPrefix } from "@mimimilli/shared";
+import {
+  parseTag,
+  resolveTagPrefix,
+  type LibraryQuery,
+  type NormalizedTag,
+  type TagPrefix,
+} from "@mimimilli/shared";
+import { queryChips, type QueryChip } from "../../../entities/library/queryChips";
 import { tagPrefixColorToCss } from "../../../entities/work/tagPrefixColor";
 import type { GroupValueScope } from "../model/useGroupValuesQuery";
 import FilterChipAddButton from "./FilterChipAddButton";
@@ -7,17 +14,17 @@ import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 
-// 選択中フィルタのチップ列（ADR-0012 §2）。×で個別解除する。
-// 「＋絞り込み」は常に表示し、フィルタが無い状態からでも最初の1件を追加できる。
-// チップは常に AND で効く。グループの値はチップではなくパンくずで扱う（ADR-0041）。
+// 今の検索条件のチップ列（ADR-0049）。タグは × で外せ、「＋絞り込み」で足せる。ほかの条件（キーワード・期間・長さ・
+// お気に入り・エラー・条件式）は chipText の文言で読み取りだけ。欄の間は AND。グループの値はチップではなくパンくずで扱う（ADR-0041）。
 
 export interface FilterChipBandProps {
   tagPrefixes: TagPrefix[];
-  selectedTags: NormalizedTag[];
-  /** 「＋絞り込み」の候補を数える母集団（開いている一覧のチップ・検索語・値） */
+  /** 今の検索条件 */
+  query: LibraryQuery;
+  /** 「＋絞り込み」の候補を数える母集団（開いている一覧の今の検索条件・値） */
   groupValueScope?: GroupValueScope;
   onAddTag: (tag: NormalizedTag) => void;
-  onRemoveTag: (tag: NormalizedTag) => void;
+  onRemoveChip: (chip: QueryChip) => void;
   /** 絞り込み後の作品件数。作品一覧を出さない結果面では undefined */
   worksTotal?: number;
   /** 作品の選択。2件以上のとき、件数表示を選択の件数に替えて解除の × を出す */
@@ -35,18 +42,21 @@ export interface FilterChipBandProps {
 
 function FilterChip({
   tag,
+  negated,
   tagPrefixes,
   onRemove,
 }: {
-  tag: NormalizedTag;
+  tag: string;
+  negated: boolean;
   tagPrefixes: TagPrefix[];
   onRemove: () => void;
 }) {
-  const parsed = parseTag(tag);
+  const parsed = tag.endsWith("/*") ? null : parseTag(tag as NormalizedTag);
   const annotated = parsed?.kind === "annotated" ? parsed : null;
   return (
     <span className="mll-tagband__chip relative">
       <span className="lbl">
+        {negated && <i className="not">NOT </i>}
         {annotated ? (
           <>
             <b
@@ -71,27 +81,41 @@ function FilterChip({
 
 export default function FilterChipBand({
   tagPrefixes,
-  selectedTags,
+  query,
   groupValueScope,
   onAddTag,
-  onRemoveTag,
+  onRemoveChip,
   worksTotal,
   selection,
   valueList,
   save,
 }: FilterChipBandProps) {
+  const chips = queryChips(query);
+  const selectedTags = query.tags.all.flatMap((term) => (term.kind === "tag" ? [term.tag] : []));
   const isValueListPane = valueList !== undefined;
   const selectedCount = selection && selection.count >= 2 ? selection.count : null;
   return (
     <div className="mll-tagband">
-      {selectedTags.map((tag) => (
-        <FilterChip
-          key={tag}
-          tag={tag}
-          tagPrefixes={tagPrefixes}
-          onRemove={() => onRemoveTag(tag)}
-        />
-      ))}
+      {chips.map((chip) => {
+        if (chip.field !== "tags") {
+          return (
+            <span key={`${chip.field}:${chip.text}`} className="mll-tagband__chip is-readonly">
+              <span className="lbl">{chip.text}</span>
+            </span>
+          );
+        }
+        const term = query.tags[chip.side][chip.index]!;
+        const text = term.kind === "tag" ? term.tag : `${term.path}/*`;
+        return (
+          <FilterChip
+            key={`${chip.side}:${text}`}
+            tag={text}
+            negated={chip.side === "none"}
+            tagPrefixes={tagPrefixes}
+            onRemove={() => onRemoveChip(chip)}
+          />
+        );
+      })}
       {groupValueScope && (
         <FilterChipAddButton
           tagPrefixes={tagPrefixes}

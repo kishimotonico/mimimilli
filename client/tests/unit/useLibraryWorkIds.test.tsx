@@ -6,7 +6,7 @@ import { useLibraryWorkIds } from "../../src/features/library/model/useLibraryQu
 import { buildWorksView } from "./fixtures/libraryNav";
 import type { WorksView } from "../../src/entities/library/resolveLibraryView";
 import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
-import { requestKeyPart, worksSelection } from "../../src/entities/library/model/libraryRequest";
+import { worksSelection } from "../../src/entities/library/model/libraryRequest";
 import { mockApi } from "../helpers/api";
 import { createTestQueryClient } from "../helpers/render";
 
@@ -18,7 +18,7 @@ function setup(enabled: boolean, client = createTestQueryClient()) {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const view = buildWorksView();
-  const hook = renderHook(({ on }) => useLibraryWorkIds(view, "", on), {
+  const hook = renderHook(({ on }) => useLibraryWorkIds(view, on), {
     wrapper,
     initialProps: { on: enabled },
   });
@@ -51,7 +51,7 @@ describe("useLibraryWorkIds の古い結果", () => {
   it("無効化されたまま残った古い結果は、取り直しが済むまで返さない", async () => {
     const client = createTestQueryClient();
     const view = buildWorksView() as WorksView;
-    const key = LIBRARY_QUERY_KEYS.workIds(requestKeyPart(worksSelection(view, "")));
+    const key = LIBRARY_QUERY_KEYS.workIds(worksSelection(view));
     client.setQueryData(key, { ids: ["w1"], bookmarkedIds: [] });
     await client.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.allWorks() });
 

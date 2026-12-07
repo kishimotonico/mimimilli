@@ -162,11 +162,11 @@ function renderLibraryHooks(nav: Scenario, options?: { queryClient?: QueryClient
   const hook = renderHook(
     () => {
       if (nav.view.kind !== "works") throw new Error("作品一覧のビューが必要です");
-      const works = useSuspenseLibraryWorks(nav.view, "");
-      const supporting = useLibrarySupportingQueries(nav.view, "");
+      const works = useSuspenseLibraryWorks(nav.view);
+      const supporting = useLibrarySupportingQueries(nav.view);
       const selectedWork = useQuery(workDetailQueryOptions(nav.selectedWorkId)).data ?? null;
       const patchMutation = usePatchWorkSourceMutation();
-      const bookmarkMutation = useLibraryBookmarkMutation(nav.view, "");
+      const bookmarkMutation = useLibraryBookmarkMutation(nav.view);
       return { ...works, ...supporting, selectedWork, patchMutation, bookmarkMutation };
     },
     { wrapper },

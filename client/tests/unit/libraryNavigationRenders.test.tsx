@@ -3,6 +3,7 @@ import { act, Profiler, type ReactNode } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { EMPTY_QUERY, formatKeyword, parseKeyword } from "@mimimilli/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import TopBar from "../../src/app/ui/TopBar";
 import LibraryBreadcrumbs from "../../src/features/library/ui/LibraryBreadcrumbs";
@@ -14,7 +15,7 @@ import { LibraryNavigationProvider } from "../../src/entities/library/ui/Library
 import {
   openLibraryFolderAtom,
   selectLibraryWorksAtom,
-  setLibrarySearchQueryAtom,
+  narrowLibraryByKeywordAtom,
 } from "../../src/entities/library/model/navigationActions";
 import {
   EMPTY_WORK_SELECTION,
@@ -75,6 +76,10 @@ async function renderParts() {
   return { store, renders, reset };
 }
 
+/** トップバーの検索欄が打鍵を route へ書く操作（キーワードを置き換える） */
+const type = (store: ReturnType<typeof createStore>, text: string) =>
+  store.set(narrowLibraryByKeywordAtom, EMPTY_QUERY, parseKeyword(text), "works");
+
 describe("ライブラリのナビゲーションの購読範囲", () => {
   it("作品を選んでも、トップバー・サイドバー・パンくず・グリッド操作は描き直されない", async () => {
     const { store, renders } = await renderParts();
@@ -100,17 +105,17 @@ describe("ライブラリのナビゲーションの購読範囲", () => {
     });
   });
 
-  it("検索語を打っても、サイドバーは絞り込みの有無が切り替わるときだけ、パンくずとグリッド操作は描き直されない", async () => {
+  it("キーワードを打っても、サイドバーは絞り込みの有無が切り替わるときだけ、パンくずとグリッド操作は描き直されない", async () => {
     const { store, renders, reset } = await renderParts();
 
-    act(() => store.set(setLibrarySearchQueryAtom, "雨"));
+    act(() => type(store, "雨"));
     expect(renders.sidebar).toBe(1);
     reset();
 
-    act(() => store.set(setLibrarySearchQueryAtom, "雨音"));
-    act(() => store.set(setLibrarySearchQueryAtom, "雨音の"));
+    act(() => type(store, "雨音"));
+    act(() => type(store, "雨音の"));
 
-    expect(store.get(libraryRouteAtom).q).toBe("雨音の");
+    expect(formatKeyword(store.get(libraryRouteAtom).query?.keyword ?? [])).toBe("雨音の");
     expect(renders.sidebar).toBe(0);
     expect(renders.breadcrumbs).toBe(0);
     expect(renders.gridControls).toBe(0);

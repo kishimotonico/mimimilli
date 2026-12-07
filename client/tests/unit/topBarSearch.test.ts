@@ -2,9 +2,10 @@
 
 import { act, createElement } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { formatKeyword } from "@mimimilli/shared";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import TopBar from "../../src/app/ui/TopBar";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { appModeAtom } from "../../src/entities/navigation/model/appRouteStore";
@@ -14,16 +15,26 @@ import { buildScanDiagnostics, buildScanRecord } from "../helpers/builders";
 import { mockApi } from "../helpers/api";
 import { seedAppMode, seedLibraryRoute } from "../helpers/route";
 import { seedSmartFolders } from "../helpers/smartFolders";
-import { nts } from "../helpers/tag";
+import { queryOf, tagsQuery } from "../helpers/queries";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { createTestQueryClient } from "../helpers/render";
 
 const PLACEHOLDER = /ライブラリを検索/;
 
+/** route のキーワード（打った文字列に直したもの） */
+const keywordOf = (store: ReturnType<typeof createStore>) =>
+  formatKeyword(store.get(libraryRouteAtom).query?.keyword ?? []);
+
+/** 打鍵から route へ書くまでの間隔（250ms）を進める */
+const settleTyping = () => act(() => vi.advanceTimersByTime(250));
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
 function renderTopBar(initialQuery = "") {
   const store = createStore();
   seedAppMode(store, "library");
-  seedLibraryRoute(store, { q: initialQuery });
+  seedLibraryRoute(store, { query: initialQuery === "" ? null : queryOf({ q: initialQuery }) });
 
   const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   seedSmartFolders(queryClient);
@@ -46,13 +57,18 @@ function renderTopBar(initialQuery = "") {
 }
 
 describe("TopBar の検索入力", () => {
-  it("通常入力は即時表示され atom へも即時反映される", () => {
+  it("通常入力は即時表示され、間引いたあとで route のキーワードへ反映される", () => {
     const store = renderTopBar("");
     const input = screen.getByPlaceholderText(PLACEHOLDER);
 
+    fireEvent.change(input, { target: { value: "asm" } });
     fireEvent.change(input, { target: { value: "asmr" } });
     expect(input).toHaveValue("asmr");
-    expect(store.get(libraryRouteAtom).q).toBe("asmr");
+    expect(keywordOf(store)).toBe("");
+
+    settleTyping();
+    expect(keywordOf(store)).toBe("asmr");
+    expect(input).toHaveValue("asmr");
   });
 
   it("語を消して続けて打っても、入力中の空白が消えない", () => {
@@ -61,24 +77,57 @@ describe("TopBar の検索入力", () => {
 
     fireEvent.change(input, { target: { value: "藤田 茜" } });
     fireEvent.change(input, { target: { value: "藤田 " } });
+    settleTyping();
     expect(input).toHaveValue("藤田 ");
-    expect(store.get(libraryRouteAtom).q).toBe("藤田 ");
+    expect(keywordOf(store)).toBe("藤田");
     fireEvent.change(input, { target: { value: "藤田 葵" } });
     expect(input).toHaveValue("藤田 葵");
   });
 
-  it("IME composition 中は atom へ反映せず表示だけ更新し、確定時に反映する", () => {
+  it("IME composition 中は route へ書かず表示だけ更新し、確定したらすぐ反映する", () => {
     const store = renderTopBar("");
     const input = screen.getByPlaceholderText(PLACEHOLDER);
 
     fireEvent.compositionStart(input);
     fireEvent.change(input, { target: { value: "あ" } });
     fireEvent.change(input, { target: { value: "あい" } });
-    expect(store.get(libraryRouteAtom).q).toBe("");
+    settleTyping();
+    expect(keywordOf(store)).toBe("");
     expect(input).toHaveValue("あい");
 
     fireEvent.compositionEnd(input);
-    expect(store.get(libraryRouteAtom).q).toBe("あい");
+    expect(keywordOf(store)).toBe("あい");
+  });
+
+  it("語は空白で分け、引用符で囲むと1語になる（route には語の並びで持つ）", () => {
+    const store = renderTopBar("");
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+
+    fireEvent.change(input, { target: { value: '"耳かき 雨" -風' } });
+    settleTyping();
+
+    expect(store.get(libraryRouteAtom).query?.keyword).toEqual([
+      { text: "耳かき 雨", exclude: false },
+      { text: "風", exclude: true },
+    ]);
+  });
+
+  it("組めない語の並び（11語）は route へ書かず、欄に理由を出す。語を減らすと消える", () => {
+    const store = renderTopBar("");
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+    const words = Array.from({ length: 11 }, (_, i) => `w${i}`).join(" ");
+
+    fireEvent.change(input, { target: { value: words } });
+    settleTyping();
+
+    expect(store.get(libraryRouteAtom).query).toBeNull();
+    expect(input).toHaveValue(words);
+    expect(screen.getByRole("alert")).toHaveTextContent("語は10個までです");
+
+    fireEvent.change(input, { target: { value: "w0 w1" } });
+    settleTyping();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(keywordOf(store)).toBe("w0 w1");
   });
 
   it("クリアボタンで表示・atom ともに即時空になる", () => {
@@ -87,18 +136,46 @@ describe("TopBar の検索入力", () => {
     expect(input).toHaveValue("asmr");
 
     fireEvent.click(screen.getByRole("button", { name: "検索をクリア" }));
-    expect(store.get(libraryRouteAtom).q).toBe("");
+    expect(store.get(libraryRouteAtom).query).toBeNull();
     expect(input).toHaveValue("");
   });
 
-  it("atom の値が外部要因で変わったとき表示が追従する", () => {
+  it("route のキーワードが外から変わったとき、打っていた下書きを捨てて表示が追従する", () => {
+    const store = renderTopBar("");
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+    fireEvent.change(input, { target: { value: "下書き" } });
+
+    act(() => {
+      seedLibraryRoute(store, { query: queryOf({ q: "復元された語" }) });
+    });
+    expect(input).toHaveValue("復元された語");
+    settleTyping();
+    expect(keywordOf(store)).toBe("復元された語");
+  });
+
+  it("書く前（間引きの間）にスマートフォルダーを移ると、下書きは捨てて、移った先に書かない", () => {
     const store = renderTopBar("");
     const input = screen.getByPlaceholderText(PLACEHOLDER);
 
+    fireEvent.change(input, { target: { value: "藤田" } });
     act(() => {
-      seedLibraryRoute(store, { q: "復元された語" });
+      seedLibraryRoute(store, { folderId: "fav", query: null });
     });
-    expect(input).toHaveValue("復元された語");
+    settleTyping();
+
+    expect(input).toHaveValue("");
+    expect(store.get(libraryRouteAtom)).toMatchObject({ folderId: "fav", query: null });
+  });
+
+  it("自分で書いた値が route に反映されても、打っている下書きは消えない", () => {
+    const store = renderTopBar("");
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+
+    fireEvent.change(input, { target: { value: "藤田  " } });
+    settleTyping();
+
+    expect(keywordOf(store)).toBe("藤田");
+    expect(input).toHaveValue("藤田  ");
   });
 
   it("⌘K で検索ボックスへフォーカスする", () => {
@@ -147,7 +224,7 @@ describe("TopBar の検索入力", () => {
 
     fireEvent.keyDown(input, { key: "Escape" });
     expect(input).toHaveValue("");
-    expect(store.get(libraryRouteAtom).q).toBe("");
+    expect(store.get(libraryRouteAtom).query).toBeNull();
     expect(document.activeElement).toBe(input);
   });
 
@@ -172,7 +249,7 @@ describe("TopBar の検索入力", () => {
     fireEvent.compositionStart(input);
     fireEvent.keyDown(input, { key: "Escape", isComposing: true });
     expect(input).toHaveValue("asmr");
-    expect(store.get(libraryRouteAtom).q).toBe("asmr");
+    expect(keywordOf(store)).toBe("asmr");
   });
 
   it("作品ページでも検索欄が使える", () => {
@@ -224,16 +301,17 @@ describe("TopBar の検索入力", () => {
     const input = screen.getByPlaceholderText(PLACEHOLDER);
     fireEvent.change(input, { target: { value: "asmr" } });
     fireEvent.keyDown(input, { key: "Enter" });
+    settleTyping();
     expect(store.get(appModeAtom)).toBe("library");
     expect(store.get(libraryRouteAtom).selectedWorkId).toBe("RJ501011");
   });
 });
 
 describe("値一覧の検索語", () => {
-  it("値一覧を直接開いたとき、URL の q は検索欄に出る", () => {
+  it("値一覧を直接開いたとき、URL の kw は検索欄に出る", () => {
     const store = createStore();
     seedAppMode(store, "library");
-    seedLibraryRoute(store, { folderId: "by-cv", group: null, q: "foo" });
+    seedLibraryRoute(store, { folderId: "by-cv", group: null, query: queryOf({ q: "foo" }) });
     const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
     seedSmartFolders(queryClient);
     queryClient.setQueryData(SCAN_QUERY_KEYS.candidates(), { scanCompleted: true, candidates: [] });
@@ -291,29 +369,30 @@ describe("値一覧からの検索は同じ値一覧に効く（ADR-0041）", ()
     expect(input).not.toBeDisabled();
   });
 
-  it("値一覧で入力すると同じ値一覧のまま検索語が効き、チップも保たれる", () => {
+  it("値一覧で入力すると同じ値一覧のままキーワードが効き、タグも保たれる", () => {
     const store = renderTopBar("");
-    act(() => seedLibraryRoute(store, { folderId: "by-cv", selectedTags: nts(["cv/藤田茜"]) }));
+    act(() => seedLibraryRoute(store, { folderId: "by-cv", query: tagsQuery(["cv/藤田茜"]) }));
     const input = screen.getByPlaceholderText(PLACEHOLDER);
 
     fireEvent.change(input, { target: { value: "雨" } });
-    const { folderId, group, q, selectedTags } = store.get(libraryRouteAtom);
-    expect({ folderId, group, q, selectedTags }).toEqual({
+    settleTyping();
+    const { folderId, group, query } = store.get(libraryRouteAtom);
+    expect({ folderId, group, query }).toEqual({
       folderId: "by-cv",
       group: null,
-      q: "雨",
-      selectedTags: nts(["cv/藤田茜"]),
+      query: queryOf({ tags: ["cv/藤田茜"], q: "雨" }),
     });
   });
 
-  it("作品一覧ではその一覧のまま検索する", () => {
+  it("作品一覧ではその一覧のままキーワードで絞る", () => {
     const store = renderTopBar("");
     act(() => seedLibraryRoute(store, { folderId: "fav" }));
     const input = screen.getByPlaceholderText(PLACEHOLDER);
 
     fireEvent.change(input, { target: { value: "雨" } });
+    settleTyping();
     expect(store.get(libraryRouteAtom).folderId).toBe("fav");
-    expect(store.get(libraryRouteAtom).q).toBe("雨");
+    expect(keywordOf(store)).toBe("雨");
   });
 
   it("値一覧でも⌘Kで検索欄へフォーカスする", () => {

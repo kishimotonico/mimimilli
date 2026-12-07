@@ -3,19 +3,13 @@
 
 import { hashKey, useQuery } from "@tanstack/react-query";
 import {
-  normalizeSearchQuery,
   type GroupBy,
   type GroupSortId,
   type GroupValueItem,
   type LibraryQuery,
-  type NormalizedTag,
 } from "@mimimilli/shared";
 import { getLibraryGroups } from "../../../entities/library/api";
-import {
-  groupsRequest,
-  requestKeyPart,
-  requireRequest,
-} from "../../../entities/library/model/libraryRequest";
+import { groupsRequest } from "../../../entities/library/model/libraryRequest";
 import { LIBRARY_QUERY_KEYS } from "../../../entities/library/queryKeys";
 import { assertGroupValueItems } from "./libraryPresentation";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
@@ -23,13 +17,13 @@ import { groupByKey } from "../../../entities/smart-folder/groupByKey";
 /** 値がまだ無い間の値一覧。毎回新しい空配列にしない（表示行の組み直しを避ける） */
 export const NO_GROUP_VALUES: readonly GroupValueItem[] = [];
 
-/** 候補を数える母集団。サイドバーのクイックオーバーレイは絞り込み無し、ほかは開いている一覧のチップと検索語 */
+/** 候補を数える母集団。サイドバーのクイックオーバーレイは定義の検索条件だけ、ほかは開いている一覧の今の検索条件 */
 export interface GroupValueScope {
-  /** 開いている定義の検索条件 */
+  /** 候補を数える検索条件 */
   query: LibraryQuery;
+  /** 開いている定義の検索条件。取り直す間の前の結果は、同じ定義のものだけを出す */
+  definition: LibraryQuery;
   group?: { by: GroupBy; value: string } | null;
-  tags?: readonly NormalizedTag[];
-  q?: string;
 }
 
 export function useGroupValuesQuery(
@@ -37,24 +31,18 @@ export function useGroupValuesQuery(
   scope: GroupValueScope,
   /** null なら取得しない */
   groupSort: GroupSortId | null,
-  /** 検索語・チップが変わる間、同じグループ分けの前の結果を出したままにする（入力のたびに一覧が空にならない） */
+  /** 検索条件が変わる間、同じグループ分けの前の結果を出したままにする（入力のたびに一覧が空にならない） */
   { keepPrevious = false }: { keepPrevious?: boolean } = {},
 ) {
-  const { query, group = null, tags = [], q = "" } = scope;
+  const { query, definition, group = null } = scope;
   const ready = groupBy !== null && groupSort !== null;
-  const part = ready
-    ? groupsRequest(
-        { query, selectedTags: tags, q: normalizeSearchQuery(q), group },
-        groupBy,
-        groupSort,
-      )
-    : null;
+  const request = ready ? groupsRequest({ query, group }, groupBy, groupSort) : null;
   return useQuery({
-    queryKey: LIBRARY_QUERY_KEYS.groups(part ? requestKeyPart(part) : {}),
+    queryKey: LIBRARY_QUERY_KEYS.groups(request ?? {}),
     // 取り直す間の placeholder を同じ定義の前の結果だけに限るための印（結果は本文だけで決まる）
-    meta: { definition: hashKey([query]) },
+    meta: { definition: hashKey([definition]) },
     queryFn: async ({ signal }) => {
-      const response = await getLibraryGroups(requireRequest(part!), { signal });
+      const response = await getLibraryGroups(request!, { signal });
       return { ...response, items: assertGroupValueItems(groupBy!, response.items) };
     },
     select: (response) => response.items,
@@ -65,7 +53,7 @@ export function useGroupValuesQuery(
           return key?.groupBy !== undefined &&
             groupBy !== null &&
             groupByKey(key.groupBy) === groupByKey(groupBy) &&
-            previousQuery?.meta?.definition === hashKey([query])
+            previousQuery?.meta?.definition === hashKey([definition])
             ? previous
             : undefined;
         }

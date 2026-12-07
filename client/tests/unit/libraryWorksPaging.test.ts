@@ -14,7 +14,7 @@ import { useSuspenseLibraryWorks } from "../../src/features/library/model/useLib
 import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { defaultSmartFolders } from "../helpers/smartFolders";
-import { nts } from "../helpers/tag";
+import { queryOf, tagsQuery } from "../helpers/queries";
 import { createTestQueryClient } from "../helpers/render";
 
 const FOLDER_WORKS_ROUTE = "POST /api/library/works";
@@ -67,9 +67,9 @@ function newWrapper() {
   return { queryClient, wrapper };
 }
 
-function renderWorks(view: ReturnType<typeof worksView>, searchQuery = "") {
+function renderWorks(view: ReturnType<typeof worksView>) {
   const { wrapper } = newWrapper();
-  return renderHook(() => useSuspenseLibraryWorks(view, searchQuery), { wrapper });
+  return renderHook(() => useSuspenseLibraryWorks(view), { wrapper });
 }
 
 describe("ライブラリ作品一覧のページング", () => {
@@ -172,7 +172,7 @@ describe("ライブラリ作品一覧のページング", () => {
     api = installApi({ total: WORKS_DEFAULT_PAGE_SIZE });
     let view = worksView({ folderId: "random", seed: 111 });
     const { wrapper } = newWrapper();
-    const { result, rerender } = renderHook(() => useSuspenseLibraryWorks(view, ""), { wrapper });
+    const { result, rerender } = renderHook(() => useSuspenseLibraryWorks(view), { wrapper });
 
     await waitFor(() => expect(result.current.works).toHaveLength(WORKS_DEFAULT_PAGE_SIZE));
     expect(api.urlsTo(FOLDER_WORKS_ROUTE).at(-1)).toContain("seed=111");
@@ -203,8 +203,15 @@ describe("作品一覧への条件の渡し方", () => {
     vi.unstubAllGlobals();
   });
 
-  it("選択中のチップを tags として渡し、チップのつなぎ方は送らない", async () => {
-    const { result } = renderWorks(worksView({ selectedTags: nts(["cv/藤田茜"]) }));
+  it("queryFn の AbortSignal が fetch へ伝播される", async () => {
+    const { result } = renderWorks(worksView());
+    await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
+
+    expect(api.requestsTo(FOLDER_WORKS_ROUTE)[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("今の検索条件のタグを query.tags として渡す", async () => {
+    const { result } = renderWorks(worksView({ query: tagsQuery(["cv/藤田茜"]) }));
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
 
     expect(bodyAt(0).query).toMatchObject({
@@ -212,13 +219,13 @@ describe("作品一覧への条件の渡し方", () => {
     });
   });
 
-  it("作品検索 q を渡し、空文字なら含めない", async () => {
-    const { result } = renderWorks(worksView(), "藤田茜");
+  it("キーワードを query.keyword として渡し、無ければ定義のままにする", async () => {
+    const { result } = renderWorks(worksView({ query: queryOf({ q: "藤田茜" }) }));
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
     expect(bodyAt(0).query).toMatchObject({ keyword: [{ text: "藤田茜", exclude: false }] });
 
     api.clear();
-    const { result: empty } = renderWorks(worksView(), "");
+    const { result: empty } = renderWorks(worksView());
     await waitFor(() => expect(empty.current.works.length).toBeGreaterThan(0));
     expect(bodyAt(0).query).toEqual(definitionOf("all"));
   });
@@ -235,21 +242,22 @@ describe("作品一覧への条件の渡し方", () => {
   it("q・チップが変わるとクエリキーが変わり、別クエリとしてフェッチし直す", async () => {
     const { queryClient, wrapper } = newWrapper();
     const { result, rerender } = renderHook(
-      ({ view, q }: { view: ReturnType<typeof worksView>; q: string }) =>
-        useSuspenseLibraryWorks(view, q),
-      { wrapper, initialProps: { view: worksView(), q: "" } },
+      ({ view }: { view: ReturnType<typeof worksView> }) => useSuspenseLibraryWorks(view),
+      { wrapper, initialProps: { view: worksView() } },
     );
     await waitFor(() => expect(result.current.works.length).toBeGreaterThan(0));
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     api.clear();
 
-    rerender({ view: worksView(), q: "藤田茜" });
+    rerender({ view: worksView({ query: queryOf({ q: "藤田茜" }) }) });
     await waitFor(() => expect(api.urlsTo(FOLDER_WORKS_ROUTE)).toHaveLength(1));
-    expect(api.urlsTo(FOLDER_WORKS_ROUTE)[0]).toContain("q=" + encodeURIComponent("藤田茜"));
+    expect(bodyAt(0).query).toMatchObject({ keyword: [{ text: "藤田茜", exclude: false }] });
 
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     api.clear();
-    rerender({ view: worksView({ selectedTags: nts(["cv/藤田茜"]) }), q: "藤田茜" });
+    rerender({
+      view: worksView({ query: queryOf({ tags: ["cv/藤田茜"], q: "藤田茜" }) }),
+    });
     await waitFor(() => expect(api.urlsTo(FOLDER_WORKS_ROUTE)).toHaveLength(1));
     expect(bodyAt(0).query).toMatchObject({
       tags: { all: [{ kind: "tag", tag: expect.stringMatching(/^cv\//) }] },

@@ -1,7 +1,6 @@
 import { useAtomValue, useSetAtom } from "jotai";
-import { normalizeSearchQuery } from "@mimimilli/shared";
+import { formatKeyword } from "@mimimilli/shared";
 import { folderShape, isErrorOnly } from "../../../entities/library/folderShape";
-import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
 import type { ResolvedLibraryView, WorksView } from "../../../entities/library/resolveLibraryView";
 import {
   useLibraryActions,
@@ -11,7 +10,6 @@ import {
 } from "../../../entities/library/model/libraryNavigationHooks";
 import { libraryViewModeAtom } from "../model/atoms";
 import { buildEmptyWorksMessage } from "../model/emptyWorks";
-import { useLibraryDebouncedSearchQuery } from "../../../entities/library/model/useLibraryDebouncedSearchQuery";
 import {
   useLibrarySupportingQueries,
   useLibraryWorkIds,
@@ -24,10 +22,7 @@ import {
   workSelectionCountAtom,
   workSelectionIsMultiAtom,
 } from "../../../entities/library/model/workSelectionAtoms";
-import {
-  folderWorksResetKey,
-  viewListScopeKey,
-} from "../../../entities/library/model/folderWorksRequest";
+import { folderWorksResetKey } from "../../../entities/library/model/folderWorksRequest";
 import GroupValueList from "./GroupValueList";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import FilterChipBand, { type FilterChipBandProps } from "./FilterChipBand";
@@ -80,24 +75,22 @@ function LibraryViewBody({
   dockedBarActive,
 }: LibraryViewProps & { view: ResolvedLibraryView }) {
   const actions = useLibraryActions();
-  const debouncedSearchQuery = useLibraryDebouncedSearchQuery(view.q, viewListScopeKey(view));
-  const supporting = useLibrarySupportingQueries(view, debouncedSearchQuery);
+  const supporting = useLibrarySupportingQueries(view);
   const saveSearch = useSaveSearch(view);
 
   const band: ChipBandBaseProps = {
     tagPrefixes: supporting.tagPrefixes,
-    selectedTags: view.selectedTags,
+    query: view.query,
     groupValueScope: {
-      query: view.folder.query,
+      query: view.query,
+      definition: view.folder.query,
       group:
         view.kind === "works" && view.group !== null && view.groupBy !== null
           ? { by: view.groupBy, value: view.group }
           : null,
-      tags: view.selectedTags,
-      q: debouncedSearchQuery,
     },
     onAddTag: actions.addTag,
-    onRemoveTag: actions.removeTag,
+    onRemoveChip: actions.removeChip,
     save: saveSearch.offer
       ? {
           offer: saveSearch.offer,
@@ -108,7 +101,7 @@ function LibraryViewBody({
       : undefined,
   };
 
-  const summary = useLibraryWorksSummary(view.kind === "works" ? view : null, debouncedSearchQuery);
+  const summary = useLibraryWorksSummary(view.kind === "works" ? view : null);
 
   return (
     <div className="mll-resultspane" data-results-pane tabIndex={-1}>
@@ -132,12 +125,7 @@ function LibraryViewBody({
       {view.kind === "value-list" ? (
         <ValueListResults view={view} supporting={supporting} />
       ) : (
-        <WorksResults
-          view={view}
-          summary={summary}
-          debouncedSearchQuery={debouncedSearchQuery}
-          dockedBarActive={dockedBarActive}
-        />
+        <WorksResults view={view} summary={summary} dockedBarActive={dockedBarActive} />
       )}
     </div>
   );
@@ -180,50 +168,37 @@ function ValueListResults({
 function WorksResults({
   view,
   summary,
-  debouncedSearchQuery,
   dockedBarActive,
 }: {
   view: WorksView;
   summary: ReturnType<typeof useLibraryWorksSummary>;
-  debouncedSearchQuery: string;
   dockedBarActive: boolean;
 }) {
   const actions = useLibraryActions();
   const isPending = useLibraryPending();
   const viewMode = useAtomValue(libraryViewModeAtom);
-  // 表示している（間引いた検索語の）一覧が、route の今の一覧と同じときだけ「絞り込みで0件」とする。
-  // デバウンス中や戻る・進むの直後に、前の一覧の結果を引きずらない
-  const isNoResultsDueToFilter =
-    summary.isEmpty &&
-    hasChipOrSearchRefinement({ selectedTags: view.selectedTags, q: debouncedSearchQuery }) &&
-    folderWorksResetKey(view, debouncedSearchQuery) === folderWorksResetKey(view, view.q);
+  // 保存と違う条件で0件のときだけ「絞り込みで0件」とする
+  const isNoResultsDueToFilter = summary.isEmpty && view.modified;
 
   const isErrorRow = isErrorOnly(folderShape(view.folder.query));
   const missingWorksCountQuery = useMissingWorksCountQuery(isErrorRow);
   const isMultiSelected = useAtomValue(workSelectionIsMultiAtom);
-  const workIds = useLibraryWorkIds(view, debouncedSearchQuery, isMultiSelected);
+  const workIds = useLibraryWorkIds(view, isMultiSelected);
 
   return (
     <>
-      <LibraryWorksBoundary
-        view={view}
-        searchQuery={debouncedSearchQuery}
-        viewMode={viewMode}
-        isPending={isPending}
-      >
+      <LibraryWorksBoundary view={view} viewMode={viewMode} isPending={isPending}>
         {(result, isPending) => (
           <LibraryResultsPane
             workIds={workIds}
             view={view}
             result={result}
-            worksQueryKey={folderWorksResetKey(view, debouncedSearchQuery)}
+            worksQueryKey={folderWorksResetKey(view)}
             isPending={isPending}
             showGrid={viewMode === "grid"}
             dockedBarActive={dockedBarActive}
             isErrorRow={isErrorRow}
             missingWorksCount={missingWorksCountQuery.data}
-            searchQuery={view.q}
-            onClearSearch={() => actions.setSearchQuery("")}
             onTagClick={actions.clickTag}
           />
         )}
@@ -238,18 +213,22 @@ function WorksResults({
 
 /** 値一覧が0件のとき、絞り込みが原因なら「すべて」で探す操作などを添える */
 function buildValueListEmptyState(view: ResolvedLibraryView, actions: LibraryActions) {
-  if (!hasChipOrSearchRefinement(view)) return undefined;
-  const query = normalizeSearchQuery(view.q);
+  if (!view.modified) return undefined;
+  const query =
+    view.changed.includes("keyword") && view.query.keyword !== null
+      ? formatKeyword(view.query.keyword)
+      : "";
+  const hasSelectedTags = view.changed.includes("tags");
   return {
-    message: buildEmptyWorksMessage(query, view.selectedTags.length > 0),
+    message: buildEmptyWorksMessage(query, hasSelectedTags),
     action: (
       <RefinementActions
         folderId={view.folder.id}
         hasQuery={query !== ""}
-        hasSelectedTags={view.selectedTags.length > 0}
+        hasSelectedTags={hasSelectedTags}
         onSearchInAll={actions.searchInAll}
-        onClearSearch={() => actions.setSearchQuery("")}
-        onClearTags={actions.clearTags}
+        onClearSearch={() => actions.restoreField("keyword")}
+        onClearTags={() => actions.restoreField("tags")}
       />
     ),
   };

@@ -8,7 +8,7 @@ import {
 import type { SortId } from "../../library/types";
 import { readLastSort } from "../../library/lastSort";
 import { urlWorkIdOfSelection, type WorkSelection } from "../../library/workSelection";
-import { workSelectionScopeKey } from "../../library/workSelectionScope";
+import { viewSelectionScopeKey } from "../../library/viewSelectionScope";
 import type { RouteCodec, RouteParseResult } from "../../../shared/model/useRouteHistorySync";
 import {
   DEFAULT_LIBRARY_URL_STATE,
@@ -139,7 +139,7 @@ export function normalizeAppRoute(current: AppRoute, next: AppRoute): AppRoute {
   const keep =
     next.mode === "library" &&
     urlWorkIdOfSelection(workSelection) === next.library.selectedWorkId &&
-    workSelectionScopeKey(current.library) === workSelectionScopeKey(next.library);
+    viewSelectionScopeKey(current.library) === viewSelectionScopeKey(next.library);
   return keep ? next : { ...next, library: { ...next.library, workSelection: null } };
 }
 

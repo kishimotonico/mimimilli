@@ -97,3 +97,12 @@
   color: var(--ink-0);
   background: var(--paper-2);
 }
+.mll-tagband__chip.is-readonly {
+  padding-right: 8px;
+}
+.mll-tagband__chip .lbl .not {
+  margin-right: 2px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--ink-2);
+}

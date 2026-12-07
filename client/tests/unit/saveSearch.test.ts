@@ -18,7 +18,7 @@ import {
   queryOfCondition,
   sortOf,
 } from "../helpers/smartFolders";
-import { nts } from "../helpers/tag";
+import { tagsQuery, withKeywordText } from "../helpers/queries";
 
 const tagTerm = (tag: string) => ({ kind: "tag" as const, tag: tag as never });
 const keyword = (text: string) => [{ text, exclude: false }];
@@ -37,11 +37,28 @@ const ownGrouped = buildSmartFolder({
 });
 const folders = [...defaultSmartFolders(), own, ownGrouped];
 
-function view(patch: Partial<LibraryRoute>) {
-  const route = { ...createInitialAppRoute().library, seed: 1, ...patch };
-  return resolveLibraryView(route, folders);
+/** route の patch に、保存の検索条件へ足すタグ（tags）とキーワード（q）を書ける */
+type Patch = Partial<LibraryRoute> & { tags?: string[]; q?: string };
+
+function view({ tags, q, ...patch }: Patch) {
+  const base = { ...createInitialAppRoute().library, seed: 1, ...patch };
+  const saved = folders.find((folder) => folder.id === base.folderId)?.query ?? EMPTY_QUERY;
+  const added = withKeywordText(
+    {
+      ...saved,
+      tags: { all: [...saved.tags.all, ...tagsQuery(tags ?? []).tags.all], none: saved.tags.none },
+    },
+    q ?? "",
+  );
+  const query =
+    tags === undefined && q === undefined
+      ? null
+      : q === undefined
+        ? { ...added, keyword: saved.keyword }
+        : added;
+  return resolveLibraryView({ ...base, query: patch.query ?? query }, folders);
 }
-function works(patch: Partial<LibraryRoute>): WorksView {
+function works(patch: Patch): WorksView {
   const v = view(patch);
   if (v.kind !== "works") throw new Error("works ではありません");
   return v;
@@ -55,7 +72,7 @@ describe("saveOffer", () => {
   });
 
   it("すべては、チップか検索語があれば「検索を保存」で、上書きは出さない", () => {
-    expect(saveOffer(view({ folderId: "all", selectedTags: nts(["ASMR"]) }))).toBe("save");
+    expect(saveOffer(view({ folderId: "all", tags: ["ASMR"] }))).toBe("save");
     expect(saveOffer(view({ folderId: "all", q: "雨" }))).toBe("save");
     expect(saveOffer(view({ folderId: "all", q: "  " }))).toBeNull();
     expect(saveOffer(view({ folderId: "sf-own", q: " \u3000" }))).toBeNull();
@@ -63,25 +80,23 @@ describe("saveOffer", () => {
   });
 
   it("既定のスマートフォルダーも自作と同じく、チップを足すと「上書き」。ソートだけを変えても出さない", () => {
-    expect(saveOffer(view({ folderId: "fav", selectedTags: nts(["ASMR"]) }))).toBe("overwrite");
+    expect(saveOffer(view({ folderId: "fav", tags: ["ASMR"] }))).toBe("overwrite");
     expect(saveOffer(view({ folderId: "fav", sort: "title-asc" }))).toBeNull();
   });
 
   it("グループ分けを持つ自作は値を選んでいれば「検索を保存」で、上書きは出さない", () => {
-    expect(
-      saveOffer(view({ folderId: "sf-grouped", group: "藤田", selectedTags: nts(["a"]) })),
-    ).toBe("save");
+    expect(saveOffer(view({ folderId: "sf-grouped", group: "藤田", tags: ["a"] }))).toBe("save");
     expect(saveOffer(view({ folderId: "by-cv", group: "藤田" }))).toBe("save");
   });
 
   it("値一覧は、チップか検索語があれば「検索を保存」で、上書きは出さない", () => {
-    expect(saveOffer(view({ folderId: "by-cv", selectedTags: nts(["ASMR"]) }))).toBe("save");
+    expect(saveOffer(view({ folderId: "by-cv", tags: ["ASMR"] }))).toBe("save");
     expect(saveOffer(view({ folderId: "sf-grouped", q: "雨" }))).toBe("save");
     expect(saveOffer(view({ folderId: "sf-grouped", q: "  " }))).toBeNull();
   });
 
   it("自作でグループ分けなしは、チップで上書き、検索語だけなら「検索を保存」。ソートだけなら出さない", () => {
-    expect(saveOffer(view({ folderId: "sf-own", selectedTags: nts(["ASMR"]) }))).toBe("overwrite");
+    expect(saveOffer(view({ folderId: "sf-own", tags: ["ASMR"] }))).toBe("overwrite");
     expect(saveOffer(view({ folderId: "sf-own", sort: "added-desc" }))).toBeNull();
     expect(saveOffer(view({ folderId: "sf-own", q: "雨" }))).toBe("save");
     expect(saveOffer(view({ folderId: "sf-own", sort: "title-asc" }))).toBeNull();
@@ -92,9 +107,7 @@ describe("saveSearchDraft", () => {
   it("検索語は前後の空白を落として保存し、空白だけなら text を足さない（保存は常に通る）", () => {
     const padded = saveSearchDraft(works({ folderId: "all", q: "  雨 " }));
     expect(padded.query).toEqual({ ...EMPTY_QUERY, keyword: keyword("雨") });
-    const blank = saveSearchDraft(
-      works({ folderId: "all", selectedTags: nts(["asmr"]), q: "   " }),
-    );
+    const blank = saveSearchDraft(works({ folderId: "all", tags: ["asmr"], q: "   " }));
     expect(blank.query).toEqual({ ...EMPTY_QUERY, tags: { all: [tagTerm("asmr")], none: [] } });
     expect(libraryQuerySchema.safeParse(padded.query).success).toBe(true);
     expect(libraryQuerySchema.safeParse(blank.query).success).toBe(true);
@@ -105,7 +118,7 @@ describe("saveSearchDraft", () => {
       works({
         folderId: "sf-grouped",
         group: "藤田",
-        selectedTags: nts(["asmr"]),
+        tags: ["asmr"],
         q: "雨",
       }),
     );
@@ -132,9 +145,7 @@ describe("saveSearchDraft", () => {
   });
 
   it("値一覧で絞り込んだときは、チップ・検索語を条件に入れ、グループ分けと値の並びを保つ", () => {
-    const draft = saveSearchDraft(
-      view({ folderId: "sf-grouped", selectedTags: nts(["asmr"]), q: "雨" }),
-    );
+    const draft = saveSearchDraft(view({ folderId: "sf-grouped", tags: ["asmr"], q: "雨" }));
     expect(draft).toEqual({
       name: "asmr",
       query: {
@@ -180,15 +191,13 @@ describe("saveSearchDraft", () => {
   });
 
   it("名前はチップの末尾の値を「・」でつなぐ", () => {
-    expect(
-      saveSearchDraft(works({ folderId: "all", selectedTags: nts(["cv/藤田", "asmr"]) })).name,
-    ).toBe("藤田・asmr");
+    expect(saveSearchDraft(works({ folderId: "all", tags: ["cv/藤田", "asmr"] })).name).toBe(
+      "藤田・asmr",
+    );
   });
 
   it("値にスラッシュを含むタグは、最初のスラッシュより後ろ全部を名前にする", () => {
-    expect(saveSearchDraft(works({ folderId: "all", selectedTags: nts(["cv/a/b"]) })).name).toBe(
-      "a/b",
-    );
+    expect(saveSearchDraft(works({ folderId: "all", tags: ["cv/a/b"] })).name).toBe("a/b");
   });
 });
 
@@ -196,7 +205,7 @@ describe("overwriteChange", () => {
   it("条件にチップと検索語を足すだけで、ソートは送らない（チップと一緒にソートを変えていても）。名前などは送らない", () => {
     const v = works({
       folderId: "sf-own",
-      selectedTags: nts(["cv/藤田"]),
+      tags: ["cv/藤田"],
       q: "雨",
       sort: "added-desc",
     });
@@ -209,13 +218,11 @@ describe("overwriteChange", () => {
         keyword: keyword("雨"),
       },
     });
-    expect(
-      overwriteChange(works({ folderId: "sf-own", selectedTags: nts(["x"]) })),
-    ).not.toHaveProperty("sort");
+    expect(overwriteChange(works({ folderId: "sf-own", tags: ["x"] }))).not.toHaveProperty("sort");
   });
 
   it("取り消しは、上書きが更新した検索条件だけを上書き前の値にする", () => {
-    const changed = works({ folderId: "sf-own", selectedTags: nts(["x"]), sort: "added-desc" });
+    const changed = works({ folderId: "sf-own", tags: ["x"], sort: "added-desc" });
 
     expect(overwriteUndoChange(changed)).toEqual({ query: changed.folder.query });
   });

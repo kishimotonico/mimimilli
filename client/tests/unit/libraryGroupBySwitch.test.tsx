@@ -39,7 +39,7 @@ describe("グループ分け切替時の groupValueItems 系列（R2 機序調�
     const history: Array<{ folderId: string; groupValueItemsLength: number }> = [];
 
     function Probe({ view }: { view: ResolvedLibraryView }) {
-      const { groupValueItems } = useLibrarySupportingQueries(view, "");
+      const { groupValueItems } = useLibrarySupportingQueries(view);
       history.push({ folderId: view.folder.id, groupValueItemsLength: groupValueItems.length });
       return null;
     }

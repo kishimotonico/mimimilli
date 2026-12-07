@@ -1,3 +1,4 @@
+import { queryOf } from "../helpers/queries";
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_WORK_SELECTION,
@@ -99,13 +100,10 @@ describe("作品選択の状態遷移", () => {
 describe("選択の寿命のキー", () => {
   const view = (library: Partial<LibraryRoute>) => buildWorksView(library);
 
-  it("並びでは変わらず、検索語・チップでは変わる", () => {
+  it("並びでは変わらず、検索条件（キーワード・タグ）では変わる", () => {
     const base = viewSelectionScopeKey(view({}));
     expect(viewSelectionScopeKey(view({ sort: "title-asc" }))).toBe(base);
-    expect(viewSelectionScopeKey(view({ q: "  " }))).toBe(base);
-    expect(viewSelectionScopeKey(view({ q: "雨" }))).not.toBe(base);
-    expect(
-      viewSelectionScopeKey(view({ selectedTags: ["a"] as LibraryRoute["selectedTags"] })),
-    ).not.toBe(base);
+    expect(viewSelectionScopeKey(view({ query: queryOf({ q: "雨" }) }))).not.toBe(base);
+    expect(viewSelectionScopeKey(view({ query: queryOf({ tags: ["a"] }) }))).not.toBe(base);
   });
 });

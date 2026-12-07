@@ -1,4 +1,5 @@
 import { pendingWrites } from "../helpers/route";
+import { queryOf } from "../helpers/queries";
 import { afterEach, describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import { workspacePath } from "@mimimilli/shared";
@@ -14,7 +15,6 @@ import {
   openPathInFilesAtom,
 } from "../../src/entities/file-system/model/navigationAtoms";
 import { workPageIdAtom } from "../../src/entities/work/model/navigationAtoms";
-import { nts } from "../helpers/tag";
 
 const BASE_ROUTE = createInitialAppRoute();
 
@@ -26,7 +26,7 @@ afterEach(() => {
 
 const filteredLibrary: AppRoute = {
   ...BASE_ROUTE,
-  library: { ...BASE_ROUTE.library, selectedTags: nts(["cv/藤田茜"]), q: "朗読" },
+  library: { ...BASE_ROUTE.library, query: queryOf({ tags: ["cv/藤田茜"], q: "朗読" }) },
 };
 
 describe("appRouteCodec", () => {
@@ -39,7 +39,7 @@ describe("appRouteCodec", () => {
 
     expect(appRouteCodec.serialize(route).url).toBe("/files/dlsite");
     expect(appRouteCodec.serialize(filteredLibrary).url).toBe(
-      "/library/all?tags=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C&q=%E6%9C%97%E8%AA%AD",
+      "/library/all?kw=%E6%9C%97%E8%AA%AD&tag=cv/%E8%97%A4%E7%94%B0%E8%8C%9C",
     );
   });
 
@@ -62,11 +62,10 @@ describe("appRouteCodec", () => {
 
 describe("appRouteAtom と派生atom", () => {
   it("ストア生成時のURLから全項目の初期値を決める", () => {
-    history.replaceState(null, "", "/library/all?tags=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C&q=abc");
+    history.replaceState(null, "", "/library/all?tag=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C&kw=abc");
     const store = createStore();
 
-    expect(store.get(libraryRouteAtom).selectedTags).toEqual(["cv/藤田茜"]);
-    expect(store.get(libraryRouteAtom).q).toBe("abc");
+    expect(store.get(libraryRouteAtom).query).toEqual(queryOf({ tags: ["cv/藤田茜"], q: "abc" }));
     expect(store.get(workPageIdAtom)).toBeNull();
   });
 

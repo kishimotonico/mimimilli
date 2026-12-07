@@ -1,4 +1,5 @@
 // 作品一覧の件数と0件状態は、表示している一覧と同じキーのキャッシュから導く。
+import { queryOf } from "../helpers/queries";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
@@ -15,7 +16,6 @@ import { appShellRoutes } from "../helpers/appShellApi";
 import { buildWork, buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
-import { nts } from "../helpers/tag";
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
   usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
@@ -121,7 +121,7 @@ describe("作品一覧の0件状態", () => {
   it("絞り込みで0件になったら選択中の作品を外す", async () => {
     const { store } = setup(
       () => page(0, 0),
-      { selectedTags: nts(["ASMR"]), selectedWorkId: "w1" },
+      { query: queryOf({ tags: ["ASMR"] }), selectedWorkId: "w1" },
       { "GET /api/works/:id": () => buildWork({ id: "w1" }) },
     );
 

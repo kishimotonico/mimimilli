@@ -175,14 +175,14 @@ test("値一覧でも検索でき、同じ値一覧のまま値と件数が絞�
   await expect(page.locator(".mll-tagband__count")).toHaveText(/^\S+ \d+ 件$/);
 
   await search(page).fill("霧島");
-  await expect(page).toHaveURL(/\/library\/by-cv\?q=/);
+  await expect(page).toHaveURL(/\/library\/by-cv\?kw=/);
   await expect(railRow(page, "CV別")).toHaveAttribute("aria-current", "true");
   await expect(valueList.getByRole("button", { name: /^霧島レイ(?!を)/ })).toBeVisible();
   await expect.poll(() => valueList.getByRole("button").count()).toBeLessThan(before);
 
   await valueList.getByRole("button", { name: /^霧島レイ(?!を)/ }).click();
   await expect(page).toHaveURL(/group=/);
-  expect(new URL(page.url()).searchParams.get("q")).toBe("霧島");
+  expect(new URL(page.url()).searchParams.get("kw")).toBe("霧島");
   await expect(search(page)).toHaveValue("霧島");
 
   assertNoErrors(tracker);
@@ -228,7 +228,7 @@ test("0件のとき「すべて」で探すと、同じチップと検索語で�
   await valueList.getByRole("button", { name: "「すべて」で探す" }).click();
 
   await expect(page).toHaveURL(/\/library\/all\?/);
-  expect(new URL(page.url()).searchParams.get("q")).toBe("存在しない検索語");
+  expect(new URL(page.url()).searchParams.get("kw")).toBe("存在しない検索語");
   await expect(search(page)).toHaveValue("存在しない検索語");
   await expect(railRow(page, "すべて")).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText(["cv/霧島レイ"]);
@@ -1060,7 +1060,7 @@ test("ファイル: トップバーのファイルボタンで全幅のカラム
 
   await railRow(page, /^お気に入り/).click();
   await search(page).fill("朗読");
-  await expect(page).toHaveURL(/\/library\/fav\?q=/);
+  await expect(page).toHaveURL(/\/library\/fav\?kw=/);
   const libraryUrl = page.url();
 
   const filesButton = page.getByRole("button", { name: "ファイル", exact: true });

@@ -1,11 +1,11 @@
 // 今の絞り込みの保存（ADR-0041「ソートメニューと保存の操作」・ADR-0040「条件の編集」）。
-// 保存する検索条件は、定義の検索条件にチップ・検索語・選んだ値を足して normalizeQuery に通す（サーバーの評価と同じ規則）。
+// 保存する検索条件は、今の検索条件に選んだ値を足して normalizeQuery に通す（サーバーの評価と同じ規則）。
 
 import {
   ALL_SMART_FOLDER_ID,
   extraParts,
+  formatKeyword,
   groupPredicate,
-  normalizeSearchQuery,
   parseTag,
   tryNormalizeQuery,
   type LibraryQuery,
@@ -13,8 +13,7 @@ import {
   type SmartFolderPatch,
   type SmartFolderWrite,
 } from "@mimimilli/shared";
-import { viewQuery } from "../../../entities/library/model/libraryRequest";
-import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
+import { changedQuery } from "../../../entities/library/model/queryEdits";
 import type { ResolvedLibraryView, WorksView } from "../../../entities/library/resolveLibraryView";
 import { type SmartFolderDialogTarget } from "./smartFolderEditing";
 
@@ -34,15 +33,15 @@ export function canSaveSearch(view: ResolvedLibraryView): boolean {
   return isRefined(view) && savedQueryOf(view).ok;
 }
 
-/** グループの値・チップ・検索語のどれかで絞り込んでいる */
+/** グループの値を選んでいるか、保存と違う検索条件で絞り込んでいる */
 export function isRefined(view: ResolvedLibraryView): boolean {
-  return groupOf(view) !== null || hasChipOrSearchRefinement(view);
+  return groupOf(view) !== null || view.modified;
 }
 
 /** チップ列の右端に出す保存の操作。無ければ null */
 export function saveOffer(view: ResolvedLibraryView): SaveOffer | null {
   if (!savedQueryOf(view).ok) return null;
-  if (view.kind === "works" && isOverwritable(view) && view.selectedTags.length > 0) {
+  if (view.kind === "works" && isOverwritable(view) && view.changed.includes("tags")) {
     return "overwrite";
   }
   return isRefined(view) ? "save" : null;
@@ -50,17 +49,12 @@ export function saveOffer(view: ResolvedLibraryView): SaveOffer | null {
 
 /** 保存する検索条件。選んだ値は extra に足し、normalizeQuery が欄へ寄せる。組めないときは理由つきで失敗する */
 export function savedQueryOf(view: ResolvedLibraryView): NormalizeQueryResult {
-  const merged = viewQuery({
-    query: view.folder.query,
-    selectedTags: view.selectedTags,
-    q: view.q,
-  });
   const group = groupOf(view);
-  if (!merged.ok || group === null || view.groupBy === null) return merged;
+  if (group === null || view.groupBy === null) return tryNormalizeQuery(view.query);
   const predicate = groupPredicate(view.groupBy, group);
-  const parts = extraParts(merged.query.extra);
+  const parts = extraParts(view.query.extra);
   return tryNormalizeQuery({
-    ...merged.query,
+    ...view.query,
     extra: { type: "and", children: [...parts, predicate] },
   });
 }
@@ -74,11 +68,13 @@ function requireSavedQuery(view: ResolvedLibraryView): LibraryQuery {
 function defaultName(view: ResolvedLibraryView): string {
   const group = groupOf(view);
   if (group !== null) return group;
-  if (view.selectedTags.length > 0) {
-    return view.selectedTags.map((tag) => parseTag(tag).value).join("・");
-  }
-  const q = normalizeSearchQuery(view.q);
-  return q !== "" ? q : `${view.folder.name}（コピー）`;
+  const added = changedQuery(view.folder.query, view.query);
+  const tags = added.tags.all.flatMap((term) =>
+    term.kind === "tag" ? [parseTag(term.tag).value] : [],
+  );
+  if (tags.length > 0) return tags.join("・");
+  if (added.keyword !== null) return formatKeyword(added.keyword);
+  return `${view.folder.name}（コピー）`;
 }
 
 /** 「検索を保存」「別名で保存」の下書き。グループの値を選んでいれば条件に入るのでグループ分けは外し、

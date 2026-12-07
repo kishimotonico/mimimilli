@@ -13,8 +13,8 @@ export const libraryFolderIdAtom = atom((get) => get(libraryRouteAtom).folderId)
 export const libraryGroupAtom = atom((get) => get(libraryRouteAtom).group);
 
 function toLibraryViewRoute(route: LibraryRoute): LibraryViewRoute {
-  const { folderId, group, selectedTags, q, sort, carriedSort, groupSort, seed } = route;
-  return { folderId, group, selectedTags, q, sort, carriedSort, groupSort, seed };
+  const { folderId, group, query, sort, carriedSort, groupSort, seed } = route;
+  return { folderId, group, query, sort, carriedSort, groupSort, seed };
 }
 
 /** 一覧の見え方を決める項目。作品を選んだだけでは新しい値にならない */

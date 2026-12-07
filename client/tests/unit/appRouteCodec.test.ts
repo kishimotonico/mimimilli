@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { queryOf } from "../helpers/queries";
 import {
   createInitialAppRoute,
   appRouteCodec,
   type AppRoute,
 } from "../../src/entities/navigation/model/appRoute";
-import { nts } from "../helpers/tag";
 
 const BASE_ROUTE = createInitialAppRoute();
 
@@ -18,7 +18,7 @@ const libraryRoute: AppRoute = {
   mode: "library",
   library: {
     ...BASE_ROUTE.library,
-    selectedTags: nts(["cv/水瀬なずな"]),
+    query: queryOf({ tags: ["cv/水瀬なずな"] }),
     selectedWorkId: "RJ01234567",
     sort: "title-asc",
     carriedSort: "last-played",

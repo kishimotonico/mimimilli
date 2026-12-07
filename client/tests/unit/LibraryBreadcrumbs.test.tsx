@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { queryOf } from "../helpers/queries";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -9,7 +10,6 @@ import type { LibraryActions } from "../../src/entities/library/model/libraryNav
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
 import { groupsQueryOf, mockApi } from "../helpers/api";
 import { buildGroupValueItem } from "../helpers/builders";
-import { nts } from "../helpers/tag";
 import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 import { createTestQueryClient } from "../helpers/render";
@@ -123,8 +123,7 @@ describe("LibraryBreadcrumbs", () => {
       buildReadyState({
         folderId: "by-cv",
         group: "藤田茜",
-        selectedTags: nts(["ASMR"]),
-        q: "雨",
+        query: queryOf({ tags: ["ASMR"], q: "雨" }),
       }),
     );
 

@@ -1,4 +1,5 @@
 // 作品の選択を route が持つときの、アンカー・層・サーバーの結果による補正（ADR-0045）。
+import { queryOf } from "../helpers/queries";
 import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import { appRouteStore } from "../../src/entities/navigation/model/appRouteStore";
@@ -41,7 +42,7 @@ describe("範囲選択のアンカー", () => {
     expect(idsOf(store)).toEqual(["a", "b", "c"]);
   });
 
-  it("範囲（検索語）が変わる遷移では、残したアンカーを捨てる", () => {
+  it("範囲（検索条件）が変わる遷移では、残したアンカーを捨てる", () => {
     const store = createStore();
     store.set(selectOnlyWorkAtom, "a");
     store.set(toggleWorkSelectionAtom, "b");
@@ -50,7 +51,7 @@ describe("範囲選択のアンカー", () => {
 
     store.set(appRouteStore.navigateAtom, (route: AppRoute) => ({
       ...route,
-      library: { ...route.library, q: "雨" },
+      library: { ...route.library, query: queryOf({ q: "雨" }) },
     }));
 
     expect(store.get(libraryRouteAtom).workSelection).toBeNull();

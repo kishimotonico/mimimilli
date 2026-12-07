@@ -18,7 +18,6 @@ interface PreviewPaneProps {
   isPlaybackActive?: boolean;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
   view: ResolvedLibraryView;
-  searchQuery: string;
   /** grid/listスライドインどちらの経路でも同じ閉じ方にする。 */
   onClose: () => void;
   /** 作品ページ（/work/:id）へ遷移する */
@@ -34,7 +33,6 @@ export default function PreviewPane({
   isPlaybackActive,
   onTagClick,
   view,
-  searchQuery,
   onClose,
   onOpenWorkPage,
 }: PreviewPaneProps) {
@@ -49,7 +47,6 @@ export default function PreviewPane({
             key={selectedWork.id}
             work={selectedWork}
             view={view}
-            searchQuery={searchQuery}
             playingTrackIndex={playingTrackIndex}
             isPlaybackActive={isPlaybackActive}
             onTagClick={onTagClick}

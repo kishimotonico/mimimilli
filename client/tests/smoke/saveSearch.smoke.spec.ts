@@ -72,7 +72,7 @@ test("CV別の値一覧で検索して「検索を保存」すると、グルー
   const names = async () => valueList.getByRole("button").allTextContents();
   const unfiltered = await names();
   await search(page).fill("ボイス");
-  await expect(page).toHaveURL(/\/library\/by-cv\?q=/);
+  await expect(page).toHaveURL(/\/library\/by-cv\?kw=/);
   await expect.poll(names).not.toEqual(unfiltered);
   const before = await names();
 
