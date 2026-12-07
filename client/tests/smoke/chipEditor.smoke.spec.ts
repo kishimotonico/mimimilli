@@ -72,3 +72,28 @@ test("最近使った値は、閉じたときに記録され、再読み込み�
 
   assertNoErrors(tracker);
 });
+
+test("下書きを打ったまま、そのチップの × を押すと、下書きは効かせず、履歴は外す1手だけ", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await page.goto("/library/all?added=7d");
+  await chip(page, /^追加日: 7日以内（値を直す）/).click();
+  const days = page.getByRole("textbox", { name: "日以内の日数" });
+  await days.click();
+  await days.press("Control+a");
+  await days.pressSequentially("88");
+  expect(new URL(page.url()).searchParams.get("added")).toBe("7d");
+  const before = await page.evaluate(() => history.length);
+
+  await page.getByRole("button", { name: "追加日: 7日以内を解除" }).click();
+
+  await expect(page.getByRole("button", { name: /^追加日/ })).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has("added")).toBe(false);
+  expect(await page.evaluate(() => history.length)).toBe(before + 1);
+  await page.goBack();
+  expect(new URL(page.url()).searchParams.get("added")).toBe("7d");
+
+  assertNoErrors(tracker);
+});

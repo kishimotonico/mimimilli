@@ -271,6 +271,24 @@ describe("ChipEditor: 閉じ方", () => {
     expect(localStorage.getItem(RECENT_VALUES_STORAGE_KEY)).toBeNull();
   });
 
+  it("× を押した時点で入力の blur や外のクリックが先に走っても（押す → blur → click の順）、下書きは効かせず、履歴は外す1手だけ", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 7 } }));
+    await userEvent.click(await chipButton(/^追加日: 7日以内（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "日以内の日数" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "88");
+    const remove = screen.getByRole("button", { name: "追加日: 7日以内を解除" });
+
+    // mousedown の既定動作（フォーカス移動）が効く環境の順序を、イベントで再現する
+    fireEvent.pointerDown(remove);
+    fireEvent.blur(input);
+    fireEvent.click(remove);
+
+    await waitFor(() => expect(routeQuery(store)?.added ?? null).toBeNull());
+    expect(pendingWrites(store)).toEqual(["push"]);
+    expect(localStorage.getItem(RECENT_VALUES_STORAGE_KEY)).toBeNull();
+  });
+
   it("閉じずにチップが消えたとき、すでに効かせた値は最近使った値に記録する（下書きは効かせない）", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
     await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
