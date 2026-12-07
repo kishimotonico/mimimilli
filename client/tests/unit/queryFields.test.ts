@@ -14,6 +14,7 @@ describe("QUERY_FIELD_UI.chipText", () => {
     expect(t({ term: tag("cv/霧島レイ"), negated: false })).toBe("cv/霧島レイ");
     expect(t({ term: under("cv"), negated: false })).toBe("cv/*");
     expect(t({ term: tag("ASMR"), negated: true })).toBe("タグ: ASMR");
+    expect(t({ term: under("cv"), negated: true })).toBe("タグ: cv/*");
   });
 
   it("キーワード", () => {
@@ -44,6 +45,10 @@ describe("QUERY_FIELD_UI.chipText", () => {
     expect(t({ kind: "within", days: 7 })).toBe("最終再生: 7日以内");
     expect(t({ kind: "before", days: 365 })).toBe("最終再生: 1年より前");
     expect(t({ kind: "range", from: d("2026-12-01"), to: null })).toBe("最終再生: 2026/12/01〜");
+    expect(t({ kind: "range", from: d("2026-12-01"), to: d("2026-12-07") })).toBe(
+      "最終再生: 2026/12/01〜2026/12/07",
+    );
+    expect(t({ kind: "range", from: null, to: d("2026-12-07") })).toBe("最終再生: 〜2026/12/07");
     expect(t({ kind: "exists" })).toBe("最終再生: あり");
     expect(t({ kind: "missing" })).toBe("最終再生: なし");
   });
@@ -92,6 +97,15 @@ describe("conditionSentence", () => {
         children: [a, { type: "and", children: [b, c] }],
       }),
     ).toBe("タグ: ASMR and キーワード: 耳かき and タグ: cv/*");
+    expect(
+      conditionSentence({ type: "and", children: [a, { type: "or", children: [b, c] }] }),
+    ).toBe("タグ: ASMR and (キーワード: 耳かき or タグ: cv/*)");
+    expect(conditionSentence({ type: "not", child: { type: "and", children: [a, b] } })).toBe(
+      "not (タグ: ASMR and キーワード: 耳かき)",
+    );
+    expect(conditionSentence({ type: "and", children: [a, { type: "or", children: [b] }] })).toBe(
+      "タグ: ASMR and キーワード: 耳かき",
+    );
     expect(conditionSentence({ type: "not", child: a })).toBe("not タグ: ASMR");
     expect(conditionSentence({ type: "not", child: { type: "or", children: [a, b] } })).toBe(
       "not (タグ: ASMR or キーワード: 耳かき)",

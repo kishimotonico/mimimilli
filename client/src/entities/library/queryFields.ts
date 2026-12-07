@@ -1,5 +1,6 @@
 import {
   formatKeyword,
+  QUERY_FIELDS,
   type Condition,
   type LibraryQuery,
   type QueryField,
@@ -7,12 +8,11 @@ import {
 } from "@mimimilli/shared";
 import {
   conditionSentence,
-  dateCondValue,
   durationRangeValue,
-  LABELS,
+  QUERY_LABELS,
   tagValue,
   wordingText,
-} from "./conditionSentence.ts";
+} from "./conditionSentence";
 
 /** チップ1つの値。tags は1つのタグと NOT かどうか、ほかは欄の値そのまま */
 type ChipValue = {
@@ -26,43 +26,41 @@ export interface QueryFieldUi<K extends QueryField> {
   chipText: (value: ChipValue[K]) => string;
 }
 
-const present = (value: boolean) => (value ? "あり" : "なし");
-
-function labeled(label: string, value: string): string {
-  return wordingText({ label, value });
+/** 欄の値が条件1つになる欄の文言。述語の表を通るので、条件式の文と同じ文言になる */
+function singleConditionText(condition: Condition | undefined): string {
+  return conditionSentence(condition as Condition);
 }
 
 export const QUERY_FIELD_UI: { [K in QueryField]: QueryFieldUi<K> } = {
-  keyword: { label: LABELS.keyword, chipText: (terms) => formatKeyword(terms) },
+  keyword: { label: QUERY_LABELS.keyword, chipText: (terms) => formatKeyword(terms) },
   tags: {
-    label: LABELS.tag,
+    label: QUERY_LABELS.tag,
     chipText: ({ term, negated }) =>
-      negated ? labeled(LABELS.tag, tagValue(term)) : tagValue(term),
+      negated ? wordingText({ label: QUERY_LABELS.tag, value: tagValue(term) }) : tagValue(term),
   },
   added: {
-    label: LABELS.added,
-    chipText: (value) =>
-      labeled(LABELS.added, value.kind === "year" ? `${value.year}年` : dateCondValue(value)),
+    label: QUERY_LABELS.added,
+    chipText: (value) => singleConditionText(QUERY_FIELDS.added.toConditions(value)[0]),
   },
   lastPlayed: {
-    label: LABELS.lastPlayed,
-    chipText: (value) => {
-      if (value.kind === "exists") return labeled(LABELS.lastPlayed, present(true));
-      if (value.kind === "missing") return labeled(LABELS.lastPlayed, present(false));
-      return labeled(LABELS.lastPlayed, dateCondValue(value));
-    },
+    label: QUERY_LABELS.lastPlayed,
+    chipText: (value) => singleConditionText(QUERY_FIELDS.lastPlayed.toConditions(value)[0]),
   },
   duration: {
-    label: LABELS.duration,
-    chipText: ({ minMin, maxMin }) => labeled(LABELS.duration, durationRangeValue(minMin, maxMin)),
+    label: QUERY_LABELS.duration,
+    chipText: ({ minMin, maxMin }) =>
+      wordingText({ label: QUERY_LABELS.duration, value: durationRangeValue(minMin, maxMin) }),
   },
   bookmarked: {
-    label: LABELS.bookmarked,
-    chipText: (value) => labeled(LABELS.bookmarked, present(value)),
+    label: QUERY_LABELS.bookmarked,
+    chipText: (value) => singleConditionText(QUERY_FIELDS.bookmarked.toConditions(value)[0]),
   },
-  error: { label: LABELS.error, chipText: (value) => labeled(LABELS.error, present(value)) },
+  error: {
+    label: QUERY_LABELS.error,
+    chipText: (value) => singleConditionText(QUERY_FIELDS.error.toConditions(value)[0]),
+  },
   extra: {
-    label: LABELS.extra,
-    chipText: (condition: Condition) => conditionSentence(condition),
+    label: QUERY_LABELS.extra,
+    chipText: (condition) => conditionSentence(condition),
   },
 };

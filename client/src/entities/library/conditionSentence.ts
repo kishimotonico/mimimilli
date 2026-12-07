@@ -59,7 +59,7 @@ export function tagValue(
   return term.kind === "tag" ? term.tag : `${term.path}/*`;
 }
 
-export const LABELS = {
+export const QUERY_LABELS = {
   tag: "タグ",
   keyword: "キーワード",
   added: "追加日",
@@ -78,23 +78,26 @@ type PredicateOf<T extends PredicateType> = Extract<Predicate, { type: T }>;
 /** 述語の「種類: 値」の書き方。チップの文言と条件式の文が共有する */
 export const PREDICATE_WORDING: { [T in PredicateType]: (p: PredicateOf<T>) => PredicateWording } =
   {
-    tag: (p) => ({ label: LABELS.tag, value: p.tag }),
-    tagUnder: (p) => ({ label: LABELS.tag, value: tagValue({ kind: "under", path: p.path }) }),
-    text: (p) => ({ label: LABELS.keyword, value: p.q }),
-    added: (p) => ({ label: LABELS.added, value: dayOpValue(p.op, p.days) }),
-    addedRange: (p) => ({ label: LABELS.added, value: dateRangeValue(p.from, p.to) }),
-    addedYear: (p) => ({ label: LABELS.added, value: `${p.year}年` }),
+    tag: (p) => ({ label: QUERY_LABELS.tag, value: p.tag }),
+    tagUnder: (p) => ({
+      label: QUERY_LABELS.tag,
+      value: tagValue({ kind: "under", path: p.path }),
+    }),
+    text: (p) => ({ label: QUERY_LABELS.keyword, value: p.q }),
+    added: (p) => ({ label: QUERY_LABELS.added, value: dayOpValue(p.op, p.days) }),
+    addedRange: (p) => ({ label: QUERY_LABELS.added, value: dateRangeValue(p.from, p.to) }),
+    addedYear: (p) => ({ label: QUERY_LABELS.added, value: `${p.year}年` }),
     played: (p) => ({
-      label: LABELS.lastPlayed,
+      label: QUERY_LABELS.lastPlayed,
       value: "op" in p ? dayOpValue(p.op, p.days) : PRESENT,
     }),
-    playedRange: (p) => ({ label: LABELS.lastPlayed, value: dateRangeValue(p.from, p.to) }),
+    playedRange: (p) => ({ label: QUERY_LABELS.lastPlayed, value: dateRangeValue(p.from, p.to) }),
     duration: (p) => {
       const bound = durationBoundValue(p.sec);
-      return { label: LABELS.duration, value: p.op === "gte" ? `${bound}〜` : `〜${bound}` };
+      return { label: QUERY_LABELS.duration, value: p.op === "gte" ? `${bound}〜` : `〜${bound}` };
     },
-    bookmarked: () => ({ label: LABELS.bookmarked, value: PRESENT }),
-    hasError: () => ({ label: LABELS.error, value: PRESENT }),
+    bookmarked: () => ({ label: QUERY_LABELS.bookmarked, value: PRESENT }),
+    hasError: () => ({ label: QUERY_LABELS.error, value: PRESENT }),
   };
 
 export function wordingText({ label, value }: PredicateWording): string {
@@ -125,10 +128,7 @@ function render(condition: Condition, context: Context): string {
   switch (condition.type) {
     case "and":
     case "or": {
-      const operands = flatten(condition.type, condition.children).filter(
-        (child) => !((child.type === "and" || child.type === "or") && child.children.length === 0),
-      );
-      if (operands.length === 0) return "";
+      const operands = flatten(condition.type, condition.children);
       if (operands.length === 1) return render(operands[0]!, context);
       const text = operands
         .map((child) => render(child, condition.type))
@@ -148,7 +148,7 @@ function render(condition: Condition, context: Context): string {
   }
 }
 
-/** 条件式を読み取り専用の文にする。読み戻せることは約束しない */
+/** 条件式を読み取り専用の文にする。正規形（空の and・or を含まない）が前提。読み戻せることは約束しない */
 export function conditionSentence(condition: Condition): string {
   return render(condition, null);
 }
