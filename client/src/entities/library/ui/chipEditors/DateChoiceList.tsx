@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { MIN_YEAR } from "@mimimilli/shared";
+import AppSelect from "../../../../shared/ui/AppSelect";
 import ChoiceList from "../../../../shared/ui/ChoiceList";
 import { QUERY_FIELD_UI } from "../../queryFields";
 import { formatDateInput } from "../../dateInput";
@@ -156,7 +157,10 @@ export default function DateChoiceList({
     </>
   );
 
-  const years = yearsFrom(new Date(), drafts.year);
+  const yearOptions = yearsFrom(new Date(), drafts.year).map((year) => ({
+    value: year,
+    label: year,
+  }));
   const rangeInvalid = invalid.has("range");
   const rows = dateRowsOf(field).map((row) => {
     switch (row) {
@@ -173,22 +177,16 @@ export default function DateChoiceList({
           label: "年",
           children: (
             <>
-              <select
-                className="mll-ce__input"
-                aria-label="年"
-                aria-invalid={invalid.has("year") || undefined}
+              <AppSelect
+                label="年"
+                hideLabel
+                size="inline"
+                placeholder="年"
                 value={drafts.year}
-                onChange={(event) => applyRow("year", updateDrafts({ year: event.target.value }))}
-              >
-                <option value="" disabled>
-                  年
-                </option>
-                {years.map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </select>
+                invalid={invalid.has("year")}
+                options={yearOptions}
+                onChange={(year) => applyRow("year", updateDrafts({ year }))}
+              />
               <span>年</span>
             </>
           ),

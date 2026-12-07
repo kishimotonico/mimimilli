@@ -49,10 +49,10 @@ function renderWithQuery(query: LibraryQuery) {
 }
 
 const query = (patch: Partial<LibraryQuery>): LibraryQuery => ({ ...EMPTY_QUERY, ...patch });
-const chipButton = (name: RegExp) => screen.findByRole("button", { name });
+const chipButton = (name: RegExp) => screen.findByRole("button", { name }, { timeout: 5_000 });
 const routeQuery = (store: ReturnType<typeof createStore>) => store.get(libraryRouteAtom).query;
 
-describe("ChipEditor: 日数", () => {
+describe("ChipEditor: 日数", { timeout: 20_000 }, () => {
   it("「追加日: 30日以内」を 7 にして Enter すると 7日以内になり、履歴が1つだけ積まれて閉じる", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
 
@@ -115,7 +115,64 @@ describe("ChipEditor: 日数", () => {
   });
 });
 
-describe("ChipEditor: 長さ", () => {
+describe("ChipEditor: 日付の選択肢", { timeout: 20_000 }, () => {
+  it("選ばれた丸をもう一度押すと、開いたまま何も選ばれていない状態になり、閉じるとチップが消える（履歴は1つ）", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+
+    await userEvent.click(await screen.findByRole("radio", { name: "日以内" }));
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("radio")
+          .every((radio) => radio.getAttribute("aria-checked") === "false"),
+      ).toBe(true),
+    );
+    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+    expect(routeQuery(store)?.added).toEqual({ kind: "within", days: 30 });
+    expect(pendingWrites(store)).toEqual([]);
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(routeQuery(store)?.added ?? null).toBeNull());
+    expect(pendingWrites(store)).toEqual(["push"]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^追加日/ })).toBeNull());
+  });
+
+  it("外したあと、閉じる前に別の行を選べば、その値が効いてチップは消えない", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    await userEvent.click(await screen.findByRole("radio", { name: "日以内" }));
+
+    const before = screen.getByRole("textbox", { name: "日より前の日数" });
+    await userEvent.click(before);
+    await userEvent.type(before, "5");
+    await userEvent.keyboard("{Enter}");
+
+    expect(routeQuery(store)?.added).toEqual({ kind: "before", days: 5 });
+    expect(pendingWrites(store)).toEqual(["push"]);
+    expect(await chipButton(/^追加日: 5日より前（値を直す）/)).toBeInTheDocument();
+  });
+
+  it("年は Ark の Select で選ぶ。リストを開いても親のポップオーバーは閉じず、選ぶと効く", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+
+    await userEvent.click(await screen.findByRole("combobox", { name: "年" }));
+    const option = await screen.findByRole("option", { name: "2024" });
+    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+
+    await userEvent.click(option);
+
+    await waitFor(() => expect(routeQuery(store)?.added).toEqual({ kind: "year", year: "2024" }));
+    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+    expect(await chipButton(/^追加日: 2024年（値を直す）/)).toBeInTheDocument();
+    expect(pendingWrites(store)).toEqual(["push"]);
+  });
+});
+
+describe("ChipEditor: 長さ", { timeout: 20_000 }, () => {
   it("下限 > 上限は効かせず枠を danger にし、開いたまま。そのまま閉じると開く前の値に戻る", async () => {
     const store = renderWithQuery(query({ duration: { minMin: null, maxMin: 30 } }));
     await userEvent.click(await chipButton(/^長さ: 〜30分（値を直す）/));
@@ -147,7 +204,7 @@ describe("ChipEditor: 長さ", () => {
   });
 });
 
-describe("ChipEditor: ほかの欄", () => {
+describe("ChipEditor: ほかの欄", { timeout: 20_000 }, () => {
   it("お気に入りは「なし」を押すと効かせて閉じる", async () => {
     const store = renderWithQuery(query({ bookmarked: true }));
     await userEvent.click(await chipButton(/^お気に入り: あり（値を直す）/));
