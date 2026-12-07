@@ -153,6 +153,23 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   });
   expect(folder?.sort).toBeNull();
 
+  // 選んでいたソート（title-desc）は引き継がれたまま、保存した定義の並びではなく見えている並びで並ぶ
+  const desc = await page.request.post("/api/library/works", {
+    data: { query: folder?.query, sort: "title-desc", limit: 500 },
+  });
+  const descTitles = ((await desc.json()) as { items: { title: string }[] }).items.map(
+    (item) => item.title,
+  );
+  await expect
+    .poll(async () => {
+      const titles = await workTitles(page);
+      return (
+        titles.length === descTitles.length &&
+        titles.every((text, index) => text.includes(descTitles[index]!))
+      );
+    })
+    .toBe(true);
+
   assertNoErrors(tracker);
 });
 

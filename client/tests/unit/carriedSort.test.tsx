@@ -109,6 +109,11 @@ describe("ソートの引き継ぎ（遷移）", () => {
     run((a) => a.openFolder("fav"));
     expect(sortNow()).toBe("added-desc");
 
+    // 戻る前に別のソートへ移り、引き継ぎを現在の値から区別できるようにする
+    run((a) => a.openFolder("all"));
+    run((a) => a.setSort("duration-desc", sortNow()));
+    await waitFor(() => expect(store.get(libraryRouteAtom).carriedSort).toBe("duration-desc"));
+
     // 戻る: そのエントリーに書かれた sort と carriedSort が復元され、その時のソートで開く
     for (const entry of entries.toReversed()) {
       act(() => {

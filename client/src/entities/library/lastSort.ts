@@ -2,7 +2,7 @@
 // DB には置かず、この端末のブラウザだけに持つ。
 import { INITIAL_SORT, sortIdSchema, type SortId } from "@mimimilli/shared";
 
-export const LAST_SORT_STORAGE_KEY = "mimimilli.library.lastSort";
+export const LAST_SORT_STORAGE_KEY = "mimimilli:libraryLastSort";
 
 /** 壊れた値・無い値・ストレージが使えないときは INITIAL_SORT */
 export function readLastSort(storage: Pick<Storage, "getItem"> = localStorage): SortId {
