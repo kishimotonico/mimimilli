@@ -1,7 +1,7 @@
 // スマートフォルダーの既定テンプレート（ADR-0040）。初期データと「既定から追加」の元
-import type { Condition } from "./condition.ts";
 import { defaultGroupSort, type GroupBy } from "./groupFilter.ts";
 import type { SortId } from "./library.ts";
+import { EMPTY_QUERY, type LibraryQuery } from "./libraryQuery.ts";
 import {
   ALL_SMART_FOLDER_ID,
   ALL_SMART_FOLDER_NAME,
@@ -14,7 +14,23 @@ export type SmartFolderTemplate = SmartFolderWrite & {
   seeded: boolean;
 };
 
-const and = (...children: Condition[]): Condition => ({ type: "and", children });
+const sortOf = (id: SortId, fixed = false) => ({ id, fixed });
+
+const plain = (
+  id: string,
+  name: string,
+  query: LibraryQuery,
+  sort: SmartFolderWrite["sort"],
+): SmartFolderTemplate => ({
+  id,
+  name,
+  query,
+  sort,
+  groupBy: null,
+  groupSort: null,
+  seeded: true,
+});
+
 const grouped = (
   id: string,
   name: string,
@@ -23,68 +39,30 @@ const grouped = (
 ): SmartFolderTemplate => ({
   id,
   name,
-  condition: and(),
-  sort: options.sort ?? null,
+  query: EMPTY_QUERY,
+  sort: options.sort === undefined ? null : sortOf(options.sort),
   groupBy,
   groupSort: defaultGroupSort(groupBy),
   seeded: options.seeded ?? true,
 });
 
 export const SMART_FOLDER_TEMPLATES: readonly SmartFolderTemplate[] = [
-  {
-    id: ALL_SMART_FOLDER_ID,
-    name: ALL_SMART_FOLDER_NAME,
-    condition: and(),
-    sort: "added-desc",
-    groupBy: null,
-    groupSort: null,
-    seeded: true,
-  },
-  {
-    id: "random",
-    name: "ランダム",
-    condition: and(),
-    sort: "random",
-    groupBy: null,
-    groupSort: null,
-    seeded: true,
-  },
-  {
-    id: "recent",
-    name: "最近再生",
-    condition: and({ type: "played" }),
-    sort: "last-played",
-    groupBy: null,
-    groupSort: null,
-    seeded: true,
-  },
-  {
-    id: "added",
-    name: "最近追加",
-    condition: and({ type: "added", op: "within", days: 30 }),
-    sort: "added-desc",
-    groupBy: null,
-    groupSort: null,
-    seeded: true,
-  },
-  {
-    id: "fav",
-    name: "お気に入り",
-    condition: and({ type: "bookmarked" }),
-    sort: null,
-    groupBy: null,
-    groupSort: null,
-    seeded: true,
-  },
-  {
-    id: "error",
-    name: "エラー",
-    condition: and({ type: "hasError" }),
-    sort: null,
-    groupBy: null,
-    groupSort: null,
-    seeded: true,
-  },
+  plain(ALL_SMART_FOLDER_ID, ALL_SMART_FOLDER_NAME, EMPTY_QUERY, null),
+  plain("random", "ランダム", EMPTY_QUERY, sortOf("random", true)),
+  plain(
+    "recent",
+    "最近再生",
+    { ...EMPTY_QUERY, lastPlayed: { kind: "exists" } },
+    sortOf("last-played"),
+  ),
+  plain(
+    "added",
+    "最近追加",
+    { ...EMPTY_QUERY, added: { kind: "within", days: 30 } },
+    sortOf("added-desc"),
+  ),
+  plain("fav", "お気に入り", { ...EMPTY_QUERY, bookmarked: true }, null),
+  plain("error", "エラー", { ...EMPTY_QUERY, error: true }, null),
   grouped("by-cv", "CV別", { kind: "prefix", prefix: "cv" }),
   grouped("by-circle", "サークル別", { kind: "prefix", prefix: "サークル" }),
   grouped("by-category", "カテゴリ別", { kind: "prefix", prefix: "カテゴリ" }),

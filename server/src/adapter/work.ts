@@ -4,6 +4,7 @@ import type {
   DataIntegrityWarning,
   IdentityConflictReassignBody,
   NormalizedTag,
+  PathCount,
   PlayHistory,
   ResumeBody,
   Work,
@@ -35,6 +36,8 @@ export interface WorkAdapter {
   queryWorks(query: ConditionWorksQuery, ctx: EvalContext): Promise<WorksPage>;
   /** 条件に一致する作品を、グループ分けの値ごとに集計する */
   groupWorks(query: ConditionGroupQuery, ctx: EvalContext): Promise<GroupValueItem[]>;
+  /** 条件に一致する作品のタグから、パスごと（`cv` など）の作品数を求める。同じ作品は1回だけ数える */
+  groupPathCounts(query: ConditionGroupQuery, ctx: EvalContext): Promise<PathCount[]>;
   /** 条件ごとの一致件数。入力と同じ順で返す */
   countByConditions(conditions: Condition[], ctx: EvalContext): Promise<number[]>;
   getWorkRegisterPreview(path: WorkspacePath): Promise<WorkRegisterPreview | null>;

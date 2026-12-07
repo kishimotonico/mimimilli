@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { eq } from "drizzle-orm";
-import { SMART_FOLDER_TEMPLATES, findSmartFolderTemplate } from "@mimimilli/shared";
+import { EMPTY_QUERY, SMART_FOLDER_TEMPLATES, findSmartFolderTemplate } from "@mimimilli/shared";
 import { UnreadableSmartFolderError } from "../../src/errors.ts";
 import { createApp } from "../helpers/testApp.ts";
 import { createRealAdapter } from "../../src/adapters/real/index.ts";
@@ -46,7 +46,7 @@ test("既定は初回だけ投入され、全部消しても再起動で戻ら�
   const added = await second.insertSmartFolder({
     id: "fav",
     name: "お気に入り",
-    condition: findSmartFolderTemplate("fav")!.condition,
+    query: findSmartFolderTemplate("fav")!.query,
     sort: null,
     groupBy: null,
     groupSort: null,
@@ -75,8 +75,8 @@ test("「すべて」の行を消して起動し直すと戻り、ほかの既�
   const all = await second.getSmartFolder("all");
   const template = findSmartFolderTemplate("all")!;
   assert.equal(all?.name, template.name);
-  assert.equal(all?.sort, template.sort);
-  assert.deepEqual(all?.condition, template.condition);
+  assert.deepEqual(all?.sort, template.sort);
+  assert.deepEqual(all?.query, template.query);
   assert.equal(all?.groupBy, null);
   assert.equal(all?.groupSort, null);
   await second.close?.();
@@ -94,7 +94,7 @@ function insertRows(
     }),
   );
   const healthy = {
-    conditionJson: '{"type":"and","children":[{"type":"hasError"}]}',
+    queryJson: JSON.stringify({ ...EMPTY_QUERY, error: true }),
     sort: "added-desc",
     createdAt: "2026-07-19T00:00:00.000Z",
   };
@@ -105,11 +105,11 @@ function insertRows(
 }
 
 const UNREADABLE_ROWS: Array<{ id: string; column: string; row: Record<string, unknown> }> = [
-  { id: "broken-json", column: "condition_json", row: { conditionJson: "{" } },
+  { id: "broken-json", column: "query_json", row: { queryJson: "{" } },
   {
     id: "broken-shape",
-    column: "condition_json",
-    row: { conditionJson: '{"type":"or","children":[]}' },
+    column: "query_json",
+    row: { queryJson: '{"keyword":null}' },
   },
   { id: "empty-name", column: "name", row: { name: "" } },
   { id: "broken-sort", column: "sort", row: { sort: "unknown" } },
@@ -177,14 +177,18 @@ test("「すべて」の行を手で書き換えて形を壊すと、読めな�
       userPath: join(directory.path, "user.sqlite"),
     }),
   );
-  db.user.update(smartFolders).set({ sort: null }).where(eq(smartFolders.id, "all")).run();
+  db.user
+    .update(smartFolders)
+    .set({ queryJson: JSON.stringify({ ...EMPTY_QUERY, error: true }) })
+    .where(eq(smartFolders.id, "all"))
+    .run();
   const userPath = join(directory.path, "user.sqlite");
 
   for (const path of ["/api/smart-folders", "/api/smart-folders/all/works?sort=added-desc"]) {
     const res = await app.request(path);
     assert.equal(res.status, 500, path);
     const message = ((await res.json()) as { error: { message: string } }).error.message;
-    assert.ok(message.includes("ID: all") && message.includes("sort"), message);
+    assert.ok(message.includes("ID: all") && message.includes("query_json"), message);
     assert.ok(
       message.includes(`sqlite3 "${userPath}" "DELETE FROM smart_folders WHERE id = 'all'"`),
       message,
@@ -193,7 +197,7 @@ test("「すべて」の行を手で書き換えて形を壊すと、読めな�
   await adapter.deleteSmartFolder("all");
   await adapter.close?.();
   const reopened = openAdapter(directory);
-  assert.equal((await reopened.getSmartFolder("all"))?.sort, "added-desc");
+  assert.equal((await reopened.getSmartFolder("all"))?.sort, null);
   await reopened.close?.();
 });
 
@@ -202,7 +206,7 @@ test("読めない行が複数あれば、すべての行を1つの応答にま�
   const adapter = openAdapter(directory);
   const app = createApp(adapter, { timeZone: "UTC" });
   insertRows(directory, [
-    { id: "broken-a", name: "A", position: 100, conditionJson: "{" },
+    { id: "broken-a", name: "A", position: 100, queryJson: "{" },
     { id: "broken-b", name: "B", position: 101, sort: "unknown" },
     { id: "ok-error", name: "エラー確認", position: 102 },
   ]);

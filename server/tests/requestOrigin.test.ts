@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ApiError, SmartFolder } from "@mimimilli/shared";
+import { EMPTY_QUERY, type ApiError, type SmartFolder } from "@mimimilli/shared";
 import { createApp } from "./helpers/testApp.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
@@ -22,8 +22,8 @@ function createFolderRequest(name: string, headers: Record<string, string>) {
     headers: { ...JSON_TYPE, ...headers },
     body: JSON.stringify({
       name,
-      condition: { type: "and", children: [] },
-      sort: "added-desc",
+      query: EMPTY_QUERY,
+      sort: { id: "added-desc", fixed: false },
       groupBy: null,
       groupSort: null,
     }),
@@ -191,8 +191,8 @@ contract(
   async (harness) => {
     const body = JSON.stringify({
       name: "text-plain",
-      condition: { type: "and", children: [] },
-      sort: "added-desc",
+      query: EMPTY_QUERY,
+      sort: { id: "added-desc", fixed: false },
       groupBy: null,
       groupSort: null,
     });
@@ -220,8 +220,8 @@ contract("パラメータ付き・大文字小文字違いのapplication/jsonは
       headers: { "Content-Type": type },
       body: JSON.stringify({
         name: `ct-${index}`,
-        condition: { type: "and", children: [] },
-        sort: "added-desc",
+        query: EMPTY_QUERY,
+        sort: { id: "added-desc", fixed: false },
         groupBy: null,
         groupSort: null,
       }),

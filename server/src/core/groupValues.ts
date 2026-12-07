@@ -1,6 +1,12 @@
 // グループ分けの値一覧（件数・総時間・代表カバー）の集計。
 import { compareUtf8Bytes, japaneseSortKey, parseTag } from "@mimimilli/shared";
-import type { GroupValueItem, GroupBy, GroupSortId, WorkSummary } from "@mimimilli/shared";
+import type {
+  GroupValueItem,
+  GroupBy,
+  GroupSortId,
+  PathCount,
+  WorkSummary,
+} from "@mimimilli/shared";
 import { yearBuckets, yearOf } from "./yearBuckets.ts";
 
 /** 代表カバーとして残す最大件数（値一覧の2×2コラージュ用、ADR-0012 §5） */
@@ -45,6 +51,22 @@ export function buildGroupValues(
     }
   }
   return sortGroupValues(groupValueItems(groupBy, membersByValue), groupSort);
+}
+
+/** 祖先のパス（tag `a/b/c` なら `a`・`a/b`）ごとに、配下のタグを1つでも持つ作品を1回だけ数える。パスの UTF-8 バイト順 */
+export function buildPathCounts(tagsPerWork: Iterable<readonly string[]>): PathCount[] {
+  const counts = new Map<string, number>();
+  for (const tags of tagsPerWork) {
+    const paths = new Set<string>();
+    for (const tag of tags) {
+      for (let i = tag.indexOf("/"); i >= 0; i = tag.indexOf("/", i + 1))
+        paths.add(tag.slice(0, i));
+    }
+    for (const path of paths) counts.set(path, (counts.get(path) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort(([a], [b]) => compareUtf8Bytes(a, b))
+    .map(([path, count]) => ({ path, count }));
 }
 
 /** real の tags.search_key（tag）・tags.value_sort_key（prefix）・年（addedYear）と同じ値 */

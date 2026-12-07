@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import {
   definitionOf,
-  EMPTY_CONDITION,
+  EMPTY_QUERY,
+  type LibraryQuery,
   SMART_FOLDER_TEMPLATES,
   type SmartFolder,
   type WorksPage,
 } from "@mimimilli/shared";
 import { defineContract, SEED_ADDED_AT, type ContractHarness } from "./helpers/contractHarness.ts";
-import { under } from "./helpers/conditionTree.ts";
 
 const SEED_YEAR = new Date(SEED_ADDED_AT).getUTCFullYear();
 
@@ -22,10 +22,14 @@ const contract = defineContract({
 const emptyLibrary = defineContract({ works: [] });
 
 const SEEDED_IDS = SMART_FOLDER_TEMPLATES.filter((t) => t.seeded).map((t) => t.id);
-const write = (name: string, condition: unknown = EMPTY_CONDITION, extra: object = {}) => ({
+const tagQuery = (tag: string): LibraryQuery => ({
+  ...EMPTY_QUERY,
+  tags: { all: [{ kind: "tag", tag: tag as never }], none: [] },
+});
+const write = (name: string, query: unknown = EMPTY_QUERY, extra: object = {}) => ({
   name,
-  condition,
-  sort: "added-desc",
+  query,
+  sort: { id: "added-desc", fixed: false },
   groupBy: null,
   groupSort: null,
   ...extra,
@@ -37,8 +41,8 @@ async function list(harness: ContractHarness): Promise<SmartFolder[]> {
   return body;
 }
 
-async function create(harness: ContractHarness, name: string, condition?: unknown) {
-  const res = await harness.send<SmartFolder>("POST", "/api/smart-folders", write(name, condition));
+async function create(harness: ContractHarness, name: string, query?: unknown) {
+  const res = await harness.send<SmartFolder>("POST", "/api/smart-folders", write(name, query));
   assert.equal(res.status, 201);
   return res.body;
 }
@@ -85,7 +89,7 @@ contract("グループ分け付きの行は、条件がエラーだけでも数�
     "/api/smart-folders",
     write(
       "エラー別",
-      { type: "and", children: [{ type: "hasError" }] },
+      { ...EMPTY_QUERY, error: true },
       { groupBy: { kind: "tag" }, groupSort: "count-desc" },
     ),
   );
@@ -98,13 +102,10 @@ const patch = (harness: ContractHarness, id: string, body: unknown) =>
 const GROUPED = { groupBy: { kind: "addedYear" }, groupSort: "name-desc" };
 
 contract("作成は sf-<uuid> を採番して末尾に追加する", async (harness) => {
-  const created = await create(harness, "cv/x だけ", {
-    type: "and",
-    children: [{ type: "tag", tag: "CV/x" }],
-  });
+  const created = await create(harness, "cv/x だけ", tagQuery("CV/x"));
   assert.match(created.id, /^sf-[0-9a-f-]{36}$/);
   assert.equal(created.position, SEEDED_IDS.length);
-  assert.deepEqual(created.condition, { type: "and", children: [{ type: "tag", tag: "cv/x" }] });
+  assert.deepEqual(created.query, tagQuery("cv/x"));
   assert.equal((await counts(harness))[created.id], 1);
   assert.equal((await list(harness)).at(-1)!.id, created.id);
 });
@@ -114,7 +115,7 @@ contract("作成は任意の id と position を受け、既存の id は409、�
   const custom = await harness.send<SmartFolder>(
     "POST",
     "/api/smart-folders",
-    write("自分で ID", EMPTY_CONDITION, { id: "my-folder-1", position: 1 }),
+    write("自分で ID", EMPTY_QUERY, { id: "my-folder-1", position: 1 }),
   );
   assert.equal(custom.status, 201);
   assert.equal(custom.body.id, "my-folder-1");
@@ -128,22 +129,19 @@ contract("作成は任意の id と position を受け、既存の id は409、�
   const dup = await harness.send(
     "POST",
     "/api/smart-folders",
-    write("重複", EMPTY_CONDITION, { id: "fav" }),
+    write("重複", EMPTY_QUERY, { id: "fav" }),
   );
   assert.equal(dup.status, 409);
   const badId = await harness.send(
     "POST",
     "/api/smart-folders",
-    write("不正", EMPTY_CONDITION, { id: "Upper" }),
+    write("不正", EMPTY_QUERY, { id: "Upper" }),
   );
   assert.equal(badId.status, 400);
 });
 
 contract("削除した行は同じ ID・位置・作成日時を送って POST で戻せる", async (harness) => {
-  const created = await create(harness, "戻す", {
-    type: "and",
-    children: [{ type: "tag", tag: "cv/x" }],
-  });
+  const created = await create(harness, "戻す", tagQuery("cv/x"));
   await create(harness, "後ろ");
   const before = await list(harness);
   await harness.request(`/api/smart-folders/${created.id}`, { method: "DELETE" });
@@ -183,34 +181,29 @@ contract("既定から追加は、テンプレートの定義と固定 ID を送
   assert.equal(added.body.id, "by-series");
   assert.deepEqual(added.body.groupBy, { kind: "prefix", prefix: "シリーズ" });
   assert.equal(added.body.groupSort, "count-desc");
-  assert.equal(added.body.sort, "title-asc");
+  assert.deepEqual(added.body.sort, { id: "title-asc", fixed: false });
   assert.equal(added.body.position, SEEDED_IDS.length);
 });
 
-contract("条件の木の子は100個までで、深い入れ子は400", async (harness) => {
-  const tags = (n: number) => Array.from({ length: n }, (_, i) => ({ type: "tag", tag: `t/${i}` }));
-  const created = await harness.send(
-    "POST",
-    "/api/smart-folders",
-    write("100", { type: "and", children: tags(100) }),
-  );
+contract("検索条件の上限: タグは80個まで、深い入れ子は400", async (harness) => {
+  const tags = (n: number) => Array.from({ length: n }, (_, i) => ({ kind: "tag", tag: `t/${i}` }));
+  const tagsQuery = (n: number) => ({ ...EMPTY_QUERY, tags: { all: tags(n), none: [] } });
+  const created = await harness.send("POST", "/api/smart-folders", write("80", tagsQuery(80)));
   assert.equal(created.status, 201);
-  const over = await harness.send(
-    "POST",
-    "/api/smart-folders",
-    write("101", { type: "and", children: tags(101) }),
-  );
+  const over = await harness.send("POST", "/api/smart-folders", write("81", tagsQuery(81)));
   assert.equal(over.status, 400);
 
   const deep = '{"type":"not","child":'.repeat(20000) + '{"type":"bookmarked"}' + "}".repeat(20000);
+  const queryJson = (extra: string) =>
+    JSON.stringify({ ...EMPTY_QUERY, extra: "EXTRA" }).replace('"EXTRA"', extra);
   for (const [method, path] of [
     ["POST", "/api/smart-folders"],
     ["PATCH", "/api/smart-folders/fav"],
   ] as const) {
     const body =
       method === "POST"
-        ? `{"name":"x","sort":null,"groupBy":null,"groupSort":null,"condition":{"type":"and","children":[${deep}]}}`
-        : `{"condition":{"type":"and","children":[${deep}]}}`;
+        ? `{"name":"x","sort":null,"groupBy":null,"groupSort":null,"query":${queryJson(deep)}}`
+        : `{"query":${queryJson(deep)}}`;
     const res = await harness.request(path, {
       method,
       headers: { "content-type": "application/json" },
@@ -237,22 +230,25 @@ contract("チップは100個まで。超えたら作品一覧も値一覧も400"
 });
 
 contract("更新は PATCH で、送った列だけを書き、ほかの列を巻き戻さない", async (harness) => {
-  const created = await create(harness, "元", { type: "and", children: [{ type: "bookmarked" }] });
+  const created = await create(harness, "元", { ...EMPTY_QUERY, bookmarked: true });
   // 別の画面での更新が先に入っていても、送らなかった列は巻き戻さない
-  await patch(harness, created.id, { name: "別タブで改名", sort: "title-asc" });
+  await patch(harness, created.id, {
+    name: "別タブで改名",
+    sort: { id: "title-asc", fixed: true },
+  });
 
-  const tag = { type: "and", children: [{ type: "tag", tag: "ASMR" }] };
-  const res = await patch(harness, created.id, { condition: tag });
+  const tag = tagQuery("ASMR");
+  const res = await patch(harness, created.id, { query: tag });
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body.condition, tag);
+  assert.deepEqual(res.body.query, tag);
   assert.equal(res.body.name, "別タブで改名");
-  assert.equal(res.body.sort, "title-asc");
+  assert.deepEqual(res.body.sort, { id: "title-asc", fixed: true });
   assert.equal(res.body.createdAt, created.createdAt);
   assert.equal(res.body.position, created.position);
 
   const inherit = await patch(harness, created.id, { sort: null });
   assert.equal(inherit.body.sort, null);
-  assert.deepEqual(inherit.body.condition, tag);
+  assert.deepEqual(inherit.body.query, tag);
 
   const grouped = await patch(harness, created.id, GROUPED);
   assert.equal(grouped.status, 200);
@@ -280,6 +276,12 @@ contract("更新は今の行に重ねた形を adapter の中で検証し、違�
 contract("PATCH は不正な本文を400、無い行を404で弾く", async (harness) => {
   const created = await create(harness, "雨");
   assert.equal((await patch(harness, created.id, { sort: "x" })).status, 400);
+  assert.equal((await patch(harness, created.id, { sort: { id: "added-desc" } })).status, 400);
+  assert.equal(
+    (await patch(harness, created.id, { sort: { id: "added-desc", fixed: 1 } })).status,
+    400,
+  );
+  assert.equal((await patch(harness, created.id, { query: { keyword: [] } })).status, 400);
   assert.equal((await patch(harness, "sf-nope", { name: "x" })).status, 404);
 });
 
@@ -290,7 +292,7 @@ contract(
     const rejected = await harness.send(
       "POST",
       "/api/smart-folders",
-      write("a", EMPTY_CONDITION, grouped),
+      write("a", EMPTY_QUERY, grouped),
     );
     assert.equal(rejected.status, 400);
     const plain = await create(harness, "なし");
@@ -299,7 +301,7 @@ contract(
     const withGroup = await harness.send<SmartFolder>(
       "POST",
       "/api/smart-folders",
-      write("年別", EMPTY_CONDITION, GROUPED),
+      write("年別", EMPTY_QUERY, GROUPED),
     );
     assert.equal(withGroup.status, 201);
     assert.equal((await patch(harness, withGroup.body.id, { groupBy: null })).status, 400);
@@ -310,29 +312,41 @@ contract(
   },
 );
 
-contract("条件の検証エラーはスキーマの文言を返す", async (harness) => {
-  const body = (condition: unknown) => write("x", condition);
+contract("検索条件の検証エラーはスキーマの文言を返す", async (harness) => {
+  const body = (query: unknown) => write("x", query);
   const empty = await harness.send(
     "POST",
     "/api/smart-folders",
-    body({ type: "or", children: [] }),
+    body({ ...EMPTY_QUERY, extra: { type: "or", children: [] } }),
   );
   assert.equal(empty.status, 400);
-  assert.equal(empty.body.error.message, "条件のルートは and にしてください");
-  const nested = { type: "and", children: [{ type: "or", children: [] }] };
-  const created = await harness.send("POST", "/api/smart-folders", body(nested));
-  assert.equal(created.body.error.message, "子の無い or は保存できません");
-  const patched = await harness.send("PATCH", "/api/smart-folders/fav", { condition: nested });
-  assert.equal(patched.body.error.message, "子の無い or は保存できません");
+  assert.equal(empty.body.error.message, "子の無い and・or は使えません");
+  const patched = await harness.send("PATCH", "/api/smart-folders/fav", {
+    query: { ...EMPTY_QUERY, extra: { type: "or", children: [] } },
+  });
+  assert.equal(patched.body.error.message, "子の無い and・or は使えません");
+  const conflict = await harness.send(
+    "POST",
+    "/api/smart-folders",
+    body({ ...EMPTY_QUERY, bookmarked: "yes" }),
+  );
+  assert.equal(conflict.status, 400);
   const shape = await harness.send("POST", "/api/smart-folders", body({ type: "nope" }));
   assert.equal(shape.status, 400);
   assert.equal(shape.body.error.message, "作成内容が不正です");
+  const fixedWithoutSort = await harness.send("POST", "/api/smart-folders", {
+    ...write("x"),
+    sort: { id: null, fixed: true },
+  });
+  assert.equal(fixedWithoutSort.status, 400);
 });
 
 contract("行の不変条件の違反は、違反の説明を400で返す", async (harness) => {
-  const res = await harness.send("PATCH", "/api/smart-folders/all", { sort: null });
+  const res = await harness.send("PATCH", "/api/smart-folders/all", {
+    query: { ...EMPTY_QUERY, bookmarked: true },
+  });
   assert.equal(res.status, 400);
-  assert.equal(res.body.error.message, "「すべて」の既定のソートは空にできません");
+  assert.equal(res.body.error.message, "「すべて」の条件は空のままにしてください");
   const pair = await harness.send("PATCH", "/api/smart-folders/fav", { groupSort: "count-desc" });
   assert.equal(pair.body.error.message, "ソートはグループ分けがあるときだけ指定します");
 });
@@ -340,8 +354,8 @@ contract("行の不変条件の違反は、違反の説明を400で返す", asyn
 contract("既定の行は自作と同じに変えられる", async (harness) => {
   const renamed = await patch(harness, "recent", {
     name: "最近",
-    condition: { type: "and", children: [{ type: "bookmarked" }] },
-    sort: "title-asc",
+    query: { ...EMPTY_QUERY, bookmarked: true },
+    sort: { id: "title-asc", fixed: false },
     ...GROUPED,
   });
   assert.equal(renamed.status, 200);
@@ -357,9 +371,9 @@ contract("既定の行は自作と同じに変えられる", async (harness) => 
 
 contract("「すべて」は並びだけ変えられ、名前の変更や削除は400", async (harness) => {
   assert.equal((await patch(harness, "all", { name: "全部" })).status, 400);
-  const sorted = await patch(harness, "all", { sort: "title-asc" });
+  const sorted = await patch(harness, "all", { sort: { id: "title-asc", fixed: false } });
   assert.equal(sorted.status, 200);
-  assert.equal(sorted.body.sort, "title-asc");
+  assert.deepEqual(sorted.body.sort, { id: "title-asc", fixed: false });
   assert.equal(sorted.body.name, "すべて");
 
   const del = await harness.request("/api/smart-folders/all", { method: "DELETE" });
@@ -433,8 +447,8 @@ contract("値一覧は groupSort の並びで返り、groupSort の省略は400"
 
 contract("作品一覧は条件・チップ・検索語・グループの値を AND で評価する", async (harness) => {
   const folder = await create(harness, "cv", {
-    type: "and",
-    children: [under("cv")],
+    ...EMPTY_QUERY,
+    tags: { all: [{ kind: "under", path: "cv" }], none: [] },
   });
   const works = await harness.json<WorksPage>(
     `/api/smart-folders/${folder.id}/works?sort=title-asc`,

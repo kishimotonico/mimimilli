@@ -1,9 +1,9 @@
 import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
-  conditionSchema,
   groupBySchema,
   groupSortIdSchema,
+  libraryQuerySchema,
   smartFolderNameSchema,
   smartFolderPositionSchema,
   smartFolderViolation,
@@ -384,8 +384,9 @@ export class UserWorkStateRepository {
       .values({
         id: folder.id,
         name: folder.name,
-        conditionJson: JSON.stringify(folder.condition),
-        sort: folder.sort,
+        queryJson: JSON.stringify(folder.query),
+        sort: folder.sort?.id ?? null,
+        sortFixed: folder.sort?.fixed ? 1 : 0,
         groupByJson: folder.groupBy === null ? null : JSON.stringify(folder.groupBy),
         groupSort: folder.groupSort,
         position: folder.position,
@@ -406,10 +407,10 @@ export class UserWorkStateRepository {
         .update(smartFolders)
         .set({
           ...(patch.name === undefined ? {} : { name: patch.name }),
-          ...(patch.condition === undefined
+          ...(patch.query === undefined ? {} : { queryJson: JSON.stringify(patch.query) }),
+          ...(patch.sort === undefined
             ? {}
-            : { conditionJson: JSON.stringify(patch.condition) }),
-          ...(patch.sort === undefined ? {} : { sort: patch.sort }),
+            : { sort: patch.sort?.id ?? null, sortFixed: patch.sort?.fixed ? 1 : 0 }),
           ...(patch.groupBy === undefined
             ? {}
             : { groupByJson: patch.groupBy === null ? null : JSON.stringify(patch.groupBy) }),
@@ -453,7 +454,7 @@ export class UserWorkStateRepository {
 
 const VIOLATION_COLUMNS = {
   name: "name",
-  condition: "condition_json",
+  query: "query_json",
   sort: "sort",
   groupBy: "group_by_json",
   groupSort: "group_sort",
@@ -494,22 +495,30 @@ function readSmartFolderRow(
   r: typeof smartFolders.$inferSelect,
 ): { row: SmartFolder } | { unreadable: UnreadableSmartFolderRow } {
   const name = readColumn("name", r.name, smartFolderNameSchema);
-  const condition = readJsonColumn("condition_json", r.conditionJson, conditionSchema);
-  const sort = readColumn("sort", r.sort, sortIdSchema.nullable());
+  const query = readJsonColumn("query_json", r.queryJson, libraryQuerySchema);
+  const sortId = readColumn("sort", r.sort, sortIdSchema.nullable());
+  const sort: ColumnRead<SmartFolder["sort"]> =
+    sortId.ok && sortId.value !== null
+      ? { ok: true, value: { id: sortId.value, fixed: r.sortFixed === 1 } }
+      : sortId.ok
+        ? r.sortFixed === 0
+          ? { ok: true, value: null }
+          : failed("sort_fixed", "ソートが無いのに固定されています")
+        : sortId;
   const groupBy =
     r.groupByJson === null
       ? ({ ok: true, value: null } as const)
       : readJsonColumn("group_by_json", r.groupByJson, groupBySchema);
   const groupSort = readColumn("group_sort", r.groupSort, groupSortIdSchema.nullable());
   const position = readColumn("position", r.position, smartFolderPositionSchema);
-  const problems = [name, condition, sort, groupBy, groupSort, position].flatMap((read) =>
+  const problems = [name, query, sort, groupBy, groupSort, position].flatMap((read) =>
     read.ok ? [] : [read.problem],
   );
-  if (name.ok && condition.ok && sort.ok && groupBy.ok && groupSort.ok && position.ok) {
+  if (name.ok && query.ok && sort.ok && groupBy.ok && groupSort.ok && position.ok) {
     const fields = {
       id: r.id,
       name: name.value,
-      condition: condition.value,
+      query: query.value,
       sort: sort.value,
       groupBy: groupBy.value,
       groupSort: groupSort.value,

@@ -4,18 +4,16 @@ import { test } from "node:test";
 import {
   ALL_SMART_FOLDER_ID,
   definitionOf,
-  EMPTY_CONDITION,
+  EMPTY_QUERY,
   findSmartFolderTemplate,
   smartFolderViolation,
-  type Condition,
   type SmartFolderViolation,
 } from "@mimimilli/shared";
-import { and, or } from "./helpers/conditionTree.ts";
 
 const base = {
   id: "sf-x",
   name: "x",
-  condition: EMPTY_CONDITION,
+  query: EMPTY_QUERY,
   sort: null,
   groupBy: null,
   groupSort: null,
@@ -38,20 +36,12 @@ test("グループ分けと値の並びは、どちらも持つか、どちら�
   );
 });
 
-test("保存できない条件の形は condition の違反になる", () => {
-  const bad: Condition[] = [and(or(or())), { type: "bookmarked" }];
-  for (const condition of bad) {
-    assert.equal(fieldOf(smartFolderViolation({ ...base, condition })), "condition");
-  }
-});
-
-test("「すべて」の形は、名前・空の条件・グループ分けなし・並びあり", () => {
+test("「すべて」の形は、名前・空の条件・グループ分けなし", () => {
   assert.equal(smartFolderViolation(all), null);
   assert.equal(fieldOf(smartFolderViolation({ ...all, name: "全部" })), "name");
-  assert.equal(fieldOf(smartFolderViolation({ ...all, sort: null })), "sort");
   assert.equal(
-    fieldOf(smartFolderViolation({ ...all, condition: and({ type: "hasError" }) })),
-    "condition",
+    fieldOf(smartFolderViolation({ ...all, query: { ...EMPTY_QUERY, error: true } })),
+    "query",
   );
   assert.equal(
     fieldOf(smartFolderViolation({ ...all, groupBy: { kind: "tag" }, groupSort: "count-desc" })),

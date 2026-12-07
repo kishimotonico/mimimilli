@@ -9,6 +9,7 @@ import {
 import type {
   GroupSortId,
   GroupValueItem,
+  PathCount,
   Condition,
   GroupBy,
   MissingWork,
@@ -25,6 +26,7 @@ import type {
 } from "../../adapter/condition.ts";
 import { worksOrderOf, type WorksOrder } from "../../core/worksQuery.ts";
 import { sortByRandomOrder } from "../../core/randomOrder.ts";
+import { buildPathCounts } from "../../core/groupValues.ts";
 import { yearBuckets } from "../../core/yearBuckets.ts";
 import { compileCondition } from "./conditionSql.ts";
 import type { CoverSnapshotInput } from "./coverSnapshot.ts";
@@ -552,6 +554,27 @@ export class WorkQueryRepository {
       compiled.bindings,
       ctx.timeZone,
     );
+  }
+
+  /** 条件に一致する作品のタグから、パスごとの作品数を求める */
+  groupPathCountsByCondition(query: ConditionGroupQuery, ctx: EvalContext): PathCount[] {
+    const compiled = compileCondition(query.condition, ctx);
+    const rows = this.db.sqlite
+      .query(
+        `SELECT works.id AS workId, tags.name AS name
+         ${WORKS_QUERY_FROM}
+         INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
+         INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
+         WHERE ${compiled.sql}`,
+      )
+      .all(...compiled.bindings) as Array<{ workId: string; name: string }>;
+    const tagsByWork = new Map<string, string[]>();
+    for (const { workId, name } of rows) {
+      const tags = tagsByWork.get(workId);
+      if (tags) tags.push(name);
+      else tagsByWork.set(workId, [name]);
+    }
+    return buildPathCounts(tagsByWork.values());
   }
 
   /** 条件ごとの一致件数を1回の走査で数える。入力と同じ順で返す */

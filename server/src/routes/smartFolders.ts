@@ -12,6 +12,7 @@ import { Hono } from "hono";
 import type { ZodError } from "zod";
 import {
   ALL_SMART_FOLDER_ID,
+  queryToCondition,
   showsCount,
   type SmartFolderCounts,
   smartFolderCreateSchema,
@@ -38,14 +39,14 @@ async function countFolders(adapter: DataAdapter, timeZone: string): Promise<Sma
   const targets = (await adapter.listSmartFolders()).filter(showsCount);
   if (targets.length === 0) return {};
   const counts = await adapter.countByConditions(
-    targets.map((folder) => folder.condition),
+    targets.map((folder) => queryToCondition(folder.query)),
     createEvalContext(timeZone),
   );
   return Object.fromEntries(targets.map((folder, i) => [folder.id, counts[i]!]));
 }
 
 /** 条件の検証エラーは、スキーマが返す文言（保存できない理由）をそのまま返す。それ以外は固定の文言 */
-function writeInvalidMessage(fallback: string): (error: ZodError) => string {
+export function writeInvalidMessage(fallback: string): (error: ZodError) => string {
   return (error) => error.issues.find((issue) => issue.code === "custom")?.message ?? fallback;
 }
 
@@ -56,7 +57,7 @@ function notFoundFolder(id: string): never {
 async function requireFolder(adapter: DataAdapter, id: string) {
   const row = await adapter.getSmartFolder(id);
   if (!row) notFoundFolder(id);
-  return { name: row.name, condition: row.condition, groupBy: row.groupBy };
+  return { name: row.name, condition: queryToCondition(row.query), groupBy: row.groupBy };
 }
 
 export function smartFoldersRoute(

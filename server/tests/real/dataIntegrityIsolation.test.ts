@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { eq } from "drizzle-orm";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
 import { Scanner } from "../../src/adapters/real/scanner.ts";
 import { createRealAdapter } from "../../src/adapters/real/index.ts";
@@ -171,8 +172,8 @@ test("HTTP smart folder は壊れた作品を除外する", async () => {
   const folder = user.insertSmartFolder({
     id: "sf-00000000-0000-4000-8000-000000000001",
     name: "タグ一致",
-    condition: { type: "and", children: [{ type: "tag", tag: "cv/正常" }] },
-    sort: "id-asc",
+    query: { ...EMPTY_QUERY, tags: { all: [{ kind: "tag", tag: "cv/正常" as never }], none: [] } },
+    sort: { id: "id-asc", fixed: false },
     groupBy: null,
     groupSort: null,
     createdAt: "2026-07-19T00:00:00.000Z",

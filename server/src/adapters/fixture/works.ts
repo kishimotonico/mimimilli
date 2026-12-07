@@ -39,6 +39,7 @@ import { validateResumeRequest } from "../../core/resumeValidation.ts";
 import { assertRegistrationAllowed } from "../../core/workRegistrationGuard.ts";
 import {
   countWorksByConditions,
+  groupPathCountsByCondition,
   groupWorksByCondition,
   queryWorkIdsByCondition,
   queryWorksByCondition,
@@ -196,6 +197,9 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
 
     async groupWorks(query, ctx) {
       return groupWorksByCondition(composeWorks(state), query, ctx);
+    },
+    async groupPathCounts(query, ctx) {
+      return groupPathCountsByCondition(composeWorks(state), query, ctx);
     },
 
     async countByConditions(conditions, ctx) {

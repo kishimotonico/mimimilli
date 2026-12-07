@@ -459,6 +459,13 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
 
 export const QUERY_FIELD_NAMES = Object.keys(QUERY_FIELDS) as QueryField[];
 
+/** どの欄も空（全作品） */
+export function isEmptyQuery(query: LibraryQuery): boolean {
+  return QUERY_FIELD_NAMES.every((field) =>
+    (QUERY_FIELDS[field] as QueryFieldDef<unknown>).isEmpty(query[field]),
+  );
+}
+
 const libraryQueryFieldsSchema = z.strictObject({
   keyword: QUERY_FIELDS.keyword.schema,
   tags: QUERY_FIELDS.tags.schema,

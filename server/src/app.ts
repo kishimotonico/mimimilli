@@ -20,6 +20,7 @@ import { RootReconfigurationWorkflow } from "./rootReconfiguration.ts";
 import type { ScanSession } from "./scanSession.ts";
 import { ScanJobManager } from "./scanJobManager.ts";
 import { settingsRoute } from "./routes/settings.ts";
+import { libraryRoute } from "./routes/library.ts";
 import { smartFoldersRoute } from "./routes/smartFolders.ts";
 import { tagPrefixesRoute } from "./routes/tagPrefixes.ts";
 import { worksRoute } from "./routes/works.ts";
@@ -98,6 +99,7 @@ export function createApp(adapter: DataAdapter, options: CreateAppOptions): App 
   api.route("/", worksRoute(adapter));
   api.route("/", tagPrefixesRoute(adapter));
   api.route("/", smartFoldersRoute(adapter, scanJobs.session.record, options.timeZone));
+  api.route("/", libraryRoute(adapter, scanJobs.session.record, options.timeZone));
   api.route("/", fsRoute(adapter));
   api.route("/", mediaRoute(adapter, options.media));
   api.route("/", dlsiteRoute(adapter, dlsiteJobs));

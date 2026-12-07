@@ -282,6 +282,10 @@ export function createWorkMethods(deps: {
       return query.groupWorksByCondition(groupQuery, ctx);
     },
 
+    async groupPathCounts(groupQuery: ConditionGroupQuery, ctx: EvalContext) {
+      return query.groupPathCountsByCondition(groupQuery, ctx);
+    },
+
     async countByConditions(conditions: Condition[], ctx: EvalContext) {
       return query.countByConditions(conditions, ctx);
     },

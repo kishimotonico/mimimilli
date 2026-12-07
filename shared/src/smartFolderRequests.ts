@@ -41,7 +41,7 @@ const worksSelectionShape = {
   seed: z.coerce.number().int().min(0).max(MAX_RANDOM_SEED).optional(),
 };
 
-const randomNeedsSeed = {
+export const randomNeedsSeed = {
   check: (query: { sort: string; seed?: number | undefined }) =>
     query.sort !== "random" || query.seed !== undefined,
   params: { message: "sort=random には seed が必要です", path: ["seed"] },
