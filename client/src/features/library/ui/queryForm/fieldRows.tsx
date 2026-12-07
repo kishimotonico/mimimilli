@@ -100,7 +100,7 @@ export function DurationFormRow({
     />
   );
   return (
-    <div className="mll-qf__len" data-invalid={invalid || undefined}>
+    <div className="mll-qf__len">
       {input("下限", min, setMin)}
       <span>〜</span>
       {input("上限", max, setMax)}

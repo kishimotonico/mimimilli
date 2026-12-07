@@ -62,6 +62,8 @@ interface PopoverInternals {
 
 export interface MotionPopoverHandle {
   open: boolean;
+  /** 中身の id。引き金の aria-controls に付ける（ダイアログの focus-trap が、portal された中身を内側として辿れる） */
+  contentId: string | undefined;
   /** フォーカスを戻し先へ移してから閉じる */
   closeAndReturn: () => void;
   /** initialFocusEl の要素へフォーカスを移す */
@@ -140,6 +142,7 @@ export function useMotionPopover({
 
   return {
     open,
+    contentId: popover.getContentProps().id,
     closeAndReturn() {
       if (!open) return;
       resolveReturnTarget()?.focus({ preventScroll: true });

@@ -74,7 +74,6 @@
 
 /* 値のボタン・長さ・2つのボタンは、高さ 28px・同じ枠と角丸で幅 140px にそろえる */
 .mll-qf__vb,
-.mll-qf__len,
 .mll-toggle {
   box-sizing: border-box;
   width: 140px;
@@ -113,23 +112,27 @@
 .mll-qf__vb-caret {
   flex: none;
   margin-left: auto;
-  color: var(--ink-2);
+  color: var(--ink-1);
 }
 
 .mll-qf__len {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 4px;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 140px;
+  height: 28px;
   color: var(--ink-1);
 }
 .mll-qf__len input {
   flex: 1 1 0;
+  box-sizing: border-box;
   min-width: 0;
   height: 100%;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-1);
   color: var(--ink-0);
   font-family: var(--font-mono);
   font-size: var(--fs-body);
@@ -140,15 +143,15 @@
   color: var(--ink-3);
   font-family: var(--font-jp);
 }
-.mll-qf__len:focus-within {
+.mll-qf__len input:focus {
   border-color: var(--acc-line);
   box-shadow: 0 0 0 2px var(--acc-soft);
 }
-.mll-qf__len[data-invalid="true"],
+.mll-qf__len input[aria-invalid="true"],
 .mll-toggle[data-invalid="true"] {
   border-color: var(--state-danger);
 }
-.mll-qf__len[data-invalid="true"]:focus-within {
+.mll-qf__len input[aria-invalid="true"]:focus {
   border-color: var(--state-danger);
   box-shadow: none;
 }

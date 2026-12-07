@@ -46,6 +46,8 @@ interface FieldPopoverOptions {
 export interface FieldPopover {
   open: boolean;
   triggerId: string;
+  /** 開いているポップオーバーの中身の id（引き金の aria-controls） */
+  contentId: string | undefined;
   /** トリガーを押したとき。開いていれば閉じる（確定して）、閉じていれば開く */
   toggle: () => void;
   /** 下書きを効かせず・記録せずに閉じる */
@@ -167,5 +169,12 @@ export function useFieldPopover({
     </MotionPopoverRoot>
   );
 
-  return { open, triggerId, toggle: () => (open ? finish() : begin()), abandon, popup };
+  return {
+    open,
+    triggerId,
+    contentId: popover.contentId,
+    toggle: () => (open ? finish() : begin()),
+    abandon,
+    popup,
+  };
 }

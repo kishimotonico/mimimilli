@@ -71,6 +71,7 @@ export default function TagChip({
     removeLabel: `${text}を解除`,
     trigger: {
       id: triggerId,
+      controls: popover.contentId,
       label: `${text}（同じ prefix のタグへ置き換える）`,
       onClick: () => {
         setScopeQuery(removeChip(query, chip));

@@ -7,6 +7,7 @@ import {
   withDraftQuery,
   type ResolvedLibraryView,
 } from "../../../entities/library/resolveLibraryView";
+import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import Button from "../../../shared/ui/Button";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
@@ -54,7 +55,14 @@ export default function QueryFilterModal({
   const titleId = useId();
 
   const group = selectedValue ? { by: selectedValue.groupBy, value: selectedValue.value } : null;
-  const count = useDraftCount(draft, group);
+  const count = useDraftCount(
+    draft,
+    group,
+    view.kind === "value-list"
+      ? { groupBy: view.groupBy, groupSort: view.groupSort, definition: view.folder.query }
+      : null,
+  );
+  const countUnit = view.kind === "value-list" ? getGroupByLabel(view.groupBy, tagPrefixes) : null;
   const draftView = useMemo(() => withDraftQuery(view, draft), [view, draft]);
   const getDraftView = useCallback(() => draftView, [draftView]);
   const openSaveDialog = useOpenSaveDialog(getDraftView);
@@ -100,8 +108,6 @@ export default function QueryFilterModal({
       size={480}
       height="short"
       labelledBy={titleId}
-      // 日付の選択肢（入力を持つポップオーバー）をモーダルの中から開く。閉じ込めると、その入力にフォーカスできない
-      trapFocus={false}
       initialFocusEl={() =>
         bodyRef.current?.querySelector<HTMLElement>(".mll-tagband__addtag") ?? null
       }
@@ -124,6 +130,7 @@ export default function QueryFilterModal({
       </div>
       <div className="mll-dlg-f mll-qf-foot">
         <span className="mll-qf__count" data-stale={count.stale || undefined}>
+          {countUnit !== null && `${countUnit} `}
           {count.total === undefined ? "—" : count.total} 件
         </span>
         <Button type="button" variant="quiet" size="sm" onClick={onClose}>
@@ -136,8 +143,7 @@ export default function QueryFilterModal({
             size="sm"
             disabled={!valid}
             onClick={() => {
-              openSaveDialog();
-              onClose();
+              if (openSaveDialog()) onClose();
             }}
           >
             {saveLabel}

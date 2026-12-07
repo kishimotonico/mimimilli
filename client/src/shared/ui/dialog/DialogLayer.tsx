@@ -21,11 +21,6 @@ export interface DialogLayerProps {
   fallbackFocus?: () => HTMLElement | null;
   /** backdrop で閉じてよいか。保存中などの条件を差し込む */
   canBackdropClose?: () => boolean;
-  /**
-   * フォーカスをダイアログの中に閉じ込めるか。ダイアログの中から開く、入力を持つポップオーバー（ダイアログの外へ portal される）を使うときは、
-   * 閉じ込めるとポップオーバーの入力にフォーカスできない。その場合だけ false にする
-   */
-  trapFocus?: boolean;
   motionKind?: "dialog" | "lightbox";
   contentClassName?: string;
   children: ReactNode;
@@ -47,7 +42,6 @@ export default function DialogLayer({
   initialFocusEl,
   fallbackFocus,
   canBackdropClose,
-  trapFocus = true,
   motionKind = "dialog",
   contentClassName,
   children,
@@ -81,7 +75,6 @@ export default function DialogLayer({
   const dialog = useDialog({
     open: isPresent,
     role,
-    trapFocus,
     onOpenChange: (details) => {
       if (!details.open) onClose();
     },

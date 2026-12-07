@@ -14,12 +14,9 @@ import {
   type TagTerm,
 } from "@mimimilli/shared";
 import { queryChips, removeChip } from "../../../../entities/library/queryChips";
-import {
-  placeTagTerm,
-  replaceTagTerm,
-  type TagSide,
-} from "../../../../entities/library/model/queryEdits";
+import { placeTagTerm, replaceTagTerm } from "../../../../entities/library/model/queryEdits";
 import { tagPrefixTextColor } from "../../../../entities/work/tagPrefixColor";
+import { useToast } from "../../../../shared/ui/useToast";
 import { I } from "../../../../shared/ui/Icon";
 import TagText from "../../../../shared/ui/TagText";
 import { FORM_ROW_LABELS, QUERY_FORM_ROWS, type FormRowField } from "./queryFormRows";
@@ -82,7 +79,12 @@ export default function QueryForm({
 }: QueryFormProps) {
   const queryRef = useRef(query);
   queryRef.current = query;
+  const toast = useToast();
   const [invalidRows, setInvalidRows] = useState<ReadonlySet<string>>(new Set());
+  const setInvalid = useCallback(
+    (id: string, invalid: boolean) => setInvalidRows((current) => toggled(current, id, invalid)),
+    [],
+  );
   useEffect(() => onValidityChange(invalidRows.size === 0), [invalidRows, onValidityChange]);
 
   const setField = useCallback(
@@ -96,11 +98,14 @@ export default function QueryForm({
     [onQueryChange],
   );
 
-  const setTags = (result: ReturnType<typeof tryNormalizeQuery>): ApplyResult => {
-    if (!result.ok) return { ok: false, message: result.message };
+  // タグの操作の失敗（上限など）は、バーと同じくトーストで知らせる
+  const setTags = (result: ReturnType<typeof tryNormalizeQuery>) => {
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
     queryRef.current = result.query;
     onQueryChange(result.query);
-    return { ok: true };
   };
 
   const tagChips = queryChips(query).filter(
@@ -135,7 +140,7 @@ export default function QueryForm({
           query={query}
           disabled={disabled}
           setField={setField}
-          setInvalid={(id, invalid) => setInvalidRows((current) => toggled(current, id, invalid))}
+          setInvalid={setInvalid}
         />
       ))}
       <Row label={FORM_ROW_LABELS.tags}>
@@ -150,10 +155,8 @@ export default function QueryForm({
               tagPrefixes={tagPrefixes}
               query={query}
               definition={savedQuery}
-              onRemove={() => onQueryChange(removeChip(query, chip))}
-              onReplace={(from, to) =>
-                setTags(tryNormalizeQuery(replaceTagTermQuery(query, from, to)))
-              }
+              onRemove={() => setTags(tryNormalizeQuery(removeChip(query, chip)))}
+              onReplace={(from, to) => setTags(replaceTagTerm(query, from, to))}
             />
           ))}
           <AddTagButton
@@ -172,7 +175,7 @@ export default function QueryForm({
           query={query}
           disabled={disabled}
           setField={setField}
-          setInvalid={(id, invalid) => setInvalidRows((current) => toggled(current, id, invalid))}
+          setInvalid={setInvalid}
         />
       ))}
       {query.extra !== null && (
@@ -181,21 +184,12 @@ export default function QueryForm({
           query={query}
           disabled={disabled}
           setField={setField}
-          setInvalid={() => {}}
+          setInvalid={setInvalid}
         />
       )}
       {footer}
     </div>
   );
-}
-
-function replaceTagTermQuery(
-  query: LibraryQuery,
-  from: { side: TagSide; term: TagTerm },
-  to: TagTerm,
-): LibraryQuery {
-  const result = replaceTagTerm(query, from, to);
-  return result.ok ? result.query : query;
 }
 
 const termKeyOf = (term: TagTerm): string =>

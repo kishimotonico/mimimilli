@@ -4,7 +4,6 @@ import DateChoiceList from "../../../../entities/library/ui/chipEditors/DateChoi
 import type { DateValue } from "../../../../entities/library/ui/chipEditors/dateChoices";
 import { useFieldPopover } from "../../../../entities/library/ui/chipEditors/useFieldPopover";
 import { QUERY_FIELD_UI } from "../../../../entities/library/queryFields";
-import { I } from "../../../../shared/ui/Icon";
 import type { FormRowProps } from "./types";
 
 /** 値のボタンに出す文言（チップの値と同じ。頭の種類は除く）。空のときは空 */
@@ -53,12 +52,15 @@ export default function DateFormRow<K extends "added" | "lastPlayed">({
         aria-label={QUERY_FIELD_UI[field].label}
         aria-haspopup="dialog"
         aria-expanded={popover.open}
+        aria-controls={popover.open ? popover.contentId : undefined}
         data-open={popover.open || undefined}
         disabled={disabled}
         onClick={popover.toggle}
       >
         <span className="mll-qf__vb-text">{valueText(field, value as DateValue | null)}</span>
-        <I.chevD size={12} className="mll-qf__vb-caret" />
+        <span className="mll-qf__vb-caret" aria-hidden="true">
+          ▾
+        </span>
       </button>
       {popover.popup}
     </>

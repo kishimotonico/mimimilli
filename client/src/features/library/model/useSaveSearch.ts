@@ -25,24 +25,25 @@ export interface SaveSearchActions {
   /** 「戻す」。条件とこのページのソートを保存どおりにする（履歴を積む） */
   reset: () => void;
   /** 「検索を保存」「別名で保存」。名前を入れるダイアログを開く */
-  openSaveDialog: () => void;
+  openSaveDialog: () => boolean;
   /** 「〇〇を上書き」。成功したらトーストの「元に戻す」で上書き前へ戻せる */
   overwrite: () => Promise<void>;
 }
 
-/** 「検索を保存」「別名で保存」。名前を入れるダイアログを開く */
-export function useOpenSaveDialog(getView: () => ResolvedLibraryView | null): () => void {
+/** 「検索を保存」「別名で保存」。名前を入れるダイアログを開く。開けたかを返す（保存の下書きが通らないときはトーストだけ） */
+export function useOpenSaveDialog(getView: () => ResolvedLibraryView | null): () => boolean {
   const setDialog = useSetAtom(smartFolderDialogAtom);
   const toast = useToast();
   return useCallback(() => {
     const view = getView();
-    if (!view) return;
+    if (!view) return false;
     const saved = savedQueryOf(view);
     if (!saved.ok) {
       toast.show({ message: saved.message, variant: "error" });
-      return;
+      return false;
     }
     setDialog(saveDialogTarget(view));
+    return true;
   }, [getView, setDialog, toast]);
 }
 

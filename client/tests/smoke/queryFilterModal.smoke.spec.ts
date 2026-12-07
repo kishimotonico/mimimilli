@@ -19,7 +19,7 @@ test("モーダルの件数は、適用後の一覧の件数と一致する", as
   await dialog.getByRole("button", { name: "適用" }).click();
 
   await expect(page.getByRole("dialog", { name: "絞り込み" })).toHaveCount(0);
-  await expect(page.locator(".mll-tagband").getByText(/^\s*\d+\s*件/)).toContainText(modalCount);
+  await expect(page.locator(".mll-tagband__count")).toContainText(modalCount);
   assertNoErrors(tracker);
 });
 
@@ -57,3 +57,26 @@ for (const width of [400, 1100]) {
     assertNoErrors(tracker);
   });
 }
+
+test("Tab・Shift+Tab を押し続けても、フォーカスはモーダルの中を回り、モーダルは開いたまま", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await page.goto("/library/all");
+  await page.getByRole("button", { name: "条件", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  await expect(dialog).toBeVisible();
+
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let step = 0; step < 30; step += 1) {
+      await page.keyboard.press(key);
+      const inside = await page.evaluate(
+        () => document.activeElement?.closest("[role=dialog]") !== null,
+      );
+      expect(inside).toBe(true);
+    }
+  }
+  await expect(dialog).toBeVisible();
+  assertNoErrors(tracker);
+});

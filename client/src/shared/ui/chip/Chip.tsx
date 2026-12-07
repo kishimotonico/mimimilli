@@ -28,7 +28,14 @@ interface ChipProps {
   /** ポップオーバーが開いている間（枠を `--acc` にする）。開く側が付ける */
   open?: boolean;
   /** 本文を押すポップオーバーのトリガーにする。id はポップオーバーの結びに使う */
-  trigger?: { id: string; label: string; onClick: () => void; caret?: boolean };
+  trigger?: {
+    id: string;
+    label: string;
+    onClick: () => void;
+    caret?: boolean;
+    /** 開いているポップオーバーの中身の id */
+    controls?: string;
+  };
   onRemove: () => void;
   removeLabel: string;
   children: ReactNode;
@@ -108,6 +115,7 @@ export default function Chip({
       aria-label={trigger.label}
       aria-haspopup="dialog"
       aria-expanded={open}
+      aria-controls={open ? trigger.controls : undefined}
       onClick={trigger.onClick}
     >
       {children}

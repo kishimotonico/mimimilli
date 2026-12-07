@@ -8,7 +8,7 @@ import { useFieldPopover } from "./useFieldPopover";
 interface ChipEditorState {
   open: boolean;
   /** チップの本文（Chip の trigger）に渡す */
-  trigger: { id: string; onClick: () => void };
+  trigger: { id: string; controls: string | undefined; onClick: () => void };
   /** チップのそばに置くポップオーバー */
   popup: ReactNode;
   /** 下書きを効かせず・記録せずに閉じる。開いているチップの × で外すときに使う（外すのは1手だけにする） */
@@ -62,7 +62,7 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
   });
   return {
     open: popover.open,
-    trigger: { id: popover.triggerId, onClick: popover.toggle },
+    trigger: { id: popover.triggerId, controls: popover.contentId, onClick: popover.toggle },
     popup: popover.popup,
     abandon: popover.abandon,
   };

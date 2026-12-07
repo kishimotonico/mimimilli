@@ -4,16 +4,16 @@ import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_QUERY, type LibraryQuery } from "@mimimilli/shared";
+import { EMPTY_QUERY, japaneseSortKey, type LibraryQuery } from "@mimimilli/shared";
 import LibraryView from "../../src/features/library/ui/LibraryView";
 import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { RECENT_VALUES_STORAGE_KEY } from "../../src/entities/library/recentValues";
 import { smartFolderDialogAtom } from "../../src/features/library/model/atoms";
-import { mockApi } from "../helpers/api";
+import { groupsQueryOf, mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
-import { buildWorkListItem, buildWorksPage } from "../helpers/builders";
+import { buildGroupValueItem, buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
 
@@ -31,7 +31,14 @@ function renderLibrary(
     appShellRoutes({
       "POST /api/library/works": () =>
         buildWorksPage([buildWorkListItem({ id: "a", title: "作品a" })]),
-      "POST /api/library/groups": [],
+      "POST /api/library/groups": (request) => {
+        const groupBy = groupsQueryOf(request).groupBy;
+        if (groupBy === "tag") return { items: [], paths: [] };
+        const bookmarked = (request.body as { query?: LibraryQuery }).query?.bookmarked === true;
+        return (bookmarked ? ["藤田茜"] : ["藤田茜", "霧島レイ", "青木みお"]).map((value) =>
+          buildGroupValueItem({ value, sortKey: japaneseSortKey(value), count: 2 }),
+        );
+      },
     }),
   );
   const store = createStore();
@@ -85,6 +92,9 @@ describe("条件のモーダル", () => {
     // 追加日: 値のボタンから日付の選択肢（チップと同じ）を開き、日数を入れて Enter
     await userEvent.click(within(dialog).getByRole("button", { name: "追加日" }));
     const days = await screen.findByRole("textbox", { name: "日以内の日数" });
+    // 日付のポップオーバーはモーダルの外へ portal されるが、引き金の aria-controls でモーダルの内側として扱われ、入力にフォーカスできる
+    expect(within(dialog).getByRole("button", { name: "追加日" })).toHaveAttribute("aria-controls");
+    await waitFor(() => expect(days).toHaveFocus());
     await userEvent.type(days, "7");
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "日以内の日数" })).toBeNull());
@@ -227,5 +237,24 @@ describe("条件のモーダル", () => {
     expect(target).toMatchObject({ kind: "save", draft: { query: { bookmarked: true } } });
     expect(routeQuery(store)).toBeNull();
     expect(pendingWrites(store)).toEqual([]);
+  });
+});
+
+describe("条件のモーダル（値一覧）", () => {
+  it("値一覧で開くと、足元の件数はバーと同じ単位（値の数）で、下書きで数え直す", async () => {
+    renderLibrary({ folderId: "by-cv" });
+    const dialog = await openModal();
+    const count = dialog.querySelector(".mll-qf__count")!;
+    await waitFor(() => expect(count).toHaveTextContent(/3 件/));
+    expect(count.textContent).toMatch(/\S+\s3 件/);
+
+    await userEvent.click(
+      within(within(dialog).getByRole("radiogroup", { name: "お気に入り" })).getByRole("radio", {
+        name: "あり",
+      }),
+    );
+
+    await waitFor(() => expect(count).toHaveTextContent(/1 件/));
+    expect(count.textContent).toMatch(/\S+\s1 件/);
   });
 });
