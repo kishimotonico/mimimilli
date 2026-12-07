@@ -8,7 +8,7 @@ import {
   type TagPrefix,
 } from "@mimimilli/shared";
 import {
-  buildGroupByRows,
+  buildFilterGroupByRows,
   getGroupByLabel,
 } from "../../../entities/library/smartFolderDefinitions";
 import { MENU_LABEL_CLASS } from "../../../shared/ui/menu/menuStyles";
@@ -126,7 +126,7 @@ export default function FilterChipAddButton({
               aria-label="絞り込みの種類"
               className="max-h-[260px] overflow-y-auto"
             >
-              {buildGroupByRows(tagPrefixes).map(({ groupBy, name }) => {
+              {buildFilterGroupByRows(tagPrefixes).map(({ groupBy, name }) => {
                 const key = groupByKey(groupBy);
                 return (
                   <button

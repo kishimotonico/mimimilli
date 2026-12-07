@@ -17,7 +17,7 @@ import { defaultSmartFolders } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
 import { createTestQueryClient } from "../helpers/render";
 
-const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
+const FOLDER_WORKS_ROUTE = "POST /api/library/works";
 
 function worksView(patch: Partial<LibraryRoute> = {}) {
   const library: LibraryRoute = { ...createInitialAppRoute().library, seed: 42_195, ...patch };

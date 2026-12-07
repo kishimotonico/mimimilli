@@ -33,7 +33,7 @@ import {
 } from "../helpers/builders";
 import { createTestQueryClient } from "../helpers/render";
 
-const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
+const FOLDER_WORKS_ROUTE = "POST /api/library/works";
 
 interface Scenario {
   view: ResolvedLibraryView;

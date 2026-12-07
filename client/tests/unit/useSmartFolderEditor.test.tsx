@@ -5,6 +5,7 @@ import { createStore, Provider } from "jotai";
 import { describe, expect, it, vi } from "vitest";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { appRouteAtom, openFocusModeAtom } from "../../src/entities/navigation/model/appRouteStore";
+import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
 import { toastRequests } from "../helpers/toasts";
@@ -12,7 +13,6 @@ import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
 import { nts } from "../helpers/tag";
 import { EMPTY_QUERY } from "@mimimilli/shared";
-import { queryOfCondition } from "../../src/entities/library/queryCondition";
 import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
 import { createTestQueryClient } from "../helpers/render";
 
@@ -107,54 +107,37 @@ describe("作成・既定から追加", () => {
   });
 });
 
-describe("同じ ID の作り直し", () => {
+describe("作品・値の一覧のキャッシュ", () => {
   const listKeys = [
-    SMART_FOLDER_QUERY_KEYS.works("fav", { sort: "added-desc" }),
-    SMART_FOLDER_QUERY_KEYS.groups("fav", "tag", {}),
+    LIBRARY_QUERY_KEYS.works({ sort: "added-desc" }),
+    LIBRARY_QUERY_KEYS.groups({ groupBy: { kind: "tag" } }),
   ];
   const seed = () => {
     for (const key of listKeys) queryClient.setQueryData(key, []);
   };
-  const cached = () => listKeys.map((key) => queryClient.getQueryState(key) !== undefined);
-
-  it("既定から追加すると、同じ ID の作品・値の一覧のキャッシュを捨てる（前の作品を再取得の間も見せない）", async () => {
-    mockApi({ "POST /api/smart-folders": () => ({ ...userFolder, id: "fav" }) });
-    const editor = setup();
-    seed();
-    queryClient.setQueryData(SMART_FOLDER_QUERY_KEYS.works("sf-other", {}), []);
-
-    await editor.addFromTemplate("fav");
-
-    expect(cached()).toEqual([false, false]);
-    expect(queryClient.getQueryState(SMART_FOLDER_QUERY_KEYS.works("sf-other", {}))).toBeDefined();
-  });
-
-  it("行を開く前にキャッシュを捨てる", async () => {
-    mockApi({ "POST /api/smart-folders": () => ({ ...userFolder, id: "fav" }) });
-    const editor = setup();
-    seed();
-    seedLibraryRoute(store, { folderId: "all" });
-    let cachedWhenOpened: boolean[] = [];
-    store.sub(libraryRouteAtom, () => {
-      if (store.get(libraryRouteAtom).folderId === "fav") cachedWhenOpened = cached();
+  const untouched = () =>
+    listKeys.every((key) => {
+      const state = queryClient.getQueryState(key);
+      return state !== undefined && !state.isInvalidated;
     });
 
-    await editor.addFromTemplate("fav");
-
-    expect(cachedWhenOpened).toEqual([false, false]);
-  });
-
-  it("元に戻すと、同じ ID の作品・値の一覧のキャッシュを捨てる", async () => {
+  it("作成・既定から追加・元に戻す・定義の更新は、作品・値の一覧のキャッシュに触らない（キーは本文で決まり、同じ ID の作り直しでも前の作品は出ない）", async () => {
     mockApi({
-      "DELETE /api/smart-folders/:id": apiNoContent(),
       "POST /api/smart-folders": () => ({ ...userFolder, id: "fav" }),
+      "DELETE /api/smart-folders/:id": apiNoContent(),
+      "PATCH /api/smart-folders/:id": () => ({ ...userFolder }),
     });
     const editor = setup();
-    await editor.remove({ ...userFolder, id: "fav" });
     seed();
 
-    toasts()[0]!.onAction!();
-    await vi.waitFor(() => expect(cached()).toEqual([false, false]));
+    await editor.addFromTemplate("fav");
+    await editor.patch(USER_ID, write);
+    await editor.remove({ ...userFolder, id: "fav" });
+    toasts().at(-1)!.onAction!();
+    await vi.waitFor(() => expect(invalidated.length).toBeGreaterThan(0));
+
+    expect(untouched()).toBe(true);
+    expect(invalidated.every((key) => key[0] === "smartFolders")).toBe(true);
   });
 });
 
@@ -305,36 +288,27 @@ describe("保存のあとの行き先（保存を始めたときの route から
 });
 
 describe("定義の更新（全項目）", () => {
-  it("保存できたら一覧のあと、そのフォルダーの作品と値の一覧だけ取り直す", async () => {
+  it("保存できたら定義の一覧だけ取り直す", async () => {
     mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...userFolder }) });
     const editor = setup();
 
     expect(await editor.patch(USER_ID, write)).toBe(true);
 
-    expect(invalidated).toEqual([
-      SMART_FOLDER_QUERY_KEYS.all(),
-      SMART_FOLDER_QUERY_KEYS.folderWorks(USER_ID),
-      SMART_FOLDER_QUERY_KEYS.folderGroups(USER_ID),
-    ]);
+    expect(invalidated).toEqual([SMART_FOLDER_QUERY_KEYS.all()]);
   });
 
-  it("無効化されるのは保存したフォルダーの作品・値の一覧だけで、ほかのフォルダーの一覧は残る", async () => {
+  it("作品・値の一覧のキャッシュは無効化しない（キーが本文で決まるので、古い定義の一覧は使われない）", async () => {
     mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...userFolder }) });
     const editor = setup();
-    const own = [
-      SMART_FOLDER_QUERY_KEYS.works(USER_ID, { sort: "added-desc" }),
-      SMART_FOLDER_QUERY_KEYS.groups(USER_ID, "prefix:cv", {}),
+    const keys = [
+      LIBRARY_QUERY_KEYS.works({ sort: "added-desc" }),
+      LIBRARY_QUERY_KEYS.groups({ groupBy: { kind: "prefix", prefix: "cv" } }),
     ];
-    const other = [
-      SMART_FOLDER_QUERY_KEYS.works("sf-other", { sort: "added-desc" }),
-      SMART_FOLDER_QUERY_KEYS.groups("sf-other", "prefix:cv", {}),
-    ];
-    for (const key of [...own, ...other]) queryClient.setQueryData(key, []);
+    for (const key of keys) queryClient.setQueryData(key, []);
 
     await editor.patch(USER_ID, write);
 
-    for (const key of own) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
-    for (const key of other) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
+    for (const key of keys) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
   });
 
   it("404 でもトーストを出して一覧を取り直す。作品・値の一覧は取り直さない", async () => {
@@ -413,7 +387,7 @@ describe("既定のソートの保存", () => {
 });
 
 describe("条件だけの更新（検索の上書き・取り消し）", () => {
-  it("条件と指定した項目だけを condition へ送り、そのフォルダーの作品・値の一覧を取り直す", async () => {
+  it("検索条件と指定した項目だけを query へ送り、定義の一覧を取り直す", async () => {
     const api = mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...userFolder }) });
     const editor = setup();
     const change = { query: write.query, sort: sortOf("title-desc") };
@@ -421,17 +395,13 @@ describe("条件だけの更新（検索の上書き・取り消し）", () => {
     expect(await editor.patch(USER_ID, change)).toBe(true);
 
     expect(api.requestsTo("PATCH /api/smart-folders/:id")[0]!.body).toEqual(change);
-    expect(invalidated).toEqual([
-      SMART_FOLDER_QUERY_KEYS.all(),
-      SMART_FOLDER_QUERY_KEYS.folderWorks(USER_ID),
-      SMART_FOLDER_QUERY_KEYS.folderGroups(USER_ID),
-    ]);
+    expect(invalidated).toEqual([SMART_FOLDER_QUERY_KEYS.all()]);
   });
 
   it("応答の行（上書き後の条件）を、一覧の再取得が失敗する前に一覧のキャッシュへ反映する", async () => {
     const overwritten = {
       ...userFolder,
-      query: queryOfCondition({ type: "and", children: [{ type: "bookmarked" }] }),
+      query: { ...EMPTY_QUERY, bookmarked: true },
     };
     mockApi({ "PATCH /api/smart-folders/:id": () => overwritten });
     const editor = setup();

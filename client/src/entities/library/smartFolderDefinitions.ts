@@ -2,16 +2,13 @@
 // ラベルは tag_prefixes の定義から引く（ADR-0005）。
 
 import {
-  isEmptyQuery,
-  queryToCondition,
   resolveTagPrefix,
-  singlePredicateType,
   type GroupBy,
-  type PredicateType,
   type SmartFolder,
   type TagPrefix,
 } from "@mimimilli/shared";
 import type { IconName } from "../../shared/ui/Icon";
+import { folderShape, type FolderShape } from "./folderShape";
 
 export function getGroupByLabel(groupBy: GroupBy, tagPrefixes: readonly TagPrefix[] = []): string {
   switch (groupBy.kind) {
@@ -43,21 +40,21 @@ export function getGroupByIcon(groupBy: GroupBy): IconName {
   }
 }
 
-const PREDICATE_FOLDER_ICONS: Partial<Record<PredicateType, IconName>> = {
+const SINGLE_FIELD_ICONS = {
   bookmarked: "star",
-  hasError: "err",
-  played: "clock",
+  error: "err",
+  lastPlayed: "clock",
   added: "add",
-};
+} as const satisfies Record<Extract<FolderShape, { kind: "single" }>["field"], IconName>;
 
 type IconSubject = Pick<SmartFolder, "query" | "sort" | "groupBy">;
 
 /** グループ分けのあるフォルダーはそのグループ分けから、ないものは条件の形から引く。条件が空なら「すべて」と同じで、並びがランダムのときだけランダム */
 export function getSmartFolderIcon(folder: IconSubject): IconName {
   if (folder.groupBy !== null) return getGroupByIcon(folder.groupBy);
-  if (isEmptyQuery(folder.query)) return folder.sort?.id === "random" ? "shuffle" : "grid";
-  const type = singlePredicateType(queryToCondition(folder.query));
-  return (type && PREDICATE_FOLDER_ICONS[type]) ?? "funnel";
+  const shape = folderShape(folder.query);
+  if (shape.kind === "all") return folder.sort?.id === "random" ? "shuffle" : "grid";
+  return shape.kind === "single" ? SINGLE_FIELD_ICONS[shape.field] : "funnel";
 }
 
 interface GroupByRow {
@@ -80,4 +77,9 @@ export function buildGroupByRows(
     { kind: "addedYear" },
   ];
   return groupBys.map((groupBy) => ({ groupBy, name: getGroupByLabel(groupBy, tagPrefixes) }));
+}
+
+/** 「＋絞り込み」のグループ分け選択の行。追加年はタグにならないので、追加年を除く */
+export function buildFilterGroupByRows(tagPrefixes: readonly TagPrefix[]): GroupByRow[] {
+  return buildGroupByRows(tagPrefixes).filter((row) => row.groupBy.kind !== "addedYear");
 }

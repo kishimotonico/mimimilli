@@ -4,8 +4,6 @@
 import {
   ALL_SMART_FOLDER_ID,
   INITIAL_SORT,
-  queryToCondition,
-  type Condition,
   type GroupBy,
   type GroupSortId,
   type NormalizedTag,
@@ -22,7 +20,6 @@ export type LibraryViewRoute = Pick<
 
 interface ResolvedBase {
   folder: SmartFolder;
-  condition: Condition;
   selectedTags: NormalizedTag[];
   q: string;
 }
@@ -72,14 +69,12 @@ export function resolveLibraryView(
   const folder = folders.find((item) => item.id === library.folderId) ?? all;
   if (!folder) throw new Error("「すべて」の行がありません");
 
-  const condition = queryToCondition(folder.query);
   const groupBy = folder.groupBy;
   const grouping = folderGrouping(folder, library.groupSort);
   if (grouping !== null && library.group === null) {
     return {
       folder,
       kind: "value-list",
-      condition,
       selectedTags: library.selectedTags,
       q: library.q,
       groupBy: grouping.groupBy,
@@ -96,7 +91,6 @@ export function resolveLibraryView(
   return {
     folder,
     kind: "works",
-    condition,
     selectedTags: library.selectedTags,
     q: library.q,
     group,

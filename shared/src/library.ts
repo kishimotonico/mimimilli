@@ -22,7 +22,7 @@ export type SortId = z.infer<typeof sortIdSchema>;
 /** 起動直後の引き継ぎの初期値（最後に使ったソートが無いとき） */
 export const INITIAL_SORT: SortId = "added-desc";
 
-/** random ソート用 seed の上限。契約（GET /smart-folders/:id/works の seed）の範囲と同じ */
+/** random ソート用 seed の上限。契約（POST /library/works の seed）の範囲と同じ */
 export const MAX_RANDOM_SEED = 0x7fffffff;
 
 export function isRandomSeed(value: unknown): value is number {

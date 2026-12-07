@@ -84,8 +84,8 @@ afterEach(() => {
 async function renderLibrary(options: { viewMode: ViewMode; layout: GridLayoutMode }) {
   mockApi(
     appShellRoutes({
-      "GET /api/smart-folders/:id/works": () => buildWorksPage(works, { total: works.length }),
-      "GET /api/smart-folders/:id/work-ids": () => ({
+      "POST /api/library/works": () => buildWorksPage(works, { total: works.length }),
+      "POST /api/library/work-ids": () => ({
         ids: works.map((work) => work.id),
         bookmarkedIds: [],
       }),

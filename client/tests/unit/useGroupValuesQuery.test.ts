@@ -16,7 +16,7 @@ import { buildGroupValueItem } from "../helpers/builders";
 import { nts } from "../helpers/tag";
 import { createTestQueryClient } from "../helpers/render";
 
-const KEY = "GET /api/smart-folders/:id/groups";
+const KEY = "POST /api/library/groups";
 
 function wrapperFor(queryClient: QueryClient) {
   return ({ children }: { children: ReactNode }) =>

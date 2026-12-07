@@ -18,12 +18,12 @@ const baseView = buildWorksView({ folderId: "by-cv" });
 describe("グループ分け切替時の groupValueItems 系列（R2 機序調査）", () => {
   beforeEach(() => {
     mockApi({
-      "GET /api/smart-folders/:id/groups": ({ params }) =>
+      "POST /api/library/groups": ({ params }) =>
         params.id === "by-cv"
           ? Array.from({ length: 8 }, (_, i) => buildGroupValueItem({ value: `cv${i}` }))
           : [],
       "GET /api/scan/diagnostics": buildScanDiagnostics(),
-      "GET /api/smart-folders/:id/works": buildWorksPage(),
+      "POST /api/library/works": buildWorksPage(),
       "GET /api/tag-prefixes": [],
       "GET /api/tags": [],
       "GET /api/smart-folders": [],

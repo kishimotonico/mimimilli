@@ -39,8 +39,8 @@ describe("グループ分けを変えた保存", () => {
   it("古い group での作品一覧の取得が1回も出ずに値一覧へ移り、チップ・検索語・並びは残る", async () => {
     const api = mockApi({
       "GET /api/smart-folders": [...defaultSmartFolders(), byCircle],
-      "GET /api/smart-folders/:id/works": () => buildWorksPage(),
-      "GET /api/smart-folders/:id/groups": [],
+      "POST /api/library/works": () => buildWorksPage(),
+      "POST /api/library/groups": [],
       "PATCH /api/smart-folders/:id": () => ({ ...byYear }),
     });
     const store = createStore();
@@ -81,9 +81,9 @@ describe("グループ分けを変えた保存", () => {
       },
       { wrapper },
     );
-    await waitFor(() => expect(api.requestsTo("GET /api/smart-folders/:id/works")).toHaveLength(1));
+    await waitFor(() => expect(api.requestsTo("POST /api/library/works")).toHaveLength(1));
     expect(
-      api.requestsTo("GET /api/smart-folders/:id/works")[0]!.url.searchParams.get("group"),
+      api.requestsTo("POST /api/library/works")[0]!.url.searchParams.get("group"),
     ).toBe("サークルA");
 
     await result.current.editor.patch(BY_ID, { groupBy: byYear.groupBy });
@@ -96,7 +96,7 @@ describe("グループ分けを変えた保存", () => {
       q: "雨",
       sort: "title-asc",
     });
-    const worksRequests = api.requestsTo("GET /api/smart-folders/:id/works");
+    const worksRequests = api.requestsTo("POST /api/library/works");
     expect(worksRequests).toHaveLength(1);
     const view = result.current.nav.foldersStatus === "ready" ? result.current.nav.view : null;
     expect(view?.kind).toBe("value-list");

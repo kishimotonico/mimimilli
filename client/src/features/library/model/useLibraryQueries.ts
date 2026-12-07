@@ -13,17 +13,19 @@ import {
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
 import { WORKS_DEFAULT_PAGE_SIZE, type WorksPage } from "@mimimilli/shared";
-import { getSmartFolderWorkIds, getSmartFolderWorks } from "../../../entities/smart-folder/api";
-import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
-import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
+import { getLibraryWorkIds, getLibraryWorks } from "../../../entities/library/api";
+import { libraryWorkIdsQueryOptions } from "../../../entities/library/queryOptions";
+import { LIBRARY_QUERY_KEYS } from "../../../entities/library/queryKeys";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { missingWorksCountQueryOptions } from "../../../entities/work/missingWorksCountQueryOptions";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
+import { folderWorksKey } from "../../../entities/library/model/folderWorksRequest";
 import {
-  folderWorksKey,
-  folderWorksParams,
-} from "../../../entities/library/model/folderWorksRequest";
+  requestKeyPart,
+  requireRequest,
+  worksSelection,
+} from "../../../entities/library/model/libraryRequest";
 import type { WorkIdsSource } from "../../../widgets/work-list/ui/workResultsProps";
 import { NO_GROUP_VALUES, useGroupValuesQuery } from "./useGroupValuesQuery";
 
@@ -46,10 +48,9 @@ function folderWorksInfiniteQueryOptions(view: WorksView, searchQuery: string) {
   return infiniteQueryOptions({
     queryKey: folderWorksKey(view, searchQuery),
     queryFn: ({ pageParam, signal }) =>
-      getSmartFolderWorks(
-        view.folder.id,
+      getLibraryWorks(
         {
-          ...folderWorksParams(view, searchQuery),
+          ...requireRequest(worksSelection(view, searchQuery)),
           page: pageParam.page,
           limit: WORKS_DEFAULT_PAGE_SIZE,
         },
@@ -139,21 +140,19 @@ export function useLibraryWorkIds(
   enabled: boolean,
 ): WorkIdsSource {
   const queryClient = useQueryClient();
-  const folderId = view.folder.id;
-  const params = view.kind === "works" ? folderWorksParams(view, searchQuery) : null;
+  const part = view.kind === "works" ? worksSelection(view, searchQuery) : null;
+  const selection = part?.ok ? part.value : null;
   const { data, isFetching } = useQuery({
-    queryKey: SMART_FOLDER_QUERY_KEYS.workIds(folderId, params ?? {}),
+    queryKey: LIBRARY_QUERY_KEYS.workIds(part ? requestKeyPart(part) : {}),
     queryFn:
-      enabled && params
-        ? ({ signal }) => getSmartFolderWorkIds(folderId, params, { signal })
-        : skipToken,
+      enabled && selection ? ({ signal }) => getLibraryWorkIds(selection, { signal }) : skipToken,
   });
   return {
-    data: params && enabled && !isFetching ? data : undefined,
+    data: selection && enabled && !isFetching ? data : undefined,
     fetchAll: async () => {
-      if (!params) throw new Error("作品一覧でないときは全件のIDを取れません");
+      if (!part) throw new Error("作品一覧でないときは全件のIDを取れません");
       return queryClient.fetchQuery({
-        ...smartFolderWorkIdsQueryOptions(folderId, params),
+        ...libraryWorkIdsQueryOptions(requireRequest(part)),
         staleTime: 0,
       });
     },
@@ -166,7 +165,12 @@ function useFolderGroupValuesQuery(view: ResolvedLibraryView, debouncedSearchQue
   const valueList = view.kind === "value-list" ? view : null;
   return useGroupValuesQuery(
     valueList?.groupBy ?? null,
-    { folderId: view.folder.id, tags: view.selectedTags, q: debouncedSearchQuery },
+    {
+      query: view.folder.query,
+      group: null,
+      tags: view.selectedTags,
+      q: debouncedSearchQuery,
+    },
     valueList?.groupSort ?? null,
     { keepPrevious: true },
   );

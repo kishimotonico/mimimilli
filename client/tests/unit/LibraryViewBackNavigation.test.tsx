@@ -22,7 +22,7 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
     });
     const api = mockApi(
       appShellRoutes({
-        "GET /api/smart-folders/:id/works": async ({ url }) => {
+        "POST /api/library/works": async ({ url }) => {
           if (url.searchParams.get("q") === "zzz") return buildWorksPage();
           await held;
           return buildWorksPage([buildWorkListItem({ id: "w1" })]);

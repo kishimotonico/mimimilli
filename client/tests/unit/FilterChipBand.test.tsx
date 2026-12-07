@@ -10,7 +10,7 @@ import { createTestQueryClient } from "../helpers/render";
 let api: ApiMock;
 
 beforeEach(() => {
-  api = mockApi({ "GET /api/smart-folders/:id/groups": [] });
+  api = mockApi({ "POST /api/library/groups": [] });
 });
 
 afterEach(cleanup);
@@ -42,7 +42,7 @@ describe("FilterChipBand のチップ", () => {
     expect(screen.queryByRole("button", { name: "cv/藤田茜" })).toBeNull();
     await userEvent.click(screen.getByText("藤田茜"));
 
-    expect(api.requestsTo("GET /api/smart-folders/:id/groups")).toHaveLength(0);
+    expect(api.requestsTo("POST /api/library/groups")).toHaveLength(0);
   });
 
   it("×で個別解除でき、AND ラベルと「すべてクリア」は無い", async () => {
@@ -63,9 +63,9 @@ describe("FilterChipBand のチップ", () => {
     await userEvent.click(screen.getByRole("button", { name: "タグ" }));
 
     await waitFor(() =>
-      expect(api.requestsTo("GET /api/smart-folders/:id/groups")).toHaveLength(1),
+      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1),
     );
-    const [request] = api.requestsTo("GET /api/smart-folders/:id/groups");
+    const [request] = api.requestsTo("POST /api/library/groups");
     expect(request?.params.id).toBe("fav");
     expect(request && groupsQueryOf(request)).toEqual({
       groupBy: "tag",

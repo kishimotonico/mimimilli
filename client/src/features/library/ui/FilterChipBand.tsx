@@ -1,6 +1,5 @@
 import { parseTag, resolveTagPrefix, type NormalizedTag, type TagPrefix } from "@mimimilli/shared";
 import { tagPrefixColorToCss } from "../../../entities/work/tagPrefixColor";
-import { formatFilterChipLabel } from "../model/libraryPresentation";
 import type { GroupValueScope } from "../model/useGroupValuesQuery";
 import FilterChipAddButton from "./FilterChipAddButton";
 import type { SaveOffer } from "../model/saveSearch";
@@ -43,8 +42,7 @@ function FilterChip({
   tagPrefixes: TagPrefix[];
   onRemove: () => void;
 }) {
-  const label = formatFilterChipLabel(tag);
-  const parsed = label === tag ? parseTag(tag) : null;
+  const parsed = parseTag(tag);
   const annotated = parsed?.kind === "annotated" ? parsed : null;
   return (
     <span className="mll-tagband__chip relative">
@@ -61,15 +59,10 @@ function FilterChip({
             {annotated.value}
           </>
         ) : (
-          label
+          tag
         )}
       </span>
-      <button
-        type="button"
-        className="x"
-        aria-label={`${formatFilterChipLabel(tag)}を解除`}
-        onClick={onRemove}
-      >
+      <button type="button" className="x" aria-label={`${tag}を解除`} onClick={onRemove}>
         <I.x size={9} />
       </button>
     </span>

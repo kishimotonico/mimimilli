@@ -68,7 +68,7 @@ function setup(
 ) {
   const api = mockApi(
     appShellRoutes({
-      "GET /api/smart-folders/:id/works": ({ params }) => works(params.id ?? ""),
+      "POST /api/library/works": ({ params }) => works(params.id ?? ""),
       ...routes,
     }),
   );

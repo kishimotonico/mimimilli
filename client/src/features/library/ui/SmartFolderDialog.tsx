@@ -2,15 +2,13 @@ import { useId, useMemo, useRef, useState } from "react";
 import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
 import {
   definitionOf,
-  queryToCondition,
-  rootChildren,
   ALL_SMART_FOLDER_ID,
   type GroupSortId,
   type SmartFolderWrite,
   type SortId,
   type TagPrefix,
 } from "@mimimilli/shared";
-import { queryOfCondition } from "../../../entities/library/queryCondition";
+import { queryChips, removeChip } from "../../../entities/library/queryChips";
 import { groupSortOptions } from "../model/groupValueSort";
 import { SORT_OPTIONS } from "../../../entities/library/types";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
@@ -21,12 +19,10 @@ import IconButton from "../../../shared/ui/IconButton";
 import Modal from "../../../shared/ui/dialog/Modal";
 import SmartFolderSelect from "./SmartFolderSelect";
 import {
-  conditionRowText,
   duplicateDraft,
   groupByOptions,
   groupDraft,
   withGroupBy,
-  withoutRootChild,
   type SmartFolderDialogTarget,
 } from "../model/smartFolderEditing";
 
@@ -88,8 +84,7 @@ export default function SmartFolderDialog({
     if (!saving) onClose();
   };
 
-  const condition = queryToCondition(draft.query);
-  const children = rootChildren(condition);
+  const chips = queryChips(draft.query);
   const groupByChoices = useMemo(
     () => [
       ...(target.kind !== "group" ? [{ value: "", label: "なし" }] : []),
@@ -157,25 +152,20 @@ export default function SmartFolderDialog({
         </div>
         <div className="mll-fld is-top">
           <span className="lb">条件</span>
-          {children.length === 0 ? (
+          {chips.length === 0 ? (
             <div className="mll-condsum">なし（すべての作品）</div>
           ) : (
             <div className="mll-condlist">
-              {children.map((child, index) => (
-                <div key={`${index}:${conditionRowText(child)}`} className="mll-condrow">
-                  <span>{conditionRowText(child)}</span>
+              {chips.map((chip) => (
+                <div key={`${chip.field}:${chip.text}`} className="mll-condrow">
+                  <span>{chip.text}</span>
                   {!isAll && (
                     <IconButton
                       icon={I.x}
                       label="この条件を外す"
                       size="xs"
                       disabled={saving}
-                      onClick={() =>
-                        setDraft({
-                          ...draft,
-                          query: queryOfCondition(withoutRootChild(condition, index)),
-                        })
-                      }
+                      onClick={() => setDraft({ ...draft, query: removeChip(draft.query, chip) })}
                     />
                   )}
                 </div>

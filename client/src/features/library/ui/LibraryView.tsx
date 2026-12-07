@@ -1,5 +1,6 @@
 import { useAtomValue, useSetAtom } from "jotai";
-import { isHasErrorOnly, normalizeSearchQuery } from "@mimimilli/shared";
+import { normalizeSearchQuery } from "@mimimilli/shared";
+import { folderShape, isErrorOnly } from "../../../entities/library/folderShape";
 import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
 import type { ResolvedLibraryView, WorksView } from "../../../entities/library/resolveLibraryView";
 import {
@@ -87,8 +88,11 @@ function LibraryViewBody({
     tagPrefixes: supporting.tagPrefixes,
     selectedTags: view.selectedTags,
     groupValueScope: {
-      folderId: view.folder.id,
-      group: view.kind === "works" ? view.group : null,
+      query: view.folder.query,
+      group:
+        view.kind === "works" && view.group !== null && view.groupBy !== null
+          ? { by: view.groupBy, value: view.group }
+          : null,
       tags: view.selectedTags,
       q: debouncedSearchQuery,
     },
@@ -194,7 +198,7 @@ function WorksResults({
     hasChipOrSearchRefinement({ selectedTags: view.selectedTags, q: debouncedSearchQuery }) &&
     folderWorksResetKey(view, debouncedSearchQuery) === folderWorksResetKey(view, view.q);
 
-  const isErrorRow = isHasErrorOnly(view.condition);
+  const isErrorRow = isErrorOnly(folderShape(view.folder.query));
   const missingWorksCountQuery = useMissingWorksCountQuery(isErrorRow);
   const isMultiSelected = useAtomValue(workSelectionIsMultiAtom);
   const workIds = useLibraryWorkIds(view, debouncedSearchQuery, isMultiSelected);

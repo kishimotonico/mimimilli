@@ -1,4 +1,4 @@
-import { normalizeSearchQuery, queryToCondition } from "@mimimilli/shared";
+import { normalizeSearchQuery } from "@mimimilli/shared";
 import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { buildEmptyWorksHint, buildEmptyWorksMessage } from "../model/emptyWorks";
@@ -31,7 +31,7 @@ export default function WorksEmptyState({
       variant={variant}
       kind="empty"
       message={buildEmptyWorksMessage(query, hasSelectedTags)}
-      hint={buildEmptyWorksHint(queryToCondition(view.folder.query), isFiltered)}
+      hint={buildEmptyWorksHint(view.folder.query, isFiltered)}
       action={
         isFiltered ? (
           <RefinementActions

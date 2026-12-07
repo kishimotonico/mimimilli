@@ -1,8 +1,7 @@
 import {
   ALL_SMART_FOLDER_ID,
-  buildBuiltinPseudoTag,
-  orderSelectedTags,
-  splitSelectedTags,
+  normalizeTag,
+  tagSchema,
   type NormalizedTag,
 } from "@mimimilli/shared";
 
@@ -78,11 +77,17 @@ function uniqueNonEmpty(values: string[]): string[] {
 }
 
 function parseAndValidateSelectedTags(rawValues: string[], warnings: string[]): NormalizedTag[] {
-  const { tags, yearValue, warnings: splitWarnings } = splitSelectedTags(uniqueNonEmpty(rawValues));
-  for (const warning of splitWarnings) warnings.push(`選択タグを検証しました: ${warning}`);
-  return orderSelectedTags(
-    yearValue !== null ? [...tags, buildBuiltinPseudoTag("year", yearValue)] : tags,
-  );
+  const tags: NormalizedTag[] = [];
+  for (const rawValue of uniqueNonEmpty(rawValues)) {
+    const parsed = tagSchema.safeParse(rawValue);
+    const tag = parsed.success ? normalizeTag(parsed.data) : null;
+    if (tag === null) {
+      warnings.push(`選択タグを拒否しました: ${rawValue}`);
+      continue;
+    }
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  return tags;
 }
 
 function parseSelectedRelPath(value: string, warnings: string[]): string[] | null {

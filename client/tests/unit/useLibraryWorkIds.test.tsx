@@ -12,7 +12,7 @@ import { createTestQueryClient } from "../helpers/render";
 
 function setup(enabled: boolean, client = createTestQueryClient()) {
   const api = mockApi({
-    "GET /api/smart-folders/:id/work-ids": { ids: ["w1", "w2"], bookmarkedIds: ["w2"] },
+    "POST /api/library/work-ids": { ids: ["w1", "w2"], bookmarkedIds: ["w2"] },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -29,7 +29,7 @@ describe("useLibraryWorkIds", () => {
   it("有効になるまでは取りに行かず、有効になると全件のIDとお気に入りのIDを返す", async () => {
     const { api, hook } = setup(false);
     expect(hook.result.current.data).toBeUndefined();
-    expect(api.requestsTo("GET /api/smart-folders/:id/work-ids")).toHaveLength(0);
+    expect(api.requestsTo("POST /api/library/work-ids")).toHaveLength(0);
 
     hook.rerender({ on: true });
     await waitFor(() =>
@@ -43,7 +43,7 @@ describe("useLibraryWorkIds", () => {
       ids: ["w1", "w2"],
       bookmarkedIds: ["w2"],
     });
-    expect(api.requestsTo("GET /api/smart-folders/:id/work-ids")).toHaveLength(1);
+    expect(api.requestsTo("POST /api/library/work-ids")).toHaveLength(1);
   });
 });
 

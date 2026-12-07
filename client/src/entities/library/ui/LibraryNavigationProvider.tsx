@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useTransition, type ReactNode } from "react";
 import { atom, useAtomValue, useSetAtom } from "jotai";
 import { useQuery } from "@tanstack/react-query";
+import type { NormalizedTag } from "@mimimilli/shared";
 import { smartFoldersQueryOptions } from "../../smart-folder/queryOptions";
+import { useToast } from "../../../shared/ui/useToast";
+import { chipAddFailure } from "../model/chipGuard";
 import {
   LibraryActionsContext,
   LibraryPendingContext,
@@ -60,6 +63,10 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
   const normalizeFolder = useSetAtom(normalizeLibraryFolderAtom);
   const folderId = useAtomValue(libraryFolderIdAtom);
   const group = useAtomValue(libraryGroupAtom);
+  const route = useAtomValue(libraryViewRouteAtom);
+  const toast = useToast();
+  const guardRef = useRef({ route, folders });
+  guardRef.current = { route, folders };
   useEffect(() => {
     if (folders) normalizeFolder(folders);
   }, [folders, folderId, group, normalizeFolder]);
@@ -69,14 +76,28 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
       startTransition(() => {
         action();
       });
+    /** 足すと検索条件を組めなくなるタグは、理由を知らせて足さない */
+    const guardedAdd = (tag: NormalizedTag): boolean => {
+      const reason = chipAddFailure(guardRef.current.route, guardRef.current.folders, tag);
+      if (reason === null) return true;
+      toast.error(reason);
+      return false;
+    };
     return {
       openFolder: (id) => run(() => openFolder(id)),
       openGroupValue: (id, value) => run(() => openGroupValue(id, value)),
       selectGroupValue: (value) => run(() => selectGroupValue(value)),
       removeTag: (tag) => run(() => removeTag(tag)),
-      addTag: (tag) => run(() => addTag(tag)),
-      clickTag: (tag, { ctrlKey, metaKey }) =>
-        run(() => (ctrlKey || metaKey ? addTag(tag) : openTag(tag))),
+      addTag: (tag) => {
+        if (guardedAdd(tag)) run(() => addTag(tag));
+      },
+      clickTag: (tag, { ctrlKey, metaKey }) => {
+        if (!ctrlKey && !metaKey) {
+          run(() => openTag(tag));
+          return;
+        }
+        if (guardedAdd(tag)) run(() => addTag(tag));
+      },
       clearTags: () => run(() => clearTags()),
       searchInAll: () => run(() => searchInAll()),
       setSearchQuery: (q) => run(() => setSearchQuery(q)),
@@ -91,6 +112,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
     selectGroupValue,
     removeTag,
     addTag,
+    toast,
     openTag,
     clearTags,
     searchInAll,

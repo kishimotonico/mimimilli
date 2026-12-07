@@ -184,7 +184,7 @@ export const workBulkTagCountsSchema = z.object({
 });
 export type WorkBulkTagCounts = z.infer<typeof workBulkTagCountsSchema>;
 
-/** GET /api/smart-folders/:id/work-ids。作品一覧と同じ条件・並びの作品ID（ページングなし）と、そのうちお気に入りの作品ID */
+/** POST /api/library/work-ids。作品一覧と同じ条件・並びの作品ID（ページングなし）と、そのうちお気に入りの作品ID */
 export const workIdsResponseSchema = z.object({
   ids: z.array(z.string()),
   bookmarkedIds: z.array(z.string()),

@@ -67,7 +67,7 @@ describe("LibraryBreadcrumbs", () => {
   it("値をクリックすると兄弟の値のドロップダウンが開き、選ぶと selectGroupValue を呼ぶ", async () => {
     const api = mockApi({
       "GET /api/tag-prefixes": [],
-      "GET /api/smart-folders/:id/groups": [
+      "POST /api/library/groups": [
         buildGroupValueItem({ value: "藤田茜", count: 4 }),
         buildGroupValueItem({ value: "天音かなで", count: 3 }),
       ],
@@ -81,9 +81,9 @@ describe("LibraryBreadcrumbs", () => {
       expect(document.querySelector('.mll-qlist__body[role="group"]')).toBeInTheDocument();
     });
     await waitFor(() =>
-      expect(api.requestsTo("GET /api/smart-folders/:id/groups")).toHaveLength(1),
+      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1),
     );
-    expect(groupsQueryOf(api.requestsTo("GET /api/smart-folders/:id/groups")[0]!)).toEqual({
+    expect(groupsQueryOf(api.requestsTo("POST /api/library/groups")[0]!)).toEqual({
       groupBy: "prefix:cv",
       groupSort: "count-desc",
     });
@@ -102,7 +102,7 @@ describe("LibraryBreadcrumbs", () => {
   it("値一覧へ戻ると兄弟のドロップダウンを閉じる", async () => {
     mockApi({
       "GET /api/tag-prefixes": [],
-      "GET /api/smart-folders/:id/groups": [buildGroupValueItem({ value: "藤田茜", count: 4 })],
+      "POST /api/library/groups": [buildGroupValueItem({ value: "藤田茜", count: 4 })],
     });
     const { actions, rerender } = renderBreadcrumbs(
       buildReadyState({ folderId: "by-cv", group: "藤田茜" }),
@@ -118,7 +118,7 @@ describe("LibraryBreadcrumbs", () => {
   it("兄弟の値のドロップダウンは、今のチップと検索語をかけた値と件数を取る", async () => {
     const api = mockApi({
       "GET /api/tag-prefixes": [],
-      "GET /api/smart-folders/:id/groups": [buildGroupValueItem({ value: "天音かなで", count: 1 })],
+      "POST /api/library/groups": [buildGroupValueItem({ value: "天音かなで", count: 1 })],
     });
     const sizeMock = mockElementSize(260, 260);
     renderBreadcrumbs(
@@ -132,9 +132,9 @@ describe("LibraryBreadcrumbs", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "藤田茜" }));
     await waitFor(() =>
-      expect(api.requestsTo("GET /api/smart-folders/:id/groups")).toHaveLength(1),
+      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1),
     );
-    expect(groupsQueryOf(api.requestsTo("GET /api/smart-folders/:id/groups")[0]!)).toEqual({
+    expect(groupsQueryOf(api.requestsTo("POST /api/library/groups")[0]!)).toEqual({
       groupBy: "prefix:cv",
       groupSort: "count-desc",
       tags: ["ASMR"],

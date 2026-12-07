@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getAllWorks } from "../smart-folder/api";
+import { getAllWorks } from "../library/api";
 import { WORK_QUERY_KEYS } from "./queryKeys";
 
 export const libraryTotalQueryOptions = queryOptions({

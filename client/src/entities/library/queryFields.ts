@@ -1,7 +1,8 @@
 import {
+  addedFieldCondition,
+  flagFieldCondition,
   formatKeyword,
-  QUERY_FIELDS,
-  type Condition,
+  lastPlayedFieldCondition,
   type LibraryQuery,
   type QueryField,
   type TagTerm,
@@ -26,11 +27,6 @@ export interface QueryFieldUi<K extends QueryField> {
   chipText: (value: ChipValue[K]) => string;
 }
 
-/** 欄の値が条件1つになる欄の文言。述語の表を通るので、条件式の文と同じ文言になる */
-function singleConditionText(condition: Condition | undefined): string {
-  return conditionSentence(condition as Condition);
-}
-
 export const QUERY_FIELD_UI: { [K in QueryField]: QueryFieldUi<K> } = {
   keyword: { label: QUERY_LABELS.keyword, chipText: (terms) => formatKeyword(terms) },
   tags: {
@@ -40,11 +36,11 @@ export const QUERY_FIELD_UI: { [K in QueryField]: QueryFieldUi<K> } = {
   },
   added: {
     label: QUERY_LABELS.added,
-    chipText: (value) => singleConditionText(QUERY_FIELDS.added.toConditions(value)[0]),
+    chipText: (value) => conditionSentence(addedFieldCondition(value)),
   },
   lastPlayed: {
     label: QUERY_LABELS.lastPlayed,
-    chipText: (value) => singleConditionText(QUERY_FIELDS.lastPlayed.toConditions(value)[0]),
+    chipText: (value) => conditionSentence(lastPlayedFieldCondition(value)),
   },
   duration: {
     label: QUERY_LABELS.duration,
@@ -53,11 +49,11 @@ export const QUERY_FIELD_UI: { [K in QueryField]: QueryFieldUi<K> } = {
   },
   bookmarked: {
     label: QUERY_LABELS.bookmarked,
-    chipText: (value) => singleConditionText(QUERY_FIELDS.bookmarked.toConditions(value)[0]),
+    chipText: (value) => conditionSentence(flagFieldCondition(value, "bookmarked")),
   },
   error: {
     label: QUERY_LABELS.error,
-    chipText: (value) => singleConditionText(QUERY_FIELDS.error.toConditions(value)[0]),
+    chipText: (value) => conditionSentence(flagFieldCondition(value, "hasError")),
   },
   extra: {
     label: QUERY_LABELS.extra,

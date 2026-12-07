@@ -22,9 +22,9 @@ describe("チップ列の DOM", () => {
   it("作品一覧で「＋絞り込み」にフォーカスして値一覧へ戻っても、同じボタンにフォーカスが残る", async () => {
     mockApi(
       appShellRoutes({
-        "GET /api/smart-folders/:id/works": () =>
+        "POST /api/library/works": () =>
           buildWorksPage([buildWorkListItem({ id: "a", title: "作品a" })]),
-        "GET /api/smart-folders/:id/groups": [],
+        "POST /api/library/groups": [],
       }),
     );
     const store = createStore();

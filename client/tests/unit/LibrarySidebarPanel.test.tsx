@@ -147,7 +147,7 @@ describe("LibrarySidebarPanel", () => {
   });
 
   it("初回レンダー直後（再レンダーを挟まない）の最初のホバーでもクイックオーバーレイが開く", async () => {
-    mockApi({ "GET /api/smart-folders/:id/groups": [] });
+    mockApi({ "POST /api/library/groups": [] });
     renderSidebar({});
 
     // マウント直後、再レンダーを一切挟まずに最初のpointerEnterを発火する。実ブラウザでは
@@ -162,15 +162,15 @@ describe("LibrarySidebarPanel", () => {
 
   it("クイックオーバーレイはそのフォルダーの保存済みの値の並びで開き、列見出しでの変更は開いている間だけの一時状態", async () => {
     const api = mockApi({
-      "GET /api/smart-folders/:id/groups": [buildGroupValueItem({ value: "2025", count: 3 })],
+      "POST /api/library/groups": [buildGroupValueItem({ value: "2025", count: 3 })],
     });
     renderSidebar({});
 
     fireEvent.keyDown(screen.getByRole("button", { name: "追加年別" }), { key: "ArrowRight" });
     await waitFor(() =>
-      expect(api.requestsTo("GET /api/smart-folders/:id/groups")).toHaveLength(1),
+      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1),
     );
-    expect(groupsQueryOf(api.requestsTo("GET /api/smart-folders/:id/groups")[0]!)).toMatchObject({
+    expect(groupsQueryOf(api.requestsTo("POST /api/library/groups")[0]!)).toMatchObject({
       groupSort: "name-desc",
     });
 
@@ -178,9 +178,9 @@ describe("LibrarySidebarPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "件数" }));
 
     await waitFor(() =>
-      expect(api.requestsTo("GET /api/smart-folders/:id/groups")).toHaveLength(2),
+      expect(api.requestsTo("POST /api/library/groups")).toHaveLength(2),
     );
-    expect(groupsQueryOf(api.requestsTo("GET /api/smart-folders/:id/groups")[1]!)).toMatchObject({
+    expect(groupsQueryOf(api.requestsTo("POST /api/library/groups")[1]!)).toMatchObject({
       groupSort: "count-desc",
     });
     expect(api.requestsTo("PATCH /api/smart-folders/:id")).toHaveLength(0);
@@ -188,7 +188,7 @@ describe("LibrarySidebarPanel", () => {
 
   it("オーバーレイ閉鎖（退出）中も値一覧が空にならない", async () => {
     mockApi({
-      "GET /api/smart-folders/:id/groups": [buildGroupValueItem({ value: "藤田茜", count: 3 })],
+      "POST /api/library/groups": [buildGroupValueItem({ value: "藤田茜", count: 3 })],
     });
     renderSidebar({});
 
@@ -214,7 +214,7 @@ describe("LibrarySidebarPanel", () => {
   });
 
   it("グループ分けA→B高速切替で新パネルが閉じず、検索欄フォーカスが奪われない", async () => {
-    mockApi({ "GET /api/smart-folders/:id/groups": [] });
+    mockApi({ "POST /api/library/groups": [] });
     renderSidebar({});
 
     fireEvent.keyDown(screen.getByRole("button", { name: "CV別" }), { key: "ArrowRight" });
@@ -237,7 +237,7 @@ describe("LibrarySidebarPanel", () => {
 
   it("クイックオーバーレイの値は主クリックもCtrl+クリックもその値の作品一覧（onOpenGroupValue）へ進む", async () => {
     mockApi({
-      "GET /api/smart-folders/:id/groups": [buildGroupValueItem({ value: "藤田茜", count: 3 })],
+      "POST /api/library/groups": [buildGroupValueItem({ value: "藤田茜", count: 3 })],
     });
     sizeMock = mockElementSize(260, 260);
     const onOpenGroupValue = vi.fn();
@@ -256,7 +256,7 @@ describe("LibrarySidebarPanel", () => {
 
   it("クイックオーバーレイの追加ボタンは値をチップの候補として onAddTag へ渡す", async () => {
     mockApi({
-      "GET /api/smart-folders/:id/groups": [buildGroupValueItem({ value: "藤田茜", count: 3 })],
+      "POST /api/library/groups": [buildGroupValueItem({ value: "藤田茜", count: 3 })],
     });
     sizeMock = mockElementSize(260, 260);
     const onAddTag = vi.fn();

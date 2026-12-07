@@ -11,7 +11,7 @@ export function appShellRoutes(overrides: ApiRoutes = {}): ApiRoutes {
     "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
     "GET /api/scan/candidates/exclusions": { exclusions: [] },
     "GET /api/scan/diagnostics": buildScanDiagnostics(),
-    "GET /api/smart-folders/:id/works": buildWorksPage(),
+    "POST /api/library/works": buildWorksPage(),
     "GET /api/tags": [],
     "GET /api/tag-prefixes": [],
     "GET /api/tag-prefixes/candidates": [],

@@ -13,7 +13,7 @@ import { mockApi, type ApiMock } from "../helpers/api";
 import { buildWorksPage } from "../helpers/builders";
 import { createTestQueryClient } from "../helpers/render";
 
-const FOLDER_WORKS = "GET /api/smart-folders/:id/works";
+const FOLDER_WORKS = "POST /api/library/works";
 const resolvedView = buildWorksView();
 if (resolvedView.kind !== "works") throw new Error("作品一覧のビューが必要です");
 const view = resolvedView;

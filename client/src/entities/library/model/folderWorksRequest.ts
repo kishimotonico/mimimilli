@@ -1,35 +1,14 @@
-// スマートフォルダーの作品一覧の要求と query key。作品一覧を決める項目はここだけで列挙する。
+// 作品一覧の query key と、一覧の範囲を表すキー。作品一覧を決める項目は libraryRequest.ts の本文だけで列挙する。
 
 import { hashKey, type QueryKey } from "@tanstack/react-query";
-import { normalizeSearchQuery } from "@mimimilli/shared";
-import type { SmartFolderWorksParams } from "../../smart-folder/api";
-import { SMART_FOLDER_QUERY_KEYS } from "../../smart-folder/queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../queryKeys";
 import type { ResolvedLibraryView, WorksView } from "../resolveLibraryView";
 import { workSelectionScopeKey } from "../workSelectionScope";
+import { requestKeyPart, worksSelection } from "./libraryRequest";
 
-/** 作品一覧の要求。ページ以外は解決済みの値だけで決まる（今の並び・既定・seed の違いは結果の違い） */
-export function folderWorksParams(
-  view: WorksView,
-  searchQuery: string,
-): Omit<SmartFolderWorksParams, "page" | "limit"> {
-  return {
-    q: normalizeSearchQuery(searchQuery),
-    tags: view.selectedTags,
-    group: view.group,
-    sort: view.sort,
-    seed: view.seed,
-  };
-}
-
-/** スマートフォルダーの作品一覧の query key。seed は並びの一部なのでキーに含める */
+/** 作品一覧の query key。seed は並びの一部なので本文に含まれる */
 export function folderWorksKey(view: WorksView, searchQuery: string): QueryKey {
-  return SMART_FOLDER_QUERY_KEYS.works(view.folder.id, folderWorksParams(view, searchQuery));
-}
-
-/** グループの値を指定した作品一覧の query key か。グループ分けが変わると、その値は意味を失う */
-export function isGroupedWorksKey(queryKey: QueryKey): boolean {
-  const params = queryKey[2] as Pick<SmartFolderWorksParams, "group"> | undefined;
-  return params?.group != null;
+  return LIBRARY_QUERY_KEYS.works(requestKeyPart(worksSelection(view, searchQuery)));
 }
 
 /** 表示している一覧の、作品の選択が属する範囲のキー。Ctrl/Cmd+A の取得と登録解除の後始末は、これが変わったら捨てる */

@@ -1,17 +1,20 @@
 // 今の絞り込みの保存（ADR-0041「ソートメニューと保存の操作」・ADR-0040「条件の編集」）。
-// 条件の木は shared の buildEffectiveCondition で組み、サーバーの評価と同じ規則にする。
+// 保存する検索条件は、定義の検索条件にチップ・検索語・選んだ値を足して normalizeQuery に通す（サーバーの評価と同じ規則）。
 
 import {
   ALL_SMART_FOLDER_ID,
-  buildEffectiveCondition,
+  extraParts,
+  groupPredicate,
   normalizeSearchQuery,
   parseTag,
-  splitSelectedTags,
+  tryNormalizeQuery,
+  type LibraryQuery,
+  type NormalizeQueryResult,
   type SmartFolder,
   type SmartFolderPatch,
   type SmartFolderWrite,
 } from "@mimimilli/shared";
-import { queryOfCondition } from "../../../entities/library/queryCondition";
+import { viewQuery } from "../../../entities/library/model/libraryRequest";
 import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
 import type { ResolvedLibraryView, WorksView } from "../../../entities/library/resolveLibraryView";
 import { type SmartFolderDialogTarget } from "./smartFolderEditing";
@@ -24,6 +27,7 @@ export function isOverwritable(view: WorksView): boolean {
 }
 
 function groupOf(view: ResolvedLibraryView): string | null {
+  if (!savedQueryOf(view).ok) return null;
   return view.kind === "works" ? view.group : null;
 }
 
@@ -44,17 +48,27 @@ export function saveOffer(view: ResolvedLibraryView): SaveOffer | null {
   return isRefined(view) ? "save" : null;
 }
 
-function effectiveCondition(view: ResolvedLibraryView) {
-  const { tags, yearValue } = splitSelectedTags(view.selectedTags);
-  const group = groupOf(view);
-  return buildEffectiveCondition({
-    condition: view.condition,
-    ...(group !== null && view.groupBy !== null
-      ? { group: { by: view.groupBy, value: group } }
-      : {}),
-    tags: { tags, yearValue },
+/** 保存する検索条件。選んだ値は extra に足し、normalizeQuery が欄へ寄せる。組めないときは理由つきで失敗する */
+function savedQueryOf(view: ResolvedLibraryView): NormalizeQueryResult {
+  const merged = viewQuery({
+    query: view.folder.query,
+    selectedTags: view.selectedTags,
     q: view.q,
   });
+  const group = groupOf(view);
+  if (!merged.ok || group === null || view.groupBy === null) return merged;
+  const predicate = groupPredicate(view.groupBy, group);
+  const parts = extraParts(merged.query.extra);
+  return tryNormalizeQuery({
+    ...merged.query,
+    extra: { type: "and", children: [...parts, predicate] },
+  });
+}
+
+function requireSavedQuery(view: ResolvedLibraryView): LibraryQuery {
+  const result = savedQueryOf(view);
+  if (!result.ok) throw new Error(result.message);
+  return result.query;
 }
 
 function defaultName(view: ResolvedLibraryView): string {
@@ -83,7 +97,7 @@ export function saveSearchDraft(view: ResolvedLibraryView): SmartFolderWrite {
   const groupSortDeviates = view.kind === "value-list" && view.groupSortDeviates;
   return {
     name: defaultName(view),
-    query: queryOfCondition(effectiveCondition(view)),
+    query: requireSavedQuery(view),
     sort:
       view.kind === "works" && view.sortDeviates
         ? { id: view.sort, fixed: false }
@@ -97,7 +111,7 @@ export function saveSearchDraft(view: ResolvedLibraryView): SmartFolderWrite {
  *  名前・グループ分け・値の並びと、変えない既定の並びは送らない */
 export function overwriteChange(view: WorksView): SmartFolderPatch {
   return {
-    query: queryOfCondition(effectiveCondition(view)),
+    query: requireSavedQuery(view),
     ...(view.sortDeviates ? { sort: { id: view.sort, fixed: false } } : {}),
   };
 }

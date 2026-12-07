@@ -13,6 +13,7 @@ import {
 } from "@mimimilli/shared";
 import { invalidateFresh } from "../../../shared/api/invalidateFresh";
 import { WORK_QUERY_KEYS } from "../queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../../library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../smart-folder/queryKeys";
 import { TAG_QUERY_KEYS } from "../../tag/queryKeys";
 import { FILE_SYSTEM_QUERY_KEYS } from "../../file-system/queryKeys";
@@ -26,9 +27,9 @@ import {
 async function invalidateLibraryViews(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     invalidateFresh(queryClient, { queryKey: WORK_QUERY_KEYS.all() }),
-    invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
+    invalidateFresh(queryClient, { queryKey: LIBRARY_QUERY_KEYS.allGroups() }),
     invalidateFresh(queryClient, { queryKey: TAG_QUERY_KEYS.all() }),
-    invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allWorks() }),
+    invalidateFresh(queryClient, { queryKey: LIBRARY_QUERY_KEYS.allWorks() }),
     invalidateSmartFolderCounts(queryClient),
   ]);
 }
@@ -86,7 +87,7 @@ async function updateCachesAfterSourceMutation(
 
 function isWorkListQuery(query: Query): boolean {
   const [root, params] = query.queryKey;
-  if (root === SMART_FOLDER_QUERY_KEYS.allWorks()[0]) return true;
+  if (root === LIBRARY_QUERY_KEYS.allWorks()[0]) return true;
   return root === WORK_QUERY_KEYS.all()[0] && typeof params === "object" && params !== null;
 }
 
@@ -129,7 +130,7 @@ export async function updateCachesAfterBookmark(
     invalidateFresh(queryClient, {
       predicate: (query) => isWorkListQuery(query) && query.queryHash !== excludedHash,
     }),
-    invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
+    invalidateFresh(queryClient, { queryKey: LIBRARY_QUERY_KEYS.allGroups() }),
     invalidateSmartFolderCounts(queryClient),
   ]);
 }
@@ -271,7 +272,7 @@ export async function updateCachesAfterLastPlayed(
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),
     invalidateFresh(queryClient, {
-      queryKey: SMART_FOLDER_QUERY_KEYS.allGroups(),
+      queryKey: LIBRARY_QUERY_KEYS.allGroups(),
       refetchType: "none",
     }),
     invalidateSmartFolderCounts(queryClient),
@@ -281,7 +282,7 @@ export async function updateCachesAfterLastPlayed(
 async function invalidateWorkStateViews(queryClient: QueryClient): Promise<void> {
   await Promise.all([
     invalidateFresh(queryClient, { predicate: isWorkListQuery }),
-    invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() }),
+    invalidateFresh(queryClient, { queryKey: LIBRARY_QUERY_KEYS.allGroups() }),
     invalidateSmartFolderCounts(queryClient),
   ]);
 }

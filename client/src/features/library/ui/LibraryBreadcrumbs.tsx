@@ -3,6 +3,7 @@ import {
   ALL_SMART_FOLDER_ID,
   type GroupBy,
   type GroupSortId,
+  type LibraryQuery,
   type NormalizedTag,
 } from "@mimimilli/shared";
 import Breadcrumbs from "../../../shared/ui/Breadcrumbs";
@@ -20,7 +21,7 @@ import GroupValuePopover from "./GroupValuePopover";
 
 interface BreadcrumbState {
   breadcrumb: readonly string[];
-  folderId: string;
+  query: LibraryQuery;
   selectedTags: NormalizedTag[];
   group: string | null;
   groupBy: GroupBy | null;
@@ -33,7 +34,7 @@ function selectBreadcrumbState(state: LibraryViewState): BreadcrumbState | null 
   const { view } = state;
   return {
     breadcrumb: view.breadcrumb,
-    folderId: view.folder.id,
+    query: view.folder.query,
     selectedTags: view.selectedTags,
     group: view.kind === "works" ? view.group : null,
     groupBy: view.kind === "works" ? view.groupBy : null,
@@ -45,7 +46,7 @@ function sameBreadcrumbState(a: BreadcrumbState | null, b: BreadcrumbState | nul
   if (a === null || b === null) return a === b;
   return (
     arrayEqual(a.breadcrumb, b.breadcrumb) &&
-    a.folderId === b.folderId &&
+    a.query === b.query &&
     a.selectedTags === b.selectedTags &&
     a.group === b.group &&
     a.groupBy === b.groupBy &&
@@ -93,7 +94,7 @@ export default function LibraryBreadcrumbs() {
             groupBy !== null && groupSort !== null
               ? {
                   scope: {
-                    folderId: state.folderId,
+                    query: state.query,
                     tags: state.selectedTags,
                     q: siblingQuery,
                   },

@@ -2,10 +2,7 @@
 import {
   ALL_SMART_FOLDER_ID,
   createRandomSeed,
-  isBuiltinPseudoTagKey,
   normalizeGroupValue,
-  orderSelectedTags,
-  parseBuiltinPseudoTag,
   type NormalizedTag,
   type SmartFolder,
   type GroupSortId,
@@ -25,16 +22,6 @@ function withLibrary(route: AppRoute, patch: Partial<LibraryRoute>): AppRoute {
     files: route.files,
     layer: route.layer,
   };
-}
-
-/** 組み込み擬似タグ（year等）は同じキーの既存選択を外してから追加する */
-function appendTag(tags: NormalizedTag[], tag: NormalizedTag): NormalizedTag[] {
-  const builtin = parseBuiltinPseudoTag(tag);
-  const base =
-    builtin && isBuiltinPseudoTagKey(builtin.key)
-      ? tags.filter((t) => parseBuiltinPseudoTag(t)?.key !== builtin.key)
-      : tags;
-  return orderSelectedTags([...base, tag]);
 }
 
 function sameTags(a: readonly NormalizedTag[], b: readonly NormalizedTag[]): boolean {
@@ -150,7 +137,7 @@ export function addLibraryTag(route: AppRoute, tag: NormalizedTag): Transition |
   if (prev.includes(tag) && route.mode === "library" && route.layer === null) return null;
   return {
     route: withLibrary(route, {
-      selectedTags: prev.includes(tag) ? prev : appendTag(prev, tag),
+      selectedTags: prev.includes(tag) ? prev : [...prev, tag],
       selectedWorkId: null,
     }),
   };

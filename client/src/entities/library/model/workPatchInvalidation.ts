@@ -1,6 +1,6 @@
 // ブックマーク後に表示中の一覧をどう揃えるかは、表示中のスマートフォルダー・検索・並びを知るライブラリが決める。
 
-import { usesBookmarked } from "@mimimilli/shared";
+import { usesBookmarkedQuery } from "@mimimilli/shared";
 import type { ActiveListCacheHandler } from "../../work/model/workMutations";
 import type { ResolvedLibraryView } from "../resolveLibraryView";
 import { folderWorksKey } from "./folderWorksRequest";
@@ -14,7 +14,7 @@ export function bookmarkActiveListHandler(
 ): ActiveListCacheHandler | null {
   if (view.kind !== "works") return null;
   const queryKey = folderWorksKey(view, searchQuery);
-  if (usesBookmarked(view.condition)) {
+  if (usesBookmarkedQuery(view.folder.query)) {
     return {
       queryKey,
       apply: (queryClient) => queryClient.resetQueries({ queryKey, exact: true }),

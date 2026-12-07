@@ -36,7 +36,7 @@ describe("LibraryWorksBoundary", () => {
   it("初回取得中だけ既存の読み込みfallbackを表示する", async () => {
     let resolveFetch: ((value: unknown) => void) | undefined;
     mockApi({
-      "GET /api/smart-folders/:id/works": () =>
+      "POST /api/library/works": () =>
         new Promise<unknown>((resolve) => {
           resolveFetch = resolve;
         }),
@@ -52,7 +52,7 @@ describe("LibraryWorksBoundary", () => {
   it("並び替えactionのtransition中は旧一覧を薄表示で保持し、解決後に解除する", async () => {
     let resolveRandom: ((value: unknown) => void) | undefined;
     mockApi({
-      "GET /api/smart-folders/:id/works": ({ url }) => {
+      "POST /api/library/works": ({ url }) => {
         if (url.searchParams.get("sort") === "random") {
           return new Promise<unknown>((resolve) => {
             resolveRandom = resolve;
