@@ -56,6 +56,25 @@ const QUERIES: Array<[string, LibraryQuery]> = [
   ["お気に入り", query({ bookmarked: true })],
   ["extra の OR", query({ extra: orOfTags("cv/x", "耳かき") })],
   [
+    "キーワードの含む語と除外する語",
+    query({
+      keyword: [
+        { text: "asmr", exclude: false },
+        { text: "耳かき", exclude: true },
+      ],
+    }),
+  ],
+  ["追加日 N日以内", query({ added: { kind: "within", days: 7 } })],
+  ["追加日 N日より前", query({ added: { kind: "before", days: 7 } })],
+  [
+    "追加日の範囲",
+    query({ added: { kind: "range", from: "2020-01-01" as never, to: "2099-12-31" as never } }),
+  ],
+  ["最終再生 なし", query({ lastPlayed: { kind: "missing" } })],
+  ["最終再生 N日より前", query({ lastPlayed: { kind: "before", days: 30 } })],
+  ["長さの両端", query({ duration: { minMin: 1, maxMin: 120 } })],
+  ["パターンの除外", query({ tags: { all: [], none: [underTerm("cv")] } })],
+  [
     "欄と extra",
     query({ tags: { all: [tagTerm("ASMR")], none: [] }, extra: orOfTags("cv/x", "cv/z") }),
   ],

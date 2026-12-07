@@ -1,5 +1,6 @@
 // 検索の保存と、集中モードを挟んだ探索（ADR-0041・構想の2本の流れ）。
 import type { Page } from "@playwright/test";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { expect, test } from "./fixtures";
 import {
   assertNoErrors,
@@ -98,7 +99,7 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   const created = await page.request.post("/api/smart-folders", {
     data: {
       name: "ボイス",
-      condition: { type: "and", children: [{ type: "text", q: "ボイス" }] },
+      query: { ...EMPTY_QUERY, keyword: [{ text: "ボイス", exclude: false }] },
       sort: null,
       groupBy: null,
       groupSort: null,
@@ -132,22 +133,25 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   await expect.poll(() => workTitles(page)).toEqual(sorted);
   const overwritten = (await (await page.request.get("/api/smart-folders")).json()) as {
     id: string;
-    sort: string | null;
+    sort: { id: string; fixed: boolean } | null;
   }[];
-  expect(overwritten.find((item) => item.id === id)?.sort).toBe("title-desc");
+  expect(overwritten.find((item) => item.id === id)?.sort).toEqual({
+    id: "title-desc",
+    fixed: false,
+  });
 
   await page.getByRole("button", { name: "元に戻す" }).click();
   await expect.poll(() => workTitles(page)).toEqual(original);
   const restored = await page.request.get("/api/smart-folders");
   const folders = (await restored.json()) as {
     id: string;
-    condition: unknown;
-    sort: string | null;
+    query: unknown;
+    sort: { id: string; fixed: boolean } | null;
   }[];
   const folder = folders.find((item) => item.id === id);
-  expect(folder?.condition).toEqual({
-    type: "and",
-    children: [{ type: "text", q: "ボイス" }],
+  expect(folder?.query).toEqual({
+    ...EMPTY_QUERY,
+    keyword: [{ text: "ボイス", exclude: false }],
   });
   expect(folder?.sort).toBeNull();
 
@@ -288,7 +292,7 @@ test("エラーのトーストが出たままでも、上書きの「元に戻�
   const created = await page.request.post("/api/smart-folders", {
     data: {
       name: "ボイス",
-      condition: { type: "and", children: [{ type: "text", q: "ボイス" }] },
+      query: { ...EMPTY_QUERY, keyword: [{ text: "ボイス", exclude: false }] },
       sort: null,
       groupBy: null,
       groupSort: null,

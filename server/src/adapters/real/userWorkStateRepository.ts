@@ -497,13 +497,12 @@ function readSmartFolderRow(
   const name = readColumn("name", r.name, smartFolderNameSchema);
   const query = readJsonColumn("query_json", r.queryJson, libraryQuerySchema);
   const sortId = readColumn("sort", r.sort, sortIdSchema.nullable());
+  // sort_fixed が 1 なら sort は非 null（テーブルの CHECK が保証する）
   const sort: ColumnRead<SmartFolder["sort"]> =
     sortId.ok && sortId.value !== null
       ? { ok: true, value: { id: sortId.value, fixed: r.sortFixed === 1 } }
       : sortId.ok
-        ? r.sortFixed === 0
-          ? { ok: true, value: null }
-          : failed("sort_fixed", "ソートが無いのに固定されています")
+        ? { ok: true, value: null }
         : sortId;
   const groupBy =
     r.groupByJson === null

@@ -1,5 +1,6 @@
 // サイドバーの編集（並べ替え・追加・編集・削除）。ADR-0041・ADR-0042。
 import type { Page } from "@playwright/test";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { expect, test } from "./fixtures";
 import { assertNoErrors, failSmartFolderCreate, openApp, toastItems, trackErrors } from "./support";
 
@@ -189,13 +190,11 @@ test("編集のダイアログ: 自作の条件を × で外すと件数が変�
   const tracker = trackErrors(page);
   const id = await createFolder(page, {
     name: "絞った",
-    condition: {
-      type: "and",
-      children: [
-        { type: "bookmarked" },
-        { type: "duration", op: "gte", sec: 7200 },
-        { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] },
-      ],
+    query: {
+      ...EMPTY_QUERY,
+      bookmarked: true,
+      duration: { minMin: 120, maxMin: null },
+      extra: { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] },
     },
   });
   await openApp(page);
@@ -208,7 +207,7 @@ test("編集のダイアログ: 自作の条件を × で外すと件数が変�
   await expect(rows.nth(2)).toHaveText("エラーあり または お気に入り");
 
   await rows.nth(2).getByRole("button", { name: "この条件を外す" }).click();
-  await rows.nth(1).getByRole("button", { name: "この条件を外す" }).click();
+  await rows.nth(0).getByRole("button", { name: "この条件を外す" }).click();
   await expect(rows).toHaveCount(1);
   await dialog(page).getByRole("button", { name: "保存" }).click();
   await expect(dialog(page)).toHaveCount(0);

@@ -1,5 +1,4 @@
-// 検索条件（LibraryQuery）と条件の木の境目。画面の編集の途中の木（行を外す・今の絞り込みを足す）は、
-// 検索条件へ戻すとき normalizeQuery の寄せ方（欄へ寄せ、残りを extra に置く）に通す。
+// 条件の木を検索条件へ戻す（欄へ寄せ、寄せられない項は extra に残す）。
 import {
   EMPTY_QUERY,
   libraryQuerySchema,

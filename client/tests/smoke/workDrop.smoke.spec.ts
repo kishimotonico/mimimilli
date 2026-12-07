@@ -1,5 +1,6 @@
 // 作品をサイドバーのお気に入り・タグ1つのフォルダーへドロップして付ける（ADR-0045）
 import type { Locator, Page } from "@playwright/test";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { expect, test } from "./fixtures";
 import { assertNoErrors, openApp, toastItems, trackErrors } from "./support";
 
@@ -18,7 +19,7 @@ async function createTagFolder(page: Page) {
   const res = await page.request.post("/api/smart-folders", {
     data: {
       name: TAG_FOLDER,
-      condition: { type: "and", children: [{ type: "tag", tag: TAG }] },
+      query: { ...EMPTY_QUERY, tags: { all: [{ kind: "tag", tag: TAG }], none: [] } },
       sort: null,
       groupBy: null,
       groupSort: null,
