@@ -4,6 +4,7 @@ title: 値一覧の上にも絞り込みのバーを出し、見出しの欄を�
 status: To Do
 assignee: []
 created_date: '2026-12-07 09:36'
+updated_date: '2026-12-07 16:46'
 labels:
   - library
   - client
@@ -33,8 +34,8 @@ ADR-0049。依存: TASK-572.11（TASK-572.12 と並行できる）。
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 値一覧でバーにタグを足すと値と件数が絞られ、値を選んだあとの作品一覧の件数と一致する
-- [ ] #2 値を選んで作品一覧へ進み、値一覧へ戻ってもバーの条件が残っている
-- [ ] #3 見出しの欄の placeholder と aria-label が「CVを探す」の形になっている
+- [x] #1 値一覧でバーにタグを足すと値と件数が絞られ、値を選んだあとの作品一覧の件数と一致する
+- [x] #2 値を選んで作品一覧へ進み、値一覧へ戻ってもバーの条件が残っている
+- [x] #3 見出しの欄の placeholder と aria-label が「CVを探す」の形になっている
 - [ ] #4 pnpm check・pnpm test・pnpm test:smoke が通る
 <!-- AC:END -->

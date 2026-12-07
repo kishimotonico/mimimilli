@@ -205,11 +205,32 @@ test("値一覧でバーにタグを足すと値と件数が絞られ、値の�
   await railRow(page, "CV別").click();
   const rows = page.locator(".mll-vrow");
   await expect(rows.first()).toBeVisible();
-  const before = await rows.count();
+  /** 値の名前 → 件数 */
+  const counts = async () =>
+    new Map(
+      await rows.evaluateAll((elements) =>
+        elements.map(
+          (element) =>
+            [
+              element.querySelector(".mll-vrow__nm")!.textContent!,
+              element.querySelector(".mll-vrow__count")!.textContent!.trim(),
+            ] as const,
+        ),
+      ),
+    );
+  const before = await counts();
 
   await addTagFromBar(page, "asmr");
   await expect(page).toHaveURL(/\/library\/by-cv\?/);
-  await expect.poll(() => rows.count()).toBeLessThan(before);
+  // 絞られて、値が減るか、残った値の件数が変わる（先頭の値が足す前と別でも、足す前の件数と比べる）
+  await expect
+    .poll(async () => {
+      const after = await counts();
+      return (
+        after.size < before.size || [...after].some(([name, count]) => before.get(name) !== count)
+      );
+    })
+    .toBe(true);
 
   const row = rows.first();
   const name = (await row.locator(".mll-vrow__nm").textContent())!;
