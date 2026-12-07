@@ -1,4 +1,4 @@
-import { compareUtf8Bytes } from "@mimimilli/shared";
+import { compareUtf8Bytes } from "./text.ts";
 
 /** ADR-0008で定義した、日本語検索・ソート用の共通キー。 */
 export function japaneseSortKey(value: string): string {
@@ -13,8 +13,6 @@ export function japaneseSortKey(value: string): string {
   }
   return folded.toLowerCase();
 }
-
-export { compareUtf8Bytes };
 
 /** SQLiteのBINARY照合と同じUTF-8バイト順でキーを比較する。 */
 export function compareJapaneseSortKeys(a: string, b: string): number {

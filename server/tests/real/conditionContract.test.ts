@@ -77,6 +77,8 @@ const tagSets = [
   [],
   ["耳かき", "催眠", "cv"],
   ["hoge/fuga/piyo/aaa/bbb", "hoge/fuga/ccc", "hoge/ddd"],
+  ["aa/bb /cc", "aa/bb/dd", "aa/bbx"],
+  ["path0", "path.", "path/😀", "path/ab/c"],
 ];
 
 function coverFor(index: number, id: string): WorkSummary["cover"] {
@@ -153,9 +155,12 @@ const leaves: Condition[] = [
   tag("cv/水瀬なずな"),
   tag("asmr"),
   tag("存在しないタグ"),
-  { type: "hasPrefix", prefix: "cv" },
-  { type: "hasPrefix", prefix: "気分" },
-  { type: "hasPrefix", prefix: "存在しない" },
+  { type: "tagUnder", path: "cv" },
+  { type: "tagUnder", path: "気分" },
+  { type: "tagUnder", path: "存在しない" },
+  { type: "tagUnder", path: "hoge/fuga" },
+  { type: "tagUnder", path: "aa/bb " },
+  { type: "tagUnder", path: "path" },
   { type: "duration", op: "gte", sec: 600 },
   { type: "duration", op: "gte", sec: 3600 },
   { type: "duration", op: "lte", sec: 3600 },
@@ -399,8 +404,8 @@ const semanticCases: Array<{ name: string; condition: Condition; expected: () =>
     expected: ids((w) => w.addedAt >= iso(NOW - 30 * DAY)),
   },
   {
-    name: "not(hasPrefix) は prefix を持たない作品",
-    condition: and(not({ type: "hasPrefix", prefix: "cv" })),
+    name: "not(tagUnder) はそのパス配下のタグを持たない作品",
+    condition: and(not({ type: "tagUnder", path: "cv" })),
     expected: ids((w) => !w.tags.some((t) => t.startsWith("cv/"))),
   },
   {
@@ -419,9 +424,24 @@ const semanticCases: Array<{ name: string; condition: Condition; expected: () =>
     expected: ids((w) => w.tags.some((t) => t === "ASMR")),
   },
   {
-    name: "hasPrefix は cv/ で始まるタグだけに一致し、接頭辞なしの cv を含まない",
-    condition: and({ type: "hasPrefix", prefix: "cv" }),
+    name: "tagUnder は cv/ で始まるタグだけに一致し、接頭辞なしの cv を含まない",
+    condition: and({ type: "tagUnder", path: "cv" }),
     expected: ids((w) => w.tags.some((t) => t.startsWith("cv/"))),
+  },
+  {
+    name: "tagUnder は深いパスに一致し、同じ段の別名（hoge/fuga/ccc は hoge/fugb に属さない）を含まない",
+    condition: and({ type: "tagUnder", path: "hoge/fuga" }),
+    expected: ids((w) => w.tags.some((t) => t.startsWith("hoge/fuga/"))),
+  },
+  {
+    name: "tagUnder は途中の段の末尾の空白を区別する（aa/bb / は aa/bb /cc だけに当たる）",
+    condition: and({ type: "tagUnder", path: "aa/bb " }),
+    expected: ids((w) => w.tags.some((t) => t === "aa/bb /cc")),
+  },
+  {
+    name: "tagUnder は path0・path. を含まず、path/ の後ろのサロゲートペアの文字には当たる",
+    condition: and({ type: "tagUnder", path: "path" }),
+    expected: ids((w) => w.tags.some((t) => t === "path/😀" || t === "path/ab/c")),
   },
   {
     name: "bookmarked はお気に入りだけ（作品が無い user 行は数えない）",

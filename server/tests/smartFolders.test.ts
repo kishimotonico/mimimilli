@@ -433,7 +433,7 @@ contract("値一覧は groupSort の並びで返り、groupSort の省略は400"
 contract("作品一覧は条件・チップ・検索語・グループの値を AND で評価する", async (harness) => {
   const folder = await create(harness, "cv", {
     type: "and",
-    children: [{ type: "hasPrefix", prefix: "cv" }],
+    children: [{ type: "tagUnder", path: "cv" }],
   });
   const works = await harness.json<WorksPage>(
     `/api/smart-folders/${folder.id}/works?sort=title-asc`,

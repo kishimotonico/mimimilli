@@ -33,6 +33,17 @@ function hasEdgeWhitespace(s: string): boolean {
 }
 
 function normalizeTagCore(tag: string): NormalizedTag | null {
+  const normalized = normalizeTagBody(tag);
+  if (normalized === null || isWildcardSegment(normalized)) return null;
+  return normalized;
+}
+
+/** 最後の段がちょうど `*` 1文字（`cv/*`・`*`）。タグのパターンの記法と衝突するのでタグにできない */
+function isWildcardSegment(tag: string): boolean {
+  return tag === "*" || tag.endsWith("/*");
+}
+
+function normalizeTagBody(tag: string): NormalizedTag | null {
   const idx = tag.indexOf("/");
   if (idx > 0) {
     const rawPrefix = tag.slice(0, idx);
@@ -162,3 +173,22 @@ export function dedupeTags(tags: Iterable<NormalizedTag>): NormalizedTag[] {
 export const normalizedTagInputArraySchema = z
   .array(tagSchema)
   .transform((tags) => dedupeTags(normalizeTags(tags)));
+
+/**
+ * タグのパターン `path/*` の path。最初の段は normalizeTag と同じく trim して小文字、
+ * 2段目からは先頭側だけ trim し、末尾の空白と大文字小文字は残す（その path 配下のタグ名の接頭辞と一致させるため）。
+ */
+export type TagPath = string & { readonly __tagPathBrand: unique symbol };
+
+/** path を正規形へ寄せる。空の段・先頭が `/`・最後の段が `*` は null */
+export function normalizeTagPath(path: string): TagPath | null {
+  const idx = path.indexOf("/");
+  const head = (idx < 0 ? path : path.slice(0, idx)).trim().toLowerCase();
+  if (head.length === 0) return null;
+  if (idx < 0) return head === "*" ? null : (head as TagPath);
+  const rest = path.slice(idx + 1).trimStart();
+  const segments = rest.split("/");
+  if (segments.some((segment) => segment.length === 0)) return null;
+  if (segments[segments.length - 1] === "*") return null;
+  return `${head}/${rest}` as TagPath;
+}

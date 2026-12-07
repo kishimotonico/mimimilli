@@ -307,15 +307,15 @@ async function main(): Promise<void> {
       },
     },
     {
-      name: "cond-counts-with-hasPrefix",
-      path: "(adapter.countByConditions 4条件 + not(hasPrefix))",
+      name: "cond-counts-with-tagUnder",
+      path: "(adapter.countByConditions 4条件 + not(tagUnder))",
       run: async () => (
         await adapter.countByConditions(
           [
             ...countConditions,
             {
               type: "and",
-              children: [{ type: "not", child: { type: "hasPrefix", prefix: "cv" } }],
+              children: [{ type: "not", child: { type: "tagUnder", path: "cv" } }],
             },
           ],
           ctx,

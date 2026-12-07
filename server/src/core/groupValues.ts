@@ -1,7 +1,6 @@
 // グループ分けの値一覧（件数・総時間・代表カバー）の集計。
-import { parseTag } from "@mimimilli/shared";
+import { compareUtf8Bytes, japaneseSortKey, parseTag } from "@mimimilli/shared";
 import type { GroupValueItem, GroupBy, GroupSortId, WorkSummary } from "@mimimilli/shared";
-import { compareUtf8Bytes, japaneseSortKey } from "./japaneseSortKey.ts";
 
 /** 代表カバーとして残す最大件数（値一覧の2×2コラージュ用、ADR-0012 §5） */
 const MAX_COVERS = 4;

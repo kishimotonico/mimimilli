@@ -10,7 +10,8 @@ import {
   type Predicate,
 } from "./condition.ts";
 import type { GroupSortId } from "./library.ts";
-import { buildBuiltinPseudoTag, isYearValue, type TagFilters } from "./pseudoTag.ts";
+import { isYearValue } from "./dateValue.ts";
+import { buildBuiltinPseudoTag, type TagFilters } from "./pseudoTag.ts";
 import { normalizeTag, tagSchema, type NormalizedTag } from "./tagNormalize.ts";
 
 export const groupBySchema = z.discriminatedUnion("kind", [

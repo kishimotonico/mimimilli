@@ -71,8 +71,8 @@ function predicateText(predicate: Predicate, negated: boolean): string {
   switch (predicate.type) {
     case "tag":
       return `${predicate.tag} を${negated ? "含まない" : "含む"}`;
-    case "hasPrefix":
-      return `${predicate.prefix}/ のタグが${negated ? "ない" : "ある"}`;
+    case "tagUnder":
+      return `${predicate.path}/ のタグが${negated ? "ない" : "ある"}`;
     case "duration": {
       const bound = `${durationText(predicate.sec)}${predicate.op === "gte" ? "以上" : "以下"}`;
       return negated ? `${bound}ではない` : bound;

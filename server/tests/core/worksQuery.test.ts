@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  compareJapaneseSortKeys,
   emptyDlsiteState,
   sortIdSchema,
   type Condition,
@@ -9,7 +10,6 @@ import {
   type WorkSummary,
 } from "@mimimilli/shared";
 import { queryWorksByCondition } from "../../src/core/conditionQuery.ts";
-import { compareJapaneseSortKeys } from "../../src/core/japaneseSortKey.ts";
 import { nts } from "../helpers/tag.ts";
 
 const NOW = Date.now();

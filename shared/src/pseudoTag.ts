@@ -1,6 +1,7 @@
 // タグ由来でない組み込みの擬似タグ（year等）（ADR-0012 §2）の構築・解析・検証。
 // client（URL復元・結果面の絞り込みクエリ組み立て）と server（フィルタ解釈層）が
 // 同じ実装を共有する。予約文字 "@" は work.ts の RESERVED_TAG_PREFIX と共通。
+import { isYearValue } from "./dateValue.ts";
 import { normalizeTag, RESERVED_TAG_PREFIX, type NormalizedTag } from "./work.ts";
 
 /** タグ由来でない組み込みの擬似タグのキー（year のみ。addedAt の年照合）。実タグと衝突するため擬似タグ化する。
@@ -29,13 +30,6 @@ export function parseBuiltinPseudoTag(tag: NormalizedTag): ParsedBuiltinPseudoTa
   const slashIndex = rest.indexOf("/");
   if (slashIndex <= 0 || slashIndex === rest.length - 1) return null;
   return { key: rest.slice(0, slashIndex), value: rest.slice(slashIndex + 1) };
-}
-
-/** 年（addedAt の年）は4桁の数字のみ許容する。year 擬似タグ・addedYear 述語・追加年のグループの値が使う */
-export const YEAR_VALUE_PATTERN = /^\d{4}$/;
-
-export function isYearValue(value: string): boolean {
-  return YEAR_VALUE_PATTERN.test(value);
 }
 
 export interface SplitSelectedTagsResult {

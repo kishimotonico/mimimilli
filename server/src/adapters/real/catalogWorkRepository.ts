@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { eq, inArray } from "drizzle-orm";
 import {
+  japaneseSortKey,
   parseTag,
   probeResultFromCache,
   resolveTrackDurationSec,
@@ -16,7 +17,6 @@ import type {
   WorkRecord,
   WorkspacePath,
 } from "@mimimilli/shared";
-import { japaneseSortKey } from "../../core/japaneseSortKey.ts";
 import { refreshIntegrity } from "./catalogIntegrity.ts";
 import type { Db } from "./db.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";

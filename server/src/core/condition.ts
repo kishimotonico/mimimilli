@@ -1,5 +1,5 @@
 // スマートフォルダーの条件の木の評価（ADR-0040）。real の compileCondition と同じ意味表に従う。
-import { parseTag, type Condition, type WorkSummary } from "@mimimilli/shared";
+import { type Condition, type WorkSummary } from "@mimimilli/shared";
 import type { EvalContext } from "../adapter/condition.ts";
 import { textMatcher } from "./worksQuery.ts";
 
@@ -29,12 +29,10 @@ export function createMatcher(condition: Condition, ctx: EvalContext): WorkMatch
     }
     case "tag":
       return (work) => (work.tags as string[]).includes(condition.tag);
-    case "hasPrefix":
-      return (work) =>
-        work.tags.some((tag) => {
-          const parsed = parseTag(tag);
-          return parsed.kind === "annotated" && parsed.prefix === condition.prefix;
-        });
+    case "tagUnder": {
+      const under = `${condition.path}/`;
+      return (work) => work.tags.some((tag) => tag.startsWith(under));
+    }
     case "duration":
       return (work) =>
         work.totalDurationSec !== null &&

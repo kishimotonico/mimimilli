@@ -28,7 +28,7 @@ test("保存できる形: 述語・not(述語)・述語だけの or・not(or) �
   const input = and(
     tag("a"),
     not(tag("b")),
-    or(tag("c"), { type: "hasPrefix", prefix: "cv" }),
+    or(tag("c"), { type: "tagUnder", path: "cv" }),
     not(or(tag("d"), tag("e"))),
   );
   assert.deepEqual(accepted(input), input);
@@ -80,11 +80,12 @@ test("正規化: キー順を無視した構造一致で同じ親の重複を落
   assert.deepEqual(accepted(and(tag("a"), not(tag("a")))), and(tag("a"), not(tag("a"))));
 });
 
-test("正規化: タグは prefix を小文字化し trim する。hasPrefix も同様", () => {
+test("正規化: タグは prefix を小文字化し trim する。tagUnder は最初の段だけ小文字化し後ろの段の末尾の空白を残す", () => {
   assert.deepEqual(
-    accepted(and(tag(" CV/ 水瀬 "), { type: "hasPrefix", prefix: " CV " })),
-    and(tag("cv/水瀬"), { type: "hasPrefix", prefix: "cv" }),
+    accepted(and(tag(" CV/ 水瀬 "), { type: "tagUnder", path: " CV / Aa " })),
+    and(tag("cv/水瀬"), { type: "tagUnder", path: "cv/Aa " }),
   );
+  assert.equal(conditionSchema.safeParse(and({ type: "tagUnder", path: "cv/*" })).success, false);
   assert.equal(conditionSchema.safeParse(and(tag("@year/2025"))).success, false);
 });
 

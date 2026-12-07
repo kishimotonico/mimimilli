@@ -1,15 +1,15 @@
 // スマートフォルダーの条件の木（ADR-0040）。保存できる形の検証・正規化・形の判定を持つ。
 // 評価（createMatcher / compileCondition）は server 側の責務でここには置かない。
 import { z } from "zod";
-import { YEAR_VALUE_PATTERN } from "./pseudoTag.ts";
-import { normalizeTag, tagSchema } from "./tagNormalize.ts";
+import { isYearValue } from "./dateValue.ts";
+import { normalizeTag, normalizeTagPath, tagSchema } from "./tagNormalize.ts";
 
 export type Condition =
   | { type: "and"; children: Condition[] }
   | { type: "or"; children: Condition[] }
   | { type: "not"; child: Condition }
   | { type: "tag"; tag: string }
-  | { type: "hasPrefix"; prefix: string }
+  | { type: "tagUnder"; path: string }
   | { type: "duration"; op: "gte" | "lte"; sec: number }
   | { type: "bookmarked" }
   | { type: "played"; withinDays?: number }
@@ -23,7 +23,7 @@ export type Predicate = Extract<Condition, { type: PredicateType }>;
 
 const PREDICATE_TYPES: ReadonlySet<string> = new Set<PredicateType>([
   "tag",
-  "hasPrefix",
+  "tagUnder",
   "duration",
   "bookmarked",
   "played",
@@ -45,6 +45,16 @@ export const prefixSchema = z
   .transform((s) => s.toLowerCase())
   .refine((s) => !s.includes("/"), { message: "prefix にスラッシュは使えません" });
 
+/** タグのパターン `path/*` の path（`/*` は含めない）の正規形 */
+const tagPathSchema = z.string().transform((s, ctx) => {
+  const path = normalizeTagPath(s);
+  if (path === null) {
+    ctx.addIssue({ code: "custom", message: "タグのパスを正規化できません" });
+    return z.NEVER;
+  }
+  return path;
+});
+
 /** 日数の上限（約100年）。基準時刻からの日付計算が範囲外にならない値 */
 const MAX_WITHIN_DAYS = 36500;
 const positiveInt = z.number().int().positive().max(MAX_WITHIN_DAYS);
@@ -55,7 +65,7 @@ const writeTreeSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ type: z.literal("or"), children: z.array(writeTreeSchema) }),
     z.strictObject({ type: z.literal("not"), child: writeTreeSchema }),
     z.strictObject({ type: z.literal("tag"), tag: tagSchema }),
-    z.strictObject({ type: z.literal("hasPrefix"), prefix: prefixSchema }),
+    z.strictObject({ type: z.literal("tagUnder"), path: tagPathSchema }),
     z.strictObject({
       type: z.literal("duration"),
       op: z.enum(["gte", "lte"]),
@@ -64,7 +74,7 @@ const writeTreeSchema: z.ZodType<Condition> = z.lazy(() =>
     z.strictObject({ type: z.literal("bookmarked") }),
     z.strictObject({ type: z.literal("played"), withinDays: positiveInt.optional() }),
     z.strictObject({ type: z.literal("added"), withinDays: positiveInt }),
-    z.strictObject({ type: z.literal("addedYear"), year: z.string().regex(YEAR_VALUE_PATTERN) }),
+    z.strictObject({ type: z.literal("addedYear"), year: z.string().refine(isYearValue) }),
     z.strictObject({ type: z.literal("hasError") }),
     z.strictObject({ type: z.literal("text"), q: z.string().trim().min(1) }),
   ]),

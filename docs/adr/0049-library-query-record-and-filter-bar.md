@@ -16,15 +16,15 @@
 
 検索条件を `LibraryQuery`（`shared/src/libraryQuery.ts`）にし、保存形・route・URL・API で同じ型を使う。欄は種類ごとに1つで、欄の間は AND。
 
-| 欄 | 持つもの |
-| --- | --- |
-| `keyword` | 語の並び。語ごとに含む・除外の印 |
-| `tags` | `all`（含む）と `none`（除外）。要素はタグかタグのパターン |
-| `added` | N日以内・N日より前・年・日付の範囲 |
-| `lastPlayed` | あり・なし・N日以内・N日より前・日付の範囲 |
-| `duration` | 下限・上限（分の整数） |
-| `bookmarked`・`error` | あり・なし |
-| `extra` | 欄で表せない条件の木（`Condition`）。画面では「条件式」 |
+| 欄                    | 持つもの                                                   |
+| --------------------- | ---------------------------------------------------------- |
+| `keyword`             | 語の並び。語ごとに含む・除外の印                           |
+| `tags`                | `all`（含む）と `none`（除外）。要素はタグかタグのパターン |
+| `added`               | N日以内・N日より前・年・日付の範囲                         |
+| `lastPlayed`          | あり・なし・N日以内・N日より前・日付の範囲                 |
+| `duration`            | 下限・上限（分の整数）                                     |
+| `bookmarked`・`error` | あり・なし                                                 |
+| `extra`               | 欄で表せない条件の木（`Condition`）。画面では「条件式」    |
 
 - 条件の木は評価の内部表現と `extra` の中身として残す。検索条件から木を作るのは shared の `queryToCondition` 1か所で、core と SQL はこれまでどおり木を評価する。route は検索規則を持たない（ADR-0008）
 - 読む側は欄だけを見る。`extra` については「あるかどうか」だけを見る
@@ -51,16 +51,16 @@
 
 総則: 寄せた結果が欄の検証を通らない、または欄に入りきらない項は `extra` に残す。欄と同じ意味の項は捨てる。
 
-| 項 | 寄せる先 |
-| --- | --- |
-| `text{q}`・`not(text{q})` | `keyword` の含む語・除外する語（末尾に足す） |
-| `tag{t}`・`tagUnder{p}` | `tags.all` |
-| `not(tag{t})`・`not(tagUnder{p})` | `tags.none` |
-| `added{op, days}`・`addedYear{year}`・`addedRange{from?, to?}` | `added` |
-| `played`・`not(played)`・`played{op, days}`・`playedRange{from?, to?}` | `lastPlayed` |
-| `duration{gte, sec}`・`duration{lte, sec}` | `duration` の下限・上限（`sec` が60で割り切れるとき） |
-| `bookmarked`・`not(bookmarked)` | `bookmarked` |
-| `hasError`・`not(hasError)` | `error` |
+| 項                                                                     | 寄せる先                                              |
+| ---------------------------------------------------------------------- | ----------------------------------------------------- |
+| `text{q}`・`not(text{q})`                                              | `keyword` の含む語・除外する語（末尾に足す）          |
+| `tag{t}`・`tagUnder{p}`                                                | `tags.all`                                            |
+| `not(tag{t})`・`not(tagUnder{p})`                                      | `tags.none`                                           |
+| `added{op, days}`・`addedYear{year}`・`addedRange{from?, to?}`         | `added`                                               |
+| `played`・`not(played)`・`played{op, days}`・`playedRange{from?, to?}` | `lastPlayed`                                          |
+| `duration{gte, sec}`・`duration{lte, sec}`                             | `duration` の下限・上限（`sec` が60で割り切れるとき） |
+| `bookmarked`・`not(bookmarked)`                                        | `bookmarked`                                          |
+| `hasError`・`not(hasError)`                                            | `error`                                               |
 
 - 残す例: 11語目のキーワード、含むと除外で衝突する語やタグ、81個目のタグ、値がすでにある `added`・`lastPlayed`・長さの端、反対の値がある `bookmarked`・`error`、60で割り切れない秒の長さ、引用符を含む `text{q}`（`extra` の中では 400 にしない）
 - 捨てる例: 欄にすでにある同じタグ・同じ語・同じ値
@@ -150,16 +150,16 @@
 - 作品一覧・作品 ID・値一覧は、ビューの ID ではなく検索条件を本文で受ける（`POST /api/library/works`・`work-ids`・`groups`）。`/smart-folders/:id/works` などの口は消す
 - URL は、保存どおりのときは何も足さない。保存と違うときだけ欄ごとのパラメーターを足す
 
-| パラメーター | 値 |
-| --- | --- |
-| `kw` | `formatKeyword` の文字列（`耳かき -雨`、空白を含む語は `"…"`） |
-| `tag`・`not` | 含む・除外のタグかパターンを1つずつ繰り返す（`tag=癒し&not=cv/*`） |
-| `added` | `7d`・`30d-before`・`2024`・`2026-12-01~2026-12-07`（範囲の片方は省ける） |
-| `played` | `1`（ある）・`0`（ない）・`30d`・`30d-before`・`2026-12-01~` |
-| `len` | `~20`・`60~`・`20~60`（分） |
-| `fav`・`err` | `1`・`0` |
-| `ex` | `extra` のルートの子ごとに、木の JSON を1つずつ |
-| `none` | 値なし。保存の条件を全部外した状態 |
+| パラメーター | 値                                                                        |
+| ------------ | ------------------------------------------------------------------------- |
+| `kw`         | `formatKeyword` の文字列（`耳かき -雨`、空白を含む語は `"…"`）            |
+| `tag`・`not` | 含む・除外のタグかパターンを1つずつ繰り返す（`tag=癒し&not=cv/*`）        |
+| `added`      | `7d`・`30d-before`・`2024`・`2026-12-01~2026-12-07`（範囲の片方は省ける） |
+| `played`     | `1`（ある）・`0`（ない）・`30d`・`30d-before`・`2026-12-01~`              |
+| `len`        | `~20`・`60~`・`20~60`（分）                                               |
+| `fav`・`err` | `1`・`0`                                                                  |
+| `ex`         | `extra` のルートの子ごとに、木の JSON を1つずつ                           |
+| `none`       | 値なし。保存の条件を全部外した状態                                        |
 
 - 値は `encodeURIComponent` で逃がし、`:` と `/` だけを戻す（空白は `%20`、`+` は `%2B`）。上の表の例は、アドレスバーでの見え方で書いている
 - 読むときに `+` を空白に読み替えない。この規則は検索条件だけでなく、ライブラリの URL のパラメーター全部（`group`・`work`・`sel` を含む）に当てる
