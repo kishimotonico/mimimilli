@@ -19,7 +19,6 @@ interface ChoiceListProps {
   rows: readonly ChoiceRow[];
   /** 丸（と、入力を持たない行の文）を押した */
   onToggle: (id: string) => void;
-  /** 行の中の入力にフォーカスが移った */
   /** 行の中の入力（data-choice-input を付けた要素）にフォーカスが移った */
   onFocusRow?: (id: string) => void;
   "aria-label": string;

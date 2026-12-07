@@ -122,7 +122,6 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
 
   const popover = useMotionPopover({
     // 開いているチップ自身の ×（押すと下書きを効かせずに外す）を、ポップオーバーの内側として扱う。
-    // zag の外のクリックの事象は、target が層の要素になり、元の target は detail にあるので、target の比べ方では除外できない
     persistentElements: [
       () =>
         document.getElementById(triggerId)?.closest(".mll-chip")?.querySelector(".mll-chip__x") ??
