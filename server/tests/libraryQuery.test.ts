@@ -61,14 +61,39 @@ test("parseKeyword / formatKeyword: 除外・フレーズ・全角の印・引�
 
 test("キーワードの検証を通る語の並びは、formatKeyword → parseKeyword で元に戻る", () => {
   const random = rng(20260607);
-  const alphabet = ["a", "B", "雨", "耳", "-", "－", "ー", "ー", " ", "　", "\t", "x", "ｱ", "ア"];
+  const alphabet = [
+    "a",
+    "A",
+    "b",
+    "B",
+    "雨",
+    "耳",
+    "-",
+    "－",
+    "ー",
+    "ｰ",
+    " ",
+    "　",
+    "\t",
+    "x",
+    "ｱ",
+    "ア",
+    "あ",
+    "ﾊ",
+    "ハ",
+    "は",
+    "1",
+    "１",
+  ];
   let checked = 0;
-  for (let round = 0; round < 3000; round++) {
-    const terms = Array.from({ length: Math.floor(random() * 6) }, () => ({
+  for (let round = 0; round < 6000; round++) {
+    const terms = Array.from({ length: Math.floor(random() * 5) }, () => ({
       text: Array.from(
         { length: Math.floor(random() * 5) },
         () => alphabet[Math.floor(random() * alphabet.length)]!,
-      ).join(""),
+      )
+        .join("")
+        .trim(),
       exclude: random() < 0.4,
     }));
     const result = parse({ ...EMPTY_QUERY, keyword: terms });
@@ -76,7 +101,7 @@ test("キーワードの検証を通る語の並びは、formatKeyword → parse
     checked++;
     assert.deepEqual(parseKeyword(formatKeyword(result.data.keyword)), result.data.keyword);
   }
-  assert.ok(checked > 300, `検証を通った並びが少ない: ${checked}`);
+  assert.ok(checked >= 3000, `検証を通った並びが少ない: ${checked}`);
 });
 
 test("キーワードの欄: 空の語は落とし、読みが同じ語は後を落とし、語が無ければ null", () => {
@@ -131,7 +156,10 @@ test("長さの欄の境界", () => {
   rejected(duration(30, 20));
   rejected(duration(1.5, null));
   accepted(duration(20, 20));
-  assert.deepEqual(accepted(duration(0, 6000)).duration, { minMin: 0, maxMin: 6000 });
+  assert.deepEqual(accepted(duration(0, 6000)).duration, { minMin: null, maxMin: 6000 });
+  assert.deepEqual(accepted(duration(0, 0)).duration, { minMin: null, maxMin: 0 });
+  assert.equal(accepted(duration(0, null)).duration, null);
+  assert.deepEqual(accepted(duration(1, 6000)).duration, { minMin: 1, maxMin: 6000 });
   assert.equal(accepted(duration(null, null)).duration, null);
 });
 
@@ -281,4 +309,19 @@ test("形の判定", () => {
   assert.ok(usesBookmarkedQuery(accepted({ bookmarked: false })));
   assert.ok(usesBookmarkedQuery(accepted({ extra: and({ type: "bookmarked" }) })));
   assert.ok(!usesBookmarkedQuery(EMPTY_QUERY));
+});
+
+test("extra の空の and は null に畳み、欄だけの形の判定と比べ方が食い違わない", () => {
+  const withEmptyExtra = accepted({ bookmarked: true, extra: and() });
+  assert.equal(withEmptyExtra.extra, null);
+  assert.ok(isBookmarkedOnlyQuery(withEmptyExtra));
+  assert.ok(sameQuery(withEmptyExtra, accepted({ bookmarked: true })));
+});
+
+test("重複を落とす前の生の配列にも上限がある", () => {
+  rejected({ keyword: Array.from({ length: 41 }, () => term("a")) });
+  const tags = (n: number) => Array.from({ length: n }, () => tagTerm("a"));
+  accepted({ tags: { all: tags(320), none: [] } });
+  rejected({ tags: { all: tags(321), none: [] } });
+  rejected({ tags: { all: [], none: tags(321) } });
 });

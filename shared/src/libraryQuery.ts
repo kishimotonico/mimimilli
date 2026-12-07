@@ -5,6 +5,7 @@ import {
   conditionKey,
   conditionSchema,
   EMPTY_CONDITION,
+  isEmptyCondition,
   isoDateSchema,
   tagPathSchema,
   usesBookmarked,
@@ -35,7 +36,7 @@ export interface LibraryQuery {
   duration: { minMin: number | null; maxMin: number | null } | null;
   bookmarked: boolean | null;
   error: boolean | null;
-  /** 画面の「条件式」。検証と正規化は TASK-572.4 で足すまで、条件の木の保存スキーマ（conditionSchema）で受ける */
+  /** 画面の「条件式」。検証と正規化は conditionSchema で行う */
   extra: Condition | null;
 }
 
@@ -45,6 +46,9 @@ export const MAX_KEYWORD_TERMS = 10;
 export const MAX_TAG_TERMS = 80;
 export const MAX_DAYS = 36500;
 export const MAX_DURATION_MIN = 6000;
+/** 重複を落とす前の生の配列の上限（上限の4倍） */
+const MAX_RAW_KEYWORD_TERMS = MAX_KEYWORD_TERMS * 4;
+const MAX_RAW_TAG_TERMS = MAX_TAG_TERMS * 4;
 
 export const EMPTY_QUERY: LibraryQuery = {
   keyword: null,
@@ -90,6 +94,7 @@ const keywordTermSchema = z.strictObject({ text: z.string(), exclude: z.boolean(
 /** 語の検証。空の語は落とし、同じキーと印の語は後を落とす。含むと除外の衝突・10語超・引用符・前後の空白は不可 */
 const keywordSchema = z
   .array(keywordTermSchema)
+  .max(MAX_RAW_KEYWORD_TERMS)
   .transform((terms, ctx): KeywordTerm[] | null => {
     const kept: KeywordTerm[] = [];
     const included = new Set<string>();
@@ -142,7 +147,10 @@ function dedupeTagTerms(terms: TagTerm[]): TagTerm[] {
 }
 
 const tagsSchema = z
-  .strictObject({ all: z.array(tagTermSchema), none: z.array(tagTermSchema) })
+  .strictObject({
+    all: z.array(tagTermSchema).max(MAX_RAW_TAG_TERMS),
+    none: z.array(tagTermSchema).max(MAX_RAW_TAG_TERMS),
+  })
   .transform((tags, ctx) => {
     const all = dedupeTagTerms(tags.all);
     const none = dedupeTagTerms(tags.none);
@@ -165,7 +173,10 @@ const durationSchema = z
   .refine((d) => d.minMin === null || d.maxMin === null || d.minMin <= d.maxMin, {
     message: "長さの下限が上限より大きいです",
   })
-  .transform((d) => (d.minMin === null && d.maxMin === null ? null : d))
+  .transform((d) => {
+    const minMin = d.minMin === 0 ? null : d.minMin;
+    return minMin === null && d.maxMin === null ? null : { minMin, maxMin: d.maxMin };
+  })
   .nullable()
   .transform((d) => d ?? null);
 
@@ -185,24 +196,41 @@ const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
   return left.size === right.size && [...left].every((key) => right.has(key));
 };
 
-const dateKey = (value: LibraryQuery["added"] | LibraryQuery["lastPlayed"]): string =>
-  JSON.stringify(value);
+type DateValue = NonNullable<LibraryQuery["added"] | LibraryQuery["lastPlayed"]>;
 
-const withoutNull = <T extends object>(entries: T): Partial<T> =>
-  Object.fromEntries(Object.entries(entries).filter(([, v]) => v !== null)) as Partial<T>;
-
-function dateConditions(
-  value: DateCond,
-  type: "added" | "played",
-  rangeType: "addedRange" | "playedRange",
-): Condition[] {
-  switch (value.kind) {
+function sameDateValue(a: DateValue | null, b: DateValue | null): boolean {
+  if (a === null || b === null) return a === b;
+  switch (a.kind) {
     case "within":
     case "before":
-      return [{ type, op: value.kind, days: value.days } as Condition];
+      return b.kind === a.kind && b.days === a.days;
     case "range":
-      return [{ type: rangeType, ...withoutNull({ from: value.from, to: value.to }) } as Condition];
+      return b.kind === "range" && a.from === b.from && a.to === b.to;
+    case "year":
+      return b.kind === "year" && a.year === b.year;
+    case "exists":
+    case "missing":
+      return b.kind === a.kind;
   }
+}
+
+function rangeBounds(range: { from: IsoDate | null; to: IsoDate | null }) {
+  return {
+    ...(range.from === null ? {} : { from: range.from }),
+    ...(range.to === null ? {} : { to: range.to }),
+  };
+}
+
+function addedCondition(value: DateCond): Condition {
+  return value.kind === "range"
+    ? { type: "addedRange", ...rangeBounds(value) }
+    : { type: "added", op: value.kind, days: value.days };
+}
+
+function playedCondition(value: DateCond): Condition {
+  return value.kind === "range"
+    ? { type: "playedRange", ...rangeBounds(value) }
+    : { type: "played", op: value.kind, days: value.days };
 }
 
 const textCondition = (term: KeywordTerm): Condition =>
@@ -245,9 +273,9 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
     toConditions: (value) => {
       if (value === null) return [];
       if (value.kind === "year") return [{ type: "addedYear", year: value.year }];
-      return dateConditions(value, "added", "addedRange");
+      return [addedCondition(value)];
     },
-    same: (a, b) => dateKey(a) === dateKey(b),
+    same: (a, b) => sameDateValue(a, b),
   },
   lastPlayed: {
     schema: z
@@ -262,9 +290,9 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
       if (value === null) return [];
       if (value.kind === "exists") return [{ type: "played" }];
       if (value.kind === "missing") return [{ type: "not", child: { type: "played" } }];
-      return dateConditions(value, "played", "playedRange");
+      return [playedCondition(value)];
     },
-    same: (a, b) => dateKey(a) === dateKey(b),
+    same: (a, b) => sameDateValue(a, b),
   },
   duration: {
     schema: durationSchema,
@@ -295,7 +323,9 @@ export const QUERY_FIELDS: { [K in QueryField]: QueryFieldDef<LibraryQuery[K]> }
     same: (a, b) => a === b,
   },
   extra: {
-    schema: conditionSchema.nullable(),
+    schema: conditionSchema
+      .nullable()
+      .transform((c) => (c !== null && isEmptyCondition(c) ? null : c)),
     isEmpty: (value) => value === null,
     toConditions: (value) => (value === null ? [] : [value]),
     same: (a, b) => sameSet(extraParts(a).map(conditionKey), extraParts(b).map(conditionKey)),
@@ -366,12 +396,10 @@ export function isHasErrorOnlyQuery(query: LibraryQuery): boolean {
 
 /** 含むタグが1つ（タグそのもの）だけのとき、そのタグ（作品のドロップで付ける）。それ以外は null */
 export function singleTagOfQuery(query: LibraryQuery): NormalizedTag | null {
-  const only = query.tags.all[0];
-  return query.tags.all.length === 1 && only?.kind === "tag" && query.tags.none.length === 0
-    ? onlyField(query, "tags")
-      ? only.tag
-      : null
-    : null;
+  const { all, none } = query.tags;
+  const only = all[0];
+  if (all.length !== 1 || none.length !== 0 || only?.kind !== "tag") return null;
+  return onlyField(query, "tags") ? only.tag : null;
 }
 
 /** お気に入りの切り替えで所属が変わりうる（欄か、extra の中に bookmarked がある） */
