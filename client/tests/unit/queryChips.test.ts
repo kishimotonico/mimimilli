@@ -59,21 +59,22 @@ describe("queryChips", () => {
   });
 
   it("保存と違うチップ: キーワードは欄が違えば付く。タグは保存に無い項だけ", () => {
-    const saved = { ...EMPTY_QUERY, keyword: [{ text: "耳かき", exclude: false }] };
-    const chips = queryChips(query);
+    // どの expect も、チップを作った検索条件と、isModifiedChip に渡す検索条件を同じにする
+    const savedKeyword = { ...EMPTY_QUERY, keyword: [{ text: "耳かき", exclude: false }] };
+    const current = { ...query, tags: { all: query.tags.all, none: [] } };
+    const keywordChip = queryChips(query)[0]!;
 
-    expect(isModifiedChip(chips[0]!, query, saved)).toBe(true);
-    expect(isModifiedChip(chips[0]!, saved, saved)).toBe(false);
-    expect(isModifiedChip(chips[1]!, query, saved)).toBe(true);
-    // キーワードは shared の比べ方（読みを畳んだ集合）。語の並び・かな違いでは変わらない
+    expect(isModifiedChip(keywordChip, query, savedKeyword)).toBe(true);
+    expect(isModifiedChip(queryChips(savedKeyword)[0]!, savedKeyword, savedKeyword)).toBe(false);
+
+    // 含むタグは、保存に同じタグがあれば付かない
+    const withSavedTag = { ...savedKeyword, tags: { all: query.tags.all, none: [] } };
+    expect(isModifiedChip(queryChips(current)[1]!, current, savedKeyword)).toBe(true);
+    expect(isModifiedChip(queryChips(current)[1]!, current, withSavedTag)).toBe(false);
+
+    // キーワードは shared の比べ方（読みを畳んだ集合）。かな違いでは変わらない
     const kana = { ...EMPTY_QUERY, keyword: [{ text: "ボイス", exclude: false }] };
     const hira = { ...EMPTY_QUERY, keyword: [{ text: "ぼいす", exclude: false }] };
     expect(isModifiedChip(queryChips(hira)[0]!, hira, kana)).toBe(false);
-    expect(
-      isModifiedChip(queryChips({ ...query, tags: { all: query.tags.all, none: [] } })[1]!, query, {
-        ...saved,
-        tags: { all: query.tags.all, none: [] },
-      }),
-    ).toBe(false);
   });
 });
