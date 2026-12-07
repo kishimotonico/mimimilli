@@ -7,6 +7,7 @@ import {
   normalizeTree,
   QUERY_FIELD_NAMES,
   QUERY_FIELDS,
+  sameQuery,
   queryToCondition,
   type Condition,
   type LibraryQuery,
@@ -61,7 +62,7 @@ test("extra の上限: 深さ7段・子101・述語201・節401・空の or・�
   accepted({ extra: and(hundred("a"), hundred("b")) });
   rejected({ extra: and(hundred("a"), hundred("b"), or(tag("c"), tag("d"))) });
   const group49 = (name: string) =>
-    and(...Array.from({ length: 49 }, (_, i) => not(tag(`${name}${i}`))));
+    or(...Array.from({ length: 49 }, (_, i) => not(tag(`${name}${i}`))));
   const groups = [group49("a"), group49("b"), group49("c"), group49("d")];
   accepted({ extra: and(...groups, not(tag("e")), tag("f")) });
   rejected({ extra: and(...groups, not(tag("e")), not(tag("f"))) });
@@ -365,13 +366,64 @@ test("ランダムな木と欄の検索条件: 不動点で、正規化の前後
   assert.ok(absorbedSomething > 100, `寄せた例が少ない: ${absorbedSomething}`);
 });
 
-test("平らにすると子が100を超えるときは平らにせず、それでも不動点で上限の検証を通る", () => {
-  const group49 = (name: string) =>
-    and(...Array.from({ length: 49 }, (_, i) => not(tag(`${name}${i}`))));
-  const query = accepted({
-    extra: and(group49("a"), group49("b"), group49("c"), group49("d"), not(tag("e")), tag("f")),
-  });
-  assertFixedPoint(query);
-  assert.ok(query.extra !== null && query.extra.type === "and");
-  assert.ok(query.extra.children.length <= 100);
+// ── 子の上限の境（正規化したあとの and・or の子は100まで） ──────────────
+
+test("正規化したあとの and・or の子が100を超えたら 400（スキーマ）・例外（normalizeQuery）。並びで正規形が変わらない", () => {
+  const groupOf = (kind: "within" | "before", count: number) =>
+    and(...Array.from({ length: count }, (_, i) => not(added(kind, i + 1))));
+  const x51 = groupOf("within", 51);
+  const y51 = groupOf("before", 51);
+  rejected({ extra: and(x51, y51) });
+  rejected({ extra: and(y51, x51) });
+  assert.throws(() => normalizeQuery({ ...EMPTY_QUERY, extra: and(x51, y51) }));
+  const x40 = groupOf("within", 40);
+  const y40 = groupOf("before", 40);
+  const forward = accepted({ extra: and(x40, y40) });
+  const backward = accepted({ extra: and(y40, x40) });
+  assert.ok(sameQuery(forward, backward));
+  assert.ok(forward.extra?.type === "and" && forward.extra.children.length === 80);
+  assertFixedPoint(forward);
+  // 欄へ寄せて子が100以下に減るなら通る
+  const tags = Array.from({ length: 60 }, (_, i) => not(tag(`t${i}`)));
+  const accepted2 = accepted({ extra: and(and(...tags), x51) });
+  assert.equal(accepted2.tags.none.length, 60);
+  assertFixedPoint(accepted2);
+});
+
+test("子が40〜60個の and・or を含む木: 100の境の前後で、不動点・意味の同一・上限の判定がそろう", () => {
+  const random = rng(77);
+  let over = 0;
+  let under = 0;
+  for (let round = 0; round < 120; round++) {
+    const rootType = random() < 0.5 ? "and" : "or";
+    const groups = [0, 1].map((side) => {
+      const count = 40 + Math.floor(random() * 21);
+      const children = Array.from({ length: count }, (_, i) =>
+        not(side === 0 ? added("within", i + 1) : added("before", i + 1)),
+      );
+      const type = random() < 0.8 ? rootType : rootType === "and" ? "or" : "and";
+      return type === "and" ? and(...children) : or(...children);
+    });
+    const extra = rootType === "and" ? and(groups[0]!, groups[1]!) : or(groups[0]!, groups[1]!);
+    const raw = { ...EMPTY_QUERY, extra };
+    const flatSize =
+      (groups[0]!.type === extra.type
+        ? (groups[0] as { children: Condition[] }).children.length
+        : 1) +
+      (groups[1]!.type === extra.type
+        ? (groups[1] as { children: Condition[] }).children.length
+        : 1);
+    const result = parse(raw);
+    if (flatSize > 100) {
+      over++;
+      assert.equal(result.success, false);
+      assert.throws(() => normalizeQuery(raw));
+      continue;
+    }
+    under++;
+    assert.ok(result.success, JSON.stringify(result.error?.issues));
+    assertFixedPoint(result.data);
+    assert.deepEqual(matchingIds(queryToCondition(result.data)), matchingIds(extra));
+  }
+  assert.ok(over > 10 && under > 10, `境の前後の例が少ない: ${over} / ${under}`);
 });

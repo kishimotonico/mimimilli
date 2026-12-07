@@ -12,6 +12,7 @@ export * from "./library.ts";
 export * from "./condition.ts";
 export * from "./libraryQuery.ts";
 export * from "./extraCondition.ts";
+export * from "./predicateParts.ts";
 export * from "./groupFilter.ts";
 export * from "./smartFolder.ts";
 export * from "./smartFolderRequests.ts";

@@ -1,9 +1,15 @@
 // ライブラリの検索条件（ADR-0049）。欄を持つ1つの記録で、保存形・route・URL・API の型の正本。
 // 欄ごとの処理（スキーマ・空の判定・木への写し・同じかどうか）は QUERY_FIELDS の表に集める。
 import { z } from "zod";
-import { conditionKey, EMPTY_CONDITION, usesBookmarked, type Condition } from "./condition.ts";
+import {
+  conditionKey,
+  EMPTY_CONDITION,
+  MAX_CONDITION_CHILDREN,
+  usesBookmarked,
+  type Condition,
+} from "./condition.ts";
 import type { IsoDate } from "./dateValue.ts";
-import { extraSchema, normalizeTree } from "./extraCondition.ts";
+import { exceedsChildLimit, extraSchema, normalizeTree } from "./extraCondition.ts";
 import { isoDateSchema, tagPathSchema, yearSchema } from "./predicateParts.ts";
 import { groupPredicate, type GroupBy } from "./groupFilter.ts";
 import { hasQuote, keywordKey, type KeywordTerm } from "./queryKeyword.ts";
@@ -466,7 +472,16 @@ const libraryQueryFieldsSchema = z.strictObject({
 
 /** 欄の検証を通った検索条件を正規形にして返す。API・保存・DB・URL の入口はすべてこのスキーマを通す */
 export const libraryQuerySchema: z.ZodType<LibraryQuery, unknown> =
-  libraryQueryFieldsSchema.transform((query) => normalizeQuery(query));
+  libraryQueryFieldsSchema.transform((query, ctx) => {
+    const normalized = absorbExtra(query);
+    if (normalized === null) {
+      ctx.addIssue({ code: "custom", message: OVERSIZED_EXTRA_MESSAGE });
+      return z.NEVER;
+    }
+    return normalized;
+  });
+
+const OVERSIZED_EXTRA_MESSAGE = `正規化したあとの条件式の and・or の子は${MAX_CONDITION_CHILDREN}個までです`;
 
 /**
  * 検索条件を正規形にする。各欄を欄のスキーマに通して正規形にし（通らなければ呼び出し側の誤りとして例外）、
@@ -477,16 +492,13 @@ export function normalizeQuery(query: LibraryQuery): LibraryQuery {
   const fields: Record<string, unknown> = {};
   for (const field of QUERY_FIELD_NAMES)
     fields[field] = QUERY_FIELDS[field].schema.parse(query[field]);
-  let current = fields as unknown as LibraryQuery;
-  // 項を寄せると兄弟が減り、平らにできなかった子が平らにできるようになる。形が変わらなくなるまで繰り返す
-  for (let key = ""; key !== JSON.stringify(current); ) {
-    key = JSON.stringify(current);
-    current = absorbExtra(current);
-  }
-  return current;
+  const normalized = absorbExtra(fields as unknown as LibraryQuery);
+  if (normalized === null) throw new Error(OVERSIZED_EXTRA_MESSAGE);
+  return normalized;
 }
 
-function absorbExtra(query: LibraryQuery): LibraryQuery {
+/** 検証済みの欄を受け取り、extra を正規化して項を欄へ寄せる。正規化したあとの子が上限を超えるなら null */
+function absorbExtra(query: LibraryQuery): LibraryQuery | null {
   let current = query;
   const kept: Condition[] = [];
   for (const term of extraParts(current.extra === null ? null : normalizeTree(current.extra))) {
@@ -500,6 +512,7 @@ function absorbExtra(query: LibraryQuery): LibraryQuery {
   }
   const extra: Condition | null =
     kept.length === 0 ? null : kept.length === 1 ? kept[0]! : { type: "and", children: kept };
+  if (extra !== null && exceedsChildLimit(extra)) return null;
   return { ...current, extra };
 }
 

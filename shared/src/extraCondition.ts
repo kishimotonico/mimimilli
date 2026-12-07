@@ -102,26 +102,30 @@ export function normalizeTree(node: Condition): Condition {
       const type = node.type;
       const children: Condition[] = [];
       const seen = new Set<string>();
-      const add = (child: Condition) => {
-        const key = conditionKey(child);
-        if (seen.has(key)) return;
-        seen.add(key);
-        children.push(child);
-      };
-      const normalized = node.children.map(normalizeTree);
-      normalized.forEach((child, index) => {
-        // 平らにした結果が子の上限を超えるときは、その子を平らにしない（正規形が上限の検証を通るように）。
-        // あとに続く子は1つずつ入る余地を残す
-        const remaining = normalized.length - index - 1;
-        const fits =
-          child.type === type &&
-          children.length + child.children.length + remaining <= MAX_CONDITION_CHILDREN;
-        if (fits) child.children.forEach(add);
-        else add(child);
-      });
+      for (const child of node.children.map(normalizeTree)) {
+        for (const item of child.type === type ? child.children : [child]) {
+          const key = conditionKey(item);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          children.push(item);
+        }
+      }
       return children.length === 1 ? children[0]! : { type, children };
     }
     default:
       return normalizePredicate(node);
+  }
+}
+
+/** 木のどこかの and・or が、子の上限を超えているか（正規化のあとで確かめる） */
+export function exceedsChildLimit(node: Condition): boolean {
+  switch (node.type) {
+    case "not":
+      return exceedsChildLimit(node.child);
+    case "and":
+    case "or":
+      return node.children.length > MAX_CONDITION_CHILDREN || node.children.some(exceedsChildLimit);
+    default:
+      return false;
   }
 }

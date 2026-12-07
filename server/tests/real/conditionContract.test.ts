@@ -730,7 +730,8 @@ test("日本時間の1月1日 0:30 の追加は、述語とグループの両方
 /** 節400ちょうどの最悪の形の extra。6段の背骨の各段の先頭の子に次の段を置き、残りは not(述語) で埋める */
 function worstCaseExtra(): Condition {
   const levels = 6;
-  const fillerCount = [33, 33, 33, 33, 33, 32];
+  // and の段は not(tag)（2節）194個、or の段は tag 5個で、背骨と葉を足して節がちょうど400、述語は200
+  const fillerCount = [65, 1, 65, 2, 64, 2];
   let spine: Condition = tag("cv/水瀬なずな");
   for (let level = levels - 1; level >= 0; level--) {
     const isAnd = level % 2 === 0;
@@ -740,6 +741,14 @@ function worstCaseExtra(): Condition {
     spine = isAnd ? and(spine, ...fillers) : or(spine, ...fillers);
   }
   return spine;
+}
+
+function countNodes(condition: Condition): number {
+  if (condition.type === "not") return 1 + countNodes(condition.child);
+  if (condition.type === "and" || condition.type === "or") {
+    return 1 + condition.children.reduce((sum, child) => sum + countNodes(child), 0);
+  }
+  return 1;
 }
 
 /** SQL は and・or の子を左結合の AND・OR でつなぐ。先頭の子が最も深い（子 n 個なら先頭は n-1 段）。述語は CASE で3段 */
@@ -766,6 +775,7 @@ function sqlDepthEstimate(condition: Condition): number {
 test("最悪の形の木（ルートの子100で extra を先頭、6段、節400ちょうど）で、SQL は式の深さの上限に届かず core と同じ結果になる", async () => {
   const { fixture, real } = await setup();
   const extra = worstCaseExtra();
+  assert.equal(countNodes(extra), 400);
   assert.equal(extraViolation(extra), null);
   const root = and(extra, ...Array.from({ length: 99 }, (_, i) => not(tag(`nope-root-${i}`))));
   assert.equal(root.type === "and" && root.children.length, 100);
