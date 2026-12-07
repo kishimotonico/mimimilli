@@ -70,6 +70,29 @@ describe("ChipEditor: 日数", { timeout: 20_000 }, () => {
     await waitFor(() => expect(screen.queryByRole("radiogroup")).toBeNull());
   });
 
+  it("空の行の入力に打っている途中では効かず、Enter で効く（行が選ばれても、値が入るまで効かない）", async () => {
+    const store = renderWithQuery(query({ lastPlayed: { kind: "before", days: 30 } }));
+    await userEvent.click(await chipButton(/^最終再生: 30日より前（値を直す）/));
+    const within = await screen.findByRole("textbox", { name: "日以内の日数" });
+
+    await userEvent.click(within);
+    expect(within).toHaveValue("");
+    expect(screen.getByRole("radio", { name: "日以内" })).toBeChecked();
+    await userEvent.type(within, "7");
+
+    expect(pendingWrites(store)).toEqual([]);
+    expect(routeQuery(store)?.lastPlayed).toEqual({ kind: "before", days: 30 });
+    expect(
+      screen.getByRole("button", { name: /^最終再生: 30日より前（値を直す）/ }),
+    ).toBeInTheDocument();
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(routeQuery(store)?.lastPlayed).toEqual({ kind: "within", days: 7 });
+    expect(pendingWrites(store)).toEqual(["push"]);
+    expect(await chipButton(/^最終再生: 7日以内（値を直す）/)).toBeInTheDocument();
+  });
+
   it("開いている間は、1回目に効かせたとき push、2回目からは replace。打っている途中では効かせない", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
     await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
@@ -253,6 +276,24 @@ describe("ChipEditor: 長さ", { timeout: 20_000 }, () => {
     expect(routeQuery(store)?.duration).toEqual({ minMin: null, maxMin: 30 });
     expect(pendingWrites(store)).toEqual([]);
     expect(await chipButton(/^長さ: 〜30分（値を直す）/)).toBeInTheDocument();
+  });
+
+  it("下限 > 上限は、打っただけで枠を danger にする（効かせはしない）。直せば赤が消える", async () => {
+    const store = renderWithQuery(query({ duration: { minMin: null, maxMin: 30 } }));
+    await userEvent.click(await chipButton(/^長さ: 〜30分（値を直す）/));
+    const min = await screen.findByRole("textbox", { name: "下限" });
+    const max = screen.getByRole("textbox", { name: "上限" });
+    expect(min).not.toHaveAttribute("aria-invalid");
+
+    await userEvent.type(min, "60");
+
+    expect(min).toHaveAttribute("aria-invalid", "true");
+    expect(max).toHaveAttribute("aria-invalid", "true");
+    expect(pendingWrites(store)).toEqual([]);
+
+    await userEvent.clear(min);
+    await userEvent.type(min, "10");
+    expect(min).not.toHaveAttribute("aria-invalid");
   });
 
   it("片方だけなら以上・以下。両方入れれば範囲になる", async () => {

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { MIN_YEAR } from "@mimimilli/shared";
+import { EMPTY_QUERY, MIN_YEAR, tryNormalizeQuery } from "@mimimilli/shared";
 import AppSelect from "../../../../shared/ui/AppSelect";
 import ChoiceList from "../../../../shared/ui/ChoiceList";
 import { QUERY_FIELD_UI } from "../../queryFields";
@@ -76,6 +76,18 @@ export default function DateChoiceList({
       return next;
     });
 
+  /** 選ばれている行の下書きが通らないとき、打っている途中でも枠を --danger にする（効かせはしない）。値の規則は shared の欄の検証に任せる */
+  const isInvalid = (row: DateRowId): boolean => {
+    if (invalid.has(row)) return true;
+    if (row !== selected) return false;
+    const candidate = candidateOf(row, drafts);
+    if (candidate.state === "invalid") return true;
+    return (
+      candidate.state === "ok" &&
+      !tryNormalizeQuery({ ...EMPTY_QUERY, [field]: candidate.value as never }).ok
+    );
+  };
+
   const updateDrafts = (patch: Partial<DateDrafts>): DateDrafts => {
     const next = { ...draftsRef.current, ...patch };
     draftsRef.current = next;
@@ -144,7 +156,7 @@ export default function DateChoiceList({
         autoComplete="off"
         className="mll-ce__input is-num"
         aria-label={`${DAY_LABELS[row]}の日数`}
-        aria-invalid={invalid.has(row) || undefined}
+        aria-invalid={isInvalid(row) || undefined}
         value={drafts[row]}
         onChange={(event) => {
           updateDrafts({ [row]: event.target.value });
@@ -161,7 +173,7 @@ export default function DateChoiceList({
     value: year,
     label: year,
   }));
-  const rangeInvalid = invalid.has("range");
+  const rangeInvalid = isInvalid("range");
   const rows = dateRowsOf(field).map((row) => {
     switch (row) {
       case "within":
@@ -183,7 +195,7 @@ export default function DateChoiceList({
                 size="inline"
                 placeholder="年"
                 value={drafts.year}
-                invalid={invalid.has("year")}
+                invalid={isInvalid("year")}
                 options={yearOptions}
                 onChange={(year) => applyRow("year", updateDrafts({ year }))}
               />

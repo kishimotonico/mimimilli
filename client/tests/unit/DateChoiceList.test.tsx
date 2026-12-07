@@ -133,6 +133,9 @@ describe("DateChoiceList", { timeout: 20_000 }, () => {
 
     await userEvent.type(from, "2026/12/10");
     await userEvent.type(to, "2026/12/01");
+    // 打っただけで、枠は danger になる（効かせるのは Enter）
+    expect(from).toHaveAttribute("aria-invalid", "true");
+    expect(onApply).toHaveBeenCalledTimes(1);
     await userEvent.keyboard("{Enter}");
 
     expect(onApply).toHaveBeenCalledTimes(1);
