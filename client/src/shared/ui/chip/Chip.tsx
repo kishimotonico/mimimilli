@@ -36,7 +36,14 @@ interface ChipProps {
 
 function ChipRemove({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className="mll-chip__x" aria-label={label} onClick={onClick}>
+    <button
+      type="button"
+      className="mll-chip__x"
+      aria-label={label}
+      // 押してもフォーカスを奪わない（開いているポップオーバーの入力が、閉じる前に確定されないように）
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+    >
       <I.x size={10} />
     </button>
   );

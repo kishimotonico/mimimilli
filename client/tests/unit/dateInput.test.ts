@@ -20,6 +20,12 @@ describe("parseDateInput", () => {
     }
   });
 
+  it("日本語入力で区切りに出る長音（ー）・マイナス記号（−）・ハイフン（‐）も区切りに読む", () => {
+    expect(parseDateInput("２０２６ー１２ー０１")).toBe("2026-12-01");
+    expect(parseDateInput("2026−12−01")).toBe("2026-12-01");
+    expect(parseDateInput("2026‐12‐01")).toBe("2026-12-01");
+  });
+
   it("実在しない日付・範囲外の年・ほかの書き方は null", () => {
     for (const text of [
       "2026/02/30",

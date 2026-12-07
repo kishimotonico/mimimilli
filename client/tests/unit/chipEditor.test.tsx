@@ -1,5 +1,5 @@
 // チップのポップオーバー（ChipEditor）。LibraryView と実際のナビゲーションを通して、履歴・効かせる時点・戻し方を確かめる。
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -9,6 +9,8 @@ import LibraryView from "../../src/features/library/ui/LibraryView";
 import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
+import type { AppRoute } from "../../src/entities/navigation/model/appRoute";
+import { appRouteStore } from "../../src/entities/navigation/model/appRouteStore";
 import { RECENT_VALUES_STORAGE_KEY } from "../../src/entities/library/recentValues";
 import { mockApi } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
@@ -169,6 +171,65 @@ describe("ChipEditor: 日付の選択肢", { timeout: 20_000 }, () => {
     expect(screen.getByRole("radiogroup")).toBeInTheDocument();
     expect(await chipButton(/^追加日: 2024年（値を直す）/)).toBeInTheDocument();
     expect(pendingWrites(store)).toEqual(["push"]);
+  });
+});
+
+describe("ChipEditor: 閉じ方", { timeout: 20_000 }, () => {
+  it("履歴の戻る・進むで検索条件が替わったら、開いたままにせず、効かせも記録もしないで閉じる", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    const original = routeQuery(store);
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "日以内の日数" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "9");
+    await userEvent.tab();
+    expect(routeQuery(store)?.added).toEqual({ kind: "within", days: 9 });
+    clearPendingOps(store);
+
+    act(() =>
+      store.set(
+        appRouteStore.sync.applyFromHistoryAtom,
+        (route: AppRoute) => ({ ...route, library: { ...route.library, query: original } }),
+        "back",
+      ),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("radiogroup")).toBeNull());
+    expect(routeQuery(store)).toEqual(original);
+    expect(pendingWrites(store)).toEqual([]);
+    expect(localStorage.getItem(RECENT_VALUES_STORAGE_KEY)).toBeNull();
+  });
+
+  it("下書きのあるまま × を押すと、下書きは効かせず、履歴は外す1手だけ", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "日以内の日数" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "9");
+
+    await userEvent.click(screen.getByRole("button", { name: "追加日: 30日以内を解除" }));
+
+    await waitFor(() => expect(routeQuery(store)?.added ?? null).toBeNull());
+    expect(pendingWrites(store)).toEqual(["push"]);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(localStorage.getItem(RECENT_VALUES_STORAGE_KEY)).toBeNull();
+  });
+
+  it("閉じずにチップが消えたとき、すでに効かせた値は最近使った値に記録する（下書きは効かせない）", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "日以内の日数" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "9");
+    await userEvent.tab();
+    await userEvent.clear(input);
+    await userEvent.type(input, "4");
+
+    act(() => seedLibraryRoute(store, { query: query({}) }));
+
+    await waitFor(() => expect(screen.queryByRole("radiogroup")).toBeNull());
+    const recent = JSON.parse(localStorage.getItem(RECENT_VALUES_STORAGE_KEY)!);
+    expect(recent.added).toEqual([{ kind: "within", days: 9 }]);
   });
 });
 

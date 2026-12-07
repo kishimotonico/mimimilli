@@ -113,7 +113,11 @@ function EditableFieldChip({
   const editor = useChipEditor(chip.field, query);
   const common = {
     modified,
-    onRemove,
+    // 開いているときは、下書きを効かせずに閉じて外す（履歴は外す1手だけ）
+    onRemove: () => {
+      editor.abandon();
+      onRemove();
+    },
     removeLabel: `${chip.text}を解除`,
     open: editor.open,
     trigger: { ...editor.trigger, label: `${chip.text}（値を直す）` },

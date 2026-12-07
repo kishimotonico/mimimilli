@@ -35,6 +35,13 @@ test("日付の範囲はカレンダーから選べ、始めが終わりより�
 
   // 日付は固定（2026-05-29）なので、カレンダーは 2026年5月から開く
   await page.getByRole("button", { name: "始めの日付のカレンダー" }).click();
+  // Esc はカレンダーだけを閉じ、選択肢（親のポップオーバー）は残る
+  await expect(page.getByRole("gridcell", { name: /5月15日/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("gridcell", { name: /5月15日/ })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup")).toBeVisible();
+
+  await page.getByRole("button", { name: "始めの日付のカレンダー" }).click();
   await page.getByRole("gridcell", { name: /5月15日/ }).click();
   await expect(page.getByRole("textbox", { name: "始めの日付" })).toHaveValue("2026/05/15");
   await expect.poll(() => new URL(page.url()).searchParams.get("added")).toBe("2026-05-15~");

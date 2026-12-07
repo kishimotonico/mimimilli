@@ -1,10 +1,21 @@
-import { useCallback, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+import { useAtomValue } from "jotai";
 import type { LibraryQuery } from "@mimimilli/shared";
 import {
   MotionPopoverRoot,
   PopoverPopup,
   useMotionPopover,
 } from "../../../../shared/ui/popover/MotionPopover";
+import { useLatest } from "../../../../shared/lib/useLatest";
+import { historyApplyCountAtom } from "../../../navigation/model/appRouteStore";
 import { useLibraryActions } from "../../model/libraryNavigationHooks";
 import {
   RECENT_FIELDS,
@@ -24,12 +35,16 @@ interface ChipEditorState {
   trigger: { id: string; onClick: () => void };
   /** チップのそばに置くポップオーバー */
   popup: ReactNode;
+  /** 下書きを効かせず・記録せずに閉じる。開いているチップの × で外すときに使う（外すのは1手だけにする） */
+  abandon: () => void;
 }
 
 /**
  * チップを押すと開く、その欄の値だけを直すポップオーバー（ChipEditor）。
  * 履歴は開いてから閉じるまでで1つ（最初に効かせたときに push、2回目から replace）。効かせても検索条件が変わらなければ数えない。
  * 閉じるときは、打ちかけの下書きを効かせ（通らなければ捨てる）、効かせた値を「最近使った値」に記録する。
+ * 閉じずに外れるとき（チップごと消える・画面を離れる）は、効かせた値だけを記録する。履歴の戻る・進むで検索条件が替わったら、
+ * 何も効かせず記録もせずに閉じる（戻った先の履歴を上書きしないため）。
  */
 export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEditorState {
   const actions = useLibraryActions();
@@ -39,9 +54,15 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
   const session = useRef<{ changes: number; last: unknown }>({ changes: 0, last: null });
   const flush = useRef<(() => void) | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const openRef = useRef(false);
+  const historyApplies = useAtomValue(historyApplyCountAtom);
+  const openedAt = useRef(historyApplies);
+  const latestApplies = useLatest(historyApplies);
 
   const apply = useCallback(
     (next: LibraryQuery[EditableField]): ApplyResult => {
+      // 閉じたあとに遅れて来る確定（外れる入力の blur など）は効かせない
+      if (!openRef.current) return { ok: false, message: "閉じています" };
       const result = actions.editField(
         field,
         next as never,
@@ -59,19 +80,55 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
     flush.current = next;
   }, []);
 
-  const finish = () => {
-    flush.current?.();
+  const record = () => {
     const { last } = session.current;
     if (last !== null && isRecentField(field)) recordRecentValue(field, last as never);
+    session.current.last = null;
+  };
+  const finish = () => {
+    flush.current?.();
+    record();
+    openRef.current = false;
+    setOpen(false);
+  };
+  const abandon = () => {
+    flush.current = null;
+    session.current.last = null;
+    openRef.current = false;
     setOpen(false);
   };
   const begin = () => {
+    openedAt.current = latestApplies.current;
+    openRef.current = true;
     session.current = { changes: 0, last: null };
     setRecent(isRecentField(field) ? readRecentValues(field) : []);
     setOpen(true);
   };
 
+  // 戻る・進むで検索条件が替わったら、開いたままにせず閉じる（flush も記録もしない）
+  useEffect(() => {
+    if (open && historyApplies !== openedAt.current) abandon();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 履歴の適用が数えられたときだけ見る
+  }, [historyApplies]);
+  // 閉じずに外れるとき（チップが消える・画面を離れる）。効かせた値だけを記録し、flush はしない
+  const recordOnUnmount = useRef(record);
+  recordOnUnmount.current = record;
+  useEffect(
+    () => () => {
+      if (openRef.current) recordOnUnmount.current();
+    },
+    [],
+  );
+
   const popover = useMotionPopover({
+    // 開いているチップ自身の × は「外のクリック」にしない（下書きを効かせずに外すため、abandon が閉じる）
+    onInteractOutside: (event) => {
+      const remove = (event.target as Element | null)?.closest(".mll-chip__x");
+      const trigger = document.getElementById(triggerId);
+      if (remove && trigger && remove.closest(".mll-chip")?.contains(trigger)) {
+        event.preventDefault();
+      }
+    },
     open,
     ids: { trigger: triggerId },
     positioning: { placement: "bottom-start" },
@@ -113,5 +170,6 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
     open,
     trigger: { id: triggerId, onClick: () => (open ? finish() : begin()) },
     popup,
+    abandon,
   };
 }
