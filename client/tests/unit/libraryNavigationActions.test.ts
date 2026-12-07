@@ -23,6 +23,7 @@ import {
   settleLibraryFolderAtom,
   openLibraryGroupValueAtom,
   openLibraryTagAtom,
+  resetLibraryQueryAtom,
   reshuffleLibrarySeedAtom,
   searchLibraryInAllAtom,
   selectLibraryGroupValueAtom,
@@ -443,6 +444,35 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     store.set(addLibraryTagAtom, saved("all"), tagTerm("a"), "none");
 
     expect(lib(store).query).toEqual(tagsQuery(["b"], ["a"]));
+  });
+
+  it("resetLibraryQueryAtom: 条件・このページのソート・値のソートを保存どおりに戻し、選択中の作品を外す", () => {
+    const store = setup({
+      folderId: "by-cv",
+      query: tagsQuery(["a"]),
+      sort: "title-asc",
+      groupSort: "name-asc",
+      selectedWorkId: "work-1",
+    });
+
+    store.set(resetLibraryQueryAtom);
+
+    expect(lib(store)).toMatchObject({
+      query: null,
+      sort: null,
+      groupSort: null,
+      selectedWorkId: null,
+    });
+  });
+
+  it("resetLibraryQueryAtom: 値のソートだけを変えていても戻す。何も変えていなければ何もしない", () => {
+    const store = setup({ folderId: "by-cv", groupSort: "name-asc" });
+    store.set(resetLibraryQueryAtom);
+    expect(lib(store).groupSort).toBeNull();
+
+    clearPendingOps(store);
+    store.set(resetLibraryQueryAtom);
+    expect(pendingWrites(store)).toEqual([]);
   });
 
   it("setLibraryQueryAtom（push）はチップの操作として選択中の作品をクリアし、保存と同じ検索条件は null で書く", () => {

@@ -20,7 +20,7 @@ import {
   queryOfCondition,
   sortOf,
 } from "../helpers/smartFolders";
-import { tagsQuery } from "../helpers/queries";
+import { crowdedQuery, tagsQuery } from "../helpers/queries";
 import { toastRequests } from "../helpers/toasts";
 import { createTestQueryClient } from "../helpers/render";
 import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
@@ -119,12 +119,8 @@ describe("上書きで送るソート", () => {
 });
 
 describe("保存できない検索条件", () => {
-  // route の検索条件は正規形なので、保存できない形は通常は作れない。守りの確認として、上限（80個）を超えた検索条件を持つ view を作る
-  const tags80 = Array.from({ length: 80 }, (_, i) => `t${i}`);
-  const overLimit = { query: tagsQuery([...tags80, "x"]) };
-
-  it("検索を保存のダイアログは開かず、理由を出す。保存の操作も出さない", async () => {
-    const result = renderSaveSearch({}, overLimit);
+  it("条件式の子が上限に達した値の一覧では、検索を保存のダイアログは開かず理由を出し、操作は「戻す」だけ", async () => {
+    const result = renderSaveSearch({ folderId: "by-year", group: "2024", query: crowdedQuery });
 
     act(() => result.current.save.openSaveDialog());
 
@@ -133,8 +129,11 @@ describe("保存できない検索条件", () => {
   });
 
   it("上書きは何も送らず、理由を出し、続けて押せる状態に戻る", async () => {
+    // 上書きできるビューは、保存する条件が今の検索条件そのもの（正規形）なので、組めない形は通常は作れない。
+    // 守りの確認として、上限（80個）を超えた検索条件を持つ view を作る
+    const tags80 = Array.from({ length: 80 }, (_, i) => `t${i}`);
     const mocked = mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...own }) });
-    const result = renderSaveSearch({}, overLimit);
+    const result = renderSaveSearch({}, { query: tagsQuery([...tags80, "x"]) });
 
     await result.current.save.overwrite();
     await result.current.save.overwrite();

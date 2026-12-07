@@ -10,6 +10,7 @@ import {
   overwriteChange,
   overwriteUndoChange,
   saveOps,
+  savedQueryOf,
   defaultName,
   saveSearchDraft,
 } from "../../src/features/library/model/saveSearch";
@@ -19,7 +20,7 @@ import {
   queryOfCondition,
   sortOf,
 } from "../helpers/smartFolders";
-import { keywordQuery, tagsQuery, withKeywordText } from "../helpers/queries";
+import { crowdedQuery, keywordQuery, tagsQuery, withKeywordText } from "../helpers/queries";
 
 const tagTerm = (tag: string) => ({ kind: "tag" as const, tag: tag as never });
 const keyword = (text: string) => [{ text, exclude: false }];
@@ -116,7 +117,69 @@ describe("saveOps", () => {
   });
 });
 
+describe("保存できない検索条件", () => {
+  it("条件式の子が上限に達していて、選んだ値の述語が欄に入れず extra に残ると、保存の操作は「戻す」だけ", () => {
+    const v = view({ folderId: "by-year", group: "2024", query: crowdedQuery });
+
+    expect(savedQueryOf(v).ok).toBe(false);
+    expect(saveOps(v)).toEqual(["reset"]);
+  });
+
+  it("NOT にあるタグの値を選んだときも、述語が extra に残って上限を超えると「戻す」だけ", () => {
+    const v = view({
+      folderId: "by-cv",
+      group: "藤田",
+      query: { ...crowdedQuery, tags: { all: [], none: [tagTerm("cv/藤田")] } },
+    });
+
+    expect(savedQueryOf(v).ok).toBe(false);
+    expect(saveOps(v)).toEqual(["reset"]);
+  });
+});
+
 describe("defaultName", () => {
+  it("あり・なしだけの値は頭とつなげ、7日以内や範囲のように値だけで通るものは頭を除く", () => {
+    const v = view({
+      folderId: "all",
+      query: {
+        ...EMPTY_QUERY,
+        bookmarked: true,
+        error: false,
+        lastPlayed: { kind: "missing" },
+        added: { kind: "within", days: 7 },
+        duration: { minMin: null, maxMin: 30 },
+      },
+    });
+
+    expect(defaultName(v)).toBe("7日以内・最終再生なし・〜30分・お気に入りあり・エラーなし");
+  });
+
+  it("条件式の一部（addedYear・tag など）は、追加日を変えていなくても名前に入らない", () => {
+    const extra = {
+      type: "and" as const,
+      children: [
+        { type: "addedYear" as const, year: "2024" },
+        {
+          type: "or" as const,
+          children: [{ type: "bookmarked" as const }, { type: "hasError" as const }],
+        },
+      ],
+    };
+    const saved = { ...EMPTY_QUERY, added: { kind: "within" as const, days: 30 }, extra };
+    const base = buildSmartFolder({ id: "sf-extra", name: "条件式", query: saved });
+    const v = resolveLibraryView(
+      {
+        ...createInitialAppRoute().library,
+        seed: 1,
+        folderId: "sf-extra",
+        query: { ...saved, tags: tagsQuery(["x"]).tags, extra },
+      },
+      [...folders, base],
+    );
+
+    expect(defaultName(v)).toBe("条件式・x");
+  });
+
   const not = (tag: string) => ({ ...tagsQuery([]), tags: { all: [], none: [tagTerm(tag)] } });
 
   it("元の名前・変えたチップの値。頭の種類は除き、保存にあるチップは入れない", () => {

@@ -29,3 +29,19 @@ export function queryOf(parts: {
   const base = tagsQuery(parts.tags ?? [], parts.none ?? []);
   return parts.q === undefined ? base : withKeywordText(base, parts.q);
 }
+
+/** 欄へ寄せられない子を上限（100）まで持つ条件式と、埋まった追加日を持つ検索条件。選んだ値の述語が欄に入れず extra に残ると、子が101個になって保存できない */
+export const crowdedQuery: LibraryQuery = {
+  ...EMPTY_QUERY,
+  added: { kind: "within", days: 30 },
+  extra: {
+    type: "and",
+    children: Array.from({ length: 100 }, (_, i) => ({
+      type: "or" as const,
+      children: [
+        { type: "tag" as const, tag: `a${i}` as never },
+        { type: "tag" as const, tag: `b${i}` as never },
+      ],
+    })),
+  },
+};

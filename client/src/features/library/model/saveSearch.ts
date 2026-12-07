@@ -75,18 +75,24 @@ function requireSavedQuery(view: ResolvedLibraryView): LibraryQuery {
   return result.query;
 }
 
-/** 名前に入れる、チップの値（頭の「種類:」は除く）。含むのタグは prefix を除いた名前、NOT のタグは「〇〇以外」 */
+/** 名前に入れる、チップの値（頭の「種類:」は除く。あり・なしだけの値は頭とつなげる）。含むのタグは prefix を除いた名前、NOT のタグは「〇〇以外」 */
 function chipValueText(chip: QueryChip, query: LibraryQuery): string {
   if (chip.field === "tags") {
     const term = query.tags[chip.side][chip.index]!;
     const text = term.kind === "tag" ? parseTag(term.tag).value : `${term.path}/*`;
     return chip.side === "none" ? `${text}以外` : text;
   }
-  return chip.segments
+  const value = chip.segments
     .filter((segment) => segment.kind !== "label")
     .map((segment) => segment.text)
     .join("")
     .trim();
+  // 「あり」「なし」だけでは意味が通らないので、頭（コロンなし）とつなげる（「お気に入りあり」）
+  if (value === "あり" || value === "なし") {
+    const label = chip.segments.find((segment) => segment.kind === "label")?.text ?? "";
+    return `${label.replace(/[:：]\s*$/, "")}${value}`;
+  }
+  return value;
 }
 
 /** 名前の初期値。「元の名前・変えたチップの値」、値を選んでいれば「値・変えたチップの値」、「すべて」からはチップの値だけ。
@@ -94,7 +100,11 @@ function chipValueText(chip: QueryChip, query: LibraryQuery): string {
 export function defaultName(view: ResolvedLibraryView): string {
   const group = groupOf(view);
   const isAll = view.folder.id === ALL_SMART_FOLDER_ID;
-  const changed = changedQuery(view.folder.query, view.query);
+  // 条件式は名前に入れない。欄が埋まっていて extra に残っていた項が、変えた欄へ寄って名前に出ないよう、extra を外して比べる
+  const changed = changedQuery(
+    { ...view.folder.query, extra: null },
+    { ...view.query, extra: null },
+  );
   const values = queryChips(changed)
     .filter((chip) => chip.field !== "extra")
     .map((chip) => chipValueText(chip, changed))
@@ -123,9 +133,9 @@ export function saveSearchDraft(view: ResolvedLibraryView): SmartFolderWrite {
   };
 }
 
-/** 上書きでソートも送るか。このページで既定と違うソートを選んでいて、ビューのソートが固定でないとき */
+/** 上書きでソートも送るか。このページで既定と違うソートを選んでいるとき（固定のビューでは選べないので sortDeviates が偽） */
 function overwritesSort(view: WorksView): boolean {
-  return !view.sortFixed && view.sortDeviates;
+  return view.sortDeviates;
 }
 
 /** 「上書き」で更新する項目。条件と、このページで選んだソート（固定のビューでは送らない）。

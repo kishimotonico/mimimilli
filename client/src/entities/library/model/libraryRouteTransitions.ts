@@ -175,8 +175,11 @@ export function setLibraryQuery(
 
 /** 「戻す」。検索条件とこのページで選んだソートを捨てて保存どおりにする。履歴を積む */
 export function resetLibraryQuery(route: AppRoute): Transition | null {
-  if (route.library.query === null && route.library.sort === null) return null;
-  return { route: withLibrary(route, { query: null, sort: null, selectedWorkId: null }) };
+  const { query, sort, groupSort } = route.library;
+  if (query === null && sort === null && groupSort === null) return null;
+  return {
+    route: withLibrary(route, { query: null, sort: null, groupSort: null, selectedWorkId: null }),
+  };
 }
 
 /** タグの Ctrl+クリック・クイックオーバーレイの追加ボタン・「＋タグ」。今の検索条件の含む・NOT の側へタグ・パターンを足す（反対側にあれば移る） */
