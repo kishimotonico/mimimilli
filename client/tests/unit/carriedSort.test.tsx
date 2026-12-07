@@ -19,7 +19,7 @@ import {
   writeLastSort,
 } from "../../src/entities/library/lastSort";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { appRouteCodec } from "../../src/entities/navigation/model/appRoute";
+import { appRouteCodec, createInitialAppRoute } from "../../src/entities/navigation/model/appRoute";
 import { appRouteAtom, appRouteStore } from "../../src/entities/navigation/model/appRouteStore";
 import { mockApi } from "../helpers/api";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
@@ -244,5 +244,18 @@ describe("最後に使ったソート（localStorage）", () => {
         },
       }),
     ).toBe(INITIAL_SORT);
+  });
+});
+
+describe("引き継ぎの初期値", () => {
+  it("起動時・URL を直接開いたときの carriedSort は、最後に使ったソート。無ければ INITIAL_SORT", () => {
+    expect(createInitialAppRoute().library.carriedSort).toBe(INITIAL_SORT);
+
+    writeLastSort("duration-desc");
+
+    expect(createInitialAppRoute().library.carriedSort).toBe("duration-desc");
+    expect(
+      appRouteCodec.parse("/library/fav", undefined).apply(createInitialAppRoute()).library,
+    ).toMatchObject({ folderId: "fav", carriedSort: "duration-desc" });
   });
 });
