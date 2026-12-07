@@ -192,6 +192,5 @@
 }
 .mll-chip__caret {
   flex: none;
-  margin-left: 2px;
-  color: var(--ink-2);
+  margin-left: 0.3em;
 }

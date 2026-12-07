@@ -1,4 +1,4 @@
-import { japaneseSortKey, type PathCount } from "@mimimilli/shared";
+import { japaneseSortKey, normalizeTagPath, type PathCount } from "@mimimilli/shared";
 import { describe, expect, it } from "vitest";
 import { samePrefixRows, tagCandidates } from "../../src/entities/library/model/tagCandidates";
 import { buildGroupValueItem } from "../helpers/builders";
@@ -58,6 +58,35 @@ describe("tagCandidates", () => {
 
     expect(texts(rows)).toEqual(["NOT ーくん", "ーくん"]);
     expect(rows.map((row) => row.not)).toEqual([true, false]);
+  });
+});
+
+describe("tagCandidates: 検索条件に入っている項の補い", () => {
+  const known = [tagTerm("ASMR"), { kind: "under" as const, path: normalizeTagPath("cv")! }];
+
+  it("値一覧に載らない NOT のタグも、入力に当たれば件数なしの行で出る。載っているものは重ねない", () => {
+    const rows = tagCandidates("asmr", ITEMS, PATHS, [], known);
+
+    expect(rows.map((row) => [row.text, row.count])).toEqual([
+      ["asmr/*", 7],
+      ["asmr", 20],
+      ["asmr/バイノーラル", 5],
+      ["asmr/耳かき", 3],
+      ["ASMR", null],
+    ]);
+  });
+
+  it("パターンも、入力が path に当たれば件数なしの行で出る（値一覧の paths に無いとき）", () => {
+    const rows = tagCandidates("cv", ITEMS, [], [], known);
+
+    expect(rows.map((row) => [row.text, row.count])).toContainEqual(["cv/*", null]);
+  });
+
+  it("NOT で打っても、含む側に入っている項は同じ行を重ねない", () => {
+    const rows = tagCandidates("-asmr", ITEMS, PATHS, [], known);
+
+    expect(rows.filter((row) => row.text === "ASMR")).toHaveLength(1);
+    expect(rows.find((row) => row.text === "ASMR")).toMatchObject({ not: true, count: null });
   });
 });
 

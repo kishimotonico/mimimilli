@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LibraryQuery, TagPrefix, TagTerm } from "@mimimilli/shared";
 import { termKey, type TagSide } from "../../../entities/library/model/queryEdits";
 import { isModifiedChip, queryChips, type QueryChip } from "../../../entities/library/queryChips";
@@ -251,6 +251,7 @@ export default function FilterChipBand({
   save,
 }: FilterChipBandProps) {
   const chips = queryChips(query);
+  const known = useMemo(() => [...query.tags.all, ...query.tags.none], [query.tags]);
   const isValueListPane = valueList !== undefined;
   const selectedCount = selection && selection.count >= 2 ? selection.count : null;
   const { barRef, lastRef, measureRef, folded } = useFoldSave(save !== undefined);
@@ -304,6 +305,7 @@ export default function FilterChipBand({
             tagPrefixes={tagPrefixes}
             scope={groupValueScope}
             placed={placedKeys(query)}
+            known={known}
             onPlace={onPlaceTag}
           />
         )}

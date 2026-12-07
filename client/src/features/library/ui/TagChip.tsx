@@ -90,7 +90,10 @@ export default function TagChip({
         </Chip>
       )}
       <MotionPopoverRoot handle={popover}>
-        <PopoverPopup className="w-[260px] p-1" aria-label={`${text}と同じ prefix のタグ`}>
+        <PopoverPopup
+          className="w-max min-w-[260px] max-w-[380px] p-1"
+          aria-label={`${text}と同じ prefix のタグ`}
+        >
           <SamePrefixList
             term={term}
             scopeQuery={scopeQuery}
@@ -154,7 +157,7 @@ function SamePrefixList({
           {row.term.kind === "under" && (
             <span className="min-w-0 truncate text-ink-2">{`${row.term.path}/ で始まるタグすべて`}</span>
           )}
-          <span className="ml-auto shrink-0 font-mono text-mono text-ink-2">{row.count}</span>
+          <span className="ml-auto shrink-0 font-mono text-mono text-ink-2">{row.count ?? ""}</span>
         </button>
       ))}
     </div>

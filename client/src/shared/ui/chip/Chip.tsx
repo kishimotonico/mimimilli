@@ -104,7 +104,11 @@ export default function Chip({
       onClick={trigger.onClick}
     >
       {children}
-      {trigger.caret && <I.chevD size={11} className="mll-chip__caret" />}
+      {trigger.caret && (
+        <span className="mll-chip__caret" aria-hidden="true">
+          ▾
+        </span>
+      )}
     </button>
   ) : (
     <span className="mll-chip__main">{children}</span>

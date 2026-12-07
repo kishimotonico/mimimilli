@@ -19,7 +19,8 @@ export interface TagCandidateRow {
   term: TagTerm;
   /** タグの文字列の書き方（パターンは `cv/*`） */
   text: string;
-  count: number;
+  /** 今の条件では作品が0件で数えられない行（反対側に入っているタグ・パターン）は null */
+  count: number | null;
   /** NOT で足す行 */
   not: boolean;
 }
@@ -63,6 +64,7 @@ function rowsFor(
   items: readonly GroupValueItem[],
   paths: readonly PathCount[],
   tagPrefixes: readonly TagPrefix[],
+  known: readonly TagTerm[],
 ): TagCandidateRow[] {
   const key = japaneseSortKey(input.trim());
   const tags: TagCandidateRow[] = items
@@ -74,7 +76,42 @@ function rowsFor(
       count: item.count,
       not,
     }));
-  return [...patternRows(key, not, items, paths, tagPrefixes), ...tags];
+  return [
+    ...patternRows(key, not, items, paths, tagPrefixes),
+    ...tags,
+    ...absentRows(key, not, items, tagPrefixes, known),
+  ];
+}
+
+/** 検索条件にすでに入っている項で、値一覧に載らないもの（NOT にあるタグは0件で数えられない）。入力に当たれば件数なしの行にする */
+function absentRows(
+  key: string,
+  not: boolean,
+  items: readonly GroupValueItem[],
+  tagPrefixes: readonly TagPrefix[],
+  known: readonly TagTerm[],
+): TagCandidateRow[] {
+  if (key === "") return [];
+  const stripped = key.replace(/\/+$/, "");
+  const labelPaths = tagPrefixes
+    .filter((prefix) => japaneseSortKey(prefix.label) === stripped)
+    .map((prefix) => prefix.prefix);
+  return known.flatMap((term): TagCandidateRow[] => {
+    if (term.kind === "tag") {
+      const listed = items.some((item) => item.value === term.tag);
+      return !listed && japaneseSortKey(term.tag).includes(key)
+        ? [{ term, text: term.tag, count: null, not }]
+        : [];
+    }
+    return japaneseSortKey(term.path) === stripped || labelPaths.includes(term.path)
+      ? [{ term, text: underText(term.path), count: null, not }]
+      : [];
+  });
+}
+
+function dedupe(rows: TagCandidateRow[]): TagCandidateRow[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => !seen.has(candidateKey(row)) && seen.add(candidateKey(row)));
 }
 
 /** 入力に当たる候補の行。先頭の `-`・`－`・`ー` は NOT で、その後ろで引く。後ろが空なら候補は出さない。
@@ -84,16 +121,18 @@ export function tagCandidates(
   items: readonly GroupValueItem[],
   paths: readonly PathCount[],
   tagPrefixes: readonly TagPrefix[],
+  /** 今の検索条件に入っているタグ・パターン（含む・NOT の両方） */
+  known: readonly TagTerm[] = [],
 ): TagCandidateRow[] {
   const text = input.trimStart();
   const first = text.charAt(0);
-  if (!NOT_MARKS.has(first)) return rowsFor(text, false, items, paths, tagPrefixes);
+  if (!NOT_MARKS.has(first)) return dedupe(rowsFor(text, false, items, paths, tagPrefixes, known));
   const rest = text.slice(1).trim();
   if (rest === "") return [];
-  return [
-    ...rowsFor(rest, true, items, paths, tagPrefixes),
-    ...rowsFor(text, false, items, paths, tagPrefixes),
-  ];
+  return dedupe([
+    ...rowsFor(rest, true, items, paths, tagPrefixes, known),
+    ...rowsFor(text, false, items, paths, tagPrefixes, known),
+  ]);
 }
 
 /** タグ・パターンの親のパス。`cv/霧島レイ` は `cv`、パターン `cv/*`（path が cv）は `cv`、`/` の無い `ASMR` はその名前（配下のタグを出す） */

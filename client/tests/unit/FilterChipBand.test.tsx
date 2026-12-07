@@ -240,6 +240,17 @@ describe("FilterChipBand のチップ", () => {
     await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
   });
 
+  it("含むに入っているタグは、-付きで打つと NOT の行で出て、選ぶと NOT へ移る", async () => {
+    const onPlaceTag = vi.fn();
+    mockCandidates();
+    renderFilterChipBand(undefined, { onPlaceTag });
+    await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
+    await userEvent.type(screen.getByPlaceholderText("タグ名（-付きで NOT）"), "-藤田");
+    await screen.findByRole("option", { name: /NOT.*藤田茜/ });
+    await userEvent.keyboard("{Enter}");
+    expect(onPlaceTag).toHaveBeenLastCalledWith({ kind: "tag", tag: "cv/藤田茜" }, "none");
+  });
+
   it("同じ側にすでに入っているタグの行は選べない", async () => {
     const onPlaceTag = vi.fn();
     mockCandidates();

@@ -32,11 +32,19 @@ interface AddTagButtonProps {
   scope: GroupValueScope;
   /** すでに同じ側（含む・NOT）に入っている行の candidateKey */
   placed: ReadonlySet<string>;
+  /** 今の検索条件に入っているタグ・パターン。NOT にあるタグは値一覧に載らないので、これで候補に補う */
+  known: readonly TagTerm[];
   onPlace: (term: TagTerm, side: TagSide) => void;
 }
 
 /** 検索条件のバーの「＋タグ」。押すとその位置に入力が開き、先頭に `-` を付けて打つと NOT で足す */
-export default function AddTagButton({ tagPrefixes, scope, placed, onPlace }: AddTagButtonProps) {
+export default function AddTagButton({
+  tagPrefixes,
+  scope,
+  placed,
+  known,
+  onPlace,
+}: AddTagButtonProps) {
   const [editing, setEditing] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -57,6 +65,7 @@ export default function AddTagButton({ tagPrefixes, scope, placed, onPlace }: Ad
       tagPrefixes={tagPrefixes}
       scope={scope}
       placed={placed}
+      known={known}
       onPlace={onPlace}
       onClose={() => setEditing(false)}
     />
@@ -67,7 +76,14 @@ interface TagFilterInputProps extends Omit<AddTagButtonProps, never> {
   onClose: () => void;
 }
 
-function TagFilterInput({ tagPrefixes, scope, placed, onPlace, onClose }: TagFilterInputProps) {
+function TagFilterInput({
+  tagPrefixes,
+  scope,
+  placed,
+  known,
+  onPlace,
+  onClose,
+}: TagFilterInputProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState("");
@@ -77,9 +93,9 @@ function TagFilterInput({ tagPrefixes, scope, placed, onPlace, onClose }: TagFil
   const rows = useMemo(
     () =>
       response.data
-        ? tagCandidates(input, response.data.items, response.data.paths ?? [], tagPrefixes)
+        ? tagCandidates(input, response.data.items, response.data.paths ?? [], tagPrefixes, known)
         : NO_ROWS,
-    [input, response.data, tagPrefixes],
+    [input, response.data, tagPrefixes, known],
   );
   const collection = useMemo(
     () =>
@@ -236,7 +252,7 @@ function CandidatePopup({
                 )}
                 <span className="ml-auto shrink-0 font-mono text-mono text-ink-2">
                   {placed.has(item.value) ? "✓ " : ""}
-                  {item.row.count}
+                  {item.row.count ?? ""}
                 </span>
               </Combobox.Item>
             ))}
