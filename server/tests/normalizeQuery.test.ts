@@ -20,6 +20,7 @@ import { createMatcher } from "../src/core/condition.ts";
 import { and, not, or, tag, under } from "./helpers/conditionTree.ts";
 import { makeWorkSummary } from "./helpers/workTestUtils.ts";
 import { nts } from "./helpers/tag.ts";
+import { randomTree, rng } from "@mimimilli/shared/testing";
 
 const parse = (query: unknown) => libraryQuerySchema.safeParse(query);
 const accepted = (overrides: object): LibraryQuery => {
@@ -265,51 +266,6 @@ test("normalizeQuery は不動点: 決め打ちの例", () => {
     normalizeQuery({ ...EMPTY_QUERY, tags: { all: [], none: [], any: [] } } as never),
   );
 });
-
-function rng(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = Math.imul(state ^ (state >>> 15), state | 1);
-    state ^= state + Math.imul(state ^ (state >>> 7), state | 61);
-    return ((state ^ (state >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const predicatePool: Condition[] = [
-  tag("a"),
-  tag("b"),
-  tag("c"),
-  under("cv"),
-  under("x/y"),
-  text("雨"),
-  text("ねこ"),
-  text("a b"),
-  bookmarked,
-  hasError,
-  played,
-  { type: "played", op: "within", days: 7 },
-  { type: "played", op: "before", days: 30 },
-  { type: "playedRange", from: "2026-01-01" as never },
-  added("within", 30),
-  added("before", 400),
-  { type: "addedYear", year: "2025" },
-  { type: "addedYear", year: "2026" },
-  duration("gte", 600),
-  duration("lte", 1800),
-  duration("gte", 90),
-  duration("lte", 3600),
-];
-
-function randomTree(random: () => number, depth: number): Condition {
-  const roll = random();
-  if (depth === 0 || roll < 0.35)
-    return predicatePool[Math.floor(random() * predicatePool.length)]!;
-  if (roll < 0.5) return not(randomTree(random, depth - 1));
-  const children = Array.from({ length: 1 + Math.floor(random() * 3) }, () =>
-    randomTree(random, depth - 1),
-  );
-  return roll < 0.75 ? and(...children) : or(...children);
-}
 
 function randomFields(random: () => number): Partial<LibraryQuery> {
   const fields: Partial<LibraryQuery> = {};

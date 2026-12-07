@@ -1,16 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useAtomValue, useStore } from "jotai";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { atom, useStore, type Atom } from "jotai";
 import { formatKeyword, parseKeyword } from "@mimimilli/shared";
 import type { LibraryViewState } from "./libraryViewState";
-import { useLibraryActions, useLibraryViewSelect } from "./libraryNavigationHooks";
+import { historyApplyCountAtom } from "../../navigation/model/appRouteStore";
+import { useLibraryActions, useLibraryViewStateAtom } from "./libraryNavigationHooks";
 import { libraryFolderIdAtom } from "./navigationAtoms";
 
 /** 打鍵から route へ書くまでの間隔。1文字ごとの全件検索を間引く */
 const KEYWORD_DEBOUNCE_MS = 250;
 
 /** route のキーワードを、打った文字列にしたもの */
-const selectKeywordText = (state: LibraryViewState): string =>
+const keywordTextOf = (state: LibraryViewState): string =>
   state.foldersStatus === "ready" ? formatKeyword(state.view.query.keyword ?? []) : "";
+
+/**
+ * 描画の遷移（transition）に遅れない値。入力欄の表示と、下書きがどのスマートフォルダーのものかの判定は、
+ * 移った直後の入力が遅れた描画の値と食い違わないよう、store の今の値を読む
+ */
+function useUrgent<T>(atom: Atom<T>): T {
+  const store = useStore();
+  const subscribe = useCallback((onChange: () => void) => store.sub(atom, onChange), [store, atom]);
+  return useSyncExternalStore(subscribe, () => store.get(atom));
+}
 
 export interface KeywordInput {
   /** 欄に出す文字列。打っている間は下書き、それ以外は route のキーワード */
@@ -31,13 +42,17 @@ export interface KeywordInput {
  *
  * 下書きは、打った時点で route が指していたスマートフォルダー（store の値。描画はまだ追いついていないことがある）に
  * 属する。行き先が変わっても、移ったあとに打った下書きは移った先に書き、移る前に打った下書きは捨てる。
- * route のキーワードが、自分の書いた値以外に変わったら（戻る・進む）、下書きを捨てて route の値を出す
+ * route のキーワードが、自分の書いた値以外に変わったら、また履歴からの適用（戻る・進む・再読み込み）があったら、
+ * 下書きを捨てて route の値を出す
  */
 export function useKeywordInput(): KeywordInput {
   const store = useStore();
   const { setKeyword } = useLibraryActions();
-  const current = useLibraryViewSelect(selectKeywordText);
-  const folderId = useAtomValue(libraryFolderIdAtom);
+  const stateAtom = useLibraryViewStateAtom();
+  const textAtom = useMemo(() => atom((get) => keywordTextOf(get(stateAtom))), [stateAtom]);
+  const current = useUrgent(textAtom);
+  const folderId = useUrgent(libraryFolderIdAtom);
+  const historyApplies = useUrgent(historyApplyCountAtom);
   const [draft, setDraft] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +106,13 @@ export function useKeywordInput(): KeywordInput {
     const timer = setTimeout(() => commit(draft), KEYWORD_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [draft, composing, commit]);
+
+  const lastApplies = useRef(historyApplies);
+  useEffect(() => {
+    if (lastApplies.current === historyApplies) return;
+    lastApplies.current = historyApplies;
+    discard();
+  }, [historyApplies, discard]);
 
   const lastFolder = useRef(folderId);
   const lastCurrent = useRef(current);

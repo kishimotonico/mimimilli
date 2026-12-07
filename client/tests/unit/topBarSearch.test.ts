@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLibraryFolderAtom } from "../../src/entities/library/model/navigationActions";
 import TopBar from "../../src/app/ui/TopBar";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { appModeAtom } from "../../src/entities/navigation/model/appRouteStore";
+import { appModeAtom, appRouteStore } from "../../src/entities/navigation/model/appRouteStore";
+import type { AppRoute } from "../../src/entities/navigation/model/appRoute";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
 import { buildScanDiagnostics, buildScanRecord } from "../helpers/builders";
@@ -195,6 +196,25 @@ describe("TopBar の検索入力", () => {
     expect(store.get(libraryRouteAtom).folderId).toBe("fav");
     expect(keywordOf(store)).toBe("霧島");
     expect(input).toHaveValue("霧島");
+  });
+
+  it("履歴からの適用（戻る・進む）では、打っていた下書きを捨てる。同じフォルダーの中でも、別のフォルダーへ戻っても、書かない", () => {
+    const store = renderTopBar("");
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+    const fromHistory = (apply: (route: AppRoute) => AppRoute, direction: "back" | "forward") =>
+      act(() => store.set(appRouteStore.sync.applyFromHistoryAtom, apply, direction));
+
+    fireEvent.change(input, { target: { value: "藤田" } });
+    fromHistory((route) => route, "back");
+    expect(input).toHaveValue("");
+    settleTyping();
+    expect(store.get(libraryRouteAtom).query).toBeNull();
+
+    fireEvent.change(input, { target: { value: "霧島" } });
+    fromHistory((route) => ({ ...route, library: { ...route.library, folderId: "fav" } }), "back");
+    settleTyping();
+    expect(store.get(libraryRouteAtom)).toMatchObject({ folderId: "fav", query: null });
+    expect(input).toHaveValue("");
   });
 
   it("自分で書いた値が route に反映されても、打っている下書きは消えない", () => {

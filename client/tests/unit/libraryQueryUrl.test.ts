@@ -14,6 +14,12 @@ import {
   type NavigationUrlState,
 } from "../../src/entities/navigation/model/navigationUrl";
 import { formatSearch, parseSearch } from "../../src/entities/navigation/model/urlParams";
+import {
+  PREDICATE_POOL,
+  SPECIAL_CHARACTER_PREDICATES,
+  randomTree,
+  rng,
+} from "@mimimilli/shared/testing";
 
 const parse = (query: unknown): LibraryQuery => {
   const result = libraryQuerySchema.safeParse(query);
@@ -236,18 +242,9 @@ describe("読めないパラメーターと検証を通らない組み合わせ"
   });
 });
 
-// 乱数（固定の種）で検索条件を作り、URL を通しても正規形に戻ることを確かめる。
-function rng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const POOL = [...PREDICATE_POOL, ...SPECIAL_CHARACTER_PREDICATES];
 
+// 乱数（固定の種）で検索条件を作り、URL を通しても正規形に戻ることを確かめる。
 const CHARS = [
   "a",
   "B",
@@ -278,42 +275,6 @@ const CHARS = [
 function randomText(random: () => number, min = 1): string {
   const length = min + Math.floor(random() * 6);
   return Array.from({ length }, () => CHARS[Math.floor(random() * CHARS.length)]!).join("");
-}
-
-// 述語の池と木の作り方は server/tests/normalizeQuery.test.ts の randomTree と同じ形。入れ子の not・and・or、
-// 日付・長さの述語、欄へ寄せられて extra に残らない述語（タグ・語・お気に入りなど）を含む
-const PREDICATES: Condition[] = [
-  { type: "tag", tag: "a" },
-  { type: "tag", tag: "b" },
-  { type: "tag", tag: "a&b=c#d%e+f?" },
-  { type: "tagUnder", path: "cv" as never },
-  { type: "tagUnder", path: "x/y" as never },
-  { type: "text", q: "雨" },
-  { type: "text", q: "a b" },
-  { type: "text", q: "=&+#%" },
-  { type: "bookmarked" },
-  { type: "hasError" },
-  { type: "played" },
-  { type: "played", op: "within", days: 7 },
-  { type: "played", op: "before", days: 30 },
-  { type: "playedRange", from: "2026-01-01" as never },
-  { type: "added", op: "within", days: 30 },
-  { type: "added", op: "before", days: 400 },
-  { type: "addedYear", year: "2025" },
-  { type: "addedRange", from: "2026-01-01" as never, to: "2026-02-01" as never },
-  { type: "duration", op: "gte", sec: 600 },
-  { type: "duration", op: "lte", sec: 1800 },
-  { type: "duration", op: "gte", sec: 90 },
-];
-
-function randomTree(random: () => number, depth: number): Condition {
-  const roll = random();
-  if (depth === 0 || roll < 0.35) return PREDICATES[Math.floor(random() * PREDICATES.length)]!;
-  if (roll < 0.5) return { type: "not", child: randomTree(random, depth - 1) };
-  const children = Array.from({ length: 1 + Math.floor(random() * 3) }, () =>
-    randomTree(random, depth - 1),
-  );
-  return roll < 0.75 ? { type: "and", children } : { type: "or", children };
 }
 
 function randomQuery(random: () => number): unknown {
@@ -366,7 +327,7 @@ function randomQuery(random: () => number): unknown {
     ]);
   if (random() < 0.3) raw.bookmarked = random() < 0.5;
   if (random() < 0.3) raw.error = random() < 0.5;
-  if (random() < 0.6) raw.extra = randomTree(random, 1 + Math.floor(random() * 5));
+  if (random() < 0.6) raw.extra = randomTree(random, 1 + Math.floor(random() * 5), POOL);
   return raw;
 }
 

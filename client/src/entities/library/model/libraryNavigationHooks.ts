@@ -64,7 +64,7 @@ export function useLibraryPending(): boolean {
   return useContext(LibraryPendingContext);
 }
 
-function useViewStateAtom() {
+export function useLibraryViewStateAtom() {
   const stateAtom = useContext(LibraryViewStateAtomContext);
   if (stateAtom === null) throw new Error("LibraryNavigationProvider が必要です");
   return stateAtom;
@@ -72,7 +72,7 @@ function useViewStateAtom() {
 
 /** 状態の全体 */
 export function useLibraryViewState(): LibraryViewState {
-  return useAtomValue(useViewStateAtom());
+  return useAtomValue(useLibraryViewStateAtom());
 }
 
 /** 状態の一部だけを読む。select と equals はモジュール直下で定義して渡す（描画ごとに atom を作り直さないため） */
@@ -80,7 +80,7 @@ export function useLibraryViewSelect<T>(
   select: (state: LibraryViewState) => T,
   equals?: (a: T, b: T) => boolean,
 ): T {
-  const stateAtom = useViewStateAtom();
+  const stateAtom = useLibraryViewStateAtom();
   const selected = useMemo(
     () => selectAtom(stateAtom, select, equals),
     [stateAtom, select, equals],
@@ -104,6 +104,6 @@ export function useLibraryFoldersReady(): boolean {
 /** 操作の時点の view を読む関数。購読しないので、view の変化で描き直されない */
 export function useGetLibraryView(): () => ResolvedLibraryView | null {
   const store = useStore();
-  const stateAtom = useViewStateAtom();
+  const stateAtom = useLibraryViewStateAtom();
   return useCallback(() => selectView(store.get(stateAtom)), [store, stateAtom]);
 }
