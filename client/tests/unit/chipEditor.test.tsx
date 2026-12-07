@@ -93,6 +93,23 @@ describe("ChipEditor: 日数", () => {
     expect(await chipButton(/^最終再生: 7日以内（値を直す）/)).toBeInTheDocument();
   });
 
+  it("表記だけを直したあと（あめ → アメ）の本当の変化が、最初の push になる（履歴を上書きしない）", async () => {
+    const store = renderWithQuery(query({ keyword: [{ text: "あめ", exclude: false }] }));
+    await userEvent.click(await chipButton(/^あめ（値を直す）/));
+    const input = await screen.findByRole("textbox", { name: "キーワード" });
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "アメ");
+    await userEvent.tab();
+    expect(pendingWrites(store)).toEqual([]);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "雨");
+    await userEvent.keyboard("{Enter}");
+
+    expect(pendingWrites(store)).toEqual(["push"]);
+  });
+
   it("開いている間は、1回目に効かせたとき push、2回目からは replace。打っている途中では効かせない", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
     await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));

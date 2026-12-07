@@ -30,8 +30,8 @@ interface AppSelectProps {
   disabled?: boolean;
   invalid?: boolean;
   triggerRef?: Ref<HTMLButtonElement>;
-  /** トリガーの見た目を呼び出し側の class に任せる（既定の枠・地・高さを付けない）。行の中の入力とそろえるとき */
-  triggerClassName?: string;
+  /** トリガーの見た目（枠・地・高さ）。行の中の入力とそろえる class を呼び出し側が渡す */
+  triggerClassName: string;
   /** トリガーに付ける data 属性（呼び出し側が印として使う） */
   triggerData?: Record<`data-${string}`, string | boolean>;
   onChange: (value: string) => void;
@@ -41,9 +41,6 @@ interface AppSelectProps {
 const EMPTY_VALUE = "__empty__";
 const toInner = (value: string) => (value === "" ? EMPTY_VALUE : value);
 const fromInner = (value: string) => (value === EMPTY_VALUE ? "" : value);
-
-const TRIGGER_CLASS =
-  "flex h-7 min-w-[64px] items-center gap-1.5 rounded-[6px] border border-line bg-paper-1 px-2 text-left font-jp text-body text-ink-0 disabled:cursor-not-allowed disabled:bg-paper-2 disabled:text-ink-2";
 
 /**
  * Ark の Select を、アプリの層（portal・フォーカス・IME）に合わせたもの。開いたリストは、所属するポップオーバーの内側へ
@@ -93,11 +90,7 @@ export default function AppSelect({
           ref={triggerRef}
           aria-invalid={invalid || undefined}
           {...triggerData}
-          className={
-            triggerClassName
-              ? cn("flex items-center gap-1.5 text-left", triggerClassName)
-              : cn(TRIGGER_CLASS, invalid && "border-danger")
-          }
+          className={cn("flex items-center gap-1.5 text-left", triggerClassName)}
         >
           <Select.ValueText placeholder={placeholder} className="min-w-0 flex-1 truncate" />
           <I.chevD size={12} className="shrink-0 text-ink-2" />

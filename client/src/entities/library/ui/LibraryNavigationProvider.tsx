@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useTransition, type ReactNode } from "react";
 import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useQuery } from "@tanstack/react-query";
-import { identicalQuery, tryNormalizeQuery, type TagTerm } from "@mimimilli/shared";
+import { sameQuery, tryNormalizeQuery, type TagTerm } from "@mimimilli/shared";
 import { smartFoldersQueryOptions } from "../../smart-folder/queryOptions";
 import { useToast } from "../../../shared/ui/useToast";
 import {
@@ -129,7 +129,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         if (view === null) return { ok: false, message: "一覧を読み込み中です" };
         const result = tryNormalizeQuery({ ...view.query, [field]: value });
         if (!result.ok) return { ok: false, message: result.message };
-        const changed = !identicalQuery(view.query, result.query);
+        const changed = !sameQuery(view.query, result.query);
         if (changed) run(() => setQuery(view.folder.query, result.query, history));
         return { ok: true, changed };
       },
@@ -138,7 +138,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         if (view === null) return { ok: false, message: "一覧を読み込み中です" };
         const result = tryNormalizeQuery(query);
         if (!result.ok) return { ok: false, message: result.message };
-        const changed = !identicalQuery(view.query, result.query);
+        const changed = !sameQuery(view.query, result.query);
         if (changed) run(() => setQuery(view.folder.query, result.query, "push"));
         return { ok: true, changed };
       },
