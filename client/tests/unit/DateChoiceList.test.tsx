@@ -37,7 +37,7 @@ function Harness({
 
 const radio = (name: string) => screen.getByRole("radio", { name });
 
-describe("DateChoiceList", { timeout: 20_000 }, () => {
+describe("DateChoiceList", () => {
   it("最終再生は、相対の期間 → 日付の範囲 → あり・なしの順で、今の値の行が選ばれている", () => {
     render(<Harness initial={{ kind: "before", days: 30 }} onApply={vi.fn()} />);
 

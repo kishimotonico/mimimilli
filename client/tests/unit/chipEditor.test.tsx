@@ -51,10 +51,10 @@ function renderWithQuery(query: LibraryQuery) {
 }
 
 const query = (patch: Partial<LibraryQuery>): LibraryQuery => ({ ...EMPTY_QUERY, ...patch });
-const chipButton = (name: RegExp) => screen.findByRole("button", { name }, { timeout: 5_000 });
+const chipButton = (name: RegExp) => screen.findByRole("button", { name });
 const routeQuery = (store: ReturnType<typeof createStore>) => store.get(libraryRouteAtom).query;
 
-describe("ChipEditor: 日数", { timeout: 20_000 }, () => {
+describe("ChipEditor: 日数", () => {
   it("「追加日: 30日以内」を 7 にして Enter すると 7日以内になり、履歴が1つだけ積まれて閉じる", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
 
@@ -140,7 +140,7 @@ describe("ChipEditor: 日数", { timeout: 20_000 }, () => {
   });
 });
 
-describe("ChipEditor: 日付の選択肢", { timeout: 20_000 }, () => {
+describe("ChipEditor: 日付の選択肢", () => {
   it("選ばれた丸をもう一度押すと、開いたまま何も選ばれていない状態になり、閉じるとチップが消える（履歴は1つ）", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
     await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
@@ -180,6 +180,39 @@ describe("ChipEditor: 日付の選択肢", { timeout: 20_000 }, () => {
     expect(await chipButton(/^追加日: 5日より前（値を直す）/)).toBeInTheDocument();
   });
 
+  it("カレンダーは開くまで組み立てず、開くとフォーカスが入り、Esc ではカレンダーだけが閉じる。日付を選ぶと入力に入って効く", async () => {
+    const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
+    await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
+    await screen.findByRole("radiogroup");
+    expect(screen.queryAllByRole("gridcell")).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "始めの日付のカレンダー" }));
+
+    // 月の1日。表示している月の外の日（無効）は除く
+    const firstOfMonth = async () =>
+      (await screen.findAllByLabelText(/月1日(?!\d)/)).find(
+        (cell) => !cell.hasAttribute("data-disabled"),
+      )!;
+    const day = await firstOfMonth();
+    await waitFor(() => expect(document.activeElement?.closest(".mll-cal")).not.toBeNull());
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryAllByRole("gridcell")).toHaveLength(0));
+    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "始めの日付のカレンダー" }));
+    await userEvent.click(await firstOfMonth());
+
+    expect(day).toBeDefined();
+    await waitFor(() =>
+      expect(routeQuery(store)?.added).toMatchObject({ kind: "range", to: null }),
+    );
+    expect((screen.getByRole("textbox", { name: "始めの日付" }) as HTMLInputElement).value).toMatch(
+      /^\d{4}\/\d{2}\/01$/,
+    );
+  });
+
   it("年は Ark の Select で選ぶ。リストを開いても親のポップオーバーは閉じず、選ぶと効く", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
     await userEvent.click(await chipButton(/^追加日: 30日以内（値を直す）/));
@@ -197,7 +230,7 @@ describe("ChipEditor: 日付の選択肢", { timeout: 20_000 }, () => {
   });
 });
 
-describe("ChipEditor: 閉じ方", { timeout: 20_000 }, () => {
+describe("ChipEditor: 閉じ方", () => {
   it("履歴の戻る・進むで検索条件が替わったら、開いたままにせず、効かせも記録もしないで閉じる", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 30 } }));
     const original = routeQuery(store);
@@ -256,7 +289,7 @@ describe("ChipEditor: 閉じ方", { timeout: 20_000 }, () => {
   });
 });
 
-describe("ChipEditor: 長さ", { timeout: 20_000 }, () => {
+describe("ChipEditor: 長さ", () => {
   it("下限 > 上限は効かせず枠を danger にし、開いたまま。そのまま閉じると開く前の値に戻る", async () => {
     const store = renderWithQuery(query({ duration: { minMin: null, maxMin: 30 } }));
     await userEvent.click(await chipButton(/^長さ: 〜30分（値を直す）/));
@@ -306,7 +339,7 @@ describe("ChipEditor: 長さ", { timeout: 20_000 }, () => {
   });
 });
 
-describe("ChipEditor: ほかの欄", { timeout: 20_000 }, () => {
+describe("ChipEditor: ほかの欄", () => {
   it("お気に入りは「なし」を押すと効かせて閉じる", async () => {
     const store = renderWithQuery(query({ bookmarked: true }));
     await userEvent.click(await chipButton(/^お気に入り: あり（値を直す）/));

@@ -66,7 +66,7 @@ export default function DateField({
     },
   });
   return (
-    <DatePicker.RootProvider value={picker}>
+    <DatePicker.RootProvider value={picker} lazyMount unmountOnExit>
       <DatePicker.Control
         ref={setAnchor}
         className="mll-datefield"
