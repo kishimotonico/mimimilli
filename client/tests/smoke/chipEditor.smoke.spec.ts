@@ -87,7 +87,12 @@ test("下書きを打ったまま、そのチップの × を押すと、下書�
   expect(new URL(page.url()).searchParams.get("added")).toBe("7d");
   const before = await page.evaluate(() => history.length);
 
-  await page.getByRole("button", { name: "追加日: 7日以内を解除" }).click();
+  // 本物のマウスの順（pointerdown → しばらくして pointerup → click）で押す。locator.click() では外のクリックの判定が間に合わない
+  const remove = await page.getByRole("button", { name: "追加日: 7日以内を解除" }).boundingBox();
+  await page.mouse.move(remove!.x + remove!.width / 2, remove!.y + remove!.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  await page.mouse.up();
 
   await expect(page.getByRole("button", { name: /^追加日/ })).toHaveCount(0);
   expect(new URL(page.url()).searchParams.has("added")).toBe(false);

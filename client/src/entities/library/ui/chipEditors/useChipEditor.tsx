@@ -55,8 +55,6 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
   const flush = useRef<(() => void) | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const openRef = useRef(false);
-  /** 開いているチップ自身の × を押している間（押してから click まで）。この間に起きる確定（入力の blur・閉じる）は、下書きを効かせない */
-  const removing = useRef(false);
   const historyApplies = useAtomValue(historyApplyCountAtom);
   const openedAt = useRef(historyApplies);
   const latestApplies = useLatest(historyApplies);
@@ -64,7 +62,7 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
   const apply = useCallback(
     (next: LibraryQuery[EditableField]): ApplyResult => {
       // 閉じたあとに遅れて来る確定（外れる入力の blur など）は効かせない
-      if (!openRef.current || removing.current) return { ok: false, message: "閉じています" };
+      if (!openRef.current) return { ok: false, message: "閉じています" };
       const result = actions.editField(
         field,
         next as never,
@@ -88,7 +86,7 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
     session.current.last = null;
   };
   const finish = () => {
-    if (!removing.current) flush.current?.();
+    flush.current?.();
     record();
     openRef.current = false;
     setOpen(false);
@@ -107,40 +105,6 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
     setOpen(true);
   };
 
-  // 自分の × を押し始めたら、click で外れるまで確定を止める。blur や外のクリックの判定が、押した時点で先に走る環境でも、
-  // 下書きが効いてから外れる（履歴が2つ積まれる）ことがないように、押した時点の印で守る
-  useEffect(() => {
-    if (!open) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const release = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        removing.current = false;
-      }, 0);
-    };
-    const press = (event: PointerEvent) => {
-      const remove = (event.target as Element | null)?.closest?.(".mll-chip__x");
-      const trigger = document.getElementById(triggerId);
-      if (remove && trigger && remove.closest(".mll-chip")?.contains(trigger)) {
-        removing.current = true;
-        clearTimeout(timer);
-        // click が来ない（離す前にほかへ動かした・取り消した）ときの保険
-        timer = setTimeout(() => {
-          removing.current = false;
-        }, 1500);
-      }
-    };
-    document.addEventListener("pointerdown", press, true);
-    document.addEventListener("click", release, true);
-    document.addEventListener("pointercancel", release, true);
-    return () => {
-      document.removeEventListener("pointerdown", press, true);
-      document.removeEventListener("click", release, true);
-      document.removeEventListener("pointercancel", release, true);
-      clearTimeout(timer);
-      removing.current = false;
-    };
-  }, [open, triggerId]);
   // 戻る・進むで検索条件が替わったら、開いたままにせず閉じる（flush も記録もしない）
   useEffect(() => {
     if (open && historyApplies !== openedAt.current) abandon();
@@ -157,14 +121,13 @@ export function useChipEditor(field: EditableField, query: LibraryQuery): ChipEd
   );
 
   const popover = useMotionPopover({
-    // 開いているチップ自身の × は「外のクリック」にしない（下書きを効かせずに外すため、abandon が閉じる）
-    onInteractOutside: (event) => {
-      const remove = (event.target as Element | null)?.closest(".mll-chip__x");
-      const trigger = document.getElementById(triggerId);
-      if (remove && trigger && remove.closest(".mll-chip")?.contains(trigger)) {
-        event.preventDefault();
-      }
-    },
+    // 開いているチップ自身の ×（押すと下書きを効かせずに外す）を、ポップオーバーの内側として扱う。
+    // zag の外のクリックの事象は、target が層の要素になり、元の target は detail にあるので、target の比べ方では除外できない
+    persistentElements: [
+      () =>
+        document.getElementById(triggerId)?.closest(".mll-chip")?.querySelector(".mll-chip__x") ??
+        null,
+    ],
     open,
     ids: { trigger: triggerId },
     positioning: { placement: "bottom-start" },

@@ -271,7 +271,7 @@ describe("ChipEditor: 閉じ方", () => {
     expect(localStorage.getItem(RECENT_VALUES_STORAGE_KEY)).toBeNull();
   });
 
-  it("× を押した時点で入力の blur や外のクリックが先に走っても（押す → blur → click の順）、下書きは効かせず、履歴は外す1手だけ", async () => {
+  it("本物のマウスの順（pointerdown → mousedown → しばらくして pointerup → mouseup → click）で × を押しても、外のクリックとして閉じず、下書きは効かせない", async () => {
     const store = renderWithQuery(query({ added: { kind: "within", days: 7 } }));
     await userEvent.click(await chipButton(/^追加日: 7日以内（値を直す）/));
     const input = await screen.findByRole("textbox", { name: "日以内の日数" });
@@ -279,9 +279,14 @@ describe("ChipEditor: 閉じ方", () => {
     await userEvent.type(input, "88");
     const remove = screen.getByRole("button", { name: "追加日: 7日以内を解除" });
 
-    // mousedown の既定動作（フォーカス移動）が効く環境の順序を、イベントで再現する
-    fireEvent.pointerDown(remove);
-    fireEvent.blur(input);
+    fireEvent.pointerDown(remove, { pointerType: "mouse", button: 0 });
+    fireEvent.mouseDown(remove);
+    // zag の「外のクリック」は押した直後（click の前）に判定される。その間に確定が走らないこと
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(pendingWrites(store)).toEqual([]);
+    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+    fireEvent.pointerUp(remove, { pointerType: "mouse", button: 0 });
+    fireEvent.mouseUp(remove);
     fireEvent.click(remove);
 
     await waitFor(() => expect(routeQuery(store)?.added ?? null).toBeNull());
