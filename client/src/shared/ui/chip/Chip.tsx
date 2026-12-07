@@ -96,8 +96,8 @@ export default function Chip({
       {variant === "operator" ? (
         <>
           <span className="mll-chip__cell">{cell}</span>
-          <span className="mll-chip__main">
-            {children}
+          <span className="mll-chip__right">
+            <span className="mll-chip__main">{children}</span>
             {tail}
           </span>
         </>

@@ -42,7 +42,7 @@ describe("Chip", () => {
     expect(onRemove).not.toHaveBeenCalled();
     expect(cell.closest("button")).toBeNull();
     expect(cell.parentElement).toHaveClass("mll-chip--operator");
-    expect(cell.nextElementSibling).toHaveClass("mll-chip__main");
+    expect(cell.nextElementSibling).toHaveClass("mll-chip__right");
   });
 
   it("保存と違うチップだけ × の左に点を出す。open でクラスが付く", () => {
@@ -90,6 +90,23 @@ describe("Chip", () => {
     );
     expect(withHead.container.querySelector(".mll-chip__head")!.textContent).toBe("追加日:");
     expect(withHead.container.querySelector(".mll-chip__value")!.textContent).toBe("7日以内");
+  });
+
+  it("NOT・条件式の右の部分は、頭と値を gap のない同じ要素に置く（頭のあとの余白は 0.3em だけ）", () => {
+    const { container } = render(
+      <Chip variant="operator" cell="NOT" modified onRemove={vi.fn()} removeLabel="x を解除">
+        <span className="mll-chip__head">タグ:</span>
+        <span className="mll-chip__value">ASMR</span>
+      </Chip>,
+    );
+
+    const head = container.querySelector(".mll-chip__head")!;
+    expect(head.textContent).toBe("タグ:");
+    expect(head.parentElement).toHaveClass("mll-chip__main");
+    expect(head.nextElementSibling).toHaveClass("mll-chip__value");
+    // 点と × だけが、gap のある外側（.mll-chip__right）に並ぶ
+    expect(head.parentElement!.parentElement).toHaveClass("mll-chip__right");
+    expect(container.querySelector(".mll-chip__dot")!.parentElement).toHaveClass("mll-chip__right");
   });
 
   it("キーワードの頭は虫眼鏡", () => {

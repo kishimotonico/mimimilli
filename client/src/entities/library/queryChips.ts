@@ -1,5 +1,5 @@
 // 検索条件を、画面に並べるチップの列にする。文言は QUERY_FIELD_UI の chipSegments（ラベル・演算子・値）と chipText。
-// 欄ごとに、キーワードは語ごと、タグは項ごと、ほかは欄の値1つ、extra は全体で1つ。
+// 欄ごとに、キーワードは欄全体で1つ、タグは項ごと、ほかは欄の値1つ、extra は全体で1つ。並びは固定（キーワード・タグ・日付・長さ…・条件式）。
 import {
   changedFields,
   tryNormalizeQuery,
@@ -17,9 +17,8 @@ interface ChipText {
 }
 
 export type QueryChip = (
-  | { field: "keyword"; index: number }
   | { field: "tags"; side: "all" | "none"; index: number }
-  | { field: Exclude<QueryField, "keyword" | "tags"> }
+  | { field: Exclude<QueryField, "tags"> }
 ) &
   ChipText;
 
@@ -36,9 +35,10 @@ function textOf<K extends QueryField>(
 
 export function queryChips(query: LibraryQuery): QueryChip[] {
   const chips: QueryChip[] = [];
-  (query.keyword ?? []).forEach((term, index) => {
-    chips.push({ field: "keyword", index, ...textOf("keyword", [term]) });
-  });
+  // キーワードは欄全体で1つのチップ（値は formatKeyword の文字列。× で欄ごと外す）
+  if (query.keyword !== null) {
+    chips.push({ field: "keyword", ...textOf("keyword", query.keyword) });
+  }
   for (const side of ["all", "none"] as const) {
     query.tags[side].forEach((term, index) => {
       chips.push({
@@ -83,8 +83,6 @@ export function removeChip(query: LibraryQuery, chip: QueryChip): LibraryQuery {
 
 function withoutChip(query: LibraryQuery, chip: QueryChip): LibraryQuery {
   switch (chip.field) {
-    case "keyword":
-      return { ...query, keyword: (query.keyword ?? []).filter((_, i) => i !== chip.index) };
     case "tags":
       return {
         ...query,
@@ -98,18 +96,12 @@ function withoutChip(query: LibraryQuery, chip: QueryChip): LibraryQuery {
   }
 }
 
-/** 保存の検索条件に無いチップか（保存と違うチップに点を付ける）。タグ・キーワードは項ごと、ほかは欄ごとに比べる */
+/** 保存の検索条件に無いチップか（保存と違うチップに点を付ける）。タグは項ごと、ほかは欄ごとに比べる */
 export function isModifiedChip(chip: QueryChip, query: LibraryQuery, saved: LibraryQuery): boolean {
   switch (chip.field) {
     case "tags": {
       const term = query.tags[chip.side][chip.index]!;
       return !saved.tags[chip.side].some((item) => termKey(item) === termKey(term));
-    }
-    case "keyword": {
-      const term = query.keyword![chip.index]!;
-      return !(saved.keyword ?? []).some(
-        (item) => item.text === term.text && item.exclude === term.exclude,
-      );
     }
     default:
       return changedFields(saved, query).includes(chip.field);

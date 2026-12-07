@@ -122,8 +122,11 @@
   font-weight: 600;
   letter-spacing: 0.04em;
 }
-.mll-chip--operator .mll-chip__main {
+.mll-chip__right {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  min-width: 0;
   padding: 0 calc(5px - var(--chip-ring)) 0 7px;
 }
 
