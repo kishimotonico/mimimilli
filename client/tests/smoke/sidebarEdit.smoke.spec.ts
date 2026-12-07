@@ -263,6 +263,10 @@ test("「すべて」だけ編集が限られ、既定は自作と同じに編�
     .getByRole("button", { name: /を編集$/ })
     .click();
   await expect(dialog(page).getByLabel("名前")).toBeDisabled();
+  // 条件の行も無効（＋タグ・キーワードの入力は disabled、外す × は出ない）
+  await expect(dialog(page).getByRole("button", { name: "＋タグ" })).toBeDisabled();
+  await expect(dialog(page).getByLabel("キーワード")).toBeDisabled();
+  await expect(dialog(page).locator(".mll-qf__clear")).toHaveCount(0);
   await expect(dialog(page).getByRole("combobox", { name: "グループ分け" })).toBeDisabled();
   await dialog(page).getByRole("combobox", { name: "既定のソート" }).click();
   await expect(page.getByRole("option", { name: "追加日（新しい順）" })).toBeVisible();

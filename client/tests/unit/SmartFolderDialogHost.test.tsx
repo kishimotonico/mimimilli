@@ -19,7 +19,7 @@ import {
   queryOfCondition,
   sortOf,
 } from "../helpers/smartFolders";
-import { EMPTY_QUERY, type SmartFolder } from "@mimimilli/shared";
+import { ALL_SMART_FOLDER_ID, EMPTY_QUERY, type SmartFolder } from "@mimimilli/shared";
 
 afterEach(cleanup);
 
@@ -555,6 +555,50 @@ describe("条件のフォーム", () => {
     };
     expect(sent.query.keyword).toBeNull();
     expect(sent.query.bookmarked).toBe(true);
+  });
+
+  it("「すべて」の編集では、条件の行が無効（＋タグ・キーワードの入力は disabled、外す × は出ない）", async () => {
+    const all = defaultSmartFolders().find((folder) => folder.id === ALL_SMART_FOLDER_ID)!;
+    mockApi({
+      "GET /api/tag-prefixes": [],
+      "GET /api/smart-folders": defaultSmartFolders(),
+    });
+    const store = renderHost();
+
+    act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder: all }));
+    await screen.findByLabelText("名前");
+
+    expect(screen.getByRole("button", { name: "＋タグ" })).toBeDisabled();
+    expect(screen.getByLabelText("キーワード")).toBeDisabled();
+    expect(document.querySelectorAll(".mll-qf__clear")).toHaveLength(0);
+  });
+
+  it("キーワードの入力を Tab で通り過ぎて名前だけ変えて保存しても、query は送らない。名前の Enter でも保存できる", async () => {
+    const folder = buildSmartFolder({
+      id: "sf-00000000-0000-4000-8000-0000000000c4",
+      name: "庚",
+      // 保存済みの query のキーの順が正規形と違っても、直していなければ送らない
+      query: Object.fromEntries(
+        Object.entries({ ...EMPTY_QUERY, keyword: [{ text: "雨", exclude: false }] }).reverse(),
+      ) as unknown as typeof EMPTY_QUERY,
+    });
+    const api = mockApi({
+      "GET /api/tag-prefixes": [],
+      "GET /api/smart-folders": [...defaultSmartFolders(), folder],
+      "PATCH /api/smart-folders/:id": ({ body }) => ({ ...folder, ...(body as object) }),
+    });
+    const store = renderHost([...defaultSmartFolders(), folder]);
+    const user = userEvent.setup();
+
+    act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder }));
+    const name = await screen.findByLabelText("名前");
+    await user.click(screen.getByLabelText("キーワード"));
+    await user.tab();
+    await user.clear(name);
+    await user.type(name, "辛{Enter}");
+
+    await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
+    expect(api.requestsTo("PATCH /api/smart-folders/:id")[0]?.body).toEqual({ name: "辛" });
   });
 
   it("条件の行の下書きが通らない間は、保存を押せない（保存の操作で送らない）", async () => {

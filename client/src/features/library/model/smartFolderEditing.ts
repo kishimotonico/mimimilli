@@ -3,6 +3,8 @@
 
 import {
   EMPTY_QUERY,
+  sameQuery,
+  type LibraryQuery,
   defaultGroupSort,
   definitionOf,
   SMART_FOLDER_TEMPLATES,
@@ -22,7 +24,11 @@ import { groupByKey, type GroupByKey } from "../../../entities/smart-folder/grou
 export function changedColumns(folder: SmartFolder, data: SmartFolderWrite): SmartFolderPatch {
   const change: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
-    if (JSON.stringify(value) !== JSON.stringify(folder[key as keyof SmartFolder])) {
+    const same =
+      key === "query"
+        ? sameQuery(value as LibraryQuery, folder.query)
+        : JSON.stringify(value) === JSON.stringify(folder[key as keyof SmartFolder]);
+    if (!same) {
       change[key] = value;
     }
   }

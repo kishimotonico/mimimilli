@@ -135,8 +135,7 @@ function SamePrefixList({
     [response.data, term],
   );
   const listRef = useRef<HTMLDivElement>(null);
-  // 開いた時点で項目が無かった（取得中だった）ときは、枠にフォーカスが残る。枠は tabbable でないので、ダイアログの中ではTabが項目へ進まない。
-  // 項目が出たら、枠から先頭の項目へ移す（取得済みで開いたときと同じ）
+  // 取得中に開くとフォーカスが枠に残り、ダイアログ内では Tab が項目へ進まないので、項目が出たら先頭へ移す
   const hasRows = rows.length > 0;
   useEffect(() => {
     const list = listRef.current;

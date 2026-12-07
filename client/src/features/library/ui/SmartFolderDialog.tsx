@@ -15,6 +15,7 @@ import { groupByFromKey, groupByKey } from "../../../entities/smart-folder/group
 import Button from "../../../shared/ui/Button";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
+import { isComposingKey } from "../../../shared/ui/layer/keys";
 import Modal from "../../../shared/ui/dialog/Modal";
 import FormRow from "./queryForm/FormRow";
 import QueryForm from "./queryForm/QueryForm";
@@ -68,7 +69,6 @@ export default function SmartFolderDialog({
   const [draft, setDraft] = useState<SmartFolderWrite>(initial);
   const [saving, setSaving] = useState(false);
   const [queryValid, setQueryValid] = useState(true);
-  const formRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const sortRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -118,19 +118,12 @@ export default function SmartFolderDialog({
       height="short"
       labelledBy={titleId}
       canBackdropClose={() => !saving}
-      onSubmit={(event) => {
-        event.preventDefault();
-        // 条件のフォームの中の Enter（タグの入力など）は、その入力の確定で、保存ではない
-        const active = document.activeElement;
-        if (active !== nameRef.current && formRef.current?.contains(active)) return;
-        void save();
-      }}
     >
       <div className="mll-dlg-h">
         <span id={titleId}>{titleOf(target)}</span>
         <IconButton icon={I.x} label="閉じる" size="sm" disabled={saving} onClick={close} />
       </div>
-      <div className="mll-qf-body" ref={formRef}>
+      <div className="mll-qf-body">
         <QueryForm
           query={draft.query}
           onQueryChange={(query) => setDraft((current) => ({ ...current, query }))}
@@ -152,6 +145,11 @@ export default function SmartFolderDialog({
                 disabled={isAll}
                 readOnly={saving}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || isComposingKey(event)) return;
+                  event.preventDefault();
+                  void save();
+                }}
               />
             </FormRow>
           }
@@ -222,11 +220,11 @@ export default function SmartFolderDialog({
           キャンセル
         </Button>
         <Button
-          type="submit"
           variant="primary"
           size="sm"
           disabled={draft.name.trim() === "" || !queryValid}
           softDisabled={saving}
+          onClick={() => void save()}
         >
           保存
         </Button>
