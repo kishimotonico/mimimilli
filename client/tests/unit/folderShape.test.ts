@@ -36,6 +36,14 @@ describe("folderShape", () => {
       q({ bookmarked: true, tags: { all: [{ kind: "tag", tag: nt("a") }], none: [] } }),
       { kind: "funnel" },
     ],
+    ["extra だけ", q({ extra: orOf }), { kind: "funnel" }],
+    ["お気に入り＋extra", q({ bookmarked: true, extra: orOf }), { kind: "funnel" }],
+    ["エラー＋extra", q({ error: true, extra: orOf }), { kind: "funnel" }],
+    [
+      "タグ1つ＋extra（ドロップ先なし）",
+      q({ tags: { all: [{ kind: "tag", tag: nt("ASMR") }], none: [] }, extra: orOf }),
+      { kind: "funnel" },
+    ],
     ["キーワード", q({ keyword: [{ text: "雨", exclude: false }] }), { kind: "funnel" }],
   ])("%s", (_label, query, expected) => {
     expect(folderShape(query)).toEqual(expected);

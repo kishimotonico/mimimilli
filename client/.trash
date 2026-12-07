@@ -1,6 +1,0 @@
-import { EMPTY_QUERY } from "@mimimilli/shared";
-import { it } from "vitest";
-import { queryChips } from "../../src/entities/library/queryChips";
-it("x", () => {
-  console.log(JSON.stringify(queryChips({ ...EMPTY_QUERY, bookmarked: true, duration: { minMin: 120, maxMin: null }, extra: { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] } } as never).map((c) => c.text)));
-});
