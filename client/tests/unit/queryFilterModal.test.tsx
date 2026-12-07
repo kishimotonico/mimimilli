@@ -33,7 +33,12 @@ function renderLibrary(
         buildWorksPage([buildWorkListItem({ id: "a", title: "作品a" })]),
       "POST /api/library/groups": (request) => {
         const groupBy = groupsQueryOf(request).groupBy;
-        if (groupBy === "tag") return { items: [], paths: [] };
+        if (groupBy === "tag") {
+          const items = ["cv/霧島レイ", "cv/天音かなで"].map((value) =>
+            buildGroupValueItem({ value, sortKey: japaneseSortKey(value), count: 3 }),
+          );
+          return { items, paths: [{ path: "cv", count: 6 }] };
+        }
         const bookmarked = (request.body as { query?: LibraryQuery }).query?.bookmarked === true;
         return (bookmarked ? ["藤田茜"] : ["藤田茜", "霧島レイ", "青木みお"]).map((value) =>
           buildGroupValueItem({ value, sortKey: japaneseSortKey(value), count: 2 }),
@@ -256,5 +261,19 @@ describe("条件のモーダル（値一覧）", () => {
 
     await waitFor(() => expect(count).toHaveTextContent(/1 件/));
     expect(count.textContent).toMatch(/\S+\s1 件/);
+  });
+
+  it("モーダルの中のタグのチップのポップオーバーは、項目が取得中に開いても、出た項目へフォーカスが移る（Tab が項目を順に進む）", async () => {
+    renderLibrary({
+      query: query({ tags: { all: [{ kind: "tag", tag: "cv/霧島レイ" as never }], none: [] } }),
+    });
+    const dialog = await openModal();
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /同じ prefix のタグへ置き換える/ }),
+    );
+
+    const first = await screen.findByRole("button", { name: /cv\/ で始まるタグすべて/ });
+    await waitFor(() => expect(first).toHaveFocus());
   });
 });

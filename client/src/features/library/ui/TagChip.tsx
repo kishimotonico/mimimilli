@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { LibraryQuery, TagPrefix, TagTerm } from "@mimimilli/shared";
 import { samePrefixRows } from "../../../entities/library/model/tagCandidates";
 import { removeChip, type QueryChip } from "../../../entities/library/queryChips";
@@ -134,13 +134,25 @@ function SamePrefixList({
       response.data ? samePrefixRows(term, response.data.items, response.data.paths ?? []) : [],
     [response.data, term],
   );
+  const listRef = useRef<HTMLDivElement>(null);
+  // 開いた時点で項目が無かった（取得中だった）ときは、枠にフォーカスが残る。枠は tabbable でないので、ダイアログの中ではTabが項目へ進まない。
+  // 項目が出たら、枠から先頭の項目へ移す（取得済みで開いたときと同じ）
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    const list = listRef.current;
+    if (!hasRows || !list) return;
+    const frame = list.closest<HTMLElement>("[data-part=content]");
+    if (frame && document.activeElement === frame) {
+      list.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    }
+  }, [hasRows]);
   if (response.isLoading) return <p className="px-2 py-1.5 text-ink-2">読み込み中</p>;
   if (response.isError) return <p className="px-2 py-1.5 text-ink-2">取得できませんでした</p>;
   if (rows.length === 0) {
     return <p className="px-2 py-1.5 text-ink-2">同じ prefix のタグはありません</p>;
   }
   return (
-    <div className="max-h-[260px] overflow-y-auto">
+    <div className="max-h-[260px] overflow-y-auto" ref={listRef}>
       {rows.map((row) => (
         <button
           key={row.text}
