@@ -60,7 +60,7 @@ export const prefixSchema = z
   .refine((s) => !s.includes("/"), { message: "prefix にスラッシュは使えません" });
 
 /** タグのパターン `path/*` の path（`/*` は含めない）の正規形 */
-const tagPathSchema = z.string().transform((s, ctx) => {
+export const tagPathSchema = z.string().transform((s, ctx) => {
   const path = normalizeTagPath(s);
   if (path === null) {
     ctx.addIssue({ code: "custom", message: "タグのパスを正規化できません" });
@@ -80,9 +80,12 @@ const tagPathSchema = z.string().transform((s, ctx) => {
 const MAX_WITHIN_DAYS = 36500;
 const positiveInt = z.number().int().positive().max(MAX_WITHIN_DAYS);
 
-const isoDateSchema = z.custom<IsoDate>((value) => typeof value === "string" && isIsoDate(value), {
-  message: "日付は実在する 1970-01-01〜9998-12-31 の YYYY-MM-DD で指定してください",
-});
+export const isoDateSchema = z.custom<IsoDate>(
+  (value) => typeof value === "string" && isIsoDate(value),
+  {
+    message: "日付は実在する 1970-01-01〜9998-12-31 の YYYY-MM-DD で指定してください",
+  },
+);
 const dayOpSchema = z.enum(["within", "before"]);
 
 /** 片方は省ける。両方空は不可で、両方あるときは from <= to */
@@ -129,7 +132,7 @@ const writeTreeSchema: z.ZodType<Condition> = z.lazy(() =>
 );
 
 /** 構造の一致判定用キー。オブジェクトのキー順を無視する */
-function conditionKey(condition: Condition): string {
+export function conditionKey(condition: Condition): string {
   return JSON.stringify(sortKeys(condition));
 }
 
