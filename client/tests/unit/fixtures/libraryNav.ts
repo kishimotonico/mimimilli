@@ -37,7 +37,7 @@ export function buildNavActions(): LibraryActions {
     clickTag: vi.fn(),
     restoreField: vi.fn(),
     searchInAll: vi.fn(),
-    setKeyword: vi.fn(() => ({ ok: true as const })),
+    setKeyword: vi.fn(() => ({ ok: true as const, keyword: null })),
     setSort: vi.fn(),
     setGroupSort: vi.fn(),
     backToValueList: vi.fn(),

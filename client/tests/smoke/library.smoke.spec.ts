@@ -231,7 +231,10 @@ test("0件のとき「すべて」で探すと、同じチップと検索語で�
   expect(new URL(page.url()).searchParams.get("kw")).toBe("存在しない検索語");
   await expect(search(page)).toHaveValue("存在しない検索語");
   await expect(railRow(page, "すべて")).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText(["cv/霧島レイ"]);
+  await expect(page.locator(".mll-tagband .mll-tagband__chip")).toHaveText([
+    "存在しない検索語",
+    "cv/霧島レイ",
+  ]);
 
   assertNoErrors(tracker);
 });

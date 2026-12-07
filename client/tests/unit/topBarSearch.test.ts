@@ -6,6 +6,7 @@ import { formatKeyword } from "@mimimilli/shared";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openLibraryFolderAtom } from "../../src/entities/library/model/navigationActions";
 import TopBar from "../../src/app/ui/TopBar";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { appModeAtom } from "../../src/entities/navigation/model/appRouteStore";
@@ -165,6 +166,35 @@ describe("TopBar の検索入力", () => {
 
     expect(input).toHaveValue("");
     expect(store.get(libraryRouteAtom)).toMatchObject({ folderId: "fav", query: null });
+  });
+
+  it("重なる語・読みが同じ語を打っても、route が畳んだだけでは下書きを捨てない", () => {
+    const store = renderTopBar("");
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+
+    fireEvent.change(input, { target: { value: "雨 雨" } });
+    settleTyping();
+
+    expect(keywordOf(store)).toBe("雨");
+    expect(input).toHaveValue("雨 雨");
+    fireEvent.change(input, { target: { value: "雨 雨音" } });
+    expect(input).toHaveValue("雨 雨音");
+    settleTyping();
+    expect(keywordOf(store)).toBe("雨 雨音");
+  });
+
+  it("スマートフォルダーを移った直後（描画が追いつく前）に打った下書きは、移った先に書かれる", () => {
+    const store = renderTopBar("");
+    const input = screen.getByPlaceholderText(PLACEHOLDER);
+
+    // route は移ったが、React の描画はまだ追いついていない間に打つ
+    store.set(openLibraryFolderAtom, "fav");
+    fireEvent.change(input, { target: { value: "霧島" } });
+    settleTyping();
+
+    expect(store.get(libraryRouteAtom).folderId).toBe("fav");
+    expect(keywordOf(store)).toBe("霧島");
+    expect(input).toHaveValue("霧島");
   });
 
   it("自分で書いた値が route に反映されても、打っている下書きは消えない", () => {

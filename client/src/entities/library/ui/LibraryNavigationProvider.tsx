@@ -124,7 +124,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         const result = withKeyword(view.query, terms);
         if (!result.ok) return { ok: false, message: result.message };
         run(() => setQuery(view.folder.query, result.query, "replace"));
-        return { ok: true };
+        return { ok: true, keyword: result.query.keyword };
       },
       setSort: (sort, resolvedSort) => run(() => setSort(sort, resolvedSort)),
       setGroupSort: (groupSort) => run(() => setGroupSort(groupSort)),

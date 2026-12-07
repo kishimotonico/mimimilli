@@ -1,26 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAtomValue, useStore } from "jotai";
 import { formatKeyword, parseKeyword } from "@mimimilli/shared";
 import type { LibraryViewState } from "./libraryViewState";
 import { useLibraryActions, useLibraryViewSelect } from "./libraryNavigationHooks";
+import { libraryFolderIdAtom } from "./navigationAtoms";
 
 /** 打鍵から route へ書くまでの間隔。1文字ごとの全件検索を間引く */
 const KEYWORD_DEBOUNCE_MS = 250;
 
-interface KeywordScope {
-  /** route のキーワードを打った文字列にしたもの */
-  text: string;
-  /** 開いているスマートフォルダー。移ったら、まだ書いていない下書きは行き先に書かない */
-  folderId: string | null;
-}
-
-function selectKeyword(state: LibraryViewState): KeywordScope {
-  return state.foldersStatus === "ready"
-    ? { text: formatKeyword(state.view.query.keyword ?? []), folderId: state.view.folder.id }
-    : { text: "", folderId: null };
-}
-
-const sameKeyword = (a: KeywordScope, b: KeywordScope) =>
-  a.text === b.text && a.folderId === b.folderId;
+/** route のキーワードを、打った文字列にしたもの */
+const selectKeywordText = (state: LibraryViewState): string =>
+  state.foldersStatus === "ready" ? formatKeyword(state.view.query.keyword ?? []) : "";
 
 export interface KeywordInput {
   /** 欄に出す文字列。打っている間は下書き、それ以外は route のキーワード */
@@ -37,33 +27,63 @@ export interface KeywordInput {
 
 /**
  * トップバーの検索欄。route に書くのは正規形にできたキーワードだけなので、打っている途中の文字列は欄の中の下書きに持つ。
- * 下書きは、IME の変換中は route へ書かず、それ以外は間引いて（空にするときは即時）書く。route のキーワードが
- * 自分の書いた値と違うものに変わったら（遷移・戻る・進む）、下書きを捨てて route の値を出す
+ * 下書きは、IME の変換中は route へ書かず、それ以外は間引いて（空にするときは即時）書く。
+ *
+ * 下書きは、打った時点で route が指していたスマートフォルダー（store の値。描画はまだ追いついていないことがある）に
+ * 属する。行き先が変わっても、移ったあとに打った下書きは移った先に書き、移る前に打った下書きは捨てる。
+ * route のキーワードが、自分の書いた値以外に変わったら（戻る・進む）、下書きを捨てて route の値を出す
  */
 export function useKeywordInput(): KeywordInput {
+  const store = useStore();
   const { setKeyword } = useLibraryActions();
-  const { text: current, folderId } = useLibraryViewSelect(selectKeyword, sameKeyword);
+  const current = useLibraryViewSelect(selectKeywordText);
+  const folderId = useAtomValue(libraryFolderIdAtom);
   const [draft, setDraft] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 自分が route へ書いた、正規化したあとのキーワード */
   const written = useRef<string | null>(null);
+  /** 最後に route へ書こうとした下書き（同じ文字列を二重に書かない） */
+  const committed = useRef<string | null>(null);
+  /** 下書きを打った時点の、route のスマートフォルダー */
+  const draftFolder = useRef<string | null>(null);
+
+  const startDraft = useCallback(
+    (text: string) => {
+      draftFolder.current = store.get(libraryFolderIdAtom);
+      setDraft(text);
+    },
+    [store],
+  );
+
+  const discard = useCallback(() => {
+    setDraft(null);
+    setError(null);
+    written.current = null;
+    committed.current = null;
+    draftFolder.current = null;
+  }, []);
 
   const commit = useCallback(
     (text: string) => {
-      const terms = parseKeyword(text);
-      const result = setKeyword(terms);
+      if (draftFolder.current !== store.get(libraryFolderIdAtom)) {
+        discard();
+        return;
+      }
+      committed.current = text;
+      const result = setKeyword(parseKeyword(text));
       if (result.ok) {
-        written.current = formatKeyword(terms);
+        written.current = formatKeyword(result.keyword ?? []);
         setError(null);
       } else {
         setError(result.message);
       }
     },
-    [setKeyword],
+    [store, setKeyword, discard],
   );
 
   useEffect(() => {
-    if (draft === null || composing) return;
+    if (draft === null || composing || committed.current === draft) return;
     if (parseKeyword(draft).length === 0) {
       commit(draft);
       return;
@@ -72,29 +92,29 @@ export function useKeywordInput(): KeywordInput {
     return () => clearTimeout(timer);
   }, [draft, composing, commit]);
 
-  const folderRef = useRef(folderId);
+  const lastFolder = useRef(folderId);
+  const lastCurrent = useRef(current);
   useEffect(() => {
-    const moved = folderRef.current !== folderId;
-    folderRef.current = folderId;
-    if (moved || current !== written.current) {
-      setDraft(null);
-      setError(null);
-      written.current = null;
-    }
-  }, [current, folderId]);
+    const moved = lastFolder.current !== folderId;
+    const changedOutside = current !== lastCurrent.current && current !== written.current;
+    lastFolder.current = folderId;
+    lastCurrent.current = current;
+    const belongsHere = draftFolder.current === folderId;
+    if (moved ? !belongsHere : changedOutside) discard();
+  }, [current, folderId, discard]);
 
   return {
     value: draft ?? current,
     error,
-    onChange: (text) => setDraft(text),
+    onChange: startDraft,
     onCompositionStart: () => setComposing(true),
     onCompositionEnd: (text) => {
       setComposing(false);
-      setDraft(text);
+      startDraft(text);
       commit(text);
     },
     clear: () => {
-      setDraft("");
+      startDraft("");
       commit("");
     },
   };

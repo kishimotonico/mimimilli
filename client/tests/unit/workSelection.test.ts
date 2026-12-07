@@ -15,6 +15,7 @@ import {
 import { viewSelectionScopeKey } from "../../src/entities/library/model/folderWorksRequest";
 import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
 import { buildWorksView } from "./fixtures/libraryNav";
+import { viewSelectionScopeKey as routeScopeKey } from "../../src/entities/library/viewSelectionScope";
 
 const order = ["a", "b", "c", "d", "e"];
 const ids = (selection: { ids: ReadonlySet<string> }) => [...selection.ids].sort();
@@ -99,6 +100,16 @@ describe("作品選択の状態遷移", () => {
 
 describe("選択の寿命のキー", () => {
   const view = (library: Partial<LibraryRoute>) => buildWorksView(library);
+
+  it("route 側の鍵は null と保存と同じ中身で違い、view 側の鍵（解決した検索条件）は同じ", () => {
+    const saved = view({ folderId: "fav" }).query;
+    const route = (query: typeof saved | null) => ({ folderId: "fav", group: null, query });
+
+    expect(routeScopeKey(route(null))).not.toBe(routeScopeKey(route({ ...saved })));
+    expect(viewSelectionScopeKey(view({ folderId: "fav" }))).toBe(
+      viewSelectionScopeKey(view({ folderId: "fav", query: { ...saved } })),
+    );
+  });
 
   it("並びでは変わらず、検索条件（キーワード・タグ）では変わる", () => {
     const base = viewSelectionScopeKey(view({}));

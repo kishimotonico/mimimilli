@@ -11,6 +11,7 @@ interface ViewSelectionScope {
   groupBy?: GroupBy | null;
 }
 
+/** 鍵は検索条件の構造の一致で決まる（正規形どうしの JSON）。route 側の null と、保存と同じ中身の検索条件は別の鍵になる */
 export function viewSelectionScopeKey(scope: ViewSelectionScope): string {
   return JSON.stringify([scope.folderId, scope.groupBy ?? null, scope.group, scope.query]);
 }

@@ -40,8 +40,10 @@ export interface LibraryActions {
   /** その欄だけを保存の値に戻す（履歴を積む）。0件の案内の「検索語を外す」「絞り込みを外す」が使う */
   restoreField: (field: QueryField) => void;
   searchInAll: () => void;
-  /** 検索欄の入力。今の一覧のキーワードを置き換える（履歴は置き換え）。組めないときは理由を返し、何も変えない */
-  setKeyword: (terms: readonly KeywordTerm[]) => { ok: true } | { ok: false; message: string };
+  /** 検索欄の入力。今の一覧のキーワードを置き換える（履歴は置き換え）。実際に書いた（正規化したあとの）キーワードを返す。組めないときは理由を返し、何も変えない */
+  setKeyword: (
+    terms: readonly KeywordTerm[],
+  ) => { ok: true; keyword: KeywordTerm[] | null } | { ok: false; message: string };
   /** resolvedSort は今見えている並び。同じ並びを選んでも route を書かない */
   setSort: (sort: SortId, resolvedSort: SortId) => void;
   setGroupSort: (groupSort: GroupSortId) => void;

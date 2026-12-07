@@ -107,6 +107,11 @@ export function paramsToQuery(params: readonly UrlParam[]): ParsedQuery {
   const present = QUERY_PARAM_KEYS.some((key) => params.some(([name]) => name === key));
   if (!present) return { query: null, warnings };
 
+  for (const key of ["kw", "added", "played", "len", "fav", "err"]) {
+    const count = getAllParams(params, key).length;
+    if (count > 1)
+      warnings.push(`重なった検索条件のパラメーターの2つ目以降を捨てました: ${key}（${count}個）`);
+  }
   const reject = (key: string, value: string | null) =>
     warnings.push(`読めない検索条件のパラメーターを外しました: ${key}=${value ?? ""}`);
   const raw: Record<string, unknown> = {

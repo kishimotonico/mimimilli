@@ -200,6 +200,27 @@ describe("読めないパラメーターと検証を通らない組み合わせ"
     expect(parsed.warnings.length).toBeGreaterThanOrEqual(1);
   });
 
+  it("壊れた % の並びのパラメーターだけを外し、残りは使って warn する", () => {
+    const parsed = parseNavigationUrl("/library/all?kw=%E3%81&tag=a");
+
+    expect(parsed.state).toMatchObject({
+      library: { query: { keyword: null, tags: { all: [{ kind: "tag", tag: "a" }] } } },
+    });
+    expect(parsed.warnings).toHaveLength(1);
+    expect(parsed.warnings[0]).toContain("%E3%81");
+  });
+
+  it("重なった欄のパラメーターは1つ目だけを使い、捨てたことを warn する", () => {
+    const parsed = parseNavigationUrl("/library/all?kw=a&kw=b&added=7d&added=30d&fav=1");
+
+    expect(parsed.state).toMatchObject({
+      library: {
+        query: { keyword: [{ text: "a", exclude: false }], added: { kind: "within", days: 7 } },
+      },
+    });
+    expect(parsed.warnings).toHaveLength(2);
+  });
+
   it("今の tags= と q= は読まず、条件なしで開く", () => {
     const parsed = parseNavigationUrl("/library/all?tags=ASMR&q=%E9%9B%A8");
 
@@ -259,6 +280,42 @@ function randomText(random: () => number, min = 1): string {
   return Array.from({ length }, () => CHARS[Math.floor(random() * CHARS.length)]!).join("");
 }
 
+// 述語の池と木の作り方は server/tests/normalizeQuery.test.ts の randomTree と同じ形。入れ子の not・and・or、
+// 日付・長さの述語、欄へ寄せられて extra に残らない述語（タグ・語・お気に入りなど）を含む
+const PREDICATES: Condition[] = [
+  { type: "tag", tag: "a" },
+  { type: "tag", tag: "b" },
+  { type: "tag", tag: "a&b=c#d%e+f?" },
+  { type: "tagUnder", path: "cv" as never },
+  { type: "tagUnder", path: "x/y" as never },
+  { type: "text", q: "雨" },
+  { type: "text", q: "a b" },
+  { type: "text", q: "=&+#%" },
+  { type: "bookmarked" },
+  { type: "hasError" },
+  { type: "played" },
+  { type: "played", op: "within", days: 7 },
+  { type: "played", op: "before", days: 30 },
+  { type: "playedRange", from: "2026-01-01" as never },
+  { type: "added", op: "within", days: 30 },
+  { type: "added", op: "before", days: 400 },
+  { type: "addedYear", year: "2025" },
+  { type: "addedRange", from: "2026-01-01" as never, to: "2026-02-01" as never },
+  { type: "duration", op: "gte", sec: 600 },
+  { type: "duration", op: "lte", sec: 1800 },
+  { type: "duration", op: "gte", sec: 90 },
+];
+
+function randomTree(random: () => number, depth: number): Condition {
+  const roll = random();
+  if (depth === 0 || roll < 0.35) return PREDICATES[Math.floor(random() * PREDICATES.length)]!;
+  if (roll < 0.5) return { type: "not", child: randomTree(random, depth - 1) };
+  const children = Array.from({ length: 1 + Math.floor(random() * 3) }, () =>
+    randomTree(random, depth - 1),
+  );
+  return roll < 0.75 ? { type: "and", children } : { type: "or", children };
+}
+
 function randomQuery(random: () => number): unknown {
   const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
   const raw: Record<string, unknown> = {
@@ -309,12 +366,7 @@ function randomQuery(random: () => number): unknown {
     ]);
   if (random() < 0.3) raw.bookmarked = random() < 0.5;
   if (random() < 0.3) raw.error = random() < 0.5;
-  if (random() < 0.4) {
-    raw.extra = or(
-      { type: "tag", tag: randomText(random) },
-      { type: "text", q: randomText(random) },
-    );
-  }
+  if (random() < 0.6) raw.extra = randomTree(random, 1 + Math.floor(random() * 5));
   return raw;
 }
 
@@ -322,7 +374,8 @@ describe("検索条件の URL（性質）", () => {
   it("正規形の検索条件は、URL を通しても同じ正規形に戻る（文字は &=#%+? と空白・引用符・日本語を含む）", () => {
     const random = rng(20261207);
     let checked = 0;
-    for (let i = 0; i < 400; i++) {
+    let withExtra = 0;
+    for (let i = 0; i < 600; i++) {
       const result = libraryQuerySchema.safeParse(randomQuery(random));
       if (!result.success) continue;
       const original = result.data;
@@ -334,8 +387,10 @@ describe("検索条件の URL（性質）", () => {
         expect(back, JSON.stringify(original)).toEqual(expected);
       }
       checked++;
+      if (original.extra !== null) withExtra++;
     }
     expect(checked).toBeGreaterThan(150);
+    expect(withExtra).toBeGreaterThan(60);
   });
 
   it("ナビゲーション URL 全体（group・work と一緒）でも往復する", () => {
