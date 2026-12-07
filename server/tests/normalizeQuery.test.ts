@@ -351,6 +351,31 @@ test("正規化したあとの and・or の子が100を超えたら 400（スキ
   assertFixedPoint(accepted2);
 });
 
+test("子の上限は欄へ寄せたあとの木に当てる。子が100個の extra に、欄へ入る述語を足しても通り、入らない述語を足すと失敗する", () => {
+  const groups = Array.from({ length: 100 }, (_, i) => not(added("within", i + 1)));
+  const year: Condition = { type: "addedYear", year: "2024" };
+
+  // 追加日が空なら addedYear は欄へ入り、extra の子は100個のまま
+  const folded = accepted({ extra: and(...groups, year) });
+  assert.deepEqual(folded.added, { kind: "year", year: "2024" });
+  assert.ok(folded.extra?.type === "and" && folded.extra.children.length === 100);
+  assertFixedPoint(folded);
+  assert.ok(tryNormalizeQuery({ ...EMPTY_QUERY, extra: and(...groups, year) }).ok);
+
+  // 追加日が埋まっていると addedYear は extra に残り、101個で失敗する
+  rejected({ added: { kind: "within", days: 30 }, extra: and(...groups, year) });
+  assert.equal(
+    tryNormalizeQuery({
+      ...EMPTY_QUERY,
+      added: { kind: "within", days: 30 },
+      extra: and(...groups, year),
+    }).ok,
+    false,
+  );
+  // 欄に入らない述語を足しても同じ
+  rejected({ extra: and(...groups, not(added("within", 101))) });
+});
+
 test("子が40〜60個の and・or を含む木: 100の境の前後で、不動点・意味の同一・上限の判定がそろう", () => {
   const random = rng(77);
   let over = 0;

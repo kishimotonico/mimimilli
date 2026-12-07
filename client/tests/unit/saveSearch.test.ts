@@ -125,6 +125,14 @@ describe("保存できない検索条件", () => {
     expect(saveOps(v)).toEqual(["reset"]);
   });
 
+  it("追加日が空なら述語は欄に入るので、子が100個の条件式でも保存できる", () => {
+    const v = view({ folderId: "by-year", group: "2024", query: { ...crowdedQuery, added: null } });
+
+    const saved = savedQueryOf(v);
+    expect(saved.ok && saved.query.added).toEqual({ kind: "year", year: "2024" });
+    expect(saveOps(v)).toEqual(["reset", "save"]);
+  });
+
   it("NOT にあるタグの値を選んだときも、述語が extra に残って上限を超えると「戻す」だけ", () => {
     const v = view({
       folderId: "by-cv",

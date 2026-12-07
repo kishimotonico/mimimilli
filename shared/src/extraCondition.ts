@@ -1,5 +1,6 @@
 // 検索条件の extra（画面の「条件式」）の検証と、木の正規化。
-// 検証は受け取った生の木（正規化の前）を再帰に入る前に数えて弾き、通った木だけを述語ごとに検証する。
+// 検証は受け取った生の木（正規化の前）の深さ・述語・節を再帰に入る前に数えて弾き、通った木だけを述語ごとに検証する。
+// and・or の子の上限は、欄へ寄せたあとに残る木に当てる（libraryQuery.ts の absorbExtra）。
 import { z } from "zod";
 import {
   conditionKey,
@@ -46,9 +47,6 @@ export function extraViolation(raw: unknown): string | null {
       continue;
     }
     if (!Array.isArray(children)) continue;
-    if (children.length > MAX_CONDITION_CHILDREN) {
-      return `and・or の子は${MAX_CONDITION_CHILDREN}個までです`;
-    }
     if (children.length === 0 && !(type === "and" && root)) {
       return "子の無い and・or は使えません";
     }

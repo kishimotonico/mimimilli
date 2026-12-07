@@ -37,11 +37,8 @@ export const crowdedQuery: LibraryQuery = {
   extra: {
     type: "and",
     children: Array.from({ length: 100 }, (_, i) => ({
-      type: "or" as const,
-      children: [
-        { type: "tag" as const, tag: `a${i}` as never },
-        { type: "tag" as const, tag: `b${i}` as never },
-      ],
+      type: "not" as const,
+      child: { type: "added" as const, op: "within" as const, days: i + 1 },
     })),
   },
 };

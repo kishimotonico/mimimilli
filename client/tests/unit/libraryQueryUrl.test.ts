@@ -127,6 +127,29 @@ describe("検索条件の URL（固定の例）", () => {
   });
 });
 
+describe("ex の子の上限", () => {
+  const notWithin = (days: number) =>
+    JSON.stringify({ type: "not", child: { type: "added", op: "within", days } });
+  const hundred = Array.from({ length: 100 }, (_, i) => ["ex", notWithin(i + 1)] as const);
+  const year = ["ex", JSON.stringify({ type: "addedYear", year: "2024" })] as const;
+
+  it("ex が100個あっても、欄へ寄せたあとに100個以内なら読める（追加日が空なら addedYear は欄へ入る）", () => {
+    const parsed = paramsToQuery([...hundred, year]);
+
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.query?.added).toEqual({ kind: "year", year: "2024" });
+    expect(parsed.query?.extra).not.toBeNull();
+  });
+
+  it("欄へ寄せられず101個になると、保存どおりに戻す警告を出す", () => {
+    const parsed = paramsToQuery([["added", "30d"], ...hundred, year]);
+
+    expect(parsed.query).toBeNull();
+    expect(parsed.warnings).toHaveLength(1);
+    expect(parsed.warnings[0]).toContain("100個まで");
+  });
+});
+
 describe("パラメーターの読み方（group・work・sel を含む）", () => {
   it("+ は空白に読み替えない（ライブラリの group・work）", () => {
     const parsed = parseNavigationUrl("/library/by-tag?group=a%2Bb+c&work=RJ+1");
