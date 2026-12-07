@@ -48,7 +48,7 @@ test("CV別で値を選んで検索し、「検索を保存」して開き直す
   await expect(dialog.getByLabel("名前")).toHaveValue("霧島レイ・ボイス");
   // 選んだ値は保存の下書きどおり、タグの含む（cv/霧島レイ）の行に入り、検索語はキーワードの行に入る
   await expect(dialog.locator(".mll-qf__tags .mll-chip")).toContainText("霧島レイ");
-  await expect(dialog.getByLabel("キーワード")).toHaveValue("ボイス");
+  await expect(dialog.getByLabel("キーワード", { exact: true })).toHaveValue("ボイス");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
 
   await expect(dialog).toHaveCount(0);
