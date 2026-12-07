@@ -10,8 +10,10 @@ import type {
   NormalizedTag,
   QueryField,
   SortId,
+  TagTerm,
 } from "@mimimilli/shared";
 import type { QueryChip } from "../queryChips";
+import type { TagSide } from "./queryEdits";
 import type { ResolvedLibraryView } from "../resolveLibraryView";
 import {
   LibraryActionsContext,
@@ -33,9 +35,11 @@ export interface LibraryActions {
   selectGroupValue: (group: string) => void;
   /** チップの × で、そのチップだけを外す（履歴を積む） */
   removeChip: (chip: QueryChip) => void;
-  /** 追加ボタン・Ctrl+クリック用。今の検索条件に含むタグを足す */
-  addTag: (tag: NormalizedTag) => void;
-  /** プレビュー・作品ページのタグ。主クリックは「すべて」＋そのタグ、Ctrl/Cmd+クリックは addTag */
+  /** 「＋タグ」・追加ボタン・Ctrl+クリック用。今の検索条件の含む・NOT の側へ足す。反対側にあれば移る（履歴を積む） */
+  placeTag: (term: TagTerm, side: TagSide) => void;
+  /** タグのチップのポップオーバー。from の位置を to に置き換える。同じ側（含む・NOT）のまま（履歴を積む） */
+  replaceTag: (from: { side: TagSide; term: TagTerm }, to: TagTerm) => void;
+  /** プレビュー・作品ページのタグ。主クリックは「すべて」＋そのタグ、Ctrl/Cmd+クリックは placeTag */
   clickTag: (tag: NormalizedTag, modifiers: TagClickModifiers) => void;
   /** その欄だけを保存の値に戻す（履歴を積む）。0件の案内の「検索語を外す」「絞り込みを外す」が使う */
   restoreField: (field: QueryField) => void;

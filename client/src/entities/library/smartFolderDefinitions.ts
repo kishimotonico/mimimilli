@@ -28,7 +28,7 @@ const PREFIX_ICONS: Record<string, IconName> = {
   カテゴリ: "steps",
 };
 
-/** グループ分けのアイコン。値一覧・サイドバーの行・「＋絞り込み」で共通 */
+/** グループ分けのアイコン。値一覧・サイドバーの行で共通 */
 export function getGroupByIcon(groupBy: GroupBy): IconName {
   switch (groupBy.kind) {
     case "tag":
@@ -62,7 +62,7 @@ interface GroupByRow {
   name: string;
 }
 
-/** 「＋絞り込み」のグループ分け選択の行 = prefix 定義（定義順。今のグループ分けが定義に無ければそれも）＋ 組み込みの tag / addedYear（ADR-0005） */
+/** グループ分け選択の行 = prefix 定義（定義順。今のグループ分けが定義に無ければそれも）＋ 組み込みの tag / addedYear（ADR-0005） */
 export function buildGroupByRows(
   tagPrefixes: readonly TagPrefix[],
   current: GroupBy | null = null,
@@ -77,9 +77,4 @@ export function buildGroupByRows(
     { kind: "addedYear" },
   ];
   return groupBys.map((groupBy) => ({ groupBy, name: getGroupByLabel(groupBy, tagPrefixes) }));
-}
-
-/** 「＋絞り込み」のグループ分け選択の行。追加年はタグにならないので、追加年を除く */
-export function buildFilterGroupByRows(tagPrefixes: readonly TagPrefix[]): GroupByRow[] {
-  return buildGroupByRows(tagPrefixes).filter((row) => row.groupBy.kind !== "addedYear");
 }

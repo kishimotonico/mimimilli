@@ -131,7 +131,7 @@ describe("集中モード（層）の遷移", () => {
 
   it("層からタグを Ctrl+クリックすると、層のエントリーを置き換えてチップを足す", () => {
     const store = openedStore("library");
-    store.set(addLibraryTagAtom, EMPTY_QUERY, tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, EMPTY_QUERY, tagTerm("cv/藤田茜"), "all");
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     const route = store.get(appRouteAtom);
@@ -143,7 +143,7 @@ describe("集中モード（層）の遷移", () => {
     const store = openedStore("library");
     seedLibraryRoute(store, { query: queryOf({ tags: ["cv/藤田茜"] }) });
     clearPendingOps(store);
-    store.set(addLibraryTagAtom, EMPTY_QUERY, tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, EMPTY_QUERY, tagTerm("cv/藤田茜"), "all");
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     const route = store.get(appRouteAtom);

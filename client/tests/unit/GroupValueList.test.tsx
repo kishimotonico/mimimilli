@@ -242,7 +242,7 @@ describe("GroupValueList list 表示（ADR-0012 §5）", () => {
     sizeMock.restore();
   });
 
-  it("値一覧の行にはAND追加ボタンが無い（チップは「＋絞り込み」から足す）", async () => {
+  it("値一覧の行にはAND追加ボタンが無い（チップは「＋タグ」から足す）", async () => {
     const sizeMock = mockElementSize(600, 600);
     renderGroupValueList({ groupBy: CV, groupValueItems: [makeItem({ value: "藤田茜" })] });
     await flushVirtualizer();

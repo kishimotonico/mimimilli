@@ -29,7 +29,13 @@ import {
   libraryViewRouteAtom,
 } from "../model/navigationAtoms";
 import type { LibraryActions } from "../model/libraryNavigationHooks";
-import { changedQuery, withKeyword, withTagTerm } from "../model/queryEdits";
+import {
+  changedQuery,
+  type TagSide,
+  placeTagTerm,
+  replaceTagTerm,
+  withKeyword,
+} from "../model/queryEdits";
 import { removeChip } from "../queryChips";
 import { LibraryRouteSync } from "./LibraryRouteSync";
 
@@ -77,16 +83,16 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
       const state = store.get(viewStateAtom);
       return state.foldersStatus === "ready" ? state.view : null;
     };
-    /** 足すと検索条件を組めなくなるタグは、理由を知らせて足さない */
-    const add = (tag: TagTerm) => {
+    /** 足すと検索条件を組めなくなるタグ（上限超え）は、理由を知らせて足さない */
+    const add = (term: TagTerm, side: TagSide) => {
       const view = readView();
       if (view === null) return;
-      const result = withTagTerm(view.query, tag);
+      const result = placeTagTerm(view.query, term, side);
       if (!result.ok) {
         toast.error(result.message);
         return;
       }
-      run(() => addTag(view.folder.query, tag));
+      run(() => addTag(view.folder.query, term, side));
     };
     return {
       openFolder: (id) => run(() => openFolder(id)),
@@ -98,13 +104,23 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         const next = removeChip(view.query, chip);
         run(() => setQuery(view.folder.query, next, "push"));
       },
-      addTag: (tag) => add({ kind: "tag", tag }),
+      placeTag: add,
+      replaceTag: (from, to) => {
+        const view = readView();
+        if (view === null) return;
+        const result = replaceTagTerm(view.query, from, to);
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        run(() => setQuery(view.folder.query, result.query, "push"));
+      },
       clickTag: (tag, { ctrlKey, metaKey }) => {
         if (!ctrlKey && !metaKey) {
           run(() => openTag({ kind: "tag", tag }));
           return;
         }
-        add({ kind: "tag", tag });
+        add({ kind: "tag", tag }, "all");
       },
       restoreField: (field) => {
         const view = readView();

@@ -22,10 +22,13 @@ interface ChipProps {
   /** label の頭の虫眼鏡など。ほかの条件にアイコンは付けない */
   icon?: IconFC;
   maxWidth?: "default" | "expression" | "none";
+  className?: string;
   /** 保存と違うチップ。× の左に `--acc` の点を出す */
   modified?: boolean;
   /** ポップオーバーが開いている間（枠を `--acc` にする）。開く側が付ける */
   open?: boolean;
+  /** 本文を押すポップオーバーのトリガーにする。id はポップオーバーの結びに使う */
+  trigger?: { id: string; label: string; onClick: () => void; caret?: boolean };
   onRemove: () => void;
   removeLabel: string;
   children: ReactNode;
@@ -76,8 +79,10 @@ export default function Chip({
   cell,
   icon: Icon,
   maxWidth = "default",
+  className,
   modified = false,
   open = false,
+  trigger,
   onRemove,
   removeLabel,
   children,
@@ -88,23 +93,39 @@ export default function Chip({
       <ChipRemove label={removeLabel} onClick={onRemove} />
     </>
   );
+  const main = trigger ? (
+    <button
+      type="button"
+      id={trigger.id}
+      className="mll-chip__main mll-chip__trigger"
+      aria-label={trigger.label}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={trigger.onClick}
+    >
+      {children}
+      {trigger.caret && <I.chevD size={11} className="mll-chip__caret" />}
+    </button>
+  ) : (
+    <span className="mll-chip__main">{children}</span>
+  );
   return (
     <span
-      className={cn("mll-chip", `mll-chip--${variant}`, open && "is-open")}
+      className={cn("mll-chip", `mll-chip--${variant}`, open && "is-open", className)}
       data-max-width={maxWidth}
     >
       {variant === "operator" ? (
         <>
           <span className="mll-chip__cell">{cell}</span>
           <span className="mll-chip__right">
-            <span className="mll-chip__main">{children}</span>
+            {main}
             {tail}
           </span>
         </>
       ) : (
         <>
           {Icon && <Icon size={14} className="mll-chip__icon" />}
-          <span className="mll-chip__main">{children}</span>
+          {main}
           {tail}
         </>
       )}

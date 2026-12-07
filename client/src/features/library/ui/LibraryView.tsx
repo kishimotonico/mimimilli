@@ -1,5 +1,5 @@
 import { useAtomValue, useSetAtom } from "jotai";
-import { formatKeyword } from "@mimimilli/shared";
+import { defaultGroupSort, formatKeyword } from "@mimimilli/shared";
 import { folderShape, isErrorOnly } from "../../../entities/library/folderShape";
 import type { ResolvedLibraryView, WorksView } from "../../../entities/library/resolveLibraryView";
 import {
@@ -90,7 +90,16 @@ function LibraryViewBody({
           ? { by: view.groupBy, value: view.group }
           : null,
     },
-    onAddTag: actions.addTag,
+    selectedValue:
+      view.kind === "works" && view.group !== null && view.groupBy !== null
+        ? {
+            groupBy: view.groupBy,
+            groupSort: view.groupSort ?? defaultGroupSort(view.groupBy),
+            value: view.group,
+          }
+        : undefined,
+    onPlaceTag: actions.placeTag,
+    onReplaceTag: actions.replaceTag,
     onRemoveChip: actions.removeChip,
     save: saveSearch.offer
       ? {

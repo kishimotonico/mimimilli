@@ -118,4 +118,29 @@ describe("Chip", () => {
 
     expect(container.querySelector(".mll-chip__icon")).not.toBeNull();
   });
+
+  it("trigger を渡すと本文がポップオーバーのボタンになり、× とは別に押せる。NOT のセルは押せない", async () => {
+    const onClick = vi.fn();
+    const onRemove = vi.fn();
+    render(
+      <Chip
+        variant="operator"
+        cell="NOT"
+        open
+        trigger={{ id: "t1", label: "ASMR を開く", onClick, caret: true }}
+        onRemove={onRemove}
+        removeLabel="ASMR を解除"
+      >
+        ASMR
+      </Chip>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "ASMR を開く" });
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(trigger).toHaveAttribute("id", "t1");
+    await userEvent.click(trigger);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(screen.getByText("NOT").closest("button")).toBeNull();
+  });
 });

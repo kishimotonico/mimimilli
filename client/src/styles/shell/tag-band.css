@@ -1,6 +1,7 @@
 /* 絞り込みチップ列（.mll-tagband*）。 */
 
 .mll-tagband {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -9,23 +10,51 @@
   border-bottom: 1px solid var(--line-soft);
   background: var(--paper-1);
 }
-.mll-tagband__addbtn {
+.mll-tagband__last {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: var(--r-pill);
-  border: 1px dashed var(--line-strong);
-  color: var(--ink-2);
-  font-family: var(--font-jp);
-  font-size: var(--fs-control);
-  line-height: var(--lh-control);
-  font-weight: 500;
 }
-.mll-tagband__addbtn:hover {
+.mll-tagband__addtag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--r-2);
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  line-height: 1;
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.mll-tagband__addtag:hover {
   color: var(--ink-0);
   background: var(--paper-2);
+}
+.mll-tagband__addinput {
+  width: 180px;
+}
+.mll-tagband__measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.mll-candidate__not {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper-3);
+  color: var(--ink-1);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 .mll-tagband__tail {
   display: flex;

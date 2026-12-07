@@ -346,7 +346,7 @@ describe("タグの行き先（ADR-0041 の表）", () => {
   it("addLibraryTagAtom: 作品一覧ならその一覧に含むタグを足す（フォルダーは変えない）", () => {
     const store = setup({ folderId: "fav", query: tagsQuery(["サークル/月白製作所"]) });
 
-    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store)).toMatchObject({
       folderId: "fav",
@@ -357,7 +357,7 @@ describe("タグの行き先（ADR-0041 の表）", () => {
   it("addLibraryTagAtom: 検索条件が保存どおり（null）なら、保存の条件にタグを足した検索条件になる", () => {
     const store = setup({ folderId: "fav" });
 
-    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store).query).toEqual({
       ...saved("fav"),
@@ -368,7 +368,7 @@ describe("タグの行き先（ADR-0041 の表）", () => {
   it("addLibraryTagAtom: 値一覧でも同じ値一覧にタグを足す", () => {
     const store = setup({ folderId: "by-cv", group: null });
 
-    store.set(addLibraryTagAtom, saved("by-cv"), tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("by-cv"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store)).toMatchObject({
       folderId: "by-cv",
@@ -382,7 +382,7 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     seedLibraryRoute(store, { folderId: "fav" });
     seedAppMode(store, { workPage: "work-1" });
 
-    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"), "all");
 
     expect(store.get(appRouteAtom).mode).toBe("library");
     expect(lib(store).folderId).toBe("fav");
@@ -392,7 +392,7 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     const store = setup({ query: tagsQuery(["cv/藤田茜"]), selectedWorkId: "work-1" });
     clearPendingOps(store);
 
-    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store).query).toEqual(tagsQuery(["cv/藤田茜"]));
     expect(lib(store).selectedWorkId).toBe("work-1");
@@ -402,7 +402,7 @@ describe("タグの行き先（ADR-0041 の表）", () => {
   it("addLibraryTagAtom: タグは足した順に並ぶ（year/2025 のような名前も単なる実タグ）", () => {
     const store = setup({ query: tagsQuery(["year/2025"]) });
 
-    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store).query?.tags.all.map((term) => term.kind === "tag" && term.tag)).toEqual([
       "year/2025",
@@ -414,7 +414,7 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     const store = setup({ folderId: "all" });
 
     store.set(openLibraryTagAtom, tagTerm("cv/藤田茜"));
-    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/霧島レイ"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/霧島レイ"), "all");
 
     expect(lib(store).query).toEqual(tagsQuery(["cv/藤田茜", "cv/霧島レイ"]));
   });
@@ -422,19 +422,27 @@ describe("タグの行き先（ADR-0041 の表）", () => {
   it("addLibraryTagAtom: 選択中の作品をクリアする", () => {
     const store = setup({ selectedWorkId: "work-1" });
 
-    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store).selectedWorkId).toBeNull();
   });
 
-  it("addLibraryTagAtom: 含むと除外の両方にはならないタグ（除外にある）は足さない", () => {
+  it("addLibraryTagAtom: 除外にあるタグを含むに足すと、除外から含むへ移る（履歴は1手）", () => {
     const store = setup({ query: tagsQuery([], ["a"]) });
     clearPendingOps(store);
 
-    store.set(addLibraryTagAtom, saved("all"), tagTerm("a"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("a"), "all");
 
-    expect(lib(store).query).toEqual(tagsQuery([], ["a"]));
-    expect(pendingWrites(store)).toEqual([]);
+    expect(lib(store).query).toEqual(tagsQuery(["a"]));
+    expect(pendingWrites(store)).toHaveLength(1);
+  });
+
+  it("addLibraryTagAtom: NOT の側に足すと、含むにあるタグは NOT へ移る", () => {
+    const store = setup({ query: tagsQuery(["a", "b"]) });
+
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("a"), "none");
+
+    expect(lib(store).query).toEqual(tagsQuery(["b"], ["a"]));
   });
 
   it("setLibraryQueryAtom（push）はチップの操作として選択中の作品をクリアし、保存と同じ検索条件は null で書く", () => {

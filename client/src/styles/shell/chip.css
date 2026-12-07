@@ -175,3 +175,23 @@
 .mll-chip--tag .mll-chip__dot {
   margin-left: 4px;
 }
+
+/* 本文を押すとポップオーバーが開くチップ。ボタンは枠を持たず、チップの枠と地をそのまま使う */
+.mll-chip__trigger {
+  align-self: stretch;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+.mll-chip__trigger:focus-visible {
+  outline: none;
+}
+.mll-chip__caret {
+  flex: none;
+  margin-left: 2px;
+  color: var(--ink-2);
+}

@@ -134,7 +134,7 @@ describe("LibraryNavigationProvider", () => {
 
     act(() => {
       before.clickTag(nt("cv/藤田茜"), { ctrlKey: false, metaKey: false });
-      before.addTag(nt("cv/霧島レイ"));
+      before.placeTag({ kind: "tag", tag: nt("cv/霧島レイ") }, "all");
     });
 
     expect(store.get(libraryRouteAtom).query).toEqual(tagsQuery(["cv/藤田茜", "cv/霧島レイ"]));
@@ -148,7 +148,7 @@ describe("LibraryNavigationProvider", () => {
     act(() => result.current.openFolder("fav"));
     await waitFor(() => expect(store.get(libraryRouteAtom).folderId).toBe("fav"));
 
-    expect(result.current.addTag).toBe(before.addTag);
+    expect(result.current.placeTag).toBe(before.placeTag);
     expect(result.current.setKeyword).toBe(before.setKeyword);
     expect(result.current.backToValueList).toBe(before.backToValueList);
 

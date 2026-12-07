@@ -204,7 +204,8 @@ describe("FilterChipBand の選択件数", () => {
         tagPrefixes={[]}
         query={EMPTY_QUERY}
         savedQuery={EMPTY_QUERY}
-        onAddTag={() => {}}
+        onPlaceTag={() => {}}
+        onReplaceTag={() => {}}
         onRemoveChip={() => {}}
         worksTotal={248}
         selection={{ count, onClear }}

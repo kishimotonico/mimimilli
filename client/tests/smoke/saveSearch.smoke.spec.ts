@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { EMPTY_QUERY } from "@mimimilli/shared";
 import { expect, test } from "./fixtures";
 import {
+  addTagFromBar,
   assertNoErrors,
   failSmartFolderCreate,
   openApp,
@@ -112,11 +113,8 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   const original = await workTitles(page);
   await expect(page.getByRole("button", { name: /を上書き$/ })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "絞り込み", exact: true }).click();
-  await page.getByRole("button", { name: "CV", exact: true }).click();
-  await page.getByRole("button", { name: /^霧島レイ/ }).click();
+  await addTagFromBar(page, "霧島");
   await expect.poll(async () => (await workTitles(page)).length).toBeLessThan(original.length);
-  await expect(page.getByLabel("CVを検索")).toHaveCount(0);
 
   await page.getByRole("button", { name: "ソート", exact: true }).click();
   await page
@@ -324,9 +322,7 @@ test("エラーのトーストが出たままでも、上書きの「元に戻�
   await expect(toastItems(page).getByText("「シリーズ別」を追加できませんでした")).toBeVisible();
   await page.unroute("**/api/smart-folders");
 
-  await page.getByRole("button", { name: "絞り込み", exact: true }).click();
-  await page.getByRole("button", { name: "CV", exact: true }).click();
-  await page.getByRole("button", { name: /^霧島レイ/ }).click();
+  await addTagFromBar(page, "霧島");
   await expect.poll(async () => (await workTitles(page)).length).toBeLessThan(original.length);
   await page.getByRole("button", { name: "「ボイス」を上書き" }).click();
   await expect(toastItems(page).getByText("「ボイス」を上書きしました")).toBeVisible();

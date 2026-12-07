@@ -354,7 +354,7 @@ describe("保存どおりの検索条件（query を null に戻す補正）", (
     run((a) => a.removeChip(queryChips(seen.view!.query)[0]!));
     expect(store.get(libraryRouteAtom).query).not.toBeNull();
 
-    run((a) => a.addTag(nt("a")));
+    run((a) => a.placeTag({ kind: "tag", tag: nt("a") }, "all"));
 
     expect(store.get(libraryRouteAtom).query).toBeNull();
     expect(urlOf(store)).toBe("/library/sf-tags");

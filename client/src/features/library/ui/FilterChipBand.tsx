@@ -1,18 +1,28 @@
-import type { LibraryQuery, NormalizedTag, TagPrefix } from "@mimimilli/shared";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { LibraryQuery, TagPrefix, TagTerm } from "@mimimilli/shared";
+import { termKey, type TagSide } from "../../../entities/library/model/queryEdits";
 import { isModifiedChip, queryChips, type QueryChip } from "../../../entities/library/queryChips";
-import { tagPrefixTextColor } from "../../../entities/work/tagPrefixColor";
 import Chip, { ChipSegments } from "../../../shared/ui/chip/Chip";
-import TagText from "../../../shared/ui/TagText";
 import type { GroupValueScope } from "../model/useGroupValuesQuery";
-import FilterChipAddButton from "./FilterChipAddButton";
+import AddTagButton from "./AddTagButton";
+import SelectedValueChip, { type SelectedGroupValue } from "./SelectedValueChip";
+import TagChip from "./TagChip";
 import type { SaveOffer } from "../model/saveSearch";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import { SHORTCUTS } from "../../../shared/lib/shortcuts";
+import {
+  MotionPopoverRoot,
+  MotionPopoverTrigger,
+  PopoverPopup,
+  useMotionPopover,
+} from "../../../shared/ui/popover/MotionPopover";
+import { popoverListItemClass } from "../../../shared/ui/popover/popoverStyles";
 
-// 今の検索条件のチップ列（ADR-0049）。全部のチップに × があり、保存と違うチップには点が付く。含むタグは値札、
-// 除外のタグ・条件式は左に演算子のセルを持つ1つの角丸、ほかは「種類: 値」。「＋絞り込み」でタグを足せる。
-// 欄の間は AND。グループの値はチップではなくパンくずで扱う（ADR-0041）。
+// 絞り込みのバー（ADR-0049）。左から選んだ値・今の検索条件のチップ・「＋タグ」、右端に保存の操作と件数。
+// 全部のチップに × があり、保存と違うチップには点が付く。含むタグは値札、NOT のタグ・条件式は左に演算子のセルを持つ
+// 1つの角丸、ほかは「種類: 値」。チップは折り返し、入り切らないときは先に保存の操作を「保存 ▾」にまとめる。
+// 欄の間は AND。グループの値は先頭のチップで扱い、パンくずには押せない文字で出す（ADR-0041）。
 
 export interface FilterChipBandProps {
   tagPrefixes: TagPrefix[];
@@ -20,9 +30,12 @@ export interface FilterChipBandProps {
   query: LibraryQuery;
   /** 開いている定義の検索条件。保存と違うチップを見分ける */
   savedQuery: LibraryQuery;
-  /** 「＋絞り込み」の候補を数える母集団（開いている一覧の今の検索条件・値） */
+  /** 「＋タグ」の候補を数える母集団（開いている一覧の今の検索条件・値） */
   groupValueScope?: GroupValueScope;
-  onAddTag: (tag: NormalizedTag) => void;
+  /** 選んだグループの値。作品一覧のときだけ */
+  selectedValue?: SelectedGroupValue;
+  onPlaceTag: (term: TagTerm, side: TagSide) => void;
+  onReplaceTag: (from: { side: TagSide; term: TagTerm }, to: TagTerm) => void;
   onRemoveChip: (chip: QueryChip) => void;
   /** 絞り込み後の作品件数。作品一覧を出さない結果面では undefined */
   worksTotal?: number;
@@ -39,8 +52,14 @@ export interface FilterChipBandProps {
   };
 }
 
-/** タグの文字列は省いて出す（16em の幅に収まる字数） */
-const TAG_MAX_CHARS = 24;
+interface QueryChipViewProps {
+  chip: QueryChip;
+  query: LibraryQuery;
+  savedQuery: LibraryQuery;
+  tagPrefixes: TagPrefix[];
+  onRemove: () => void;
+  onReplaceTag: FilterChipBandProps["onReplaceTag"];
+}
 
 function QueryChipView({
   chip,
@@ -48,45 +67,28 @@ function QueryChipView({
   savedQuery,
   tagPrefixes,
   onRemove,
-}: {
-  chip: QueryChip;
-  query: LibraryQuery;
-  savedQuery: LibraryQuery;
-  tagPrefixes: TagPrefix[];
-  onRemove: () => void;
-}) {
+  onReplaceTag,
+}: QueryChipViewProps) {
   const common = {
     modified: isModifiedChip(chip, query, savedQuery),
     onRemove,
     removeLabel: `${chip.text}を解除`,
   };
   switch (chip.field) {
-    case "tags": {
-      const term = query.tags[chip.side][chip.index]!;
-      const text = term.kind === "tag" ? term.tag : `${term.path}/*`;
-      const tag = (
-        <span className="mll-chip__value">
-          <TagText
-            tag={text}
-            prefixColor={tagPrefixTextColor(text, tagPrefixes)}
-            maxChars={TAG_MAX_CHARS}
-          />
-        </span>
-      );
-      if (chip.side === "all") {
-        return (
-          <Chip variant="tag" {...common} removeLabel={`${text}を解除`}>
-            {tag}
-          </Chip>
-        );
-      }
+    case "tags":
       return (
-        <Chip variant="operator" cell="NOT" {...common} removeLabel={`${text}を解除`}>
-          <span className="mll-chip__head">タグ:</span>
-          {tag}
-        </Chip>
+        <TagChip
+          chip={chip}
+          term={query.tags[chip.side][chip.index]!}
+          side={chip.side}
+          modified={common.modified}
+          tagPrefixes={tagPrefixes}
+          query={query}
+          definition={savedQuery}
+          onRemove={onRemove}
+          onReplace={onReplaceTag}
+        />
       );
-    }
     case "keyword":
       return (
         <Chip variant="label" icon={I.search} {...common}>
@@ -123,8 +125,115 @@ function QueryChipView({
 
 function chipKey(chip: QueryChip, query: LibraryQuery): string {
   if (chip.field !== "tags") return `${chip.field}:${chip.text}`;
-  const term = query.tags[chip.side][chip.index]!;
-  return `${chip.side}:${term.kind === "tag" ? term.tag : term.path + "/*"}`;
+  return `${chip.side}:${termKey(query.tags[chip.side][chip.index]!)}`;
+}
+
+/** すでに同じ側（含む・NOT）に入っている項。「＋タグ」の候補では選べない行にする */
+function placedKeys(query: LibraryQuery): Set<string> {
+  return new Set([
+    ...query.tags.all.map((term) => `all:${termKey(term)}`),
+    ...query.tags.none.map((term) => `none:${termKey(term)}`),
+  ]);
+}
+
+type SaveProps = NonNullable<FilterChipBandProps["save"]>;
+
+/** 保存の操作を並べた形。状態で出すものが決まる */
+function SaveButtons({ save }: { save: SaveProps }) {
+  return (
+    <>
+      {save.offer === "overwrite" && (
+        <button type="button" className="mll-tagband__save" onClick={save.onOverwrite}>
+          {`「${save.folderName}」を上書き`}
+        </button>
+      )}
+      {save.offer === "overwrite" && (
+        <button type="button" className="mll-tagband__save" onClick={save.onSave}>
+          別名で保存
+        </button>
+      )}
+      {save.offer === "save" && (
+        <button type="button" className="mll-tagband__save" onClick={save.onSave}>
+          <I.bookmark size={12} />
+          検索を保存
+        </button>
+      )}
+    </>
+  );
+}
+
+/** 入り切らないときに、保存の操作を1つにまとめた形 */
+function SaveMenu({ save }: { save: SaveProps }) {
+  const [open, setOpen] = useState(false);
+  const popover = useMotionPopover({
+    open,
+    onOpenChange: ({ open: next }) => setOpen(next),
+    positioning: { placement: "bottom-end" },
+  });
+  const run = (action: () => void) => {
+    popover.closeAndReturn();
+    action();
+  };
+  return (
+    <MotionPopoverRoot handle={popover}>
+      <MotionPopoverTrigger>
+        <button type="button" className="mll-tagband__save">
+          保存
+          <I.chevD size={11} />
+        </button>
+      </MotionPopoverTrigger>
+      <PopoverPopup className="w-max p-1" aria-label="保存">
+        {save.offer === "overwrite" && (
+          <button
+            type="button"
+            className={popoverListItemClass}
+            onClick={() => run(save.onOverwrite)}
+          >{`「${save.folderName}」を上書き`}</button>
+        )}
+        {save.offer === "overwrite" && (
+          <button type="button" className={popoverListItemClass} onClick={() => run(save.onSave)}>
+            別名で保存
+          </button>
+        )}
+        {save.offer === "save" && (
+          <button type="button" className={popoverListItemClass} onClick={() => run(save.onSave)}>
+            検索を保存
+          </button>
+        )}
+      </PopoverPopup>
+    </MotionPopoverRoot>
+  );
+}
+
+/** 右端の保存の操作を畳むか。最後の行で、最後のチップ（「＋タグ」）の右に、全部並べた右端が入るかを測る。
+ *  畳んだあとも同じ計測用の幅で決めるので、畳みと展開が往復しない */
+function useFoldSave(enabled: boolean) {
+  const barRef = useRef<HTMLDivElement>(null);
+  const lastRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [folded, setFolded] = useState(false);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const last = lastRef.current;
+    const measure = measureRef.current;
+    if (!enabled || !bar || !last || !measure) {
+      setFolded(false);
+      return;
+    }
+    const update = () => {
+      const style = getComputedStyle(bar);
+      const innerRight = bar.getBoundingClientRect().right - parseFloat(style.paddingRight);
+      const free = innerRight - last.getBoundingClientRect().right - parseFloat(style.columnGap);
+      setFolded(free < measure.offsetWidth);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    observer.observe(last);
+    observer.observe(measure);
+    return () => observer.disconnect();
+  }, [enabled]);
+  return { barRef, lastRef, measureRef, folded };
 }
 
 export default function FilterChipBand({
@@ -132,7 +241,9 @@ export default function FilterChipBand({
   query,
   savedQuery,
   groupValueScope,
-  onAddTag,
+  selectedValue,
+  onPlaceTag,
+  onReplaceTag,
   onRemoveChip,
   worksTotal,
   selection,
@@ -140,11 +251,42 @@ export default function FilterChipBand({
   save,
 }: FilterChipBandProps) {
   const chips = queryChips(query);
-  const selectedTags = query.tags.all.flatMap((term) => (term.kind === "tag" ? [term.tag] : []));
   const isValueListPane = valueList !== undefined;
   const selectedCount = selection && selection.count >= 2 ? selection.count : null;
+  const { barRef, lastRef, measureRef, folded } = useFoldSave(save !== undefined);
+
+  const countPart = isValueListPane ? (
+    <span className="mll-tagband__count">
+      {valueList.label} {valueList.count} 件
+    </span>
+  ) : selectedCount !== null ? (
+    <>
+      <span className="mll-tagband__count is-selection">
+        {worksTotal != null ? `${selectedCount} / ${worksTotal}` : selectedCount} 件を選択
+      </span>
+      <IconButton
+        icon={I.x}
+        size="xs"
+        tone="muted"
+        label="選択を解除"
+        shortcut={SHORTCUTS.clearSelection}
+        onClick={selection?.onClear}
+      />
+    </>
+  ) : (
+    worksTotal != null && <span className="mll-tagband__count">{worksTotal} 件</span>
+  );
+
   return (
-    <div className="mll-tagband">
+    <div className="mll-tagband" ref={barRef}>
+      {selectedValue && (
+        <SelectedValueChip
+          selected={selectedValue}
+          tagPrefixes={tagPrefixes}
+          query={query}
+          definition={savedQuery}
+        />
+      )}
       {chips.map((chip) => (
         <QueryChipView
           key={chipKey(chip, query)}
@@ -153,55 +295,29 @@ export default function FilterChipBand({
           savedQuery={savedQuery}
           tagPrefixes={tagPrefixes}
           onRemove={() => onRemoveChip(chip)}
+          onReplaceTag={onReplaceTag}
         />
       ))}
-      {groupValueScope && (
-        <FilterChipAddButton
-          tagPrefixes={tagPrefixes}
-          selectedTags={selectedTags}
-          scope={groupValueScope}
-          onAddValue={onAddTag}
-        />
-      )}
-      <div className="mll-tagband__tail">
-        {save?.offer === "overwrite" && (
-          <button type="button" className="mll-tagband__save" onClick={save.onOverwrite}>
-            {`「${save.folderName}」を上書き`}
-          </button>
-        )}
-        {save?.offer === "overwrite" && (
-          <button type="button" className="mll-tagband__save" onClick={save.onSave}>
-            別名で保存
-          </button>
-        )}
-        {save?.offer === "save" && (
-          <button type="button" className="mll-tagband__save" onClick={save.onSave}>
-            <I.bookmark size={12} />
-            検索を保存
-          </button>
-        )}
-        {isValueListPane ? (
-          <span className="mll-tagband__count">
-            {valueList.label} {valueList.count} 件
-          </span>
-        ) : selectedCount !== null ? (
-          <>
-            <span className="mll-tagband__count is-selection">
-              {worksTotal != null ? `${selectedCount} / ${worksTotal}` : selectedCount} 件を選択
-            </span>
-            <IconButton
-              icon={I.x}
-              size="xs"
-              tone="muted"
-              label="選択を解除"
-              shortcut={SHORTCUTS.clearSelection}
-              onClick={selection?.onClear}
-            />
-          </>
-        ) : (
-          worksTotal != null && <span className="mll-tagband__count">{worksTotal} 件</span>
+      <div className="mll-tagband__last" ref={lastRef}>
+        {groupValueScope && (
+          <AddTagButton
+            tagPrefixes={tagPrefixes}
+            scope={groupValueScope}
+            placed={placedKeys(query)}
+            onPlace={onPlaceTag}
+          />
         )}
       </div>
+      <div className="mll-tagband__tail">
+        {save && (folded ? <SaveMenu save={save} /> : <SaveButtons save={save} />)}
+        {countPart}
+      </div>
+      {save && (
+        <div className="mll-tagband__measure" ref={measureRef} aria-hidden="true" inert>
+          <SaveButtons save={save} />
+          {countPart}
+        </div>
+      )}
     </div>
   );
 }

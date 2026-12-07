@@ -1,10 +1,11 @@
 import { describe, expect, it, afterEach, beforeEach, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
 import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
-import { EMPTY_QUERY } from "@mimimilli/shared";
+import { EMPTY_QUERY, japaneseSortKey } from "@mimimilli/shared";
+import { buildGroupValueItem } from "../helpers/builders";
 import { queryOf } from "../helpers/queries";
 import { createTestQueryClient } from "../helpers/render";
 
@@ -15,6 +16,23 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+const tagItem = (value: string, count: number) =>
+  buildGroupValueItem({ value, sortKey: japaneseSortKey(value), count });
+
+function mockCandidates() {
+  api = mockApi({
+    "POST /api/library/groups": {
+      items: [
+        tagItem("癒し", 30),
+        tagItem("cv/藤田茜", 4),
+        tagItem("cv/霧島レイ", 9),
+        tagItem("asmr", 20),
+      ],
+      paths: [{ path: "cv", count: 14 }],
+    },
+  });
+}
 
 function renderFilterChipBand(
   worksTotal?: number,
@@ -36,7 +54,8 @@ function renderFilterChipBand(
           definition: EMPTY_QUERY,
           group: null,
         }}
-        onAddTag={() => {}}
+        onPlaceTag={() => {}}
+        onReplaceTag={() => {}}
         onRemoveChip={() => {}}
         worksTotal={worksTotal}
         {...overrides}
@@ -46,13 +65,65 @@ function renderFilterChipBand(
 }
 
 describe("FilterChipBand のチップ", () => {
-  it("チップ本体のクリックでは兄弟値ドロップダウンを開かない（ADR-0041）", async () => {
+  it("タグのチップの本文を押すと、そのチップを除いた検索条件で同じ prefix のタグを取って置き換えられる", async () => {
+    const onReplaceTag = vi.fn();
+    api = mockApi({
+      "POST /api/library/groups": {
+        items: [
+          tagItem("cv/藤田茜", 4),
+          tagItem("cv/霧島レイ", 9),
+          tagItem("cv/月城", 2),
+          tagItem("癒し", 30),
+        ],
+        paths: [{ path: "cv", count: 14 }],
+      },
+    });
+    renderFilterChipBand(undefined, { onReplaceTag });
+
+    await userEvent.click(screen.getByRole("button", { name: /^cv\/藤田茜（同じ prefix/ }));
+
+    const [request] = api.requestsTo("POST /api/library/groups");
+    expect(request!.body).toMatchObject({
+      groupBy: { kind: "tag" },
+      query: { tags: { all: [{ kind: "tag", tag: "サークル/月白製作所" }] } },
+    });
+    expect(
+      await screen.findByRole("button", { name: /cv\/ で始まるタグすべて/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "癒し" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /cv \/ 霧島レイ/ }));
+    expect(onReplaceTag).toHaveBeenCalledWith(
+      { side: "all", term: { kind: "tag", tag: "cv/藤田茜" } },
+      { kind: "tag", tag: "cv/霧島レイ" },
+    );
+  });
+
+  it("NOT のチップのポップオーバーも、置き換え元の側（none）を渡す", async () => {
+    const onReplaceTag = vi.fn();
+    api = mockApi({
+      "POST /api/library/groups": {
+        items: [tagItem("asmr/バイノーラル", 5), tagItem("asmr/耳かき", 3)],
+        paths: [{ path: "asmr", count: 8 }],
+      },
+    });
+    renderFilterChipBand(undefined, { onReplaceTag });
+
+    await userEvent.click(screen.getByRole("button", { name: /^ASMR（同じ prefix/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /asmr \/ バイノーラル/ }));
+
+    expect(onReplaceTag).toHaveBeenCalledWith(
+      { side: "none", term: { kind: "tag", tag: "ASMR" } },
+      { kind: "tag", tag: "asmr/バイノーラル" },
+    );
+  });
+
+  it("同じ prefix のタグが無いときは案内を出す", async () => {
+    api = mockApi({ "POST /api/library/groups": { items: [tagItem("癒し", 3)], paths: [] } });
     renderFilterChipBand();
 
-    expect(screen.queryByRole("button", { name: "cv/藤田茜" })).toBeNull();
-    await userEvent.click(screen.getByText("藤田茜"));
+    await userEvent.click(screen.getByRole("button", { name: /^cv\/藤田茜（同じ prefix/ }));
 
-    expect(api.requestsTo("POST /api/library/groups")).toHaveLength(0);
+    expect(await screen.findByText("同じ prefix のタグはありません")).toBeInTheDocument();
   });
 
   it("タグは × で個別解除でき（除外のタグは NOT つき）、AND ラベルと「すべてクリア」は無い", async () => {
@@ -106,11 +177,10 @@ describe("FilterChipBand のチップ", () => {
     ).toHaveClass("mll-chip--tag");
   });
 
-  it("「＋絞り込み」の候補は開いている一覧の今の検索条件を母集団にして POST /library/groups で取る", async () => {
+  it("「＋タグ」の候補は開いている一覧の今の検索条件を母集団にして POST /library/groups（tag）で取る", async () => {
     renderFilterChipBand();
 
-    await userEvent.click(screen.getByRole("button", { name: /絞り込み$/ }));
-    await userEvent.click(screen.getByRole("button", { name: "タグ" }));
+    await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
 
     await waitFor(() => expect(api.requestsTo("POST /api/library/groups")).toHaveLength(1));
     const [request] = api.requestsTo("POST /api/library/groups");
@@ -119,42 +189,82 @@ describe("FilterChipBand のチップ", () => {
       groupBy: "tag",
       groupSort: "count-desc",
     });
+    expect(screen.getByPlaceholderText("タグ名（-付きで NOT）")).toHaveFocus();
   });
 
-  it("「＋絞り込み」のグループ分けは定義済みの prefix 全部とタグ（追加年は出ない）", async () => {
-    renderFilterChipBand(undefined, {
-      tagPrefixes: [
-        { prefix: "cv", label: "CV", color: "cv", protected: true, displayPriority: 0 } as never,
-      ],
-    });
+  it("打って Enter で含むに足し、先頭の - では NOT で足す。全角の －・ー も同じ", async () => {
+    const onPlaceTag = vi.fn();
+    mockCandidates();
+    renderFilterChipBand(undefined, { onPlaceTag });
+    const open = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
+      return screen.getByPlaceholderText("タグ名（-付きで NOT）");
+    };
 
-    await userEvent.click(screen.getByRole("button", { name: /絞り込み$/ }));
-    const picker = screen.getByRole("group", { name: "絞り込みの種類" });
-    const groupByButtons = within(picker).getAllByRole("button");
-    expect(groupByButtons.map((b) => b.textContent)).toEqual(["CV", "タグ"]);
+    await userEvent.type(await open(), "癒し");
+    await screen.findByRole("option", { name: /癒し/ });
+    await userEvent.keyboard("{Enter}");
+    expect(onPlaceTag).toHaveBeenLastCalledWith({ kind: "tag", tag: "癒し" }, "all");
+
+    await userEvent.type(await open(), "-癒し");
+    expect(within(await screen.findByRole("listbox")).getByText("NOT")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector("[role=option][data-highlighted]")).not.toBeNull(),
+    );
+    await userEvent.keyboard("{Enter}");
+    expect(onPlaceTag).toHaveBeenLastCalledWith({ kind: "tag", tag: "癒し" }, "none");
+
+    await userEvent.type(await open(), "－癒し");
+    await within(await screen.findByRole("listbox")).findByText("NOT");
+    await waitFor(() =>
+      expect(document.querySelector("[role=option][data-highlighted]")).not.toBeNull(),
+    );
+    await userEvent.keyboard("{Enter}");
+    expect(onPlaceTag).toHaveBeenLastCalledWith({ kind: "tag", tag: "癒し" }, "none");
   });
 
-  it("段を切り替えても同じポップオーバーを保ち、Esc で選んだ項目へ戻る", async () => {
-    const user = userEvent.setup();
+  it("- の後ろが空なら候補を出さない。cv と打つと先頭に cv/* の行が出る", async () => {
+    mockCandidates();
     renderFilterChipBand();
-    const trigger = screen.getByRole("button", { name: "絞り込み" });
-    await user.click(trigger);
-    const popup = screen.getByRole("dialog");
-    const picker = within(popup).getByRole("group", { name: "絞り込みの種類" });
-    const [first] = within(picker).getAllByRole("button");
-    await waitFor(() => expect(first).toHaveFocus());
+    await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
+    const input = screen.getByPlaceholderText("タグ名（-付きで NOT）");
 
-    await user.click(within(picker).getByRole("button", { name: "タグ" }));
-    expect(screen.getByRole("dialog")).toBe(popup);
-    expect(within(popup).getByRole("textbox", { name: "タグを検索" })).toHaveFocus();
+    await userEvent.type(input, "cv");
+    const options = await screen.findAllByRole("option");
+    expect(options[0]).toHaveTextContent("cv/*");
+    expect(options[0]).toHaveTextContent("cv/ で始まるタグすべて");
+    expect(options[0]).toHaveTextContent("14");
 
-    await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog")).toBe(popup);
-    expect(within(popup).getByRole("button", { name: "タグ" })).toHaveFocus();
+    await userEvent.clear(input);
+    await userEvent.type(input, "-");
+    await waitFor(() => expect(screen.queryAllByRole("option")).toHaveLength(0));
+  });
 
-    await user.keyboard("{Escape}");
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await waitFor(() => expect(trigger).toHaveFocus());
+  it("同じ側にすでに入っているタグの行は選べない", async () => {
+    const onPlaceTag = vi.fn();
+    mockCandidates();
+    renderFilterChipBand(undefined, { onPlaceTag });
+    await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
+
+    await userEvent.type(screen.getByPlaceholderText("タグ名（-付きで NOT）"), "藤田");
+    const option = await screen.findByRole("option", { name: /cv \/ 藤田茜/ });
+    await userEvent.click(option);
+
+    expect(onPlaceTag).not.toHaveBeenCalled();
+  });
+
+  it("日本語入力の変換中の Enter では確定しない", async () => {
+    const onPlaceTag = vi.fn();
+    mockCandidates();
+    renderFilterChipBand(undefined, { onPlaceTag });
+    await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
+    const input = screen.getByPlaceholderText("タグ名（-付きで NOT）");
+    await userEvent.type(input, "癒し");
+    await screen.findByRole("option", { name: /癒し/ });
+
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true, keyCode: 229 });
+
+    expect(onPlaceTag).not.toHaveBeenCalled();
   });
 });
 
@@ -170,7 +280,7 @@ describe("FilterChipBand の件数表示", () => {
   });
 });
 
-describe("値一覧ペイン表示中の件数ラベルと＋絞り込みの扱い（ADR-0041）", () => {
+describe("値一覧ペイン表示中の件数ラベルと＋タグの扱い（ADR-0041）", () => {
   it("valueList指定時は絞り込み後件数の代わりにグループ分けの名前と件数を出す", () => {
     renderFilterChipBand(undefined, {
       valueList: { label: "CV", count: 12 },
@@ -186,13 +296,13 @@ describe("値一覧ペイン表示中の件数ラベルと＋絞り込みの扱�
     expect(screen.getByText("CV 12 件")).toBeInTheDocument();
   });
 
-  it("valueList指定時も「＋絞り込み」ボタンを出す（値一覧でもチップを足せる）", () => {
+  it("valueList指定時も「＋タグ」ボタンを出す（値一覧でもチップを足せる）", () => {
     renderFilterChipBand(undefined, { valueList: { label: "CV", count: 12 } });
-    expect(screen.getByRole("button", { name: /絞り込み$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "＋タグ" })).toBeInTheDocument();
   });
 
-  it("valueList未指定時は「＋絞り込み」ボタンを出す（回帰確認）", () => {
+  it("valueList未指定時は「＋タグ」ボタンを出す（回帰確認）", () => {
     renderFilterChipBand();
-    expect(screen.getByRole("button", { name: /絞り込み$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "＋タグ" })).toBeInTheDocument();
   });
 });

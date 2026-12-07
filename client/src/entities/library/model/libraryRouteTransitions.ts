@@ -16,7 +16,7 @@ import {
 import type { RouteTransition } from "../../../shared/model/routeStore";
 import { groupByKey } from "../../smart-folder/groupByKey";
 import type { AppRoute, LibraryRoute } from "../../navigation/model/appRoute";
-import { withKeyword, withTagTerm } from "./queryEdits";
+import { placeTagTerm, withKeyword, type TagSide } from "./queryEdits";
 import { singleWorkSelection, urlWorkIdOfSelection, type WorkSelection } from "../workSelection";
 
 type Transition = RouteTransition<AppRoute>;
@@ -135,7 +135,7 @@ export function selectLibraryGroupValue(route: AppRoute, group: string): Transit
 /** プレビュー・作品ページなどでのタグの主クリック。常に「すべて」＋そのタグ（ADR-0041）。
  *  すでに「すべて」にいるときは並びと seed を保つ */
 export function openLibraryTag(route: AppRoute, term: TagTerm): Transition {
-  const query = withTagTerm(EMPTY_QUERY, term);
+  const query = placeTagTerm(EMPTY_QUERY, term, "all");
   if (!query.ok) throw new Error(query.message);
   if (route.library.folderId === ALL_SMART_FOLDER_ID) {
     return {
@@ -179,14 +179,15 @@ export function resetLibraryQuery(route: AppRoute): Transition | null {
   return { route: withLibrary(route, { query: null, sort: null, selectedWorkId: null }) };
 }
 
-/** タグの Ctrl+クリック・クイックオーバーレイの追加ボタン・「＋絞り込み」。今の検索条件に含むタグを足す */
+/** タグの Ctrl+クリック・クイックオーバーレイの追加ボタン・「＋タグ」。今の検索条件の含む・NOT の側へタグ・パターンを足す（反対側にあれば移る） */
 export function addLibraryTag(
   route: AppRoute,
   baseQuery: LibraryQuery,
   term: TagTerm,
+  side: TagSide,
 ): Transition | null {
   const current = route.library.query ?? baseQuery;
-  const next = withTagTerm(current, term);
+  const next = placeTagTerm(current, term, side);
   if (!next.ok) return null;
   if (sameQuery(current, next.query) && route.mode === "library" && route.layer === null) {
     return null;

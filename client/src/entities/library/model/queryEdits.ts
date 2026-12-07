@@ -11,15 +11,52 @@ import {
   type TagTerm,
 } from "@mimimilli/shared";
 
+export type TagSide = "all" | "none";
+const otherSide = (side: TagSide): TagSide => (side === "all" ? "none" : "all");
+
 export const termKey = (term: TagTerm): string =>
   term.kind === "tag" ? `tag:${term.tag}` : `under:${term.path}`;
 
-/** 含むタグを足す。すでにあれば何も変えない。除外にある同じタグ・上限超えは失敗する */
-export function withTagTerm(current: LibraryQuery, term: TagTerm): NormalizeQueryResult {
-  const has = current.tags.all.some((item) => termKey(item) === termKey(term));
+/** 含む（all）か NOT（none）の側へタグ・パターンを入れる。同じ項は1か所にしか入らず、反対側にあれば移る。
+ *  同じ側にすでにあれば何も変えない。extra の中の項は数えない。上限超えは失敗する */
+export function placeTagTerm(
+  current: LibraryQuery,
+  term: TagTerm,
+  side: TagSide,
+): NormalizeQueryResult {
+  const key = termKey(term);
+  const here = current.tags[side];
+  const other = otherSide(side);
   return tryNormalizeQuery({
     ...current,
-    tags: { all: has ? current.tags.all : [...current.tags.all, term], none: current.tags.none },
+    tags: {
+      ...current.tags,
+      [side]: here.some((item) => termKey(item) === key) ? here : [...here, term],
+      [other]: current.tags[other].filter((item) => termKey(item) !== key),
+    },
+  });
+}
+
+/** from の位置を to に置き換える。置き換え先がすでに同じ側にあれば重ならず、反対側にあれば移る */
+export function replaceTagTerm(
+  current: LibraryQuery,
+  from: { side: TagSide; term: TagTerm },
+  to: TagTerm,
+): NormalizeQueryResult {
+  const fromKey = termKey(from.term);
+  const toKey = termKey(to);
+  const other = otherSide(from.side);
+  const seen = new Set<string>();
+  const replaced = current.tags[from.side]
+    .map((item) => (termKey(item) === fromKey ? to : item))
+    .filter((item) => !seen.has(termKey(item)) && seen.add(termKey(item)));
+  return tryNormalizeQuery({
+    ...current,
+    tags: {
+      ...current.tags,
+      [from.side]: replaced,
+      [other]: current.tags[other].filter((item) => termKey(item) !== toKey),
+    },
   });
 }
 

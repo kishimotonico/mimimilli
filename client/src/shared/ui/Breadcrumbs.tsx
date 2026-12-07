@@ -3,8 +3,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 interface BreadcrumbsProps {
   path: string[];
   onNavigate: (index: number) => void;
-  /** 最後のセグメントのボタンの id。ポップオーバーなどのトリガーに結ぶ */
-  lastSegmentId?: string;
+  /** 最後のセグメントを押せない文字にする（値は絞り込みのバーのチップが担う） */
+  staticLast?: boolean;
 }
 
 /** 中間階層を省略した表示に切り替えるべきか判定する。コンテナ幅は狭幅化・ペイン
@@ -35,7 +35,7 @@ function useNeedsCollapse(path: string[]) {
 
 type CrumbItem = { kind: "segment"; index: number } | { kind: "ellipsis" };
 
-export default function Breadcrumbs({ path, onNavigate, lastSegmentId }: BreadcrumbsProps) {
+export default function Breadcrumbs({ path, onNavigate, staticLast = false }: BreadcrumbsProps) {
   const { containerRef, measureRef, needsCollapse } = useNeedsCollapse(path);
   // 先頭・直近（現在地の1つ上）・現在地の3つは省略しても意味が失われるので必ず残す。
   // 3セグメント以下なら中間が無く省略の余地が無い。
@@ -56,9 +56,10 @@ export default function Breadcrumbs({ path, onNavigate, lastSegmentId }: Breadcr
           {i > 0 && <span className="mle-crumbs__sep">/</span>}
           {item.kind === "ellipsis" ? (
             <span className="mle-crumbs__ellipsis">…</span>
+          ) : staticLast && item.index === path.length - 1 ? (
+            <span className="mle-crumbs__seg is-last">{path[item.index]}</span>
           ) : (
             <button
-              id={item.index === path.length - 1 ? lastSegmentId : undefined}
               className={`mle-crumbs__seg ${item.index === path.length - 1 ? "is-last" : ""}`}
               onClick={() => onNavigate(item.index)}
             >

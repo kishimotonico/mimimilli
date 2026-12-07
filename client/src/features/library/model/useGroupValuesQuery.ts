@@ -1,7 +1,7 @@
 // 値の候補（POST /library/groups）の共通フック。値一覧・クイックオーバーレイ・
-// パンくずの値・「＋絞り込み」が同じ取得ロジックを共有し、母集団が同じなら query キーも共有する。
+// パンくずの値・「＋タグ」が同じ取得ロジックを共有し、母集団が同じなら query キーも共有する。
 
-import { hashKey, useQuery } from "@tanstack/react-query";
+import { hashKey, queryOptions, useQuery } from "@tanstack/react-query";
 import {
   type GroupBy,
   type GroupSortId,
@@ -26,7 +26,7 @@ export interface GroupValueScope {
   group?: { by: GroupBy; value: string } | null;
 }
 
-export function useGroupValuesQuery(
+function groupsQueryOptions(
   groupBy: GroupBy | null,
   scope: GroupValueScope,
   /** null なら取得しない */
@@ -37,7 +37,7 @@ export function useGroupValuesQuery(
   const { query, definition, group = null } = scope;
   const ready = groupBy !== null && groupSort !== null;
   const request = ready ? groupsRequest({ query, group }, groupBy, groupSort) : null;
-  return useQuery({
+  return queryOptions({
     queryKey: LIBRARY_QUERY_KEYS.groups(request ?? {}),
     // 取り直す間の placeholder を同じ定義の前の結果だけに限るための印（結果は本文だけで決まる）
     meta: { definition: hashKey([definition]) },
@@ -45,7 +45,6 @@ export function useGroupValuesQuery(
       const response = await getLibraryGroups(request!, { signal });
       return { ...response, items: assertGroupValueItems(groupBy!, response.items) };
     },
-    select: (response) => response.items,
     enabled: ready,
     placeholderData: keepPrevious
       ? (previous, previousQuery) => {
@@ -59,4 +58,14 @@ export function useGroupValuesQuery(
         }
       : undefined,
   });
+}
+
+/** 値の候補（応答の items）。取得しない（groupSort が null）ときは待機する */
+export function useGroupValuesQuery(...args: Parameters<typeof groupsQueryOptions>) {
+  return useQuery({ ...groupsQueryOptions(...args), select: (response) => response.items });
+}
+
+/** 値の候補と、パスごとの作品数（groupBy が tag のときの paths）。「＋タグ」の候補 */
+export function useGroupsResponseQuery(...args: Parameters<typeof groupsQueryOptions>) {
+  return useQuery(groupsQueryOptions(...args));
 }

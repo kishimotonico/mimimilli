@@ -1,34 +1,71 @@
-import { EMPTY_QUERY, normalizeQuery, parseKeyword, sameQuery } from "@mimimilli/shared";
+import {
+  EMPTY_QUERY,
+  normalizeQuery,
+  normalizeTagPath,
+  parseKeyword,
+  sameQuery,
+  type TagTerm,
+} from "@mimimilli/shared";
 import { describe, expect, it } from "vitest";
 import {
   changedQuery,
+  placeTagTerm,
+  replaceTagTerm,
   withKeyword,
-  withTagTerm,
 } from "../../src/entities/library/model/queryEdits";
 import { queryOf, tagTerm, tagsQuery } from "../helpers/queries";
 
-describe("withTagTerm: タグを足す操作の事前検査", () => {
-  it("含むタグを足す。すでにあれば何も変えない", () => {
-    const base = tagsQuery(["a"]);
+describe("placeTagTerm: 含む・NOT の側へタグを入れる", () => {
+  const under = (path: string): TagTerm => ({ kind: "under", path: normalizeTagPath(path)! });
 
-    const added = withTagTerm(base, tagTerm("b"));
-    expect(added.ok && added.query).toEqual(tagsQuery(["a", "b"]));
-    const same = withTagTerm(base, tagTerm("a"));
+  it("足す側にすでにあれば何も変えない。反対側にあれば移る", () => {
+    const base = tagsQuery(["a"], ["b"]);
+
+    const same = placeTagTerm(base, tagTerm("a"), "all");
     expect(same.ok && same.query).toEqual(base);
+    const moved = placeTagTerm(base, tagTerm("b"), "all");
+    expect(moved.ok && moved.query).toEqual(tagsQuery(["a", "b"]));
+    const movedToNone = placeTagTerm(base, tagTerm("a"), "none");
+    expect(movedToNone.ok && movedToNone.query).toEqual(tagsQuery([], ["b", "a"]));
   });
 
-  it("除外にある同じタグを足す組み合わせは、足さずに理由を返す", () => {
-    const result = withTagTerm(tagsQuery([], ["ASMR"]), tagTerm("ASMR"));
+  it("cv/* と cv/霧島レイ は両方置ける。同じパターンは1か所にだけ入る", () => {
+    const withTag = placeTagTerm(EMPTY_QUERY, tagTerm("cv/霧島レイ"), "all");
+    const both = withTag.ok ? placeTagTerm(withTag.query, under("cv"), "all") : withTag;
+    expect(both.ok && both.query.tags.all).toEqual([tagTerm("cv/霧島レイ"), under("cv")]);
 
-    expect(result.ok).toBe(false);
-    expect(!result.ok && result.message).toEqual(expect.any(String));
+    const moved = both.ok ? placeTagTerm(both.query, under("cv"), "none") : both;
+    expect(moved.ok && moved.query.tags).toEqual({
+      all: [tagTerm("cv/霧島レイ")],
+      none: [under("cv")],
+    });
   });
 
   it("タグが80個を超える足し方は理由を返す", () => {
     const tags = Array.from({ length: 80 }, (_, i) => `t${i}`);
 
-    expect(withTagTerm(tagsQuery(tags), tagTerm("extra")).ok).toBe(false);
-    expect(withTagTerm(tagsQuery(tags.slice(1)), tagTerm("extra")).ok).toBe(true);
+    expect(placeTagTerm(tagsQuery(tags), tagTerm("extra"), "all").ok).toBe(false);
+    expect(placeTagTerm(tagsQuery(tags.slice(1)), tagTerm("extra"), "none").ok).toBe(true);
+  });
+});
+
+describe("replaceTagTerm: タグのチップのポップオーバーの置き換え", () => {
+  it("同じ側の同じ位置で置き換わり、NOT は NOT のまま", () => {
+    const base = tagsQuery(["a", "b"], ["c"]);
+
+    const all = replaceTagTerm(base, { side: "all", term: tagTerm("a") }, tagTerm("x"));
+    expect(all.ok && all.query).toEqual(tagsQuery(["x", "b"], ["c"]));
+    const none = replaceTagTerm(base, { side: "none", term: tagTerm("c") }, tagTerm("y"));
+    expect(none.ok && none.query).toEqual(tagsQuery(["a", "b"], ["y"]));
+  });
+
+  it("置き換え先がすでに同じ側にあれば重ならず、反対側にあれば移る", () => {
+    const base = tagsQuery(["a", "b"], ["c"]);
+
+    const dup = replaceTagTerm(base, { side: "all", term: tagTerm("a") }, tagTerm("b"));
+    expect(dup.ok && dup.query).toEqual(tagsQuery(["b"], ["c"]));
+    const moved = replaceTagTerm(base, { side: "all", term: tagTerm("a") }, tagTerm("c"));
+    expect(moved.ok && moved.query).toEqual(tagsQuery(["c", "b"]));
   });
 });
 

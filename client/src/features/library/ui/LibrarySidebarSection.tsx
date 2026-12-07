@@ -70,7 +70,7 @@ export default function LibrarySidebarSection() {
         else actions.openFolder(folderId);
       }}
       onOpenGroupValue={actions.openGroupValue}
-      onAddTag={actions.addTag}
+      onAddTag={(tag) => actions.placeTag({ kind: "tag", tag }, "all")}
       onDropWorks={(action, ids) => {
         if (action.kind === "bookmark") void bulk.setBookmark(ids, true);
         else void bulk.addTag(ids, action.tag);

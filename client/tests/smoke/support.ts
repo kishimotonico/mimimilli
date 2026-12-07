@@ -197,3 +197,18 @@ export const fileRow = (page: Page, name: string) =>
       name: new RegExp(`(?<![\\w.])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
     })
     .and(page.locator(".mle-row"));
+
+/** 絞り込みのバーの、検索条件のチップ（先頭の選んだ値のチップは含まない） */
+export const conditionChips = (page: Page) =>
+  page.locator(".mll-tagband .mll-chip:not(.is-selected-value)");
+
+/** 絞り込みのバーの先頭の、選んだ値のチップ */
+export const selectedValueChip = (page: Page) => page.locator(".mll-tagband .is-selected-value");
+
+/** 「＋タグ」で text を打って、先頭の候補を Enter で足す。NOT は text の先頭に - を付ける */
+export async function addTagFromBar(page: Page, text: string) {
+  await page.getByRole("button", { name: "＋タグ", exact: true }).click();
+  await page.getByPlaceholder("タグ名（-付きで NOT）").fill(text);
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+}
