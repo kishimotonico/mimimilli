@@ -67,7 +67,23 @@ describe("useGroupValuesQuery のスコープ素通し", () => {
 
     const [request] = api.requestsTo(KEY);
     expect(api.requestsTo(KEY)).toHaveLength(1);
-    expect((request!.body as { query: { bookmarked: boolean } }).query.bookmarked).toBe(true);
+    expect(request!.body).toEqual({
+      query: {
+        ...EMPTY_QUERY,
+        bookmarked: true,
+        keyword: [{ text: "雨", exclude: false }],
+        tags: {
+          all: [
+            { kind: "tag", tag: "cv/藤田茜" },
+            { kind: "tag", tag: "サークル/月白製作所" },
+          ],
+          none: [],
+        },
+      },
+      group: { by: { kind: "prefix", prefix: "サークル" }, value: "月白製作所" },
+      groupBy: { kind: "prefix", prefix: "cv" },
+      groupSort: "count-desc",
+    });
     expect(request && groupsQueryOf(request)).toEqual({
       groupBy: "prefix:cv",
       groupSort: "count-desc",

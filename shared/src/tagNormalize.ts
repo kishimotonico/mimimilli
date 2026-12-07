@@ -4,7 +4,7 @@ import { z } from "zod";
 
 /**
  * normalizeTag/normalizeTags を通した後だけ得られる型（parse, don't validate）。
- * タグの同一性判定・擬似タグ判定など、正規化済みであることを前提とする処理はこの型だけを
+ * タグの同一性判定など、正規化済みであることを前提とする処理はこの型だけを
  * 受け取り、素の string を渡すとコンパイルエラーになる。素の string を扱ってよいのは
  * 境界（HTTPスキーマ・URL復元・ファイル読み込み・外部連携の入口）だけで、境界の内側は
  * すべてこの型で受け渡す。「正規化を忘れない」という規律への依存を型で置き換える。
@@ -122,7 +122,7 @@ export const normalizedTagArraySchema = z.array(z.string()).transform((tags, ctx
   return parsed.value;
 });
 
-/** 組み込みの擬似タグ専用の予約文字（ADR-0012 §2）。実タグでの使用は禁止する */
+/** 予約文字。実タグの先頭には使えない */
 export const RESERVED_TAG_PREFIX = "@";
 
 /** 空でない入力が normalizeTag で弾かれる理由（/ の前か後ろが空、またはパターンの記法と衝突する最後の段 *） */

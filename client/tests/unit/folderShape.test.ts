@@ -1,8 +1,12 @@
-import { EMPTY_QUERY, type LibraryQuery } from "@mimimilli/shared";
+import { EMPTY_QUERY, type Condition, type LibraryQuery } from "@mimimilli/shared";
 import { describe, expect, it } from "vitest";
 import { folderShape, isErrorOnly, isFavoriteOnly } from "../../src/entities/library/folderShape";
 import { nt } from "../helpers/tag";
 
+const orOf: Condition = {
+  type: "or",
+  children: [{ type: "hasError" }, { type: "bookmarked" }],
+};
 const q = (patch: Partial<LibraryQuery>): LibraryQuery => ({ ...EMPTY_QUERY, ...patch });
 
 describe("folderShape", () => {
@@ -10,11 +14,7 @@ describe("folderShape", () => {
     ["空", q({}), { kind: "all" }],
     ["お気に入り", q({ bookmarked: true }), { kind: "single", field: "bookmarked" }],
     ["エラーあり", q({ error: true }), { kind: "single", field: "error" }],
-    [
-      "最終再生",
-      q({ lastPlayed: { kind: "never" } as never }),
-      { kind: "single", field: "lastPlayed" },
-    ],
+    ["最終再生", q({ lastPlayed: { kind: "missing" } }), { kind: "single", field: "lastPlayed" }],
     [
       "追加日",
       q({ added: { kind: "year", year: "2025" } as never }),
@@ -46,5 +46,7 @@ describe("folderShape", () => {
     expect(isErrorOnly(folderShape(q({ bookmarked: true })))).toBe(false);
     expect(isFavoriteOnly(folderShape(q({ bookmarked: true })))).toBe(true);
     expect(isFavoriteOnly(folderShape(q({ bookmarked: true, error: true })))).toBe(false);
+    expect(isErrorOnly(folderShape(q({ error: true, extra: orOf })))).toBe(false);
+    expect(isFavoriteOnly(folderShape(q({ bookmarked: true, extra: orOf })))).toBe(false);
   });
 });

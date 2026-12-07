@@ -250,7 +250,7 @@ export type ScanConflictResponse = z.infer<typeof scanConflictResponseSchema>;
 
 /** GET /scan/last の返却値。直近のスキャンで見つかったものの現在の記録で、サーバーのメモリにだけ持つ。
  *  寿命は次のスキャンかサーバー再起動まで。未スキャンのときは finishedAt が null の空の記録。
- *  新規作品は件数が多くなりうるため含めず、GET /works?scanRecord=new で取る。 */
+ *  新規作品は件数が多くなりうるため含めず、POST /library/works の scanRecord=new で取る。 */
 export const scanRecordSchema = z.object({
   finishedAt: z.string().nullable(),
   updatedWorks: z.array(updatedWorkSchema),

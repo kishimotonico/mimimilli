@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { definitionOf, type Condition, type IsoDate, type SmartFolder } from "@mimimilli/shared";
+import { definitionOf, type SmartFolder } from "@mimimilli/shared";
 import { buildSidebarRows } from "../../src/features/library/model/sidebarRows";
 import {
   changedColumns,
-  conditionRowText,
   duplicateDraft,
   withGroupBy,
   groupByOptions,
   missingTemplates,
   reorderIds,
-  withoutRootChild,
 } from "../../src/features/library/model/smartFolderEditing";
 import {
   buildSmartFolder,
@@ -30,59 +28,6 @@ describe("reorderIds", () => {
     expect(reorderIds(ids, "b", "c", "reorder-before")).toBeNull();
     expect(reorderIds(ids, "c", "b", "reorder-after")).toBeNull();
     expect(reorderIds(ids, "a", "a", "reorder-after")).toBeNull();
-  });
-});
-
-describe("条件の行", () => {
-  const children: Condition[] = [
-    { type: "tag", tag: "cv/霧島レイ" },
-    { type: "not", child: { type: "tag", tag: "耳かき" } },
-    { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] },
-    {
-      type: "not",
-      child: {
-        type: "or",
-        children: [{ type: "played" }, { type: "added", op: "within", days: 7 }],
-      },
-    },
-    { type: "duration", op: "lte", sec: 3600 },
-  ];
-
-  it("人が読める1行にする", () => {
-    expect(children.map(conditionRowText)).toEqual([
-      "cv/霧島レイ を含む",
-      "耳かき を含まない",
-      "エラーあり または お気に入り",
-      "どれでもない: 再生したことがある、7日以内に追加",
-      "60分以下",
-    ]);
-  });
-
-  it("日付の述語は以内・より前・範囲を日付の書き方で読む", () => {
-    const row = (condition: Condition) => conditionRowText(condition);
-    expect(row({ type: "played", op: "before", days: 30 })).toBe("30日より前に再生");
-    expect(row({ type: "not", child: { type: "added", op: "within", days: 7 } })).toBe(
-      "7日以内に追加していない",
-    );
-    expect(
-      row({ type: "addedRange", from: "2024-01-01" as IsoDate, to: "2024-01-31" as IsoDate }),
-    ).toBe("2024-01-01〜2024-01-31に追加");
-    expect(row({ type: "playedRange", to: "2024-01-31" as IsoDate })).toBe("〜2024-01-31に再生");
-  });
-
-  it("長さの否定は以上・以下を保ち、末尾で一度だけ否定する", () => {
-    const text = (op: "gte" | "lte") =>
-      conditionRowText({ type: "not", child: { type: "duration", op, sec: 3600 } });
-    expect(text("gte")).toBe("60分以上ではない");
-    expect(text("lte")).toBe("60分以下ではない");
-  });
-
-  it("まとまりはまとまりごと外れる", () => {
-    const condition: Condition = { type: "and", children };
-    expect(withoutRootChild(condition, 2)).toEqual({
-      type: "and",
-      children: [children[0], children[1], children[3], children[4]],
-    });
   });
 });
 

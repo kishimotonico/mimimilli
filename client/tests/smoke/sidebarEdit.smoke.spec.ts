@@ -204,7 +204,7 @@ test("編集のダイアログ: 自作の条件を × で外すと件数が変�
   await expect(dialog(page).getByText("「絞った」を編集")).toBeVisible();
   const rows = dialog(page).locator(".mll-condrow");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(2)).toHaveText("エラーあり または お気に入り");
+  await expect(rows.nth(2)).toHaveText("エラー: あり or お気に入り: あり");
 
   await rows.nth(2).getByRole("button", { name: "この条件を外す" }).click();
   await rows.nth(0).getByRole("button", { name: "この条件を外す" }).click();

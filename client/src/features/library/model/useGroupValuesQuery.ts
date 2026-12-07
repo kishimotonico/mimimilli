@@ -50,8 +50,9 @@ export function useGroupValuesQuery(
       )
     : null;
   return useQuery({
-    // 3つ目は定義の検索条件。同じ定義の前の結果だけを、取り直す間の placeholder にするための印（結果は本文だけで決まる）
-    queryKey: [...LIBRARY_QUERY_KEYS.groups(part ? requestKeyPart(part) : {}), hashKey([query])],
+    queryKey: LIBRARY_QUERY_KEYS.groups(part ? requestKeyPart(part) : {}),
+    // 取り直す間の placeholder を同じ定義の前の結果だけに限るための印（結果は本文だけで決まる）
+    meta: { definition: hashKey([query]) },
     queryFn: async ({ signal }) => {
       const response = await getLibraryGroups(requireRequest(part!), { signal });
       return { ...response, items: assertGroupValueItems(groupBy!, response.items) };
@@ -64,7 +65,7 @@ export function useGroupValuesQuery(
           return key?.groupBy !== undefined &&
             groupBy !== null &&
             groupByKey(key.groupBy) === groupByKey(groupBy) &&
-            previousQuery?.queryKey[2] === hashKey([query])
+            previousQuery?.meta?.definition === hashKey([query])
             ? previous
             : undefined;
         }

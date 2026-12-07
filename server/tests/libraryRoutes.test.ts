@@ -166,7 +166,7 @@ contract("選んだ値は検索条件に足され、値は正規化し、不正�
 });
 
 contract(
-  "契約に合わない要求は400（random に seed なし・未知のキー・検証を通らない検索条件）",
+  "契約に合わない要求は400（3つの口とも。random に seed なし・未知のキー・検証を通らない検索条件・page/limit の範囲外）",
   async (harness) => {
     const bodies: unknown[] = [
       { query: EMPTY_QUERY, sort: "random" },
@@ -176,10 +176,38 @@ contract(
       { query: { ...EMPTY_QUERY, tags: { all: [], none: [], any: [] } }, sort: SORT },
       { query: { ...EMPTY_QUERY, extra: { type: "or", children: [] } }, sort: SORT },
       { query: EMPTY_QUERY, sort: SORT, scanChange: "added" },
+      { query: EMPTY_QUERY, sort: SORT, page: 0 },
+      { query: EMPTY_QUERY, sort: SORT, limit: 501 },
     ];
     for (const body of bodies) {
       const res = await harness.send("POST", "/api/library/works", body);
       assert.equal(res.status, 400, JSON.stringify(body));
+    }
+    const selectionBodies: unknown[] = [
+      { sort: SORT },
+      { query: EMPTY_QUERY },
+      { query: EMPTY_QUERY, sort: SORT, tags: [] },
+      { query: { ...EMPTY_QUERY, tags: { all: [], none: [], any: [] } }, sort: SORT },
+      { query: { ...EMPTY_QUERY, extra: { type: "or", children: [] } }, sort: SORT },
+      { query: EMPTY_QUERY, sort: SORT, group: { by: { kind: "tag" }, value: "" } },
+    ];
+    for (const body of selectionBodies) {
+      const res = await harness.send("POST", "/api/library/work-ids", body);
+      assert.equal(res.status, 400, `work-ids: ${JSON.stringify(body)}`);
+    }
+    const groupBodies: unknown[] = [
+      { query: EMPTY_QUERY, groupBy: { kind: "tag" } },
+      { query: EMPTY_QUERY, groupSort: "count-desc" },
+      { query: EMPTY_QUERY, groupBy: { kind: "tag" }, groupSort: "count-desc", sort: SORT },
+      {
+        query: { ...EMPTY_QUERY, extra: { type: "or", children: [] } },
+        groupBy: { kind: "tag" },
+        groupSort: "count-desc",
+      },
+    ];
+    for (const body of groupBodies) {
+      const res = await harness.send("POST", "/api/library/groups", body);
+      assert.equal(res.status, 400, `groups: ${JSON.stringify(body)}`);
     }
     const noSeed = await harness.send("POST", "/api/library/work-ids", {
       query: EMPTY_QUERY,

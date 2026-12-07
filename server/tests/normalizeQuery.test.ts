@@ -83,6 +83,9 @@ test("extra の述語の値は欄と同じ範囲で検証する。text の引用
   rejected({ extra: duration("lte", 1.5) });
   rejected({ extra: tag("cv/*") });
   rejected({ extra: { type: "withinDays", days: 1 } });
+  rejected({ extra: { type: "bookmarked", extraKey: 1 } as never });
+  rejected({ extra: { type: "duration", op: "lte", sec: 60, min: 1 } as never });
+  rejected({ extra: not({ type: "tag", tag: "a", exact: true } as never) });
   accepted({ extra: duration("lte", 360000) });
   assert.deepEqual(accepted({ extra: or(text('a"b'), tag("x")) }).extra, or(text('a"b'), tag("x")));
 });

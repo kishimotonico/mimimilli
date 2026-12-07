@@ -1,16 +1,12 @@
 // スマートフォルダーの編集の純粋な部分（ADR-0040「既定のスマートフォルダー」「条件の編集」）。
-// 並べ替え・条件の表示・グループ分けの選択肢・複製と追加の下書きを持つ。
+// 並べ替え・グループ分けの選択肢・複製と追加の下書きを持つ。
 
 import {
   EMPTY_QUERY,
   defaultGroupSort,
   definitionOf,
   SMART_FOLDER_TEMPLATES,
-  isPredicate,
-  rootChildren,
-  type Condition,
   type GroupBy,
-  type Predicate,
   type SmartFolder,
   type SmartFolderPatch,
   type SmartFolderTemplate,
@@ -59,77 +55,6 @@ export function applyOrder(folders: readonly SmartFolder[], ids: readonly string
     const folder = byId.get(id);
     return folder ? [{ ...folder, position }] : [];
   });
-}
-
-// ── 条件の表示 ───────────────────────────────────────────────
-
-function durationText(sec: number): string {
-  return sec % 60 === 0 ? `${sec / 60}分` : `${sec}秒`;
-}
-
-function dayOpText(predicate: { op: "within" | "before"; days: number }): string {
-  return `${predicate.days}日${predicate.op === "within" ? "以内" : "より前"}`;
-}
-
-function rangeText(range: { from?: string; to?: string }): string {
-  return `${range.from ?? ""}〜${range.to ?? ""}`;
-}
-
-function predicateText(predicate: Predicate, negated: boolean): string {
-  switch (predicate.type) {
-    case "tag":
-      return `${predicate.tag} を${negated ? "含まない" : "含む"}`;
-    case "tagUnder":
-      return `${predicate.path}/ のタグが${negated ? "ない" : "ある"}`;
-    case "duration": {
-      const bound = `${durationText(predicate.sec)}${predicate.op === "gte" ? "以上" : "以下"}`;
-      return negated ? `${bound}ではない` : bound;
-    }
-    case "bookmarked":
-      return negated ? "お気に入りでない" : "お気に入り";
-    case "played":
-      if (!("op" in predicate)) return negated ? "再生したことがない" : "再生したことがある";
-      return `${dayOpText(predicate)}に再生${negated ? "していない" : ""}`;
-    case "playedRange":
-      return `${rangeText(predicate)}に再生${negated ? "していない" : ""}`;
-    case "added":
-      return `${dayOpText(predicate)}に追加${negated ? "していない" : ""}`;
-    case "addedRange":
-      return `${rangeText(predicate)}に追加${negated ? "していない" : ""}`;
-    case "addedYear":
-      return `${predicate.year}年に追加${negated ? "していない" : ""}`;
-    case "hasError":
-      return negated ? "エラーなし" : "エラーあり";
-    case "text":
-      return `「${predicate.q}」を${negated ? "含まない" : "含む"}`;
-  }
-}
-
-function orText(children: readonly Condition[]): string {
-  return children
-    .map((child) => (isPredicate(child) ? predicateText(child, false) : "…"))
-    .join(" または ");
-}
-
-/** ルート直下の子1つを人が読める1行にする。まとまり（or・not(or)）はまとまり単位 */
-export function conditionRowText(child: Condition): string {
-  if (isPredicate(child)) return predicateText(child, false);
-  if (child.type === "or") return orText(child.children);
-  if (child.type === "not") {
-    const inner = child.child;
-    if (isPredicate(inner)) return predicateText(inner, true);
-    if (inner.type === "or") {
-      return `どれでもない: ${inner.children
-        .map((c) => (isPredicate(c) ? predicateText(c, false) : "…"))
-        .join("、")}`;
-    }
-  }
-  return "…";
-}
-
-/** ルート直下の子を1つ外した条件。まとまりはまとまりごと外れる */
-export function withoutRootChild(condition: Condition, index: number): Condition {
-  return { type: "and", children: rootChildren(condition).filter((_, i) => i !== index) };
 }
 
 // ── グループ分け ─────────────────────────────────────────────

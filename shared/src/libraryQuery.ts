@@ -618,30 +618,6 @@ export function singleFieldOf(query: LibraryQuery): QueryField | null {
   return filled.length === 1 ? filled[0]! : null;
 }
 
-function onlyField(query: LibraryQuery, field: QueryField): boolean {
-  return QUERY_FIELD_NAMES.every(
-    (name) => name === field || (QUERY_FIELDS[name] as QueryFieldDef<unknown>).isEmpty(query[name]),
-  );
-}
-
-/** お気に入りだけ（お気に入りの案内を出す） */
-export function isBookmarkedOnlyQuery(query: LibraryQuery): boolean {
-  return query.bookmarked === true && onlyField(query, "bookmarked");
-}
-
-/** エラーだけ（エラーの一括解除バナー・件数の赤い丸・要対応からの導線） */
-export function isHasErrorOnlyQuery(query: LibraryQuery): boolean {
-  return query.error === true && onlyField(query, "error");
-}
-
-/** 含むタグが1つ（タグそのもの）だけのとき、そのタグ（作品のドロップで付ける）。それ以外は null */
-export function singleTagOfQuery(query: LibraryQuery): NormalizedTag | null {
-  const { all, none } = query.tags;
-  const only = all[0];
-  if (all.length !== 1 || none.length !== 0 || only?.kind !== "tag") return null;
-  return onlyField(query, "tags") ? only.tag : null;
-}
-
 /** お気に入りの切り替えで所属が変わりうる（欄か、extra の中に bookmarked がある） */
 export function usesBookmarkedQuery(query: LibraryQuery): boolean {
   return query.bookmarked !== null || (query.extra !== null && usesBookmarked(query.extra));

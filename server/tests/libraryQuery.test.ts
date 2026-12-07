@@ -5,15 +5,12 @@ import {
   EMPTY_QUERY,
   extraParts,
   formatKeyword,
-  isBookmarkedOnlyQuery,
-  isHasErrorOnlyQuery,
   libraryQuerySchema,
   parseKeyword,
   QUERY_FIELDS,
   queryToCondition,
   sameQuery,
   singleFieldOf,
-  singleTagOfQuery,
   usesBookmarkedQuery,
   type Condition,
   type KeywordTerm,
@@ -309,20 +306,7 @@ test("空でない欄が1つだけのとき、その欄の名前を返す", () =
   );
 });
 
-test("形の判定", () => {
-  assert.ok(isBookmarkedOnlyQuery(accepted({ bookmarked: true })));
-  assert.ok(!isBookmarkedOnlyQuery(accepted({ bookmarked: false })));
-  assert.ok(!isBookmarkedOnlyQuery(accepted({ bookmarked: true, error: true })));
-  assert.ok(isHasErrorOnlyQuery(accepted({ error: true })));
-  assert.equal(singleTagOfQuery(accepted({ tags: { all: [tagTerm("a")], none: [] } })), "a");
-  assert.equal(
-    singleTagOfQuery(accepted({ tags: { all: [tagTerm("a")], none: [tagTerm("b")] } })),
-    null,
-  );
-  assert.equal(
-    singleTagOfQuery(accepted({ tags: { all: [{ kind: "under", path: "cv" }], none: [] } })),
-    null,
-  );
+test("お気に入りに依存するかの判定", () => {
   assert.ok(usesBookmarkedQuery(accepted({ bookmarked: false })));
   assert.ok(usesBookmarkedQuery(accepted({ extra: and({ type: "bookmarked" }) })));
   assert.ok(!usesBookmarkedQuery(EMPTY_QUERY));
@@ -331,7 +315,7 @@ test("形の判定", () => {
 test("extra の空の and は null に畳み、欄だけの形の判定と比べ方が食い違わない", () => {
   const withEmptyExtra = accepted({ bookmarked: true, extra: and() });
   assert.equal(withEmptyExtra.extra, null);
-  assert.ok(isBookmarkedOnlyQuery(withEmptyExtra));
+  assert.equal(singleFieldOf(withEmptyExtra), "bookmarked");
   assert.ok(sameQuery(withEmptyExtra, accepted({ bookmarked: true })));
 });
 

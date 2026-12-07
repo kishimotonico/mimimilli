@@ -135,7 +135,10 @@ export function createApiHandler(
       if (reply instanceof Response) return reply;
       // 値一覧の応答は { items, paths }。配列で書いたものは items の省略形
       const isGroups = route.key === "POST /api/library/groups" && Array.isArray(reply);
-      return apiResponse(isGroups ? { items: reply, paths: null } : reply);
+      // 実サーバーは groupBy が tag のときだけ paths（タグの階層）を返す
+      const paths =
+        (body as { groupBy?: { kind?: string } } | null)?.groupBy?.kind === "tag" ? [] : null;
+      return apiResponse(isGroups ? { items: reply, paths } : reply);
     }
     return rejectUnmockedFetch(input, init);
   };

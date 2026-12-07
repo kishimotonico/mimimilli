@@ -266,6 +266,17 @@ describe("LibrarySidebarPanel", () => {
     fireEvent.click(addButton!);
     expect(onAddTag).toHaveBeenCalledWith("cv/藤田茜");
   });
+  it("追加年別の値一覧には、タグにならない値を足す「＋」を出さない", async () => {
+    mockApi({ "POST /api/library/groups": [buildGroupValueItem({ value: "2025", count: 3 })] });
+    sizeMock = mockElementSize(260, 260);
+    renderSidebar({});
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "追加年別" }), { key: "ArrowRight" });
+    await flushVirtualizer();
+    await screen.findByText(/2025/);
+    expect(document.querySelector(".mll-qlist__add")).toBeNull();
+  });
+
   it("＋メニューは絞り込みがあるときだけ「今の検索を保存」を出し、「複製」は出さない", async () => {
     const onSaveSearch = vi.fn();
     const { unmount } = renderSidebar({ filtered: true, onSaveSearch });

@@ -30,6 +30,11 @@ function groupOf(view: ResolvedLibraryView): string | null {
   return view.kind === "works" ? view.group : null;
 }
 
+/** 絞り込んでいて、その検索条件が保存できる形にできる */
+export function canSaveSearch(view: ResolvedLibraryView): boolean {
+  return isRefined(view) && savedQueryOf(view).ok;
+}
+
 /** グループの値・チップ・検索語のどれかで絞り込んでいる */
 export function isRefined(view: ResolvedLibraryView): boolean {
   return groupOf(view) !== null || hasChipOrSearchRefinement(view);
@@ -49,7 +54,7 @@ export function saveOffer(view: ResolvedLibraryView): SaveOffer | null {
 }
 
 /** 保存する検索条件。選んだ値は extra に足し、normalizeQuery が欄へ寄せる。組めないときは理由つきで失敗する */
-function savedQueryOf(view: ResolvedLibraryView): NormalizeQueryResult {
+export function savedQueryOf(view: ResolvedLibraryView): NormalizeQueryResult {
   const merged = viewQuery({
     query: view.folder.query,
     selectedTags: view.selectedTags,

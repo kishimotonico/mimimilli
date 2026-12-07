@@ -193,7 +193,13 @@ export default function LibrarySidebarPanel({
                     groupByLabel: getGroupByLabel(grouping.groupBy, tagPrefixes),
                     selectedValue: row.id === activeFolderId ? activeGroup : null,
                     onSelectValue: (value) => onOpenGroupValue(row.id, value),
-                    onAddValue: (value) => onAddTag(buildFilterTag(grouping.groupBy, value)),
+                    // 追加年はタグにならないので「＋」を出さない
+                    ...(grouping.groupBy.kind === "addedYear"
+                      ? {}
+                      : {
+                          onAddValue: (value: string) =>
+                            onAddTag(buildFilterTag(grouping.groupBy, value)),
+                        }),
                   }}
                   onClose={() => {
                     if (ownsOverlay) closeOverlay();

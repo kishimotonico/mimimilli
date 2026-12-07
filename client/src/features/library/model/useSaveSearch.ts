@@ -9,6 +9,7 @@ import {
   overwriteChange,
   overwriteUndoChange,
   saveOffer,
+  savedQueryOf,
   saveDialogTarget,
   type SaveOffer,
 } from "./saveSearch";
@@ -26,10 +27,17 @@ export interface SaveSearchActions {
 /** 「検索を保存」「別名で保存」。名前を入れるダイアログを開く */
 export function useOpenSaveDialog(getView: () => ResolvedLibraryView | null): () => void {
   const setDialog = useSetAtom(smartFolderDialogAtom);
+  const toast = useToast();
   return useCallback(() => {
     const view = getView();
-    if (view) setDialog(saveDialogTarget(view));
-  }, [getView, setDialog]);
+    if (!view) return;
+    const saved = savedQueryOf(view);
+    if (!saved.ok) {
+      toast.show({ message: saved.message, variant: "error" });
+      return;
+    }
+    setDialog(saveDialogTarget(view));
+  }, [getView, setDialog, toast]);
 }
 
 export function useSaveSearch(view: ResolvedLibraryView | null): SaveSearchActions {
@@ -42,15 +50,24 @@ export function useSaveSearch(view: ResolvedLibraryView | null): SaveSearchActio
   const overwrite = useCallback(async () => {
     if (view?.kind !== "works" || !isOverwritable(view)) return;
     if (overwriting.current) return;
+    const saved = savedQueryOf(view);
+    if (!saved.ok) {
+      toast.show({ message: saved.message, variant: "error" });
+      return;
+    }
     overwriting.current = true;
     const { folder } = view;
     const undoChange = overwriteUndoChange(view);
-    const saved = await editor.patch(folder.id, overwriteChange(view), {
-      failureMessage: `「${folder.name}」を上書きできませんでした`,
-      reenter: true,
-    });
-    overwriting.current = false;
-    if (!saved) return;
+    let done: boolean;
+    try {
+      done = await editor.patch(folder.id, overwriteChange(view), {
+        failureMessage: `「${folder.name}」を上書きできませんでした`,
+        reenter: true,
+      });
+    } finally {
+      overwriting.current = false;
+    }
+    if (!done) return;
     let undone = false;
     toast.show({
       message: `「${folder.name}」を上書きしました`,
