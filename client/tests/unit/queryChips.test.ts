@@ -65,6 +65,10 @@ describe("queryChips", () => {
     expect(isModifiedChip(chips[0]!, query, saved)).toBe(true);
     expect(isModifiedChip(chips[0]!, saved, saved)).toBe(false);
     expect(isModifiedChip(chips[1]!, query, saved)).toBe(true);
+    // キーワードは shared の比べ方（読みを畳んだ集合）。語の並び・かな違いでは変わらない
+    const kana = { ...EMPTY_QUERY, keyword: [{ text: "ボイス", exclude: false }] };
+    const hira = { ...EMPTY_QUERY, keyword: [{ text: "ぼいす", exclude: false }] };
+    expect(isModifiedChip(queryChips(hira)[0]!, hira, kana)).toBe(false);
     expect(
       isModifiedChip(queryChips({ ...query, tags: { all: query.tags.all, none: [] } })[1]!, query, {
         ...saved,

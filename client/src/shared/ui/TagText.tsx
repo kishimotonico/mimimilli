@@ -5,7 +5,7 @@ import WithTooltip from "./tooltip/WithTooltip";
 interface TagTextProps {
   /** タグの文字列（`cv/霧島レイ`・パターンの `cv/*`）。prefix をラベルに置き換えず、そのまま書く */
   tag: string;
-  /** prefix の色（CSS の色）。登録されていない・色が無い prefix は呼び出し側が `--ink-1` を渡す */
+  /** prefix の色（CSS の色）。登録されていない・色が無い prefix は呼び出し側が undefined を渡し、`--ink-1` で描く */
   prefixColor?: string;
   /** 指定すると truncateTag で省く。省いたら title に全文を出す */
   maxChars?: number;

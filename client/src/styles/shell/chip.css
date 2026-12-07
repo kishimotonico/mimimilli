@@ -164,10 +164,10 @@
     ),
     linear-gradient(var(--chip-tint), var(--chip-tint)), var(--chip-bg);
   clip-path: polygon(
-    calc(12px + 0.41 * var(--chip-ring)) 0,
+    calc(12px - 0.59 * var(--chip-ring)) 0,
     100% 0,
     100% 100%,
-    calc(12px + 0.41 * var(--chip-ring)) 100%,
+    calc(12px - 0.59 * var(--chip-ring)) 100%,
     calc(0.41 * var(--chip-ring)) 50%
   );
 }
