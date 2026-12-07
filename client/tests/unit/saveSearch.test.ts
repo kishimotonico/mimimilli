@@ -9,7 +9,8 @@ import {
   isOverwritable,
   overwriteChange,
   overwriteUndoChange,
-  saveOffer,
+  saveOps,
+  defaultName,
   saveSearchDraft,
 } from "../../src/features/library/model/saveSearch";
 import {
@@ -18,7 +19,7 @@ import {
   queryOfCondition,
   sortOf,
 } from "../helpers/smartFolders";
-import { tagsQuery, withKeywordText } from "../helpers/queries";
+import { keywordQuery, tagsQuery, withKeywordText } from "../helpers/queries";
 
 const tagTerm = (tag: string) => ({ kind: "tag" as const, tag: tag as never });
 const keyword = (text: string) => [{ text, exclude: false }];
@@ -64,42 +65,96 @@ function works(patch: Patch): WorksView {
   return v;
 }
 
-describe("saveOffer", () => {
+describe("saveOps", () => {
   it("絞り込みが無ければ出さない", () => {
-    expect(saveOffer(view({ folderId: "all" }))).toBeNull();
-    expect(saveOffer(view({ folderId: "sf-own" }))).toBeNull();
-    expect(saveOffer(view({ folderId: "by-cv" }))).toBeNull();
+    expect(saveOps(view({ folderId: "all" }))).toEqual([]);
+    expect(saveOps(view({ folderId: "sf-own" }))).toEqual([]);
+    expect(saveOps(view({ folderId: "by-cv" }))).toEqual([]);
   });
 
-  it("すべては、チップか検索語があれば「検索を保存」で、上書きは出さない", () => {
-    expect(saveOffer(view({ folderId: "all", tags: ["ASMR"] }))).toBe("save");
-    expect(saveOffer(view({ folderId: "all", q: "雨" }))).toBe("save");
-    expect(saveOffer(view({ folderId: "all", q: "  " }))).toBeNull();
-    expect(saveOffer(view({ folderId: "sf-own", q: " \u3000" }))).toBeNull();
-    expect(saveOffer(view({ folderId: "all", sort: "title-asc" }))).toBeNull();
+  it("すべては、条件があれば「検索を保存」だけ（戻すも上書きも出さない）。キーワードもほかの条件と同じ", () => {
+    expect(saveOps(view({ folderId: "all", tags: ["ASMR"] }))).toEqual(["save"]);
+    expect(saveOps(view({ folderId: "all", q: "雨" }))).toEqual(["save"]);
+    expect(saveOps(view({ folderId: "all", q: "  " }))).toEqual([]);
   });
 
-  it("既定のスマートフォルダーも自作と同じく、チップを足すと「上書き」。ソートだけを変えても出さない", () => {
-    expect(saveOffer(view({ folderId: "fav", tags: ["ASMR"] }))).toBe("overwrite");
-    expect(saveOffer(view({ folderId: "fav", sort: "title-asc" }))).toBeNull();
+  it("ソートだけを変えても、どのビューでも出さない", () => {
+    for (const folderId of ["all", "fav", "sf-own", "by-cv"]) {
+      expect(saveOps(view({ folderId, sort: "title-asc" }))).toEqual([]);
+    }
   });
 
-  it("グループ分けを持つ自作は値を選んでいれば「検索を保存」で、上書きは出さない", () => {
-    expect(saveOffer(view({ folderId: "sf-grouped", group: "藤田", tags: ["a"] }))).toBe("save");
-    expect(saveOffer(view({ folderId: "by-cv", group: "藤田" }))).toBe("save");
+  it("すべて以外でグループ分けなしは、条件が保存と違えば「戻す・上書き・別名で保存」。キーワードだけでも上書きを出す", () => {
+    expect(saveOps(view({ folderId: "fav", tags: ["ASMR"] }))).toEqual([
+      "reset",
+      "overwrite",
+      "saveAs",
+    ]);
+    expect(saveOps(view({ folderId: "sf-own", q: "雨" }))).toEqual([
+      "reset",
+      "overwrite",
+      "saveAs",
+    ]);
   });
 
-  it("値一覧は、チップか検索語があれば「検索を保存」で、上書きは出さない", () => {
-    expect(saveOffer(view({ folderId: "by-cv", tags: ["ASMR"] }))).toBe("save");
-    expect(saveOffer(view({ folderId: "sf-grouped", q: "雨" }))).toBe("save");
-    expect(saveOffer(view({ folderId: "sf-grouped", q: "  " }))).toBeNull();
+  it("条件が空になったときは、上書きを出さず「戻す・別名で保存」", () => {
+    expect(saveOps(view({ folderId: "fav", query: EMPTY_QUERY }))).toEqual(["reset", "saveAs"]);
   });
 
-  it("自作でグループ分けなしは、チップで上書き、検索語だけなら「検索を保存」。ソートだけなら出さない", () => {
-    expect(saveOffer(view({ folderId: "sf-own", tags: ["ASMR"] }))).toBe("overwrite");
-    expect(saveOffer(view({ folderId: "sf-own", sort: "added-desc" }))).toBeNull();
-    expect(saveOffer(view({ folderId: "sf-own", q: "雨" }))).toBe("save");
-    expect(saveOffer(view({ folderId: "sf-own", sort: "title-asc" }))).toBeNull();
+  it("値を選んだ作品一覧は「検索を保存」。条件を変えていれば前に「戻す」", () => {
+    expect(saveOps(view({ folderId: "by-cv", group: "藤田" }))).toEqual(["save"]);
+    expect(saveOps(view({ folderId: "sf-grouped", group: "藤田", tags: ["a"] }))).toEqual([
+      "reset",
+      "save",
+    ]);
+  });
+
+  it("グループ分けを持つビューの値一覧は、条件が保存と違えば「戻す・別名で保存」", () => {
+    expect(saveOps(view({ folderId: "by-cv", tags: ["ASMR"] }))).toEqual(["reset", "saveAs"]);
+    expect(saveOps(view({ folderId: "sf-grouped", q: "雨" }))).toEqual(["reset", "saveAs"]);
+    expect(saveOps(view({ folderId: "sf-grouped", q: "  " }))).toEqual([]);
+  });
+});
+
+describe("defaultName", () => {
+  const not = (tag: string) => ({ ...tagsQuery([]), tags: { all: [], none: [tagTerm(tag)] } });
+
+  it("元の名前・変えたチップの値。頭の種類は除き、保存にあるチップは入れない", () => {
+    const fav = folders.find((folder) => folder.id === "fav")!;
+    const v = view({
+      folderId: "fav",
+      query: {
+        ...fav.query,
+        keyword: keywordQuery("雨").keyword,
+        tags: tagsQuery(["asmr", "癒し"]).tags,
+        added: { kind: "within", days: 7 },
+      },
+    });
+
+    expect(defaultName(v)).toBe("お気に入り・雨・asmr・癒し・7日以内");
+  });
+
+  it("NOT のタグは「〇〇以外」。条件式は名前に入れない", () => {
+    const v = view({
+      folderId: "all",
+      query: {
+        ...keywordQuery("耳かき"),
+        tags: not("ASMR").tags,
+        extra: { type: "or", children: [{ type: "bookmarked" }, { type: "hasError" }] },
+      },
+    });
+    expect(defaultName(v)).toBe("耳かき・ASMR以外");
+  });
+
+  it("条件式だけなら、すべては空、それ以外は「〇〇（コピー）」", () => {
+    const extra = {
+      type: "or" as const,
+      children: [{ type: "bookmarked" as const }, { type: "hasError" as const }],
+    };
+    expect(defaultName(view({ folderId: "all", query: { ...EMPTY_QUERY, extra } }))).toBe("");
+    expect(defaultName(view({ folderId: "sf-own", query: { ...own.query, extra } }))).toBe(
+      "自作（コピー）",
+    );
   });
 });
 
@@ -123,7 +178,7 @@ describe("saveSearchDraft", () => {
       }),
     );
     expect(draft).toEqual({
-      name: "藤田",
+      name: "藤田・雨・asmr",
       query: {
         ...EMPTY_QUERY,
         bookmarked: true,
@@ -144,10 +199,31 @@ describe("saveSearchDraft", () => {
     expect(draft.groupSort).toBeNull();
   });
 
+  it("選んだ値の述語は欄へ寄せる規則で入る。欄が埋まっていれば extra に残り、含むにあるタグは捨て、NOT にあるタグは extra に残る", () => {
+    const withinDays = { ...EMPTY_QUERY, added: { kind: "within" as const, days: 30 } };
+    const kept = saveSearchDraft(works({ folderId: "by-year", group: "2024", query: withinDays }));
+    expect(kept.query.added).toEqual({ kind: "within", days: 30 });
+    expect(kept.query.extra).toEqual({ type: "addedYear", year: "2024" });
+
+    const dropped = saveSearchDraft(works({ folderId: "by-cv", group: "藤田", tags: ["cv/藤田"] }));
+    expect(dropped.query.tags.all).toEqual([tagTerm("cv/藤田")]);
+    expect(dropped.query.extra).toBeNull();
+
+    const excluded = saveSearchDraft(
+      works({
+        folderId: "by-cv",
+        group: "藤田",
+        query: { ...EMPTY_QUERY, tags: { all: [], none: [tagTerm("cv/藤田")] } },
+      }),
+    );
+    expect(excluded.query.tags.none).toEqual([tagTerm("cv/藤田")]);
+    expect(excluded.query.extra).toEqual({ type: "tag", tag: "cv/藤田" });
+  });
+
   it("値一覧で絞り込んだときは、チップ・検索語を条件に入れ、グループ分けと値の並びを保つ", () => {
     const draft = saveSearchDraft(view({ folderId: "sf-grouped", tags: ["asmr"], q: "雨" }));
     expect(draft).toEqual({
-      name: "asmr",
+      name: "自作グループ・雨・asmr",
       query: {
         ...EMPTY_QUERY,
         bookmarked: true,
@@ -201,8 +277,26 @@ describe("saveSearchDraft", () => {
   });
 });
 
+describe("条件式（extra）の保存", () => {
+  const extra = {
+    type: "or" as const,
+    children: [{ type: "bookmarked" as const }, { type: "hasError" as const }],
+  };
+
+  it("上書きでも別名で保存でも、今効いている条件式をそのまま保存する", () => {
+    const v = works({
+      folderId: "sf-own",
+      query: { ...own.query, tags: tagsQuery(["asmr", "x"]).tags, extra },
+    });
+
+    expect(overwriteChange(v).query?.extra).toEqual(extra);
+    expect(saveSearchDraft(v).query.extra).toEqual(extra);
+    expect(saveOps(v)).toEqual(["reset", "overwrite", "saveAs"]);
+  });
+});
+
 describe("overwriteChange", () => {
-  it("条件にチップと検索語を足すだけで、ソートは送らない（チップと一緒にソートを変えていても）。名前などは送らない", () => {
+  it("条件にチップと検索語を足し、このページで選んだソートも送る。名前などは送らない", () => {
     const v = works({
       folderId: "sf-own",
       tags: ["cv/藤田"],
@@ -210,20 +304,37 @@ describe("overwriteChange", () => {
       sort: "added-desc",
     });
     expect(isOverwritable(v)).toBe(true);
-    const change = overwriteChange(v);
-    expect(change).toEqual({
+    expect(overwriteChange(v)).toEqual({
       query: {
         ...EMPTY_QUERY,
         tags: { all: [tagTerm("asmr"), tagTerm("cv/藤田")], none: [] },
         keyword: keyword("雨"),
       },
+      sort: { id: "added-desc", fixed: false },
     });
-    expect(overwriteChange(works({ folderId: "sf-own", tags: ["x"] }))).not.toHaveProperty("sort");
   });
 
-  it("取り消しは、上書きが更新した検索条件だけを上書き前の値にする", () => {
+  it("ソートを変えていなければ送らない。固定のビューでは、変えようとしても送らない", () => {
+    expect(overwriteChange(works({ folderId: "sf-own", tags: ["x"] }))).not.toHaveProperty("sort");
+    const fixed = works({ folderId: "random", tags: ["x"], sort: "title-asc" });
+    expect(fixed.sortFixed).toBe(true);
+    expect(overwriteChange(fixed)).not.toHaveProperty("sort");
+  });
+
+  it("取り消しは、上書きが更新した検索条件とソートを上書き前の値にする", () => {
     const changed = works({ folderId: "sf-own", tags: ["x"], sort: "added-desc" });
 
-    expect(overwriteUndoChange(changed)).toEqual({ query: changed.folder.query });
+    expect(overwriteUndoChange(changed)).toEqual({
+      query: changed.folder.query,
+      sort: changed.folder.sort,
+    });
+  });
+
+  it("元が既定なしのソートなら、取り消しでソートは null に戻る。ソートを送らなかったときは送らない", () => {
+    const noDefault = works({ folderId: "fav", tags: ["x"], sort: "title-asc" });
+
+    expect(noDefault.folder.sort).toBeNull();
+    expect(overwriteUndoChange(noDefault)).toEqual({ query: noDefault.folder.query, sort: null });
+    expect(overwriteUndoChange(works({ folderId: "fav", tags: ["x"] }))).not.toHaveProperty("sort");
   });
 });

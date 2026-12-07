@@ -101,14 +101,16 @@ function LibraryViewBody({
     onPlaceTag: actions.placeTag,
     onReplaceTag: actions.replaceTag,
     onRemoveChip: actions.removeChip,
-    save: saveSearch.offer
-      ? {
-          offer: saveSearch.offer,
-          folderName: view.folder.name,
-          onSave: saveSearch.openSaveDialog,
-          onOverwrite: () => void saveSearch.overwrite(),
-        }
-      : undefined,
+    save:
+      saveSearch.ops.length > 0
+        ? {
+            ops: saveSearch.ops,
+            folderName: view.folder.name,
+            onSave: saveSearch.openSaveDialog,
+            onOverwrite: () => void saveSearch.overwrite(),
+            onReset: saveSearch.reset,
+          }
+        : undefined,
   };
 
   const summary = useLibraryWorksSummary(view.kind === "works" ? view : null);

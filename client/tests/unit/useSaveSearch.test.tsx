@@ -23,6 +23,8 @@ import {
 import { tagsQuery } from "../helpers/queries";
 import { toastRequests } from "../helpers/toasts";
 import { createTestQueryClient } from "../helpers/render";
+import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
+import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 
 const own = buildSmartFolder({
   id: "sf-own",
@@ -55,7 +57,11 @@ function renderSaveSearch(
         {
           client: createTestQueryClient(),
         },
-        children,
+        createElement(
+          LibraryNavigationStub,
+          { state: buildReadyState({ folderId: "sf-own" }), actions: buildNavActions() },
+          children,
+        ),
       ),
     );
   return renderHook(() => ({ save: useSaveSearch(view), other: useToast() }), {
@@ -87,6 +93,31 @@ describe("検索の上書き", () => {
   });
 });
 
+describe("上書きで送るソート", () => {
+  it("このページで選んだソートも送り、元に戻すと元のソートへ戻す", async () => {
+    const mocked = mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...own }) });
+    const result = renderSaveSearch({ sort: "added-desc" });
+
+    await result.current.save.overwrite();
+    await waitFor(() => expect(toastRequests()).toHaveLength(1));
+    toastRequests()[0]!.onAction!();
+    await waitFor(() => expect(mocked.requestsTo("PATCH /api/smart-folders/:id")).toHaveLength(2));
+
+    const [overwrite, undo] = mocked.requestsTo("PATCH /api/smart-folders/:id");
+    expect(overwrite!.body).toMatchObject({ sort: { id: "added-desc", fixed: false } });
+    expect(undo!.body).toMatchObject({ query: own.query, sort: own.sort });
+  });
+
+  it("ソートを変えていなければ、ソートは送らない", async () => {
+    const mocked = mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...own }) });
+    const result = renderSaveSearch();
+
+    await result.current.save.overwrite();
+
+    expect(mocked.requestsTo("PATCH /api/smart-folders/:id")[0]!.body).not.toHaveProperty("sort");
+  });
+});
+
 describe("保存できない検索条件", () => {
   // route の検索条件は正規形なので、保存できない形は通常は作れない。守りの確認として、上限（80個）を超えた検索条件を持つ view を作る
   const tags80 = Array.from({ length: 80 }, (_, i) => `t${i}`);
@@ -98,7 +129,7 @@ describe("保存できない検索条件", () => {
     act(() => result.current.save.openSaveDialog());
 
     await waitFor(() => expect(toastRequests().map((toast) => toast.variant)).toContain("error"));
-    expect(result.current.save.offer).toBeNull();
+    expect(result.current.save.ops).toEqual(["reset"]);
   });
 
   it("上書きは何も送らず、理由を出し、続けて押せる状態に戻る", async () => {

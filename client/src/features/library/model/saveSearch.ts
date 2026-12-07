@@ -3,10 +3,11 @@
 
 import {
   ALL_SMART_FOLDER_ID,
+  EMPTY_QUERY,
   extraParts,
-  formatKeyword,
   groupPredicate,
   parseTag,
+  sameQuery,
   tryNormalizeQuery,
   type LibraryQuery,
   type NormalizeQueryResult,
@@ -14,10 +15,12 @@ import {
   type SmartFolderWrite,
 } from "@mimimilli/shared";
 import { changedQuery } from "../../../entities/library/model/queryEdits";
+import { queryChips, type QueryChip } from "../../../entities/library/queryChips";
 import type { ResolvedLibraryView, WorksView } from "../../../entities/library/resolveLibraryView";
 import { type SmartFolderDialogTarget } from "./smartFolderEditing";
 
-export type SaveOffer = "save" | "overwrite";
+/** バーの右端に出す保存の操作。reset は条件とこのページのソートを保存どおりに戻す。save は「検索を保存」、saveAs は「別名で保存」 */
+export type SaveOp = "reset" | "overwrite" | "save" | "saveAs";
 
 /** 上書きの対象にできるスマートフォルダー（条件を変えられる「すべて」以外で、グループ分けを持たない） */
 export function isOverwritable(view: WorksView): boolean {
@@ -28,23 +31,30 @@ function groupOf(view: ResolvedLibraryView): string | null {
   return view.kind === "works" ? view.group : null;
 }
 
-/** 絞り込んでいて、その検索条件が保存できる形にできる */
+/** 保存の下書きを作れる操作（検索を保存・別名で保存）が出ているか。サイドバーの「今の検索を保存」が使う */
 export function canSaveSearch(view: ResolvedLibraryView): boolean {
-  return isRefined(view) && savedQueryOf(view).ok;
+  return saveOps(view).some((op) => op === "save" || op === "saveAs");
 }
 
-/** グループの値を選んでいるか、保存と違う検索条件で絞り込んでいる */
-export function isRefined(view: ResolvedLibraryView): boolean {
-  return groupOf(view) !== null || view.modified;
-}
-
-/** チップ列の右端に出す保存の操作。無ければ null */
-export function saveOffer(view: ResolvedLibraryView): SaveOffer | null {
-  if (!savedQueryOf(view).ok) return null;
-  if (view.kind === "works" && isOverwritable(view) && view.changed.includes("tags")) {
-    return "overwrite";
+/**
+ * バーの右端に出す保存の操作を、表示順で返す。出すかどうかは検索条件だけで決める（ソートだけを変えたときは出さない）。
+ * 「すべて」は保存の条件が空なので「戻す」は出さず、条件を足したときの「検索を保存」だけ。保存系は、保存する条件を組めるときだけ出す。
+ */
+export function saveOps(view: ResolvedLibraryView): SaveOp[] {
+  const group = groupOf(view);
+  const isAll = view.folder.id === ALL_SMART_FOLDER_ID;
+  const reset: SaveOp[] = view.modified && !(isAll && view.kind === "works") ? ["reset"] : [];
+  let saves: SaveOp[] = [];
+  if (group !== null) saves = ["save"];
+  else if (view.kind === "value-list") saves = view.modified ? ["saveAs"] : [];
+  else if (view.modified) {
+    saves = isAll
+      ? ["save"]
+      : sameQuery(view.query, EMPTY_QUERY)
+        ? ["saveAs"]
+        : ["overwrite", "saveAs"];
   }
-  return isRefined(view) ? "save" : null;
+  return [...reset, ...(savedQueryOf(view).ok ? saves : [])];
 }
 
 /** 保存する検索条件。選んだ値は extra に足し、normalizeQuery が欄へ寄せる。組めないときは理由つきで失敗する */
@@ -65,16 +75,33 @@ function requireSavedQuery(view: ResolvedLibraryView): LibraryQuery {
   return result.query;
 }
 
-function defaultName(view: ResolvedLibraryView): string {
+/** 名前に入れる、チップの値（頭の「種類:」は除く）。含むのタグは prefix を除いた名前、NOT のタグは「〇〇以外」 */
+function chipValueText(chip: QueryChip, query: LibraryQuery): string {
+  if (chip.field === "tags") {
+    const term = query.tags[chip.side][chip.index]!;
+    const text = term.kind === "tag" ? parseTag(term.tag).value : `${term.path}/*`;
+    return chip.side === "none" ? `${text}以外` : text;
+  }
+  return chip.segments
+    .filter((segment) => segment.kind !== "label")
+    .map((segment) => segment.text)
+    .join("")
+    .trim();
+}
+
+/** 名前の初期値。「元の名前・変えたチップの値」、値を選んでいれば「値・変えたチップの値」、「すべて」からはチップの値だけ。
+ *  条件式は入れない。チップの値が無いときは、値を選んでいればその値、「すべて」なら空（名前は入力してもらう）、それ以外は「〇〇（コピー）」 */
+export function defaultName(view: ResolvedLibraryView): string {
   const group = groupOf(view);
-  if (group !== null) return group;
-  const added = changedQuery(view.folder.query, view.query);
-  const tags = added.tags.all.flatMap((term) =>
-    term.kind === "tag" ? [parseTag(term.tag).value] : [],
-  );
-  if (tags.length > 0) return tags.join("・");
-  if (added.keyword !== null) return formatKeyword(added.keyword);
-  return `${view.folder.name}（コピー）`;
+  const isAll = view.folder.id === ALL_SMART_FOLDER_ID;
+  const changed = changedQuery(view.folder.query, view.query);
+  const values = queryChips(changed)
+    .filter((chip) => chip.field !== "extra")
+    .map((chip) => chipValueText(chip, changed))
+    .filter((text) => text !== "");
+  if (values.length === 0) return group ?? (isAll ? "" : `${view.folder.name}（コピー）`);
+  const base = group ?? (isAll ? null : view.folder.name);
+  return [...(base === null ? [] : [base]), ...values].join("・");
 }
 
 /** 「検索を保存」「別名で保存」の下書き。グループの値を選んでいれば条件に入るのでグループ分けは外し、
@@ -96,17 +123,26 @@ export function saveSearchDraft(view: ResolvedLibraryView): SmartFolderWrite {
   };
 }
 
-/** 「上書き」で更新する項目。条件に今の絞り込みを足すだけで、ソートは送らない（ソートは「このソートを既定にする」で別に保存する）。
- *  名前・グループ分け・値の並び・既定の並びは送らない */
+/** 上書きでソートも送るか。このページで既定と違うソートを選んでいて、ビューのソートが固定でないとき */
+function overwritesSort(view: WorksView): boolean {
+  return !view.sortFixed && view.sortDeviates;
+}
+
+/** 「上書き」で更新する項目。条件と、このページで選んだソート（固定のビューでは送らない）。
+ *  名前・グループ分け・値の並びは送らない */
 export function overwriteChange(view: WorksView): SmartFolderPatch {
   return {
     query: requireSavedQuery(view),
+    ...(overwritesSort(view) ? { sort: { id: view.sort, fixed: false } } : {}),
   };
 }
 
-/** 「元に戻す」で戻す項目。上書きが更新した検索条件を上書き前の値にする */
+/** 「元に戻す」で戻す項目。上書きが更新した検索条件と（送ったときは）ソートを上書き前の値にする */
 export function overwriteUndoChange(view: WorksView): SmartFolderPatch {
-  return { query: view.folder.query };
+  return {
+    query: view.folder.query,
+    ...(overwritesSort(view) ? { sort: view.folder.sort } : {}),
+  };
 }
 
 export function saveDialogTarget(view: ResolvedLibraryView): SmartFolderDialogTarget {

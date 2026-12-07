@@ -17,6 +17,7 @@ import {
   openLibraryFolderAtom,
   openLibraryGroupValueAtom,
   openLibraryTagAtom,
+  resetLibraryQueryAtom,
   searchLibraryInAllAtom,
   selectLibraryGroupValueAtom,
   setLibraryGroupSortAtom,
@@ -58,6 +59,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
   const openGroupValue = useSetAtom(openLibraryGroupValueAtom);
   const selectGroupValue = useSetAtom(selectLibraryGroupValueAtom);
   const setQuery = useSetAtom(setLibraryQueryAtom);
+  const resetQuery = useSetAtom(resetLibraryQueryAtom);
   const addTag = useSetAtom(addLibraryTagAtom);
   const openTag = useSetAtom(openLibraryTagAtom);
   const searchInAll = useSetAtom(searchLibraryInAllAtom);
@@ -122,6 +124,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
         }
         add({ kind: "tag", tag }, "all");
       },
+      resetQuery: () => run(() => resetQuery()),
       restoreField: (field) => {
         const view = readView();
         if (view === null) return;
@@ -154,6 +157,7 @@ export function LibraryNavigationProvider({ children }: { children: ReactNode })
     openGroupValue,
     selectGroupValue,
     setQuery,
+    resetQuery,
     addTag,
     toast,
     openTag,

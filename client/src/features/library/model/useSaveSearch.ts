@@ -1,6 +1,6 @@
 // 今の絞り込みの保存の操作（検索を保存・上書き）。チップ列と＋メニューが使う。
 
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useSetAtom } from "jotai";
 import { useToast } from "../../../shared/ui/useToast";
 import { smartFolderDialogAtom } from "./atoms";
@@ -8,16 +8,22 @@ import {
   isOverwritable,
   overwriteChange,
   overwriteUndoChange,
-  saveOffer,
+  saveOps,
   savedQueryOf,
   saveDialogTarget,
-  type SaveOffer,
+  type SaveOp,
 } from "./saveSearch";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import { useSmartFolderEditor } from "./useSmartFolderEditor";
+import { useLibraryActions } from "../../../entities/library/model/libraryNavigationHooks";
+
+const NO_OPS: SaveOp[] = [];
 
 export interface SaveSearchActions {
-  offer: SaveOffer | null;
+  /** 右端に出す操作（表示順）。ソートだけを変えたときは出ない */
+  ops: SaveOp[];
+  /** 「戻す」。条件とこのページのソートを保存どおりにする（履歴を積む） */
+  reset: () => void;
   /** 「検索を保存」「別名で保存」。名前を入れるダイアログを開く */
   openSaveDialog: () => void;
   /** 「〇〇を上書き」。成功したらトーストの「元に戻す」で上書き前へ戻せる */
@@ -42,6 +48,7 @@ export function useOpenSaveDialog(getView: () => ResolvedLibraryView | null): ()
 
 export function useSaveSearch(view: ResolvedLibraryView | null): SaveSearchActions {
   const editor = useSmartFolderEditor();
+  const { resetQuery } = useLibraryActions();
   const toast = useToast();
   const getView = useCallback(() => view, [view]);
   const openSaveDialog = useOpenSaveDialog(getView);
@@ -82,5 +89,6 @@ export function useSaveSearch(view: ResolvedLibraryView | null): SaveSearchActio
     });
   }, [view, editor, toast]);
 
-  return { offer: view ? saveOffer(view) : null, openSaveDialog, overwrite };
+  const ops = useMemo(() => (view ? saveOps(view) : NO_OPS), [view]);
+  return { ops, reset: resetQuery, openSaveDialog, overwrite };
 }

@@ -7,7 +7,7 @@ import type { GroupValueScope } from "../model/useGroupValuesQuery";
 import AddTagButton from "./AddTagButton";
 import SelectedValueChip, { type SelectedGroupValue } from "./SelectedValueChip";
 import TagChip from "./TagChip";
-import type { SaveOffer } from "../model/saveSearch";
+import type { SaveOp } from "../model/saveSearch";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import { SHORTCUTS } from "../../../shared/lib/shortcuts";
@@ -43,12 +43,13 @@ export interface FilterChipBandProps {
   selection?: { count: number; onClear: () => void };
   /** 値一覧ペインのグループ分けの名前と件数。指定時は作品件数の代わりに出す */
   valueList?: { label: string; count: number };
-  /** 保存の操作。出すものは状態で決まる（ADR-0041） */
+  /** 保存の操作。出すものは ops（表示順）で決まる（ADR-0049）。無ければ出さない */
   save?: {
-    offer: SaveOffer;
+    ops: SaveOp[];
     folderName: string;
     onSave: () => void;
     onOverwrite: () => void;
+    onReset: () => void;
   };
 }
 
@@ -138,27 +139,41 @@ function placedKeys(query: LibraryQuery): Set<string> {
 
 type SaveProps = NonNullable<FilterChipBandProps["save"]>;
 
-/** 保存の操作を並べた形。状態で出すものが決まる。measure は幅を測る複製で、検索やテストに当たらないよう別のクラスを付ける */
+function opLabel(op: SaveOp, folderName: string): string {
+  switch (op) {
+    case "reset":
+      return "戻す";
+    case "overwrite":
+      return `「${folderName}」を上書き`;
+    case "saveAs":
+      return "別名で保存";
+    case "save":
+      return "検索を保存";
+  }
+}
+
+function opAction(op: SaveOp, save: SaveProps): () => void {
+  switch (op) {
+    case "reset":
+      return save.onReset;
+    case "overwrite":
+      return save.onOverwrite;
+    default:
+      return save.onSave;
+  }
+}
+
+/** 保存の操作を並べた形。ops の順に出す。measure は幅を測る複製で、検索やテストに当たらないよう別のクラスを付ける */
 function SaveButtons({ save, measure = false }: { save: SaveProps; measure?: boolean }) {
   const className = measure ? "mll-tagband__measure-save" : "mll-tagband__save";
   return (
     <>
-      {save.offer === "overwrite" && (
-        <button type="button" className={className} onClick={save.onOverwrite}>
-          {`「${save.folderName}」を上書き`}
+      {save.ops.map((op) => (
+        <button key={op} type="button" className={className} onClick={opAction(op, save)}>
+          {op === "save" && <I.bookmark size={12} />}
+          {opLabel(op, save.folderName)}
         </button>
-      )}
-      {save.offer === "overwrite" && (
-        <button type="button" className={className} onClick={save.onSave}>
-          別名で保存
-        </button>
-      )}
-      {save.offer === "save" && (
-        <button type="button" className={className} onClick={save.onSave}>
-          <I.bookmark size={12} />
-          検索を保存
-        </button>
-      )}
+      ))}
     </>
   );
 }
@@ -184,23 +199,16 @@ function SaveMenu({ save }: { save: SaveProps }) {
         </button>
       </MotionPopoverTrigger>
       <PopoverPopup className="w-max p-1" aria-label="保存">
-        {save.offer === "overwrite" && (
+        {save.ops.map((op) => (
           <button
+            key={op}
             type="button"
             className={popoverListItemClass}
-            onClick={() => run(save.onOverwrite)}
-          >{`「${save.folderName}」を上書き`}</button>
-        )}
-        {save.offer === "overwrite" && (
-          <button type="button" className={popoverListItemClass} onClick={() => run(save.onSave)}>
-            別名で保存
+            onClick={() => run(opAction(op, save))}
+          >
+            {opLabel(op, save.folderName)}
           </button>
-        )}
-        {save.offer === "save" && (
-          <button type="button" className={popoverListItemClass} onClick={() => run(save.onSave)}>
-            検索を保存
-          </button>
-        )}
+        ))}
       </PopoverPopup>
     </MotionPopoverRoot>
   );

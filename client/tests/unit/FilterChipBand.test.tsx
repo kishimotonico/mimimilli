@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import FilterChipBand from "../../src/features/library/ui/FilterChipBand";
+import type { SaveOp } from "../../src/features/library/model/saveSearch";
 import { groupsQueryOf, mockApi, type ApiMock } from "../helpers/api";
 import { EMPTY_QUERY, japaneseSortKey } from "@mimimilli/shared";
 import { buildGroupValueItem } from "../helpers/builders";
@@ -321,7 +322,13 @@ describe("FilterChipBand のチップ", () => {
 });
 
 describe("FilterChipBand の保存の操作の畳み", () => {
-  const SAVE = { offer: "save" as const, folderName: "x", onSave: () => {}, onOverwrite: () => {} };
+  const SAVE = {
+    ops: ["reset", "save"] as SaveOp[],
+    folderName: "x",
+    onSave: () => {},
+    onOverwrite: () => {},
+    onReset: () => {},
+  };
   let lastRight = 0;
 
   beforeEach(() => {
@@ -385,6 +392,78 @@ describe("FilterChipBand の保存の操作の畳み", () => {
     rerender(bar(4));
     expect(screen.getByRole("button", { name: "検索を保存" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+  });
+});
+
+describe("FilterChipBand の保存の操作", () => {
+  const OPS: SaveOp[] = ["reset", "overwrite", "saveAs"];
+
+  it("ops の順に並べ、「戻す」で onReset を呼ぶ", async () => {
+    const onReset = vi.fn();
+    renderFilterChipBand(1, {
+      save: { ops: OPS, folderName: "自作", onSave: vi.fn(), onOverwrite: vi.fn(), onReset },
+    });
+
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((text) => ["戻す", "「自作」を上書き", "別名で保存"].includes(text ?? ""));
+    expect(names).toEqual(["戻す", "「自作」を上書き", "別名で保存"]);
+    await userEvent.click(screen.getByRole("button", { name: "戻す" }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("畳んだ「保存 ▾」のメニューにも、同じ順で「戻す」まで入る", async () => {
+    const onReset = vi.fn();
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const right = this.classList.contains("mll-tagband")
+          ? 400
+          : this.classList.contains("mll-tagband__last")
+            ? 390
+            : 0;
+        return {
+          right,
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 0,
+          height: 0,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        };
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+      function (this: HTMLElement) {
+        return this.classList.contains("mll-tagband__measure") ? 114 : 0;
+      },
+    );
+    renderFilterChipBand(1, {
+      save: { ops: OPS, folderName: "自作", onSave: vi.fn(), onOverwrite: vi.fn(), onReset },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    const dialog = await screen.findByRole("dialog", { name: "保存" });
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(
+      OPS.map(
+        (op) =>
+          ({
+            reset: "戻す",
+            overwrite: "「自作」を上書き",
+            saveAs: "別名で保存",
+            save: "検索を保存",
+          })[op],
+      ),
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "戻す" }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
   });
 });
 
