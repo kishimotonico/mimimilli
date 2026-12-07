@@ -2,7 +2,7 @@
 // 並べ替え・条件の表示・グループ分けの選択肢・複製と追加の下書きを持つ。
 
 import {
-  EMPTY_CONDITION,
+  EMPTY_QUERY,
   defaultGroupSort,
   definitionOf,
   SMART_FOLDER_TEMPLATES,
@@ -177,7 +177,7 @@ export function duplicateDraft(folder: SmartFolder): SmartFolderWrite {
 export function groupDraft(groupBy: GroupBy): SmartFolderWrite {
   return {
     name: "",
-    condition: EMPTY_CONDITION,
+    query: EMPTY_QUERY,
     sort: null,
     groupBy,
     groupSort: defaultGroupSort(groupBy),

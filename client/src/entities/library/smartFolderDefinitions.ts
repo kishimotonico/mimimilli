@@ -2,7 +2,8 @@
 // ラベルは tag_prefixes の定義から引く（ADR-0005）。
 
 import {
-  isEmptyCondition,
+  isEmptyQuery,
+  queryToCondition,
   resolveTagPrefix,
   singlePredicateType,
   type GroupBy,
@@ -49,13 +50,13 @@ const PREDICATE_FOLDER_ICONS: Partial<Record<PredicateType, IconName>> = {
   added: "add",
 };
 
-type IconSubject = Pick<SmartFolder, "condition" | "sort" | "groupBy">;
+type IconSubject = Pick<SmartFolder, "query" | "sort" | "groupBy">;
 
 /** グループ分けのあるフォルダーはそのグループ分けから、ないものは条件の形から引く。条件が空なら「すべて」と同じで、並びがランダムのときだけランダム */
 export function getSmartFolderIcon(folder: IconSubject): IconName {
   if (folder.groupBy !== null) return getGroupByIcon(folder.groupBy);
-  if (isEmptyCondition(folder.condition)) return folder.sort === "random" ? "shuffle" : "grid";
-  const type = singlePredicateType(folder.condition);
+  if (isEmptyQuery(folder.query)) return folder.sort?.id === "random" ? "shuffle" : "grid";
+  const type = singlePredicateType(queryToCondition(folder.query));
   return (type && PREDICATE_FOLDER_ICONS[type]) ?? "funnel";
 }
 

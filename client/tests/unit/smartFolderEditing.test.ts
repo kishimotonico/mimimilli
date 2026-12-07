@@ -11,7 +11,8 @@ import {
   reorderIds,
   withoutRootChild,
 } from "../../src/features/library/model/smartFolderEditing";
-import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import { queryOfCondition } from "../../src/entities/library/queryCondition";
+import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
 
 describe("reorderIds", () => {
   const ids = ["a", "b", "c", "d"];
@@ -90,21 +91,21 @@ describe("追加・複製", () => {
 
   it("複製は元の定義と既定の並びをそのまま写す", () => {
     const random = defaultSmartFolders().find((folder) => folder.id === "random")!;
-    const draft = duplicateDraft({ ...random, condition: random.condition! });
+    const draft = duplicateDraft(random);
     expect(draft).toEqual({
       name: "ランダム（コピー）",
-      condition: random.condition,
-      sort: "random",
+      query: random.query,
+      sort: sortOf("random", true),
       groupBy: null,
       groupSort: null,
     });
     const fav = defaultSmartFolders().find((folder) => folder.id === "fav")!;
-    expect(duplicateDraft({ ...fav, condition: fav.condition! }).sort).toBeNull();
+    expect(duplicateDraft(fav).sort).toBeNull();
   });
 
   it("グループ分けのあるものの複製は値の並びも写し、グループ分けを変えた下書きは初期値に戻す", () => {
     const byYear = defaultSmartFolders().find((folder) => folder.id === "by-year")!;
-    const copy = duplicateDraft({ ...byYear, condition: byYear.condition! });
+    const copy = duplicateDraft(byYear);
     expect(copy.groupSort).toBe("name-desc");
     expect(withGroupBy(copy, { kind: "tag" }, copy).groupSort).toBe("count-desc");
     expect(withGroupBy(copy, { kind: "addedYear" }, copy).groupSort).toBe("name-desc");
@@ -178,7 +179,7 @@ describe("buildSidebarRows", () => {
   it("作品のドロップ先は、条件がお気に入りだけかタグ1つだけの行", () => {
     const tagged = buildSmartFolder({
       id: "asmr",
-      condition: { type: "and", children: [{ type: "tag", tag: "耳かき" }] },
+      query: queryOfCondition({ type: "and", children: [{ type: "tag", tag: "耳かき" }] }),
       groupBy: { kind: "tag" },
     });
     const rows = buildSidebarRows([...folders, tagged], {});
@@ -190,7 +191,7 @@ describe("buildSidebarRows", () => {
 });
 
 describe("changedColumns", () => {
-  const folder = buildSmartFolder({ name: "自作", sort: "title-asc" });
+  const folder = buildSmartFolder({ name: "自作", sort: sortOf("title-asc") });
   const write = definitionOf(folder);
 
   it("変わった列だけを返し、変更が無ければ空", () => {

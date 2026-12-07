@@ -1,5 +1,6 @@
 // 作品一覧の件数と0件状態は、表示している一覧と同じキーのキャッシュから導く。
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ function Controls() {
         onClick={() =>
           void editor.create({
             name: "お気に入り",
-            condition: { type: "and", children: [] },
+            query: EMPTY_QUERY,
             sort: null,
             groupBy: null,
             groupSort: null,

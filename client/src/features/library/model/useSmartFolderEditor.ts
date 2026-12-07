@@ -189,7 +189,7 @@ export function useSmartFolderEditor(): SmartFolderEditor {
       patch: async (id, change, { failureMessage, reenter = false } = {}) => {
         const started = store.get(appRouteAtom);
         const scope: Refresh =
-          "condition" in change || "groupBy" in change ? { definitionOf: id } : "folders";
+          "query" in change || "groupBy" in change ? { definitionOf: id } : "folders";
         const before = queryClient
           .getQueryData<SmartFolder[]>(SMART_FOLDER_QUERY_KEYS.all())
           ?.find((folder) => folder.id === id);

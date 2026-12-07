@@ -11,15 +11,17 @@ import { toastRequests } from "../helpers/toasts";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/route";
 import { nts } from "../helpers/tag";
-import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import { EMPTY_QUERY } from "@mimimilli/shared";
+import { queryOfCondition } from "../../src/entities/library/queryCondition";
+import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
 import { createTestQueryClient } from "../helpers/render";
 
 const USER_ID = "sf-00000000-0000-4000-8000-000000000001";
-const userFolder = buildSmartFolder({ id: USER_ID, name: "自作", sort: "title-asc" });
+const userFolder = buildSmartFolder({ id: USER_ID, name: "自作", sort: sortOf("title-asc") });
 const write = {
   name: "自作",
-  condition: { type: "and" as const, children: [] },
-  sort: "added-desc" as const,
+  query: EMPTY_QUERY,
+  sort: sortOf("added-desc"),
   groupBy: null,
   groupSort: null,
 };
@@ -199,11 +201,11 @@ describe("失敗トーストの文言", () => {
     mockApi({ "PATCH /api/smart-folders/:id": () => apiError(404, "not_found", "見つかりません") });
     const editor = setup();
 
-    await editor.patch(USER_ID, { sort: "random" });
+    await editor.patch(USER_ID, { sort: sortOf("random") });
     expect(toasts()[0]).toMatchObject({ message: "保存できませんでした" });
 
     queryClient.setQueryData(SMART_FOLDER_QUERY_KEYS.all(), [...defaultSmartFolders(), userFolder]);
-    await editor.patch(USER_ID, { sort: "random" });
+    await editor.patch(USER_ID, { sort: sortOf("random") });
     expect(toasts().map((toast) => toast.message)).toContain("「自作」を保存できませんでした");
   });
 
@@ -262,7 +264,7 @@ describe("保存のあとの行き先（保存を始めたときの route から
     seedLibraryRoute(store, { folderId: USER_ID, selectedTags: nts(["ASMR"]), sort: "title-desc" });
     clearPendingOps(store);
 
-    await editor.patch(USER_ID, { condition: write.condition }, { reenter: true });
+    await editor.patch(USER_ID, { query: write.query }, { reenter: true });
 
     expect(store.get(libraryRouteAtom)).toMatchObject({
       folderId: USER_ID,
@@ -273,7 +275,7 @@ describe("保存のあとの行き先（保存を始めたときの route から
 
     seedLibraryRoute(store, { selectedTags: nts(["ASMR"]) });
     clearPendingOps(store);
-    await editor.patch(USER_ID, { condition: write.condition });
+    await editor.patch(USER_ID, { query: write.query });
     expect(store.get(libraryRouteAtom).selectedTags).toEqual(["ASMR"]);
     expect(pendingWrites(store)).toEqual([]);
   });
@@ -288,7 +290,7 @@ describe("保存のあとの行き先（保存を始めたときの route から
     });
     const editor = setup();
     seedLibraryRoute(store, { folderId: USER_ID, selectedTags: nts(["ASMR"]) });
-    const pending = editor.patch(USER_ID, { condition: write.condition }, { reenter: true });
+    const pending = editor.patch(USER_ID, { query: write.query }, { reenter: true });
     await vi.waitFor(() => expect(release).toBeTypeOf("function"));
     store.set(openFocusModeAtom);
     clearPendingOps(store);
@@ -358,27 +360,29 @@ describe("既定のソートの保存", () => {
     const api = mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...userFolder }) });
     const editor = setup();
 
-    expect(await editor.patch(USER_ID, { sort: "random" })).toBe(true);
+    expect(await editor.patch(USER_ID, { sort: sortOf("random") })).toBe(true);
 
-    expect(api.requestsTo("PATCH /api/smart-folders/:id")[0]!.body).toEqual({ sort: "random" });
+    expect(api.requestsTo("PATCH /api/smart-folders/:id")[0]!.body).toEqual({
+      sort: sortOf("random"),
+    });
     expect(invalidated).toEqual([SMART_FOLDER_QUERY_KEYS.all()]);
   });
 
   it("今の並びは外さず、応答の行を一覧のキャッシュへすぐ反映する（保存した並びと同じになるので「既定にする」は消える）", async () => {
-    mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...userFolder, sort: "random" }) });
+    mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...userFolder, sort: sortOf("random") }) });
     const editor = setup();
     queryClient.setQueryData(SMART_FOLDER_QUERY_KEYS.all(), [...defaultSmartFolders(), userFolder]);
     seedLibraryRoute(store, { folderId: USER_ID, sort: "random" });
     clearPendingOps(store);
     vi.spyOn(queryClient, "invalidateQueries").mockImplementation(async () => {});
 
-    await editor.patch(USER_ID, { sort: "random" });
+    await editor.patch(USER_ID, { sort: sortOf("random") });
 
     expect(
       queryClient
         .getQueryData<(typeof userFolder)[]>(SMART_FOLDER_QUERY_KEYS.all())
         ?.find((folder) => folder.id === USER_ID)?.sort,
-    ).toBe("random");
+    ).toEqual(sortOf("random"));
     expect(store.get(libraryRouteAtom).sort).toBe("random");
     expect(pendingWrites(store)).toEqual([]);
   });
@@ -401,7 +405,7 @@ describe("既定のソートの保存", () => {
     });
     const editor = setup();
 
-    expect(await editor.patch(USER_ID, { sort: "random" })).toBe(false);
+    expect(await editor.patch(USER_ID, { sort: sortOf("random") })).toBe(false);
 
     expect(toasts()[0]).toMatchObject({ message: "保存できませんでした", variant: "error" });
     expect(invalidated).toEqual([SMART_FOLDER_QUERY_KEYS.all()]);
@@ -412,7 +416,7 @@ describe("条件だけの更新（検索の上書き・取り消し）", () => {
   it("条件と指定した項目だけを condition へ送り、そのフォルダーの作品・値の一覧を取り直す", async () => {
     const api = mockApi({ "PATCH /api/smart-folders/:id": () => ({ ...userFolder }) });
     const editor = setup();
-    const change = { condition: write.condition, sort: "title-desc" as const };
+    const change = { query: write.query, sort: sortOf("title-desc") };
 
     expect(await editor.patch(USER_ID, change)).toBe(true);
 
@@ -427,20 +431,20 @@ describe("条件だけの更新（検索の上書き・取り消し）", () => {
   it("応答の行（上書き後の条件）を、一覧の再取得が失敗する前に一覧のキャッシュへ反映する", async () => {
     const overwritten = {
       ...userFolder,
-      condition: { type: "and" as const, children: [{ type: "bookmarked" as const }] },
+      query: queryOfCondition({ type: "and", children: [{ type: "bookmarked" }] }),
     };
     mockApi({ "PATCH /api/smart-folders/:id": () => overwritten });
     const editor = setup();
     queryClient.setQueryData(SMART_FOLDER_QUERY_KEYS.all(), [...defaultSmartFolders(), userFolder]);
     vi.spyOn(queryClient, "invalidateQueries").mockImplementation(async () => {});
 
-    await editor.patch(USER_ID, { condition: overwritten.condition });
+    await editor.patch(USER_ID, { query: overwritten.query });
 
     expect(
       queryClient
         .getQueryData<(typeof userFolder)[]>(SMART_FOLDER_QUERY_KEYS.all())
-        ?.find((folder) => folder.id === USER_ID)?.condition,
-    ).toEqual(overwritten.condition);
+        ?.find((folder) => folder.id === USER_ID)?.query,
+    ).toEqual(overwritten.query);
   });
 
   it("失敗はトーストに出して一覧を取り直す", async () => {
@@ -449,7 +453,7 @@ describe("条件だけの更新（検索の上書き・取り消し）", () => {
     });
     const editor = setup();
 
-    expect(await editor.patch(USER_ID, { condition: write.condition })).toBe(false);
+    expect(await editor.patch(USER_ID, { query: write.query })).toBe(false);
 
     expect(toasts()[0]).toMatchObject({ message: "保存できませんでした", variant: "error" });
     expect(invalidated).toEqual([SMART_FOLDER_QUERY_KEYS.all()]);
@@ -628,7 +632,7 @@ describe("削除", () => {
       "POST /api/smart-folders": () => ({ ...userFolder }),
     });
     const editor = setup();
-    await editor.remove({ ...userFolder, condition: write.condition });
+    await editor.remove({ ...userFolder, query: write.query });
     invalidated.length = 0;
 
     toasts()[0]!.onAction!();
@@ -637,7 +641,7 @@ describe("削除", () => {
     expect(mocked.requestsTo("POST /api/smart-folders")[0]!.body).toMatchObject({
       id: USER_ID,
       name: "自作",
-      condition: write.condition,
+      query: write.query,
       position: 0,
     });
   });
@@ -654,7 +658,7 @@ describe("削除", () => {
     const editor = setup();
     await editor.addFromTemplate("fav");
     failCreate = false;
-    await editor.remove({ ...userFolder, condition: write.condition });
+    await editor.remove({ ...userFolder, query: write.query });
 
     expect(toastRequests().map((toast) => toast.variant)).toEqual(["success", "error"]);
     toastRequests()[0]!.onAction!();
@@ -667,7 +671,7 @@ describe("削除", () => {
       "POST /api/smart-folders": () => apiError(409, "conflict", "すでにあります: sf-1"),
     });
     const editor = setup();
-    await editor.remove({ ...userFolder, condition: write.condition });
+    await editor.remove({ ...userFolder, query: write.query });
     invalidated.length = 0;
 
     toasts()[0]!.onAction!();

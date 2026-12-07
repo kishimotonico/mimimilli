@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
 import {
   definitionOf,
+  queryToCondition,
   rootChildren,
   ALL_SMART_FOLDER_ID,
   type GroupSortId,
@@ -9,6 +10,7 @@ import {
   type SortId,
   type TagPrefix,
 } from "@mimimilli/shared";
+import { queryOfCondition } from "../../../entities/library/queryCondition";
 import { groupSortOptions } from "../model/groupValueSort";
 import { SORT_OPTIONS } from "../../../entities/library/types";
 import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
@@ -86,7 +88,8 @@ export default function SmartFolderDialog({
     if (!saving) onClose();
   };
 
-  const children = rootChildren(draft.condition);
+  const condition = queryToCondition(draft.query);
+  const children = rootChildren(condition);
   const groupByChoices = useMemo(
     () => [
       ...(target.kind !== "group" ? [{ value: "", label: "なし" }] : []),
@@ -168,7 +171,10 @@ export default function SmartFolderDialog({
                       size="xs"
                       disabled={saving}
                       onClick={() =>
-                        setDraft({ ...draft, condition: withoutRootChild(draft.condition, index) })
+                        setDraft({
+                          ...draft,
+                          query: queryOfCondition(withoutRootChild(condition, index)),
+                        })
                       }
                     />
                   )}
@@ -200,14 +206,15 @@ export default function SmartFolderDialog({
         <div className="mll-fld">
           <SmartFolderSelect
             label={draft.groupBy === null ? "既定のソート" : "作品のソート"}
-            value={draft.sort ?? ""}
+            value={draft.sort?.id ?? ""}
             options={sortChoices}
             disabled={saving}
             triggerRef={sortRef}
             onChange={(value) =>
               setDraft({
                 ...draft,
-                sort: value === "" ? null : (value as SortId),
+                sort:
+                  value === "" ? null : { id: value as SortId, fixed: draft.sort?.fixed ?? false },
               })
             }
           />

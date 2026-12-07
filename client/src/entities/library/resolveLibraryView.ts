@@ -3,6 +3,8 @@
 
 import {
   ALL_SMART_FOLDER_ID,
+  INITIAL_SORT,
+  queryToCondition,
   type Condition,
   type GroupBy,
   type GroupSortId,
@@ -70,7 +72,7 @@ export function resolveLibraryView(
   const folder = folders.find((item) => item.id === library.folderId) ?? all;
   if (!folder) throw new Error("「すべて」の行がありません");
 
-  const { condition } = folder;
+  const condition = queryToCondition(folder.query);
   const groupBy = folder.groupBy;
   const grouping = folderGrouping(folder, library.groupSort);
   if (grouping !== null && library.group === null) {
@@ -87,9 +89,8 @@ export function resolveLibraryView(
     };
   }
 
-  const defaultSort = folder.sort ?? all?.sort ?? null;
+  const defaultSort = folder.sort?.id ?? all?.sort?.id ?? INITIAL_SORT;
   const sort = library.sort ?? defaultSort;
-  if (sort === null) throw new Error("「すべて」の既定のソートがありません");
 
   const group = groupBy === null ? null : library.group;
   return {

@@ -108,7 +108,9 @@ describe("LibrarySortMenu", () => {
 
   it("「『すべて』と同じ」のスマートフォルダーは「すべて」の既定のソートの変更に従う", async () => {
     const folders = defaultSmartFolders().map((folder) =>
-      folder.id === "all" ? { ...folder, sort: "title-asc" as const } : folder,
+      folder.id === "all"
+        ? { ...folder, sort: { id: "title-asc" as const, fixed: false } }
+        : folder,
     );
     renderSortMenu({ folderId: "fav", sort: null, folders });
 
@@ -304,7 +306,7 @@ describe("LibrarySortMenu", () => {
     expect(currentSort(store)).toBe("title-asc");
     const [request] = api.requestsTo("PATCH /api/smart-folders/:id");
     expect(request?.params.id).toBe("fav");
-    expect(request?.body).toEqual({ sort: "title-asc" });
+    expect(request?.body).toEqual({ sort: { id: "title-asc", fixed: false } });
   });
 
   it("保存に失敗したらトーストを出し、今の並びは残す", async () => {
@@ -356,7 +358,7 @@ describe("LibrarySortMenu", () => {
     expect(currentSort(store)).toBe("title-asc");
     const [request] = api.requestsTo("PATCH /api/smart-folders/:id");
     expect(request?.params.id).toBe("all");
-    expect(request?.body).toEqual({ sort: "title-asc" });
+    expect(request?.body).toEqual({ sort: { id: "title-asc", fixed: false } });
   });
 
   it("ソートはLibraryNavigationProviderが持つ単一のstartTransition（nav.setSort）を経由する", async () => {

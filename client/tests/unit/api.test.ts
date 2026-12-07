@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import * as workApi from "../../src/entities/work/api";
 import * as smartFolderApi from "../../src/entities/smart-folder/api";
 import * as filesApi from "../../src/features/files/api";
@@ -427,8 +428,8 @@ describe("library api", () => {
     const item = {
       id: "sf-1",
       name: "お気に入り",
-      condition: { type: "and", children: [] },
-      sort: "title-asc",
+      query: EMPTY_QUERY,
+      sort: { id: "title-asc", fixed: false },
       groupBy: null,
       groupSort: null,
       position: 0,
@@ -437,8 +438,8 @@ describe("library api", () => {
     mockFetch.mockResolvedValue(makeResponse(item));
     const write = {
       name: "お気に入り",
-      condition: { type: "and" as const, children: [] },
-      sort: "title-asc" as const,
+      query: EMPTY_QUERY,
+      sort: { id: "title-asc" as const, fixed: false },
       groupBy: null,
       groupSort: null,
     };
@@ -447,7 +448,7 @@ describe("library api", () => {
     expect(url).toBe("/api/smart-folders/sf-1");
     expect(init?.method).toBe("PATCH");
     expect(JSON.parse(String(init?.body))).toEqual(write);
-    expect(result.sort).toBe("title-asc");
+    expect(result.sort).toEqual({ id: "title-asc", fixed: false });
   });
 
   it("exportLibrary POSTs to /api/export and returns parsed response", async () => {

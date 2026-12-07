@@ -6,7 +6,9 @@ import {
   getGroupByLabel,
   getSmartFolderIcon,
 } from "../../src/entities/library/smartFolderDefinitions";
+import { queryOfCondition } from "../../src/entities/library/queryCondition";
 import { buildTagPrefix } from "../helpers/builders";
+import { sortOf } from "../helpers/smartFolders";
 
 const PREFIXES: TagPrefix[] = [
   buildTagPrefix({ prefix: "cv", label: "CV", protected: true }),
@@ -39,7 +41,11 @@ describe("smartFolderDefinitions", () => {
     const folder = (
       condition: Condition,
       options: { sort?: SortId | null; groupBy?: GroupBy | null } = {},
-    ) => ({ condition, sort: options.sort ?? null, groupBy: options.groupBy ?? null });
+    ) => ({
+      query: queryOfCondition(condition),
+      sort: options.sort ? sortOf(options.sort) : null,
+      groupBy: options.groupBy ?? null,
+    });
     expect(getSmartFolderIcon(folder(and({ type: "bookmarked" })))).toBe("star");
     expect(getSmartFolderIcon(folder(and({ type: "hasError" })))).toBe("err");
     expect(getSmartFolderIcon(folder(and({ type: "played" })))).toBe("clock");

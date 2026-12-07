@@ -1,6 +1,11 @@
 import { useAtom } from "jotai";
 import { AnimatePresence } from "motion/react";
-import { ALL_SMART_FOLDER_ID, type SmartFolderWrite, type SortId } from "@mimimilli/shared";
+import {
+  ALL_SMART_FOLDER_ID,
+  INITIAL_SORT,
+  type SmartFolderWrite,
+  type SortId,
+} from "@mimimilli/shared";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { smartFolderDialogAtom } from "../model/atoms";
 import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
@@ -17,7 +22,8 @@ function selectAllSort(state: LibraryViewState): {
   if (state.foldersStatus !== "ready") return { foldersReady: false, allSort: undefined };
   return {
     foldersReady: true,
-    allSort: state.folders.find((folder) => folder.id === ALL_SMART_FOLDER_ID)?.sort ?? undefined,
+    allSort:
+      state.folders.find((folder) => folder.id === ALL_SMART_FOLDER_ID)?.sort?.id ?? INITIAL_SORT,
   };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionSchema } from "@mimimilli/shared";
+import { EMPTY_QUERY, libraryQuerySchema, type LibraryQuery } from "@mimimilli/shared";
 import { resolveLibraryView, type WorksView } from "../../src/entities/library/resolveLibraryView";
 import {
   createInitialAppRoute,
@@ -12,19 +12,23 @@ import {
   saveOffer,
   saveSearchDraft,
 } from "../../src/features/library/model/saveSearch";
-import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import { queryOfCondition } from "../../src/entities/library/queryCondition";
+import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
+
+const tagTerm = (tag: string) => ({ kind: "tag" as const, tag: tag as never });
+const keyword = (text: string) => [{ text, exclude: false }];
 
 const own = buildSmartFolder({
   id: "sf-own",
   name: "自作",
-  condition: { type: "and", children: [{ type: "tag", tag: "asmr" }] },
-  sort: "title-asc",
+  query: queryOfCondition({ type: "and", children: [{ type: "tag", tag: "asmr" }] }),
+  sort: sortOf("title-asc"),
 });
 const ownGrouped = buildSmartFolder({
   id: "sf-grouped",
   name: "自作グループ",
-  condition: { type: "and", children: [{ type: "bookmarked" }] },
+  query: queryOfCondition({ type: "and", children: [{ type: "bookmarked" }] }),
   groupBy: { kind: "prefix", prefix: "cv" },
 });
 const folders = [...defaultSmartFolders(), own, ownGrouped];
@@ -83,13 +87,13 @@ describe("saveOffer", () => {
 describe("saveSearchDraft", () => {
   it("検索語は前後の空白を落として保存し、空白だけなら text を足さない（保存は常に通る）", () => {
     const padded = saveSearchDraft(works({ folderId: "all", q: "  雨 " }));
-    expect(padded.condition).toEqual({ type: "and", children: [{ type: "text", q: "雨" }] });
+    expect(padded.query).toEqual({ ...EMPTY_QUERY, keyword: keyword("雨") });
     const blank = saveSearchDraft(
       works({ folderId: "all", selectedTags: nts(["asmr"]), q: "   " }),
     );
-    expect(blank.condition).toEqual({ type: "and", children: [{ type: "tag", tag: "asmr" }] });
-    expect(conditionSchema.safeParse(padded.condition).success).toBe(true);
-    expect(conditionSchema.safeParse(blank.condition).success).toBe(true);
+    expect(blank.query).toEqual({ ...EMPTY_QUERY, tags: { all: [tagTerm("asmr")], none: [] } });
+    expect(libraryQuerySchema.safeParse(padded.query).success).toBe(true);
+    expect(libraryQuerySchema.safeParse(blank.query).success).toBe(true);
   });
 
   it("元の条件・値・チップ・@year・検索語を条件にまとめ、グループ分けを外し、並びを変えていなければ継承", () => {
@@ -103,21 +107,18 @@ describe("saveSearchDraft", () => {
     );
     expect(draft).toEqual({
       name: "藤田",
-      condition: {
-        type: "and",
-        children: [
-          { type: "bookmarked" },
-          { type: "tag", tag: "cv/藤田" },
-          { type: "tag", tag: "asmr" },
-          { type: "addedYear", year: "2025" },
-          { type: "text", q: "雨" },
-        ],
-      },
+      query: {
+        ...EMPTY_QUERY,
+        bookmarked: true,
+        tags: { all: [tagTerm("cv/藤田"), tagTerm("asmr")], none: [] },
+        added: { kind: "year", year: "2025" },
+        keyword: keyword("雨"),
+      } satisfies LibraryQuery,
       sort: null,
       groupBy: null,
       groupSort: null,
     });
-    expect(conditionSchema.safeParse(draft.condition).success).toBe(true);
+    expect(libraryQuerySchema.safeParse(draft.query).success).toBe(true);
   });
 
   it("値一覧で絞り込んだときは、チップ・検索語を条件に入れ、グループ分けと値の並びを保つ", () => {
@@ -126,15 +127,17 @@ describe("saveSearchDraft", () => {
     );
     expect(draft).toEqual({
       name: "asmr",
-      condition: {
-        type: "and",
-        children: [{ type: "bookmarked" }, { type: "tag", tag: "asmr" }, { type: "text", q: "雨" }],
+      query: {
+        ...EMPTY_QUERY,
+        bookmarked: true,
+        tags: { all: [tagTerm("asmr")], none: [] },
+        keyword: keyword("雨"),
       },
       sort: ownGrouped.sort,
       groupBy: { kind: "prefix", prefix: "cv" },
       groupSort: ownGrouped.groupSort,
     });
-    expect(conditionSchema.safeParse(draft.condition).success).toBe(true);
+    expect(libraryQuerySchema.safeParse(draft.query).success).toBe(true);
   });
 
   it("値一覧で値の並びを変えていれば、その並びで保存する", () => {
@@ -144,15 +147,19 @@ describe("saveSearchDraft", () => {
   });
 
   it("並びを変えていなければ元の既定の並びを写す", () => {
-    expect(saveSearchDraft(works({ folderId: "recent", q: "雨" })).sort).toBe("last-played");
-    expect(saveSearchDraft(works({ folderId: "random", q: "雨" })).sort).toBe("random");
+    expect(saveSearchDraft(works({ folderId: "recent", q: "雨" })).sort).toEqual(
+      sortOf("last-played"),
+    );
+    expect(saveSearchDraft(works({ folderId: "random", q: "雨" })).sort).toEqual(
+      sortOf("random", true),
+    );
     expect(saveSearchDraft(works({ folderId: "fav", q: "雨" })).sort).toBeNull();
     expect(saveSearchDraft(works({ folderId: "all", q: "雨" })).sort).toBeNull();
   });
 
   it("並びを変えていればその並びを既定にする", () => {
     const draft = saveSearchDraft(works({ folderId: "all", q: "雨", sort: "title-asc" }));
-    expect(draft.sort).toBe("title-asc");
+    expect(draft.sort).toEqual(sortOf("title-asc"));
     expect(draft.name).toBe("雨");
   });
 
@@ -180,15 +187,12 @@ describe("overwriteChange", () => {
     expect(isOverwritable(v)).toBe(true);
     const change = overwriteChange(v);
     expect(change).toEqual({
-      condition: {
-        type: "and",
-        children: [
-          { type: "tag", tag: "asmr" },
-          { type: "tag", tag: "cv/藤田" },
-          { type: "text", q: "雨" },
-        ],
+      query: {
+        ...EMPTY_QUERY,
+        tags: { all: [tagTerm("asmr"), tagTerm("cv/藤田")], none: [] },
+        keyword: keyword("雨"),
       },
-      sort: "added-desc",
+      sort: sortOf("added-desc"),
     });
   });
 
@@ -202,8 +206,8 @@ describe("overwriteChange", () => {
     const kept = works({ folderId: "sf-own", selectedTags: nts(["x"]) });
 
     expect(overwriteUndoChange(changed)).toEqual({
-      condition: changed.folder.condition,
-      sort: "title-asc",
+      query: changed.folder.query,
+      sort: sortOf("title-asc"),
     });
     expect(overwriteUndoChange(kept)).not.toHaveProperty("sort");
   });

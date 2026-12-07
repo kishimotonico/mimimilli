@@ -1,5 +1,6 @@
 import {
   isHasErrorOnly,
+  queryToCondition,
   showsCount,
   type SmartFolder,
   type SmartFolderCounts,
@@ -22,7 +23,7 @@ export interface SidebarRow {
 }
 
 function toRow(folder: SmartFolder, counts: SmartFolderCounts | undefined): SidebarRow {
-  const { condition } = folder;
+  const condition = queryToCondition(folder.query);
   const isError = isHasErrorOnly(condition);
   const count = showsCount(folder) ? (counts?.[folder.id] ?? null) : null;
   return {

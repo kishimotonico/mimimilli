@@ -4,7 +4,7 @@ import {
   createInitialAppRoute,
   type LibraryRoute,
 } from "../../src/entities/navigation/model/appRoute";
-import { defaultSmartFolders } from "../helpers/smartFolders";
+import { defaultSmartFolders, sortOf } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
 
 function route(patch: Partial<LibraryRoute> = {}): LibraryRoute {
@@ -115,7 +115,7 @@ describe("resolveLibraryView: 並びの解決（今の並び → フォルダー
 
   it("フォルダーの既定が null（「すべて」と同じ）なら「すべて」の既定に従う", () => {
     const changedAll = folders.map((f) =>
-      f.id === "all" ? { ...f, sort: "title-desc" as const } : f,
+      f.id === "all" ? { ...f, sort: sortOf("title-desc") } : f,
     );
 
     expect(works(resolveLibraryView(route({ folderId: "fav" }), folders)).sort).toBe("added-desc");

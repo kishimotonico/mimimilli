@@ -8,7 +8,8 @@ import { createInitialAppRoute } from "../../src/entities/navigation/model/appRo
 import { useSaveSearch } from "../../src/features/library/model/useSaveSearch";
 import { useToast } from "../../src/shared/ui/useToast";
 import { mockApi } from "../helpers/api";
-import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import { queryOfCondition } from "../../src/entities/library/queryCondition";
+import { buildSmartFolder, defaultSmartFolders, sortOf } from "../helpers/smartFolders";
 import { nts } from "../helpers/tag";
 import { toastRequests } from "../helpers/toasts";
 import { createTestQueryClient } from "../helpers/render";
@@ -16,8 +17,8 @@ import { createTestQueryClient } from "../helpers/render";
 const own = buildSmartFolder({
   id: "sf-own",
   name: "自作",
-  condition: { type: "and", children: [{ type: "tag", tag: "asmr" }] },
-  sort: "title-asc",
+  query: queryOfCondition({ type: "and", children: [{ type: "tag", tag: "asmr" }] }),
+  sort: sortOf("title-asc"),
 });
 
 function renderSaveSearch() {
@@ -64,7 +65,7 @@ describe("検索の上書き", () => {
     toastRequests()[0]!.onAction!();
     await waitFor(() => expect(mocked.requestsTo("PATCH /api/smart-folders/:id")).toHaveLength(2));
     expect(mocked.requestsTo("PATCH /api/smart-folders/:id")[1]!.body).toMatchObject({
-      condition: own.condition,
+      query: own.query,
     });
   });
 });

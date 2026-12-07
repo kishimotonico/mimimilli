@@ -16,8 +16,9 @@ import {
   buildSmartFolder,
   createSmartFolderQueryClient,
   defaultSmartFolders,
+  sortOf,
 } from "../helpers/smartFolders";
-import type { SmartFolder } from "@mimimilli/shared";
+import { EMPTY_QUERY, type SmartFolder } from "@mimimilli/shared";
 
 afterEach(cleanup);
 
@@ -41,7 +42,7 @@ describe("SmartFolderDialogHost", () => {
         kind: "save",
         draft: {
           name: "雨",
-          condition: { type: "and", children: [{ type: "text", q: "雨" }] },
+          query: { ...EMPTY_QUERY, keyword: [{ text: "雨", exclude: false }] },
           sort: null,
           groupBy: null,
           groupSort: null,
@@ -57,8 +58,8 @@ const folderA = buildSmartFolder({ id: "sf-00000000-0000-4000-8000-00000000000a"
 const folderB = buildSmartFolder({ id: "sf-00000000-0000-4000-8000-00000000000b", name: "乙" });
 const draft = {
   name: "雨",
-  condition: { type: "and" as const, children: [] },
-  sort: "title-asc" as const,
+  query: EMPTY_QUERY,
+  sort: sortOf("title-asc"),
   groupBy: null,
   groupSort: null,
 };
@@ -253,7 +254,7 @@ describe("保存中の入力欄", () => {
     name: "年別",
     groupBy: { kind: "addedYear" },
     groupSort: "name-desc",
-    condition: { type: "and", children: [{ type: "bookmarked" }] },
+    query: { ...EMPTY_QUERY, bookmarked: true },
   });
 
   it("保存を待つ間は名前・条件の削除・グループ分け・2つの並びを操作できず、失敗したら同じ下書きで再開できる", async () => {
@@ -344,7 +345,10 @@ describe("セレクト", () => {
     const user = userEvent.setup();
 
     act(() =>
-      store.set(smartFolderDialogAtom, { kind: "edit", folder: { ...folderA, sort: "title-asc" } }),
+      store.set(smartFolderDialogAtom, {
+        kind: "edit",
+        folder: { ...folderA, sort: sortOf("title-asc") },
+      }),
     );
     const sort = await screen.findByRole("combobox", { name: "既定のソート" });
     expect(sort).toHaveTextContent("タイトル（A→Z）");
@@ -370,7 +374,10 @@ describe("セレクト", () => {
     const user = userEvent.setup();
 
     act(() =>
-      store.set(smartFolderDialogAtom, { kind: "edit", folder: { ...folderA, sort: "title-asc" } }),
+      store.set(smartFolderDialogAtom, {
+        kind: "edit",
+        folder: { ...folderA, sort: sortOf("title-asc") },
+      }),
     );
     const sort = await screen.findByRole("combobox", { name: "既定のソート" });
     act(() => sort.focus());
@@ -389,7 +396,10 @@ describe("セレクト", () => {
     const user = userEvent.setup();
 
     act(() =>
-      store.set(smartFolderDialogAtom, { kind: "edit", folder: { ...folderA, sort: "title-asc" } }),
+      store.set(smartFolderDialogAtom, {
+        kind: "edit",
+        folder: { ...folderA, sort: sortOf("title-asc") },
+      }),
     );
     const sort = await screen.findByRole("combobox", { name: "既定のソート" });
     await user.click(sort);
@@ -410,7 +420,10 @@ describe("セレクト", () => {
     const user = userEvent.setup();
 
     act(() =>
-      store.set(smartFolderDialogAtom, { kind: "edit", folder: { ...folderA, sort: "title-asc" } }),
+      store.set(smartFolderDialogAtom, {
+        kind: "edit",
+        folder: { ...folderA, sort: sortOf("title-asc") },
+      }),
     );
     const sort = await screen.findByRole("combobox", { name: "既定のソート" });
     await user.click(sort);
@@ -441,7 +454,7 @@ describe("グループ分けがあるときの並びの欄", () => {
     name: "シリーズ",
     groupBy: { kind: "prefix", prefix: "cv" },
     groupSort: "last-played",
-    sort: "title-asc",
+    sort: sortOf("title-asc"),
   });
 
   it("「CVのソート」「作品のソート」の2欄を出し、グループ分けなしでは「既定のソート」1欄だけを出す", async () => {

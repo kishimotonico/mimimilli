@@ -112,7 +112,7 @@ function ReadySortMenu({
     } else {
       await editor.patch(
         view.folderId,
-        { sort: view.sort },
+        { sort: { id: view.sort, fixed: false } },
         { failureMessage: "ソートを既定にできませんでした" },
       );
     }

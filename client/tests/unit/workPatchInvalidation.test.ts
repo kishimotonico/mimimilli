@@ -8,6 +8,7 @@ import {
 } from "../../src/entities/library/model/folderWorksRequest";
 import { bookmarkActiveListHandler } from "../../src/entities/library/model/workPatchInvalidation";
 import { nt } from "../helpers/tag";
+import { queryOfCondition } from "../../src/entities/library/queryCondition";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
 import { createTestQueryClient } from "../helpers/render";
 
@@ -15,7 +16,7 @@ const tag = (value: string): Condition => ({ type: "tag", tag: value });
 const bookmarked: Condition = { type: "bookmarked" };
 
 function handlerFor(condition: Condition) {
-  const folder: SmartFolder = buildSmartFolder({ id: "sf-x", condition });
+  const folder: SmartFolder = buildSmartFolder({ id: "sf-x", query: queryOfCondition(condition) });
   const view = resolveLibraryView({ ...createInitialAppRoute().library, folderId: "sf-x" }, [
     ...defaultSmartFolders(),
     folder,

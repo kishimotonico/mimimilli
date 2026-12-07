@@ -11,6 +11,7 @@ import {
   type SmartFolderPatch,
   type SmartFolderWrite,
 } from "@mimimilli/shared";
+import { queryOfCondition } from "../../../entities/library/queryCondition";
 import { hasChipOrSearchRefinement } from "../../../entities/library/refinement";
 import type { ResolvedLibraryView, WorksView } from "../../../entities/library/resolveLibraryView";
 import { type SmartFolderDialogTarget } from "./smartFolderEditing";
@@ -82,8 +83,11 @@ export function saveSearchDraft(view: ResolvedLibraryView): SmartFolderWrite {
   const groupSortDeviates = view.kind === "value-list" && view.groupSortDeviates;
   return {
     name: defaultName(view),
-    condition: effectiveCondition(view),
-    sort: view.kind === "works" && view.sortDeviates ? view.sort : savedSortOf(folder),
+    query: queryOfCondition(effectiveCondition(view)),
+    sort:
+      view.kind === "works" && view.sortDeviates
+        ? { id: view.sort, fixed: false }
+        : savedSortOf(folder),
     groupBy: keepsGrouping ? folder.groupBy : null,
     groupSort: keepsGrouping ? (groupSortDeviates ? view.groupSort : folder.groupSort) : null,
   };
@@ -93,8 +97,8 @@ export function saveSearchDraft(view: ResolvedLibraryView): SmartFolderWrite {
  *  名前・グループ分け・値の並びと、変えない既定の並びは送らない */
 export function overwriteChange(view: WorksView): SmartFolderPatch {
   return {
-    condition: effectiveCondition(view),
-    ...(view.sortDeviates ? { sort: view.sort } : {}),
+    query: queryOfCondition(effectiveCondition(view)),
+    ...(view.sortDeviates ? { sort: { id: view.sort, fixed: false } } : {}),
   };
 }
 
@@ -102,7 +106,7 @@ export function overwriteChange(view: WorksView): SmartFolderPatch {
 export function overwriteUndoChange(view: WorksView): SmartFolderPatch {
   const { folder } = view;
   return {
-    condition: folder.condition,
+    query: folder.query,
     ...(view.sortDeviates ? { sort: folder.sort } : {}),
   };
 }
