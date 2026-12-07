@@ -3,7 +3,7 @@
 
 import {
   EMPTY_QUERY,
-  sameQuery,
+  identicalQuery,
   type LibraryQuery,
   defaultGroupSort,
   definitionOf,
@@ -26,7 +26,7 @@ export function changedColumns(folder: SmartFolder, data: SmartFolderWrite): Sma
   for (const [key, value] of Object.entries(data)) {
     const same =
       key === "query"
-        ? sameQuery(value as LibraryQuery, folder.query)
+        ? identicalQuery(value as LibraryQuery, folder.query)
         : JSON.stringify(value) === JSON.stringify(folder[key as keyof SmartFolder]);
     if (!same) {
       change[key] = value;

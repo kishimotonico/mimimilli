@@ -601,6 +601,34 @@ describe("条件のフォーム", () => {
     expect(api.requestsTo("PATCH /api/smart-folders/:id")[0]?.body).toEqual({ name: "辛" });
   });
 
+  it("キーワードの表記だけを直した（あめ → アメ）ときも、query を送って保存できる", async () => {
+    const folder = buildSmartFolder({
+      id: "sf-00000000-0000-4000-8000-0000000000c5",
+      name: "壬",
+      query: { ...EMPTY_QUERY, keyword: [{ text: "あめ", exclude: false }] },
+    });
+    const api = mockApi({
+      "GET /api/tag-prefixes": [],
+      "GET /api/smart-folders": [...defaultSmartFolders(), folder],
+      "PATCH /api/smart-folders/:id": ({ body }) => ({ ...folder, ...(body as object) }),
+    });
+    const store = renderHost([...defaultSmartFolders(), folder]);
+    const user = userEvent.setup();
+
+    act(() => store.set(smartFolderDialogAtom, { kind: "edit", folder }));
+    await screen.findByLabelText("名前");
+    const keyword = screen.getByLabelText("キーワード");
+    await user.clear(keyword);
+    await user.type(keyword, "アメ");
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(store.get(smartFolderDialogAtom)).toBeNull());
+    expect(api.requestsTo("PATCH /api/smart-folders/:id")[0]?.body).toMatchObject({
+      query: { keyword: [{ text: "アメ", exclude: false }] },
+    });
+  });
+
   it("条件の行の下書きが通らない間は、保存を押せない（保存の操作で送らない）", async () => {
     const folder = buildSmartFolder({
       id: "sf-00000000-0000-4000-8000-0000000000c2",

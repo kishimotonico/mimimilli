@@ -193,7 +193,6 @@ export default function DateChoiceList({
               <AppSelect
                 label="年"
                 hideLabel
-                size="inline"
                 triggerClassName="mll-ce__input"
                 triggerData={{ "data-choice-input": true }}
                 placeholder="年"

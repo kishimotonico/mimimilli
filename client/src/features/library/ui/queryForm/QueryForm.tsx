@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import {
-  sameQuery,
+  identicalQuery,
   tryNormalizeQuery,
   type GroupBy,
   type LibraryQuery,
@@ -93,7 +93,7 @@ export default function QueryForm({
     (field: keyof LibraryQuery, value: unknown): ApplyResult => {
       const result = tryNormalizeQuery({ ...queryRef.current, [field]: value } as LibraryQuery);
       if (!result.ok) return { ok: false, message: result.message };
-      if (!sameQuery(queryRef.current, result.query)) {
+      if (!identicalQuery(queryRef.current, result.query)) {
         queryRef.current = result.query;
         onQueryChange(result.query);
       }
@@ -108,7 +108,7 @@ export default function QueryForm({
       toast.error(result.message);
       return;
     }
-    if (sameQuery(queryRef.current, result.query)) return;
+    if (identicalQuery(queryRef.current, result.query)) return;
     queryRef.current = result.query;
     onQueryChange(result.query);
   };

@@ -608,6 +608,25 @@ export function sameQuery(a: LibraryQuery, b: LibraryQuery): boolean {
   return changedFields(a, b).length === 0;
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * 表記まで含めた同一性。正規形どうしの構造（キーの順には依らない）で比べる。
+ * sameQuery は意味の等しさで、読みの表記だけの違い（あめ・アメ）は同じとみなす。入力を書くか送るかは、こちらで決める
+ */
+export function identicalQuery(a: LibraryQuery, b: LibraryQuery): boolean {
+  return canonicalJson(a) === canonicalJson(b);
+}
+
 // ── 形の判定 ─────────────────────────────────────────────────
 
 /** 空でない欄が1つだけのとき、その欄の名前。ほかは null（サイドバーのアイコン・ドロップ先の判定に使う） */

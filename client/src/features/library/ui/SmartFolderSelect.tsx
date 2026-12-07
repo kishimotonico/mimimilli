@@ -16,7 +16,7 @@ interface SmartFolderSelectProps {
 export default function SmartFolderSelect(props: SmartFolderSelectProps) {
   return (
     <div className="mll-qf__select">
-      <AppSelect {...props} hideLabel size="inline" triggerClassName="mll-ce__input" />
+      <AppSelect {...props} hideLabel triggerClassName="mll-ce__input" />
     </div>
   );
 }

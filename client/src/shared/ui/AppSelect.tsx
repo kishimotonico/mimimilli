@@ -29,10 +29,8 @@ interface AppSelectProps {
   placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
-  /** field: ダイアログのフィールド（高さ 26px、幅いっぱい）。inline: 行の中の入力（高さ 28px、内容の幅） */
-  size?: "field" | "inline";
   triggerRef?: Ref<HTMLButtonElement>;
-  /** トリガーの見た目を呼び出し側の class に任せる（size の枠・地・高さを付けない）。行の中の入力とそろえるとき */
+  /** トリガーの見た目を呼び出し側の class に任せる（既定の枠・地・高さを付けない）。行の中の入力とそろえるとき */
   triggerClassName?: string;
   /** トリガーに付ける data 属性（呼び出し側が印として使う） */
   triggerData?: Record<`data-${string}`, string | boolean>;
@@ -44,16 +42,12 @@ const EMPTY_VALUE = "__empty__";
 const toInner = (value: string) => (value === "" ? EMPTY_VALUE : value);
 const fromInner = (value: string) => (value === EMPTY_VALUE ? "" : value);
 
-const TRIGGER_CLASS = {
-  field:
-    "flex h-[26px] w-full min-w-0 items-center gap-1.5 rounded-[5px] border border-line bg-paper-1 px-1.5 text-left text-ink-0 disabled:cursor-not-allowed disabled:bg-paper-2 disabled:text-ink-2",
-  inline:
-    "flex h-7 min-w-[64px] items-center gap-1.5 rounded-[6px] border border-line bg-paper-1 px-2 text-left font-jp text-body text-ink-0 disabled:cursor-not-allowed disabled:bg-paper-2 disabled:text-ink-2",
-} as const;
+const TRIGGER_CLASS =
+  "flex h-7 min-w-[64px] items-center gap-1.5 rounded-[6px] border border-line bg-paper-1 px-2 text-left font-jp text-body text-ink-0 disabled:cursor-not-allowed disabled:bg-paper-2 disabled:text-ink-2";
 
 /**
  * Ark の Select を、アプリの層（portal・フォーカス・IME）に合わせたもの。開いたリストは、所属するポップオーバーの内側へ
- * portal するので、ポップオーバーの中で選んでも親は閉じない。`.mll-fld` の直下（size: field）にも、行の中（size: inline）にも置ける。
+ * portal するので、ポップオーバーの中で選んでも親は閉じない。行の中の入力として置く（高さ 28px、内容の幅）。
  */
 export default function AppSelect({
   label,
@@ -63,7 +57,6 @@ export default function AppSelect({
   placeholder,
   disabled = false,
   invalid = false,
-  size = "field",
   triggerRef,
   triggerClassName,
   triggerData,
@@ -79,7 +72,6 @@ export default function AppSelect({
     value: [toInner(value)],
     disabled,
     positioning: layerPositioning({
-      sameWidth: size === "field",
       placement: "bottom-start",
     }),
     onValueChange: (details) => onChange(fromInner(details.value[0] ?? EMPTY_VALUE)),
@@ -94,11 +86,7 @@ export default function AppSelect({
   );
 
   return (
-    <Select.RootProvider
-      value={select}
-      present={present}
-      className={size === "field" ? "contents" : "inline-flex"}
-    >
+    <Select.RootProvider value={select} present={present} className="inline-flex">
       <Select.Label className={hideLabel ? "sr-only" : undefined}>{label}</Select.Label>
       <Select.Control ref={controlRef} className="min-w-0">
         <Select.Trigger
@@ -108,7 +96,7 @@ export default function AppSelect({
           className={
             triggerClassName
               ? cn("flex items-center gap-1.5 text-left", triggerClassName)
-              : cn(TRIGGER_CLASS[size], invalid && "border-danger")
+              : cn(TRIGGER_CLASS, invalid && "border-danger")
           }
         >
           <Select.ValueText placeholder={placeholder} className="min-w-0 flex-1 truncate" />
