@@ -2,7 +2,7 @@
 
 - ステータス: 承認
 - 日付: 2026-11-22
-- 関連: [ADR-0040](0040-smart-folder-condition-tree.md)（スマートフォルダーのモデルと評価）、[ADR-0031](0031-app-route-navigation.md)（AppRoute と URL 形式を本ADRで改訂）、[ADR-0013](0013-tag-click-replaces-all.md)（タグクリックの行き先・兄弟値ドロップダウンを本ADRで改訂）、[ADR-0012](0012-library-axis-as-value-browse.md)（決定7を本ADRで改訂）、[ADR-0016](0016-view-axis-consolidation.md)（ライブラリ統計の置き場所）、[ADR-0026](0026-value-list-as-global-entry.md)（値一覧でチップと検索語を効かせない前提と、値一覧の Ctrl+クリックを本ADRで廃止）、[ADR-0006](0006-mobile-ui-strategy.md)（ナビゲーション形態の前提を本ADRで改訂）、[ADR-0042](0042-pragmatic-drag-and-drop.md)（サイドバーの並べ替え）、[ADR-0044](0044-work-page-single-view-inline-edit.md)（再生中の層の通常モードと没入中の Esc を置き換え）、backlog DRAFT-61
+- 関連: [ADR-0049](0049-library-query-record-and-filter-bar.md)（検索条件を欄の記録にし、バー・条件のモーダル・パレットで扱う。保存の表・URL・「＋絞り込み」を置換）、[ADR-0040](0040-smart-folder-condition-tree.md)（スマートフォルダーのモデルと評価）、[ADR-0031](0031-app-route-navigation.md)（AppRoute と URL 形式を本ADRで改訂）、[ADR-0013](0013-tag-click-replaces-all.md)（タグクリックの行き先・兄弟値ドロップダウンを本ADRで改訂）、[ADR-0012](0012-library-axis-as-value-browse.md)（決定7を本ADRで改訂）、[ADR-0016](0016-view-axis-consolidation.md)（ライブラリ統計の置き場所）、[ADR-0026](0026-value-list-as-global-entry.md)（値一覧でチップと検索語を効かせない前提と、値一覧の Ctrl+クリックを本ADRで廃止）、[ADR-0006](0006-mobile-ui-strategy.md)（ナビゲーション形態の前提を本ADRで改訂）、[ADR-0042](0042-pragmatic-drag-and-drop.md)（サイドバーの並べ替え）、[ADR-0044](0044-work-page-single-view-inline-edit.md)（再生中の層の通常モードと没入中の Esc を置き換え）、backlog DRAFT-61
 
 ## 文脈
 
@@ -54,6 +54,8 @@
 
 検索の保存の操作は、常設のチップ列の右端に置く。そのために行は増やさない。
 
+> ADR-0049 で置換: 次の表の「検索語だけを入れた → 検索を保存」は廃止した。キーワードはほかの条件と同じ欄で、保存の操作は ADR-0049 の判定で出す（今の形は ADR-0049）。
+
 | 状態                                                                                                   | 出す操作           |
 | ------------------------------------------------------------------------------------------------------ | ------------------ |
 | 保存先が無い絞り込み（「すべて」か、グループ分けを持つスマートフォルダーで、値・チップ・検索語がある） | 検索を保存         |
@@ -90,6 +92,8 @@
 Ctrl+クリックで既定の動作を反転するのは、プレビュー・作品詳細・再生中の層のタグだけに残す。値一覧の値（タイル・行）とクイックオーバーレイの値は、Ctrl+クリックでも主クリックと同じくその値の作品一覧へ進む。
 
 値を選んだあとに隣の値へ移るのは、パンくずの値から兄弟の値を選ぶ形にする。グループの値はチップではなくなったので、チップの兄弟値ドロップダウン（[ADR-0013](0013-tag-click-replaces-all.md)）はこれに置き換わる。
+
+> ADR-0049 で置換: 「＋絞り込み」とその候補は、バーの「＋タグ」と「条件」のモーダルになった（上の表の「＋絞り込み」の行も同じ。今の形は ADR-0049）。
 
 「＋絞り込み」の候補は、定義済みの prefix 全部・タグ・追加年にする。サイドバーのグループ分けとは連動させない。
 
@@ -134,6 +138,8 @@ type AppRoute = {
   layer: { kind: "nowPlaying" } | null;
 } & ({ mode: "library" } | { mode: "files" } | { mode: "workDetail"; workId: string });
 ```
+
+> ADR-0049 で置換: 次の表の `?tags=…&q=…` は、欄ごとのパラメーター（`kw`・`tag`・`not`・`added`・`played`・`len`・`fav`・`err`・`ex`）になった（今の形は ADR-0049）。
 
 | 画面                 | URL                                                 |
 | -------------------- | --------------------------------------------------- |

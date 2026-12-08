@@ -1,8 +1,8 @@
 # ADR-0040: ライブラリのビューをスマートフォルダーに一本化し、条件の木で評価する
 
-- ステータス: 承認
+- ステータス: 承認（保存形・述語・評価・HTTP の契約の一部を [ADR-0049](0049-library-query-record-and-filter-bar.md) で置換）
 - 日付: 2026-11-22
-- 関連: [ADR-0005](0005-tags-as-sole-attribute.md)（§3 を本ADRで改訂）、[ADR-0008](0008-persistence-topology-query-ownership-playback-ids.md)（core↔SQL の例外表を本ADRで改訂）、[ADR-0012](0012-library-axis-as-value-browse.md)（決定1・2を本ADRで改訂）、[ADR-0016](0016-view-axis-consolidation.md)（ビュー軸を本ADRで置き換え）、[ADR-0026](0026-value-list-as-global-entry.md)（3文を撤回し、値一覧の件数の意味を改訂。値一覧でチップと検索語を効かせない前提は ADR-0041 で廃止）、[ADR-0041](0041-library-sidebar-shell-navigation.md)（画面・URL・履歴）、[design-system.md](../design-system.md)（見送り案「軸レールの各軸に件数を出す」を本ADRで撤回）、backlog DRAFT-50
+- 関連: [ADR-0049](0049-library-query-record-and-filter-bar.md)（保存形・述語・評価・HTTP の契約を置換）、[ADR-0005](0005-tags-as-sole-attribute.md)（§3 を本ADRで改訂）、[ADR-0008](0008-persistence-topology-query-ownership-playback-ids.md)（core↔SQL の例外表を本ADRで改訂）、[ADR-0012](0012-library-axis-as-value-browse.md)（決定1・2を本ADRで改訂）、[ADR-0016](0016-view-axis-consolidation.md)（ビュー軸を本ADRで置き換え）、[ADR-0026](0026-value-list-as-global-entry.md)（3文を撤回し、値一覧の件数の意味を改訂。値一覧でチップと検索語を効かせない前提は ADR-0041 で廃止）、[ADR-0041](0041-library-sidebar-shell-navigation.md)（画面・URL・履歴）、[design-system.md](../design-system.md)（見送り案「軸レールの各軸に件数を出す」を本ADRで撤回）、backlog DRAFT-50
 
 ## 文脈
 
@@ -72,6 +72,8 @@ type Condition =
 
 `condition_json` に版は持たない。述語を足しても保存済みの行には影響しない。述語を変える・消すときは user migration で JSON を書き換える。
 
+> ADR-0049 で置換: `hasPrefix` は `tagUnder{path}` に、`played{withinDays}`・`added{withinDays}` は `added{op, days}` などの日付の述語に置き換わり、条件は欄の記録（`LibraryQuery`）になった。
+
 ### 述語の意味
 
 不明な値に対して何を返すかを含め、各述語の意味を次の表に固定する。core と SQL はこの表に従い、契約テストはこの表の境界を必ず踏む。
@@ -103,6 +105,8 @@ type Condition =
 スマートフォルダーの ID、`view`、`tags`・`tagOp`・`q` はアダプタに渡さない。`ids`（スキャン記録の絞り込み）は保存されない一時的な集合なので、述語にせず別の引数で残す。
 
 チップは常に AND で効く。チップの OR（`tagOp`）は廃止し、HTTP 契約からも外す。OR を送ってきたリクエストは受け付けない（黙って AND として扱わない）。OR は保存した条件の `or` で表す。
+
+> ADR-0049 で置換: 木を作るのは `buildEffectiveCondition` ではなく、shared の `queryToCondition` 1か所（検索条件と選んだ値から作る）。
 
 スマートフォルダーの条件・選択中のグループの値・チップ・検索語から1本の木を作るのは、shared の `buildEffectiveCondition` 1か所にする。サーバーの評価と、クライアントの「検索を保存」「上書き」が同じ関数を通る。
 
@@ -213,6 +217,8 @@ ID で扱いを分けるのは「すべて」だけである。アイコンも I
 
 ### 保存先
 
+> ADR-0049 で置換: 保存形は `condition_json` ではなく `query_json`（欄の記録）で、`sort_fixed` を持つ。
+
 `smart_folders` を作り直す。
 
 ```
@@ -250,6 +256,8 @@ sqlite3 "%LOCALAPPDATA%\mimimilli\db\user.sqlite" "DELETE FROM smart_folders WHE
 [design-system.md](../design-system.md) の見送り案「軸レールの各軸に件数を出す」は撤回する。見送りの理由のうち「値の個数か作品数か区別できない」はグループ分けのスマートフォルダーに件数を出さないことで、「全件集計が走る」は1往復の集計とベンチで答える。
 
 ### HTTP の契約
+
+> ADR-0049 で置換: `GET /smart-folders/:id/works` と `/groups` は、検索条件を本文で受ける `POST /library/works`・`work-ids`・`groups` になった。
 
 アダプタの口の外側（`/api/smart-folders` 以下）を次の形にする。読み取りは GET、本文の要求型は shared に置き、client と server が同じ型を通す。
 
