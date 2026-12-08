@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AnimatePresence } from "motion/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DialogLayer from "../../src/shared/ui/dialog/DialogLayer";
+import { closeOpenLayers } from "../../src/shared/ui/layer/closeOpenLayers";
 import { hasDialogLayer } from "../../src/shared/ui/layer/layerDom";
 import userEvent from "@testing-library/user-event";
 import {
@@ -83,7 +84,7 @@ describe("DialogLayer", () => {
     popover.remove();
   });
 
-  it("Esc で閉じない層が背後にあっても、待ち続けずにダイアログを描く", async () => {
+  it("Esc で閉じない層が背後にあると、closeOpenLayers は待ち続けずに投げる", async () => {
     const stubborn = document.createElement("div");
     stubborn.setAttribute("data-scope", "popover");
     stubborn.setAttribute("data-part", "content");
@@ -92,10 +93,8 @@ describe("DialogLayer", () => {
     const escapes = vi.fn();
     stubborn.addEventListener("keydown", escapes);
 
-    render(<Toggle />);
-
-    expect(await screen.findByRole("dialog", { name: "親" })).toBeInTheDocument();
-    expect(escapes).toHaveBeenCalled();
+    await expect(closeOpenLayers()).rejects.toThrow("残り1層");
+    expect(escapes).toHaveBeenCalledTimes(3);
     stubborn.remove();
   });
 
