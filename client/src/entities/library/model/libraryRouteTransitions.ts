@@ -164,7 +164,9 @@ export function setLibraryQuery(
   const normalized = tryNormalizeQuery(next);
   if (!normalized.ok) return null;
   const query = storedQuery(baseQuery, normalized.query);
-  if (sameStored(route.library.query, query)) return null;
+  if (sameStored(route.library.query, query) && route.mode === "library" && route.layer === null) {
+    return null;
+  }
   // 打鍵（replace）は選択中の作品を動かさない。チップの操作（push）は選択を外す
   const selected = history === "replace" ? {} : { selectedWorkId: null };
   return {

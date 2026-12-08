@@ -389,6 +389,18 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     expect(lib(store).folderId).toBe("fav");
   });
 
+  it("setLibraryQueryAtom: 作品ページから、保持中と同じ条件を渡すとライブラリへ移る", () => {
+    const query = tagsQuery(["cv/藤田茜"]);
+    const store = createStore();
+    seedLibraryRoute(store, { folderId: "fav", query });
+    seedAppMode(store, { workPage: "work-1" });
+
+    store.set(setLibraryQueryAtom, saved("fav"), query, "push");
+
+    expect(store.get(appRouteAtom).mode).toBe("library");
+    expect(lib(store).query).toEqual(query);
+  });
+
   it("addLibraryTagAtom: 含むタグがすでにあるときは何もしない（解除しない・履歴も積まない）", () => {
     const store = setup({ query: tagsQuery(["cv/藤田茜"]), selectedWorkId: "work-1" });
     clearPendingOps(store);
