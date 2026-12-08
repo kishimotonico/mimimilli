@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createListCollection, Listbox } from "@ark-ui/react/listbox";
 import { useSetAtom } from "jotai";
+import { useIsPresent } from "motion/react";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { useLibraryActions } from "../../../entities/library/model/libraryNavigationHooks";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
@@ -25,7 +26,12 @@ interface CommandPaletteProps {
  * Ctrl+K のパレット（ADR-0049）。ビュー・タグ・作品へ移り、今の一覧を語で絞る。
  * 候補は口の結果がそろってから1度に出し直し、そろうまでの Enter は待って新しい先頭を開く。変換中のキーは何もしない。
  */
-export default function CommandPalette({ onClose }: CommandPaletteProps) {
+export default function CommandPalette({ onClose: closeModal }: CommandPaletteProps) {
+  const pendingEnter = useRef<{ ctrl: boolean } | null>(null);
+  const onClose = () => {
+    pendingEnter.current = null;
+    closeModal();
+  };
   const actions = useLibraryActions();
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const toast = useToast();
@@ -86,13 +92,13 @@ export default function CommandPalette({ onClose }: CommandPaletteProps) {
     onClose();
   };
 
-  // 出し直しの待ち中の Enter は、そろってから新しい先頭を開く
-  const pendingEnter = useRef<{ ctrl: boolean } | null>(null);
+  // 出し直しの待ち中の Enter は、そろってから新しい先頭を開く。閉じたあと（退出中を含む）は開かない
+  const isPresent = useIsPresent();
   useEffect(() => {
     const pending = pendingEnter.current;
     if (pending === null || search.stale) return;
     pendingEnter.current = null;
-    run(firstRow(groups), pending.ctrl);
+    if (isPresent) run(firstRow(groups), pending.ctrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 差し替えが済んだときだけ
   }, [search.version, search.stale]);
 

@@ -306,6 +306,29 @@ describe("そろうまでの Enter", () => {
   });
 });
 
+describe("閉じたあとの保留中の Enter", () => {
+  it("更新待ちの間に Enter → Esc と押してから応答を返しても、遷移しない", async () => {
+    const held = gate();
+    const { store } = renderPalette({
+      lookup: async () => {
+        await held.promise;
+        return LOOKUP;
+      },
+    });
+    const user = userEvent.setup();
+    await user.type(await input(), "耳かき");
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(store.get(activeModalAtom)).toBeNull());
+
+    held.release();
+    await act(async () => {});
+
+    expect(routeOf(store).folderId).toBe("fav");
+    expect(pendingWrites(store)).toEqual([]);
+  });
+});
+
 describe("一覧を絞る", () => {
   it("「耳かき -雨」で、保持しているライブラリのキーワードを置き換える（履歴を1つ積む）", async () => {
     const { store } = renderPalette({ folderId: "fav" });
