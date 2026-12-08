@@ -72,7 +72,7 @@ type Condition =
 
 `condition_json` に版は持たない。述語を足しても保存済みの行には影響しない。述語を変える・消すときは user migration で JSON を書き換える。
 
-> ADR-0049 で置換: `hasPrefix` は `tagUnder{path}` に、`played{withinDays}`・`added{withinDays}` は `added{op, days}` などの日付の述語に置き換わり、条件は欄の記録（`LibraryQuery`）になった。
+> ADR-0049 で置換: `hasPrefix` は `tagUnder{path}` に、`played{withinDays}`・`added{withinDays}` は `added{op, days}`・`played{op, days}` の日付の述語に置き換わり、条件は欄の記録（`LibraryQuery`）になった。
 
 ### 述語の意味
 
