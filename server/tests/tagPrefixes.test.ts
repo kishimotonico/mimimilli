@@ -269,7 +269,7 @@ async function sourceRevisionOf(harness: ContractHarness, workId: string): Promi
 }
 
 // 生の（空白混じり・大文字小文字混在の）タグ文字列の正規化は、adapter の内部ではなく
-// HTTP 境界（workSourcePatchSchema + normalizeTags）で行う。実際にその境界を通す。
+// HTTP 境界（workSourcePatchSchema の tagSchema）で行う。実際にその境界を通す。
 contract("PATCH /api/works/:id: タグを正規化して保存する", async (harness) => {
   const id = harness.workId("a");
   const patched = await harness.send("PATCH", `/api/works/${id}`, {
