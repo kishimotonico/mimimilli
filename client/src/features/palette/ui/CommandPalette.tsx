@@ -26,12 +26,7 @@ interface CommandPaletteProps {
  * Ctrl+K のパレット（ADR-0049）。ビュー・タグ・作品へ移り、今の一覧を語で絞る。
  * 候補は口の結果がそろってから1度に出し直し、そろうまでの Enter は待って新しい先頭を開く。変換中のキーは何もしない。
  */
-export default function CommandPalette({ onClose: closeModal }: CommandPaletteProps) {
-  const pendingEnter = useRef<{ ctrl: boolean } | null>(null);
-  const onClose = () => {
-    pendingEnter.current = null;
-    closeModal();
-  };
+export default function CommandPalette({ onClose }: CommandPaletteProps) {
   const actions = useLibraryActions();
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const toast = useToast();
@@ -93,6 +88,7 @@ export default function CommandPalette({ onClose: closeModal }: CommandPalettePr
   };
 
   // 出し直しの待ち中の Enter は、そろってから新しい先頭を開く。閉じたあと（退出中を含む）は開かない
+  const pendingEnter = useRef<{ ctrl: boolean } | null>(null);
   const isPresent = useIsPresent();
   useEffect(() => {
     const pending = pendingEnter.current;
