@@ -123,8 +123,7 @@ const keywordSchema = z
     }
     return kept.length === 0 ? null : kept;
   })
-  .nullable()
-  .transform((terms) => terms ?? null);
+  .nullable();
 
 const tagTermSchema = z.union([
   z.strictObject({
@@ -182,8 +181,7 @@ const durationSchema = z
     const minMin = d.minMin === 0 ? null : d.minMin;
     return minMin === null && d.maxMin === null ? null : { minMin, maxMin: d.maxMin };
   })
-  .nullable()
-  .transform((d) => d ?? null);
+  .nullable();
 
 // ── 欄の定義の表 ─────────────────────────────────────────────
 
