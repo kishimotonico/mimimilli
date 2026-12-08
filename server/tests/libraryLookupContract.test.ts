@@ -17,6 +17,7 @@ const contract = defineContract({
       dlsiteApplied: { rjCode: "RJ01088120", appliedTags: [] },
     },
     { key: "kana", title: "ひらがなみみかき", tags: [] },
+    { key: "wild", title: "途中がワイルドカード", tags: ["wild/*/part"] },
     {
       key: "limits",
       title: "タグ上限",
@@ -118,6 +119,11 @@ contract(
     assert.equal((await lookup(harness, "cv/霧島レイ")).under, null);
   },
 );
+
+contract("途中の段が * のタグの祖先 wild/* は under にならない", async (harness) => {
+  assert.equal((await lookup(harness, "wild/*")).under, null);
+  assert.deepEqual((await lookup(harness, "wild")).under, { path: "wild", count: 1 });
+});
 
 contract("何にも当たらない語は空の候補を返す", async (harness) => {
   assert.deepEqual(await lookup(harness, "存在しない語zzz"), { under: null, tags: [], works: [] });

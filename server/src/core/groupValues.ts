@@ -1,5 +1,5 @@
 // グループ分けの値一覧（件数・総時間・代表カバー）の集計。
-import { compareUtf8Bytes, japaneseSortKey, parseTag } from "@mimimilli/shared";
+import { compareUtf8Bytes, japaneseSortKey, normalizeTagPath, parseTag } from "@mimimilli/shared";
 import type {
   GroupValueItem,
   GroupBy,
@@ -53,14 +53,19 @@ export function buildGroupValues(
   return sortGroupValues(groupValueItems(groupBy, membersByValue), groupSort);
 }
 
-/** 祖先のパス（tag `a/b/c` なら `a`・`a/b`）ごとに、配下のタグを1つでも持つ作品を1回だけ数える。パスの UTF-8 バイト順 */
+/**
+ * 祖先のパス（tag `a/b/c` なら `a`・`a/b`）ごとに、配下のタグを1つでも持つ作品を1回だけ数える。パスの UTF-8 バイト順。
+ * パターンの記法と衝突する祖先（最後の段が `*`）は、パスとして使えないので数えない
+ */
 export function buildPathCounts(tagsPerWork: Iterable<readonly string[]>): PathCount[] {
   const counts = new Map<string, number>();
   for (const tags of tagsPerWork) {
     const paths = new Set<string>();
     for (const tag of tags) {
-      for (let i = tag.indexOf("/"); i >= 0; i = tag.indexOf("/", i + 1))
-        paths.add(tag.slice(0, i));
+      for (let i = tag.indexOf("/"); i >= 0; i = tag.indexOf("/", i + 1)) {
+        const path = tag.slice(0, i);
+        if (normalizeTagPath(path) !== null) paths.add(path);
+      }
     }
     for (const path of paths) counts.set(path, (counts.get(path) ?? 0) + 1);
   }
