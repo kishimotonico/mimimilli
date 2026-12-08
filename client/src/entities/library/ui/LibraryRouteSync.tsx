@@ -8,25 +8,26 @@ import type { LibraryViewState } from "../model/libraryViewState";
 import { syncLibraryRouteAtom } from "../model/navigationActions";
 
 interface RouteSync {
-  /** 表示中のビューが次へ渡す並び。folders が揃うまでは null */
-  carryOut: SortId | null;
+  /** 表示中のビューが次へ渡す並び */
+  carryOut: SortId;
   /** route が持っている引き継いだ並び */
-  carriedSort: SortId | null;
-  /** 定義の検索条件。route の検索条件が同じなら null に戻す。folders が揃うまでは null */
-  savedQuery: LibraryQuery | null;
+  carriedSort: SortId;
+  /** 定義の検索条件。route の検索条件が同じなら null に戻す */
+  savedQuery: LibraryQuery;
   /** route が検索条件を持つが、定義の検索条件と同じ */
   queryRedundant: boolean;
   /** 最後に使った並びとして残す並び。作品一覧で固定でないときだけ持つ */
   lastSort: SortId | null;
 }
 
-const NOT_READY: RouteSync = {
+/** folders が揃うまでの値 */
+const NOT_READY = {
   carryOut: null,
   carriedSort: null,
   savedQuery: null,
   queryRedundant: false,
   lastSort: null,
-};
+} as const;
 
 function selectRouteSync(state: LibraryViewState): RouteSync | null {
   if (state.foldersStatus !== "ready") return null;

@@ -7,14 +7,7 @@ import {
   metaDlsiteStateSchema,
 } from "./dlsite.ts";
 import { normalizedTagArraySchema } from "./tagNormalize.ts";
-import {
-  dedupeTags,
-  normalizeTags,
-  resumeSchema,
-  tagSchema,
-  urlEntrySchema,
-  workListItemSchema,
-} from "./work.ts";
+import { dedupeTags, resumeSchema, tagSchema, urlEntrySchema, workListItemSchema } from "./work.ts";
 import { rjCodeFormatSchema } from "./dlsite.ts";
 import { workspacePathSchema } from "./media.ts";
 
@@ -105,9 +98,7 @@ export type WorkProjectionBody = z.infer<typeof workProjectionBodySchema>;
 
 // ── 作品正本の部分更新（PATCH /api/works/:id）────────────────
 
-const workSourceTagsSchema = z
-  .array(tagSchema)
-  .transform((tags) => dedupeTags(normalizeTags(tags)));
+const workSourceTagsSchema = z.array(tagSchema).transform((tags) => dedupeTags(tags));
 
 export const workSourcePatchSchema = z
   .object({
@@ -215,7 +206,7 @@ export const workCreateBodySchema = z.object({
   tags: z
     .array(tagSchema)
     .default([])
-    .transform((tags) => dedupeTags(normalizeTags(tags))),
+    .transform((tags) => dedupeTags(tags)),
   /** 空文字はRJコードなし */
   rjCode: z.union([z.literal(""), rjCodeFormatSchema]),
   applyCover: z.boolean(),

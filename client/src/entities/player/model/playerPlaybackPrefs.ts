@@ -33,13 +33,9 @@ export function parsePlayerPlaybackPrefs(value: unknown): PlayerPlaybackPrefs {
 export function loadPlayerPlaybackPrefs(
   storage: PlayerPlaybackStorage = localStorage,
 ): PlayerPlaybackPrefs {
-  try {
-    const raw = storage.getItem(PLAYER_PLAYBACK_PREFS_KEY);
-    if (raw === null) return PLAYER_PLAYBACK_PREFS_INITIAL;
-    return parsePlayerPlaybackPrefs(JSON.parse(raw));
-  } catch {
-    return PLAYER_PLAYBACK_PREFS_INITIAL;
-  }
+  const raw = storage.getItem(PLAYER_PLAYBACK_PREFS_KEY);
+  if (raw === null) return PLAYER_PLAYBACK_PREFS_INITIAL;
+  return parsePlayerPlaybackPrefs(JSON.parse(raw));
 }
 
 export function savePlayerPlaybackPrefs(

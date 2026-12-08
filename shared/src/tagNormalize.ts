@@ -187,7 +187,7 @@ export function dedupeTags(tags: Iterable<NormalizedTag>): NormalizedTag[] {
 /** HTTP 書き込み境界用。tagSchema で検証し正規形へ変換してから重複を除く。 */
 export const normalizedTagInputArraySchema = z
   .array(tagSchema)
-  .transform((tags) => dedupeTags(normalizeTags(tags)));
+  .transform((tags) => dedupeTags(tags));
 
 /**
  * タグのパターン `path/*` の path。最初の段は normalizeTag と同じく trim して小文字、

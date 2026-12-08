@@ -8,7 +8,6 @@ import {
   workBulkBookmarkBodySchema,
   workBulkIdsBodySchema,
   workBulkTagBodySchema,
-  normalizeTag,
   playHistorySchema,
   resumeBodySchema,
   tagSchema,
@@ -42,9 +41,7 @@ function parseWorkTagPath(c: {
   }
   const parsed = tagSchema.safeParse(decoded);
   if (!parsed.success) invalidRequest(parsed.error.issues[0]?.message ?? "タグが不正です");
-  const normalized = normalizeTag(parsed.data);
-  if (normalized === null) invalidRequest("空になるタグは登録できません");
-  return normalized;
+  return parsed.data;
 }
 
 /** タグの検証エラーは、スキーマが返す文言（登録できない理由）をそのまま返す */

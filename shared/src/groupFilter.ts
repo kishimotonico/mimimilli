@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prefixSchema, type Predicate } from "./condition.ts";
 import type { GroupSortId } from "./library.ts";
 import { isYearValue } from "./dateValue.ts";
-import { normalizeTag, tagSchema, type NormalizedTag } from "./tagNormalize.ts";
+import { tagSchema, type NormalizedTag } from "./tagNormalize.ts";
 
 export const groupBySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("prefix"), prefix: prefixSchema }),
@@ -50,7 +50,7 @@ export function normalizeGroupValue(by: GroupBy, value: string): string | null {
 
 function normalizedRealTag(tag: string): NormalizedTag | null {
   const parsed = tagSchema.safeParse(tag);
-  return parsed.success ? normalizeTag(parsed.data) : null;
+  return parsed.success ? parsed.data : null;
 }
 
 type GroupPredicate = Extract<Predicate, { type: "tag" | "addedYear" }>;

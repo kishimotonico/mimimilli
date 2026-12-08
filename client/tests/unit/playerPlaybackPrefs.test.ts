@@ -57,8 +57,8 @@ describe("load/savePlayerPlaybackPrefs", () => {
     expect(loadPlayerPlaybackPrefs(memoryStorage())).toEqual(PLAYER_PLAYBACK_PREFS_INITIAL);
   });
 
-  it("不正JSONなら既定値を返す", () => {
-    const storage = memoryStorage({ [PLAYER_PLAYBACK_PREFS_KEY]: "{not-json" });
+  it("形が不正な値なら既定値を返す", () => {
+    const storage = memoryStorage({ [PLAYER_PLAYBACK_PREFS_KEY]: '"not-prefs"' });
     expect(loadPlayerPlaybackPrefs(storage)).toEqual(PLAYER_PLAYBACK_PREFS_INITIAL);
   });
 

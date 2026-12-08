@@ -7,7 +7,7 @@ export interface YearBucket {
   startIso: string;
 }
 
-/** 古い順。最古の追加日の年から最新の追加日の年まで、間の年も含めて返す。addedAt は登録時刻（現在時刻）なので年の範囲は丸めない */
+/** 古い順。最古の追加日の年から最新の追加日の年まで、間の年も含めて返す */
 export function yearBuckets(
   minAddedAt: string,
   maxAddedAt: string,
