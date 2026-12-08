@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { LibraryQuery, TagPrefix, TagTerm } from "@mimimilli/shared";
+import type { TagPrefix, TagTerm } from "@mimimilli/shared";
 import { samePrefixRows } from "../../../entities/library/model/tagCandidates";
 import { removeChip, type QueryChip } from "../../../entities/library/queryChips";
 import type { TagSide } from "../../../entities/library/model/queryEdits";
@@ -12,7 +12,7 @@ import {
 } from "../../../shared/ui/popover/MotionPopover";
 import { popoverListItemClass } from "../../../shared/ui/popover/popoverStyles";
 import TagText from "../../../shared/ui/TagText";
-import { useGroupsResponseQuery } from "../model/useGroupValuesQuery";
+import { useGroupsResponseQuery, type GroupValueScope } from "../model/useGroupValuesQuery";
 
 /** タグの文字列は省いて出す（16em の幅に収まる字数） */
 const TAG_MAX_CHARS = 24;
@@ -24,8 +24,8 @@ interface TagChipProps {
   side: TagSide;
   modified: boolean;
   tagPrefixes: TagPrefix[];
-  query: LibraryQuery;
-  definition: LibraryQuery;
+  /** 置き換え候補を数える母集団。検索条件は、置き換えるチップだけを外したものに差し替えて使う */
+  scope: GroupValueScope;
   onRemove: () => void;
   onReplace: (from: { side: TagSide; term: TagTerm }, to: TagTerm) => void;
 }
@@ -37,14 +37,13 @@ export default function TagChip({
   side,
   modified,
   tagPrefixes,
-  query,
-  definition,
+  scope,
   onRemove,
   onReplace,
 }: TagChipProps) {
   const triggerId = useId();
   const [open, setOpen] = useState(false);
-  const [scopeQuery, setScopeQuery] = useState(query);
+  const [scopeQuery, setScopeQuery] = useState(scope.query);
   const text = term.kind === "tag" ? term.tag : `${term.path}/*`;
   const popover = useMotionPopover({
     open,
@@ -74,7 +73,7 @@ export default function TagChip({
       controls: popover.contentId,
       label: `${text}（同じ prefix のタグへ置き換える）`,
       onClick: () => {
-        setScopeQuery(removeChip(query, chip));
+        setScopeQuery(removeChip(scope.query, chip));
         setOpen((current) => !current);
       },
     },
@@ -97,8 +96,7 @@ export default function TagChip({
         >
           <SamePrefixList
             term={term}
-            scopeQuery={scopeQuery}
-            definition={definition}
+            scope={{ ...scope, query: scopeQuery }}
             tagPrefixes={tagPrefixes}
             onPick={(to) => {
               popover.closeAndReturn();
@@ -113,22 +111,16 @@ export default function TagChip({
 
 function SamePrefixList({
   term,
-  scopeQuery,
-  definition,
+  scope,
   tagPrefixes,
   onPick,
 }: {
   term: TagTerm;
-  scopeQuery: LibraryQuery;
-  definition: LibraryQuery;
+  scope: GroupValueScope;
   tagPrefixes: TagPrefix[];
   onPick: (to: TagTerm) => void;
 }) {
-  const response = useGroupsResponseQuery(
-    TAG_GROUP_BY,
-    { query: scopeQuery, definition },
-    "count-desc",
-  );
+  const response = useGroupsResponseQuery(TAG_GROUP_BY, scope, "count-desc");
   const rows = useMemo(
     () =>
       response.data ? samePrefixRows(term, response.data.items, response.data.paths ?? []) : [],

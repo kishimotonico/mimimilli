@@ -106,6 +106,25 @@ describe("FilterChipBand のチップ", () => {
     );
   });
 
+  it("選んでいるグループの値を、置き換え候補の取得にも渡す", async () => {
+    api = mockApi({
+      "POST /api/library/groups": { items: [tagItem("cv/霧島レイ", 9)], paths: [] },
+    });
+    renderFilterChipBand(undefined, {
+      groupValueScope: {
+        query: { ...EMPTY_QUERY, bookmarked: true },
+        definition: EMPTY_QUERY,
+        group: { by: { kind: "prefix", prefix: "circle" }, value: "月白製作所" },
+      },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: /^cv\/藤田茜（同じ prefix/ }));
+
+    await screen.findByRole("button", { name: /cv \/ 霧島レイ/ });
+    const [request] = api.requestsTo("POST /api/library/groups");
+    expect(request!.body).toMatchObject({ group: { value: "月白製作所" } });
+  });
+
   it("NOT のチップのポップオーバーも、置き換え元の側（none）を渡す", async () => {
     const onReplaceTag = vi.fn();
     api = mockApi({

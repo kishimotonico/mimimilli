@@ -64,6 +64,8 @@ interface QueryChipViewProps {
   chip: QueryChip;
   query: LibraryQuery;
   savedQuery: LibraryQuery;
+  /** タグの置き換え候補を数える母集団 */
+  scope: GroupValueScope;
   tagPrefixes: TagPrefix[];
   onRemove: () => void;
   onReplaceTag: FilterChipBandProps["onReplaceTag"];
@@ -73,6 +75,7 @@ function QueryChipView({
   chip,
   query,
   savedQuery,
+  scope,
   tagPrefixes,
   onRemove,
   onReplaceTag,
@@ -86,8 +89,7 @@ function QueryChipView({
         side={chip.side}
         modified={modified}
         tagPrefixes={tagPrefixes}
-        query={query}
-        definition={savedQuery}
+        scope={scope}
         onRemove={onRemove}
         onReplace={onReplaceTag}
       />
@@ -315,6 +317,11 @@ export default function FilterChipBand({
   save,
 }: FilterChipBandProps) {
   const chips = queryChips(query);
+  const chipScope: GroupValueScope = {
+    query,
+    definition: savedQuery,
+    group: groupValueScope?.group,
+  };
   const known = useMemo(() => [...query.tags.all, ...query.tags.none], [query.tags]);
   const isValueListPane = valueList !== undefined;
   const selectedCount = selection && selection.count >= 2 ? selection.count : null;
@@ -373,6 +380,7 @@ export default function FilterChipBand({
           chip={chip}
           query={query}
           savedQuery={savedQuery}
+          scope={chipScope}
           tagPrefixes={tagPrefixes}
           onRemove={() => onRemoveChip(chip)}
           onReplaceTag={onReplaceTag}

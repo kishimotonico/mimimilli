@@ -116,6 +116,7 @@ export default function QueryForm({
   const tagChips = queryChips(query).filter(
     (chip): chip is typeof chip & { field: "tags" } => chip.field === "tags",
   );
+  const tagScope = { query, definition: savedQuery, group };
   const placed = new Set([
     ...query.tags.all.map((term) => `all:${termKeyOf(term)}`),
     ...query.tags.none.map((term) => `none:${termKeyOf(term)}`),
@@ -158,15 +159,14 @@ export default function QueryForm({
               side={chip.side}
               modified={false}
               tagPrefixes={tagPrefixes}
-              query={query}
-              definition={savedQuery}
+              scope={tagScope}
               onRemove={() => setTags(tryNormalizeQuery(removeChip(query, chip)))}
               onReplace={(from, to) => setTags(replaceTagTerm(query, from, to))}
             />
           ))}
           <AddTagButton
             tagPrefixes={tagPrefixes}
-            scope={{ query, definition: savedQuery, group }}
+            scope={tagScope}
             placed={placed}
             known={[...query.tags.all, ...query.tags.none]}
             onPlace={(term, side) => setTags(placeTagTerm(query, term, side))}
