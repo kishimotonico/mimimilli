@@ -56,11 +56,6 @@ function renderFilterChipBand(
             bookmarked: true,
             duration: { minMin: 20, maxMin: null },
           }}
-          groupValueScope={{
-            query: { ...EMPTY_QUERY, bookmarked: true },
-            definition: EMPTY_QUERY,
-            group: null,
-          }}
           onPlaceTag={() => {}}
           onReplaceTag={() => {}}
           onRemoveChip={() => {}}
@@ -111,10 +106,10 @@ describe("FilterChipBand のチップ", () => {
       "POST /api/library/groups": { items: [tagItem("cv/霧島レイ", 9)], paths: [] },
     });
     renderFilterChipBand(undefined, {
-      groupValueScope: {
-        query: { ...EMPTY_QUERY, bookmarked: true },
-        definition: EMPTY_QUERY,
-        group: { by: { kind: "prefix", prefix: "circle" }, value: "月白製作所" },
+      selectedValue: {
+        groupBy: { kind: "prefix", prefix: "circle" },
+        groupSort: "count-desc",
+        value: "月白製作所",
       },
     });
 
@@ -401,7 +396,6 @@ describe("FilterChipBand の保存の操作の畳み", () => {
             tagPrefixes={[]}
             savedQuery={EMPTY_QUERY}
             query={query}
-            groupValueScope={{ query, definition: EMPTY_QUERY, group: null }}
             onPlaceTag={() => {}}
             onReplaceTag={() => {}}
             onRemoveChip={() => {}}
@@ -512,10 +506,7 @@ describe("FilterChipBand の件数表示", () => {
 
 describe("値一覧ペイン表示中の件数ラベルと＋タグの扱い（ADR-0041）", () => {
   it("valueList指定時は絞り込み後件数の代わりにグループ分けの名前と件数を出す", () => {
-    renderFilterChipBand(undefined, {
-      valueList: { label: "CV", count: 12 },
-      groupValueScope: undefined,
-    });
+    renderFilterChipBand(undefined, { valueList: { label: "CV", count: 12 } });
     expect(screen.getByText("CV 12 件")).toBeInTheDocument();
     expect(screen.queryByText(/^\d+ 件$/)).toBeNull();
   });

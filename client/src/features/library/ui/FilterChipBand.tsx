@@ -35,9 +35,7 @@ export interface FilterChipBandProps {
   query: LibraryQuery;
   /** 開いている定義の検索条件。保存と違うチップを見分ける */
   savedQuery: LibraryQuery;
-  /** 「＋タグ」の候補を数える母集団（開いている一覧の今の検索条件・値） */
-  groupValueScope?: GroupValueScope;
-  /** 選んだグループの値。作品一覧のときだけ */
+  /** 選んだグループの値。作品一覧のときだけ。「＋タグ」とタグの置き換え候補は、この値の中で数える */
   selectedValue?: SelectedGroupValue;
   /** 条件のモーダル（「条件」のボタン）を開くための、今の一覧。無ければボタンを出さない */
   conditionsView?: ResolvedLibraryView;
@@ -305,7 +303,6 @@ export default function FilterChipBand({
   tagPrefixes,
   query,
   savedQuery,
-  groupValueScope,
   selectedValue,
   conditionsView,
   onPlaceTag,
@@ -317,10 +314,10 @@ export default function FilterChipBand({
   save,
 }: FilterChipBandProps) {
   const chips = queryChips(query);
-  const chipScope: GroupValueScope = {
+  const tagScope: GroupValueScope = {
     query,
     definition: savedQuery,
-    group: groupValueScope?.group,
+    group: selectedValue ? { by: selectedValue.groupBy, value: selectedValue.value } : null,
   };
   const known = useMemo(() => [...query.tags.all, ...query.tags.none], [query.tags]);
   const isValueListPane = valueList !== undefined;
@@ -380,22 +377,20 @@ export default function FilterChipBand({
           chip={chip}
           query={query}
           savedQuery={savedQuery}
-          scope={chipScope}
+          scope={tagScope}
           tagPrefixes={tagPrefixes}
           onRemove={() => onRemoveChip(chip)}
           onReplaceTag={onReplaceTag}
         />
       ))}
       <div className="mll-tagband__last" ref={lastRef}>
-        {groupValueScope && (
-          <AddTagButton
-            tagPrefixes={tagPrefixes}
-            scope={groupValueScope}
-            placed={placedKeys(query)}
-            known={known}
-            onPlace={onPlaceTag}
-          />
-        )}
+        <AddTagButton
+          tagPrefixes={tagPrefixes}
+          scope={tagScope}
+          placed={placedKeys(query)}
+          known={known}
+          onPlace={onPlaceTag}
+        />
         {conditionsView && (
           <button
             type="button"

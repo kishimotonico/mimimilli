@@ -82,14 +82,6 @@ function LibraryViewBody({
     tagPrefixes: supporting.tagPrefixes,
     query: view.query,
     savedQuery: view.folder.query,
-    groupValueScope: {
-      query: view.query,
-      definition: view.folder.query,
-      group:
-        view.kind === "works" && view.group !== null && view.groupBy !== null
-          ? { by: view.groupBy, value: view.group }
-          : null,
-    },
     selectedValue:
       view.kind === "works" && view.group !== null && view.groupBy !== null
         ? {
