@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { eq } from "drizzle-orm";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { createApp } from "../helpers/testApp.ts";
 import { Scanner } from "../../src/adapters/real/scanner.ts";
 import { createRealAdapter } from "../../src/adapters/real/index.ts";
@@ -12,6 +13,7 @@ import { tags, works } from "../../src/adapters/real/catalogSchema.ts";
 import { createWorkRepos, makeWork, upsertTestWork } from "../helpers/workTestUtils.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 import { nts } from "../helpers/tag.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 function seedCorruptedPair(
   catalog: ReturnType<typeof createWorkRepos>["catalog"],
@@ -83,7 +85,7 @@ test("条件の木の一覧は壊れた候補を除外して WorksPage を返す
       limit: 200,
     },
     "/library",
-    { now: Date.now() },
+    { now: Date.now(), timeZone: "UTC" },
   );
   assert.deepEqual(
     page.items.map((item) => item.id),
@@ -107,8 +109,12 @@ test("作品ID一覧は壊れた作品を一覧と同じく外し、並びも一
     const request = { condition, sort, seed: 3 };
     const page = query.queryWorksByCondition({ ...request, page: 1, limit: 200 }, "/library", {
       now: Date.now(),
+      timeZone: "UTC",
     });
-    const ids = query.queryWorkIdsByCondition(request, "/library", { now: Date.now() });
+    const ids = query.queryWorkIdsByCondition(request, "/library", {
+      now: Date.now(),
+      timeZone: "UTC",
+    });
     assert.deepEqual(
       ids.ids,
       page.items.map((item) => item.id),
@@ -130,7 +136,7 @@ test("診断のデータ不整合は作品一覧から外れる作品と同じ",
   const page = query.queryWorksByCondition(
     { condition: { type: "and", children: [] }, sort: "id-asc", page: 1, limit: 200 },
     "/library",
-    { now: Date.now() },
+    { now: Date.now(), timeZone: "UTC" },
   );
   assert.deepEqual(
     page.items.map((item) => item.id),
@@ -167,15 +173,15 @@ test("HTTP smart folder は壊れた作品を除外する", async () => {
   const folder = user.insertSmartFolder({
     id: "sf-00000000-0000-4000-8000-000000000001",
     name: "タグ一致",
-    condition: { type: "and", children: [{ type: "tag", tag: "cv/正常" }] },
-    sort: "id-asc",
+    query: { ...EMPTY_QUERY, tags: { all: [{ kind: "tag", tag: "cv/正常" as never }], none: [] } },
+    sort: { id: "id-asc", fixed: false },
     groupBy: null,
     groupSort: null,
     createdAt: "2026-07-19T00:00:00.000Z",
   })!;
   const adapter = fileAdapter(directory);
-  const app = createApp(adapter);
-  const res = await app.request(`/api/smart-folders/${folder.id}/works?sort=id-asc`);
+  const app = createApp(adapter, { timeZone: "UTC" });
+  const res = await app.request(...worksPost({ query: folder.query, sort: "id-asc" }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as {
     items: Array<{ id: string }>;
@@ -206,8 +212,8 @@ test("GET /api/works は不正な status の作品を除外し、診断のデー
   refreshIntegrity(db);
   user.setUserSetting("root_folder", "/library");
   const adapter = fileAdapter(directory);
-  const app = createApp(adapter);
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const app = createApp(adapter, { timeZone: "UTC" });
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as {
     items: Array<{ id: string }>;
@@ -235,7 +241,7 @@ test("データ不整合の作品名が文字列でなくても診断は読め�
   db.sqlite.run("UPDATE main.works SET title = X'00FF' WHERE id = ?", [badId]);
   refreshIntegrity(db);
   user.setUserSetting("root_folder", "/library");
-  const app = createApp(fileAdapter(directory));
+  const app = createApp(fileAdapter(directory), { timeZone: "UTC" });
   const res = await app.request("/api/scan/diagnostics");
   assert.equal(res.status, 200);
   assert.deepEqual((await res.json()).dataIntegrityWorks, [{ workId: badId, title: null }]);

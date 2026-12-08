@@ -55,7 +55,7 @@ for (const [error, status, code] of cases) {
     adapter.countMissingWorks = async () => {
       throw error;
     };
-    const app = createApp(adapter);
+    const app = createApp(adapter, { timeZone: "UTC" });
 
     const res = await app.request("/api/works/missing-count");
 
@@ -69,7 +69,7 @@ async function logLevelsOf(error: DomainError): Promise<string[]> {
   adapter.countMissingWorks = async () => {
     throw error;
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const levels: string[] = [];
   await captureLogs(
     async (records) => {
@@ -99,7 +99,7 @@ test("DomainError の cause は errno つきでログに出る", async () => {
       cause: Object.assign(new Error("denied"), { code: "EACCES" }),
     });
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await captureLogs(
     async (records) => {
       await app.request("/api/works/missing-count");
@@ -116,7 +116,7 @@ test("DomainError ではない例外は 500 internal で、本文に内部の文
   adapter.countMissingWorks = async () => {
     throw new Error("内部の事情");
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
 
   const res = await app.request("/api/works/missing-count");
 

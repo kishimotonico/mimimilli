@@ -7,13 +7,14 @@ import {
   toggleWork,
 } from "../../src/entities/library/workSelection";
 import { openFocusModeAtom } from "../../src/entities/navigation/model/appRouteStore";
-import { nt, nts } from "../helpers/tag";
+import { queryOf, tagTerm, tagsQuery, withKeywordText } from "../helpers/queries";
+import { changedQuery } from "../../src/entities/library/model/queryEdits";
+import { parseKeyword } from "@mimimilli/shared";
 import { clearPendingOps, pendingWrites, seedAppMode, seedLibraryRoute } from "../helpers/route";
 import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
 import { appRouteStore, appRouteAtom } from "../../src/entities/navigation/model/appRouteStore";
 import {
   addLibraryTagAtom,
-  clearLibraryTagsAtom,
   backToLibraryValueListAtom,
   correctLibraryWorkSelectionAtom,
   dropLibraryGroupAtom,
@@ -22,12 +23,13 @@ import {
   settleLibraryFolderAtom,
   openLibraryGroupValueAtom,
   openLibraryTagAtom,
-  removeLibraryTagAtom,
+  resetLibraryQueryAtom,
   reshuffleLibrarySeedAtom,
   searchLibraryInAllAtom,
   selectLibraryGroupValueAtom,
   selectLibraryWorksAtom,
-  setLibrarySearchQueryAtom,
+  narrowLibraryByKeywordAtom,
+  setLibraryQueryAtom,
   setLibraryGroupSortAtom,
   setLibrarySortAtom,
 } from "../../src/entities/library/model/navigationActions";
@@ -53,24 +55,30 @@ describe("開いているスマートフォルダーが消えたときの退避�
   const withoutAdded = folders.filter((folder) => folder.id !== "added");
 
   it("ライブラリでは履歴を積まずに置き換え、チップ・検索語は残す", () => {
-    const store = setup({ folderId: "added", q: "x", selectedTags: nts(["cv/a"]) });
+    const store = setup({ folderId: "added", query: queryOf({ tags: ["cv/a"], q: "x" }) });
     clearPendingOps(store);
 
     store.set(normalizeLibraryFolderAtom, withoutAdded);
 
-    expect(lib(store)).toMatchObject({ folderId: "all", q: "x", selectedTags: ["cv/a"] });
+    expect(lib(store)).toMatchObject({
+      folderId: "all",
+      query: queryOf({ tags: ["cv/a"], q: "x" }),
+    });
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
 
   it("作品ページでは画面を保ったまま、保持しているライブラリの folderId を置き換える", () => {
     const store = createStore();
-    seedLibraryRoute(store, { folderId: "added", q: "x", selectedTags: nts(["cv/a"]) });
+    seedLibraryRoute(store, { folderId: "added", query: queryOf({ tags: ["cv/a"], q: "x" }) });
     seedAppMode(store, { workPage: "work-1" });
     clearPendingOps(store);
 
     store.set(normalizeLibraryFolderAtom, withoutAdded);
 
-    expect(lib(store)).toMatchObject({ folderId: "all", q: "x", selectedTags: ["cv/a"] });
+    expect(lib(store)).toMatchObject({
+      folderId: "all",
+      query: queryOf({ tags: ["cv/a"], q: "x" }),
+    });
     expect(store.get(appRouteAtom)).toMatchObject({ mode: "workPage", workId: "work-1" });
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
@@ -82,8 +90,7 @@ describe("グループ分けを変えた保存の補正（dropLibraryGroupAtom�
       folderId: "by-cv",
       group: "藤田茜",
       groupSort: "name-asc",
-      selectedTags: nts(["ASMR"]),
-      q: "x",
+      query: queryOf({ tags: ["ASMR"], q: "x" }),
       sort: "title-asc",
       seed: 5,
     });
@@ -97,8 +104,7 @@ describe("グループ分けを変えた保存の補正（dropLibraryGroupAtom�
     expect(lib(store)).toMatchObject({
       group: null,
       groupSort: null,
-      selectedTags: ["ASMR"],
-      q: "x",
+      query: queryOf({ tags: ["ASMR"], q: "x" }),
       sort: "title-asc",
       seed: 5,
     });
@@ -111,8 +117,7 @@ describe("サイドバーからの入り直し（openLibraryFolderAtom）", () =
     const store = setup({
       folderId: "by-cv",
       group: "藤田茜",
-      selectedTags: nts(["cv/藤田茜"]),
-      q: "藤田",
+      query: queryOf({ tags: ["cv/藤田茜"], q: "藤田" }),
       selectedWorkId: "work-1",
       sort: "title-asc",
       seed: 1,
@@ -123,8 +128,7 @@ describe("サイドバーからの入り直し（openLibraryFolderAtom）", () =
     expect(lib(store)).toMatchObject({
       folderId: "fav",
       group: null,
-      selectedTags: [],
-      q: "",
+      query: null,
       selectedWorkId: null,
       sort: null,
     });
@@ -142,15 +146,14 @@ describe("サイドバーからの入り直し（openLibraryFolderAtom）", () =
   });
 
   it("グループの値のクイックオーバーレイから入ると、その値の作品一覧へ今の並びを捨てて入る", () => {
-    const store = setup({ sort: "title-asc", selectedTags: nts(["ASMR"]), q: "x" });
+    const store = setup({ sort: "title-asc", query: queryOf({ tags: ["ASMR"], q: "x" }) });
 
     store.set(openLibraryGroupValueAtom, "by-cv", "藤田茜");
 
     expect(lib(store)).toMatchObject({
       folderId: "by-cv",
       group: "藤田茜",
-      selectedTags: [],
-      q: "",
+      query: null,
       sort: null,
     });
   });
@@ -158,13 +161,16 @@ describe("サイドバーからの入り直し（openLibraryFolderAtom）", () =
 
 describe("route の正規化（normalizeLibraryFolderAtom）", () => {
   it("存在しないスマートフォルダーは「すべて」へ。グループ分けの無いフォルダーの group は落とす", () => {
-    const gone = setup({ folderId: "sf-gone", group: "x", selectedTags: nts(["ASMR"]), q: "a" });
+    const gone = setup({
+      folderId: "sf-gone",
+      group: "x",
+      query: queryOf({ tags: ["ASMR"], q: "a" }),
+    });
     setNormalized(gone);
     expect(lib(gone)).toMatchObject({
       folderId: "all",
       group: null,
-      selectedTags: ["ASMR"],
-      q: "a",
+      query: queryOf({ tags: ["ASMR"], q: "a" }),
     });
 
     const ungrouped = setup({ folderId: "fav", group: "x" });
@@ -177,9 +183,18 @@ describe("route の正規化（normalizeLibraryFolderAtom）", () => {
       ...folders,
       buildSmartFolder({ id: "by-year", groupBy: { kind: "addedYear" } }),
     ];
-    const invalid = setup({ folderId: "by-year", group: "藤田茜", q: "a", sort: "title-asc" });
+    const invalid = setup({
+      folderId: "by-year",
+      group: "藤田茜",
+      query: queryOf({ q: "a" }),
+      sort: "title-asc",
+    });
     invalid.set(normalizeLibraryFolderAtom, byYear);
-    expect(lib(invalid)).toMatchObject({ group: null, q: "a", sort: "title-asc" });
+    expect(lib(invalid)).toMatchObject({
+      group: null,
+      query: queryOf({ q: "a" }),
+      sort: "title-asc",
+    });
 
     const valid = setup({ folderId: "by-year", group: "2024" });
     valid.set(normalizeLibraryFolderAtom, byYear);
@@ -206,8 +221,7 @@ describe("グループの値の選択（selectLibraryGroupValueAtom）", () => {
     const store = setup({
       folderId: "by-cv",
       group: null,
-      selectedTags: nts(["ASMR"]),
-      q: "x",
+      query: queryOf({ tags: ["ASMR"], q: "x" }),
       sort: "title-asc",
       seed: 5,
     });
@@ -216,8 +230,7 @@ describe("グループの値の選択（selectLibraryGroupValueAtom）", () => {
 
     expect(lib(store)).toMatchObject({
       group: "藤田茜",
-      selectedTags: ["ASMR"],
-      q: "x",
+      query: queryOf({ tags: ["ASMR"], q: "x" }),
       sort: "title-asc",
       seed: 5,
     });
@@ -227,8 +240,7 @@ describe("グループの値の選択（selectLibraryGroupValueAtom）", () => {
     const store = setup({
       folderId: "by-cv",
       group: "藤田茜",
-      selectedTags: nts(["ASMR"]),
-      q: "x",
+      query: queryOf({ tags: ["ASMR"], q: "x" }),
       selectedWorkId: "work-1",
     });
 
@@ -236,8 +248,7 @@ describe("グループの値の選択（selectLibraryGroupValueAtom）", () => {
 
     expect(lib(store)).toMatchObject({
       group: "霧島レイ",
-      selectedTags: ["ASMR"],
-      q: "x",
+      query: queryOf({ tags: ["ASMR"], q: "x" }),
       selectedWorkId: null,
     });
   });
@@ -257,8 +268,7 @@ describe("値一覧へ戻る（backToLibraryValueListAtom）", () => {
     const store = setup({
       folderId: "by-cv",
       group: "藤田茜",
-      selectedTags: nts(["ASMR"]),
-      q: "x",
+      query: queryOf({ tags: ["ASMR"], q: "x" }),
       sort: "title-asc",
       selectedWorkId: "work-1",
     });
@@ -268,8 +278,7 @@ describe("値一覧へ戻る（backToLibraryValueListAtom）", () => {
     expect(lib(store)).toMatchObject({
       folderId: "by-cv",
       group: null,
-      selectedTags: ["ASMR"],
-      q: "x",
+      query: queryOf({ tags: ["ASMR"], q: "x" }),
       sort: "title-asc",
       selectedWorkId: null,
     });
@@ -286,22 +295,22 @@ describe("値一覧へ戻る（backToLibraryValueListAtom）", () => {
 });
 
 describe("タグの行き先（ADR-0041 の表）", () => {
-  it("openLibraryTagAtom: どの場所からでも「すべて」＋そのタグ。他のチップ・検索語・グループは置き換える", () => {
+  const saved = (id: string) => folders.find((folder) => folder.id === id)!.query;
+
+  it("openLibraryTagAtom: どの場所からでも「すべて」＋そのタグ。他の検索条件・グループは置き換える", () => {
     const store = setup({
       folderId: "by-cv",
       group: "藤田茜",
-      selectedTags: nts(["サークル/月白製作所"]),
-      q: "x",
+      query: queryOf({ tags: ["サークル/月白製作所"], q: "x" }),
       sort: "title-asc",
     });
 
-    store.set(openLibraryTagAtom, nt("cv/霧島レイ"));
+    store.set(openLibraryTagAtom, tagTerm("cv/霧島レイ"));
 
     expect(lib(store)).toMatchObject({
       folderId: "all",
       group: null,
-      selectedTags: ["cv/霧島レイ"],
-      q: "",
+      query: tagsQuery(["cv/霧島レイ"]),
       sort: null,
     });
   });
@@ -309,21 +318,25 @@ describe("タグの行き先（ADR-0041 の表）", () => {
   it("openLibraryTagAtom: すでに「すべて」の作品一覧なら並びと seed を保ったままタグを置き換える", () => {
     const store = setup({
       folderId: "all",
-      selectedTags: nts(["ASMR"]),
+      query: queryOf({ tags: ["ASMR"] }),
       sort: "title-asc",
       seed: 9,
     });
 
-    store.set(openLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(openLibraryTagAtom, tagTerm("cv/藤田茜"));
 
-    expect(lib(store)).toMatchObject({ selectedTags: ["cv/藤田茜"], sort: "title-asc", seed: 9 });
+    expect(lib(store)).toMatchObject({
+      query: tagsQuery(["cv/藤田茜"]),
+      sort: "title-asc",
+      seed: 9,
+    });
   });
 
   it("openLibraryTagAtom: 作品ページからは mode が library になる", () => {
     const store = createStore();
     seedAppMode(store, { workPage: "work-1" });
 
-    store.set(openLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(openLibraryTagAtom, tagTerm("cv/藤田茜"));
 
     const route = store.get(appRouteAtom);
     expect(route.mode).toBe("library");
@@ -331,26 +344,37 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     expect(route.library.folderId).toBe("all");
   });
 
-  it("addLibraryTagAtom: 作品一覧ならその一覧にチップを足す（フォルダーは変えない）", () => {
-    const store = setup({ folderId: "fav", selectedTags: nts(["サークル/月白製作所"]) });
+  it("addLibraryTagAtom: 作品一覧ならその一覧に含むタグを足す（フォルダーは変えない）", () => {
+    const store = setup({ folderId: "fav", query: tagsQuery(["サークル/月白製作所"]) });
 
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store)).toMatchObject({
       folderId: "fav",
-      selectedTags: ["サークル/月白製作所", "cv/藤田茜"],
+      query: tagsQuery(["サークル/月白製作所", "cv/藤田茜"]),
     });
   });
 
-  it("addLibraryTagAtom: 値一覧でも同じ値一覧にチップを足す", () => {
+  it("addLibraryTagAtom: 検索条件が保存どおり（null）なら、保存の条件にタグを足した検索条件になる", () => {
+    const store = setup({ folderId: "fav" });
+
+    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"), "all");
+
+    expect(lib(store).query).toEqual({
+      ...saved("fav"),
+      tags: tagsQuery(["cv/藤田茜"]).tags,
+    });
+  });
+
+  it("addLibraryTagAtom: 値一覧でも同じ値一覧にタグを足す", () => {
     const store = setup({ folderId: "by-cv", group: null });
 
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("by-cv"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store)).toMatchObject({
       folderId: "by-cv",
       group: null,
-      selectedTags: ["cv/藤田茜"],
+      query: tagsQuery(["cv/藤田茜"]),
     });
   });
 
@@ -359,74 +383,142 @@ describe("タグの行き先（ADR-0041 の表）", () => {
     seedLibraryRoute(store, { folderId: "fav" });
     seedAppMode(store, { workPage: "work-1" });
 
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("fav"), tagTerm("cv/藤田茜"), "all");
 
     expect(store.get(appRouteAtom).mode).toBe("library");
-    expect(lib(store)).toMatchObject({ folderId: "fav", selectedTags: ["cv/藤田茜"] });
+    expect(lib(store).folderId).toBe("fav");
   });
 
-  it("addLibraryTagAtom: 選択済みのタグは何もしない（解除しない・履歴も積まない）", () => {
-    const store = setup({ selectedTags: nts(["cv/藤田茜"]), selectedWorkId: "work-1" });
+  it("setLibraryQueryAtom: 作品ページから、保持中と同じ条件を渡すとライブラリへ移る", () => {
+    const query = tagsQuery(["cv/藤田茜"]);
+    const store = createStore();
+    seedLibraryRoute(store, { folderId: "fav", query });
+    seedAppMode(store, { workPage: "work-1" });
+
+    store.set(setLibraryQueryAtom, saved("fav"), query, "push");
+
+    expect(store.get(appRouteAtom).mode).toBe("library");
+    expect(lib(store).query).toEqual(query);
+  });
+
+  it("addLibraryTagAtom: 含むタグがすでにあるときは何もしない（解除しない・履歴も積まない）", () => {
+    const store = setup({ query: tagsQuery(["cv/藤田茜"]), selectedWorkId: "work-1" });
     clearPendingOps(store);
 
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"), "all");
 
-    expect(lib(store).selectedTags).toEqual(["cv/藤田茜"]);
+    expect(lib(store).query).toEqual(tagsQuery(["cv/藤田茜"]));
     expect(lib(store).selectedWorkId).toBe("work-1");
     expect(pendingWrites(store)).toEqual([]);
   });
 
-  it("addLibraryTagAtom: 組み込み擬似タグは同じキーで排他してから追加する（year）", () => {
-    const store = setup({ selectedTags: nts(["cv/藤田茜", "@year/2023"]) });
+  it("addLibraryTagAtom: タグは足した順に並ぶ（year/2025 のような名前も単なる実タグ）", () => {
+    const store = setup({ query: tagsQuery(["year/2025"]) });
 
-    store.set(addLibraryTagAtom, nt("@year/2024"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"), "all");
 
-    expect(lib(store).selectedTags).toEqual(["cv/藤田茜", "@year/2024"]);
+    expect(lib(store).query?.tags.all.map((term) => term.kind === "tag" && term.tag)).toEqual([
+      "year/2025",
+      "cv/藤田茜",
+    ]);
   });
 
-  it("addLibraryTagAtom: 追加年の擬似タグを先に足しても、チップは URL と同じ正準の並び（擬似タグは末尾）になる", () => {
-    const store = setup({ folderId: "fav" });
-
-    store.set(addLibraryTagAtom, nt("@year/2024"));
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
-
-    expect(lib(store).selectedTags).toEqual(["cv/藤田茜", "@year/2024"]);
-  });
-
-  it("addLibraryTagAtom: 実タグ year/2025 は単一選択の対象にならず共存する", () => {
-    const store = setup({ selectedTags: nts(["year/2025"]) });
-
-    store.set(addLibraryTagAtom, nt("@year/2024"));
-
-    expect(lib(store).selectedTags).toEqual(["year/2025", "@year/2024"]);
-  });
-
-  it("連続操作は反映先の route から判定する: 主クリックのあとの Ctrl+クリックで、先のチップが消えない", () => {
+  it("連続操作は反映先の route から判定する: 主クリックのあとの Ctrl+クリックで、先のタグが消えない", () => {
     const store = setup({ folderId: "all" });
 
-    store.set(openLibraryTagAtom, nt("cv/藤田茜"));
-    store.set(addLibraryTagAtom, nt("cv/霧島レイ"));
+    store.set(openLibraryTagAtom, tagTerm("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/霧島レイ"), "all");
 
-    expect(lib(store).selectedTags).toEqual(["cv/藤田茜", "cv/霧島レイ"]);
+    expect(lib(store).query).toEqual(tagsQuery(["cv/藤田茜", "cv/霧島レイ"]));
   });
 
   it("addLibraryTagAtom: 選択中の作品をクリアする", () => {
     const store = setup({ selectedWorkId: "work-1" });
 
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("cv/藤田茜"), "all");
 
     expect(lib(store).selectedWorkId).toBeNull();
   });
 
-  it("removeLibraryTagAtom / clearLibraryTagsAtom は選択中の作品をクリアする", () => {
-    const store = setup({ selectedTags: nts(["a", "b"]), selectedWorkId: "work-1" });
+  it("addLibraryTagAtom: 除外にあるタグを含むに足すと、除外から含むへ移る（履歴は1手）", () => {
+    const store = setup({ query: tagsQuery([], ["a"]) });
+    clearPendingOps(store);
 
-    store.set(removeLibraryTagAtom, nt("a"));
-    expect(lib(store)).toMatchObject({ selectedTags: ["b"], selectedWorkId: null });
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("a"), "all");
 
-    seedLibraryRoute(store, { selectedWorkId: "work-1" });
-    store.set(clearLibraryTagsAtom);
-    expect(lib(store)).toMatchObject({ selectedTags: [], selectedWorkId: null });
+    expect(lib(store).query).toEqual(tagsQuery(["a"]));
+    expect(pendingWrites(store)).toHaveLength(1);
+  });
+
+  it("addLibraryTagAtom: NOT の側に足すと、含むにあるタグは NOT へ移る", () => {
+    const store = setup({ query: tagsQuery(["a", "b"]) });
+
+    store.set(addLibraryTagAtom, saved("all"), tagTerm("a"), "none");
+
+    expect(lib(store).query).toEqual(tagsQuery(["b"], ["a"]));
+  });
+
+  it("resetLibraryQueryAtom: 値を選んだ作品一覧は、条件と作品のソートを戻し、値のソートは残す。選択中の作品を外す", () => {
+    const store = setup({
+      folderId: "by-cv",
+      query: tagsQuery(["a"]),
+      sort: "title-asc",
+      groupSort: "name-asc",
+      selectedWorkId: "work-1",
+    });
+
+    store.set(resetLibraryQueryAtom, "works");
+
+    expect(lib(store)).toMatchObject({
+      query: null,
+      sort: null,
+      groupSort: "name-asc",
+      selectedWorkId: null,
+    });
+  });
+
+  it("resetLibraryQueryAtom: 値一覧は条件と値のソートを戻し、作品のソートは触らない", () => {
+    const store = setup({
+      folderId: "by-cv",
+      query: tagsQuery(["a"]),
+      sort: "title-asc",
+      groupSort: "name-asc",
+    });
+
+    store.set(resetLibraryQueryAtom, "value-list");
+
+    expect(lib(store)).toMatchObject({ query: null, sort: "title-asc", groupSort: null });
+  });
+
+  it("resetLibraryQueryAtom: 値一覧は値のソートだけを変えていても戻す。何も変えていなければ何もしない", () => {
+    const store = setup({ folderId: "by-cv", groupSort: "name-asc" });
+    store.set(resetLibraryQueryAtom, "value-list");
+    expect(lib(store).groupSort).toBeNull();
+
+    clearPendingOps(store);
+    store.set(resetLibraryQueryAtom, "value-list");
+    expect(pendingWrites(store)).toEqual([]);
+
+    // 作品一覧では、値のソートだけが違っても何もしない
+    const works = setup({ folderId: "by-cv", group: "藤田", groupSort: "name-asc" });
+    clearPendingOps(works);
+    works.set(resetLibraryQueryAtom, "works");
+    expect(lib(works).groupSort).toBe("name-asc");
+    expect(pendingWrites(works)).toEqual([]);
+  });
+
+  it("setLibraryQueryAtom（push）はチップの操作として選択中の作品をクリアし、保存と同じ検索条件は null で書く", () => {
+    const store = setup({
+      folderId: "fav",
+      query: tagsQuery(["a"]),
+      selectedWorkId: "work-1",
+    });
+
+    store.set(setLibraryQueryAtom, saved("fav"), tagsQuery(["a", "b"]), "push");
+    expect(lib(store)).toMatchObject({ query: tagsQuery(["a", "b"]), selectedWorkId: null });
+
+    store.set(setLibraryQueryAtom, saved("fav"), saved("fav"), "push");
+    expect(lib(store).query).toBeNull();
   });
 });
 
@@ -459,19 +551,23 @@ describe("履歴の積み方", () => {
   });
 
   it("新規保存のあとの入り直しは履歴を積み、保存前の画面へ戻れる。同じ場所なら置き換える", () => {
-    const store = setup({ folderId: "all", selectedTags: nts(["ASMR"]), q: "雨" });
+    const store = setup({ folderId: "all", query: queryOf({ tags: ["ASMR"], q: "雨" }) });
     clearPendingOps(store);
 
     store.set(settleLibraryFolderAtom, store.get(appRouteAtom), "sf-new");
     expect(ops(store)).toEqual(["push"]);
-    expect(lib(store)).toMatchObject({ folderId: "sf-new", selectedTags: [], q: "" });
+    expect(lib(store)).toMatchObject({ folderId: "sf-new", query: null });
 
     store.set(settleLibraryFolderAtom, store.get(appRouteAtom), "sf-new");
     expect(ops(store)).toEqual(["push", "replace"]);
   });
 
   it("await の間に層を開いた・別の画面へ移った・作品ページの別の作品へ移ったときは、何もせず今の状態を保つ", () => {
-    const layered = setup({ folderId: "sf-own", sort: "title-asc", selectedTags: nts(["ASMR"]) });
+    const layered = setup({
+      folderId: "sf-own",
+      sort: "title-asc",
+      query: queryOf({ tags: ["ASMR"] }),
+    });
     const started = layered.get(appRouteAtom);
     layered.set(openFocusModeAtom);
     clearPendingOps(layered);
@@ -485,7 +581,7 @@ describe("履歴の積み方", () => {
     expect(lib(layered)).toMatchObject({
       folderId: "sf-own",
       sort: "title-asc",
-      selectedTags: ["ASMR"],
+      query: queryOf({ tags: ["ASMR"] }),
     });
     expect(pendingWrites(layered)).toEqual([]);
 
@@ -526,8 +622,8 @@ describe("履歴の積み方", () => {
 
   it("待つ間に検索語・チップ・選択・並び・seed を変えていたら、入り直してそれを消さない", () => {
     const changes: Array<Parameters<typeof seedLibraryRoute>[1]> = [
-      { q: "藤田" },
-      { selectedTags: nts(["ASMR"]) },
+      { query: queryOf({ q: "藤田" }) },
+      { query: queryOf({ tags: ["ASMR"] }) },
       { selectedWorkId: "work-1" },
       { sort: "title-desc" },
       { groupSort: "name-asc" },
@@ -550,7 +646,7 @@ describe("履歴の積み方", () => {
     const store = setup({ folderId: "sf-own" });
     clearPendingOps(store);
 
-    store.set(setLibrarySortAtom, "title-asc");
+    store.set(setLibrarySortAtom, "title-asc", "added-desc");
 
     expect(ops(store)).toEqual(["replace"]);
   });
@@ -577,7 +673,11 @@ describe("同じ場所への入り直しは履歴を積まない", () => {
   });
 
   it("チップ・検索語・値を持つ場所からの押し直しは、行き先が違うので積む", () => {
-    for (const patch of [{ q: "x" }, { selectedTags: nts(["ASMR"]) }, { group: "藤田茜" }]) {
+    for (const patch of [
+      { query: queryOf({ q: "x" }) },
+      { query: queryOf({ tags: ["ASMR"] }) },
+      { group: "藤田茜" },
+    ]) {
       const store = setup({ folderId: "by-cv", ...patch });
       clearPendingOps(store);
       store.set(openLibraryFolderAtom, "by-cv");
@@ -595,11 +695,11 @@ describe("同じ場所への入り直しは履歴を積まない", () => {
     reentered(store, 5);
   });
 
-  it("すでに「すべて」で同じチップと検索語なら、「すべて」で探しても置き換える", () => {
-    const store = setup({ folderId: "all", selectedTags: nts(["ASMR"]), q: "x", seed: 5 });
+  it("すでに「すべて」で同じ検索条件なら、「すべて」で探しても置き換える", () => {
+    const store = setup({ folderId: "all", query: tagsQuery(["ASMR"]), seed: 5 });
     clearPendingOps(store);
 
-    store.set(searchLibraryInAllAtom);
+    store.set(searchLibraryInAllAtom, tagsQuery(["ASMR"]));
 
     expect(ops(store)).toEqual(["replace"]);
     reentered(store, 5);
@@ -616,16 +716,21 @@ describe("同じ場所への入り直しは履歴を積まない", () => {
   });
 });
 
-describe("検索欄の入力（setLibrarySearchQueryAtom）", () => {
-  it("作品一覧ならその一覧で検索する（replace）", () => {
-    const store = setup({ folderId: "fav", selectedTags: nts(["ASMR"]) });
+describe("キーワードの置き換え（narrowLibraryByKeywordAtom は push。setLibraryQueryAtom の replace はチップのポップオーバーの2回目から）", () => {
+  const saved = (id: string) => folders.find((folder) => folder.id === id)!.query;
+  const withWords = (query: ReturnType<typeof saved>, text: string) => withKeywordText(query, text);
+
+  it("作品一覧ならその一覧のキーワードを置き換える（履歴を積む）。ほかの欄は保つ", () => {
+    const store = setup({ folderId: "fav", query: tagsQuery(["ASMR"]) });
     clearPendingOps(store);
 
-    store.set(setLibrarySearchQueryAtom, "藤田");
+    store.set(narrowLibraryByKeywordAtom, saved("fav"), parseKeyword("藤田"), "works");
 
-    expect(lib(store)).toMatchObject({ folderId: "fav", q: "藤田", selectedTags: ["ASMR"] });
-    expect(pendingWrites(store)).toEqual(["replace"]);
-    expect(store.get(libraryRouteAtom).q).toBe("藤田");
+    expect(lib(store)).toMatchObject({
+      folderId: "fav",
+      query: queryOf({ tags: ["ASMR"], q: "藤田" }),
+    });
+    expect(pendingWrites(store)).toEqual(["push"]);
   });
 
   it("作品ページ・ファイルからの最初の入力は履歴を積み、そのあとのライブラリの中の入力は置き換える", () => {
@@ -634,83 +739,104 @@ describe("検索欄の入力（setLibrarySearchQueryAtom）", () => {
       seedAppMode(store, mode);
       clearPendingOps(store);
 
-      store.set(setLibrarySearchQueryAtom, "藤");
+      store.set(setLibraryQueryAtom, saved("fav"), withWords(saved("fav"), "藤"), "replace");
       expect(store.get(appRouteAtom)).toMatchObject({ mode: "library" });
       expect(pendingWrites(store)).toEqual(["push"]);
 
-      store.set(setLibrarySearchQueryAtom, "藤田");
+      store.set(setLibraryQueryAtom, saved("fav"), withWords(saved("fav"), "藤田"), "replace");
       expect(pendingWrites(store)).toEqual(["push", "replace"]);
     }
   });
 
-  it("同じ検索語なら何もしない", () => {
-    const store = setup({ q: "藤田" });
+  it("同じキーワードなら何もしない", () => {
+    const store = setup({ query: queryOf({ q: "藤田" }) });
     clearPendingOps(store);
 
-    store.set(setLibrarySearchQueryAtom, "藤田");
+    store.set(narrowLibraryByKeywordAtom, saved("all"), parseKeyword("藤田"), "works");
 
     expect(pendingWrites(store)).toEqual([]);
   });
 
-  it("値一覧でも同じ値一覧のまま検索語が効く（置き換え）", () => {
-    const store = setup({ folderId: "by-cv", group: null, selectedTags: nts(["ASMR"]) });
+  it("打鍵（replace）は選択中の作品を動かさず、チップの操作（push）は外す", () => {
+    const store = setup({ folderId: "fav", selectedWorkId: "work-1" });
+
+    store.set(setLibraryQueryAtom, saved("fav"), withWords(saved("fav"), "藤"), "replace");
+    expect(lib(store).selectedWorkId).toBe("work-1");
+
+    store.set(setLibraryQueryAtom, saved("fav"), tagsQuery(["a"]), "push");
+    expect(lib(store).selectedWorkId).toBeNull();
+  });
+
+  it("値一覧でも、その値一覧のキーワードを置き換える（replace）", () => {
+    const store = setup({ folderId: "by-cv", group: null, query: tagsQuery(["ASMR"]) });
     clearPendingOps(store);
 
-    store.set(setLibrarySearchQueryAtom, "藤田");
+    store.set(
+      setLibraryQueryAtom,
+      saved("by-cv"),
+      queryOf({ tags: ["ASMR"], q: "藤田" }),
+      "replace",
+    );
 
     expect(lib(store)).toMatchObject({
       folderId: "by-cv",
       group: null,
-      selectedTags: ["ASMR"],
-      q: "藤田",
+      query: queryOf({ tags: ["ASMR"], q: "藤田" }),
     });
     expect(pendingWrites(store)).toEqual(["replace"]);
   });
 
-  it("値一覧での空文字入力は何もしない", () => {
-    const store = setup({ folderId: "by-cv", group: null });
-    clearPendingOps(store);
+  it("キーワードを空にすると、保存にキーワードが無ければ保存どおり（null）に戻る", () => {
+    const store = setup({ folderId: "by-cv", group: null, query: queryOf({ q: "藤田" }) });
 
-    store.set(setLibrarySearchQueryAtom, "");
+    store.set(narrowLibraryByKeywordAtom, saved("by-cv"), [], "works");
 
-    expect(lib(store).folderId).toBe("by-cv");
-    expect(pendingWrites(store)).toEqual([]);
+    expect(lib(store).query).toBeNull();
   });
 
-  it("値一覧でも検索語は入力のまま持つ（入力中の空白を消さない）", () => {
-    const store = setup({ folderId: "by-cv", group: null });
+  it("値一覧にいるときに語で絞る（narrow・value-list）と、「すべて」＋そのキーワードに入り直す", () => {
+    const store = setup({ folderId: "by-cv", group: null, sort: "title-asc" });
 
-    store.set(setLibrarySearchQueryAtom, "藤田 ");
-
-    expect(lib(store)).toMatchObject({ folderId: "by-cv", q: "藤田 " });
-  });
-
-  it("作品一覧の検索語は入力のまま持つ（入力中の空白を消さない）", () => {
-    const store = setup({ folderId: "fav" });
-
-    store.set(setLibrarySearchQueryAtom, "藤田 ");
-
-    expect(lib(store).q).toBe("藤田 ");
-  });
-});
-
-describe("0件時の「すべて」で探す（searchLibraryInAllAtom）", () => {
-  it("同じチップと検索語のまま「すべて」へ移る。今の並びは捨てて新しい seed", () => {
-    const store = setup({
-      folderId: "fav",
-      selectedTags: nts(["cv/藤田茜"]),
-      q: "藤田",
-      sort: "title-asc",
-      seed: 3,
-    });
-
-    store.set(searchLibraryInAllAtom);
+    store.set(narrowLibraryByKeywordAtom, saved("by-cv"), parseKeyword("藤田"), "value-list");
 
     expect(lib(store)).toMatchObject({
       folderId: "all",
       group: null,
-      selectedTags: ["cv/藤田茜"],
-      q: "藤田",
+      query: queryOf({ q: "藤田" }),
+      sort: null,
+    });
+    expect(pendingWrites(store)).toEqual(["push"]);
+  });
+
+  it("組めない語の並び（11語）は何も書かない", () => {
+    const store = setup({ folderId: "fav" });
+    clearPendingOps(store);
+    const words = Array.from({ length: 11 }, (_, i) => `w${i}`).join(" ");
+
+    store.set(narrowLibraryByKeywordAtom, saved("fav"), parseKeyword(words), "works");
+
+    expect(lib(store).query).toBeNull();
+    expect(pendingWrites(store)).toEqual([]);
+  });
+});
+
+describe("0件時の「すべて」で探す（searchLibraryInAllAtom）", () => {
+  it("保存と違う条件（carried）だけを持って「すべて」へ移る。今の並びは捨てて新しい seed", () => {
+    const store = setup({
+      folderId: "fav",
+      query: queryOf({ tags: ["cv/藤田茜"], q: "藤田" }),
+      sort: "title-asc",
+      seed: 3,
+    });
+    const folder = folders.find((item) => item.id === "fav")!;
+    const current = { ...folder.query, ...queryOf({ tags: ["cv/藤田茜"], q: "藤田" }) };
+
+    store.set(searchLibraryInAllAtom, changedQuery(folder.query, current));
+
+    expect(lib(store)).toMatchObject({
+      folderId: "all",
+      group: null,
+      query: queryOf({ tags: ["cv/藤田茜"], q: "藤田" }),
       sort: null,
     });
     expect(lib(store).seed).not.toBe(3);
@@ -752,7 +878,7 @@ describe("今の並びとランダムの seed", () => {
     const store = setup();
     clearPendingOps(store);
 
-    store.set(setLibrarySortAtom, "title-asc");
+    store.set(setLibrarySortAtom, "title-asc", "added-desc");
 
     expect(lib(store).sort).toBe("title-asc");
     expect(pendingWrites(store)).toEqual(["replace"]);
@@ -762,7 +888,7 @@ describe("今の並びとランダムの seed", () => {
     const store = setup({ sort: "title-asc" });
     clearPendingOps(store);
 
-    store.set(setLibrarySortAtom, "title-asc");
+    store.set(setLibrarySortAtom, "title-asc", "title-asc");
 
     expect(pendingWrites(store)).toEqual([]);
   });

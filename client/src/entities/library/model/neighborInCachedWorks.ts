@@ -10,11 +10,10 @@ import { folderWorksKey } from "./folderWorksRequest";
 export function neighborInCachedWorks(
   queryClient: QueryClient,
   view: ResolvedLibraryView | null,
-  searchQuery: string,
   removed: string | readonly string[],
 ): string | null {
   if (view?.kind !== "works") return null;
-  const data = queryClient.getQueryData<InfiniteData<WorksPage>>(folderWorksKey(view, searchQuery));
+  const data = queryClient.getQueryData<InfiniteData<WorksPage>>(folderWorksKey(view));
   const ids = data?.pages.flatMap((page) => page.items.map((item) => item.id)) ?? [];
   const removedIds = new Set(typeof removed === "string" ? [removed] : removed);
   const at = ids.findIndex((id) => removedIds.has(id));

@@ -21,7 +21,6 @@ interface WorksResult {
 
 interface Props {
   view: WorksView;
-  searchQuery: string;
   viewMode: "list" | "grid";
   isPending: boolean;
   children: (result: WorksResult, isPending: boolean) => ReactNode;
@@ -64,14 +63,14 @@ class WorksErrorBoundary extends Component<
   }
 }
 
-function Works({ view, searchQuery, isPending, children }: Props) {
-  return <>{children(useSuspenseLibraryWorks(view, searchQuery), isPending)}</>;
+function Works({ view, isPending, children }: Props) {
+  return <>{children(useSuspenseLibraryWorks(view), isPending)}</>;
 }
 
 export default function LibraryWorksBoundary(props: Props) {
   const variant = props.viewMode === "grid" ? "grid" : "list";
   const { view } = props;
-  const resetKey = folderWorksResetKey(view, props.searchQuery);
+  const resetKey = folderWorksResetKey(view);
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (

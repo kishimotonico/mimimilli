@@ -3,12 +3,16 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   canonicalDlsiteProductCode,
+  LIBRARY_LOOKUP_LIMIT,
   relativeWithinRoot,
   withNormalizeTagBatchCache,
 } from "@mimimilli/shared";
 import type {
   GroupSortId,
   GroupValueItem,
+  LibraryLookupResponse,
+  NormalizedTag,
+  PathCount,
   Condition,
   GroupBy,
   MissingWork,
@@ -25,6 +29,9 @@ import type {
 } from "../../adapter/condition.ts";
 import { worksOrderOf, type WorksOrder } from "../../core/worksQuery.ts";
 import { sortByRandomOrder } from "../../core/randomOrder.ts";
+import { buildPathCounts } from "../../core/groupValues.ts";
+import type { LookupKeys } from "../../core/libraryLookup.ts";
+import { yearBuckets } from "../../core/yearBuckets.ts";
 import { compileCondition } from "./conditionSql.ts";
 import type { CoverSnapshotInput } from "./coverSnapshot.ts";
 import { getCategoryLogger } from "../../lib/logger.ts";
@@ -49,6 +56,7 @@ import {
 } from "./workMediaQueries.ts";
 import {
   groupValueSql,
+  rjCodeNormalizedSql,
   chunk,
   inClausePlaceholders,
   SQLITE_IN_CHUNK_SIZE,
@@ -544,7 +552,93 @@ export class WorkQueryRepository {
   /** 条件の木に一致する作品を、グループ分けの値ごとに集計する（ADR-0040） */
   groupWorksByCondition(query: ConditionGroupQuery, ctx: EvalContext): GroupValueItem[] {
     const compiled = compileCondition(query.condition, ctx);
-    return this.groupValueItems(query.groupBy, query.groupSort, [compiled.sql], compiled.bindings);
+    return this.groupValueItems(
+      query.groupBy,
+      query.groupSort,
+      [compiled.sql],
+      compiled.bindings,
+      ctx.timeZone,
+    );
+  }
+
+  /** 条件に一致する作品のタグから、パスごとの作品数を求める */
+  groupPathCountsByCondition(query: ConditionGroupQuery, ctx: EvalContext): PathCount[] {
+    const compiled = compileCondition(query.condition, ctx);
+    return this.pathCounts(compiled.sql, compiled.bindings);
+  }
+
+  /** 畳んだパス（`cv`）の配下のタグが1つでもあるか。tags.search_key の前方一致（`cv/`） */
+  hasTagUnder(foldedPath: string): boolean {
+    // `/` の次の文字 `0` までが、`<パス>/` で始まる文字列の範囲
+    return (
+      this.db.sqlite
+        .query("SELECT 1 FROM main.tags WHERE search_key >= ? AND search_key < ? LIMIT 1")
+        .get(`${foldedPath}/`, `${foldedPath}0`) !== null
+    );
+  }
+
+  /** 全作品のパスごとの作品数（パレットの under）。条件つきの数え方と同じ定義 */
+  pathCountsOfAllWorks(): PathCount[] {
+    return this.pathCounts("1 = 1", []);
+  }
+
+  private pathCounts(whereSql: string, bindings: Array<string | number>): PathCount[] {
+    const rows = this.db.sqlite
+      .query(
+        `SELECT works.id AS workId, tags.name AS name
+         ${WORKS_QUERY_FROM}
+         INNER JOIN main.work_tags AS work_tags ON work_tags.work_id = works.id
+         INNER JOIN main.tags AS tags ON tags.id = work_tags.tag_id
+         WHERE ${whereSql}`,
+      )
+      .all(...bindings) as Array<{ workId: string; name: string }>;
+    const tagsByWork = new Map<string, string[]>();
+    for (const { workId, name } of rows) {
+      const tags = tagsByWork.get(workId);
+      if (tags) tags.push(name);
+      else tagsByWork.set(workId, [name]);
+    }
+    return buildPathCounts(tagsByWork.values());
+  }
+
+  /**
+   * パレットの候補。タグは部分一致（tags.search_key）で全作品での件数の多い順・同数は名前のバイト順、作品は RJ の完全一致 → タイトルの前方一致 → 部分一致の順位をつけて
+   * 順位・タイトルのキー・id の順に並べる（どちらも上限5件。core/libraryLookup の定義と同じ）
+   */
+  lookupTagsAndWorks(keys: LookupKeys): Pick<LibraryLookupResponse, "tags" | "works"> {
+    const tags = this.db.sqlite
+      .query(
+        `SELECT matched.name AS tag, COUNT(*) AS count
+         /* マッチしたタグから先に絞って work_tags を引き、作品の集合は WORKS_QUERY_FROM（件数の母集団の定義）で1件ずつ確かめる */
+         FROM (SELECT id, name FROM main.tags WHERE instr(search_key, ?) > 0) AS matched
+         CROSS JOIN main.work_tags AS work_tags ON work_tags.tag_id = matched.id
+         WHERE EXISTS (
+           SELECT 1 ${WORKS_QUERY_FROM} WHERE works.id = work_tags.work_id
+         )
+         GROUP BY matched.id
+         ORDER BY count DESC, matched.name COLLATE BINARY ASC
+         LIMIT ${LIBRARY_LOOKUP_LIMIT}`,
+      )
+      .all(keys.key) as Array<{ tag: NormalizedTag; count: number }>;
+    const works = this.db.sqlite
+      .query(
+        `SELECT id, title, rjCode FROM (
+           SELECT works.id AS id, works.title AS title, works.title_sort_key AS titleKey,
+                  json_extract(lookup_dlsite.state_json, '$.rjCode') AS rjCode,
+                  CASE
+                    WHEN ?1 IS NOT NULL AND ${rjCodeNormalizedSql("lookup_dlsite")} = ?1 THEN 0
+                    WHEN instr(works.title_sort_key, ?2) = 1 THEN 1
+                    WHEN instr(works.title_sort_key, ?2) > 0 THEN 2
+                  END AS rank
+           ${WORKS_QUERY_FROM}
+           LEFT JOIN main.work_dlsite AS lookup_dlsite ON lookup_dlsite.work_id = works.id
+         )
+         WHERE rank IS NOT NULL
+         ORDER BY rank, titleKey COLLATE BINARY ASC, id COLLATE BINARY ASC
+         LIMIT ${LIBRARY_LOOKUP_LIMIT}`,
+      )
+      .all(keys.rj, keys.key) as Array<{ id: string; title: string; rjCode: string | null }>;
+    return { tags, works };
   }
 
   /** 条件ごとの一致件数を1回の走査で数える。入力と同じ順で返す */
@@ -558,37 +652,65 @@ export class WorkQueryRepository {
     return compiled.map((_, index) => row[`c${index}`]!);
   }
 
+  /** 追加年の CASE 式。ライブラリ全体の最古〜最新の追加日から年の境を作る。作品が無ければ null */
+  private addedYearCase(timeZone: string): { sql: string; bindings: string[] } | null {
+    const range = this.db.sqlite
+      .query(
+        `SELECT MIN(work_states.added_at) AS minAddedAt, MAX(work_states.added_at) AS maxAddedAt ${WORKS_QUERY_FROM}`,
+      )
+      .get() as { minAddedAt: string | null; maxAddedAt: string | null };
+    if (range.minAddedAt === null || range.maxAddedAt === null) return null;
+    const buckets = yearBuckets(range.minAddedAt, range.maxAddedAt, timeZone);
+    const [oldest, ...newer] = buckets;
+    if (oldest === undefined) return null;
+    const latestFirst = newer.reverse();
+    if (latestFirst.length === 0) return { sql: "?", bindings: [oldest.year] };
+    return {
+      sql: `CASE ${latestFirst.map(() => "WHEN work_states.added_at >= ? THEN ?").join(" ")} ELSE ? END`,
+      bindings: [...latestFirst.flatMap((b) => [b.startIso, b.year]), oldest.year],
+    };
+  }
+
   private groupValueItems(
     groupBy: GroupBy,
     groupSort: GroupSortId,
     conditions: string[],
     bindings: Array<string | number>,
+    timeZone: string,
   ): GroupValueItem[] {
     const filterWhere = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
     let rows: unknown[];
 
     if (groupBy.kind === "addedYear") {
+      const year = this.addedYearCase(timeZone);
+      if (year === null) return [];
       rows = this.db.sqlite
         .query(
           groupValueSql(
             `
-            SELECT substr(work_states.added_at, 1, 4) AS value,
-                   works.id AS work_id,
+            SELECT year_of.value AS value, year_of.work_id AS work_id,
+                   year_of.added_at AS added_at, year_of.last_played_at AS last_played_at,
+                   year_of.duration_sec AS duration_sec, year_of.cover_image AS cover_image,
+                   year_of.cover_width AS cover_width, year_of.cover_height AS cover_height,
+                   year_of.value AS sort_key
+            FROM (
+              SELECT ${year.sql} AS value,
+                     works.id AS work_id,
                    work_states.added_at AS added_at,
                    work_states.last_played_at AS last_played_at,
                    works.total_duration_sec AS duration_sec,
                    works.cover_image AS cover_image,
                    works.cover_width AS cover_width,
-                   works.cover_height AS cover_height,
-                   substr(work_states.added_at, 1, 4) AS sort_key
-            ${WORKS_QUERY_FROM}
-            ${filterWhere}
+                     works.cover_height AS cover_height
+              ${WORKS_QUERY_FROM}
+              ${filterWhere}
+            ) AS year_of
           `,
             groupSort,
           ),
         )
-        .all(...bindings);
+        .all(...year.bindings, ...bindings);
     } else if (groupBy.kind === "tag") {
       rows = this.db.sqlite
         .query(

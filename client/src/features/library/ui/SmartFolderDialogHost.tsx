@@ -1,36 +1,18 @@
 import { useAtom } from "jotai";
 import { AnimatePresence } from "motion/react";
-import { ALL_SMART_FOLDER_ID, type SmartFolderWrite, type SortId } from "@mimimilli/shared";
+import type { SmartFolderWrite } from "@mimimilli/shared";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { smartFolderDialogAtom } from "../model/atoms";
-import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
-import { useLibraryViewSelect } from "../../../entities/library/model/libraryNavigationHooks";
-import { shallowEqual } from "../../../shared/lib/shallowEqual";
 import { changedColumns, type SmartFolderDialogTarget } from "../model/smartFolderEditing";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import SmartFolderDialog from "./SmartFolderDialog";
 
-function selectAllSort(state: LibraryViewState): {
-  foldersReady: boolean;
-  allSort: SortId | undefined;
-} {
-  if (state.foldersStatus !== "ready") return { foldersReady: false, allSort: undefined };
-  return {
-    foldersReady: true,
-    allSort: state.folders.find((folder) => folder.id === ALL_SMART_FOLDER_ID)?.sort ?? undefined,
-  };
-}
-
 /** スマートフォルダーのダイアログの唯一の描画場所。サイドバーを閉じていても出せるよう、サイドバーの外に置く */
 export default function SmartFolderDialogHost() {
   const [dialog, setDialog] = useAtom(smartFolderDialogAtom);
-  const { foldersReady, allSort } = useLibraryViewSelect(selectAllSort, shallowEqual);
-  if (dialog && foldersReady && !allSort) {
-    throw new Error("「すべて」の既定のソートがありません");
-  }
   return (
     <AnimatePresence>
-      {dialog && allSort && (
+      {dialog && (
         <HostedDialog
           key={
             dialog.kind === "group" || dialog.kind === "save"
@@ -38,7 +20,6 @@ export default function SmartFolderDialogHost() {
               : `${dialog.kind}:${dialog.folder.id}`
           }
           dialog={dialog}
-          allSort={allSort}
           onClose={() => setDialog(null)}
         />
       )}
@@ -48,11 +29,9 @@ export default function SmartFolderDialogHost() {
 
 function HostedDialog({
   dialog,
-  allSort,
   onClose,
 }: {
   dialog: SmartFolderDialogTarget;
-  allSort: SortId;
   onClose: () => void;
 }) {
   const editor = useSmartFolderEditor();
@@ -72,12 +51,6 @@ function HostedDialog({
   };
 
   return (
-    <SmartFolderDialog
-      target={dialog}
-      allSort={allSort}
-      tagPrefixes={tagPrefixes}
-      onSave={save}
-      onClose={onClose}
-    />
+    <SmartFolderDialog target={dialog} tagPrefixes={tagPrefixes} onSave={save} onClose={onClose} />
   );
 }

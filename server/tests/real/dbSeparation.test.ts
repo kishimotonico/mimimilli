@@ -3,6 +3,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Database } from "bun:sqlite";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
@@ -43,8 +44,8 @@ test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JO
     await adapter.insertSmartFolder({
       id: "sf-00000000-0000-4000-8000-000000000001",
       name: "保持フォルダー",
-      condition: { type: "and", children: [] },
-      sort: "added-desc",
+      query: EMPTY_QUERY,
+      sort: { id: "added-desc", fixed: false },
       groupBy: null,
       groupSort: null,
       createdAt: "2026-07-19T00:00:00.000Z",

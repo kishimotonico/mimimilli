@@ -25,8 +25,6 @@ interface LibraryResultsPaneProps {
   dockedBarActive: boolean;
   isErrorRow: boolean;
   missingWorksCount: number | undefined;
-  searchQuery: string;
-  onClearSearch: () => void;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
   workIds: WorkResultsProps["workIds"];
 }
@@ -41,12 +39,10 @@ export default function LibraryResultsPane({
   dockedBarActive,
   isErrorRow,
   missingWorksCount,
-  searchQuery,
-  onClearSearch,
   onTagClick,
   workIds,
 }: LibraryResultsPaneProps) {
-  const { searchInAll, clearTags } = useLibraryActions();
+  const { searchInAll, restoreField } = useLibraryActions();
   const [unregisterIds, setUnregisterIds] = useState<readonly string[] | null>(null);
   const startUnregister = useCallback(
     (ids: readonly string[]) => setUnregisterIds((current) => current ?? ids),
@@ -76,10 +72,9 @@ export default function LibraryResultsPane({
       <WorksEmptyState
         variant={showGrid ? "grid" : "list"}
         view={view}
-        searchQuery={searchQuery}
-        onClearSearch={onClearSearch}
+        onClearSearch={() => restoreField("keyword")}
         onSearchInAll={searchInAll}
-        onClearTags={clearTags}
+        onClearTags={() => restoreField("tags")}
       />
     ),
     backgroundMenuItems: (context) => <WorkBackgroundMenuItems view={view} {...context} />,
@@ -97,7 +92,7 @@ export default function LibraryResultsPane({
           {showGrid ? <WorkGrid {...workResultsProps} /> : <WorkListPane {...workResultsProps} />}
         </div>
 
-        <LibraryPreviewSlot view={view} searchQuery={searchQuery} onTagClick={onTagClick} />
+        <LibraryPreviewSlot view={view} onTagClick={onTagClick} />
       </div>
       {unregisterIds && (
         <WorkBulkUnregisterFlow

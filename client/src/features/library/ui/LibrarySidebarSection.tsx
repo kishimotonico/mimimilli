@@ -1,7 +1,7 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import { appModeAtom, setAppModeAtom } from "../../../entities/navigation/model/appRouteStore";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
-import { isRefined } from "../model/saveSearch";
+import { canSaveSearch } from "../model/saveSearch";
 import { useOpenSaveDialog } from "../model/useSaveSearch";
 import type { SmartFolder } from "@mimimilli/shared";
 import type { LibraryViewState } from "../../../entities/library/model/libraryViewState";
@@ -33,7 +33,7 @@ function selectSidebarState(state: LibraryViewState): SidebarViewState {
     folders,
     activeFolderId: view.folder.id,
     activeGroup: view.kind === "works" ? view.group : null,
-    filtered: isRefined(view),
+    filtered: canSaveSearch(view),
   };
 }
 
@@ -70,7 +70,7 @@ export default function LibrarySidebarSection() {
         else actions.openFolder(folderId);
       }}
       onOpenGroupValue={actions.openGroupValue}
-      onAddTag={actions.addTag}
+      onAddTag={(tag) => actions.placeTag({ kind: "tag", tag }, "all")}
       onDropWorks={(action, ids) => {
         if (action.kind === "bookmark") void bulk.setBookmark(ids, true);
         else void bulk.addTag(ids, action.tag);

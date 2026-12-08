@@ -29,6 +29,8 @@ import { runScan } from "./helpers/scanLibrary.ts";
 import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 
 const ID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -57,8 +59,12 @@ function writeWork(root: string, folder: string, id: string, title: string): voi
 
 type App = ReturnType<typeof createApp>;
 
-async function getJson(app: App, path: string): Promise<{ status: number; body: any }> {
-  const res = await app.request(path);
+async function getJson(
+  app: App,
+  path: string,
+  init?: RequestInit,
+): Promise<{ status: number; body: any }> {
+  const res = await app.request(path, init);
   return { status: res.status, body: await res.json() };
 }
 
@@ -72,7 +78,15 @@ async function diagnosticsOf(app: App) {
 async function assertMatchesLibrary(app: App): Promise<void> {
   const diagnostics = await diagnosticsOf(app);
   const errorView = (
-    await getJson(app, "/api/smart-folders/error/works?sort=added-desc&page=1&limit=500")
+    await getJson(
+      app,
+      ...worksPost({
+        query: { ...EMPTY_QUERY, error: true },
+        sort: "added-desc",
+        page: 1,
+        limit: 500,
+      }),
+    )
   ).body;
   assert.deepEqual(
     diagnostics.missingWorks.map((work) => work.workId).sort(),
@@ -116,7 +130,7 @@ async function assertCandidatesUnscannedThenScanned(adapter: DataAdapter, app: A
 
 test("fixture: 診断は5種類をスキャンを待たずに返し、ライブラリの一覧と一致する", async () => {
   const adapter = createFixtureAdapter({ scenario: "needs-attention" });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const diagnostics = await diagnosticsOf(app);
     assert.equal(diagnostics.identityConflicts.length, 1);
@@ -142,7 +156,7 @@ test("fixture: 診断は5種類をスキャンを待たずに返し、ライブ�
 
 test("fixture: 候補一覧は未スキャンと0件を区別し、記録は完了時刻と更新済みだけ", async () => {
   const adapter = createFixtureAdapter({ scenario: "new-work" });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     await assertCandidatesUnscannedThenScanned(adapter, app);
   } finally {
@@ -157,7 +171,7 @@ test("real: 診断は行方不明をすべて返し、ライブラリの一覧�
   writeWork(root, "b", ID_B, "作品B");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, root);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     await runScan(adapter);
     assert.deepEqual((await diagnosticsOf(app)).missingWorks, []);
@@ -192,7 +206,7 @@ test("real: 候補一覧は未スキャンと0件を区別し、記録は完了�
   writeWork(root, "a", ID_A, "作品A");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, root);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     await assertCandidatesUnscannedThenScanned(adapter, app);
   } finally {
@@ -246,7 +260,7 @@ test(
     };
     const restarted = directory.own(createRealAdapter(adapterOptions));
     await configureRoot(restarted, root);
-    const app = createApp(restarted);
+    const app = createApp(restarted, { timeZone: "UTC" });
     try {
       assert.deepEqual((await diagnosticsOf(app)).unreadablePaths, ["locked"]);
       await waitForScan(app);
@@ -280,7 +294,7 @@ test("real: 読めない作品は、要対応のデータ不整合とライブ�
       dlsiteCache: { path: join(directory.path, "dlsite-cache.sqlite") },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const diagnostics = await diagnosticsOf(app);
     assert.deepEqual(
@@ -291,9 +305,8 @@ test("real: 読めない作品は、要対応のデータ不整合とライブ�
       ],
     );
 
-    const list = (
-      await getJson(app, "/api/smart-folders/all/works?sort=added-desc&page=1&limit=500")
-    ).body;
+    const list = (await getJson(app, ...worksPost({ sort: "added-desc", page: 1, limit: 500 })))
+      .body;
     assert.deepEqual(
       list.items.map((item: { id: string }) => item.id),
       ["work-good"],
@@ -345,7 +358,7 @@ test("real: rootの外を指す行方不明の作品は previousPath が null �
       dlsiteCache: { path: join(directory.path, "dlsite-cache.sqlite") },
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const diagnostics = await diagnosticsOf(app);
     const byId = new Map(diagnostics.missingWorks.map((work) => [work.workId, work.previousPath]));

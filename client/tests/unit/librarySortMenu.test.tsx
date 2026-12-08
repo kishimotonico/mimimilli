@@ -1,7 +1,7 @@
 // ソートメニュー: 今のソート（履歴エントリーの状態）の変更、既定のソートとして保存、値一覧のソート、並べ直す。
 
 import { createElement } from "react";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ import { createTestQueryClient } from "../helpers/render";
 function renderSortMenu(options?: {
   folderId?: string;
   sort?: string | null;
+  carriedSort?: string;
   groupSort?: string | null;
   folders?: SmartFolder[];
   put?: (id: string) => unknown;
@@ -46,6 +47,7 @@ function renderSortMenu(options?: {
   seedLibraryRoute(store, {
     folderId: options?.folderId ?? "all",
     sort: options && "sort" in options ? (options.sort as "added-desc" | null) : "added-desc",
+    ...(options?.carriedSort ? { carriedSort: options.carriedSort as "added-desc" } : {}),
     groupSort: (options?.groupSort ?? null) as "count-desc" | null,
   });
 
@@ -106,17 +108,48 @@ describe("LibrarySortMenu", () => {
     await expectTooltip(screen.getByRole("button", { name: "ソート" }), "ソート: 最近再生した順");
   });
 
-  it("「『すべて』と同じ」のスマートフォルダーは「すべて」の既定のソートの変更に従う", async () => {
-    const folders = defaultSmartFolders().map((folder) =>
-      folder.id === "all" ? { ...folder, sort: "title-asc" as const } : folder,
-    );
-    renderSortMenu({ folderId: "fav", sort: null, folders });
+  it("既定を持たないスマートフォルダーは、引き継いだソートで開く。ボタンには短い名前を出し、点は付けない", async () => {
+    renderSortMenu({ folderId: "fav", sort: null, carriedSort: "title-asc" });
+    const button = screen.getByRole("button", { name: "ソート" });
 
-    await expectTooltip(screen.getByRole("button", { name: "ソート" }), "ソート: タイトル（A→Z）");
+    await expectTooltip(button, "ソート: タイトル（A→Z）");
+    expect(button).toHaveTextContent("タイトル ↑");
+    expect(button.querySelector(".mle-tool__dot")).toBeNull();
+  });
+
+  it("このページで既定と違うソートを選んだときだけ、ボタンに点が付く", async () => {
+    renderSortMenu({ folderId: "recent", sort: "title-asc" });
+    expect(
+      screen.getByRole("button", { name: "ソート" }).querySelector(".mle-tool__dot"),
+    ).not.toBeNull();
+    cleanup();
+
+    renderSortMenu({ folderId: "recent", sort: null });
+    expect(
+      screen.getByRole("button", { name: "ソート" }).querySelector(".mle-tool__dot"),
+    ).toBeNull();
+  });
+
+  it("固定のビューは鍵の印で、9種を選べず、「ソートは固定されています」を出す。並べ直すは使える", async () => {
+    renderSortMenu({ folderId: "random", sort: null });
+    const button = screen.getByRole("button", { name: "ソート" });
+
+    expect(button).toHaveTextContent("ランダム");
+    expect(button.querySelector(".lucide-lock")).not.toBeNull();
+    await expectTooltip(button, "ソート: ランダム（固定）");
+    expect(screen.getByRole("button", { name: "並べ直す" })).toBeEnabled();
+
+    await userEvent.click(button);
+    const menu = screen.getByRole("menu", { name: "ソート" });
+    const radios = within(menu).getAllByRole("menuitemradio");
+    expect(radios).toHaveLength(9);
+    for (const radio of radios) expect(radio).toHaveAttribute("aria-disabled", "true");
+    expect(within(menu).getByText("ソートは固定されています")).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: "このソートを既定にする" })).toBeNull();
   });
 
   it("矢印キーで項目間をハイライト移動でき、先頭文字でも移動できる", async () => {
-    renderSortMenu({ sort: "added-desc" });
+    renderSortMenu({ folderId: "recent", sort: "last-played" });
     await userEvent.click(screen.getByRole("button", { name: "ソート" }));
 
     const menu = screen.getByRole("menu", { name: "ソート" });
@@ -278,10 +311,24 @@ describe("LibrarySortMenu", () => {
     expect(screen.getByRole("button", { name: "並べ直す" })).toBeInTheDocument();
   });
 
-  it("今の並びが既定と同じ・無いときは「このソートを既定にする」を出さない", async () => {
-    renderSortMenu({ folderId: "all", sort: "added-desc" });
+  it("既定を持つビューで、今の並びが既定と同じ・無いときは「このソートを既定にする」を出さない", async () => {
+    renderSortMenu({ folderId: "recent", sort: "last-played" });
     await userEvent.click(screen.getByRole("button", { name: "ソート" }));
     expect(screen.queryByRole("menuitem", { name: "このソートを既定にする" })).toBeNull();
+  });
+
+  it("既定を持たないビューは、選んでいなくても常に「このソートを既定にする」を出す", async () => {
+    renderSortMenu({ folderId: "fav", sort: null, carriedSort: "title-asc" });
+    await userEvent.click(screen.getByRole("button", { name: "ソート" }));
+    expect(screen.getByRole("menuitem", { name: "このソートを既定にする" })).toBeInTheDocument();
+  });
+
+  it("今見えているソートと同じものを選んでも、route を書かない", async () => {
+    const { store } = renderSortMenu({ folderId: "fav", sort: null, carriedSort: "title-asc" });
+    await userEvent.click(screen.getByRole("button", { name: "ソート" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: /タイトル（A→Z）/ }));
+
+    expect(currentSort(store)).toBeNull();
   });
 
   it("今の並びが既定から外れているときだけ「このソートを既定にする」を出す", async () => {
@@ -304,7 +351,7 @@ describe("LibrarySortMenu", () => {
     expect(currentSort(store)).toBe("title-asc");
     const [request] = api.requestsTo("PATCH /api/smart-folders/:id");
     expect(request?.params.id).toBe("fav");
-    expect(request?.body).toEqual({ sort: "title-asc" });
+    expect(request?.body).toEqual({ sort: { id: "title-asc", fixed: false } });
   });
 
   it("保存に失敗したらトーストを出し、今の並びは残す", async () => {
@@ -356,7 +403,7 @@ describe("LibrarySortMenu", () => {
     expect(currentSort(store)).toBe("title-asc");
     const [request] = api.requestsTo("PATCH /api/smart-folders/:id");
     expect(request?.params.id).toBe("all");
-    expect(request?.body).toEqual({ sort: "title-asc" });
+    expect(request?.body).toEqual({ sort: { id: "title-asc", fixed: false } });
   });
 
   it("ソートはLibraryNavigationProviderが持つ単一のstartTransition（nav.setSort）を経由する", async () => {
@@ -377,7 +424,7 @@ describe("LibrarySortMenu", () => {
     await userEvent.click(screen.getByRole("button", { name: "ソート" }));
     await userEvent.click(screen.getByRole("menuitemradio", { name: /タイトル（A→Z）/ }));
 
-    expect(actions.setSort).toHaveBeenCalledWith("title-asc");
+    expect(actions.setSort).toHaveBeenCalledWith("title-asc", expect.any(String));
   });
 
   it("存在しない ID の URL は「すべて」に解決され、その既定を保存しても今の並びは残る", async () => {

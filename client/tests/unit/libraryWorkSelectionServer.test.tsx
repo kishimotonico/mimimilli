@@ -47,12 +47,12 @@ describe("スマートフォルダーの定義がグループ分けに変わっ�
     mockApi(
       appShellRoutes({
         "GET /api/smart-folders": () => folders,
-        "GET /api/smart-folders/:id/works": () => buildWorksPage(works),
-        "GET /api/smart-folders/:id/work-ids": () => ({
+        "POST /api/library/works": () => buildWorksPage(works),
+        "POST /api/library/work-ids": () => ({
           ids: works.map((work) => work.id),
           bookmarkedIds: [],
         }),
-        "GET /api/smart-folders/:id/groups": [],
+        "POST /api/library/groups": [],
         "GET /api/works/:id": () => ({}),
       }),
     );

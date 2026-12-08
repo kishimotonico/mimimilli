@@ -1,5 +1,6 @@
 // サイドバーの編集（並べ替え・追加・編集・削除）。ADR-0041・ADR-0042。
 import type { Page } from "@playwright/test";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { expect, test } from "./fixtures";
 import { assertNoErrors, failSmartFolderCreate, openApp, toastItems, trackErrors } from "./support";
 
@@ -189,13 +190,11 @@ test("編集のダイアログ: 自作の条件を × で外すと件数が変�
   const tracker = trackErrors(page);
   const id = await createFolder(page, {
     name: "絞った",
-    condition: {
-      type: "and",
-      children: [
-        { type: "bookmarked" },
-        { type: "duration", op: "gte", sec: 7200 },
-        { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] },
-      ],
+    query: {
+      ...EMPTY_QUERY,
+      bookmarked: true,
+      duration: { minMin: 120, maxMin: null },
+      extra: { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] },
     },
   });
   await openApp(page);
@@ -203,13 +202,16 @@ test("編集のダイアログ: 自作の条件を × で外すと件数が変�
   await startEditing(page);
   await row.getByRole("button", { name: /を編集$/ }).click();
   await expect(dialog(page).getByText("「絞った」を編集")).toBeVisible();
-  const rows = dialog(page).locator(".mll-condrow");
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(2)).toHaveText("エラーあり または お気に入り");
+  // 全種類の行が並び、値のある行だけ右端に × が出る。条件式は読み取りの「そのほか」の行
+  await expect(dialog(page).locator(".mll-qf__extra")).toHaveText(
+    /エラー: あり or お気に入り: あり/,
+  );
+  await expect(dialog(page).locator(".mll-qf__clear")).toHaveCount(3);
 
-  await rows.nth(2).getByRole("button", { name: "この条件を外す" }).click();
-  await rows.nth(1).getByRole("button", { name: "この条件を外す" }).click();
-  await expect(rows).toHaveCount(1);
+  await dialog(page).getByRole("button", { name: "そのほかを外す" }).click();
+  // 長さと条件式を外し、お気に入りだけを残す（件数は 4）
+  await dialog(page).getByRole("button", { name: "長さを外す" }).click();
+  await expect(dialog(page).locator(".mll-qf__clear")).toHaveCount(1);
   await dialog(page).getByRole("button", { name: "保存" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await rail(page).getByRole("button", { name: "完了" }).click();
@@ -230,7 +232,7 @@ test("既定のスマートフォルダーの条件とグループ分けを変�
   await folderRow(page, "fav")
     .getByRole("button", { name: /を編集$/ })
     .click();
-  await dialog(page).getByRole("button", { name: "この条件を外す" }).click();
+  await dialog(page).getByRole("button", { name: "お気に入りを外す" }).click();
   await chooseOption(page, "グループ分け", "タグ");
   await dialog(page).getByRole("button", { name: "保存" }).click();
   await expect(dialog(page)).toHaveCount(0);
@@ -251,21 +253,25 @@ test("「すべて」だけ編集が限られ、既定は自作と同じに編�
   await folderRow(page, "fav")
     .getByRole("button", { name: /を編集$/ })
     .click();
-  await expect(dialog(page).locator(".mll-condrow")).toHaveCount(1);
-  await expect(dialog(page).getByRole("button", { name: "この条件を外す" })).toBeEnabled();
+  await expect(dialog(page).locator(".mll-qf__clear")).toHaveCount(1);
+  await expect(dialog(page).getByRole("button", { name: "お気に入りを外す" })).toBeEnabled();
   await expect(dialog(page).getByLabel("名前")).toBeEnabled();
   await expect(dialog(page).getByRole("combobox", { name: "グループ分け" })).toBeEnabled();
   await dialog(page).getByRole("button", { name: "キャンセル" }).click();
 
-  // 「すべて」: 名前・グループ分けは変えられず、削除もできない。並びは「すべて」と同じを選べない
+  // 「すべて」: 名前・グループ分けは変えられず、削除もできない。並びは「既定なし（引き継ぐ）」も選べる
   await folderRow(page, "all")
     .getByRole("button", { name: /を編集$/ })
     .click();
   await expect(dialog(page).getByLabel("名前")).toBeDisabled();
+  // 条件の行も無効（＋タグ・キーワードの入力は disabled、外す × は出ない）
+  await expect(dialog(page).getByRole("button", { name: "＋タグ" })).toBeDisabled();
+  await expect(dialog(page).getByLabel("キーワード", { exact: true })).toBeDisabled();
+  await expect(dialog(page).locator(".mll-qf__clear")).toHaveCount(0);
   await expect(dialog(page).getByRole("combobox", { name: "グループ分け" })).toBeDisabled();
   await dialog(page).getByRole("combobox", { name: "既定のソート" }).click();
   await expect(page.getByRole("option", { name: "追加日（新しい順）" })).toBeVisible();
-  await expect(page.getByRole("option", { name: /^「すべて」と同じ/ })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: /^既定なし/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("option")).toHaveCount(0);
   await dialog(page).getByRole("button", { name: "キャンセル" }).click();

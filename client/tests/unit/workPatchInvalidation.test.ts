@@ -2,25 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 import type { Condition, SmartFolder } from "@mimimilli/shared";
 import { resolveLibraryView } from "../../src/entities/library/resolveLibraryView";
 import { createInitialAppRoute } from "../../src/entities/navigation/model/appRoute";
-import {
-  folderWorksParams,
-  folderWorksResetKey,
-} from "../../src/entities/library/model/folderWorksRequest";
+import { folderWorksResetKey } from "../../src/entities/library/model/folderWorksRequest";
+import { worksSelection } from "../../src/entities/library/model/libraryRequest";
 import { bookmarkActiveListHandler } from "../../src/entities/library/model/workPatchInvalidation";
-import { nt } from "../helpers/tag";
-import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import { tagsQuery, withKeywordText } from "../helpers/queries";
+import { buildSmartFolder, defaultSmartFolders, queryOfCondition } from "../helpers/smartFolders";
 import { createTestQueryClient } from "../helpers/render";
 
 const tag = (value: string): Condition => ({ type: "tag", tag: value });
 const bookmarked: Condition = { type: "bookmarked" };
 
 function handlerFor(condition: Condition) {
-  const folder: SmartFolder = buildSmartFolder({ id: "sf-x", condition });
+  const folder: SmartFolder = buildSmartFolder({ id: "sf-x", query: queryOfCondition(condition) });
   const view = resolveLibraryView({ ...createInitialAppRoute().library, folderId: "sf-x" }, [
     ...defaultSmartFolders(),
     folder,
   ]);
-  return bookmarkActiveListHandler(view, "");
+  return bookmarkActiveListHandler(view);
 }
 
 async function applyBookmark(condition: Condition) {
@@ -69,20 +67,26 @@ describe("bookmarkActiveListHandler: 条件がお気に入りに依存するか"
       ...defaultSmartFolders(),
       grouped,
     ]);
-    expect(bookmarkActiveListHandler(view, "")).toBeNull();
+    expect(bookmarkActiveListHandler(view)).toBeNull();
   });
 });
 
-describe("folderWorksParams: 検索語", () => {
-  it("前後の空白を落とした正規形を要求とキーに使う", () => {
+describe("worksSelection: 本文", () => {
+  it("今の検索条件（定義＋足した条件）・選んだ値・解決済みの並びと seed をそのまま送る", () => {
+    const query = withKeywordText({ ...tagsQuery(["ASMR"]), bookmarked: true }, "耳かき 雨");
     const view = resolveLibraryView(
-      { ...createInitialAppRoute().library, folderId: "fav", q: " 藤田 " },
+      {
+        ...createInitialAppRoute().library,
+        folderId: "fav",
+        query,
+        sort: "random",
+        seed: 7,
+      },
       defaultSmartFolders(),
     );
     if (view.kind !== "works") throw new Error("works ではありません");
 
-    expect(folderWorksParams(view, " 藤田 ").q).toBe("藤田");
-    expect(folderWorksParams(view, "  ").q).toBe("");
+    expect(worksSelection(view)).toEqual({ query, sort: "random", seed: 7 });
   });
 });
 
@@ -99,31 +103,31 @@ describe("folderWorksResetKey", () => {
     if (view.kind !== "works") throw new Error("works ではありません");
     return view;
   };
-  const base = worksView({ selectedTags: [nt("ASMR")] });
+  const base = worksView({ query: tagsQuery(["ASMR"]) });
 
-  it("同じ入力なら同じキー。検索語は正規形で比べる", () => {
-    expect(folderWorksResetKey(base, "x")).toBe(folderWorksResetKey({ ...base }, " x "));
+  it("同じ入力なら同じキー", () => {
+    expect(folderWorksResetKey(base)).toBe(folderWorksResetKey({ ...base }));
   });
 
   it("random の seed が違えばキーが変わる", () => {
     const random = (seed: number) => worksView({ sort: "random", seed });
-    expect(folderWorksResetKey(random(1), "")).not.toBe(folderWorksResetKey(random(2), ""));
-    expect(folderWorksResetKey(random(1), "")).toBe(folderWorksResetKey(random(1), ""));
+    expect(folderWorksResetKey(random(1))).not.toBe(folderWorksResetKey(random(2)));
+    expect(folderWorksResetKey(random(1))).toBe(folderWorksResetKey(random(1)));
   });
 
   it("グループの値が違えばキーが変わる", () => {
     const inGroup = (group: string) => worksView({ folderId: "sf-grouped", group });
-    expect(folderWorksResetKey(inGroup("藤田茜"), "")).not.toBe(
-      folderWorksResetKey(inGroup("霧島レイ"), ""),
+    expect(folderWorksResetKey(inGroup("藤田茜"))).not.toBe(
+      folderWorksResetKey(inGroup("霧島レイ")),
     );
   });
 
   it.each([
-    ["フォルダー", worksView({ folderId: "fav" }), ""],
-    ["チップ", worksView({}), ""],
-    ["解決済みの並び", worksView({ selectedTags: [nt("ASMR")], sort: "title-asc" }), ""],
-    ["検索語", base, "x"],
-  ])("%sが変わるとキーが変わる", (_label, view, q) => {
-    expect(folderWorksResetKey(view, q)).not.toBe(folderWorksResetKey(base, ""));
+    ["フォルダー", worksView({ folderId: "fav" })],
+    ["タグ", worksView({})],
+    ["キーワード", worksView({ query: withKeywordText(tagsQuery(["ASMR"]), "x") })],
+    ["解決済みの並び", worksView({ query: tagsQuery(["ASMR"]), sort: "title-asc" })],
+  ])("%sが変わるとキーが変わる", (_label, view) => {
+    expect(folderWorksResetKey(view)).not.toBe(folderWorksResetKey(base));
   });
 });

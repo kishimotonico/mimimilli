@@ -17,6 +17,7 @@ import { pollUntil } from "../helpers/poll.ts";
 import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { openDb } from "../../src/adapters/real/db.ts";
 import { works } from "../../src/adapters/real/catalogSchema.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 async function setup() {
   const lib = makeSampleLibrary();
@@ -35,7 +36,7 @@ async function setup() {
   );
   const otherId = registered.registered[0]!.workId;
   const targetId = lib.existingWorkId;
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const db = lib.own(openDb(database));
 
   const corrupt = (id: string) =>
@@ -61,9 +62,7 @@ async function setup() {
       }
     ).dataIntegrityWorks.map((work) => work.workId);
   const listedIds = async () => {
-    const page = (await (
-      await app.request("/api/smart-folders/all/works?sort=added-desc")
-    ).json()) as {
+    const page = (await (await app.request(...worksPost({ sort: "added-desc" }))).json()) as {
       items: Array<{ id: string }>;
     };
     return page.items.map((item) => item.id);

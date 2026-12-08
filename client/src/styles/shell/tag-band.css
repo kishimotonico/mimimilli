@@ -1,6 +1,7 @@
 /* 絞り込みチップ列（.mll-tagband*）。 */
 
 .mll-tagband {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -9,59 +10,52 @@
   border-bottom: 1px solid var(--line-soft);
   background: var(--paper-1);
 }
-.mll-tagband__chip {
+.mll-tagband__last {
+  display: inline-flex;
+  align-items: center;
+}
+.mll-tagband__addtag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
-  padding: 0 4px 0 8px;
-  border-radius: var(--r-pill);
-  background: var(--paper-3);
-  color: var(--ink-0);
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--r-2);
   font-family: var(--font-jp);
-  font-size: var(--fs-control);
-  line-height: var(--lh-control);
-  font-weight: 400;
-}
-.mll-tagband__chip .lbl {
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: var(--fs-body);
+  line-height: 1;
+  color: var(--ink-1);
   white-space: nowrap;
 }
-.mll-tagband__chip .lbl b {
-  margin-right: 4px;
-  font-weight: 500;
-}
-.mll-tagband__chip .x {
-  width: 16px;
-  height: 16px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--ink-2);
-}
-.mll-tagband__chip .x:hover {
-  background: var(--paper-4);
-  color: var(--ink-0);
-}
-.mll-tagband__addbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: var(--r-pill);
-  border: 1px dashed var(--line-strong);
-  color: var(--ink-2);
-  font-family: var(--font-jp);
-  font-size: var(--fs-control);
-  line-height: var(--lh-control);
-  font-weight: 500;
-}
-.mll-tagband__addbtn:hover {
+.mll-tagband__addtag:hover {
   color: var(--ink-0);
   background: var(--paper-2);
+}
+.mll-tagband__addinput {
+  width: 180px;
+}
+.mll-tagband__measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.mll-candidate__not {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper-3);
+  color: var(--ink-1);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 .mll-tagband__tail {
   display: flex;
@@ -69,17 +63,20 @@
   gap: 8px;
   margin-left: auto;
 }
-.mll-tagband__count {
+.mll-tagband__count,
+.mll-tagband__measure-count {
   font-family: var(--font-mono);
   font-size: var(--fs-mono);
   line-height: var(--lh-mono);
   color: var(--ink-2);
 }
-.mll-tagband__count.is-selection {
+.mll-tagband__count.is-selection,
+.mll-tagband__measure-count.is-selection {
   color: var(--ink-0);
   font-weight: 600;
 }
-.mll-tagband__save {
+.mll-tagband__save,
+.mll-tagband__measure-save {
   display: inline-flex;
   align-items: center;
   gap: 4px;

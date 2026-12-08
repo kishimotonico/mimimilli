@@ -1,9 +1,5 @@
-import {
-  isHasErrorOnly,
-  showsCount,
-  type SmartFolder,
-  type SmartFolderCounts,
-} from "@mimimilli/shared";
+import { showsCount, type SmartFolder, type SmartFolderCounts } from "@mimimilli/shared";
+import { folderShape, isErrorOnly } from "../../../entities/library/folderShape";
 import { getSmartFolderIcon } from "../../../entities/library/smartFolderDefinitions";
 import type { IconName } from "../../../shared/ui/Icon";
 import { workDropActionOf, type WorkDropAction } from "./workDrop";
@@ -22,8 +18,7 @@ export interface SidebarRow {
 }
 
 function toRow(folder: SmartFolder, counts: SmartFolderCounts | undefined): SidebarRow {
-  const { condition } = folder;
-  const isError = isHasErrorOnly(condition);
+  const isError = isErrorOnly(folderShape(folder.query));
   const count = showsCount(folder) ? (counts?.[folder.id] ?? null) : null;
   return {
     id: folder.id,
@@ -32,7 +27,7 @@ function toRow(folder: SmartFolder, counts: SmartFolderCounts | undefined): Side
     count: isError && count === 0 ? null : count,
     countTone: isError ? "error" : "plain",
     hasQuickOverlay: folder.groupBy !== null,
-    workDrop: workDropActionOf(condition),
+    workDrop: workDropActionOf(folder.query),
   };
 }
 

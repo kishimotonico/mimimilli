@@ -1,4 +1,6 @@
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { defaultSmartFolders } from "../helpers/smartFolders";
+import { queryOf, tagTerm, tagsQuery } from "../helpers/queries";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "jotai";
 import {
@@ -28,7 +30,6 @@ import {
   seedLibraryRoute,
   seedRoute,
 } from "../helpers/route";
-import { nt, nts } from "../helpers/tag";
 import { workspacePath } from "@mimimilli/shared";
 
 afterEach(() => {
@@ -97,12 +98,12 @@ describe("集中モード（層）の遷移", () => {
 
   it("層からタグへ進むと、層のエントリーを置き換えて「すべて」＋タグへ移る", () => {
     const store = openedStore("files");
-    store.set(openLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(openLibraryTagAtom, tagTerm("cv/藤田茜"));
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     const route = store.get(appRouteAtom);
     expect(route).toMatchObject({ mode: "library", layer: null });
-    expect(route.library.selectedTags).toEqual(nts(["cv/藤田茜"]));
+    expect(route.library.query).toEqual(tagsQuery(["cv/藤田茜"]));
   });
 
   it("層が閉じているときの画面遷移は、これまでどおり履歴を積む", () => {
@@ -130,24 +131,24 @@ describe("集中モード（層）の遷移", () => {
 
   it("層からタグを Ctrl+クリックすると、層のエントリーを置き換えてチップを足す", () => {
     const store = openedStore("library");
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(addLibraryTagAtom, EMPTY_QUERY, tagTerm("cv/藤田茜"), "all");
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     const route = store.get(appRouteAtom);
     expect(route.layer).toBeNull();
-    expect(route.library.selectedTags).toEqual(nts(["cv/藤田茜"]));
+    expect(route.library.query).toEqual(tagsQuery(["cv/藤田茜"]));
   });
 
   it("層から選択済みのタグを Ctrl+クリックしても、層を落として一覧へ移る", () => {
     const store = openedStore("library");
-    seedLibraryRoute(store, { selectedTags: nts(["cv/藤田茜"]) });
+    seedLibraryRoute(store, { query: queryOf({ tags: ["cv/藤田茜"] }) });
     clearPendingOps(store);
-    store.set(addLibraryTagAtom, nt("cv/藤田茜"));
+    store.set(addLibraryTagAtom, EMPTY_QUERY, tagTerm("cv/藤田茜"), "all");
 
     expect(pendingWrites(store)).toEqual(["replace"]);
     const route = store.get(appRouteAtom);
     expect(route.layer).toBeNull();
-    expect(route.library.selectedTags).toEqual(nts(["cv/藤田茜"]));
+    expect(route.library.query).toEqual(tagsQuery(["cv/藤田茜"]));
   });
 
   it("補正（グループ分けを変えた保存後・消えたフォルダーからの退避）は層を保ち、置き換える", () => {

@@ -1,7 +1,13 @@
 // グループ分けの値一覧（件数・総時間・代表カバー）の集計。
-import { parseTag } from "@mimimilli/shared";
-import type { GroupValueItem, GroupBy, GroupSortId, WorkSummary } from "@mimimilli/shared";
-import { compareUtf8Bytes, japaneseSortKey } from "./japaneseSortKey.ts";
+import { compareUtf8Bytes, japaneseSortKey, normalizeTagPath, parseTag } from "@mimimilli/shared";
+import type {
+  GroupValueItem,
+  GroupBy,
+  GroupSortId,
+  PathCount,
+  WorkSummary,
+} from "@mimimilli/shared";
+import { yearBuckets, yearOf } from "./yearBuckets.ts";
 
 /** 代表カバーとして残す最大件数（値一覧の2×2コラージュ用、ADR-0012 §5） */
 const MAX_COVERS = 4;
@@ -11,6 +17,7 @@ export function buildGroupValues(
   groupBy: GroupBy,
   works: WorkSummary[],
   groupSort: GroupSortId,
+  timeZone: string,
 ): GroupValueItem[] {
   const membersByValue = new Map<string, WorkSummary[]>();
   const addMember = (value: string, work: WorkSummary) => {
@@ -18,9 +25,18 @@ export function buildGroupValues(
     if (members) members.push(work);
     else membersByValue.set(value, [work]);
   };
+  const buckets =
+    groupBy.kind === "addedYear" && works.length > 0
+      ? yearBuckets(
+          works.reduce((min, work) => (work.addedAt < min ? work.addedAt : min), works[0]!.addedAt),
+          works.reduce((max, work) => (work.addedAt > max ? work.addedAt : max), works[0]!.addedAt),
+          timeZone,
+        )
+      : [];
+  if (groupBy.kind === "addedYear" && buckets.length === 0) return [];
   for (const work of works) {
     if (groupBy.kind === "addedYear") {
-      addMember(work.addedAt.slice(0, 4), work);
+      addMember(yearOf(buckets, work.addedAt), work);
       continue;
     }
     for (const tag of work.tags) {
@@ -35,6 +51,27 @@ export function buildGroupValues(
     }
   }
   return sortGroupValues(groupValueItems(groupBy, membersByValue), groupSort);
+}
+
+/**
+ * 祖先のパス（tag `a/b/c` なら `a`・`a/b`）ごとに、配下のタグを1つでも持つ作品を1回だけ数える。パスの UTF-8 バイト順。
+ * パターンの記法と衝突する祖先（最後の段が `*`）は、パスとして使えないので数えない
+ */
+export function buildPathCounts(tagsPerWork: Iterable<readonly string[]>): PathCount[] {
+  const counts = new Map<string, number>();
+  for (const tags of tagsPerWork) {
+    const paths = new Set<string>();
+    for (const tag of tags) {
+      for (let i = tag.indexOf("/"); i >= 0; i = tag.indexOf("/", i + 1)) {
+        const path = tag.slice(0, i);
+        if (normalizeTagPath(path) !== null) paths.add(path);
+      }
+    }
+    for (const path of paths) counts.set(path, (counts.get(path) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort(([a], [b]) => compareUtf8Bytes(a, b))
+    .map(([path, count]) => ({ path, count }));
 }
 
 /** real の tags.search_key（tag）・tags.value_sort_key（prefix）・年（addedYear）と同じ値 */

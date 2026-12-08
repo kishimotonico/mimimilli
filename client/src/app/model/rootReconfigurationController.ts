@@ -6,6 +6,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { Settings } from "@mimimilli/shared";
 import { SETTINGS_QUERY_KEYS } from "../../entities/settings/queryKeys";
 import { WORK_QUERY_KEYS } from "../../entities/work/queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../../entities/library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../entities/smart-folder/queryKeys";
 import { TAG_QUERY_KEYS } from "../../entities/tag/queryKeys";
 import { FILE_SYSTEM_QUERY_KEYS } from "../../entities/file-system/queryKeys";
@@ -20,9 +21,9 @@ function affectedQueryKeys(): readonly (readonly unknown[])[] {
   return [
     WORK_QUERY_KEYS.all(),
     WORK_QUERY_KEYS.allDetails(),
-    SMART_FOLDER_QUERY_KEYS.allGroups(),
+    LIBRARY_QUERY_KEYS.allGroups(),
     SMART_FOLDER_QUERY_KEYS.all(),
-    SMART_FOLDER_QUERY_KEYS.allWorks(),
+    LIBRARY_QUERY_KEYS.allWorks(),
     TAG_QUERY_KEYS.all(),
     TAG_QUERY_KEYS.prefixes(),
     SCAN_QUERY_KEYS_ROOT,

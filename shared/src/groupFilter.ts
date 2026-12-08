@@ -1,17 +1,10 @@
-// グループ分け（ADR-0040）の定義と、その値から、タグ・述語・チップ・1本の木への変換。値の検証と正規化もここ1か所で行い、
+// グループ分け（ADR-0040）の定義と、その値から述語への変換。値の検証と正規化もここ1か所で行い、
 // server の評価・値の検証・client のチップと保存が同じ規則を使う。
 import { z } from "zod";
-import {
-  EMPTY_CONDITION,
-  normalizeSearchQuery,
-  prefixSchema,
-  rootChildren,
-  type Condition,
-  type Predicate,
-} from "./condition.ts";
+import { prefixSchema, type Predicate } from "./condition.ts";
 import type { GroupSortId } from "./library.ts";
-import { buildBuiltinPseudoTag, isYearValue, type TagFilters } from "./pseudoTag.ts";
-import { normalizeTag, tagSchema, type NormalizedTag } from "./tagNormalize.ts";
+import { isYearValue } from "./dateValue.ts";
+import { tagSchema, type NormalizedTag } from "./tagNormalize.ts";
 
 export const groupBySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("prefix"), prefix: prefixSchema }),
@@ -40,7 +33,7 @@ export function defaultGroupSort(groupBy: GroupBy): GroupSortId {
 }
 
 /** グループの値を、グループ分けの種類に合わせて検証・正規化する。使えない値は null。
- *  tag は完全なタグ、prefix は prefix を除いた値、addedYear は4桁の年 */
+ *  tag は完全なタグ、prefix は prefix を除いた値、addedYear は 1970〜9998 の年 */
 export function normalizeGroupValue(by: GroupBy, value: string): string | null {
   switch (by.kind) {
     case "addedYear":
@@ -57,7 +50,7 @@ export function normalizeGroupValue(by: GroupBy, value: string): string | null {
 
 function normalizedRealTag(tag: string): NormalizedTag | null {
   const parsed = tagSchema.safeParse(tag);
-  return parsed.success ? normalizeTag(parsed.data) : null;
+  return parsed.success ? parsed.data : null;
 }
 
 type GroupPredicate = Extract<Predicate, { type: "tag" | "addedYear" }>;
@@ -72,37 +65,4 @@ export function groupPredicate(by: GroupBy, value: string): GroupPredicate {
     case "addedYear":
       return { type: "addedYear", year: value };
   }
-}
-
-/** 正規化済みのグループの値を、チップとして足すタグ文字列にする（追加年は擬似タグ @year/値） */
-export function groupChipTag(by: GroupBy, value: string): NormalizedTag {
-  const predicate = groupPredicate(by, value);
-  return predicate.type === "addedYear"
-    ? buildBuiltinPseudoTag("year", predicate.year)
-    : (predicate.tag as NormalizedTag);
-}
-
-export interface EffectiveConditionInput {
-  /** スマートフォルダーの条件 */
-  condition: Condition;
-  /** 選択中のグループの値 */
-  group?: { by: GroupBy; value: string };
-  /** チップ。擬似タグ @year/… は分解済みの yearValue で届く */
-  tags?: TagFilters;
-  /** 前後の空白は落とす（保存スキーマの text と同じ正規形）。空なら text を足さない */
-  q?: string;
-}
-
-/** スマートフォルダー・グループの値・チップ・検索語から1本の木を作る。
- *  サーバーの評価と、クライアントの「検索を保存」「上書き」が同じ規則を使う */
-export function buildEffectiveCondition(input: EffectiveConditionInput): Condition {
-  const { condition } = input;
-  const children = [...rootChildren(condition)];
-  if (input.group) children.push(groupPredicate(input.group.by, input.group.value));
-  for (const tag of input.tags?.tags ?? []) children.push({ type: "tag", tag });
-  if (input.tags?.yearValue != null)
-    children.push({ type: "addedYear", year: input.tags.yearValue });
-  const q = normalizeSearchQuery(input.q);
-  if (q) children.push({ type: "text", q });
-  return children.length === 0 ? EMPTY_CONDITION : { type: "and", children };
 }

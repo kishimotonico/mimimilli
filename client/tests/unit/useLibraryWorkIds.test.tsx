@@ -5,20 +5,20 @@ import type { ReactNode } from "react";
 import { useLibraryWorkIds } from "../../src/features/library/model/useLibraryQueries";
 import { buildWorksView } from "./fixtures/libraryNav";
 import type { WorksView } from "../../src/entities/library/resolveLibraryView";
-import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
-import { folderWorksParams } from "../../src/entities/library/model/folderWorksRequest";
+import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
+import { worksSelection } from "../../src/entities/library/model/libraryRequest";
 import { mockApi } from "../helpers/api";
 import { createTestQueryClient } from "../helpers/render";
 
 function setup(enabled: boolean, client = createTestQueryClient()) {
   const api = mockApi({
-    "GET /api/smart-folders/:id/work-ids": { ids: ["w1", "w2"], bookmarkedIds: ["w2"] },
+    "POST /api/library/work-ids": { ids: ["w1", "w2"], bookmarkedIds: ["w2"] },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const view = buildWorksView();
-  const hook = renderHook(({ on }) => useLibraryWorkIds(view, "", on), {
+  const hook = renderHook(({ on }) => useLibraryWorkIds(view, on), {
     wrapper,
     initialProps: { on: enabled },
   });
@@ -29,7 +29,7 @@ describe("useLibraryWorkIds", () => {
   it("有効になるまでは取りに行かず、有効になると全件のIDとお気に入りのIDを返す", async () => {
     const { api, hook } = setup(false);
     expect(hook.result.current.data).toBeUndefined();
-    expect(api.requestsTo("GET /api/smart-folders/:id/work-ids")).toHaveLength(0);
+    expect(api.requestsTo("POST /api/library/work-ids")).toHaveLength(0);
 
     hook.rerender({ on: true });
     await waitFor(() =>
@@ -43,7 +43,7 @@ describe("useLibraryWorkIds", () => {
       ids: ["w1", "w2"],
       bookmarkedIds: ["w2"],
     });
-    expect(api.requestsTo("GET /api/smart-folders/:id/work-ids")).toHaveLength(1);
+    expect(api.requestsTo("POST /api/library/work-ids")).toHaveLength(1);
   });
 });
 
@@ -51,9 +51,9 @@ describe("useLibraryWorkIds の古い結果", () => {
   it("無効化されたまま残った古い結果は、取り直しが済むまで返さない", async () => {
     const client = createTestQueryClient();
     const view = buildWorksView() as WorksView;
-    const key = SMART_FOLDER_QUERY_KEYS.workIds(view.folder.id, folderWorksParams(view, ""));
+    const key = LIBRARY_QUERY_KEYS.workIds(worksSelection(view));
     client.setQueryData(key, { ids: ["w1"], bookmarkedIds: [] });
-    await client.invalidateQueries({ queryKey: SMART_FOLDER_QUERY_KEYS.allWorks() });
+    await client.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.allWorks() });
 
     const { hook } = setup(false, client);
     expect(hook.result.current.data).toBeUndefined();

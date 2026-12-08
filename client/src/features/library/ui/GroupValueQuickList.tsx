@@ -21,8 +21,8 @@ import IconButton from "../../../shared/ui/IconButton";
 import { useMotionVariants } from "../../../shared/ui/useMotionVariants";
 import { useGroupValueListNav } from "./useGroupValueListNav";
 
-// サイドバーのクイックオーバーレイ・「＋絞り込み」・チップの兄弟値ドロップダウン
-// が共有する簡易値リスト。データ取得・フィルタ・並びの規則は値一覧本体
+// サイドバーのクイックオーバーレイ・チップの兄弟値ドロップダウンが共有する簡易値リスト。
+// データ取得・フィルタ・並びの規則は値一覧本体
 // （GroupValueList / groupValueFilter / groupValueSort / groupValueHierarchy）と同じロジックを
 // 使い回し、描画だけを簡易化する（コラージュは持たない）。CV・サークルは数百〜数千件に
 // なりうるため、値一覧本体（GroupValueRows）と同じ @tanstack/react-virtual で仮想化する

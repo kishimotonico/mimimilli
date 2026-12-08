@@ -47,16 +47,4 @@ describe("useDebouncedValue", () => {
     });
     expect(result.current).toBe("abc");
   });
-
-  it("immediate=true の間は待機なしで即時反映される", () => {
-    const { result, rerender } = renderHook(
-      ({ v, imm }: { v: string; imm: boolean }) => useDebouncedValue(v, 250, imm),
-      { initialProps: { v: "abc", imm: false } },
-    );
-    act(() => {
-      vi.advanceTimersByTime(250);
-    });
-    rerender({ v: "", imm: true });
-    expect(result.current).toBe("");
-  });
 });

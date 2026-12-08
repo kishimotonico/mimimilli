@@ -80,7 +80,7 @@ async function setupPlainLibrary() {
       }),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   return { app, adapter, root, parent };
 }
@@ -98,7 +98,7 @@ async function setupLibraryWithChild() {
   writeWav(join(sibling, "tracks", "01.wav"), 2);
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const childRes = await app.request("/api/works", {
@@ -125,7 +125,7 @@ async function setupLibraryWithTwoChildren() {
   writeWav(join(childB, "tracks", "01.wav"), 2);
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const childARes = await app.request("/api/works", {
@@ -194,7 +194,7 @@ test("POST /works: 絶対パスとパストラバーサルを拒否する", asyn
   mkdirSync(root, { recursive: true });
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   for (const path of [join(directory.path, "outside"), "../outside"]) {
@@ -255,7 +255,7 @@ test("POST /works: 登録前後で音声等の物理ファイルは変更され�
   writeFileSync(join(folder, "notes.txt"), "memo");
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const before = snapshotFiles(root, true);
@@ -796,7 +796,7 @@ async function setupFileLibrary() {
   const audio = join(fanza, "d00001.wav");
   writeWav(audio, 2);
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   return { app, adapter, root, fanza, audio };
 }
@@ -929,7 +929,7 @@ test("POST /works: 存在しないパスは invalid_path で拒否し、API は 
   mkdirSync(root, { recursive: true });
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   const body = {
@@ -953,7 +953,7 @@ test("POST /works: 存在しないパスは invalid_path で拒否し、API は 
 test("POST /works: ルート未設定は他のAPIと同じ 409 を返す", async () => {
   const directory = makeTestDirectory("work-register-unconfigured");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
 
   const res = await app.request("/api/works", {
     method: "POST",

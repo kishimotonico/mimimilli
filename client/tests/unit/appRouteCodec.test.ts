@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { queryOf } from "../helpers/queries";
 import {
   createInitialAppRoute,
   appRouteCodec,
   type AppRoute,
 } from "../../src/entities/navigation/model/appRoute";
-import { nts } from "../helpers/tag";
 
 const BASE_ROUTE = createInitialAppRoute();
 
@@ -18,9 +18,10 @@ const libraryRoute: AppRoute = {
   mode: "library",
   library: {
     ...BASE_ROUTE.library,
-    selectedTags: nts(["cv/水瀬なずな"]),
+    query: queryOf({ tags: ["cv/水瀬なずな"] }),
     selectedWorkId: "RJ01234567",
     sort: "title-asc",
+    carriedSort: "last-played",
     groupSort: "name-desc",
     seed: 4242,
   },
@@ -28,13 +29,14 @@ const libraryRoute: AppRoute = {
 };
 
 describe("appRouteCodec", () => {
-  it("sort・groupSort・seed は URL に出さず、層は履歴エントリーの状態にだけ書く", () => {
+  it("sort・carriedSort・groupSort・seed は URL に出さず、層は履歴エントリーの状態にだけ書く", () => {
     const { url, entryState } = appRouteCodec.serialize(libraryRoute);
 
-    expect(url).not.toMatch(/sort|seed/);
+    expect(url).not.toMatch(/sort|seed|last-played/);
     expect(url).not.toMatch(/np/);
     expect(entryState).toEqual({
       sort: "title-asc",
+      carriedSort: "last-played",
       groupSort: "name-desc",
       seed: 4242,
       layer: { kind: "focus" },
@@ -132,6 +134,17 @@ describe("appRouteCodec", () => {
     expect(roundTrip(route).library.sort).toBeNull();
   });
 
+  it("引き継いだ並びも履歴エントリーの状態から読み戻し、読めなければ現在の値を保つ", () => {
+    const entry = { sort: null, carriedSort: "id-asc", groupSort: null, seed: 1, layer: null };
+    expect(appRouteCodec.parse("/library/all", entry).apply(libraryRoute).library.carriedSort).toBe(
+      "id-asc",
+    );
+    expect(
+      appRouteCodec.parse("/library/all", { ...entry, carriedSort: "nope" }).apply(libraryRoute)
+        .library.carriedSort,
+    ).toBe("last-played");
+  });
+
   it("履歴エントリーの状態が無ければ、現在の seed と並びを保つ", () => {
     const current: AppRoute = { ...libraryRoute, layer: null };
     const restored = appRouteCodec.parse("/library/all", undefined).apply(current);
@@ -142,6 +155,10 @@ describe("appRouteCodec", () => {
     const restored = appRouteCodec
       .parse("/library/all", { sort: "nope", seed: "x" })
       .apply(libraryRoute);
-    expect(restored.library).toMatchObject({ sort: "title-asc", seed: 4242 });
+    expect(restored.library).toMatchObject({
+      sort: "title-asc",
+      seed: 4242,
+      carriedSort: "last-played",
+    });
   });
 });

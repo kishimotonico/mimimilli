@@ -1,4 +1,5 @@
 // 作品一覧の件数と0件状態は、表示している一覧と同じキーのキャッシュから導く。
+import { queryOf } from "../helpers/queries";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
@@ -9,14 +10,12 @@ import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulk
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { useLibraryActions } from "../../src/entities/library/model/libraryNavigationHooks";
 import { openLibraryFolderAtom } from "../../src/entities/library/model/navigationActions";
-import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
 import { apiError, mockApi, type ApiRoutes } from "../helpers/api";
 import { appShellRoutes } from "../helpers/appShellApi";
 import { buildWork, buildWorkListItem, buildWorksPage } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
-import { buildSmartFolder, createSmartFolderQueryClient } from "../helpers/smartFolders";
-import { nts } from "../helpers/tag";
+import { createSmartFolderQueryClient } from "../helpers/smartFolders";
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
   usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
@@ -36,25 +35,10 @@ const page = (total: number, count = Math.min(total, 2)) =>
 
 function Controls() {
   const { openFolder } = useLibraryActions();
-  const editor = useSmartFolderEditor();
   return (
     <>
       <button type="button" onClick={() => openFolder("fav")}>
         お気に入りへ
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          void editor.create({
-            name: "お気に入り",
-            condition: { type: "and", children: [] },
-            sort: null,
-            groupBy: null,
-            groupSort: null,
-          })
-        }
-      >
-        作り直す
       </button>
     </>
   );
@@ -67,7 +51,9 @@ function setup(
 ) {
   const api = mockApi(
     appShellRoutes({
-      "GET /api/smart-folders/:id/works": ({ params }) => works(params.id ?? ""),
+      // 一覧は本文の検索条件で決まる。お気に入りの定義の検索条件で来たものを "fav"、それ以外を "all" とする
+      "POST /api/library/works": ({ body }) =>
+        works((body as { query: { bookmarked: boolean | null } }).query.bookmarked ? "fav" : "all"),
       ...routes,
     }),
   );
@@ -129,31 +115,13 @@ describe("作品一覧の件数", () => {
     await screen.findByRole("button", { name: "再試行" });
     expect(screen.queryByText(/\d+ 件$/)).toBeNull();
   });
-
-  it("同じ ID でスマートフォルダーを作り直すと、捨てた一覧のキャッシュではなく取り直した件数を出す", async () => {
-    let total = 5;
-    setup(
-      () => page(total),
-      { folderId: "fav" },
-      {
-        "POST /api/smart-folders": () =>
-          buildSmartFolder({ id: "fav", name: "お気に入り", position: 1 }),
-      },
-    );
-    await screen.findByText("5 件");
-
-    total = 9;
-    await userEvent.click(screen.getByRole("button", { name: "作り直す" }));
-
-    expect(await screen.findByText("9 件")).toBeInTheDocument();
-  });
 });
 
 describe("作品一覧の0件状態", () => {
   it("絞り込みで0件になったら選択中の作品を外す", async () => {
     const { store } = setup(
       () => page(0, 0),
-      { selectedTags: nts(["ASMR"]), selectedWorkId: "w1" },
+      { query: queryOf({ tags: ["ASMR"] }), selectedWorkId: "w1" },
       { "GET /api/works/:id": () => buildWork({ id: "w1" }) },
     );
 

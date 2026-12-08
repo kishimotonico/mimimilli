@@ -29,15 +29,16 @@ import { createInitialState } from "../src/adapters/fixture/state.ts";
 import type { ScanCandidateFolder } from "@mimimilli/shared";
 import { buildFixtureAdapterWithCandidates } from "./helpers/fixtureCandidates.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 /** createFixtureAdapter同様の合成だが、候補一覧だけを差し替えられる（候補登録の契約テスト用） */
 function buildApp(scenario?: string) {
-  return createApp(createFixtureAdapter({ scenario }));
+  return createApp(createFixtureAdapter({ scenario }), { timeZone: "UTC" });
 }
 
 test("シナリオ省略時は default として動作する", async () => {
   const app = buildApp();
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(body.items.length > 0);
@@ -256,6 +257,7 @@ test("候補登録APIは、サーバーが持つ実効RJコード（検出値・
       folder("値指定", null),
       folder("検出なし", null),
     ]),
+    { timeZone: "UTC" },
   );
   try {
     const setRjCode = async (path: string, rjCode: string) => {
@@ -301,7 +303,7 @@ test("候補登録APIは、サーバーが持つ実効RJコード（検出値・
 test("empty: 作品が0件で、既定のスマートフォルダーの件数は0", async () => {
   const app = buildApp("empty");
 
-  const worksRes = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const worksRes = await app.request(...worksPost({ sort: "added-desc" }));
   const worksBody = await worksRes.json();
   assert.equal(worksBody.total, 0);
   assert.deepEqual(worksBody.items, []);
@@ -319,7 +321,7 @@ test("empty: 作品が0件で、既定のスマートフォルダーの件数は
 test("errors: エラー・行方不明の作品のみが含まれる", async () => {
   const app = buildApp("errors");
 
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   const { items } = await res.json();
   assert.ok(items.length > 0);
   for (const work of items) {
@@ -377,9 +379,7 @@ test("large: 1000件の作品が生成され、IDが一意でスキーマ検証�
 
   const pages = await Promise.all(
     [1, 2].map(async (page) => {
-      const res = await app.request(
-        `/api/smart-folders/all/works?sort=added-desc&limit=500&page=${page}`,
-      );
+      const res = await app.request(...worksPost({ sort: "added-desc", limit: 500, page }));
       assert.equal(res.status, 200);
       return res.json();
     }),
@@ -399,9 +399,7 @@ test("large: 生成直後のDLsite取得失敗が未失効で反映される（n
 
   const pages = await Promise.all(
     [1, 2].map(async (page) => {
-      const res = await app.request(
-        `/api/smart-folders/all/works?sort=added-desc&limit=500&page=${page}`,
-      );
+      const res = await app.request(...worksPost({ sort: "added-desc", limit: 500, page }));
       assert.equal(res.status, 200);
       return res.json() as Promise<{ items: Array<{ dlsite: { status: string } }> }>;
     }),
@@ -527,7 +525,7 @@ test("fixture: 異なるrootへの変更で候補プールを破棄し、次のs
 test("scan-review: 候補が取得状態ごとの表示になり、直した行だけ rjCodeEdited になる", async () => {
   const adapter = createFixtureAdapter({ scenario: "scan-review" });
   await runScan(adapter);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const list = async () => {
       const response = await app.request("/api/scan/candidates");

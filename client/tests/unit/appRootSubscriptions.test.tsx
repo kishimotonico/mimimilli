@@ -1,4 +1,5 @@
 import { act, createElement, useMemo, type ReactNode } from "react";
+import { queryOf } from "../helpers/queries";
 import { render, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore, useAtomValue } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -225,7 +226,7 @@ describe("App root subscriptions", () => {
       const baseline = await waitForAppShellBaseline();
 
       act(() => {
-        seedLibraryRoute(store, { q: "asmr" });
+        seedLibraryRoute(store, { query: queryOf({ q: "asmr" }) });
       });
 
       expect(appShellCallCount).toBe(baseline);

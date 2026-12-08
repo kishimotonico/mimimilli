@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  EMPTY_QUERY,
   emptyDlsiteState,
   normalizeTags,
   toTrackDurationFieldsFromSec,
@@ -223,7 +224,7 @@ async function main(): Promise<void> {
       {
         id: smartFolderAllId,
         name: "全件",
-        conditionJson: JSON.stringify({ type: "and", children: [] }),
+        queryJson: JSON.stringify(EMPTY_QUERY),
         sort: "added-desc",
         position: 1,
         createdAt,
@@ -231,9 +232,9 @@ async function main(): Promise<void> {
       {
         id: smartFolderTaggedId,
         name: "CV水瀬",
-        conditionJson: JSON.stringify({
-          type: "and",
-          children: [{ type: "tag", tag: "cv/水瀬なずな" }],
+        queryJson: JSON.stringify({
+          ...EMPTY_QUERY,
+          tags: { all: [{ kind: "tag", tag: "cv/水瀬なずな" }], none: [] },
         }),
         sort: "title-asc",
         position: 2,

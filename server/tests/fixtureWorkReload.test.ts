@@ -6,7 +6,7 @@ import { createApp } from "./helpers/testApp.ts";
 import { pollUntil } from "./helpers/poll.ts";
 
 test("データ不整合の作品を読み直すと、GET /scan/diagnostics のデータ不整合から消える", async () => {
-  const app = createApp(createFixtureAdapter({ scenario: "errors" }));
+  const app = createApp(createFixtureAdapter({ scenario: "errors" }), { timeZone: "UTC" });
   const integrityIds = async () =>
     (
       (await (await app.request("/api/scan/diagnostics")).json()) as {
@@ -35,7 +35,7 @@ test("データ不整合の作品を読み直すと、GET /scan/diagnostics の�
 });
 
 test("存在しない作品の読み直しは404", async () => {
-  const app = createApp(createFixtureAdapter({ scenario: "errors" }));
+  const app = createApp(createFixtureAdapter({ scenario: "errors" }), { timeZone: "UTC" });
   const res = await app.request("/api/works/no-such-work/reload", { method: "POST" });
   assert.equal(res.status, 404);
 });

@@ -1,0 +1,196 @@
+/* 絞り込みチップ（.mll-chip*、shared/ui/chip）とタグの文字列（.mll-tt*、shared/ui/TagText）。
+   色はすべてトークン経由。状態は四角い outline や影を使わず、枠の色と太さ・地の色で示す */
+
+.mll-tt {
+  white-space: nowrap;
+}
+.mll-tt__sl {
+  margin-inline: 0.15em;
+  font-style: normal;
+  color: var(--ink-3);
+}
+.mll-tt__star,
+.mll-tt__el {
+  font-style: normal;
+  color: var(--ink-2);
+}
+
+.mll-chip {
+  --chip-edge: var(--line-strong);
+  --chip-tint: transparent;
+  --chip-ring: 1px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 4px;
+  height: 24px;
+  max-width: 16em;
+  padding: 0 calc(5px - var(--chip-ring)) 0 calc(9px - var(--chip-ring));
+  border: var(--chip-ring) solid var(--chip-edge);
+  border-radius: var(--r-2);
+  background: linear-gradient(var(--chip-tint), var(--chip-tint)), var(--chip-bg);
+  color: var(--ink-0);
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.mll-chip[data-max-width="expression"] {
+  max-width: 24em;
+}
+.mll-chip[data-max-width="none"] {
+  max-width: none;
+}
+.mll-chip:hover {
+  --chip-edge: var(--ink-2);
+}
+.mll-chip.is-open {
+  --chip-edge: var(--acc);
+}
+.mll-chip:has(:focus-visible) {
+  --chip-edge: var(--acc);
+  --chip-tint: var(--acc-soft);
+  --chip-ring: 2px;
+}
+
+.mll-chip__main {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.mll-chip__head {
+  flex: none;
+  margin-right: 0.3em;
+  color: var(--ink-2);
+}
+.mll-chip__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mll-chip__dim {
+  color: var(--ink-2);
+}
+.mll-chip__icon {
+  flex: none;
+  color: var(--ink-2);
+}
+.mll-chip__dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--acc);
+}
+.mll-chip__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 1px;
+  border-radius: 50%;
+  color: var(--ink-2);
+}
+.mll-chip .mll-chip__x:hover {
+  background: var(--paper-4);
+  color: var(--ink-0);
+}
+.mll-chip .mll-chip__x:focus-visible {
+  outline: none;
+  background: var(--acc-soft);
+  color: var(--ink-0);
+}
+
+/* 演算子のセルと右の部分を1つの角丸にする。セルは表示だけで、ホバーでも変わらない */
+.mll-chip--operator {
+  gap: 0;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+.mll-chip__cell {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px 0 calc(7px - var(--chip-ring));
+  border-right: 1px solid var(--line-strong);
+  background: var(--paper-3);
+  color: var(--ink-1);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.mll-chip__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 calc(5px - var(--chip-ring)) 0 7px;
+}
+
+/* 値札。ボタン本体は切らず、枠の層（::before）と地の層（::after）に clip-path を掛ける。
+   切り欠き 12px、穴は直径 5px で地の層の放射グラデーション。枠の太さが変わっても斜めの辺の太さがそろうよう、
+   地の層の切り欠きは枠の太さ（--chip-ring）から計算する */
+.mll-chip--tag {
+  gap: 0;
+  isolation: isolate;
+  padding: 0 5px 0 18px;
+  border: 0;
+  border-radius: 0 var(--r-2) var(--r-2) 0;
+  background: none;
+}
+.mll-chip--tag::before,
+.mll-chip--tag::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.mll-chip--tag::before {
+  inset: 0;
+  border-radius: 0 var(--r-2) var(--r-2) 0;
+  background: var(--chip-edge);
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
+}
+.mll-chip--tag::after {
+  inset: var(--chip-ring);
+  border-radius: 0 calc(var(--r-2) - var(--chip-ring)) calc(var(--r-2) - var(--chip-ring)) 0;
+  background:
+    radial-gradient(
+      circle at calc(9px - var(--chip-ring)) 50%,
+      var(--chip-edge) 0 2.4px,
+      transparent 2.9px
+    ),
+    linear-gradient(var(--chip-tint), var(--chip-tint)), var(--chip-bg);
+  clip-path: polygon(
+    calc(12px - 0.59 * var(--chip-ring)) 0,
+    100% 0,
+    100% 100%,
+    calc(12px - 0.59 * var(--chip-ring)) 100%,
+    calc(0.41 * var(--chip-ring)) 50%
+  );
+}
+.mll-chip--tag .mll-chip__x,
+.mll-chip--tag .mll-chip__dot {
+  margin-left: 4px;
+}
+
+/* 本文を押すとポップオーバーが開くチップ。ボタンは枠を持たず、チップの枠と地をそのまま使う */
+.mll-chip__trigger {
+  align-self: stretch;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+.mll-chip__trigger:focus-visible {
+  outline: none;
+}
+.mll-chip__caret {
+  flex: none;
+  margin-left: 0.3em;
+}

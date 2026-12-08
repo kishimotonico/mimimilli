@@ -256,7 +256,7 @@ describe("root再設定とナビゲーションの既定化", () => {
 
     act(() => store.set(openPathInFilesAtom, { path: workspacePath("dlsite/work.mp3") }));
     expect(store.get(appModeAtom)).toBe("files");
-    expect(currentUrl()).toBe("/files/dlsite?sel=dlsite%2Fwork.mp3");
+    expect(currentUrl()).toBe("/files/dlsite?sel=dlsite/work.mp3");
 
     // 別タブが同じrootFolderへ再設定を完了させた体（rootFolderは変わらずcompletedAtだけ進む）。
     queryClient.setQueryData(
@@ -267,8 +267,7 @@ describe("root再設定とナビゲーションの既定化", () => {
     await waitFor(() => expect(store.get(appModeAtom)).toBe("library"));
     expect(store.get(filesRelPathAtom)).toEqual([]);
     expect(store.get(filesSelectedPathAtom)).toBeNull();
-    expect(store.get(libraryRouteAtom).selectedTags).toEqual([]);
-    expect(store.get(libraryRouteAtom).q).toBe("");
+    expect(store.get(libraryRouteAtom).query).toBeNull();
     expect(store.get(libraryRouteAtom).sort).toBeNull();
     expect(currentUrl()).toBe("/library/all");
   });
@@ -289,8 +288,7 @@ describe("root再設定とナビゲーションの既定化", () => {
     );
 
     await waitFor(() => expect(screen.queryByRole("navigation")).toBeInTheDocument());
-    expect(store.get(libraryRouteAtom).selectedTags).toEqual([]);
-    expect(store.get(libraryRouteAtom).q).toBe("");
+    expect(store.get(libraryRouteAtom).query).toBeNull();
     expect(store.get(libraryRouteAtom).sort).toBeNull();
     expect(currentUrl()).toBe("/library/all");
   });

@@ -80,7 +80,7 @@ async function setup(options: Options = {}) {
       }),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   await runScan(adapter);
   const post = (path: string, body: unknown) =>
@@ -235,7 +235,7 @@ test("孤立メタの復元は、DLsite情報が使えるときだけ連携状�
       dlsite: { ...emptyMetaDlsiteState(), rjCode: "RJ900101", status: "skipped" },
     });
   const restore = () =>
-    createApp(subject.adapter).request("/api/works", {
+    createApp(subject.adapter, { timeZone: "UTC" }).request("/api/works", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -261,7 +261,7 @@ test("孤立メタの復元は、DLsite情報が使えるときだけ連携状�
   assert.equal((await second.adapter.dlsiteFetchByCode(CODE)).ok, true);
   const secondMetaPath = join(second.root, FILES_DIR, META_FILE_NAME);
   writeFileSync(secondMetaPath, readFileSync(metaPath));
-  const response = await createApp(second.adapter).request("/api/works", {
+  const response = await createApp(second.adapter, { timeZone: "UTC" }).request("/api/works", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

@@ -5,7 +5,7 @@ export interface Shortcut {
 }
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-const MOD_LABEL = IS_MAC ? "⌘" : "Ctrl";
+export const MOD_LABEL = IS_MAC ? "⌘" : "Ctrl";
 
 /** 表示するキーとハンドラの判定をここで対にする。ガード（入力欄・ダイアログなど）は各ハンドラが持つ。 */
 export const SHORTCUTS = {
@@ -16,6 +16,11 @@ export const SHORTCUTS = {
     keys: [MOD_LABEL, "B"],
     matches: (e) =>
       e.key.toLowerCase() === "b" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey,
+  },
+  openPalette: {
+    keys: [MOD_LABEL, "K"],
+    matches: (e) =>
+      e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey,
   },
   exitFocusMode: { keys: ["Esc"], matches: (e) => e.key === "Escape" },
   clearSelection: { keys: ["Esc"], matches: (e) => e.key === "Escape" },

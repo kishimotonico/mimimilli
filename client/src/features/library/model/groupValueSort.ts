@@ -1,5 +1,5 @@
 // 値一覧の並び（GroupSortId）の語彙と、列見出しの切り替え規則（ADR-0040・ADR-0041）。
-// 並べるのはサーバー（GET /smart-folders/:id/groups）で、client は選んだ ID を送るだけ。
+// 並べるのはサーバー（POST /library/groups）で、client は選んだ ID を送るだけ。
 
 import type { GroupBy, GroupSortId } from "@mimimilli/shared";
 
@@ -86,4 +86,23 @@ export function toggleGroupSortColumn(current: GroupSortId, column: GroupSortCol
         : "asc"
       : defaultDirectionFor(column);
   return `${column}-${direction}`;
+}
+
+const GROUP_SORT_SHORT_LABELS: Record<GroupSortId, string> = {
+  "count-desc": "件数 ↓",
+  "count-asc": "件数 ↑",
+  "name-asc": "名前 ↑",
+  "name-desc": "名前 ↓",
+  "duration-desc": "総時間 ↓",
+  "duration-asc": "総時間 ↑",
+  "added-desc": "最近追加",
+  "last-played": "最近再生",
+};
+
+/** ソートのボタンに出す短い名前。追加年のグループ分けでは名前順を年と呼ぶ */
+export function getGroupSortShortLabel(sort: GroupSortId, groupBy: GroupBy | null): string {
+  if (groupBy?.kind === "addedYear" && (sort === "name-asc" || sort === "name-desc")) {
+    return sort === "name-asc" ? "年 ↑" : "年 ↓";
+  }
+  return GROUP_SORT_SHORT_LABELS[sort];
 }

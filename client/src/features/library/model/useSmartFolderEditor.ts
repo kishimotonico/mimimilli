@@ -30,7 +30,6 @@ import { invalidateFresh } from "../../../shared/api/invalidateFresh";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
-import { isGroupedWorksKey } from "../../../entities/library/model/folderWorksRequest";
 import { applyOrder } from "./smartFolderEditing";
 
 export interface SmartFolderEditor {
@@ -51,9 +50,8 @@ export interface SmartFolderEditor {
   remove: (folder: SmartFolder) => Promise<void>;
 }
 
-/** 変更が一覧のどこへ効くか。none は応答でキャッシュを直接更新したとき。
- *  definitionOf は定義の結果が変わった（作成・定義の更新）フォルダーで、そのフォルダーの作品・値の一覧も古いものにする */
-type Refresh = "none" | "folders" | { definitionOf: string };
+/** 変更が一覧のどこへ効くか。none は応答でキャッシュを直接更新したとき。作品・値の一覧は本文で決まるキーなので、定義の変更では取り直さない */
+type Refresh = "none" | "folders";
 
 export function useSmartFolderEditor(): SmartFolderEditor {
   const queryClient = useQueryClient();
@@ -66,28 +64,9 @@ export function useSmartFolderEditor(): SmartFolderEditor {
     const refreshFolders = () =>
       invalidateFresh(queryClient, { queryKey: SMART_FOLDER_QUERY_KEYS.all() });
 
-    // 定義が変わったスマートフォルダーの作品・値も取り直す。一覧と並べて行い、作成直後に前の一覧が見える間を縮める
     const refresh = async (scope: Refresh) => {
       if (scope === "none") return;
-      await Promise.all([
-        refreshFolders(),
-        ...(scope === "folders"
-          ? []
-          : [
-              invalidateFresh(queryClient, {
-                queryKey: SMART_FOLDER_QUERY_KEYS.folderWorks(scope.definitionOf),
-              }),
-              invalidateFresh(queryClient, {
-                queryKey: SMART_FOLDER_QUERY_KEYS.folderGroups(scope.definitionOf),
-              }),
-            ]),
-      ]);
-    };
-
-    /** 同じ ID で作り直した行が、削除前の作品・値の一覧を再取得の間も見せないよう、キャッシュごと捨てる */
-    const discardFolderLists = (id: string) => {
-      queryClient.removeQueries({ queryKey: SMART_FOLDER_QUERY_KEYS.folderWorks(id) });
-      queryClient.removeQueries({ queryKey: SMART_FOLDER_QUERY_KEYS.folderGroups(id) });
+      await refreshFolders();
     };
 
     /** 作成・追加・定義の更新の成功応答の行を、一覧の再取得を待たず ID 単位で反映する。順序は続く再取得で取り直す */
@@ -129,12 +108,8 @@ export function useSmartFolderEditor(): SmartFolderEditor {
     };
 
     const restore = async (folder: SmartFolder) => {
-      await commit(
-        "元に戻せませんでした",
-        "folders",
-        () =>
-          createSmartFolder({ ...definitionOf(folder), id: folder.id, position: folder.position }),
-        (row) => discardFolderLists(row.id),
+      await commit("元に戻せませんでした", "folders", () =>
+        createSmartFolder({ ...definitionOf(folder), id: folder.id, position: folder.position }),
       );
     };
 
@@ -159,7 +134,6 @@ export function useSmartFolderEditor(): SmartFolderEditor {
     ): Promise<SmartFolder | null> => {
       const started = store.get(appRouteAtom);
       return commit(failure, "folders", request, (row) => {
-        discardFolderLists(row.id);
         settle(started, row.id);
         upsertFolder(row);
       });
@@ -188,8 +162,6 @@ export function useSmartFolderEditor(): SmartFolderEditor {
       },
       patch: async (id, change, { failureMessage, reenter = false } = {}) => {
         const started = store.get(appRouteAtom);
-        const scope: Refresh =
-          "condition" in change || "groupBy" in change ? { definitionOf: id } : "folders";
         const before = queryClient
           .getQueryData<SmartFolder[]>(SMART_FOLDER_QUERY_KEYS.all())
           ?.find((folder) => folder.id === id);
@@ -197,17 +169,12 @@ export function useSmartFolderEditor(): SmartFolderEditor {
         const saved = await commit(
           failureMessage ??
             (name === undefined ? "保存できませんでした" : `「${name}」を保存できませんでした`),
-          scope,
+          "folders",
           () => updateSmartFolder(id, change),
           (row) => {
             if (reenter) settle(started, id, true);
             if (before !== undefined && groupByKey(before.groupBy) !== groupByKey(row.groupBy)) {
               dropGroup(id);
-              // 古いグループ分けの値を指す作品一覧は、取り直さず捨てる（新しいグループ分けでは 400 になる）
-              queryClient.removeQueries({
-                queryKey: SMART_FOLDER_QUERY_KEYS.folderWorks(id),
-                predicate: (query) => isGroupedWorksKey(query.queryKey),
-              });
             }
             upsertFolder(row);
           },

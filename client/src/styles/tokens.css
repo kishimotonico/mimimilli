@@ -8,6 +8,7 @@
   --paper-2: oklch(95.4% 0.006 85); /* hover */
   --paper-3: oklch(92.6% 0.008 85); /* pressed / row stripe */
   --paper-4: oklch(89% 0.01 85); /* selected */
+  --chip-bg: var(--paper-2); /* 絞り込みチップの地 */
 
   --cover-none: repeating-linear-gradient(
     45deg,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareJapaneseSortKeys, japaneseSortKey } from "../src/core/japaneseSortKey.ts";
+import { compareJapaneseSortKeys, japaneseSortKey } from "@mimimilli/shared";
 
 test("日本語キーはNFKC、カタカナ折りたたみ、Unicode lowercaseを順に適用する", () => {
   assert.equal(japaneseSortKey("ＡＢＣ カタカナ É"), japaneseSortKey("abc かたかな E\u0301"));

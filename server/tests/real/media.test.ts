@@ -11,17 +11,18 @@ import { runScan, scanAndRegisterCandidates } from "../helpers/scanLibrary.ts";
 import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 async function setup() {
   const lib = makeSampleLibrary();
   // ルート直下（作品フォルダー外）に「秘密ファイル」を置き、トラバーサルの検証に使う
   writeFileSync(join(lib.root, "secret.txt"), "library-secret");
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
 
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   const works = (await res.json()) as WorksPage;
   const generated = works.items.find((w) => w.title.includes("RJ900001"))!;
   const existing = works.items.find((w) => w.title === "既存メタの作品")!;
@@ -110,7 +111,7 @@ test("メディア解決: getWork・probe cache問い合わせを伴わない", 
   };
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   await runScan(adapter);
 

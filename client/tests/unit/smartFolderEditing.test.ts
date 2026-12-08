@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { definitionOf, type Condition, type SmartFolder } from "@mimimilli/shared";
+import { definitionOf, type SmartFolder } from "@mimimilli/shared";
 import { buildSidebarRows } from "../../src/features/library/model/sidebarRows";
 import {
   changedColumns,
-  conditionRowText,
   duplicateDraft,
   withGroupBy,
   groupByOptions,
   missingTemplates,
   reorderIds,
-  withoutRootChild,
 } from "../../src/features/library/model/smartFolderEditing";
-import { buildSmartFolder, defaultSmartFolders } from "../helpers/smartFolders";
+import {
+  buildSmartFolder,
+  defaultSmartFolders,
+  queryOfCondition,
+  sortOf,
+} from "../helpers/smartFolders";
 
 describe("reorderIds", () => {
   const ids = ["a", "b", "c", "d"];
@@ -28,44 +31,6 @@ describe("reorderIds", () => {
   });
 });
 
-describe("条件の行", () => {
-  const children: Condition[] = [
-    { type: "tag", tag: "cv/霧島レイ" },
-    { type: "not", child: { type: "tag", tag: "耳かき" } },
-    { type: "or", children: [{ type: "hasError" }, { type: "bookmarked" }] },
-    {
-      type: "not",
-      child: { type: "or", children: [{ type: "played" }, { type: "added", withinDays: 7 }] },
-    },
-    { type: "duration", op: "lte", sec: 3600 },
-  ];
-
-  it("人が読める1行にする", () => {
-    expect(children.map(conditionRowText)).toEqual([
-      "cv/霧島レイ を含む",
-      "耳かき を含まない",
-      "エラーあり または お気に入り",
-      "どれでもない: 再生したことがある、7日以内に追加",
-      "60分以下",
-    ]);
-  });
-
-  it("長さの否定は以上・以下を保ち、末尾で一度だけ否定する", () => {
-    const text = (op: "gte" | "lte") =>
-      conditionRowText({ type: "not", child: { type: "duration", op, sec: 3600 } });
-    expect(text("gte")).toBe("60分以上ではない");
-    expect(text("lte")).toBe("60分以下ではない");
-  });
-
-  it("まとまりはまとまりごと外れる", () => {
-    const condition: Condition = { type: "and", children };
-    expect(withoutRootChild(condition, 2)).toEqual({
-      type: "and",
-      children: [children[0], children[1], children[3], children[4]],
-    });
-  });
-});
-
 describe("追加・複製", () => {
   it("消した既定も候補に出る", () => {
     const folders = defaultSmartFolders().filter((folder) => folder.id !== "by-tag");
@@ -75,21 +40,21 @@ describe("追加・複製", () => {
 
   it("複製は元の定義と既定の並びをそのまま写す", () => {
     const random = defaultSmartFolders().find((folder) => folder.id === "random")!;
-    const draft = duplicateDraft({ ...random, condition: random.condition! });
+    const draft = duplicateDraft(random);
     expect(draft).toEqual({
       name: "ランダム（コピー）",
-      condition: random.condition,
-      sort: "random",
+      query: random.query,
+      sort: sortOf("random", true),
       groupBy: null,
       groupSort: null,
     });
     const fav = defaultSmartFolders().find((folder) => folder.id === "fav")!;
-    expect(duplicateDraft({ ...fav, condition: fav.condition! }).sort).toBeNull();
+    expect(duplicateDraft(fav).sort).toBeNull();
   });
 
   it("グループ分けのあるものの複製は値の並びも写し、グループ分けを変えた下書きは初期値に戻す", () => {
     const byYear = defaultSmartFolders().find((folder) => folder.id === "by-year")!;
-    const copy = duplicateDraft({ ...byYear, condition: byYear.condition! });
+    const copy = duplicateDraft(byYear);
     expect(copy.groupSort).toBe("name-desc");
     expect(withGroupBy(copy, { kind: "tag" }, copy).groupSort).toBe("count-desc");
     expect(withGroupBy(copy, { kind: "addedYear" }, copy).groupSort).toBe("name-desc");
@@ -163,7 +128,7 @@ describe("buildSidebarRows", () => {
   it("作品のドロップ先は、条件がお気に入りだけかタグ1つだけの行", () => {
     const tagged = buildSmartFolder({
       id: "asmr",
-      condition: { type: "and", children: [{ type: "tag", tag: "耳かき" }] },
+      query: queryOfCondition({ type: "and", children: [{ type: "tag", tag: "耳かき" }] }),
       groupBy: { kind: "tag" },
     });
     const rows = buildSidebarRows([...folders, tagged], {});
@@ -175,7 +140,7 @@ describe("buildSidebarRows", () => {
 });
 
 describe("changedColumns", () => {
-  const folder = buildSmartFolder({ name: "自作", sort: "title-asc" });
+  const folder = buildSmartFolder({ name: "自作", sort: sortOf("title-asc") });
   const write = definitionOf(folder);
 
   it("変わった列だけを返し、変更が無ければ空", () => {

@@ -7,6 +7,7 @@ import {
   getSmartFolderIcon,
 } from "../../src/entities/library/smartFolderDefinitions";
 import { buildTagPrefix } from "../helpers/builders";
+import { queryOfCondition, sortOf } from "../helpers/smartFolders";
 
 const PREFIXES: TagPrefix[] = [
   buildTagPrefix({ prefix: "cv", label: "CV", protected: true }),
@@ -22,7 +23,7 @@ describe("smartFolderDefinitions", () => {
     expect(getGroupByLabel({ kind: "addedYear" })).toBe("追加年");
   });
 
-  it("buildGroupByRows は定義済みの prefix 全部（定義順）＋タグ＋追加年（ADR-0041「＋絞り込み」）", () => {
+  it("buildGroupByRows は定義済みの prefix 全部（定義順）＋タグ＋追加年", () => {
     const rows = buildGroupByRows(PREFIXES);
     expect(rows.map((r) => r.groupBy)).toEqual([
       { kind: "prefix", prefix: "cv" },
@@ -39,11 +40,15 @@ describe("smartFolderDefinitions", () => {
     const folder = (
       condition: Condition,
       options: { sort?: SortId | null; groupBy?: GroupBy | null } = {},
-    ) => ({ condition, sort: options.sort ?? null, groupBy: options.groupBy ?? null });
+    ) => ({
+      query: queryOfCondition(condition),
+      sort: options.sort ? sortOf(options.sort) : null,
+      groupBy: options.groupBy ?? null,
+    });
     expect(getSmartFolderIcon(folder(and({ type: "bookmarked" })))).toBe("star");
     expect(getSmartFolderIcon(folder(and({ type: "hasError" })))).toBe("err");
     expect(getSmartFolderIcon(folder(and({ type: "played" })))).toBe("clock");
-    expect(getSmartFolderIcon(folder(and({ type: "added", withinDays: 30 })))).toBe("add");
+    expect(getSmartFolderIcon(folder(and({ type: "added", op: "within", days: 30 })))).toBe("add");
     expect(getSmartFolderIcon(folder(and({ type: "bookmarked" }, { type: "hasError" })))).toBe(
       "funnel",
     );

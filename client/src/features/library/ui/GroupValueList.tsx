@@ -79,15 +79,15 @@ export default function GroupValueList({
 
   return (
     <div className={`mle-col is-results is-group-values ${viewMode === "grid" ? "is-grid" : ""}`}>
-      <div className="mll-vsearch">
+      <div className="mll-vsearch" data-search-shortcut-scope>
         <I.search size={13} />
         <input
           {...NO_AUTOFILL_PROPS}
           type="text"
           value={contextQuery}
           onChange={(e) => setContextQuery(e.target.value)}
-          placeholder={`${groupByLabel}を絞り込み`}
-          aria-label={`${groupByLabel}を絞り込み`}
+          placeholder={`${groupByLabel}を探す`}
+          aria-label={`${groupByLabel}を探す`}
         />
         {contextQuery && (
           <Button variant="ghost" icon={I.x} onClick={() => setContextQuery("")}>

@@ -40,7 +40,7 @@ test("fixture: 強制取得は解析に失敗した取得済みの情報を取�
       { rjCode: CODE, fetched: { info: null, fetchedAt: now, expiresAt: now + 3_600_000 } },
     ],
   });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     await assertForceRefetchesParseError(app);
   } finally {
@@ -66,7 +66,7 @@ test("real: 強制取得は解析に失敗した取得済みの情報を取り�
       }),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     // 解析できない本文を取得して、parse_error の snapshot を作る
     const first = await fetchByCode(app, false);

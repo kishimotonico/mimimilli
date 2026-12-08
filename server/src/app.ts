@@ -20,6 +20,7 @@ import { RootReconfigurationWorkflow } from "./rootReconfiguration.ts";
 import type { ScanSession } from "./scanSession.ts";
 import { ScanJobManager } from "./scanJobManager.ts";
 import { settingsRoute } from "./routes/settings.ts";
+import { libraryRoute } from "./routes/library.ts";
 import { smartFoldersRoute } from "./routes/smartFolders.ts";
 import { tagPrefixesRoute } from "./routes/tagPrefixes.ts";
 import { worksRoute } from "./routes/works.ts";
@@ -44,9 +45,11 @@ export type CreateAppOptions = {
   staticDir?: string;
   /** 直近のスキャン結果の持ち主。未指定ならアプリが作る */
   scanSession?: ScanSession;
+  /** 日の区切り（IANA 名）。本番は起動時に読んだ値を serveMimimilli が渡す */
+  timeZone: string;
 };
 
-export function createApp(adapter: DataAdapter, options: CreateAppOptions = {}): App {
+export function createApp(adapter: DataAdapter, options: CreateAppOptions): App {
   const app = new Hono<AppEnv>();
   const httpLogger = getCategoryLogger("http");
 
@@ -95,7 +98,8 @@ export function createApp(adapter: DataAdapter, options: CreateAppOptions = {}):
   api.route("/", scanRoute(scanJobs, { revision: () => dlsiteJobs.revision }));
   api.route("/", worksRoute(adapter));
   api.route("/", tagPrefixesRoute(adapter));
-  api.route("/", smartFoldersRoute(adapter, scanJobs.session.record));
+  api.route("/", smartFoldersRoute(adapter, options.timeZone));
+  api.route("/", libraryRoute(adapter, scanJobs.session.record, options.timeZone));
   api.route("/", fsRoute(adapter));
   api.route("/", mediaRoute(adapter, options.media));
   api.route("/", dlsiteRoute(adapter, dlsiteJobs));

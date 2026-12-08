@@ -75,7 +75,7 @@ for (const subject of subjects) {
       forces.push(options.force);
       return original(code, options);
     };
-    const app = createApp(adapter);
+    const app = createApp(adapter, { timeZone: "UTC" });
 
     assert.equal(await runJob(app, {}), "not_found");
     recover();

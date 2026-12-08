@@ -1,9 +1,13 @@
 // 条件の木をアダプタへ渡す入力の型（ADR-0040）。
 import type { Condition, GroupBy, GroupSortId, SortId } from "@mimimilli/shared";
 
-/** 評価コンテキスト。now は route が1リクエストにつき1回作る（エポックミリ秒） */
+/**
+ * 評価コンテキスト。route が1リクエストにつき1回作る。
+ * now はエポックミリ秒、timeZone は日の区切り（サーバーのタイムゾーンの IANA 名）
+ */
 export interface EvalContext {
   now: number;
+  timeZone: string;
 }
 
 export interface ConditionWorksQuery {

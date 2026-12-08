@@ -3,10 +3,8 @@
 // コンポーネントの配線から切り離してテスト可能にする。
 
 import {
-  groupChipTag,
-  isBuiltinPseudoTagKey,
+  groupPredicate,
   normalizeGroupValue,
-  parseBuiltinPseudoTag,
   TagNormalizationError,
   type GroupValueItem,
   type CollectionStats,
@@ -14,16 +12,17 @@ import {
   type NormalizedTag,
 } from "@mimimilli/shared";
 import { ApiRequestError } from "../../../shared/api/http";
-import { getGroupByLabel } from "../../../entities/library/smartFolderDefinitions";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
 
 /** グループ分けの値一覧で1項目を選んだときにチップへ足す完全なタグ文字列を組み立てる。
  *  tag は GroupValueItem.value が既に完全なタグ文字列（ADR-0005）、
- *  addedYear は擬似タグ（@year/値）、prefix は "prefix/値" の実タグとして表現する。 */
+ *  prefix は "prefix/値" の実タグとして表現する。追加年はタグにならない。 */
 export function buildFilterTag(groupBy: GroupBy, value: string): NormalizedTag {
   const normalized = normalizeGroupValue(groupBy, value);
   if (normalized === null) throw new TagNormalizationError(value);
-  return groupChipTag(groupBy, normalized);
+  const predicate = groupPredicate(groupBy, normalized);
+  if (predicate.type !== "tag") throw new TagNormalizationError(value);
+  return predicate.tag as NormalizedTag;
 }
 
 /** サーバーの値一覧が、グループの値として使えるものだけかを確かめる。使えない値はサーバーとの契約違反なので、
@@ -37,15 +36,6 @@ export function assertGroupValueItems<T extends GroupValueItem>(groupBy: GroupBy
     }
   }
   return items;
-}
-
-/** チップ表示用の文字列。design-system.md の「チップはフルパス表示」規約は維持しつつ、
- *  組み込みの擬似タグ（@year/2023等）だけ内部表現ではなく「グループ分けのラベル/値」（例:
- *  「追加年/2023」）に変換する。実タグはそのまま tag を返す。 */
-export function formatFilterChipLabel(tag: NormalizedTag): string {
-  const builtin = parseBuiltinPseudoTag(tag);
-  if (!builtin || !isBuiltinPseudoTagKey(builtin.key)) return tag;
-  return `${getGroupByLabel({ kind: "addedYear" })}/${builtin.value}`;
 }
 
 // ── ライブラリ全体の統計表示 ────────────────────────────────────

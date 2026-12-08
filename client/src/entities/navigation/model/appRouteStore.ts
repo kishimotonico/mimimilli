@@ -26,6 +26,7 @@ export const appRouteAtom = appRouteStore.routeAtom;
 export const navigateAtom = appRouteStore.navigateAtom;
 export const navigationDirectionAtom = appRouteStore.directionAtom;
 export const navigationHistoryAvailabilityAtom = appRouteStore.historyAvailabilityAtom;
+export const historyApplyCountAtom = appRouteStore.historyApplyCountAtom;
 
 /** 遷移: 画面へ進む操作は必ず層を落とす。層が開いているあいだの遷移は、層のエントリーを置き換える。
  *  層そのものを開く・閉じる操作はこの規則の外（appRouteStore.action を直接使う） */

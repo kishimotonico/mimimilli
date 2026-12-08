@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ScanRecord, ScanRecordKind, WorkChangeKind, WorkListItem } from "@mimimilli/shared";
 import { scanRecordQueryOptions } from "../../../../entities/scan/queryOptions";
-import { getAllWorks } from "../../../../entities/smart-folder/api";
+import { getAllWorks } from "../../../../entities/library/api";
 import { WORK_QUERY_KEYS } from "../../../../entities/work/queryKeys";
 import { deriveScanListStatus, type ScanListStatus } from "../../model/scanListStatus";
 

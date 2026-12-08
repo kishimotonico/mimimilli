@@ -104,7 +104,7 @@ async function createSubject(
       dlsiteFetchDelayMs: options.hold ? 150 : 0,
     });
     await runScan(adapter);
-    const app = createApp(adapter);
+    const app = createApp(adapter, { timeZone: "UTC" });
     return {
       kind,
       adapter,
@@ -154,7 +154,7 @@ async function createSubject(
       }),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   const missingDir = join(root, `${MISSING_CODE}_${MISSING_WORK_TITLE}`);
   mkdirSync(missingDir, { recursive: true });

@@ -1,4 +1,6 @@
 import { createElement, type ReactNode } from "react";
+import { parseKeyword } from "@mimimilli/shared";
+import { queryOf, tagsQuery } from "../helpers/queries";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -96,8 +98,7 @@ describe("LibraryNavigationProvider", () => {
     const { store, result } = setup({
       folderId: "sf-gone",
       group: "x",
-      selectedTags: [nt("ASMR")],
-      q: "藤田",
+      query: queryOf({ tags: [nt("ASMR")], q: "藤田" }),
       sort: "title-asc",
     });
 
@@ -105,8 +106,7 @@ describe("LibraryNavigationProvider", () => {
 
     expect(store.get(libraryRouteAtom)).toMatchObject({
       group: null,
-      selectedTags: ["ASMR"],
-      q: "藤田",
+      query: queryOf({ tags: ["ASMR"], q: "藤田" }),
       sort: "title-asc",
     });
     expect(result.current.foldersStatus).toBe("ready");
@@ -134,10 +134,10 @@ describe("LibraryNavigationProvider", () => {
 
     act(() => {
       before.clickTag(nt("cv/藤田茜"), { ctrlKey: false, metaKey: false });
-      before.addTag(nt("cv/霧島レイ"));
+      before.placeTag({ kind: "tag", tag: nt("cv/霧島レイ") }, "all");
     });
 
-    expect(store.get(libraryRouteAtom).selectedTags).toEqual(["cv/藤田茜", "cv/霧島レイ"]);
+    expect(store.get(libraryRouteAtom).query).toEqual(tagsQuery(["cv/藤田茜", "cv/霧島レイ"]));
   });
 
   it("操作の参照は view が変わっても変わらず、呼ばれた時点の最新の view を読む", async () => {
@@ -148,11 +148,14 @@ describe("LibraryNavigationProvider", () => {
     act(() => result.current.openFolder("fav"));
     await waitFor(() => expect(store.get(libraryRouteAtom).folderId).toBe("fav"));
 
-    expect(result.current.addTag).toBe(before.addTag);
-    expect(result.current.setSearchQuery).toBe(before.setSearchQuery);
+    expect(result.current.placeTag).toBe(before.placeTag);
+    expect(result.current.narrowByKeyword).toBe(before.narrowByKeyword);
     expect(result.current.backToValueList).toBe(before.backToValueList);
 
-    act(() => before.setSearchQuery("藤田"));
-    expect(store.get(libraryRouteAtom)).toMatchObject({ folderId: "fav", q: "藤田" });
+    act(() => {
+      before.narrowByKeyword(parseKeyword("藤田"));
+    });
+    expect(store.get(libraryRouteAtom)).toMatchObject({ folderId: "fav" });
+    expect(store.get(libraryRouteAtom).query?.keyword).toEqual([{ text: "藤田", exclude: false }]);
   });
 });

@@ -53,7 +53,6 @@ function renderScopedDetail(workId: string) {
       key={workId}
       work={makeWork(workId)}
       view={baseView}
-      searchQuery=""
       playingTrackIndex={null}
       onTagClick={vi.fn()}
       onOpenWorkPage={vi.fn()}
@@ -98,7 +97,6 @@ describe("WorkPanePatchScope", () => {
         key="work-b"
         work={makeWork("work-b")}
         view={baseView}
-        searchQuery=""
         playingTrackIndex={null}
         onTagClick={vi.fn()}
         onOpenWorkPage={vi.fn()}

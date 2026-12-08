@@ -50,7 +50,7 @@ async function setupLibrary(name: string) {
   const workDir = join(root, "work");
   writeWork(workDir, OWNER_ID, "before");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   await runScan(adapter, { full: true });
   return { app, adapter, root, workDir };
@@ -164,7 +164,7 @@ test("新規登録がunpublishedでも201になり同じpathの再投影でcatal
   mkdirSync(workDir, { recursive: true });
   writeWav(join(workDir, "track.wav"), 1);
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   let rewrite = false;
@@ -259,7 +259,7 @@ test("登録がpendingで終わった作品がprojectionでpublishedになって
   mkdirSync(workDir, { recursive: true });
   writeWav(join(workDir, "track.wav"), 1);
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   let rewrite = false;

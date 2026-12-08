@@ -37,6 +37,7 @@ import { SAMPLE_COVER_JPEG_BASE64, writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 const OK_CODE = "RJ000001";
 const FOLDER_TITLE = "未登録作品";
@@ -62,7 +63,7 @@ async function createSubject(kind: Subject["kind"]): Promise<Subject> {
   if (kind === "fixture") {
     const adapter: DataAdapter = createFixtureAdapter({ scenario: "new-work" });
     await runScan(adapter);
-    const app = createApp(adapter);
+    const app = createApp(adapter, { timeZone: "UTC" });
     return {
       kind,
       app,
@@ -111,7 +112,7 @@ async function createSubject(kind: Subject["kind"]): Promise<Subject> {
       }),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   await runScan(adapter);
   return {
@@ -450,6 +451,7 @@ test("fixtureの候補1000件を、上限ごとの分割で全件追加できる
         detectedRjCode: null,
       })),
     ),
+    { timeZone: "UTC" },
   );
   try {
     for (let start = 0; start < paths.length; start += SCAN_CANDIDATE_REGISTER_MAX_PATHS) {
@@ -468,8 +470,7 @@ test("fixtureの候補1000件を、上限ごとの分割で全件追加できる
     };
     assert.equal(listed.candidates.length, 0);
     assert.equal(
-      (await (await app.request("/api/smart-folders/all/works?sort=added-desc&limit=1")).json())
-        .total,
+      (await (await app.request(...worksPost({ sort: "added-desc", limit: 1 }))).json()).total,
       1000,
     );
   } finally {

@@ -6,8 +6,9 @@ import {
   type GroupSortId,
 } from "@mimimilli/shared";
 import type { SortId } from "../../library/types";
+import { readLastSort } from "../../library/lastSort";
 import { urlWorkIdOfSelection, type WorkSelection } from "../../library/workSelection";
-import { workSelectionScopeKey } from "../../library/workSelectionScope";
+import { viewSelectionScopeKey } from "../../library/viewSelectionScope";
 import type { RouteCodec, RouteParseResult } from "../../../shared/model/useRouteHistorySync";
 import {
   DEFAULT_LIBRARY_URL_STATE,
@@ -18,11 +19,13 @@ import {
   type NavigationUrlState,
 } from "./navigationUrl";
 
-/** Libraryの状態。sort・groupSort・seed は URL に出さず履歴エントリーの状態に書く（ADR-0041）。
+/** Libraryの状態。sort・carriedSort・groupSort・seed は URL に出さず履歴エントリーの状態に書く（ADR-0041）。
  *  workSelection は URL にも履歴エントリーにも書かない */
 export type LibraryRoute = LibraryUrlState & {
-  /** 今の並び。null なら既定の並び */
+  /** このページで選んだ並び。null なら、既定の並び → 引き継いだ並び。入り直すと捨てる */
   sort: SortId | null;
+  /** 引き継いだ並び。ビューへ入る直前に見ていた作品一覧の並びで、表示中のビューの carryOut に補正で合わせる */
+  carriedSort: SortId;
   /** 今の値一覧の並び。null なら既定の並び */
   groupSort: GroupSortId | null;
   /** ランダムの seed。クライアントだけが発行する */
@@ -57,6 +60,7 @@ export function createInitialAppRoute(): AppRoute {
     library: {
       ...DEFAULT_LIBRARY_URL_STATE,
       sort: null,
+      carriedSort: readLastSort(),
       groupSort: null,
       seed: createRandomSeed(),
       workSelection: null,
@@ -69,8 +73,8 @@ export function createInitialAppRoute(): AppRoute {
 
 /** 履歴エントリーに書く部分 */
 type AppRouteEntryState = { layer: RouteLayer } & (
-  | { sort: SortId | null; groupSort: GroupSortId | null; seed: number }
-  | { sort?: undefined; groupSort?: undefined; seed?: undefined }
+  | { sort: SortId | null; carriedSort: SortId; groupSort: GroupSortId | null; seed: number }
+  | { sort?: undefined; carriedSort?: undefined; groupSort?: undefined; seed?: undefined }
 );
 
 export function toNavigationUrlState(route: AppRoute): NavigationUrlState {
@@ -78,6 +82,7 @@ export function toNavigationUrlState(route: AppRoute): NavigationUrlState {
     case "library": {
       const {
         sort: _sort,
+        carriedSort: _carriedSort,
         groupSort: _groupSort,
         seed: _seed,
         workSelection: _workSelection,
@@ -93,11 +98,11 @@ export function toNavigationUrlState(route: AppRoute): NavigationUrlState {
   }
 }
 
-/** sort・groupSort・seed は library 画面のエントリーにだけ書く（読む側の applyEntryState と対称） */
+/** sort・carriedSort・groupSort・seed は library 画面のエントリーにだけ書く（読む側の applyEntryState と対称） */
 function toEntryState(route: AppRoute): AppRouteEntryState {
   if (route.mode !== "library") return { layer: route.layer };
-  const { sort, groupSort, seed } = route.library;
-  return { sort, groupSort, seed, layer: route.layer };
+  const { sort, carriedSort, groupSort, seed } = route.library;
+  return { sort, carriedSort, groupSort, seed, layer: route.layer };
 }
 
 function applyNavigationUrlState(route: AppRoute, state: NavigationUrlState): AppRoute {
@@ -109,6 +114,7 @@ function applyNavigationUrlState(route: AppRoute, state: NavigationUrlState): Ap
         library: {
           ...state.library,
           sort: library.sort,
+          carriedSort: library.carriedSort,
           groupSort: library.groupSort,
           seed: library.seed,
           workSelection: library.workSelection,
@@ -133,7 +139,7 @@ export function normalizeAppRoute(current: AppRoute, next: AppRoute): AppRoute {
   const keep =
     next.mode === "library" &&
     urlWorkIdOfSelection(workSelection) === next.library.selectedWorkId &&
-    workSelectionScopeKey(current.library) === workSelectionScopeKey(next.library);
+    viewSelectionScopeKey(current.library) === viewSelectionScopeKey(next.library);
   return keep ? next : { ...next, library: { ...next.library, workSelection: null } };
 }
 
@@ -147,12 +153,13 @@ function readLayer(entryState: unknown): RouteLayer {
     : null;
 }
 
-/** 層は履歴エントリーの状態から読み、無ければ開かない。sort・groupSort・seed は URL の library 部分と同じく
+/** 層は履歴エントリーの状態から読み、無ければ開かない。sort・carriedSort・groupSort・seed は URL の library 部分と同じく
  *  library 画面のエントリーからだけ読み、書かれていない・読めない項目は現在のrouteの値を保つ */
 function applyEntryState(route: AppRoute, entryState: unknown): AppRoute {
   const layered = { ...route, layer: readLayer(entryState) };
   if (!isRecord(entryState) || layered.mode !== "library") return layered;
   const sortResult = sortIdSchema.nullable().safeParse(entryState.sort);
+  const carriedSortResult = sortIdSchema.safeParse(entryState.carriedSort);
   const groupSortResult = groupSortIdSchema.nullable().safeParse(entryState.groupSort);
   const seed = entryState.seed;
   return {
@@ -160,6 +167,7 @@ function applyEntryState(route: AppRoute, entryState: unknown): AppRoute {
     library: {
       ...layered.library,
       sort: sortResult.success ? sortResult.data : layered.library.sort,
+      carriedSort: carriedSortResult.success ? carriedSortResult.data : layered.library.carriedSort,
       groupSort: groupSortResult.success ? groupSortResult.data : layered.library.groupSort,
       seed: isRandomSeed(seed) ? seed : layered.library.seed,
     },

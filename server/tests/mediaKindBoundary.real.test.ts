@@ -9,6 +9,7 @@ import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { scanAndRegisterCandidates } from "./helpers/scanLibrary.ts";
 import { makeSampleLibrary } from "./helpers/sampleLibrary.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 const REGISTERED_AUDIO = "mp3/01_intro.wav";
 const UNREGISTERED_AUDIO = "cover.jpg";
@@ -22,11 +23,11 @@ async function setup(): Promise<{ app: App; workId: string }> {
   const lib = makeSampleLibrary();
   writeFileSync(join(lib.root, "secret.txt"), "library-secret");
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   const works = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const workId = works.items.find((entry) => entry.title.includes("RJ900001"))!.id;
   return { app, workId };

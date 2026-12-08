@@ -8,12 +8,30 @@ export const COMBOBOX_CONTENT_SELECTOR = '[data-scope="combobox"][data-part="con
 
 export const SELECT_CONTENT_SELECTOR = '[data-scope="select"][data-part="content"]';
 
+export const DATE_PICKER_CONTENT_SELECTOR = '[data-scope="date-picker"][data-part="content"]';
+
 export const DIALOG_CONTENT_SELECTOR = '[data-scope="dialog"][data-part="content"]';
 
 /** メニュー・ポップオーバーの中身（開いている・退出中を問わない） */
 export const LAYER_CONTENT_SELECTOR = `${MENU_CONTENT_SELECTOR}, ${POPOVER_CONTENT_SELECTOR}`;
 
-export const OPEN_LAYER_SELECTOR = `${MENU_CONTENT_SELECTOR}:not([inert]), ${POPOVER_CONTENT_SELECTOR}:not([inert]), ${COMBOBOX_CONTENT_SELECTOR}:not([inert]), ${SELECT_CONTENT_SELECTOR}:not([inert])`;
+const LAYER_CONTENT_SELECTORS = [
+  MENU_CONTENT_SELECTOR,
+  POPOVER_CONTENT_SELECTOR,
+  COMBOBOX_CONTENT_SELECTOR,
+  SELECT_CONTENT_SELECTOR,
+  DATE_PICKER_CONTENT_SELECTOR,
+].join(", ");
+
+/**
+ * 開いている層（メニュー・ポップオーバー・コンボボックス・セレクト・日付のカレンダー）の中身。DOM の順（入れ子の外側が先）。
+ * content の `data-state="open"`（zag は閉じた瞬間に "closed" にする）で見て、退出の間に DOM に残るものや、閉じる層の中にあって自分には inert が付かないもの（祖先に inert がある）は除く
+ */
+export function openLayers(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(LAYER_CONTENT_SELECTORS)].filter(
+    (element) => element.getAttribute("data-state") === "open" && !element.closest("[inert]"),
+  );
+}
 
 /**
  * ページにダイアログの content があるか（退出中を含む。data-state は見ない）。

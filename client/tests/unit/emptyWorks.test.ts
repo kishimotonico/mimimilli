@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Condition } from "@mimimilli/shared";
+import { EMPTY_QUERY, type LibraryQuery } from "@mimimilli/shared";
 import {
   buildEmptyWorksHint,
   buildEmptyWorksMessage,
@@ -26,27 +26,30 @@ describe("buildEmptyWorksMessage", () => {
 });
 
 describe("buildEmptyWorksHint（条件の形で決める）", () => {
-  const and = (...children: Condition[]): Condition => ({ type: "and", children });
+  const query = (overrides: Partial<LibraryQuery> = {}): LibraryQuery => ({
+    ...EMPTY_QUERY,
+    ...overrides,
+  });
 
   it("adds context for a bookmarked-only folder when not filtered", () => {
-    expect(buildEmptyWorksHint(and({ type: "bookmarked" }), false)).toBe(
+    expect(buildEmptyWorksHint(query({ bookmarked: true }), false)).toBe(
       "作品をブックマークするとお気に入りに表示されます",
     );
   });
 
   it("adds context for a hasError-only folder when not filtered", () => {
-    expect(buildEmptyWorksHint(and({ type: "hasError" }), false)).toBe(
+    expect(buildEmptyWorksHint(query({ error: true }), false)).toBe(
       "元ファイルが見つからない・メタデータの読み込みに失敗した作品はここに表示されます",
     );
   });
 
   it("omits hint when the empty state is due to a filter (search/tags)", () => {
-    expect(buildEmptyWorksHint(and({ type: "bookmarked" }), true)).toBeUndefined();
-    expect(buildEmptyWorksHint(and({ type: "hasError" }), true)).toBeUndefined();
+    expect(buildEmptyWorksHint(query({ bookmarked: true }), true)).toBeUndefined();
+    expect(buildEmptyWorksHint(query({ error: true }), true)).toBeUndefined();
   });
 
   it("omits hint for conditions without a specific context", () => {
-    expect(buildEmptyWorksHint(and(), false)).toBeUndefined();
-    expect(buildEmptyWorksHint(and({ type: "played" }), false)).toBeUndefined();
+    expect(buildEmptyWorksHint(query(), false)).toBeUndefined();
+    expect(buildEmptyWorksHint(query({ lastPlayed: { kind: "exists" } }), false)).toBeUndefined();
   });
 });

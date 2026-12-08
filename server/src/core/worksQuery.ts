@@ -1,7 +1,12 @@
 // 作品一覧の純粋関数（ソート・統計・検索語の一致）。条件の評価は condition.ts。
-import { relativeToRoot, toWorkListItem } from "@mimimilli/shared";
+import {
+  compareJapaneseSortKeys,
+  compareUtf8Bytes,
+  japaneseSortKey,
+  relativeToRoot,
+  toWorkListItem,
+} from "@mimimilli/shared";
 import type { CollectionStats, SortId, WorksPage, WorkSummary } from "@mimimilli/shared";
-import { compareJapaneseSortKeys, compareUtf8Bytes, japaneseSortKey } from "./japaneseSortKey.ts";
 import { sortByRandomOrder } from "./randomOrder.ts";
 
 /** 検索・フィルター・ソート中だけ使う内部ページ型。公開前にWorkListItemへ投影する。 */
@@ -44,6 +49,7 @@ function compareDuration(a: WorkSummary, b: WorkSummary, direction: 1 | -1): num
 // real側のSQL実装（workQueryRepository queryWorks）と同じ正規化仕様に揃える。
 export function normalizeRjCode(value: string): string {
   return value
+    .normalize("NFKC")
     .trim()
     .toUpperCase()
     .replace(/^(RJ|VJ)/, "");

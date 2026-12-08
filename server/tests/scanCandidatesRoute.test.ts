@@ -13,6 +13,7 @@ import { runScan, scanSessionOf } from "./helpers/scanLibrary.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { pollUntil } from "./helpers/poll.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 // fixture はシナリオ new-work の候補を持つ（未登録作品のほか、fixture 固有の入れ子候補「朗読/候補」）。
 // 入れ子候補は real の候補探索（作品ルートは最上位フォルダー）と一致しないため、両 adapter に共通する
@@ -277,7 +278,7 @@ realContract("候補にないパスを含む登録・除外は409で拒否し、
     apply: { title: true, cover: true, tags: true, url: true },
   });
   assert.equal(stale.status, 409);
-  assert.equal((await harness.json("/api/smart-folders/all/works?sort=added-desc")).body.total, 0);
+  assert.equal((await harness.json(...worksPost({ sort: "added-desc" }))).body.total, 0);
 
   const staleExclude = await harness.send("POST", "/api/scan/candidates/exclude", {
     paths: ["古い候補"],
@@ -308,7 +309,7 @@ async function appWithRegister(paths: string[], registerCandidateFolder: Registe
     registerCandidateFolder,
   };
   await runScan(adapter);
-  return createApp(adapter);
+  return createApp(adapter, { timeZone: "UTC" });
 }
 
 const postRegister = (app: ReturnType<typeof createApp>, paths: string[], apply = APPLY_ALL) =>
@@ -420,7 +421,7 @@ test("候補登録APIはドメインエラーでもファイル単位の FS エ�
     },
   };
   await runScan(adapter);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   try {
     const failed = await postRegister(app, ["候補作品", "バグ作品"]);
     assert.equal(failed.status, 500);

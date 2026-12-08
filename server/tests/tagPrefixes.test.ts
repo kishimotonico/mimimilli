@@ -131,7 +131,7 @@ test("buildGroupValues: prefix のグループを集計できる（別 prefix �
     summaryWith("W3", ["kibun/x", "気分/作業用"]),
   ];
   const items = countFields(
-    buildGroupValues({ kind: "prefix", prefix: "気分" }, works, "count-desc"),
+    buildGroupValues({ kind: "prefix", prefix: "気分" }, works, "count-desc", "UTC"),
   );
   assert.deepEqual(items, [
     { value: "作業用", count: 2, durationSec: 0, covers: [] },
@@ -144,12 +144,12 @@ test("buildGroupValues: tag は flat・annotated 双方を集計し、addedYear 
     summaryWith("W1", ["cv/x", "ASMR"], "2025-06-01T00:00:00.000Z"),
     summaryWith("W2", ["ASMR"], "2026-01-01T00:00:00.000Z"),
   ];
-  assert.deepEqual(countFields(buildGroupValues({ kind: "tag" }, works, "count-desc")), [
+  assert.deepEqual(countFields(buildGroupValues({ kind: "tag" }, works, "count-desc", "UTC")), [
     { value: "ASMR", count: 2, durationSec: 0, covers: [] },
     { value: "cv/x", count: 1, durationSec: 0, covers: [] },
   ]);
   assert.deepEqual(
-    buildGroupValues({ kind: "addedYear" }, works, "count-desc")
+    buildGroupValues({ kind: "addedYear" }, works, "count-desc", "UTC")
       .map((i) => i.value)
       .sort(),
     ["2025", "2026"],
@@ -163,7 +163,7 @@ test("buildGroupValues: durationSecは同じ値に属する作品の合計、dur
     { ...summaryWith("W3", ["気分/睡眠用"]), totalDurationSec: null },
   ];
   assert.deepEqual(
-    buildGroupValues({ kind: "prefix", prefix: "気分" }, works, "count-desc").map(
+    buildGroupValues({ kind: "prefix", prefix: "気分" }, works, "count-desc", "UTC").map(
       ({ value, durationSec }) => ({
         value,
         durationSec,
@@ -187,7 +187,7 @@ test("buildGroupValues: coversは追加日時の新しい順で最大4件、cove
     { ...summaryWith("W5", ["気分/睡眠用"], "2026-01-04T00:00:00.000Z"), cover: cover(5) },
     { ...summaryWith("W6", ["気分/睡眠用"], "2026-01-06T00:00:00.000Z"), cover: cover(6) },
   ];
-  const [item] = buildGroupValues({ kind: "prefix", prefix: "気分" }, works, "count-desc");
+  const [item] = buildGroupValues({ kind: "prefix", prefix: "気分" }, works, "count-desc", "UTC");
   assert.deepEqual(
     item?.covers.map((c) => c.image),
     ["cover-6.jpg", "cover-4.jpg", "cover-5.jpg", "cover-2.jpg"],
@@ -269,7 +269,7 @@ async function sourceRevisionOf(harness: ContractHarness, workId: string): Promi
 }
 
 // 生の（空白混じり・大文字小文字混在の）タグ文字列の正規化は、adapter の内部ではなく
-// HTTP 境界（workSourcePatchSchema + normalizeTags）で行う。実際にその境界を通す。
+// HTTP 境界（workSourcePatchSchema の tagSchema）で行う。実際にその境界を通す。
 contract("PATCH /api/works/:id: タグを正規化して保存する", async (harness) => {
   const id = harness.workId("a");
   const patched = await harness.send("PATCH", `/api/works/${id}`, {

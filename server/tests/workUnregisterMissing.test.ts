@@ -16,6 +16,7 @@ import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { folderFixtureWork } from "./helpers/workTestUtils.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 function workspace(root: string, absolutePath: string) {
   return workspacePath(absolutePath.slice(root.length + 1));
@@ -50,7 +51,7 @@ async function assertMissingBulkDeleteContract(
 
   assert.equal((await app.request(`/api/works/${ids.ok}`)).status, 200);
 
-  const listBody = await (await app.request("/api/smart-folders/all/works?sort=added-desc")).json();
+  const listBody = await (await app.request(...worksPost({ sort: "added-desc" }))).json();
   assert.equal(listBody.total, 2);
 
   const recountRes = await app.request("/api/works/missing-count");
@@ -79,7 +80,9 @@ test("POST /api/works/unregister-missing: fixtureアダプタでmissingのみを
     { ...baseWork, id: "error-1", status: "error" },
     ...missingIds.map((id) => ({ ...baseWork, id, status: "missing" }) as WorkSummary),
   ];
-  const app = createApp(createFixtureAdapter({ works: works.map(folderFixtureWork) }));
+  const app = createApp(createFixtureAdapter({ works: works.map(folderFixtureWork) }), {
+    timeZone: "UTC",
+  });
   await assertMissingBulkDeleteContract(app, { missing: missingIds, error: "error-1", ok: "ok-1" });
 });
 
@@ -92,7 +95,7 @@ test("POST /api/works/unregister-missing: realアダプタでmissingのみを一
   const adapter = directory.own(
     createTestRealAdapter({ database: { kind: "files", catalogPath, userPath } }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   mkdirSync(root, { recursive: true });
   await configureRoot(adapter, root);
 
@@ -138,7 +141,7 @@ test("POST /api/works/unregister-missing: 解除の直前に missing でなく�
   const adapter = directory.own(
     createTestRealAdapter({ database: { kind: "files", catalogPath, userPath } }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   mkdirSync(root, { recursive: true });
   await configureRoot(adapter, root);
 

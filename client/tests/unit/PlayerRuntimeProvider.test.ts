@@ -75,7 +75,7 @@ describe("PlayerRuntimeProvider playback prefs", () => {
   });
 
   it("保存値が不正でも既定値で起動する", () => {
-    localStorage.setItem(PLAYER_PLAYBACK_PREFS_KEY, "{broken");
+    localStorage.setItem(PLAYER_PLAYBACK_PREFS_KEY, JSON.stringify("broken"));
     const { result } = renderHook(() => usePlayerRuntimeContext(), { wrapper });
     expect(result.current.controller.getState()).toMatchObject({
       volume: 75,

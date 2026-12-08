@@ -1,7 +1,8 @@
 // 作品リストが0件のときの案内メッセージ。
 // リスト表示・グリッド表示の両方から参照する単一実装に統一する。
 
-import { isBookmarkedOnly, isHasErrorOnly, type Condition } from "@mimimilli/shared";
+import type { LibraryQuery } from "@mimimilli/shared";
+import { folderShape, isErrorOnly, isFavoriteOnly } from "../../../entities/library/folderShape";
 
 // 検索語・選択中のチップが原因で0件になっているかどうかを踏まえて
 // メッセージを組み立てる。どちらも効いていない場合は「そもそもこのスマートフォルダーに作品がない」
@@ -22,12 +23,13 @@ export function buildEmptyWorksMessage(searchQuery: string, hasSelectedTags: boo
 /** 絞り込みが原因ではない0件時、条件の形ごとの文脈を1行添える（お気に入り・エラー）。
  *  該当しなければ undefined（メッセージのみで案内は足さない）。 */
 export function buildEmptyWorksHint(
-  condition: Condition,
+  query: LibraryQuery,
   isEmptyDueToFilter: boolean,
 ): string | undefined {
   if (isEmptyDueToFilter) return undefined;
-  if (isBookmarkedOnly(condition)) return "作品をブックマークするとお気に入りに表示されます";
-  if (isHasErrorOnly(condition))
+  const shape = folderShape(query);
+  if (isFavoriteOnly(shape)) return "作品をブックマークするとお気に入りに表示されます";
+  if (isErrorOnly(shape))
     return "元ファイルが見つからない・メタデータの読み込みに失敗した作品はここに表示されます";
   return undefined;
 }

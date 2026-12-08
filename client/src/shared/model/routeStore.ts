@@ -39,6 +39,8 @@ export interface RouteStore<R> {
   ) => WritableAtom<null, A, void>;
   directionAtom: Atom<NavigationDirection>;
   historyAvailabilityAtom: Atom<HistoryAvailability>;
+  /** 履歴からの適用（戻る・進む・再読み込み）をした回数。画面の中の下書きなどを、履歴の移動で捨てるために読む */
+  historyApplyCountAtom: Atom<number>;
   /** useRouteHistorySync 専用 */
   sync: {
     applyFromHistoryAtom: WritableAtom<
@@ -66,6 +68,7 @@ export function createRouteStore<R>(
   const pendingOpsAtom = atom<readonly PendingHistoryOp<R>[]>(NO_OPS);
   const directionAtom = atom<NavigationDirection>("forward");
   const historyAvailabilityAtom = atom<HistoryAvailability>({ canBack: false, canForward: false });
+  const historyApplyCountAtom = atom(0);
 
   const navigateAtom = atom(
     null,
@@ -91,12 +94,14 @@ export function createRouteStore<R>(
       }),
     directionAtom: atom((get) => get(directionAtom)),
     historyAvailabilityAtom: atom((get) => get(historyAvailabilityAtom)),
+    historyApplyCountAtom: atom((get) => get(historyApplyCountAtom)),
     sync: {
       applyFromHistoryAtom: atom(
         null,
         (get, set, apply: (current: R) => R, direction: NavigationDirection) => {
           set(pendingOpsAtom, NO_OPS);
           set(directionAtom, direction);
+          set(historyApplyCountAtom, get(historyApplyCountAtom) + 1);
           const current = get(baseRouteAtom);
           set(baseRouteAtom, normalize(current, apply(current)));
         },

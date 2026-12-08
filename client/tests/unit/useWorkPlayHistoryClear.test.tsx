@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { useWorkPlayHistoryClear } from "../../src/features/work-page/ui/useWorkPlayHistoryClear";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
@@ -193,7 +194,7 @@ describe("useWorkPlayHistoryClear", () => {
     );
     // サーバーで成立していた場合に備え、一覧・グループの値・件数も成功時と同じく取り直す
     expect(invalidate).toHaveBeenCalledWith({ predicate: expect.any(Function) });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: SMART_FOLDER_QUERY_KEYS.allGroups() });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: LIBRARY_QUERY_KEYS.allGroups() });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: SMART_FOLDER_QUERY_KEYS.counts() });
   });
 

@@ -13,17 +13,15 @@ import {
   useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
 import { WORKS_DEFAULT_PAGE_SIZE, type WorksPage } from "@mimimilli/shared";
-import { getSmartFolderWorkIds, getSmartFolderWorks } from "../../../entities/smart-folder/api";
-import { smartFolderWorkIdsQueryOptions } from "../../../entities/smart-folder/queryOptions";
-import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
+import { getLibraryWorkIds, getLibraryWorks } from "../../../entities/library/api";
+import { libraryWorkIdsQueryOptions } from "../../../entities/library/queryOptions";
+import { LIBRARY_QUERY_KEYS } from "../../../entities/library/queryKeys";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { missingWorksCountQueryOptions } from "../../../entities/work/missingWorksCountQueryOptions";
 import type { ResolvedLibraryView } from "../../../entities/library/resolveLibraryView";
 import type { WorksView } from "../../../entities/library/resolveLibraryView";
-import {
-  folderWorksKey,
-  folderWorksParams,
-} from "../../../entities/library/model/folderWorksRequest";
+import { folderWorksKey } from "../../../entities/library/model/folderWorksRequest";
+import { worksSelection } from "../../../entities/library/model/libraryRequest";
 import type { WorkIdsSource } from "../../../widgets/work-list/ui/workResultsProps";
 import { NO_GROUP_VALUES, useGroupValuesQuery } from "./useGroupValuesQuery";
 
@@ -42,14 +40,13 @@ function getNextWorksPageParam(
 }
 
 /** 作品一覧の query の定義。解決済みの並びと seed をそのまま API に渡す。表示する側と、そのキャッシュを読む側で共有する */
-function folderWorksInfiniteQueryOptions(view: WorksView, searchQuery: string) {
+function folderWorksInfiniteQueryOptions(view: WorksView) {
   return infiniteQueryOptions({
-    queryKey: folderWorksKey(view, searchQuery),
+    queryKey: folderWorksKey(view),
     queryFn: ({ pageParam, signal }) =>
-      getSmartFolderWorks(
-        view.folder.id,
+      getLibraryWorks(
         {
-          ...folderWorksParams(view, searchQuery),
+          ...worksSelection(view),
           page: pageParam.page,
           limit: WORKS_DEFAULT_PAGE_SIZE,
         },
@@ -77,9 +74,9 @@ function summarizeWorks(cached: InfiniteData<WorksPage, WorksPageParam>): WorksS
 /** 表示している作品一覧と同じキーのキャッシュを読むだけ。取得も Suspense もしない（取得は Suspense 境界の中が持つ）
  *  し、observer も Query も作らない。作品一覧でない（view が null の）ときは何も読まないので、値一覧では
  *  空の Query を作らない。transition の間は、境界の外の画面が残っているので前の一覧の値が見える */
-export function useLibraryWorksSummary(view: WorksView | null, searchQuery: string): WorksSummary {
+export function useLibraryWorksSummary(view: WorksView | null): WorksSummary {
   const queryClient = useQueryClient();
-  const key = view ? folderWorksKey(view, searchQuery) : null;
+  const key = view ? folderWorksKey(view) : null;
   const hash = key ? hashKey(key) : null;
   const subscribe = useCallback(
     (notify: () => void) => {
@@ -116,9 +113,9 @@ function flattenWorksPages(data: InfiniteData<WorksPage, WorksPageParam>) {
 }
 
 /** Suspense 境界配下でのみ使う作品一覧 */
-export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
+export function useSuspenseLibraryWorks(view: WorksView) {
   const query = useSuspenseInfiniteQuery({
-    ...folderWorksInfiniteQueryOptions(view, searchQuery),
+    ...folderWorksInfiniteQueryOptions(view),
     select: flattenWorksPages,
   });
   return {
@@ -133,40 +130,36 @@ export function useSuspenseLibraryWorks(view: WorksView, searchQuery: string) {
 /** 作品一覧と同じ条件・並びの作品ID一覧（未読み込みの分を含む全件）。作品一覧と同じ無効化で取り直される。
  *  常には取らず、enabled のとき（2件以上の選択があるとき）だけ取る。fetchAll は呼んだ時点の全件を
  *  取り直して返す（Ctrl/Cmd+A の選択はこの時点のIDで決まる）。作品一覧でない view では fetchAll は使えない */
-export function useLibraryWorkIds(
-  view: ResolvedLibraryView,
-  searchQuery: string,
-  enabled: boolean,
-): WorkIdsSource {
+export function useLibraryWorkIds(view: ResolvedLibraryView, enabled: boolean): WorkIdsSource {
   const queryClient = useQueryClient();
-  const folderId = view.folder.id;
-  const params = view.kind === "works" ? folderWorksParams(view, searchQuery) : null;
+  const selection = view.kind === "works" ? worksSelection(view) : null;
   const { data, isFetching } = useQuery({
-    queryKey: SMART_FOLDER_QUERY_KEYS.workIds(folderId, params ?? {}),
+    queryKey: LIBRARY_QUERY_KEYS.workIds(selection ?? {}),
     queryFn:
-      enabled && params
-        ? ({ signal }) => getSmartFolderWorkIds(folderId, params, { signal })
-        : skipToken,
+      enabled && selection ? ({ signal }) => getLibraryWorkIds(selection, { signal }) : skipToken,
   });
   return {
-    data: params && enabled && !isFetching ? data : undefined,
+    data: selection && enabled && !isFetching ? data : undefined,
     fetchAll: async () => {
-      if (!params) throw new Error("作品一覧でないときは全件のIDを取れません");
+      if (!selection) throw new Error("作品一覧でないときは全件のIDを取れません");
       return queryClient.fetchQuery({
-        ...smartFolderWorkIdsQueryOptions(folderId, params),
+        ...libraryWorkIdsQueryOptions(selection),
         staleTime: 0,
       });
     },
   };
 }
 
-/** 開いているスマートフォルダー自身の値一覧（グループ分け）。値一覧のときだけ取得し、今のチップと検索語をかける。
- *  検索語は作品一覧と同じく間引いた値を使う */
-function useFolderGroupValuesQuery(view: ResolvedLibraryView, debouncedSearchQuery: string) {
+/** 開いているスマートフォルダー自身の値一覧（グループ分け）。値一覧のときだけ取得し、今の検索条件をかける */
+function useFolderGroupValuesQuery(view: ResolvedLibraryView) {
   const valueList = view.kind === "value-list" ? view : null;
   return useGroupValuesQuery(
     valueList?.groupBy ?? null,
-    { folderId: view.folder.id, tags: view.selectedTags, q: debouncedSearchQuery },
+    {
+      query: view.query,
+      definition: view.folder.query,
+      group: null,
+    },
     valueList?.groupSort ?? null,
     { keepPrevious: true },
   );
@@ -176,11 +169,8 @@ function useFolderGroupValuesQuery(view: ResolvedLibraryView, debouncedSearchQue
  * 作品一覧以外の LibraryView 用クエリ。作品クエリは Suspense 境界の子へ下ろすため、
  * このフックは一覧を取得しない。
  */
-export function useLibrarySupportingQueries(
-  view: ResolvedLibraryView,
-  debouncedSearchQuery: string,
-) {
-  const groupValuesQuery = useFolderGroupValuesQuery(view, debouncedSearchQuery);
+export function useLibrarySupportingQueries(view: ResolvedLibraryView) {
+  const groupValuesQuery = useFolderGroupValuesQuery(view);
   const {
     tagPrefixes,
     isError: isTagPrefixesError,

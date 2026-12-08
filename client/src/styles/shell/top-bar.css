@@ -44,6 +44,8 @@
 }
 .mll-bar__pulse {
   display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   height: 28px;
@@ -83,44 +85,14 @@
   }
 }
 .mll-bar__pulse .lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ink-2);
 }
 .mll-bar__spacer {
   flex: 1;
-}
-.mll-bar__search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 10px 0 12px;
-  background: var(--paper-2);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--ink-2);
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
-  min-width: 280px;
-}
-.mll-bar__search:focus-within {
-  background: var(--paper-1);
-  border-color: var(--line-strong);
-}
-.mll-bar__search input {
-  flex: 1;
-}
-.mll-bar__search input::placeholder {
-  color: var(--ink-3);
-}
-.mll-bar__search .kbd {
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
-  line-height: var(--lh-mono);
-  color: var(--ink-2);
-  background: var(--paper-1);
-  border-radius: 4px;
-  padding: 1px 5px;
-  border: 1px solid var(--line-soft);
 }
 .mll-bar__pulse.is-link {
   cursor: pointer;
@@ -131,4 +103,15 @@
 }
 .mll-bar__pulse.is-link:hover .lbl {
   color: var(--ink-0);
+}
+/* 「検索」ボタンの Ctrl K の印 */
+.mll-bar .mle-tool .kbd {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  line-height: var(--lh-mono);
+  color: var(--ink-2);
+  background: var(--paper-1);
+  border-radius: 4px;
+  padding: 0 5px;
+  border: 1px solid var(--line-soft);
 }

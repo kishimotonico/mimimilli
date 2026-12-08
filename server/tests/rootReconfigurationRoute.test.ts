@@ -17,7 +17,7 @@ async function startReconfiguration(app: ReturnType<typeof createApp>, rootFolde
 }
 
 test("fixtureアダプタ: 相対パスは400 invalid_requestになる", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const res = await startReconfiguration(app, "not/an/absolute/path");
   assert.equal(res.status, 400);
   const body = await res.json();
@@ -25,7 +25,7 @@ test("fixtureアダプタ: 相対パスは400 invalid_requestになる", async (
 });
 
 test("fixtureアダプタ: 空文字は400 invalid_requestになる", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const res = await startReconfiguration(app, "   ");
   assert.equal(res.status, 400);
   const body = await res.json();
@@ -33,7 +33,7 @@ test("fixtureアダプタ: 空文字は400 invalid_requestになる", async () =
 });
 
 test("fixtureアダプタ: 絶対パスは保存できる", async () => {
-  const app = createApp(createFixtureAdapter({ rootRebuildStepMs: 1 }));
+  const app = createApp(createFixtureAdapter({ rootRebuildStepMs: 1 }), { timeZone: "UTC" });
   const res = await startReconfiguration(app, "/library/new-root");
   assert.equal(res.status, 202);
   assert.equal((await res.json()).rootFolder, "/library/new-root");
@@ -44,7 +44,7 @@ test("realアダプタ: 相対パスは fixture と同じく400 invalid_request�
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const adapter = scope.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const res = await startReconfiguration(app, "not/an/absolute/path");
   assert.equal(res.status, 400);
   const body = await res.json();
@@ -55,7 +55,7 @@ test("realアダプタ: 存在しない絶対パスは400 invalid_requestにな�
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const adapter = scope.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const res = await startReconfiguration(app, "/path/does/not/exist/for-mimimilli");
   assert.equal(res.status, 400);
   const body = await res.json();
@@ -67,7 +67,7 @@ test("realアダプタ: 存在するがディレクトリでないパスは400 i
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const adapter = scope.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const filePath = join(dir, "not-a-directory.txt");
   writeFileSync(filePath, "x");
   const res = await startReconfiguration(app, filePath);
@@ -81,7 +81,7 @@ test("realアダプタ: 存在するディレクトリは保存できる", async
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const adapter = scope.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const res = await startReconfiguration(app, dir);
   assert.equal(res.status, 202);
   assert.equal((await res.json()).rootFolder, realpathSync(dir));

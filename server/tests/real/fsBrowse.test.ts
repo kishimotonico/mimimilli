@@ -16,6 +16,7 @@ import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestScope } from "../helpers/testDirectory.ts";
 import { upsertTestWork } from "../helpers/workTestUtils.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { worksPost } from "../helpers/libraryApi.ts";
 
 function sampleWork(id: string, physicalPath: string): WorkRecord {
   return makeWork({
@@ -32,7 +33,7 @@ async function setup(prepare?: (root: string) => void) {
   const lib = makeSampleLibrary();
   prepare?.(lib.root);
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   return { app, root: resolve(lib.root), existingWorkId: lib.existingWorkId };
@@ -76,7 +77,7 @@ test("作品ディレクトリには workId、作品配下のファイルには 
 
   // 作品配下のサブフォルダー内ファイル（mp3/01_intro.wav）
   const works = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const generated = works.items.find((w) => w.title.includes("RJ900001"))!;
   const mp3 = await listing(app, "dlsite/RJ900001_テスト作品/mp3");
@@ -108,7 +109,7 @@ test("listing 自身の workId と parent、mimimilli.json の非表示", async 
 test("ID重複の対象になっているメタファイルだけが一覧に出て、再採番すると隠れる", async () => {
   const lib = makeSampleLibrary();
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   const meta = {
     formatVersion: 1,

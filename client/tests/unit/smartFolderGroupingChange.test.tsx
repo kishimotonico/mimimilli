@@ -1,18 +1,17 @@
 import { createElement, type ReactNode } from "react";
+import { queryOf } from "../helpers/queries";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createStore, Provider } from "jotai";
 import { describe, expect, it } from "vitest";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
-import { getSmartFolderWorks } from "../../src/entities/smart-folder/api";
-import {
-  folderWorksKey,
-  folderWorksParams,
-} from "../../src/entities/library/model/folderWorksRequest";
+import { getLibraryWorks } from "../../src/entities/library/api";
+import { folderWorksKey } from "../../src/entities/library/model/folderWorksRequest";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { useLibraryViewState } from "../../src/entities/library/model/libraryNavigationHooks";
 import { useSmartFolderEditor } from "../../src/features/library/model/useSmartFolderEditor";
-import { mockApi } from "../helpers/api";
+import { mockApi, worksQueryOf } from "../helpers/api";
+import { worksSelection } from "../../src/entities/library/model/libraryRequest";
 import { buildWorksPage } from "../helpers/builders";
 import { seedLibraryRoute } from "../helpers/route";
 import {
@@ -20,7 +19,6 @@ import {
   createSmartFolderQueryClient,
   defaultSmartFolders,
 } from "../helpers/smartFolders";
-import { nts } from "../helpers/tag";
 
 const BY_ID = "by-circle";
 const byCircle = buildSmartFolder({
@@ -39,16 +37,15 @@ describe("グループ分けを変えた保存", () => {
   it("古い group での作品一覧の取得が1回も出ずに値一覧へ移り、チップ・検索語・並びは残る", async () => {
     const api = mockApi({
       "GET /api/smart-folders": [...defaultSmartFolders(), byCircle],
-      "GET /api/smart-folders/:id/works": () => buildWorksPage(),
-      "GET /api/smart-folders/:id/groups": [],
+      "POST /api/library/works": () => buildWorksPage(),
+      "POST /api/library/groups": [],
       "PATCH /api/smart-folders/:id": () => ({ ...byYear }),
     });
     const store = createStore();
     seedLibraryRoute(store, {
       folderId: BY_ID,
       group: "サークルA",
-      selectedTags: nts(["ASMR"]),
-      q: "雨",
+      query: queryOf({ tags: ["ASMR"], q: "雨" }),
       sort: "title-asc",
     });
     const queryClient = createSmartFolderQueryClient([...defaultSmartFolders(), byCircle]);
@@ -68,10 +65,10 @@ describe("グループ分けを変えた保存", () => {
         const editor = useSmartFolderEditor();
         const view = nav.foldersStatus === "ready" && nav.view.kind === "works" ? nav.view : null;
         useQuery({
-          queryKey: view ? folderWorksKey(view, view.q) : ["idle"],
+          queryKey: view ? folderWorksKey(view) : ["idle"],
           queryFn: () =>
-            getSmartFolderWorks(view!.folder.id, {
-              ...folderWorksParams(view!, view!.q),
+            getLibraryWorks({
+              ...worksSelection(view!),
               page: 1,
               limit: 50,
             }),
@@ -81,10 +78,8 @@ describe("グループ分けを変えた保存", () => {
       },
       { wrapper },
     );
-    await waitFor(() => expect(api.requestsTo("GET /api/smart-folders/:id/works")).toHaveLength(1));
-    expect(
-      api.requestsTo("GET /api/smart-folders/:id/works")[0]!.url.searchParams.get("group"),
-    ).toBe("サークルA");
+    await waitFor(() => expect(api.requestsTo("POST /api/library/works")).toHaveLength(1));
+    expect(worksQueryOf(api.requestsTo("POST /api/library/works")[0]!).group).toBe("サークルA");
 
     await result.current.editor.patch(BY_ID, { groupBy: byYear.groupBy });
 
@@ -92,11 +87,10 @@ describe("グループ分けを変えた保存", () => {
     expect(store.get(libraryRouteAtom)).toMatchObject({
       folderId: BY_ID,
       group: null,
-      selectedTags: ["ASMR"],
-      q: "雨",
+      query: queryOf({ tags: ["ASMR"], q: "雨" }),
       sort: "title-asc",
     });
-    const worksRequests = api.requestsTo("GET /api/smart-folders/:id/works");
+    const worksRequests = api.requestsTo("POST /api/library/works");
     expect(worksRequests).toHaveLength(1);
     const view = result.current.nav.foldersStatus === "ready" ? result.current.nav.view : null;
     expect(view?.kind).toBe("value-list");

@@ -19,6 +19,7 @@ import { configureRoot } from "./helpers/rootFolder.ts";
 import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 interface Harness {
   adapter: DataAdapter;
@@ -63,7 +64,7 @@ const fixtureHarness: HarnessFactory = async (t) => {
   const adapter = createFixtureAdapter({ rootRebuildStepMs: 1 });
   const harness: Harness = {
     adapter,
-    app: createApp(adapter),
+    app: createApp(adapter, { timeZone: "UTC" }),
     oldRoot: "/library",
     newRoot: "/library/dlsite/夜想曲スタジオ",
     unreadableRoot: FIXTURE_UNREADABLE_ROOT,
@@ -71,7 +72,7 @@ const fixtureHarness: HarnessFactory = async (t) => {
     droppedWorkId: "RJ501003",
     async restart() {
       await harness.app.shutdown();
-      harness.app = createApp(adapter);
+      harness.app = createApp(adapter, { timeZone: "UTC" });
     },
   };
   t.after(() => harness.app.shutdown());
@@ -109,7 +110,7 @@ const realHarness: HarnessFactory = async (t) => {
   let adapter = openAdapter();
   const harness: Harness = {
     adapter,
-    app: createApp(adapter),
+    app: createApp(adapter, { timeZone: "UTC" }),
     oldRoot: realpathSync(oldRoot),
     newRoot: realpathSync(newRoot),
     unreadableRoot: realpathSync(unreadableRoot),
@@ -120,7 +121,7 @@ const realHarness: HarnessFactory = async (t) => {
       await adapter.close();
       adapter = openAdapter();
       harness.adapter = adapter;
-      harness.app = createApp(adapter);
+      harness.app = createApp(adapter, { timeZone: "UTC" });
     },
   };
   t.after(async () => {
@@ -163,7 +164,7 @@ async function reconfigure(app: App, rootFolder: string): Promise<RootReconfigur
 }
 
 async function listWorkIds(app: App): Promise<string[]> {
-  const res = await app.request("/api/smart-folders/all/works?sort=added-desc");
+  const res = await app.request(...worksPost({ sort: "added-desc" }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as { items: Array<{ id: string }> };
   return body.items.map((item) => item.id);
@@ -238,9 +239,7 @@ for (const [kind, createHarness] of harnesses) {
 
       const settings = settingsSchema.parse(await (await h.app.request("/api/settings")).json());
       assert.deepEqual(settings.rootReconfiguration, failed);
-      await assertRootReconfiguring(
-        await h.app.request("/api/smart-folders/all/works?sort=added-desc"),
-      );
+      await assertRootReconfiguring(await h.app.request(...worksPost({ sort: "added-desc" })));
 
       // fixtureには物理FSがないため、存在しないパスの検証はrealだけで確認する。
       const invalidPaths = [
@@ -268,7 +267,7 @@ for (const [kind, createHarness] of harnesses) {
         assert.equal((await h.app.request(path)).status, 200, path);
       }
       const denied: Array<[string, string]> = [
-        ["GET", "/api/smart-folders/all/works?sort=added-desc"],
+        ["POST", "/api/library/works"],
         ["GET", `/api/works/${h.keptWorkId}`],
         ["GET", "/api/fs"],
         ["GET", `/api/media/cover/${h.keptWorkId}`],
@@ -335,9 +334,7 @@ for (const [kind, createHarness] of harnesses) {
       const failed = await reconfigure(h.app, h.unreadableRoot);
       await h.restart();
       assert.deepEqual(await getState(h.app), failed);
-      await assertRootReconfiguring(
-        await h.app.request("/api/smart-folders/all/works?sort=added-desc"),
-      );
+      await assertRootReconfiguring(await h.app.request(...worksPost({ sort: "added-desc" })));
 
       await h.adapter.beginRootReconfiguration(h.newRoot);
       await h.restart();
@@ -346,22 +343,17 @@ for (const [kind, createHarness] of harnesses) {
         rootFolder: h.newRoot,
         message: ROOT_RECONFIGURATION_INTERRUPTED_MESSAGE,
       });
-      await assertRootReconfiguring(
-        await h.app.request("/api/smart-folders/all/works?sort=added-desc"),
-      );
+      await assertRootReconfiguring(await h.app.request(...worksPost({ sort: "added-desc" })));
 
       assertIdleAfterCompletion(await reconfigure(h.app, h.newRoot));
-      assert.equal(
-        (await h.app.request("/api/smart-folders/all/works?sort=added-desc")).status,
-        200,
-      );
+      assert.equal((await h.app.request(...worksPost({ sort: "added-desc" }))).status, 200);
     },
   );
 }
 
 test("fixture: 開始時に実行中のscanジョブを取り消し、再設定中は開始要求を409 conflictで拒否する", async (t) => {
   const adapter = createFixtureAdapter({ rootRebuildStepMs: 20 });
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   t.after(() => app.shutdown());
   const scan = await app.request("/api/scan", { method: "POST" });
   assert.equal(scan.status, 202);
@@ -383,12 +375,13 @@ test("fixture: 開始時に実行中のscanジョブを取り消し、再設定�
 test("fixture: root-reconfiguration-failed シナリオは失敗状態で起動し、旧rootへの再試行で作品が戻る", async (t) => {
   const app = createApp(
     createFixtureAdapter({ scenario: "root-reconfiguration-failed", rootRebuildStepMs: 1 }),
+    { timeZone: "UTC" },
   );
   t.after(() => app.shutdown());
   const state = await getState(app);
   assert.equal(state.status, "failed");
   assert.ok(state.status === "failed" && state.rootFolder === FIXTURE_UNREADABLE_ROOT);
-  await assertRootReconfiguring(await app.request("/api/smart-folders/all/works?sort=added-desc"));
+  await assertRootReconfiguring(await app.request(...worksPost({ sort: "added-desc" })));
 
   assertIdleAfterCompletion(await reconfigure(app, "/library"));
   assert.ok((await listWorkIds(app)).includes("RJ501001"));

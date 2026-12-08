@@ -3,6 +3,8 @@
 // fixture ベースで adapter メソッドを差し替えて検証する。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { EMPTY_QUERY } from "@mimimilli/shared";
+import { worksPost } from "./helpers/libraryApi.ts";
 import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
@@ -17,7 +19,10 @@ const contract = defineContract({
   ],
 });
 
-const ALL_WORKS = "/api/smart-folders/all/works?sort=added-desc";
+const tagQuery = (...tags: string[]) => ({
+  ...EMPTY_QUERY,
+  tags: { all: tags.map((tag) => ({ kind: "tag" as const, tag: tag as never })), none: [] },
+});
 const ALL_IDS = ["a", "b", "c"].map((key) => ({ key }));
 
 function idsOf(harness: ContractHarness, keys: string[]): string[] {
@@ -35,67 +40,56 @@ async function sourceRevisionOf(harness: ContractHarness, id: string): Promise<s
   return body.sourceRevision;
 }
 
-contract(
-  "GET /api/smart-folders/:id/works は登録済みの全作品を {items, total} で返す",
-  async (harness) => {
-    const { status, body } = await harness.json(ALL_WORKS);
-    assert.equal(status, 200);
-    assert.equal(body.total, ALL_IDS.length);
-    assert.deepEqual(sortedIds(body.items), idsOf(harness, ["a", "b", "c"]));
-  },
-);
+contract("POST /api/library/works は登録済みの全作品を {items, total} で返す", async (harness) => {
+  const { status, body } = await harness.json(...worksPost({ sort: "added-desc" }));
+  assert.equal(status, 200);
+  assert.equal(body.total, ALL_IDS.length);
+  assert.deepEqual(sortedIds(body.items), idsOf(harness, ["a", "b", "c"]));
+});
 
 contract(
-  "GET /api/smart-folders/:id/works は複数の tags を配列で受け、タグ内のカンマを保持する",
+  "POST /api/library/works は複数のタグを受け、タグ内のカンマを保持する",
   async (harness) => {
-    const matched = await harness.json(`${ALL_WORKS}&tags=tag%2Cone&tags=ASMR`);
+    const matched = await harness.json(
+      ...worksPost({ sort: "added-desc", query: tagQuery("tag,one", "ASMR") }),
+    );
     assert.equal(matched.status, 200);
     assert.deepEqual(sortedIds(matched.body.items), idsOf(harness, ["a"]));
 
-    const split = await harness.json(`${ALL_WORKS}&tags=tag&tags=one`);
+    const split = await harness.json(
+      ...worksPost({ sort: "added-desc", query: tagQuery("tag", "one") }),
+    );
     assert.equal(split.status, 200);
     assert.equal(split.body.total, 0);
   },
 );
 
-contract(
-  "GET /api/smart-folders/:id/works は擬似タグとして解釈できない @ 始まりのtagsを400で拒否する",
-  async (harness) => {
-    for (const badTag of ["@year", "@year/", "@/2024", "@year/banana", "@unknown/2024"]) {
-      const { status, body } = await harness.json(
-        `${ALL_WORKS}&tags=${encodeURIComponent(badTag)}`,
-      );
-      assert.equal(status, 400, badTag);
-      assert.equal(body.error.code, "invalid_request", badTag);
-    }
-  },
-);
-
-contract(
-  "GET /api/smart-folders/:id/works は正しい @year/YYYY 擬似タグで追加年に絞り込む",
-  async (harness) => {
-    const thisYear = await harness.json(`${ALL_WORKS}&tags=${encodeURIComponent(`@year/${YEAR}`)}`);
-    assert.equal(thisYear.status, 200);
-    assert.equal(thisYear.body.total, ALL_IDS.length);
-
-    const otherYear = await harness.json(`${ALL_WORKS}&tags=${encodeURIComponent("@year/1999")}`);
-    assert.equal(otherYear.status, 200);
-    assert.equal(otherYear.body.total, 0);
-  },
-);
-
-contract(
-  "GET /api/smart-folders/:id/works は先頭に空白を挟んだ擬似タグも正規化後の値で判定し受理する",
-  async (harness) => {
+contract("POST /api/library/works は予約文字 @ で始まるタグを400で拒否する", async (harness) => {
+  for (const badTag of ["@year", "@year/", "@/2024", "@year/banana", "@unknown/2024"]) {
     const { status, body } = await harness.json(
-      `${ALL_WORKS}&tags=${encodeURIComponent(` @year/${YEAR}`)}`,
+      ...worksPost({ sort: "added-desc", query: tagQuery(badTag) }),
     );
-    assert.equal(status, 200);
-    assert.equal(body.total, ALL_IDS.length);
-  },
-);
+    assert.equal(status, 400, badTag);
+    assert.equal(body.error.code, "invalid_request", badTag);
+  }
+});
 
-const CTX = { now: Date.parse("2026-06-15T12:00:00.000Z") };
+contract("POST /api/library/works は追加年の欄で絞り込む", async (harness) => {
+  const yearQuery = (year: string) => ({ ...EMPTY_QUERY, added: { kind: "year" as const, year } });
+  const thisYear = await harness.json(
+    ...worksPost({ sort: "added-desc", query: yearQuery(String(YEAR)) }),
+  );
+  assert.equal(thisYear.status, 200);
+  assert.equal(thisYear.body.total, ALL_IDS.length);
+
+  const otherYear = await harness.json(
+    ...worksPost({ sort: "added-desc", query: yearQuery("1999") }),
+  );
+  assert.equal(otherYear.status, 200);
+  assert.equal(otherYear.body.total, 0);
+});
+
+const CTX = { now: Date.parse("2026-06-15T12:00:00.000Z"), timeZone: "UTC" };
 const ALL_CONDITION = { type: "and" as const, children: [] };
 
 contract(
@@ -269,7 +263,10 @@ test("POST /api/dlsite/:id/fetch は取得分類をHTTPエラーコードへ反�
   ] as const) {
     const adapter = createFixtureAdapter();
     adapter.dlsiteFetch = async () => ({ ok: false, kind, message: `${kind} message` });
-    const res = await createApp(adapter).request("/api/dlsite/RJ000001/fetch", { method: "POST" });
+    const res = await createApp(adapter, { timeZone: "UTC" }).request(
+      "/api/dlsite/RJ000001/fetch",
+      { method: "POST" },
+    );
     assert.equal(res.status, status);
     const body = await res.json();
     assert.equal(body.error.code, kind);
@@ -278,7 +275,7 @@ test("POST /api/dlsite/:id/fetch は取得分類をHTTPエラーコードへ反�
 });
 
 test("GET /api/dlsite/jobs/current は実行中・終了後のジョブをPOSTのjobId付きで返し、未実行時はnull", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const idle = await app.request("/api/dlsite/jobs/current");
   assert.equal(idle.status, 200);
   assert.equal((await idle.json()).job, null);
@@ -291,7 +288,7 @@ test("GET /api/dlsite/jobs/current は実行中・終了後のジョブをPOST�
     options.signal?.throwIfAborted();
     return { state: "fetched", title: "タイトル", cover: { state: "none" } };
   };
-  const gatedApp = createApp(adapter);
+  const gatedApp = createApp(adapter, { timeZone: "UTC" });
 
   const start = await postJob(gatedApp, { productCodes: ["RJ000001"] });
   assert.equal(start.status, 202);
@@ -326,7 +323,7 @@ test("GET /api/dlsite/jobs/current は実行中・終了後のジョブをPOST�
 });
 
 test("DLsite取得ジョブは202で開始し、SSEにsnapshotと完了を配信する", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const start = await postJob(app, { productCodes: ["RJ000001", "rj000002"] });
   assert.equal(start.status, 202);
   const events = await app.request("/api/dlsite/jobs/events");
@@ -339,7 +336,7 @@ test("DLsite取得ジョブは202で開始し、SSEにsnapshotと完了を配信
 
 test("POST /api/dlsite/jobs は不正なコードを400で拒否し、オフラインでは offline で拒否してジョブを作らない", async () => {
   const adapter = createFixtureAdapter();
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   assert.equal((await postJob(app, { productCodes: ["abc"] })).status, 400);
   assert.equal((await postJob(app, { productCodes: [] })).status, 400);
 
@@ -358,7 +355,7 @@ test("DELETE /api/dlsite/jobs/:jobId は待機中のまとめてだけを外し�
     await gate;
     return { state: "fetched", title: "タイトル", cover: { state: "none" } };
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const start = await postJob(app, {
     productCodes: ["RJ000001", "RJ000002", "RJ000003"],
   });
@@ -385,7 +382,7 @@ test("POST /api/__test__/reset は実行中スキャンを取消して完了待�
     }
     throw signal.reason ?? new Error("aborted");
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
 
   const start = await app.request("/api/scan", {
     method: "POST",
@@ -419,7 +416,7 @@ test("POST /api/__test__/reset は実行中DLsite取得ジョブを打ち切っ�
     }
     throw signal.reason;
   };
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
 
   const start = await postJob(app, { productCodes: ["RJ000001", "RJ000002"] });
   assert.equal(start.status, 202);

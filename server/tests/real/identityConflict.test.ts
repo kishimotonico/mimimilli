@@ -83,7 +83,7 @@ test("重複Work IDはmimimilli.jsonを変更せず、catalog公開せずに全p
   assert.equal(readFileSync(second, "utf-8"), before[1]);
   assert.equal(await adapter.getWork(WORK_ID), null);
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request("/api/scan/diagnostics");
   assert.equal(response.status, 200);
   assert.deepEqual(
@@ -127,7 +127,7 @@ test("identity_conflictの指定pathだけを別の作品として取り込み�
   await configureRoot(adapter, root);
   await runScan(adapter, { full: true });
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const rejected = await app.request("/api/works/identity-conflicts/reassign", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -202,7 +202,7 @@ test("壊れたコピーのcandidateIdで既存作品の投影を乗っ取らな
     "work-copy/mimimilli.json",
   );
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request("/api/scan/diagnostics");
   assert.equal(response.status, 200);
   assert.deepEqual(
@@ -254,7 +254,7 @@ test("root変更後、旧rootの作品IDと衝突する壊れたメタがあっ�
   assert.equal((await adapter.getWork(OTHER_WORK_ID))?.title, "新root作品");
   assert.equal((await adapter.getWorkStatuses([WORK_ID])).get(WORK_ID), "missing");
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request("/api/scan/diagnostics");
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).identityConflicts, []);
@@ -280,7 +280,7 @@ test("登録解除すると該当pathがidentity_conflict診断から消え、�
     },
   ]);
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request(`/api/works/${WORK_ID}`, { method: "DELETE" });
   assert.equal(response.status, 204);
 
@@ -310,7 +310,7 @@ test("登録解除しても残りpathが2以上なら診断は残り、該当pat
     },
   ]);
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request(`/api/works/${WORK_ID}`, { method: "DELETE" });
   assert.equal(response.status, 204);
 
@@ -352,7 +352,7 @@ test("root外を指すmissing作品を単体登録解除しても成功し、他
     },
   ]);
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request(`/api/works/${WORK_ID}`, { method: "DELETE" });
   assert.equal(response.status, 204);
   assert.equal(await adapter.getWork(WORK_ID), null);
@@ -376,7 +376,7 @@ test("root外を指すmissing作品はunregister-missing一括でも成功扱い
   await runScan(adapter, { full: true });
   assert.equal((await adapter.getWorkStatuses([WORK_ID])).get(WORK_ID), "missing");
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request("/api/works/unregister-missing", { method: "POST" });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { deletedCount: 1, failedCount: 0 });
@@ -392,7 +392,7 @@ test("reassign対象のmimimilli.jsonが削除・破損していると構造化�
   await configureRoot(adapter, root);
   await runScan(adapter, { full: true });
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
 
   unlinkSync(copy);
   const missing = await app.request("/api/works/identity-conflicts/reassign", {
@@ -506,7 +506,7 @@ test("読めないmimimilli.jsonは現在の診断として返り、再スキャ
   makeWork(root, "healthy", "健全な作品", "22222222-2222-4222-8222-222222222222");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, root);
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
 
   await runScan(adapter, { full: true });
   const first = await (await app.request("/api/scan/diagnostics")).json();
@@ -534,7 +534,7 @@ test("読めない作品情報を持つ作品を登録解除すると、診断�
   assert.equal((await adapter.getWork(WORK_ID))?.status, "error");
   assert.equal((await adapter.listScanDiagnostics()).invalidMetaFiles.length, 1);
 
-  const app = directory.ownFn(createApp(adapter), (a) => a.shutdown());
+  const app = directory.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
   const response = await app.request(`/api/works/${WORK_ID}`, { method: "DELETE" });
   assert.equal(response.status, 204);
 

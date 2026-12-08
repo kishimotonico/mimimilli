@@ -5,7 +5,7 @@ import {
   serializeNavigationUrl,
   type NavigationUrlState,
 } from "../../src/entities/navigation/model/navigationUrl";
-import { nts } from "../helpers/tag";
+import { queryOf } from "../helpers/queries";
 
 describe("navigation URL codec", () => {
   it("round-trips a Japanese library group with a tag filter and work", () => {
@@ -14,14 +14,14 @@ describe("navigation URL codec", () => {
       library: {
         ...DEFAULT_LIBRARY_URL_STATE,
         folderId: "all",
-        selectedTags: nts(["cv/水瀬なずな"]),
+        query: queryOf({ tags: ["cv/水瀬なずな"] }),
         selectedWorkId: "RJ01234567",
       },
     };
 
     const url = serializeNavigationUrl(state);
     expect(url).toBe(
-      "/library/all?tags=cv%2F%E6%B0%B4%E7%80%AC%E3%81%AA%E3%81%9A%E3%81%AA&work=RJ01234567",
+      "/library/all?work=RJ01234567&tag=cv/%E6%B0%B4%E7%80%AC%E3%81%AA%E3%81%9A%E3%81%AA",
     );
     expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
   });
@@ -32,45 +32,42 @@ describe("navigation URL codec", () => {
       library: {
         ...DEFAULT_LIBRARY_URL_STATE,
         folderId: "all",
-        selectedTags: nts(["ASMR", "癒し系"]),
+        query: queryOf({ tags: ["ASMR", "癒し系"] }),
       },
     };
 
     const url = serializeNavigationUrl(state);
-    expect(url).toBe("/library/all?tags=ASMR&tags=%E7%99%92%E3%81%97%E7%B3%BB");
+    expect(url).toBe("/library/all?tag=ASMR&tag=%E7%99%92%E3%81%97%E7%B3%BB");
     expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
   });
 
   it("keeps a tag filter on the all folder", () => {
     const state: NavigationUrlState = {
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["ASMR"]) },
+      library: {
+        ...DEFAULT_LIBRARY_URL_STATE,
+        folderId: "all",
+        query: queryOf({ tags: ["ASMR"] }),
+      },
     };
 
     const url = serializeNavigationUrl(state);
-    expect(url).toBe("/library/all?tags=ASMR");
+    expect(url).toBe("/library/all?tag=ASMR");
     expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
   });
 
-  it("round-trips a year pseudo-tag filter as the reserved @ form (ADR-0012 §2)", () => {
+  it("round-trips a real tag literally named year/2025", () => {
     const state: NavigationUrlState = {
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["@year/2024"]) },
+      library: {
+        ...DEFAULT_LIBRARY_URL_STATE,
+        folderId: "all",
+        query: queryOf({ tags: ["year/2025"] }),
+      },
     };
 
     const url = serializeNavigationUrl(state);
-    expect(url).toBe("/library/all?tags=%40year%2F2024");
-    expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
-  });
-
-  it("round-trips a real tag literally named year/2025 distinctly from the pseudo-tag form", () => {
-    const state: NavigationUrlState = {
-      mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["year/2025"]) },
-    };
-
-    const url = serializeNavigationUrl(state);
-    expect(url).toBe("/library/all?tags=year%2F2025");
+    expect(url).toBe("/library/all?tag=year/2025");
     expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
   });
 
@@ -97,37 +94,39 @@ describe("navigation URL codec", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it("does not drop tags= and q= at parse time even for a grouped folder (resolveLibraryView ignores them)", () => {
-    const result = parseNavigationUrl("/library/by-cv?tags=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C&q=foo");
+  it("keeps the query fields at parse time even for a grouped folder (the value list filters by them)", () => {
+    const result = parseNavigationUrl("/library/by-cv?tag=cv/%E8%97%A4%E7%94%B0%E8%8C%9C&kw=foo");
     expect(result.state).toMatchObject({
       mode: "library",
-      library: { folderId: "by-cv", group: null, selectedTags: nts(["cv/藤田茜"]), q: "foo" },
+      library: {
+        folderId: "by-cv",
+        group: null,
+        query: queryOf({ tags: ["cv/藤田茜"], q: "foo" }),
+      },
     });
-    expect(result.canonicalUrl).toBe("/library/by-cv?tags=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C&q=foo");
+    expect(result.canonicalUrl).toBe("/library/by-cv?kw=foo&tag=cv/%E8%97%A4%E7%94%B0%E8%8C%9C");
   });
 
-  it("keeps tags= and q= for a folder URL", () => {
-    const result = parseNavigationUrl("/library/sf-1?tags=ASMR&q=foo");
+  it("keeps the query fields for a folder URL", () => {
+    const result = parseNavigationUrl("/library/sf-1?tag=ASMR&kw=foo");
     expect(result.state).toMatchObject({
       mode: "library",
-      library: { folderId: "sf-1", selectedTags: nts(["ASMR"]), q: "foo" },
+      library: { folderId: "sf-1", query: queryOf({ tags: ["ASMR"], q: "foo" }) },
     });
   });
 
-  it("round-trips a group value via ?group= placed before tags", () => {
+  it("round-trips a group value via ?group= placed before the query fields", () => {
     const state: NavigationUrlState = {
       mode: "library",
       library: {
         ...DEFAULT_LIBRARY_URL_STATE,
         folderId: "by-cv",
         group: "水瀬なずな",
-        selectedTags: nts(["ASMR"]),
+        query: queryOf({ tags: ["ASMR"] }),
       },
     };
     const url = serializeNavigationUrl(state);
-    expect(url).toBe(
-      "/library/by-cv?group=%E6%B0%B4%E7%80%AC%E3%81%AA%E3%81%9A%E3%81%AA&tags=ASMR",
-    );
+    expect(url).toBe("/library/by-cv?group=%E6%B0%B4%E7%80%AC%E3%81%AA%E3%81%9A%E3%81%AA&tag=ASMR");
     expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
   });
 
@@ -203,47 +202,37 @@ describe("navigation URL codec", () => {
     ]);
   });
 
-  it("round-trips a search query via q=", () => {
+  it("round-trips a keyword via kw=, writing a space as %20 and + as %2B", () => {
     const state: NavigationUrlState = {
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, q: "耳かき ASMR" },
+      library: { ...DEFAULT_LIBRARY_URL_STATE, query: queryOf({ q: '耳かき "a+b"' }) },
     };
 
     const url = serializeNavigationUrl(state);
-    expect(url).toBe("/library/all?q=%E8%80%B3%E3%81%8B%E3%81%8D+ASMR");
+    expect(url).toBe("/library/all?kw=%E8%80%B3%E3%81%8B%E3%81%8D%20a%2Bb");
     expect(parseNavigationUrl(url)).toMatchObject({ state, warnings: [] });
   });
 
-  it("omits q from the URL when empty", () => {
+  it("omits the query fields from the URL when the query is null (as saved)", () => {
     const url = serializeNavigationUrl({
       mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, q: "" },
+      library: { ...DEFAULT_LIBRARY_URL_STATE, query: null },
     });
     expect(url).toBe("/library/all");
   });
 
-  it("rejects an unknown builtin pseudo-tag with a warning instead of leaving a dead chip (ADR-0012 §2)", () => {
-    const result = parseNavigationUrl(
-      "/library/all?tags=%40unknown%2F2024&tags=cv%2F%E8%97%A4%E7%94%B0%E8%8C%9C",
-    );
+  it("drops the whole query with a warning when a reserved @ tag is in it (old pseudo-tags too)", () => {
+    for (const tag of ["%40unknown%2F2024", "%40year%2F2023"]) {
+      const result = parseNavigationUrl(
+        `/library/all?tag=${tag}&tag=cv/%E8%97%A4%E7%94%B0%E8%8C%9C`,
+      );
 
-    expect(result.state).toEqual({
-      mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["cv/藤田茜"]) },
-    });
-    expect(result.warnings[0]).toContain("選択タグを検証しました");
-    expect(result.warnings[0]).toContain("@unknown/2024");
-  });
-
-  it("normalizes multiple year pseudo-tags to the first one with a warning, matching the single-selection UI constraint", () => {
-    const result = parseNavigationUrl("/library/all?tags=%40year%2F2023&tags=%40year%2F2024");
-
-    expect(result.state).toEqual({
-      mode: "library",
-      library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", selectedTags: nts(["@year/2023"]) },
-    });
-    expect(result.warnings[0]).toContain("選択タグを検証しました");
-    expect(result.warnings[0]).toContain("@year/2024");
+      expect(result.state).toEqual({
+        mode: "library",
+        library: { ...DEFAULT_LIBRARY_URL_STATE, folderId: "all", query: null },
+      });
+      expect(result.warnings).toHaveLength(1);
+    }
   });
 
   it("round-trips the full-screen work detail route", () => {

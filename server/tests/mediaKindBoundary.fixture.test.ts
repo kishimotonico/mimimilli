@@ -10,7 +10,7 @@ const UNREGISTERED_AUDIO = "cover.jpg";
 const TRAVERSAL_PATHS = ["..%2Fcover.jpg", "特典%2F..%2Fcover.jpg", "..%2F..%2Fetc%2Fpasswd"];
 
 function app(): App {
-  return createApp(createFixtureAdapter());
+  return createApp(createFixtureAdapter(), { timeZone: "UTC" });
 }
 
 test("fixture: 登録済み音声は audio 経路で配信できる", async () => {

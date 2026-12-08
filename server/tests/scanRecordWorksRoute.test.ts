@@ -1,13 +1,14 @@
-// GET /smart-folders/:id/works の scanRecord 絞り込みと、登録解除した作品を記録が読むときに落とすこと（smartFoldersRoute・adapter・ScanRecordStore の結線）。
+// POST /library/works の scanRecord 絞り込みと、登録解除した作品を記録が読むときに落とすこと（libraryRoute・adapter・ScanRecordStore の結線）。
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Hono } from "hono";
-import { workspacePath, type ScanResult } from "@mimimilli/shared";
+import { EMPTY_QUERY, workspacePath, type ScanResult } from "@mimimilli/shared";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 import { worksRoute } from "../src/routes/works.ts";
-import { smartFoldersRoute } from "../src/routes/smartFolders.ts";
+import { libraryRoute } from "../src/routes/library.ts";
 import type { DataAdapter } from "../src/adapter/index.ts";
 import { ScanRecordStore } from "../src/scanRecord.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
 
 function result(overrides: Partial<ScanResult>): ScanResult {
@@ -35,15 +36,15 @@ function setup() {
   const store = new ScanRecordStore();
   const app = new Hono()
     .route("/api", worksRoute(adapter))
-    .route("/api", smartFoldersRoute(adapter, store));
+    .route("/api", libraryRoute(adapter, store, "UTC"));
   return { adapter, store, app };
 }
 
 async function idsOf(
   app: Hono,
-  query: string,
+  filter: { scanRecord?: "new" | "updated"; scanChange?: string },
 ): Promise<{ status: number; ids: string[]; total: number }> {
-  const res = await app.request(`/api/smart-folders/all/works?sort=added-desc&${query}`);
+  const res = await app.request(...worksPost({ sort: "added-desc", ...filter }));
   const body = (await res.json()) as { items?: Array<{ id: string }>; total?: number };
   return {
     status: res.status,
@@ -54,10 +55,14 @@ async function idsOf(
 
 test("scanRecord=new は記録の新規作品だけを返し、記録が空なら0件", async () => {
   const { store, app } = setup();
-  assert.equal((await idsOf(app, "scanRecord=new")).total, 0);
+  assert.equal((await idsOf(app, { scanRecord: "new" })).total, 0);
   store.replace(result({ insertedWorkIds: ["RJ501001", "RJ501002"] }), "t");
   store.addNewWorks(["RJ501003"]);
-  assert.deepEqual((await idsOf(app, "scanRecord=new")).ids, ["RJ501001", "RJ501002", "RJ501003"]);
+  assert.deepEqual((await idsOf(app, { scanRecord: "new" })).ids, [
+    "RJ501001",
+    "RJ501002",
+    "RJ501003",
+  ]);
 });
 
 test("scanRecord=updated は scanChange で変化の種類を絞れ、updated 以外では scanChange を拒否する", async () => {
@@ -75,18 +80,20 @@ test("scanRecord=updated は scanChange で変化の種類を絞れ、updated �
     }),
     "t",
   );
-  assert.deepEqual((await idsOf(app, "scanRecord=updated")).ids, [
+  assert.deepEqual((await idsOf(app, { scanRecord: "updated" })).ids, [
     "RJ501001",
     "RJ501002",
     "RJ501004",
   ]);
-  assert.deepEqual((await idsOf(app, "scanRecord=updated&scanChange=moved")).ids, ["RJ501001"]);
-  assert.deepEqual((await idsOf(app, "scanRecord=updated&scanChange=files")).ids, [
+  assert.deepEqual((await idsOf(app, { scanRecord: "updated", scanChange: "moved" })).ids, [
+    "RJ501001",
+  ]);
+  assert.deepEqual((await idsOf(app, { scanRecord: "updated", scanChange: "files" })).ids, [
     "RJ501002",
     "RJ501004",
   ]);
-  assert.equal((await idsOf(app, "scanRecord=new&scanChange=moved")).status, 400);
-  assert.equal((await idsOf(app, "scanChange=moved")).status, 400);
+  assert.equal((await idsOf(app, { scanRecord: "new", scanChange: "moved" })).status, 400);
+  assert.equal((await idsOf(app, { scanChange: "moved" })).status, 400);
 });
 
 test("DELETE /works/:id した作品は、記録を読むときにすべての項目から落ちる", async () => {
@@ -100,14 +107,14 @@ test("DELETE /works/:id した作品は、記録を読むときにすべての�
   );
   const before = await snapshotOf(adapter, store);
   assert.equal(before.updatedWorks.length, 1);
-  assert.deepEqual((await idsOf(app, "scanRecord=new")).ids, ["RJ501001"]);
+  assert.deepEqual((await idsOf(app, { scanRecord: "new" })).ids, ["RJ501001"]);
 
   const res = await app.request("/api/works/RJ501001", { method: "DELETE" });
   assert.equal(res.status, 204);
 
   const after = await snapshotOf(adapter, store);
   assert.deepEqual(after.updatedWorks, []);
-  assert.deepEqual((await idsOf(app, "scanRecord=new")).ids, []);
+  assert.deepEqual((await idsOf(app, { scanRecord: "new" })).ids, []);
 });
 
 async function reassignWithRecord(path: string) {
@@ -115,7 +122,7 @@ async function reassignWithRecord(path: string) {
   const store = new ScanRecordStore();
   const app = new Hono()
     .route("/api", worksRoute(adapter))
-    .route("/api", smartFoldersRoute(adapter, store));
+    .route("/api", libraryRoute(adapter, store, "UTC"));
   store.replace(
     result({
       insertedWorkIds: ["RJ501001", "RJ501002"],
@@ -138,7 +145,7 @@ test("ID再採番で登録側を直すと、旧IDの作品はコピー側へ移�
     "dlsite/夜想曲スタジオ/RJ501001_夜更けの図書室で囁き朗読",
   );
   assert.notEqual(body.snapshot.id, "RJ501001");
-  assert.deepEqual((await idsOf(app, "scanRecord=new")).ids, ["RJ501001", "RJ501002"]);
+  assert.deepEqual((await idsOf(app, { scanRecord: "new" })).ids, ["RJ501001", "RJ501002"]);
   assert.equal((await snapshotOf(adapter, store)).updatedWorks.length, 1);
   const moved = await adapter.getWork("RJ501001");
   assert.ok(moved?.physicalPath.includes("copies/"));
@@ -148,7 +155,7 @@ test("ID再採番でコピー側を直しても、登録側の作品の記録は
   const { adapter, app, store } = await reassignWithRecord(
     "copies/RJ501001_夜更けの図書室で囁き朗読",
   );
-  assert.deepEqual((await idsOf(app, "scanRecord=new")).ids, ["RJ501001", "RJ501002"]);
+  assert.deepEqual((await idsOf(app, { scanRecord: "new" })).ids, ["RJ501001", "RJ501002"]);
   assert.equal((await snapshotOf(adapter, store)).updatedWorks.length, 1);
 });
 
@@ -166,7 +173,7 @@ test("fixtureのスキャンは、登録解除した新規作品を次のスキ�
   const store = new ScanRecordStore();
   const app = new Hono()
     .route("/api", worksRoute(adapter))
-    .route("/api", smartFoldersRoute(adapter, store));
+    .route("/api", libraryRoute(adapter, store, "UTC"));
 
   const first = await runScan(adapter);
   store.replace(first, "t1");
@@ -182,21 +189,19 @@ test("fixtureのスキャンは、登録解除した新規作品を次のスキ�
   assert.deepEqual((await snapshotOf(adapter, store)).updatedWorks, []);
 });
 
-test("「すべて」以外のフォルダーに scanRecord を付けると、フォルダーの条件と記録の作品が AND になる", async () => {
+test("scanRecord を付けると、検索条件と記録の作品が AND になる", async () => {
   const { store, app } = setup();
-  const list = async (path: string) => {
-    const res = await app.request(`/api/smart-folders/${path}`);
+  const list = async (body: Parameters<typeof worksPost>[0]) => {
+    const res = await app.request(...worksPost({ sort: "id-asc", limit: 500, ...body }));
     return ((await res.json()) as { items: Array<{ id: string }> }).items.map((item) => item.id);
   };
-  const errors = await list("error/works?sort=id-asc");
-  const all = await list("all/works?sort=id-asc&limit=500");
+  const errorQuery = { ...EMPTY_QUERY, error: true };
+  const errors = await list({ query: errorQuery });
+  const all = await list({});
   const healthy = all.find((id) => !errors.includes(id));
   assert.ok(errors.length > 0 && healthy !== undefined);
   store.replace(result({ insertedWorkIds: [errors[0]!, healthy] }), "t");
 
-  assert.deepEqual(await list("error/works?sort=id-asc&scanRecord=new"), [errors[0]]);
-  assert.deepEqual(
-    (await list("all/works?sort=id-asc&scanRecord=new")).sort(),
-    [errors[0]!, healthy].sort(),
-  );
+  assert.deepEqual(await list({ query: errorQuery, scanRecord: "new" }), [errors[0]]);
+  assert.deepEqual((await list({ scanRecord: "new" })).sort(), [errors[0]!, healthy].sort());
 });

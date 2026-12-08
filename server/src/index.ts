@@ -34,6 +34,7 @@ import { createShutdownHandler, performGracefulShutdown } from "./serverLifecycl
 import { resolveServerConfig, type ServerConfig } from "./serverConfig.ts";
 import { serveMimimilli } from "./serve.ts";
 import { buildStartupLogProperties } from "./lib/startupLog.ts";
+import { resolveServerTimeZone } from "./lib/timeZone.ts";
 
 const config = resolveServerConfig();
 const dataPaths = config.adapterKind === "real" ? resolveDataPaths() : undefined;
@@ -119,6 +120,7 @@ adapter = createAdapter(config);
 const served = serveMimimilli({
   adapter,
   port: config.port,
+  timeZone: resolveServerTimeZone((message) => serverLogger.warn(message)),
   appOptions: { staticDir: config.staticDir },
 });
 app = served.app;

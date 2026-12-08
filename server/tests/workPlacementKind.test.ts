@@ -12,6 +12,7 @@ import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { makeWorkSummary } from "./helpers/workTestUtils.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 type PlacementKind = "folder" | "audio-file";
 
@@ -24,7 +25,7 @@ async function placementKindsOf(
     const detail = await (await app.request(`/api/works/${id}`)).json();
     result[`detail:${key}`] = detail.placementKind;
   }
-  const list = await (await app.request("/api/smart-folders/all/works?sort=added-desc")).json();
+  const list = await (await app.request(...worksPost({ sort: "added-desc" }))).json();
   for (const item of list.items as Array<{ id: string; placementKind: PlacementKind }>) {
     const key = item.id === ids.folder ? "folder" : "file";
     result[`list:${key}`] = item.placementKind;
@@ -49,6 +50,7 @@ test("placementKind: fixtureアダプタはmetaPathから配置形式を返す",
         { ...file, metaPath: "/library/a/b.mimimilli.json" },
       ],
     }),
+    { timeZone: "UTC" },
   );
   assert.deepEqual(await placementKindsOf(app, { folder: folder.id, file: file.id }), EXPECTED);
 });
@@ -57,7 +59,7 @@ test("placementKind: realアダプタは登録した形式を返す", async () =
   const directory = makeTestDirectory("work-placement-kind");
   const root = join(directory.path, "lib");
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   mkdirSync(root, { recursive: true });
   await configureRoot(adapter, root);
 

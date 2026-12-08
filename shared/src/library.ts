@@ -19,7 +19,10 @@ export const sortIdSchema = z.enum([
 ]);
 export type SortId = z.infer<typeof sortIdSchema>;
 
-/** random ソート用 seed の上限。契約（GET /smart-folders/:id/works の seed）の範囲と同じ */
+/** 起動直後の引き継ぎの初期値（最後に使ったソートが無いとき） */
+export const INITIAL_SORT: SortId = "added-desc";
+
+/** random ソート用 seed の上限。契約（POST /library/works の seed）の範囲と同じ */
 export const MAX_RANDOM_SEED = 0x7fffffff;
 
 export function isRandomSeed(value: unknown): value is number {
@@ -66,3 +69,17 @@ export const groupValueItemSchema = z.object({
 });
 export type GroupValueItem = z.infer<typeof groupValueItemSchema>;
 export const groupValueListSchema = z.array(groupValueItemSchema);
+
+/** パスごとの作品数。そのパス配下のタグを1つでも持つ作品の数（同じ作品は1回） */
+export const pathCountSchema = z.object({
+  path: z.string(),
+  count: z.number().int().nonnegative(),
+});
+export type PathCount = z.infer<typeof pathCountSchema>;
+
+/** POST /library/groups の応答。paths は groupBy が tag のときだけ */
+export const libraryGroupsResponseSchema = z.object({
+  items: groupValueListSchema,
+  paths: z.array(pathCountSchema).nullable(),
+});
+export type LibraryGroupsResponse = z.infer<typeof libraryGroupsResponseSchema>;

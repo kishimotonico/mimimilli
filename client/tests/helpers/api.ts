@@ -1,4 +1,11 @@
 import { vi } from "vitest";
+import {
+  formatKeyword,
+  groupByKey,
+  type GroupBy,
+  type KeywordTerm,
+  type LibraryQuery,
+} from "@mimimilli/shared";
 import { rejectUnmockedFetch } from "../unit/setup";
 
 export interface ApiRequest {
@@ -56,6 +63,37 @@ function matchSegments(pattern: string[], pathname: string): Record<string, stri
   return params;
 }
 
+/**
+ * /api/library/* の POST 本文の要点を url の search に写す。画面の状態（並び・ページ・選んだ値・チップ・検索語）を
+ * request.url.searchParams と urlsTo で読めるようにするための、テスト用の観測の窓（本文そのものは request.body）
+ */
+function libraryBodySearch(body: unknown): string {
+  const params = new URLSearchParams();
+  if (typeof body !== "object" || body === null) return "";
+  const b = body as Record<string, unknown>;
+  const scalar = (key: string) => {
+    if (b[key] !== undefined) params.set(key, String(b[key]));
+  };
+  if (b.groupBy) params.set("groupBy", groupByKey(b.groupBy as GroupBy));
+  scalar("groupSort");
+  scalar("sort");
+  scalar("seed");
+  scalar("page");
+  scalar("limit");
+  scalar("scanRecord");
+  scalar("scanChange");
+  const group = b.group as { value: string } | undefined;
+  if (group) params.set("group", group.value);
+  const query = b.query as LibraryQuery | undefined;
+  if (query) {
+    const state = viewStateOf(query);
+    if (state.q !== undefined) params.set("q", state.q);
+    for (const tag of state.tags ?? []) params.append("tags", tag);
+  }
+  const search = params.toString();
+  return search === "" ? "" : `?${search}`;
+}
+
 function parseBody(init?: RequestInit): unknown {
   return typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
 }
@@ -86,13 +124,22 @@ export function createApiHandler(
       if (route.method !== method) continue;
       const params = matchSegments(route.segments, url.pathname);
       if (!params) continue;
-      const request: ApiRequest = { method, url, params, body: parseBody(init), init };
+      const body = parseBody(init);
+      if (method !== "GET" && url.pathname.startsWith("/api/library/"))
+        url.search = libraryBodySearch(body);
+      const request: ApiRequest = { method, url, params, body, init };
       record?.(route.key, request);
       const reply =
         typeof route.handler === "function"
           ? await (route.handler as (request: ApiRequest) => Reply)(request)
           : route.handler;
-      return reply instanceof Response ? reply : apiResponse(reply);
+      if (reply instanceof Response) return reply;
+      // 値一覧の応答は { items, paths }。配列で書いたものは items の省略形
+      const isGroups = route.key === "POST /api/library/groups" && Array.isArray(reply);
+      // 実サーバーは groupBy が tag のときだけ paths（タグの階層）を返す
+      const paths =
+        (body as { groupBy?: { kind?: string } } | null)?.groupBy?.kind === "tag" ? [] : null;
+      return apiResponse(isGroups ? { items: reply, paths } : reply);
     }
     return rejectUnmockedFetch(input, init);
   };
@@ -123,14 +170,52 @@ export function mockApi(routes: ApiRoutes): ApiMock {
   };
 }
 
-/** GET /smart-folders/:id/groups のクエリ。あるキーだけを返し、tags は常に配列 */
+/** 本文に入る検索条件を、画面の状態（チップのタグ・検索語）に読み戻す。定義の検索条件が空のときの観測用 */
+function viewStateOf(query: LibraryQuery): { tags?: string[]; q?: string } {
+  const tags = query.tags.all.flatMap((term) => (term.kind === "tag" ? [term.tag as string] : []));
+  const keyword = query.keyword as KeywordTerm[] | null;
+  return {
+    ...(tags.length > 0 ? { tags } : {}),
+    ...(keyword !== null ? { q: formatKeyword(keyword) } : {}),
+  };
+}
+
+interface GroupsBody {
+  query: LibraryQuery;
+  group?: { by: GroupBy; value: string };
+  groupBy: GroupBy;
+  groupSort: string;
+}
+
+/** POST /library/groups の本文を、画面の状態（グループ分け・値の並び・選んだ値・チップ・検索語）として返す。あるキーだけを返す */
 export function groupsQueryOf(request: ApiRequest): Record<string, string | string[]> {
-  const query: Record<string, string | string[]> = {};
-  for (const key of ["groupBy", "groupSort", "group", "q"]) {
-    const value = request.url.searchParams.get(key);
-    if (value !== null) query[key] = value;
-  }
-  const tags = request.url.searchParams.getAll("tags");
-  if (tags.length > 0) query.tags = tags;
-  return query;
+  const body = request.body as GroupsBody;
+  return {
+    groupBy: groupByKey(body.groupBy),
+    groupSort: body.groupSort,
+    ...(body.group ? { group: body.group.value } : {}),
+    ...viewStateOf(body.query),
+  };
+}
+
+interface WorksBody {
+  query: LibraryQuery;
+  group?: { by: GroupBy; value: string };
+  sort: string;
+  seed?: number;
+  page?: number;
+  limit?: number;
+  scanRecord?: string;
+  scanChange?: string;
+}
+
+/** POST /library/works の本文を、画面の状態（並び・seed・ページ・選んだ値・チップ・検索語）として返す。あるキーだけを返す */
+export function worksQueryOf(request: ApiRequest): Record<string, unknown> {
+  const body = request.body as WorksBody;
+  const { query: _query, group, ...rest } = body;
+  return {
+    ...rest,
+    ...(group ? { group: group.value } : {}),
+    ...viewStateOf(body.query),
+  };
 }

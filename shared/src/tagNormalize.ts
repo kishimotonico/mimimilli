@@ -4,7 +4,7 @@ import { z } from "zod";
 
 /**
  * normalizeTag/normalizeTags を通した後だけ得られる型（parse, don't validate）。
- * タグの同一性判定・擬似タグ判定など、正規化済みであることを前提とする処理はこの型だけを
+ * タグの同一性判定など、正規化済みであることを前提とする処理はこの型だけを
  * 受け取り、素の string を渡すとコンパイルエラーになる。素の string を扱ってよいのは
  * 境界（HTTPスキーマ・URL復元・ファイル読み込み・外部連携の入口）だけで、境界の内側は
  * すべてこの型で受け渡す。「正規化を忘れない」という規律への依存を型で置き換える。
@@ -33,6 +33,17 @@ function hasEdgeWhitespace(s: string): boolean {
 }
 
 function normalizeTagCore(tag: string): NormalizedTag | null {
+  const normalized = normalizeTagBody(tag);
+  if (normalized === null || isWildcardSegment(normalized)) return null;
+  return normalized;
+}
+
+/** 最後の段がちょうど `*` 1文字（`cv/*`・`*`）。タグのパターンの記法と衝突するのでタグにできない */
+function isWildcardSegment(tag: string): boolean {
+  return tag === "*" || tag.endsWith("/*");
+}
+
+function normalizeTagBody(tag: string): NormalizedTag | null {
   const idx = tag.indexOf("/");
   if (idx > 0) {
     const rawPrefix = tag.slice(0, idx);
@@ -111,18 +122,33 @@ export const normalizedTagArraySchema = z.array(z.string()).transform((tags, ctx
   return parsed.value;
 });
 
-/** 組み込みの擬似タグ専用の予約文字（ADR-0012 §2）。実タグでの使用は禁止する */
+/** 予約文字。実タグの先頭には使えない */
 export const RESERVED_TAG_PREFIX = "@";
 
-/** 実タグの書き込み検証。判定はすべて normalizeTag した後の値に対して行う。 */
-export const tagSchema = z
-  .string()
-  .refine((tag) => normalizeTag(tag) !== null, {
-    message: "空になるタグは登録できません",
-  })
-  .refine((tag) => !(normalizeTag(tag)?.startsWith(RESERVED_TAG_PREFIX) ?? false), {
-    message: `タグを予約文字 "${RESERVED_TAG_PREFIX}" から始めることはできません`,
-  });
+/** 空でない入力が normalizeTag で弾かれる理由（/ の前か後ろが空、またはパターンの記法と衝突する最後の段 *） */
+export const TAG_UNREGISTERABLE_MESSAGE =
+  "/ の前か後ろが空のタグと、最後の段が * だけのタグは登録できません";
+
+/** 実タグの書き込み検証。判定はすべて normalizeTag した後の値に対して行い、正規形を返す。 */
+export const tagSchema = z.string().transform((tag, ctx): NormalizedTag => {
+  if (tag.trim().length === 0) {
+    ctx.addIssue({ code: "custom", message: "空になるタグは登録できません" });
+    return z.NEVER;
+  }
+  const normalized = normalizeTag(tag);
+  if (normalized === null) {
+    ctx.addIssue({ code: "custom", message: TAG_UNREGISTERABLE_MESSAGE });
+    return z.NEVER;
+  }
+  if (normalized.startsWith(RESERVED_TAG_PREFIX)) {
+    ctx.addIssue({
+      code: "custom",
+      message: `タグを予約文字 "${RESERVED_TAG_PREFIX}" から始めることはできません`,
+    });
+    return z.NEVER;
+  }
+  return normalized;
+});
 
 /** 正規化できないタグが配列に含まれるときに投げる。 */
 export class TagNormalizationError extends Error {
@@ -161,4 +187,23 @@ export function dedupeTags(tags: Iterable<NormalizedTag>): NormalizedTag[] {
 /** HTTP 書き込み境界用。tagSchema で検証し正規形へ変換してから重複を除く。 */
 export const normalizedTagInputArraySchema = z
   .array(tagSchema)
-  .transform((tags) => dedupeTags(normalizeTags(tags)));
+  .transform((tags) => dedupeTags(tags));
+
+/**
+ * タグのパターン `path/*` の path。最初の段は normalizeTag と同じく trim して小文字、
+ * 2段目からは先頭側だけ trim し、末尾の空白と大文字小文字は残す（その path 配下のタグ名の接頭辞と一致させるため）。
+ */
+export type TagPath = string & { readonly __tagPathBrand: unique symbol };
+
+/** path を正規形へ寄せる。空の段・先頭が `/`・最後の段が `*` は null */
+export function normalizeTagPath(path: string): TagPath | null {
+  const idx = path.indexOf("/");
+  const head = (idx < 0 ? path : path.slice(0, idx)).trim().toLowerCase();
+  if (head.length === 0) return null;
+  if (idx < 0) return head === "*" ? null : (head as TagPath);
+  const rest = path.slice(idx + 1).trimStart();
+  const segments = rest.split("/");
+  if (segments.some((segment) => segment.length === 0)) return null;
+  if (segments[segments.length - 1] === "*") return null;
+  return `${head}/${rest}` as TagPath;
+}

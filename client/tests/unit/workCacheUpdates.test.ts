@@ -19,6 +19,7 @@ import { smartFolderCountsQueryOptions } from "../../src/entities/smart-folder/q
 import { libraryTotalQueryOptions } from "../../src/entities/work/libraryTotalQueryOptions";
 import { invalidateFresh } from "../../src/shared/api/invalidateFresh";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { TAG_QUERY_KEYS } from "../../src/entities/tag/queryKeys";
 import { FILE_SYSTEM_QUERY_KEYS } from "../../src/entities/file-system/queryKeys";
@@ -105,9 +106,9 @@ const KEYS = {
   list: WORK_QUERY_KEYS.list({ sort: "added-desc" }),
   otherList: WORK_QUERY_KEYS.list({ sort: "title-asc" }),
   total: WORK_QUERY_KEYS.total(),
-  groupValues: SMART_FOLDER_QUERY_KEYS.groups("sf-1", "prefix:cv"),
+  groupValues: LIBRARY_QUERY_KEYS.groups({ name: "sf-1", groupBy: "prefix:cv" }),
   tags: TAG_QUERY_KEYS.all(),
-  smartWorks: SMART_FOLDER_QUERY_KEYS.works("sf-1"),
+  smartWorks: LIBRARY_QUERY_KEYS.works({ name: "sf-1" }),
   smartFolders: SMART_FOLDER_QUERY_KEYS.all(),
   smartFolderCounts: SMART_FOLDER_QUERY_KEYS.counts(),
   fs: FILE_SYSTEM_QUERY_KEYS.directory("dlsite"),
@@ -344,7 +345,7 @@ describe("bookmark の必須更新", () => {
     });
   });
 
-  it("一覧（works の list 形と smartFolderWorks）・グループの値・スマートフォルダーの件数だけを無効化し、総件数・詳細は無効化しない", async () => {
+  it("一覧（works の list 形と libraryWorks）・グループの値・スマートフォルダーの件数だけを無効化し、総件数・詳細は無効化しない", async () => {
     const queryClient = seededClient();
 
     await updateCachesAfterBookmark(queryClient, { workId: "w1", bookmarked: true });
@@ -450,10 +451,7 @@ describe("購読が外れたときの取得の中断", () => {
 
   it("作品の総件数", async () => {
     expect(
-      await abortedAfterUnsubscribe(
-        { "GET /api/smart-folders/all/works": null },
-        libraryTotalQueryOptions,
-      ),
+      await abortedAfterUnsubscribe({ "POST /api/library/works": null }, libraryTotalQueryOptions),
     ).toBe(true);
   });
 });
@@ -674,7 +672,7 @@ describe("DLsite の必須更新", () => {
 });
 
 describe("一括操作の必須更新", () => {
-  const workIdsKey = SMART_FOLDER_QUERY_KEYS.workIds("sf-1", { sort: "added-desc" });
+  const workIdsKey = LIBRARY_QUERY_KEYS.workIds({ name: "sf-1", sort: "added-desc" });
 
   function clientWithWorkIds(): QueryClient {
     const queryClient = seededClient();

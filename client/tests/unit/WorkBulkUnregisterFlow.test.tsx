@@ -116,8 +116,6 @@ describe("LibraryResultsPane の登録解除", () => {
     dockedBarActive: false,
     isErrorRow: false,
     missingWorksCount: 0,
-    searchQuery: "",
-    onClearSearch: vi.fn(),
     onTagClick: vi.fn(),
     workIds: { data: undefined, fetchAll: vi.fn() },
   });
@@ -147,7 +145,7 @@ describe("LibraryResultsPane の登録解除", () => {
 
 describe("useUnregisterAftermath", () => {
   it("失敗した作品があればその先頭を、無ければ隣の作品をフォーカスの移し先にする", () => {
-    const { result } = renderHook(() => useUnregisterAftermath(null, ""), { wrapper });
+    const { result } = renderHook(() => useUnregisterAftermath(null), { wrapper });
     act(() => result.current(["a", "b"])(["a"], ["b"]));
     expect(mocks.focusListAfterFailedRemoval).toHaveBeenLastCalledWith("b", false);
     act(() => result.current(["a", "b"])(["a", "b"]));

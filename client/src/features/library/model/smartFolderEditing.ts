@@ -1,16 +1,14 @@
 // スマートフォルダーの編集の純粋な部分（ADR-0040「既定のスマートフォルダー」「条件の編集」）。
-// 並べ替え・条件の表示・グループ分けの選択肢・複製と追加の下書きを持つ。
+// 並べ替え・グループ分けの選択肢・複製と追加の下書きを持つ。
 
 import {
-  EMPTY_CONDITION,
+  EMPTY_QUERY,
+  identicalQuery,
+  type LibraryQuery,
   defaultGroupSort,
   definitionOf,
   SMART_FOLDER_TEMPLATES,
-  isPredicate,
-  rootChildren,
-  type Condition,
   type GroupBy,
-  type Predicate,
   type SmartFolder,
   type SmartFolderPatch,
   type SmartFolderTemplate,
@@ -26,7 +24,11 @@ import { groupByKey, type GroupByKey } from "../../../entities/smart-folder/grou
 export function changedColumns(folder: SmartFolder, data: SmartFolderWrite): SmartFolderPatch {
   const change: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
-    if (JSON.stringify(value) !== JSON.stringify(folder[key as keyof SmartFolder])) {
+    const same =
+      key === "query"
+        ? identicalQuery(value as LibraryQuery, folder.query)
+        : JSON.stringify(value) === JSON.stringify(folder[key as keyof SmartFolder]);
+    if (!same) {
       change[key] = value;
     }
   }
@@ -59,67 +61,6 @@ export function applyOrder(folders: readonly SmartFolder[], ids: readonly string
     const folder = byId.get(id);
     return folder ? [{ ...folder, position }] : [];
   });
-}
-
-// ── 条件の表示 ───────────────────────────────────────────────
-
-function durationText(sec: number): string {
-  return sec % 60 === 0 ? `${sec / 60}分` : `${sec}秒`;
-}
-
-function predicateText(predicate: Predicate, negated: boolean): string {
-  switch (predicate.type) {
-    case "tag":
-      return `${predicate.tag} を${negated ? "含まない" : "含む"}`;
-    case "hasPrefix":
-      return `${predicate.prefix}/ のタグが${negated ? "ない" : "ある"}`;
-    case "duration": {
-      const bound = `${durationText(predicate.sec)}${predicate.op === "gte" ? "以上" : "以下"}`;
-      return negated ? `${bound}ではない` : bound;
-    }
-    case "bookmarked":
-      return negated ? "お気に入りでない" : "お気に入り";
-    case "played":
-      if (predicate.withinDays === undefined) {
-        return negated ? "再生したことがない" : "再生したことがある";
-      }
-      return `${predicate.withinDays}日以内に再生${negated ? "していない" : ""}`;
-    case "added":
-      return `${predicate.withinDays}日以内に追加${negated ? "していない" : ""}`;
-    case "addedYear":
-      return `${predicate.year}年に追加${negated ? "していない" : ""}`;
-    case "hasError":
-      return negated ? "エラーなし" : "エラーあり";
-    case "text":
-      return `「${predicate.q}」を${negated ? "含まない" : "含む"}`;
-  }
-}
-
-function orText(children: readonly Condition[]): string {
-  return children
-    .map((child) => (isPredicate(child) ? predicateText(child, false) : "…"))
-    .join(" または ");
-}
-
-/** ルート直下の子1つを人が読める1行にする。まとまり（or・not(or)）はまとまり単位 */
-export function conditionRowText(child: Condition): string {
-  if (isPredicate(child)) return predicateText(child, false);
-  if (child.type === "or") return orText(child.children);
-  if (child.type === "not") {
-    const inner = child.child;
-    if (isPredicate(inner)) return predicateText(inner, true);
-    if (inner.type === "or") {
-      return `どれでもない: ${inner.children
-        .map((c) => (isPredicate(c) ? predicateText(c, false) : "…"))
-        .join("、")}`;
-    }
-  }
-  return "…";
-}
-
-/** ルート直下の子を1つ外した条件。まとまりはまとまりごと外れる */
-export function withoutRootChild(condition: Condition, index: number): Condition {
-  return { type: "and", children: rootChildren(condition).filter((_, i) => i !== index) };
 }
 
 // ── グループ分け ─────────────────────────────────────────────
@@ -167,7 +108,7 @@ export function duplicateDraft(folder: SmartFolder): SmartFolderWrite {
 export function groupDraft(groupBy: GroupBy): SmartFolderWrite {
   return {
     name: "",
-    condition: EMPTY_CONDITION,
+    query: EMPTY_QUERY,
     sort: null,
     groupBy,
     groupSort: defaultGroupSort(groupBy),

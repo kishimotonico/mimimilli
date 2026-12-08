@@ -13,7 +13,7 @@ import {
 import UnregisteredTab from "../../src/features/scan/ui/scanModal/unregistered/UnregisteredTab";
 import GlobalToast from "../../src/app/ui/GlobalToast";
 import { SCAN_QUERY_KEYS } from "../../src/features/scan/api";
-import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import * as scanCandidatesCache from "../../src/entities/scan/scanCandidatesCache";
 import { scanCandidateSelectionAtom } from "../../src/entities/scan/model/atoms";
 import { dlsiteJobStoreAtom } from "../../src/entities/dlsite/model/dlsiteJobStore";
@@ -844,9 +844,9 @@ describe("UnregisteredTab 除外", () => {
     );
     expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["works"] });
     expect(invalidateSpy).not.toHaveBeenCalledWith({
-      queryKey: SMART_FOLDER_QUERY_KEYS.allGroups(),
+      queryKey: LIBRARY_QUERY_KEYS.allGroups(),
     });
-    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["smartFolderWorks"] });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["libraryWorks"] });
   });
 
   it("行を除外してトリガーが消えたら、フォーカスは残った隣の行の︙へ移り、行が無くなればパネルへ移る", async () => {

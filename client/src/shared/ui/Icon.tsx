@@ -23,6 +23,7 @@ import {
   FileText,
   FileType,
   Filter,
+  Disc3,
   Folder,
   FolderOpen,
   Grid3x3,
@@ -42,6 +43,7 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Lock,
   SearchX,
   Star,
   GripVertical,
@@ -122,6 +124,7 @@ function lucideIconFilled(Icon: LucideIcon): IconFC {
 
 export const I = {
   search: lucideIcon(Search),
+  disc: lucideIcon(Disc3),
   play: (p) => <Svg {...p} fill="currentColor" d="M7 4.5v15l12-7.5z" />,
   pause: (p) => <Svg {...p} fill="currentColor" d="M6.5 4h3.5v16H6.5zM14 4h3.5v16H14z" />,
   prev: (p) => <Svg {...p} fill="currentColor" d="M6 4h2v16H6zM20 4L9 12l11 8z" />,
@@ -259,6 +262,7 @@ export const I = {
   grip: lucideIcon(GripVertical),
   minimize: lucideIcon(Minimize),
   sliders: lucideIcon(SlidersHorizontal),
+  lock: lucideIcon(Lock),
 } as const satisfies Record<string, IconFC>;
 
 export type IconName = keyof typeof I;

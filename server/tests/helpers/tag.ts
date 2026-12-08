@@ -1,9 +1,4 @@
-import {
-  normalizeTag,
-  splitSelectedTags,
-  type NormalizedTag,
-  type TagFilters,
-} from "@mimimilli/shared";
+import { normalizeTag, type NormalizedTag } from "@mimimilli/shared";
 
 /** テストフィクスチャ用。文字列を NormalizedTag として扱う。既に正規形で書かれている前提で、
  *  normalizeTag を通した結果が入力と一致しない（= フィクスチャの書き方が正規形でない）場合は
@@ -18,13 +13,4 @@ export function nt(tag: string): NormalizedTag {
 
 export function nts(tags: string[]): NormalizedTag[] {
   return tags.map(nt);
-}
-
-/** TagFilters をテスト用に組み立てる */
-export function tf(...rawTags: string[]): TagFilters {
-  const result = splitSelectedTags(rawTags);
-  if (result.warnings.length > 0) {
-    throw new Error(result.warnings.join(" / "));
-  }
-  return { tags: result.tags, yearValue: result.yearValue };
 }

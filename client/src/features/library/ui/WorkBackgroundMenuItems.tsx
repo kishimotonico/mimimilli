@@ -49,10 +49,10 @@ export default function WorkBackgroundMenuItems({
           </Menu.RadioItem>
         ))}
       </Menu.RadioItemGroup>
-      {saveSearch.offer && (
+      {saveSearch.ops.some((op) => op !== "reset") && (
         <>
           <Menu.Separator className={MENU_SEPARATOR_CLASS} />
-          {saveSearch.offer === "overwrite" && (
+          {saveSearch.ops.includes("overwrite") && (
             <Menu.Item
               value="overwrite"
               valueText="上書き"
@@ -69,7 +69,7 @@ export default function WorkBackgroundMenuItems({
             className={menuItemClass()}
           >
             <span className={MENU_LABEL_CLASS}>
-              {saveSearch.offer === "overwrite" ? "別名で保存" : "検索を保存"}
+              {saveSearch.ops.includes("saveAs") ? "別名で保存" : "検索を保存"}
             </span>
           </MenuLayerItem>
         </>

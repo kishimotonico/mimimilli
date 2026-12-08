@@ -170,7 +170,7 @@ test("Filesの作品登録はキャッシュのDLsite情報を使い、タイト
       }),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
   const fetched = await adapter.dlsiteFetchByCode("RJ900020");
   assert.equal(fetched.ok, true);

@@ -78,7 +78,7 @@ test("v1のキャッシュ（coverUrl=null）は、v2で読み直すとカバー
         }),
       }),
     );
-    const app = scope.ownFn(createApp(adapter), (a) => a.shutdown());
+    const app = scope.ownFn(createApp(adapter, { timeZone: "UTC" }), (a) => a.shutdown());
     await configureRoot(adapter, root);
     await runScan(adapter);
     return app;

@@ -1,60 +1,71 @@
-// 値の候補（GET /smart-folders/:id/groups）の共通フック。値一覧・クイックオーバーレイ・
-// パンくずの値・「＋絞り込み」が同じ取得ロジックを共有し、母集団が同じなら query キーも共有する。
+// 値の候補（POST /library/groups）の共通フック。値一覧・クイックオーバーレイ・
+// 選んだ値のチップ・「＋タグ」が同じ取得ロジックを共有し、母集団が同じなら query キーも共有する。
 
-import { partialMatchKey, useQuery } from "@tanstack/react-query";
+import { hashKey, queryOptions, useQuery } from "@tanstack/react-query";
 import {
-  normalizeSearchQuery,
   type GroupBy,
   type GroupSortId,
   type GroupValueItem,
-  type NormalizedTag,
+  type LibraryQuery,
 } from "@mimimilli/shared";
-import { getSmartFolderGroups } from "../../../entities/smart-folder/api";
-import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKeys";
+import { getLibraryGroups } from "../../../entities/library/api";
+import { groupsRequest } from "../../../entities/library/model/libraryRequest";
+import { LIBRARY_QUERY_KEYS } from "../../../entities/library/queryKeys";
 import { assertGroupValueItems } from "./libraryPresentation";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
 
 /** 値がまだ無い間の値一覧。毎回新しい空配列にしない（表示行の組み直しを避ける） */
 export const NO_GROUP_VALUES: readonly GroupValueItem[] = [];
 
-/** 候補を数える母集団。サイドバーのクイックオーバーレイは絞り込み無し、ほかは開いている一覧のチップと検索語 */
+/** 候補を数える母集団。サイドバーのクイックオーバーレイは定義の検索条件だけ、ほかは開いている一覧の今の検索条件 */
 export interface GroupValueScope {
-  folderId: string;
-  group?: string | null;
-  tags?: NormalizedTag[];
-  q?: string;
+  /** 候補を数える検索条件 */
+  query: LibraryQuery;
+  /** 開いている定義の検索条件。取り直す間の前の結果は、同じ定義のものだけを出す */
+  definition: LibraryQuery;
+  group?: { by: GroupBy; value: string } | null;
 }
 
-export function useGroupValuesQuery(
+function groupsQueryOptions(
   groupBy: GroupBy | null,
   scope: GroupValueScope,
   /** null なら取得しない */
   groupSort: GroupSortId | null,
-  /** 検索語・チップが変わる間、同じ行の前の結果を出したままにする（入力のたびに一覧が空にならない） */
+  /** 検索条件が変わる間、同じグループ分けの前の結果を出したままにする（入力のたびに一覧が空にならない） */
   { keepPrevious = false }: { keepPrevious?: boolean } = {},
 ) {
-  const { folderId, group = null, tags = [], q = "" } = scope;
-  const filter = { group, tags, q: normalizeSearchQuery(q), groupSort };
-  return useQuery({
-    queryKey: SMART_FOLDER_QUERY_KEYS.groups(folderId, groupByKey(groupBy), filter),
+  const { query, definition, group = null } = scope;
+  const ready = groupBy !== null && groupSort !== null;
+  const request = ready ? groupsRequest({ query, group }, groupBy, groupSort) : null;
+  return queryOptions({
+    queryKey: LIBRARY_QUERY_KEYS.groups(request ?? {}),
+    // 取り直す間の placeholder を同じ定義の前の結果だけに限るための印（結果は本文だけで決まる）
+    meta: { definition: hashKey([definition]) },
     queryFn: async ({ signal }) => {
-      const items = await getSmartFolderGroups(
-        folderId,
-        { groupBy: groupBy!, ...filter, groupSort: groupSort! },
-        { signal },
-      );
-      return assertGroupValueItems(groupBy!, items);
+      const response = await getLibraryGroups(request!, { signal });
+      return { ...response, items: assertGroupValueItems(groupBy!, response.items) };
     },
-    enabled: groupBy !== null && groupSort !== null,
+    enabled: ready,
     placeholderData: keepPrevious
-      ? (previous, previousQuery) =>
-          previousQuery &&
-          partialMatchKey(
-            previousQuery.queryKey,
-            SMART_FOLDER_QUERY_KEYS.groupsOf(folderId, groupByKey(groupBy)),
-          )
+      ? (previous, previousQuery) => {
+          const key = previousQuery?.queryKey[1] as { groupBy?: GroupBy } | undefined;
+          return key?.groupBy !== undefined &&
+            groupBy !== null &&
+            groupByKey(key.groupBy) === groupByKey(groupBy) &&
+            previousQuery?.meta?.definition === hashKey([definition])
             ? previous
-            : undefined
+            : undefined;
+        }
       : undefined,
   });
+}
+
+/** 値の候補（応答の items）。取得しない（groupSort が null）ときは待機する */
+export function useGroupValuesQuery(...args: Parameters<typeof groupsQueryOptions>) {
+  return useQuery({ ...groupsQueryOptions(...args), select: (response) => response.items });
+}
+
+/** 値の候補と、パスごとの作品数（groupBy が tag のときの paths）。「＋タグ」の候補 */
+export function useGroupsResponseQuery(...args: Parameters<typeof groupsQueryOptions>) {
+  return useQuery(groupsQueryOptions(...args));
 }

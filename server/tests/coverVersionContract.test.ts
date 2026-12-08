@@ -12,6 +12,7 @@ import { runScan, scanAndRegisterCandidates } from "./helpers/scanLibrary.ts";
 import { makeSampleLibrary, writeSampleCover } from "./helpers/sampleLibrary.ts";
 import { configureRoot } from "./helpers/rootFolder.ts";
 import { applyFetchedDlsite, fetchDlsiteForWork } from "./helpers/dlsiteApply.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 
 test("fixture: measured cover DTO に version が付き、同一内容なら安定する", async () => {
   const adapter = createFixtureAdapter();
@@ -53,12 +54,12 @@ async function setupReplacedCover() {
       thumbnailCacheDir: join(lib.baseDir, "cache"),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
 
   const works = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const work = works.items.find((item) => item.title.includes("RJ900001"));
   assert.ok(work?.cover);
@@ -141,11 +142,11 @@ async function setupRealCoverRoute() {
       thumbnailCacheDir: join(lib.baseDir, "cache"),
     }),
   );
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, lib.root);
   await scanAndRegisterCandidates(adapter);
   const works = (await (
-    await app.request("/api/smart-folders/all/works?sort=added-desc")
+    await app.request(...worksPost({ sort: "added-desc" }))
   ).json()) as WorksPage;
   const work = works.items.find((item) => item.title.includes("RJ900001"));
   assert.ok(work?.cover);
@@ -184,7 +185,7 @@ test("real: v無しは ETag 一致で 304、v付きは 304 にしない", async 
 });
 
 test("fixture: v付きカバーは immutable Cache-Control、v無しは must-revalidate", async () => {
-  const app = createApp(createFixtureAdapter());
+  const app = createApp(createFixtureAdapter(), { timeZone: "UTC" });
   const work = await createFixtureAdapter().getWork("RJ501001");
   assert.ok(work?.cover);
   const version = work.cover.version;

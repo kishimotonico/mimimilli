@@ -8,7 +8,7 @@ export type { App, AppEnv };
 /** adapter ごとのスキャン結果の持ち主（scanLibrary の runScan と同じもの）をアプリへ渡す */
 export function createApp(
   adapter: Parameters<typeof createAppWithoutHost>[0],
-  options: Parameters<typeof createAppWithoutHost>[1] = {},
+  options: Parameters<typeof createAppWithoutHost>[1],
 ): App {
   return withDefaultHost(
     createAppWithoutHost(adapter, { scanSession: scanSessionOf(adapter), ...options }),

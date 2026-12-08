@@ -5,7 +5,7 @@ import { createApp } from "./helpers/testApp.ts";
 import { createFixtureAdapter } from "../src/adapters/fixture/index.ts";
 
 function buildApp() {
-  return createApp(createFixtureAdapter());
+  return createApp(createFixtureAdapter(), { timeZone: "UTC" });
 }
 
 test("workspace media: fixtureの非音声textをroot相対パスで配信する", async () => {

@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ApiError, SmartFolder } from "@mimimilli/shared";
+import { EMPTY_QUERY, type ApiError, type SmartFolder } from "@mimimilli/shared";
 import { createApp } from "./helpers/testApp.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
+import { worksPost } from "./helpers/libraryApi.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 
 const contract = defineContract({ works: [{ key: "a" }] }, { shared: true });
@@ -22,8 +23,8 @@ function createFolderRequest(name: string, headers: Record<string, string>) {
     headers: { ...JSON_TYPE, ...headers },
     body: JSON.stringify({
       name,
-      condition: { type: "and", children: [] },
-      sort: "added-desc",
+      query: EMPTY_QUERY,
+      sort: { id: "added-desc", fixed: false },
       groupBy: null,
       groupSort: null,
     }),
@@ -58,8 +59,10 @@ async function assertAccepted(
 contract("外部Hostは拒否し、状態を変えない", async (harness) => {
   for (const host of ["evil.example", "127.0.0.1.evil.example", "localhost.evil.example"]) {
     await assertRejected(harness, `host-${host}`, { Host: host });
-    const get = await harness.app.request("/api/smart-folders/all/works?sort=added-desc", {
-      headers: { Host: host },
+    const [worksPath, worksInit] = worksPost({ sort: "added-desc" });
+    const get = await harness.app.request(worksPath, {
+      ...worksInit,
+      headers: { ...(worksInit.headers as Record<string, string>), Host: host },
     });
     assert.equal(get.status, 403, host);
   }
@@ -82,11 +85,10 @@ contract("loopbackのHostは通す（ポート・大文字小文字を問わな�
 });
 
 contract("Hostヘッダーが無い要求は要求URLがlocalhostでも拒否する", async (harness) => {
-  for (const url of [
-    "http://localhost/api/smart-folders/all/works?sort=added-desc",
-    "http://evil.example/api/smart-folders/all/works?sort=added-desc",
-  ]) {
-    const res = await harness.app.fetch(new Request(url));
+  for (const origin of ["http://localhost", "http://evil.example"]) {
+    const [worksPath, worksInit] = worksPost({ sort: "added-desc" });
+    const url = `${origin}${worksPath}`;
+    const res = await harness.app.fetch(new Request(url, worksInit));
     assert.equal(res.status, 403, url);
   }
   const post = await harness.app.fetch(
@@ -165,7 +167,7 @@ contract("本文なしの外部Origin POSTも拒否する", async (harness) => {
 contract(
   "GETは外部Originでも出所検証の対象外で、OPTIONSにCORSヘッダーを付けない",
   async (harness) => {
-    const get = await harness.app.request("/api/smart-folders/all/works?sort=added-desc", {
+    const get = await harness.app.request("/api/smart-folders", {
       headers: { Origin: "http://evil.example", "Sec-Fetch-Site": "cross-site" },
     });
     assert.equal(get.status, 200);
@@ -191,8 +193,8 @@ contract(
   async (harness) => {
     const body = JSON.stringify({
       name: "text-plain",
-      condition: { type: "and", children: [] },
-      sort: "added-desc",
+      query: EMPTY_QUERY,
+      sort: { id: "added-desc", fixed: false },
       groupBy: null,
       groupSort: null,
     });
@@ -220,8 +222,8 @@ contract("パラメータ付き・大文字小文字違いのapplication/jsonは
       headers: { "Content-Type": type },
       body: JSON.stringify({
         name: `ct-${index}`,
-        condition: { type: "and", children: [] },
-        sort: "added-desc",
+        query: EMPTY_QUERY,
+        sort: { id: "added-desc", fixed: false },
         groupBy: null,
         groupSort: null,
       }),
@@ -238,7 +240,7 @@ contract("本文なしの任意ボディrouteは通る", async (harness) => {
 contract("静的配信にもHost検証が効く", async (harness) => {
   const dir = makeTestDirectory("origin").path;
   writeFileSync(join(dir, "index.html"), "<!doctype html><body>app</body>");
-  const app = createApp(harness.adapter, { staticDir: dir });
+  const app = createApp(harness.adapter, { timeZone: "UTC", staticDir: dir });
   try {
     const evil = await app.request("/", { headers: { Host: "evil.example" } });
     assert.equal(evil.status, 403);

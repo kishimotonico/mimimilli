@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WORKS_DEFAULT_PAGE_SIZE, type Work, type WorkListItem } from "@mimimilli/shared";
-import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
+import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { useLibraryBookmarkMutation } from "../../src/entities/library/model/useLibraryBookmarkMutation";
 import {
@@ -18,7 +18,8 @@ import { usePatchWorkSourceMutation } from "../../src/entities/work/model/workMu
 import { workDetailQueryOptions } from "../../src/entities/work/workDetailQueryOptions";
 import type { ResolvedLibraryView } from "../../src/entities/library/resolveLibraryView";
 import type { LibraryRoute } from "../../src/entities/navigation/model/appRoute";
-import { mockApi, type ApiMock } from "../helpers/api";
+import { mockApi, type ApiMock, type ApiRequest } from "../helpers/api";
+import { defaultSmartFolders } from "../helpers/smartFolders";
 import { buildWorksView } from "./fixtures/libraryNav";
 import { nts } from "../helpers/tag";
 import {
@@ -33,7 +34,7 @@ import {
 } from "../helpers/builders";
 import { createTestQueryClient } from "../helpers/render";
 
-const FOLDER_WORKS_ROUTE = "GET /api/smart-folders/:id/works";
+const FOLDER_WORKS_ROUTE = "POST /api/library/works";
 
 interface Scenario {
   view: ResolvedLibraryView;
@@ -51,14 +52,19 @@ const baseNav = buildScenario({ selectedWorkId: "p1-w1" });
 
 /** 表示中でない一覧キャッシュのキー。ページ以外の要求は解決済みの値で決まる */
 function folderListKey(folderId: string) {
-  return SMART_FOLDER_QUERY_KEYS.works(folderId, {
-    q: "",
-    tags: [],
-    group: null,
-    sort: "added-desc",
-    seed: undefined,
-  });
+  const folder = defaultSmartFolders().find((item) => item.id === folderId)!;
+  return LIBRARY_QUERY_KEYS.works({ query: folder.query, sort: "added-desc" });
 }
+
+interface WorksBody {
+  query: { bookmarked: boolean | null };
+  page: number;
+  limit: number;
+}
+
+const bodyOf = (request: ApiRequest) => request.body as WorksBody;
+/** 「お気に入り」の定義の一覧の取得か */
+const isFavRequest = (request: ApiRequest) => bodyOf(request).query.bookmarked === true;
 
 function makeWorkListItem(id: string, title = `作品 ${id}`): WorkListItem {
   return buildWorkListItem({ id, title, totalDurationSec: 60 });
@@ -82,8 +88,8 @@ function installApi(total = WORKS_DEFAULT_PAGE_SIZE + 50) {
 
   const api = mockApi({
     "GET /api/scan/diagnostics": buildScanDiagnostics(),
-    [FOLDER_WORKS_ROUTE]: ({ url }) => {
-      const page = Number(url.searchParams.get("page") ?? 1);
+    [FOLDER_WORKS_ROUTE]: ({ body }) => {
+      const page = (body as WorksBody).page;
       const pageSize = WORKS_DEFAULT_PAGE_SIZE;
       const start = (page - 1) * pageSize;
       const count = Math.max(0, Math.min(pageSize, total - start));
@@ -136,8 +142,8 @@ function installApi(total = WORKS_DEFAULT_PAGE_SIZE + 50) {
 }
 
 /** 作品一覧の取得。ライブラリ全体の件数を数える limit=1 の呼び出しは含めない */
-function worksCallUrls(api: ApiMock): string[] {
-  return api.urlsTo(FOLDER_WORKS_ROUTE).filter((url) => !/[?&]limit=1$/.test(url));
+function worksCalls(api: ApiMock): ApiRequest[] {
+  return api.requestsTo(FOLDER_WORKS_ROUTE).filter((request) => bodyOf(request).limit !== 1);
 }
 
 function renderLibraryHooks(nav: Scenario, options?: { queryClient?: QueryClient }) {
@@ -156,11 +162,11 @@ function renderLibraryHooks(nav: Scenario, options?: { queryClient?: QueryClient
   const hook = renderHook(
     () => {
       if (nav.view.kind !== "works") throw new Error("作品一覧のビューが必要です");
-      const works = useSuspenseLibraryWorks(nav.view, "");
-      const supporting = useLibrarySupportingQueries(nav.view, "");
+      const works = useSuspenseLibraryWorks(nav.view);
+      const supporting = useLibrarySupportingQueries(nav.view);
       const selectedWork = useQuery(workDetailQueryOptions(nav.selectedWorkId)).data ?? null;
       const patchMutation = usePatchWorkSourceMutation();
-      const bookmarkMutation = useLibraryBookmarkMutation(nav.view, "");
+      const bookmarkMutation = useLibraryBookmarkMutation(nav.view);
       return { ...works, ...supporting, selectedWork, patchMutation, bookmarkMutation };
     },
     { wrapper },
@@ -193,7 +199,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
 
     await waitFor(() => expect(result.current.works).toHaveLength(WORKS_DEFAULT_PAGE_SIZE + 50));
 
-    const worksCallsBeforePatch = worksCallUrls(api).length;
+    const worksCallsBeforePatch = worksCalls(api).length;
 
     await act(async () => {
       await result.current.patchMutation.mutateAsync({
@@ -204,7 +210,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
     });
 
     await waitFor(() => {
-      expect(worksCallUrls(api).length).toBeGreaterThan(worksCallsBeforePatch);
+      expect(worksCalls(api).length).toBeGreaterThan(worksCallsBeforePatch);
     });
     await waitFor(() => {
       expect(result.current.works.find((w) => w.id === "p1-w1")?.title).toBe("更新後タイトル");
@@ -258,7 +264,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
 
     await waitFor(() => expect(result.current.works).toHaveLength(WORKS_DEFAULT_PAGE_SIZE));
 
-    const worksCallsBeforePatch = worksCallUrls(api).length;
+    const worksCallsBeforePatch = worksCalls(api).length;
 
     await act(async () => {
       await result.current.bookmarkMutation.mutateAsync({
@@ -267,8 +273,8 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
       });
     });
 
-    expect(worksCallUrls(api).length).toBe(worksCallsBeforePatch);
-    expect(worksCallUrls(api).some((u) => u.includes("/smart-folders/fav/works"))).toBe(false);
+    expect(worksCalls(api).length).toBe(worksCallsBeforePatch);
+    expect(worksCalls(api).some(isFavRequest)).toBe(false);
 
     const favQuery = queryClient.getQueryCache().find({ queryKey: favKey });
     expect(favQuery?.isStale()).toBe(true);
@@ -295,7 +301,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
 
     await waitFor(() => expect(result.current.works).toHaveLength(WORKS_DEFAULT_PAGE_SIZE));
 
-    const worksCallsBeforePatch = worksCallUrls(api).length;
+    const worksCallsBeforePatch = worksCalls(api).length;
 
     await act(async () => {
       await result.current.bookmarkMutation.mutateAsync({
@@ -304,13 +310,11 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
       });
     });
 
-    await waitFor(() => expect(worksCallUrls(api).length).toBeGreaterThan(worksCallsBeforePatch));
+    await waitFor(() => expect(worksCalls(api).length).toBeGreaterThan(worksCallsBeforePatch));
     expect(
-      worksCallUrls(api).some(
-        (u) => u.includes("/smart-folders/fav/works") && u.includes("page=1"),
-      ),
+      worksCalls(api).some((request) => isFavRequest(request) && bodyOf(request).page === 1),
     ).toBe(true);
-    expect(worksCallUrls(api).some((u) => !u.includes("/smart-folders/fav/works"))).toBe(false);
+    expect(worksCalls(api).some((request) => !isFavRequest(request))).toBe(false);
 
     const allQuery = queryClient.getQueryCache().find({ queryKey: allKey, exact: true });
     expect(allQuery?.state.data).toMatchObject({

@@ -43,7 +43,7 @@ const works = [
 ];
 
 const order = (groupSort: Parameters<typeof buildGroupValues>[2]) =>
-  buildGroupValues(cv, works, groupSort).map((item) => item.value);
+  buildGroupValues(cv, works, groupSort, "UTC").map((item) => item.value);
 
 test("値一覧の8種の並びと同順位", () => {
   // sortKey: いちご・イチゴ=いちご、banana、うめ。同じ読みは値の UTF-8 バイト順（イチゴ < いちご ではなく いちご < イチゴ）
@@ -58,7 +58,7 @@ test("値一覧の8種の並びと同順位", () => {
 });
 
 test("値ごとの読み・最新追加・最新再生を返す。再生のない値は null", () => {
-  const items = buildGroupValues(cv, works, "name-asc");
+  const items = buildGroupValues(cv, works, "name-asc", "UTC");
   const byValue = new Map(items.map((item) => [item.value, item]));
   assert.equal(byValue.get("いちご")?.sortKey, "いちご");
   assert.equal(byValue.get("イチゴ")?.sortKey, "いちご");
@@ -69,7 +69,7 @@ test("値ごとの読み・最新追加・最新再生を返す。再生のな�
 });
 
 test("追加年別の読みは年そのもので、名前の降順は新しい年が先", () => {
-  const items = buildGroupValues({ kind: "addedYear" }, works, "name-desc");
+  const items = buildGroupValues({ kind: "addedYear" }, works, "name-desc", "UTC");
   assert.deepEqual(
     items.map((item) => [item.value, item.sortKey]),
     [
@@ -85,7 +85,7 @@ test("階層の深いタグは、prefix では最初の / より後ろ全体が1
     work("d2", ["hoge/fuga/piyo/aaa/bbb", "hoge/fuga/ccc"]),
   ];
   assert.deepEqual(
-    buildGroupValues({ kind: "prefix", prefix: "hoge" }, deep, "count-desc").map((item) => [
+    buildGroupValues({ kind: "prefix", prefix: "hoge" }, deep, "count-desc", "UTC").map((item) => [
       item.value,
       item.count,
     ]),
@@ -95,7 +95,7 @@ test("階層の深いタグは、prefix では最初の / より後ろ全体が1
     ],
   );
   assert.deepEqual(
-    buildGroupValues({ kind: "tag" }, deep, "name-asc").map((item) => item.value),
+    buildGroupValues({ kind: "tag" }, deep, "name-asc", "UTC").map((item) => item.value),
     ["hoge/fuga/ccc", "hoge/fuga/piyo/aaa/bbb"],
   );
 });

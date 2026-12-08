@@ -24,7 +24,7 @@ async function setup() {
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   return {
     ...lib,
     adapter,

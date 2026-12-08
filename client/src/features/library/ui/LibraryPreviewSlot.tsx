@@ -12,7 +12,6 @@ import PreviewPaneSlide from "./PreviewPaneSlide";
 
 interface LibraryPreviewSlotProps {
   view: ResolvedLibraryView;
-  searchQuery: string;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
 }
 
@@ -20,11 +19,7 @@ interface LibraryPreviewSlotProps {
  *  選択を読むので、一覧とは別の部品にして選択の変化の描き直しをここに閉じ込める。
  *  selectedWorkId が非nullの間だけマウントする境界にすることで、退出中も AnimatePresence が
  *  凍結した最後の selectedWork を表示し続ける（RQキャッシュへの暗黙依存を断つ）。 */
-export default function LibraryPreviewSlot({
-  view,
-  searchQuery,
-  onTagClick,
-}: LibraryPreviewSlotProps) {
+export default function LibraryPreviewSlot({ view, onTagClick }: LibraryPreviewSlotProps) {
   const selectedWorkId = useAtomValue(librarySelectedWorkIdAtom);
   const clearSelection = useSetAtom(clearWorkSelectionAtom);
   const openWorkPage = useSetAtom(openWorkPageAtom);
@@ -46,7 +41,6 @@ export default function LibraryPreviewSlot({
           isPlaybackActive={previewActions.isPlaybackActive}
           onTagClick={onTagClick}
           view={view}
-          searchQuery={searchQuery}
           onOpenWorkPage={previewActions.handleOpenWorkPage}
         />
       )}

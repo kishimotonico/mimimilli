@@ -26,7 +26,7 @@ async function setup() {
   writeFileSync(join(root, "large.pdf"), Buffer.alloc(256 * 1024 * 1024 + 1));
 
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   await configureRoot(adapter, root);
 
   return { app, root, audioPath, secretPath: join(root, "secret.wav") };

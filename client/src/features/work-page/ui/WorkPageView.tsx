@@ -32,10 +32,9 @@ export default function WorkPageView() {
   const setFocusListOnReturn = useSetAtom(focusListOnReturnAtom);
   const { clickTag } = useLibraryActions();
   const view = useLibraryView();
-  const searchQuery = view?.q ?? "";
 
   const workQuery = useQuery(workDetailQueryOptions(workId));
-  const bookmarkMutation = useLibraryBookmarkMutation(view, searchQuery);
+  const bookmarkMutation = useLibraryBookmarkMutation(view);
   const deleteMutation = useUnregisterWorkMutation();
 
   // 作品が存在しない（登録解除済み・URLで直接開いた削除済み作品）と404で確認したら、置き換えでライブラリへ戻る。
@@ -57,7 +56,7 @@ export default function WorkPageView() {
   // 戻る先が作品一覧でなければ（値一覧など）移す先が無いので、要求を立てない
   const prepareUnregister = (id: string) => {
     if (view?.kind !== "works") return () => {};
-    const neighborId = neighborInCachedWorks(queryClient, view, searchQuery, id);
+    const neighborId = neighborInCachedWorks(queryClient, view, id);
     return () => setFocusListOnReturn({ neighborId });
   };
 

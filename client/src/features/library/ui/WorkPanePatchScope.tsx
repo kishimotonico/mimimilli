@@ -9,7 +9,6 @@ import { WorkPane } from "./WorkPane";
 interface WorkPanePatchScopeProps {
   work: Work;
   view: ResolvedLibraryView;
-  searchQuery: string;
   playingTrackIndex: number | null;
   isPlaybackActive?: boolean;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
@@ -17,11 +16,11 @@ interface WorkPanePatchScopeProps {
 }
 
 /** 作品単位でブックマークと登録解除の mutation を生成する。親で key={work.id} を付けてマウントし直すこと。 */
-export function WorkPanePatchScope({ work, view, searchQuery, ...rest }: WorkPanePatchScopeProps) {
-  const bookmarkMutation = useLibraryBookmarkMutation(view, searchQuery);
+export function WorkPanePatchScope({ work, view, ...rest }: WorkPanePatchScopeProps) {
+  const bookmarkMutation = useLibraryBookmarkMutation(view);
   const deleteMutation = useUnregisterWorkMutation();
   const detailRootRef = useRef<HTMLDivElement>(null);
-  const afterUnregister = useUnregisterAftermath(view, searchQuery);
+  const afterUnregister = useUnregisterAftermath(view);
 
   // 作品が消えると詳細ごと︙も消える
   const prepareUnregister = (workId: string) => {

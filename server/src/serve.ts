@@ -17,12 +17,14 @@ export type ServeResult = {
 export type ServeOptions = {
   adapter: DataAdapter;
   port: number;
-  appOptions?: CreateAppOptions;
+  /** 日の区切り。起動時に1回だけ読んだ値 */
+  timeZone: string;
+  appOptions?: Omit<CreateAppOptions, "timeZone">;
 };
 
 export function serveMimimilli(options: ServeOptions): ServeResult {
-  const { adapter, port, appOptions } = options;
-  const app = createApp(adapter, appOptions ?? {});
+  const { adapter, port, timeZone, appOptions } = options;
+  const app = createApp(adapter, { ...appOptions, timeZone });
   const server = Bun.serve({
     fetch: app.fetch,
     hostname: "127.0.0.1",

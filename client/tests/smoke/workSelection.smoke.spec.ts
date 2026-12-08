@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, trackErrors } from "./support";
+import { assertNoErrors, openApp, openPalette, trackErrors } from "./support";
 
 const works = (page: Page) => page.locator("[data-work-id][data-flat-index]");
 const selected = (page: Page) => page.locator("[data-work-id].is-on");
@@ -162,9 +162,11 @@ test("Ctrl/Cmd+A でフォーカスが一覧にあるとき全件を選び、検
   await page.keyboard.press("Escape");
   await expect(count(page)).toHaveCount(0);
 
-  await page.getByPlaceholder(/ライブラリを検索/).focus();
+  // パレットの入力の中の Ctrl+A は、一覧の全選択にならない
+  await openPalette(page);
   await page.keyboard.press("ControlOrMeta+a");
   await expect(count(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   assertNoErrors(tracker);
 });

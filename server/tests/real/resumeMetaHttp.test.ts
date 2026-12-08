@@ -27,7 +27,7 @@ async function setup(): Promise<{
   writeFileSync(metaPath, JSON.stringify(raw, null, 2));
 
   const adapter = lib.own(createTestRealAdapter({ database: { kind: "memory" } }));
-  const app = lib.ownFn(createApp(adapter), (instance) => instance.shutdown());
+  const app = lib.ownFn(createApp(adapter, { timeZone: "UTC" }), (instance) => instance.shutdown());
   await configureRoot(adapter, lib.root);
   await runScan(adapter);
   return {

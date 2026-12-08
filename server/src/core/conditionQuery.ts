@@ -1,6 +1,12 @@
 // 条件の木による作品一覧・グループの値一覧・件数（fixture アダプタの評価。real は SQL で同じ意味を返す）。
-import type { GroupValueItem, Condition, WorkIdsResponse, WorkSummary } from "@mimimilli/shared";
-import { buildGroupValues } from "./groupValues.ts";
+import type {
+  GroupValueItem,
+  Condition,
+  PathCount,
+  WorkIdsResponse,
+  WorkSummary,
+} from "@mimimilli/shared";
+import { buildGroupValues, buildPathCounts } from "./groupValues.ts";
 import type {
   ConditionGroupQuery,
   ConditionWorkIdsQuery,
@@ -61,6 +67,18 @@ export function groupWorksByCondition(
     query.groupBy,
     works.filter(createMatcher(query.condition, ctx)),
     query.groupSort,
+    ctx.timeZone,
+  );
+}
+
+/** 条件に一致する作品のタグから、パスごとの作品数を求める */
+export function groupPathCountsByCondition(
+  works: WorkSummary[],
+  query: ConditionGroupQuery,
+  ctx: EvalContext,
+): PathCount[] {
+  return buildPathCounts(
+    works.filter(createMatcher(query.condition, ctx)).map((work) => work.tags),
   );
 }
 

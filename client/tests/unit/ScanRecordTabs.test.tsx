@@ -53,7 +53,7 @@ describe("スキャン記録タブの読み込み失敗", () => {
     mockApi({
       "GET /api/settings": buildSettings(),
       "GET /api/scan/last": buildScanRecord({ finishedAt: "2026-01-01T00:00:00.000Z" }),
-      "GET /api/smart-folders/:id/works": worksFailingOnce(),
+      "POST /api/library/works": worksFailingOnce(),
     });
     renderTab(<NewWorksTab onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />);
 
@@ -68,7 +68,7 @@ describe("スキャン記録タブの読み込み失敗", () => {
       "GET /api/scan/last": buildScanRecord({
         updatedWorks: [{ workId: "w1", changes: [{ kind: "meta" }] }],
       }),
-      "GET /api/smart-folders/:id/works": worksFailingOnce(),
+      "POST /api/library/works": worksFailingOnce(),
     });
     renderTab(<UpdatedWorksTab onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />);
 
@@ -113,7 +113,7 @@ describe("スキャン記録タブの次ページ取得の失敗", () => {
     mockApi({
       "GET /api/settings": buildSettings(),
       "GET /api/scan/last": buildScanRecord({ finishedAt: "2026-01-01T00:00:00.000Z" }),
-      "GET /api/smart-folders/:id/works": works.handler,
+      "POST /api/library/works": works.handler,
     });
     renderTab(<NewWorksTab onOpenFiles={vi.fn()} onOpenWorkPage={vi.fn()} />);
     await scrollListToEnd("新規作品");
@@ -147,7 +147,7 @@ describe("更新済みタブの種類の切り替え", () => {
           { workId: "w2", changes: [{ kind: "meta" }] },
         ],
       }),
-      "GET /api/smart-folders/:id/works": (request) =>
+      "POST /api/library/works": (request) =>
         request.url.searchParams.get("scanChange") === "moved"
           ? pending.promise
           : buildWorksPage([
@@ -182,7 +182,7 @@ describe("更新済みタブの種類の解除", () => {
     const moved = buildScanRecord({ updatedWorks: record.updatedWorks });
     mockApi({
       "GET /api/scan/last": () => record,
-      "GET /api/smart-folders/:id/works": () =>
+      "POST /api/library/works": () =>
         buildWorksPage([
           buildWorkListItem({ id: "w1", title: "移動した作品" }),
           buildWorkListItem({ id: "w2", title: "メタだけ作品" }),

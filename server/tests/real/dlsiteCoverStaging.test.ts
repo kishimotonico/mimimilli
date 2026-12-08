@@ -198,7 +198,7 @@ async function setupRegistration(cover?: CoverTransport) {
   );
   await configureRoot(adapter, root);
   assert.equal((await adapter.dlsiteFetchByCode(REGISTER_CODE)).ok, true);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const register = (path = REGISTER_FOLDER) =>
     app.request("/api/works", {
       method: "POST",
@@ -273,11 +273,14 @@ test("カバーがキャッシュに無いとき、登録も適用もカバー�
   assert.deepEqual(coverFilesIn(folder), []);
 
   const { adapter, workId, workDir, applyBody } = await setup("fail");
-  const apply = await createApp(adapter).request(`/api/dlsite/${workId}/apply`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(await applyBody()),
-  });
+  const apply = await createApp(adapter, { timeZone: "UTC" }).request(
+    `/api/dlsite/${workId}/apply`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(await applyBody()),
+    },
+  );
   assert.equal(apply.status, 200);
   const { snapshot, coverSkipped } = await apply.json();
   assert.equal(coverSkipped, "not_cached");
@@ -303,11 +306,14 @@ test(
     const { adapter, workId, workDir, applyBody } = await setup();
     chmodSync(workDir, 0o555);
     t.after(() => chmodSync(workDir, 0o755));
-    const apply = await createApp(adapter).request(`/api/dlsite/${workId}/apply`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(await applyBody()),
-    });
+    const apply = await createApp(adapter, { timeZone: "UTC" }).request(
+      `/api/dlsite/${workId}/apply`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await applyBody()),
+      },
+    );
     assert.equal(apply.status, 502);
     assert.equal((await apply.json()).error.code, "error");
   },
@@ -341,7 +347,7 @@ test("同じフォルダーの単一ファイル作品は、それぞれ別名�
     }),
   );
   await configureRoot(adapter, root);
-  const app = createApp(adapter);
+  const app = createApp(adapter, { timeZone: "UTC" });
   const register = async (file: string, rjCode: string) => {
     assert.equal((await adapter.dlsiteFetchByCode(rjCode)).ok, true);
     const res = await app.request("/api/works", {

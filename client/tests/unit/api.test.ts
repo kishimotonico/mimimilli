@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import * as workApi from "../../src/entities/work/api";
 import * as smartFolderApi from "../../src/entities/smart-folder/api";
+import * as libraryEntityApi from "../../src/entities/library/api";
 import * as filesApi from "../../src/features/files/api";
 import * as libraryApi from "../../src/features/library/api";
 import * as settingsApi from "../../src/features/settings/api";
@@ -312,123 +314,107 @@ describe("library api", () => {
     mockFetch.mockReset();
   });
 
-  it("getAllWorks は「すべて」の作品一覧を既定の並びで取り、WorksPage を返す", async () => {
+  it("getAllWorks は空の検索条件で POST /library/works し、WorksPage を返す", async () => {
     const mockPage = {
       items: [makeWorkListItem({ id: "work-1" })],
       total: 42,
       stats: { trackCount: 0, durationSec: 0 },
     };
     mockFetch.mockResolvedValue(makeResponse(mockPage));
-    const result = await smartFolderApi.getAllWorks({ limit: 1 });
-    expect(mockFetch).toHaveBeenCalledWith(
-      "/api/smart-folders/all/works?sort=added-desc&page=1&limit=1",
-    );
+    const result = await libraryEntityApi.getAllWorks({ limit: 1 });
+    const [url, init] = mockFetch.mock.calls.at(-1)!;
+    expect(url).toBe("/api/library/works");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      query: EMPTY_QUERY,
+      sort: "added-desc",
+      page: 1,
+      limit: 1,
+    });
     expect(result).toEqual(mockPage);
   });
 
-  it("getAllWorks は scanRecord と scanChange をクエリへ載せ、idsは送らない", async () => {
+  it("getAllWorks は scanRecord と scanChange を本文へ載せる", async () => {
     mockFetch.mockResolvedValue(
       makeResponse({ items: [], total: 0, stats: { trackCount: 0, durationSec: 0 } }),
     );
-    await smartFolderApi.getAllWorks({ scanRecord: "updated", scanChange: "moved", limit: 200 });
-    expect(mockFetch).toHaveBeenCalledWith(
-      "/api/smart-folders/all/works?sort=added-desc&page=1&limit=200&scanRecord=updated&scanChange=moved",
-    );
-  });
-
-  it("getSmartFolderWorks は解決済みの sort・ページを送り、空の q・tags・group・seed は含めない", async () => {
-    const mockPage = {
-      items: [makeWorkListItem({ id: "work-1" })],
-      total: 1,
-      stats: { trackCount: 0, durationSec: 0 },
-    };
-    mockFetch.mockResolvedValue(makeResponse(mockPage));
-    const result = await smartFolderApi.getSmartFolderWorks("sf-1", {
-      q: "",
-      tags: [],
-      group: null,
-      sort: "added-desc",
-      seed: 7,
+    await libraryEntityApi.getAllWorks({ scanRecord: "updated", scanChange: "moved", limit: 200 });
+    const [, init] = mockFetch.mock.calls.at(-1)!;
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      scanRecord: "updated",
+      scanChange: "moved",
       page: 1,
       limit: 200,
     });
-    expect(mockFetch).toHaveBeenCalledWith(
-      "/api/smart-folders/sf-1/works?sort=added-desc&page=1&limit=200",
-    );
-    expect(result).toEqual(mockPage);
   });
 
-  it("getSmartFolderWorks は tags・q・group を渡し、チップのつなぎ方は送らない。擬似タグも tags に含まれる", async () => {
+  it("getLibraryWorks は検索条件・選んだ値・並び・ページを本文で送る。seed は渡したときだけ", async () => {
     mockFetch.mockResolvedValue(
       makeResponse({ items: [], total: 0, stats: { trackCount: 0, durationSec: 0 } }),
     );
-    await smartFolderApi.getSmartFolderWorks("by-cv", {
-      q: "雨",
-      tags: ["cv/藤田茜", "ASMR", "@year/2024"],
-      group: "霧島レイ",
-      sort: "title-asc",
-      seed: undefined,
+    const query = {
+      ...EMPTY_QUERY,
+      keyword: [{ text: "雨", exclude: false }],
+      tags: {
+        all: [{ kind: "tag" as const, tag: "cv/藤田茜" as never }],
+        none: [],
+      },
+    };
+    await libraryEntityApi.getLibraryWorks({
+      query,
+      group: { by: { kind: "prefix", prefix: "cv" }, value: "霧島レイ" },
+      sort: "random",
+      seed: 42,
       page: 2,
       limit: 200,
     });
-    const url = new URL(String(mockFetch.mock.calls.at(-1)![0]), "http://localhost");
-    expect(url.pathname).toBe("/api/smart-folders/by-cv/works");
-    expect(url.searchParams.get("q")).toBe("雨");
-    expect(url.searchParams.getAll("tags")).toEqual(["cv/藤田茜", "ASMR", "@year/2024"]);
-    expect(url.searchParams.get("group")).toBe("霧島レイ");
-    expect(url.searchParams.get("sort")).toBe("title-asc");
-    expect(url.searchParams.has("tagMode")).toBe(false);
-    expect(url.searchParams.get("page")).toBe("2");
-  });
-
-  it("getSmartFolderWorks は sort=random のときだけ seed を送る", async () => {
-    mockFetch.mockResolvedValue(
-      makeResponse({ items: [], total: 0, stats: { trackCount: 0, durationSec: 0 } }),
-    );
-    const base = { q: "", tags: [], group: null, page: 1, limit: 200 };
-    await smartFolderApi.getSmartFolderWorks("random", { ...base, sort: "random", seed: 42 });
-    expect(mockFetch).toHaveBeenLastCalledWith(
-      "/api/smart-folders/random/works?sort=random&seed=42&page=1&limit=200",
-    );
-  });
-
-  it("getSmartFolderGroups は groupBy と groupSort だけをクエリに GET する（自身の値一覧）", async () => {
-    mockFetch.mockResolvedValue(makeResponse([]));
-    await smartFolderApi.getSmartFolderGroups("by-cv", {
-      groupBy: { kind: "prefix", prefix: "cv" },
-      groupSort: "count-desc",
+    const [url, init] = mockFetch.mock.calls.at(-1)!;
+    expect(url).toBe("/api/library/works");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      query,
+      group: { by: { kind: "prefix", prefix: "cv" }, value: "霧島レイ" },
+      sort: "random",
+      seed: 42,
+      page: 2,
+      limit: 200,
     });
-    expect(mockFetch).toHaveBeenLastCalledWith(
-      "/api/smart-folders/by-cv/groups?groupBy=prefix%3Acv&groupSort=count-desc",
-    );
   });
 
-  it("getSmartFolderGroups は候補用に group・tags・q もクエリへ渡す", async () => {
-    mockFetch.mockResolvedValue(makeResponse([]));
-    await smartFolderApi.getSmartFolderGroups("all", {
+  it("getLibraryWorkIds は POST /library/work-ids へ本文を送り、ids と bookmarkedIds を返す", async () => {
+    mockFetch.mockResolvedValue(makeResponse({ ids: ["a"], bookmarkedIds: [] }));
+    const result = await libraryEntityApi.getLibraryWorkIds({
+      query: EMPTY_QUERY,
+      sort: "title-asc",
+    });
+    const [url, init] = mockFetch.mock.calls.at(-1)!;
+    expect(url).toBe("/api/library/work-ids");
+    expect(JSON.parse(String(init?.body))).toEqual({ query: EMPTY_QUERY, sort: "title-asc" });
+    expect(result).toEqual({ ids: ["a"], bookmarkedIds: [] });
+  });
+
+  it("getLibraryGroups は POST /library/groups へ本文を送り、items と paths を返す", async () => {
+    mockFetch.mockResolvedValue(makeResponse({ items: [], paths: [{ path: "cv", count: 2 }] }));
+    const result = await libraryEntityApi.getLibraryGroups({
+      query: EMPTY_QUERY,
       groupBy: { kind: "tag" },
       groupSort: "name-asc",
-      group: "x",
-      tags: ["ASMR", "cv/藤田茜"],
-      q: "雨",
     });
-    const [url] = mockFetch.mock.calls.at(-1)!;
-    const params = new URL(String(url), "http://localhost").searchParams;
-    expect(Object.fromEntries(params)).toMatchObject({
-      groupBy: "tag",
+    const [url, init] = mockFetch.mock.calls.at(-1)!;
+    expect(url).toBe("/api/library/groups");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      query: EMPTY_QUERY,
+      groupBy: { kind: "tag" },
       groupSort: "name-asc",
-      group: "x",
-      q: "雨",
     });
-    expect(params.getAll("tags")).toEqual(["ASMR", "cv/藤田茜"]);
+    expect(result).toEqual({ items: [], paths: [{ path: "cv", count: 2 }] });
   });
 
   it("updateSmartFolder は PATCH /api/smart-folders/:id へ保存内容を送る", async () => {
     const item = {
       id: "sf-1",
       name: "お気に入り",
-      condition: { type: "and", children: [] },
-      sort: "title-asc",
+      query: EMPTY_QUERY,
+      sort: { id: "title-asc", fixed: false },
       groupBy: null,
       groupSort: null,
       position: 0,
@@ -437,8 +423,8 @@ describe("library api", () => {
     mockFetch.mockResolvedValue(makeResponse(item));
     const write = {
       name: "お気に入り",
-      condition: { type: "and" as const, children: [] },
-      sort: "title-asc" as const,
+      query: EMPTY_QUERY,
+      sort: { id: "title-asc" as const, fixed: false },
       groupBy: null,
       groupSort: null,
     };
@@ -447,7 +433,7 @@ describe("library api", () => {
     expect(url).toBe("/api/smart-folders/sf-1");
     expect(init?.method).toBe("PATCH");
     expect(JSON.parse(String(init?.body))).toEqual(write);
-    expect(result.sort).toBe("title-asc");
+    expect(result.sort).toEqual({ id: "title-asc", fixed: false });
   });
 
   it("exportLibrary POSTs to /api/export and returns parsed response", async () => {
@@ -585,8 +571,8 @@ describe("レスポンス検証（getParsed等）", () => {
         stats: { trackCount: 0, durationSec: 0 },
       }),
     );
-    await expect(smartFolderApi.getAllWorks({ limit: 1 })).rejects.toThrow(
-      /GET \/smart-folders\/all\/works/,
+    await expect(libraryEntityApi.getAllWorks({ limit: 1 })).rejects.toThrow(
+      /POST \/library\/works/,
     );
   });
 
@@ -594,8 +580,8 @@ describe("レスポンス検証（getParsed等）", () => {
     mockFetch.mockResolvedValue(
       makeResponse({ items: [makeWorkListItem({ id: "work-1" })], total: 1 }),
     );
-    await expect(smartFolderApi.getAllWorks({ limit: 1 })).rejects.toThrow(
-      /GET \/smart-folders\/all\/works/,
+    await expect(libraryEntityApi.getAllWorks({ limit: 1 })).rejects.toThrow(
+      /POST \/library\/works/,
     );
   });
 

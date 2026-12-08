@@ -25,7 +25,7 @@ function renderBoundary(children: Parameters<typeof LibraryWorksBoundary>[0]["ch
   const queryClient = createTestQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
-      <LibraryWorksBoundary view={baseView} searchQuery="" viewMode="list" isPending={false}>
+      <LibraryWorksBoundary view={baseView} viewMode="list" isPending={false}>
         {children}
       </LibraryWorksBoundary>
     </QueryClientProvider>,
@@ -36,7 +36,7 @@ describe("LibraryWorksBoundary", () => {
   it("初回取得中だけ既存の読み込みfallbackを表示する", async () => {
     let resolveFetch: ((value: unknown) => void) | undefined;
     mockApi({
-      "GET /api/smart-folders/:id/works": () =>
+      "POST /api/library/works": () =>
         new Promise<unknown>((resolve) => {
           resolveFetch = resolve;
         }),
@@ -52,7 +52,7 @@ describe("LibraryWorksBoundary", () => {
   it("並び替えactionのtransition中は旧一覧を薄表示で保持し、解決後に解除する", async () => {
     let resolveRandom: ((value: unknown) => void) | undefined;
     mockApi({
-      "GET /api/smart-folders/:id/works": ({ url }) => {
+      "POST /api/library/works": ({ url }) => {
         if (url.searchParams.get("sort") === "random") {
           return new Promise<unknown>((resolve) => {
             resolveRandom = resolve;
@@ -65,7 +65,7 @@ describe("LibraryWorksBoundary", () => {
     function SortControl() {
       const { setSort } = useLibraryActions();
       return (
-        <button type="button" onClick={() => setSort("random")}>
+        <button type="button" onClick={() => setSort("random", "added-desc")}>
           ランダム順へ
         </button>
       );
@@ -78,7 +78,7 @@ describe("LibraryWorksBoundary", () => {
         throw new Error("作品一覧のビューが必要です");
       }
       return (
-        <LibraryWorksBoundary view={view} searchQuery="" viewMode="list" isPending={isPending}>
+        <LibraryWorksBoundary view={view} viewMode="list" isPending={isPending}>
           {(result, isPending) => (
             <div className={isPending ? "is-pending" : ""}>{result.works[0]?.title}</div>
           )}

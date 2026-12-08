@@ -1,20 +1,23 @@
 // 検索の保存と、集中モードを挟んだ探索（ADR-0041・構想の2本の流れ）。
 import type { Page } from "@playwright/test";
+import { EMPTY_QUERY } from "@mimimilli/shared";
 import { expect, test } from "./fixtures";
 import {
+  addTagFromBar,
   assertNoErrors,
   failSmartFolderCreate,
   openApp,
   openFocusFromBar,
   focusMode,
   toastItems,
+  narrowByPalette,
+  setKeywordByModal,
   trackErrors,
 } from "./support";
 
 const rail = (page: Page) => page.locator(".mll-sidebar");
 const railRow = (page: Page, name: string | RegExp) =>
   rail(page).getByRole("button", typeof name === "string" ? { name, exact: true } : { name });
-const search = (page: Page) => page.getByPlaceholder(/ライブラリを検索/);
 const workTitles = (page: Page) =>
   page
     .locator(".mll-results")
@@ -37,23 +40,26 @@ test("CV別で値を選んで検索し、「検索を保存」して開き直す
     .getByRole("button", { name: /^霧島レイ(?!を)/ })
     .click();
   await expect(page).toHaveURL(/\/library\/by-cv\?group=/);
-  await search(page).fill("ボイス");
+  await narrowByPalette(page, "ボイス");
   await expect.poll(async () => (await workTitles(page)).length).toBe(3);
   const before = await workTitles(page);
 
   await page.getByRole("button", { name: "検索を保存", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "検索を保存" });
-  await expect(dialog.getByLabel("名前")).toHaveValue("霧島レイ");
+  await expect(dialog.getByLabel("名前")).toHaveValue("霧島レイ・ボイス");
+  // 選んだ値は保存の下書きどおり、タグの含む（cv/霧島レイ）の行に入り、検索語はキーワードの行に入る
+  await expect(dialog.locator(".mll-qf__tags .mll-chip")).toContainText("霧島レイ");
+  await expect(dialog.getByLabel("キーワード", { exact: true })).toHaveValue("ボイス");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
 
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/library\/sf-[0-9a-f-]+$/);
-  await expect(railRow(page, /^霧島レイ/)).toHaveAttribute("aria-current", "true");
+  await expect(railRow(page, /^霧島レイ・ボイス/)).toHaveAttribute("aria-current", "true");
   await expect.poll(() => workTitles(page)).toEqual(before);
   await expect(page.getByRole("button", { name: "検索を保存", exact: true })).toHaveCount(0);
 
   await railRow(page, "すべて").click();
-  await railRow(page, /^霧島レイ/).click();
+  await railRow(page, /^霧島レイ・ボイス/).click();
   await expect.poll(() => workTitles(page)).toEqual(before);
 
   assertNoErrors(tracker);
@@ -70,26 +76,28 @@ test("CV別の値一覧で検索して「検索を保存」すると、グルー
   await expect(valueList.getByRole("button").first()).toBeVisible();
   const names = async () => valueList.getByRole("button").allTextContents();
   const unfiltered = await names();
-  await search(page).fill("ボイス");
-  await expect(page).toHaveURL(/\/library\/by-cv\?q=/);
+  // 値一覧のまま語で絞る（パレットの「一覧を絞る」は値一覧からは「すべて」を絞るので、条件のモーダルのキーワードで入れる）
+  await setKeywordByModal(page, "ボイス");
+  await expect(page).toHaveURL(/\/library\/by-cv\?kw=/);
   await expect.poll(names).not.toEqual(unfiltered);
   const before = await names();
 
-  await page.getByRole("button", { name: "検索を保存", exact: true }).click();
+  await expect(page.getByRole("button", { name: "検索を保存", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "別名で保存", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "検索を保存" });
-  await expect(dialog.getByLabel("名前")).toHaveValue("ボイス");
+  await expect(dialog.getByLabel("名前")).toHaveValue("CV別・ボイス");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
 
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/library\/sf-[0-9a-f-]+$/);
-  await expect(railRow(page, /^ボイス/)).toHaveAttribute("aria-current", "true");
+  await expect(railRow(page, /^CV別・ボイス/)).toHaveAttribute("aria-current", "true");
   await expect.poll(names).toEqual(before);
-  await expect(page.getByRole("button", { name: "検索を保存", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "別名で保存", exact: true })).toHaveCount(0);
 
   assertNoErrors(tracker);
 });
 
-test("自作のスマートフォルダーにチップを足して上書きし、トーストの「元に戻す」で条件が戻る", async ({
+test("自作のスマートフォルダーにチップを足して上書きし、トーストの「元に戻す」で条件とソートが戻る", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
@@ -98,7 +106,7 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   const created = await page.request.post("/api/smart-folders", {
     data: {
       name: "ボイス",
-      condition: { type: "and", children: [{ type: "text", q: "ボイス" }] },
+      query: { ...EMPTY_QUERY, keyword: [{ text: "ボイス", exclude: false }] },
       sort: null,
       groupBy: null,
       groupSort: null,
@@ -111,11 +119,8 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   const original = await workTitles(page);
   await expect(page.getByRole("button", { name: /を上書き$/ })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "絞り込み", exact: true }).click();
-  await page.getByRole("button", { name: "CV", exact: true }).click();
-  await page.getByRole("button", { name: /^霧島レイ/ }).click();
+  await addTagFromBar(page, "霧島");
   await expect.poll(async () => (await workTitles(page)).length).toBeLessThan(original.length);
-  await expect(page.getByLabel("CVを検索")).toHaveCount(0);
 
   await page.getByRole("button", { name: "ソート", exact: true }).click();
   await page
@@ -132,24 +137,77 @@ test("自作のスマートフォルダーにチップを足して上書きし�
   await expect.poll(() => workTitles(page)).toEqual(sorted);
   const overwritten = (await (await page.request.get("/api/smart-folders")).json()) as {
     id: string;
-    sort: string | null;
+    sort: { id: string; fixed: boolean } | null;
   }[];
-  expect(overwritten.find((item) => item.id === id)?.sort).toBe("title-desc");
+  // 上書きは、条件とこのページで選んだソートを保存する
+  expect(overwritten.find((item) => item.id === id)?.sort).toEqual({
+    id: "title-desc",
+    fixed: false,
+  });
 
   await page.getByRole("button", { name: "元に戻す" }).click();
-  await expect.poll(() => workTitles(page)).toEqual(original);
+  await expect.poll(async () => (await workTitles(page)).toSorted()).toEqual(original.toSorted());
   const restored = await page.request.get("/api/smart-folders");
   const folders = (await restored.json()) as {
     id: string;
-    condition: unknown;
-    sort: string | null;
+    query: unknown;
+    sort: { id: string; fixed: boolean } | null;
   }[];
   const folder = folders.find((item) => item.id === id);
-  expect(folder?.condition).toEqual({
-    type: "and",
-    children: [{ type: "text", q: "ボイス" }],
+  expect(folder?.query).toEqual({
+    ...EMPTY_QUERY,
+    keyword: [{ text: "ボイス", exclude: false }],
   });
   expect(folder?.sort).toBeNull();
+
+  // 元に戻したあとの定義は既定なしのソートで、選んでいたソート（title-desc）が引き継がれたまま見える
+  const desc = await page.request.post("/api/library/works", {
+    data: { query: folder?.query, sort: "title-desc", limit: 500 },
+  });
+  const descTitles = ((await desc.json()) as { items: { title: string }[] }).items.map(
+    (item) => item.title,
+  );
+  await expect
+    .poll(async () => {
+      const titles = await workTitles(page);
+      return (
+        titles.length === descTitles.length &&
+        titles.every((text, index) => text.includes(descTitles[index]!))
+      );
+    })
+    .toBe(true);
+
+  assertNoErrors(tracker);
+});
+
+test("「戻す」で条件とこのページのソートが保存どおりに戻り、戻したあとは保存の操作が消える", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+
+  const created = await page.request.post("/api/smart-folders", {
+    data: {
+      name: "ボイス",
+      query: { ...EMPTY_QUERY, keyword: [{ text: "ボイス", exclude: false }] },
+      sort: { id: "title-asc", fixed: false },
+      groupBy: null,
+      groupSort: null,
+    },
+  });
+  const { id } = (await created.json()) as { id: string };
+  await page.goto(`/library/${id}`);
+  await expect.poll(async () => (await workTitles(page)).length).toBeGreaterThan(1);
+  const original = await workTitles(page);
+
+  await addTagFromBar(page, "霧島");
+  await expect(page.getByRole("button", { name: "戻す", exact: true })).toBeVisible();
+  await expect.poll(async () => (await workTitles(page)).length).toBeLessThan(original.length);
+  await page.getByRole("button", { name: "戻す", exact: true }).click();
+
+  await expect.poll(() => workTitles(page)).toEqual(original);
+  await expect(page.getByRole("button", { name: "戻す", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /を上書き$/ })).toHaveCount(0);
 
   assertNoErrors(tracker);
 });
@@ -201,7 +259,7 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
   const sidebarToggle = page.getByRole("button", { name: "サイドバー" });
   const openSave = async () => {
     await railRow(page, "すべて").click();
-    await search(page).fill("ボイス");
+    await narrowByPalette(page, "ボイス");
   };
   const scenarios = [
     {
@@ -288,7 +346,7 @@ test("エラーのトーストが出たままでも、上書きの「元に戻�
   const created = await page.request.post("/api/smart-folders", {
     data: {
       name: "ボイス",
-      condition: { type: "and", children: [{ type: "text", q: "ボイス" }] },
+      query: { ...EMPTY_QUERY, keyword: [{ text: "ボイス", exclude: false }] },
       sort: null,
       groupBy: null,
       groupSort: null,
@@ -305,9 +363,7 @@ test("エラーのトーストが出たままでも、上書きの「元に戻�
   await expect(toastItems(page).getByText("「シリーズ別」を追加できませんでした")).toBeVisible();
   await page.unroute("**/api/smart-folders");
 
-  await page.getByRole("button", { name: "絞り込み", exact: true }).click();
-  await page.getByRole("button", { name: "CV", exact: true }).click();
-  await page.getByRole("button", { name: /^霧島レイ/ }).click();
+  await addTagFromBar(page, "霧島");
   await expect.poll(async () => (await workTitles(page)).length).toBeLessThan(original.length);
   await page.getByRole("button", { name: "「ボイス」を上書き" }).click();
   await expect(toastItems(page).getByText("「ボイス」を上書きしました")).toBeVisible();
@@ -362,7 +418,7 @@ test("サイドバーを閉じたままでも「検索を保存」でダイア�
 }) => {
   const tracker = trackErrors(page);
   await openApp(page);
-  await search(page).fill("ボイス");
+  await narrowByPalette(page, "ボイス");
   await expect.poll(async () => (await workTitles(page)).length).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "サイドバー" }).click();

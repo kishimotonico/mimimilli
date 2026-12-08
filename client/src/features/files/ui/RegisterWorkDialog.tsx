@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dlsiteInfoTags, rjCodeFormatSchema } from "@mimimilli/shared";
+import {
+  dlsiteInfoTags,
+  normalizeTag,
+  rjCodeFormatSchema,
+  TAG_UNREGISTERABLE_MESSAGE,
+} from "@mimimilli/shared";
 import type { DlsiteCachedCover, WorkCreateResponse, WorkRegisterPreview } from "@mimimilli/shared";
 import { ApiRequestError } from "../../../shared/api/http";
 import Button from "../../../shared/ui/Button";
@@ -40,6 +45,7 @@ export default function RegisterWorkDialog({
   const [title, setTitle] = useState(preview.suggestedTitle);
   const [tags, setTags] = useState<string[]>(preview.tags);
   const [isTagInputOpen, setIsTagInputOpen] = useState(false);
+  const [tagError, setTagError] = useState<string | null>(null);
   const [rjCode, setRjCode] = useState(preview.detectedRjCode ?? "");
   const [fetched, setFetched] = useState<{
     rjCode: string;
@@ -108,6 +114,11 @@ export default function RegisterWorkDialog({
   const addTag = (tag: string) => {
     const next = buildTagsWithAdded(tags, tag);
     if (next) setTags(next);
+    setTagError(
+      next === null && tag.trim().length > 0 && normalizeTag(tag) === null
+        ? TAG_UNREGISTERABLE_MESSAGE
+        : null,
+    );
     setIsTagInputOpen(false);
   };
   const removeTag = (tag: string) => setTags(buildTagsWithRemoved(tags, tag));
@@ -258,6 +269,7 @@ export default function RegisterWorkDialog({
           </div>
         </div>
 
+        {tagError && <p className="m-0 mb-2 text-secondary text-danger">{tagError}</p>}
         {submitError && <p className="m-0 text-secondary text-danger">{submitError}</p>}
       </div>
 

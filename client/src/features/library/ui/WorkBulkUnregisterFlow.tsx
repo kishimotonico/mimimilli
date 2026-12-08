@@ -39,7 +39,7 @@ export default function WorkBulkUnregisterFlow({
   }, []);
   const bulk = useWorkBulkActions();
   const { moveCursorTo } = useWorkSelection();
-  const afterUnregister = useUnregisterAftermath(view, view.q);
+  const afterUnregister = useUnregisterAftermath(view);
   const latest = useLatest({ view });
 
   const title =
