@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom";
+import { configure } from "@testing-library/react";
 import { toaster } from "../../src/shared/ui/toaster";
 import { consoleMessage, isRenderPhaseUpdateWarning } from "../helpers/console";
+
+// フルの test の並列負荷で findByRole が 1 秒（既定）を超えることがあるので、待ちの上限は既定より長くする。
+configure({ asyncUtilTimeout: 4000 });
 
 // 未モックの fetch はテストを失敗させる。アプリ側が握りつぶしても afterEach で検出する。
 const unmockedFetchCalls: string[] = [];
