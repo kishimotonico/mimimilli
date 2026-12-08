@@ -309,7 +309,7 @@ describe("そろうまでの Enter", () => {
 describe("閉じたあとの保留中の Enter", () => {
   it("更新待ちの間に Enter → Esc と押してから応答を返しても、遷移しない", async () => {
     const held = gate();
-    const { store } = renderPalette({
+    const { store, lookups, queryClient } = renderPalette({
       lookup: async () => {
         await held.promise;
         return LOOKUP;
@@ -317,11 +317,13 @@ describe("閉じたあとの保留中の Enter", () => {
     });
     const user = userEvent.setup();
     await user.type(await input(), "耳かき");
+    await waitFor(() => expect(lookups).toContain("耳かき"));
     await user.keyboard("{Enter}");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(store.get(activeModalAtom)).toBeNull());
 
     held.release();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     await act(async () => {});
 
     expect(routeOf(store).folderId).toBe("fav");
