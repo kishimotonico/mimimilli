@@ -8,17 +8,25 @@ import type { LibraryViewState } from "../model/libraryViewState";
 import { syncLibraryRouteAtom } from "../model/navigationActions";
 
 interface RouteSync {
-  /** 表示中のビューが次へ渡す並び */
-  carryOut: SortId;
+  /** 表示中のビューが次へ渡す並び。folders が揃うまでは null */
+  carryOut: SortId | null;
   /** route が持っている引き継いだ並び */
-  carriedSort: SortId;
-  /** 定義の検索条件。route の検索条件が同じなら null に戻す */
-  savedQuery: LibraryQuery;
+  carriedSort: SortId | null;
+  /** 定義の検索条件。route の検索条件が同じなら null に戻す。folders が揃うまでは null */
+  savedQuery: LibraryQuery | null;
   /** route が検索条件を持つが、定義の検索条件と同じ */
   queryRedundant: boolean;
   /** 最後に使った並びとして残す並び。作品一覧で固定でないときだけ持つ */
   lastSort: SortId | null;
 }
+
+const NOT_READY: RouteSync = {
+  carryOut: null,
+  carriedSort: null,
+  savedQuery: null,
+  queryRedundant: false,
+  lastSort: null,
+};
 
 function selectRouteSync(state: LibraryViewState): RouteSync | null {
   if (state.foldersStatus !== "ready") return null;
@@ -41,11 +49,7 @@ function sameRouteSync(a: RouteSync | null, b: RouteSync | null): boolean {
 export function LibraryRouteSync() {
   const state = useLibraryViewSelect(selectRouteSync, sameRouteSync);
   const sync = useSetAtom(syncLibraryRouteAtom);
-  const carryOut = state?.carryOut ?? null;
-  const carriedSort = state?.carriedSort ?? null;
-  const savedQuery = state?.savedQuery ?? null;
-  const queryRedundant = state?.queryRedundant ?? false;
-  const lastSort = state?.lastSort ?? null;
+  const { carryOut, carriedSort, savedQuery, queryRedundant, lastSort } = state ?? NOT_READY;
 
   useEffect(() => {
     if (carryOut === null || savedQuery === null) return;

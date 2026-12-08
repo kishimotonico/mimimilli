@@ -244,19 +244,12 @@ describe("最後に使ったソート（localStorage）", () => {
     expect(localStorage.getItem(LAST_SORT_STORAGE_KEY)).toBeNull();
   });
 
-  it("読むときは、無い値・壊れた値・使えないストレージを INITIAL_SORT にする", () => {
+  it("読むときは、無い値・壊れた値を INITIAL_SORT にする", () => {
     expect(readLastSort()).toBe(INITIAL_SORT);
     localStorage.setItem(LAST_SORT_STORAGE_KEY, "nope");
     expect(readLastSort()).toBe(INITIAL_SORT);
     writeLastSort("title-desc");
     expect(readLastSort()).toBe("title-desc");
-    expect(
-      readLastSort({
-        getItem: () => {
-          throw new Error("denied");
-        },
-      }),
-    ).toBe(INITIAL_SORT);
   });
 });
 

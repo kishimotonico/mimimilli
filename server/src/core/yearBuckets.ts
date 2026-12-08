@@ -7,17 +7,14 @@ export interface YearBucket {
   startIso: string;
 }
 
-const MIN_YEAR = 1970;
-const MAX_YEAR = 9998;
-
-/** 古い順。最古の追加日の年から最新の追加日の年まで、間の年も含めて返す */
+/** 古い順。最古の追加日の年から最新の追加日の年まで、間の年も含めて返す。addedAt は登録時刻（現在時刻）なので年の範囲は丸めない */
 export function yearBuckets(
   minAddedAt: string,
   maxAddedAt: string,
   timeZone: string,
 ): YearBucket[] {
-  const first = Math.max(MIN_YEAR, yearInZone(Date.parse(minAddedAt), timeZone));
-  const last = Math.min(MAX_YEAR, yearInZone(Date.parse(maxAddedAt), timeZone));
+  const first = yearInZone(Date.parse(minAddedAt), timeZone);
+  const last = yearInZone(Date.parse(maxAddedAt), timeZone);
   const buckets: YearBucket[] = [];
   for (let year = first; year <= last; year++) {
     buckets.push({
@@ -28,7 +25,7 @@ export function yearBuckets(
   return buckets;
 }
 
-/** addedAt が属する年。最初の年より前は最初の年に寄せる */
+/** addedAt が属する年。buckets は addedAt の最小・最大から作ったものを渡す（最初の年が下限） */
 export function yearOf(buckets: YearBucket[], addedAt: string): string {
   for (let i = buckets.length - 1; i > 0; i--) {
     if (addedAt >= buckets[i]!.startIso) return buckets[i]!.year;

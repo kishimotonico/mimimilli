@@ -9,7 +9,6 @@ import {
 import { normalizedTagArraySchema } from "./tagNormalize.ts";
 import {
   dedupeTags,
-  normalizeTag,
   normalizeTags,
   resumeSchema,
   tagSchema,
@@ -154,7 +153,7 @@ export type WorkBulkBookmarkBody = z.infer<typeof workBulkBookmarkBodySchema>;
 export const workBulkTagBodySchema = z.strictObject({
   ids: workIdListSchema,
   /** 単体のタグ操作と同じ検証。サーバーでは正規形になる */
-  tag: tagSchema.transform((tag) => normalizeTag(tag)!),
+  tag: tagSchema,
 });
 export type WorkBulkTagBody = z.output<typeof workBulkTagBodySchema>;
 export type WorkBulkTagBodyInput = z.input<typeof workBulkTagBodySchema>;

@@ -129,16 +129,26 @@ export const RESERVED_TAG_PREFIX = "@";
 export const TAG_UNREGISTERABLE_MESSAGE =
   "/ の前か後ろが空のタグと、最後の段が * だけのタグは登録できません";
 
-/** 実タグの書き込み検証。判定はすべて normalizeTag した後の値に対して行う。 */
-export const tagSchema = z
-  .string()
-  .refine((tag) => tag.trim().length > 0, { message: "空になるタグは登録できません" })
-  .refine((tag) => tag.trim().length === 0 || normalizeTag(tag) !== null, {
-    message: TAG_UNREGISTERABLE_MESSAGE,
-  })
-  .refine((tag) => !(normalizeTag(tag)?.startsWith(RESERVED_TAG_PREFIX) ?? false), {
-    message: `タグを予約文字 "${RESERVED_TAG_PREFIX}" から始めることはできません`,
-  });
+/** 実タグの書き込み検証。判定はすべて normalizeTag した後の値に対して行い、正規形を返す。 */
+export const tagSchema = z.string().transform((tag, ctx): NormalizedTag => {
+  if (tag.trim().length === 0) {
+    ctx.addIssue({ code: "custom", message: "空になるタグは登録できません" });
+    return z.NEVER;
+  }
+  const normalized = normalizeTag(tag);
+  if (normalized === null) {
+    ctx.addIssue({ code: "custom", message: TAG_UNREGISTERABLE_MESSAGE });
+    return z.NEVER;
+  }
+  if (normalized.startsWith(RESERVED_TAG_PREFIX)) {
+    ctx.addIssue({
+      code: "custom",
+      message: `タグを予約文字 "${RESERVED_TAG_PREFIX}" から始めることはできません`,
+    });
+    return z.NEVER;
+  }
+  return normalized;
+});
 
 /** 正規化できないタグが配列に含まれるときに投げる。 */
 export class TagNormalizationError extends Error {

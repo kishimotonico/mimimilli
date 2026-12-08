@@ -2,7 +2,6 @@ import { openLayers } from "./layerDom";
 
 /** 開いている層の数が減らないまま Esc を送り直す回数の上限（Esc を受けても閉じない層で止めるための安全弁） */
 const MAX_STALLED = 3;
-const MAX_ATTEMPTS = 12;
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -14,7 +13,7 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
  */
 export async function closeOpenLayers(): Promise<void> {
   let stalled = 0;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+  for (;;) {
     const open = openLayers();
     const top = open[open.length - 1];
     if (!top) return;

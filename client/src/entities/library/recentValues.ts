@@ -22,27 +22,23 @@ export function isRecordable<K extends RecentField>(field: K, value: RecentValue
 
 function readAll(storage: Pick<Storage, "getItem">): Stored {
   const empty: Stored = { added: [], lastPlayed: [], duration: [] };
-  try {
-    const raw = storage.getItem(RECENT_VALUES_STORAGE_KEY);
-    const parsed: unknown = raw === null ? null : JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return empty;
-    for (const field of RECENT_FIELDS) {
-      const list = (parsed as Record<string, unknown>)[field];
-      if (!Array.isArray(list)) continue;
-      empty[field] = list
-        .flatMap((item): unknown[] => {
-          const result = QUERY_FIELDS[field].schema.safeParse(item);
-          return result.success && result.data !== null ? [result.data] : [];
-        })
-        .slice(0, MAX_RECENT_VALUES);
-    }
-    return empty;
-  } catch {
-    return empty;
+  const raw = storage.getItem(RECENT_VALUES_STORAGE_KEY);
+  const parsed: unknown = raw === null ? null : JSON.parse(raw);
+  if (typeof parsed !== "object" || parsed === null) return empty;
+  for (const field of RECENT_FIELDS) {
+    const list = (parsed as Record<string, unknown>)[field];
+    if (!Array.isArray(list)) continue;
+    empty[field] = list
+      .flatMap((item): unknown[] => {
+        const result = QUERY_FIELDS[field].schema.safeParse(item);
+        return result.success && result.data !== null ? [result.data] : [];
+      })
+      .slice(0, MAX_RECENT_VALUES);
   }
+  return empty;
 }
 
-/** 壊れた値・無い値・ストレージが使えないときは空 */
+/** 無い値は空。読めない項目は捨てる */
 export function readRecentValues<K extends RecentField>(
   field: K,
   storage: Pick<Storage, "getItem"> = localStorage,
@@ -50,22 +46,18 @@ export function readRecentValues<K extends RecentField>(
   return readAll(storage)[field] as RecentValue<K>[];
 }
 
-/** 先頭に足す。同じ値は前から外し、5つを超えた分は落とす。保存できなくても画面の動作は変えない */
+/** 先頭に足す。同じ値は前から外し、5つを超えた分は落とす */
 export function recordRecentValue<K extends RecentField>(
   field: K,
   value: RecentValue<K>,
   storage: Pick<Storage, "getItem" | "setItem"> = localStorage,
 ): void {
   if (!isRecordable(field, value)) return;
-  try {
-    const all = readAll(storage);
-    const key = JSON.stringify(value);
-    all[field] = [value, ...all[field].filter((item) => JSON.stringify(item) !== key)].slice(
-      0,
-      MAX_RECENT_VALUES,
-    );
-    storage.setItem(RECENT_VALUES_STORAGE_KEY, JSON.stringify(all));
-  } catch {
-    // 保存できなくても、画面の動作は変えない
-  }
+  const all = readAll(storage);
+  const key = JSON.stringify(value);
+  all[field] = [value, ...all[field].filter((item) => JSON.stringify(item) !== key)].slice(
+    0,
+    MAX_RECENT_VALUES,
+  );
+  storage.setItem(RECENT_VALUES_STORAGE_KEY, JSON.stringify(all));
 }

@@ -56,7 +56,7 @@ describe("最近使った値", () => {
     ]);
   });
 
-  it("壊れた値は shared の欄のスキーマで弾く。JSON が壊れていれば空", () => {
+  it("壊れた値は shared の欄のスキーマで弾く", () => {
     const broken = memoryStorage({
       [RECENT_VALUES_STORAGE_KEY]: JSON.stringify({
         added: [{ kind: "within", days: 0 }, { kind: "within", days: 7 }, "x"],
@@ -64,9 +64,5 @@ describe("最近使った値", () => {
       }),
     });
     expect(readRecentValues("added", broken)).toEqual([{ kind: "within", days: 7 }]);
-
-    expect(readRecentValues("added", memoryStorage({ [RECENT_VALUES_STORAGE_KEY]: "{" }))).toEqual(
-      [],
-    );
   });
 });

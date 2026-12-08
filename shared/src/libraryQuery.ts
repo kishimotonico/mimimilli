@@ -13,7 +13,7 @@ import { exceedsChildLimit, extraSchema, normalizeTree } from "./extraCondition.
 import { isoDateSchema, tagPathSchema, yearSchema } from "./predicateParts.ts";
 import { groupPredicate, type GroupBy } from "./groupFilter.ts";
 import { hasQuote, keywordKey, type KeywordTerm } from "./queryKeyword.ts";
-import { normalizeTag, tagSchema, type NormalizedTag, type TagPath } from "./tagNormalize.ts";
+import { tagSchema, type NormalizedTag, type TagPath } from "./tagNormalize.ts";
 
 export {
   formatKeyword,
@@ -129,7 +129,7 @@ const keywordSchema = z
 const tagTermSchema = z.union([
   z.strictObject({
     kind: z.literal("tag"),
-    tag: tagSchema.transform((tag) => normalizeTag(tag) as NormalizedTag),
+    tag: tagSchema,
   }),
   z.strictObject({ kind: z.literal("under"), path: tagPathSchema }),
 ]);
@@ -616,7 +616,7 @@ function canonicalJson(value: unknown): string {
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
   }
-  return JSON.stringify(value) ?? "null";
+  return JSON.stringify(value);
 }
 
 /**

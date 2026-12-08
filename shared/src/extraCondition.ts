@@ -9,7 +9,6 @@ import {
   type Condition,
 } from "./condition.ts";
 import { predicateSchema } from "./predicateParts.ts";
-import { normalizeTag } from "./tagNormalize.ts";
 
 /** extra の根の節を1段目として数える深さ（and・or・not が1段、述語は数えない） */
 export const MAX_EXTRA_DEPTH = 6;
@@ -79,14 +78,11 @@ export const extraSchema: z.ZodType<Condition | null, unknown> = z
   })
   .pipe(extraTreeSchema)
   .transform((tree) => (isEmptyCondition(tree) ? null : normalizeTree(tree)))
-  .nullable()
-  .transform((tree) => tree ?? null) as z.ZodType<Condition | null, unknown>;
+  .nullable();
 
-/** 述語の値を正規形にする。正規化できない値は呼び出し側の誤りとして例外 */
+/** 述語の値を正規形にする（タグは tagSchema が正規形にする）。正規化できない値は呼び出し側の誤りとして例外 */
 function normalizePredicate(predicate: Condition): Condition {
-  const parsed = extraPredicate.parse(predicate);
-  if (parsed.type !== "tag") return parsed;
-  return { type: "tag", tag: normalizeTag(parsed.tag) ?? parsed.tag };
+  return extraPredicate.parse(predicate);
 }
 
 /**
