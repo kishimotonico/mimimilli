@@ -49,6 +49,7 @@ function compareDuration(a: WorkSummary, b: WorkSummary, direction: 1 | -1): num
 // real側のSQL実装（workQueryRepository queryWorks）と同じ正規化仕様に揃える。
 export function normalizeRjCode(value: string): string {
   return value
+    .normalize("NFKC")
     .trim()
     .toUpperCase()
     .replace(/^(RJ|VJ)/, "");
