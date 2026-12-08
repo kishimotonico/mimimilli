@@ -22,7 +22,7 @@ export interface LookupKeys {
 }
 
 export function lookupKeys(q: string): LookupKeys {
-  const trimmed = q.trim();
+  const trimmed = q.normalize("NFKC").trim();
   return {
     key: japaneseSortKey(trimmed),
     rj: RJ_QUERY_PATTERN.test(trimmed) ? normalizeRjCode(trimmed) : null,

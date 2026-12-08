@@ -43,7 +43,13 @@ const titles = (result: Awaited<ReturnType<typeof lookup>>) =>
 contract(
   "RJ コードの完全一致が先頭で、RJ・VJ の前置きと大文字小文字を問わない",
   async (harness) => {
-    for (const q of ["RJ01088120", "01088120", "rj01088120", " RJ01088120 "]) {
+    for (const q of [
+      "RJ01088120",
+      "01088120",
+      "rj01088120",
+      " RJ01088120 ",
+      "ＲＪ０１０８８１２０",
+    ]) {
       const result = await lookup(harness, q);
       assert.deepEqual(result.works, [
         { id: harness.workId("rj"), title: "別の作品", rjCode: "RJ01088120" },
