@@ -2,6 +2,7 @@ import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AnimatePresence } from "motion/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import RootErrorBoundary from "../../src/app/RootErrorBoundary";
 import DialogLayer from "../../src/shared/ui/dialog/DialogLayer";
 import { closeOpenLayers } from "../../src/shared/ui/layer/closeOpenLayers";
 import { hasDialogLayer } from "../../src/shared/ui/layer/layerDom";
@@ -96,6 +97,28 @@ describe("DialogLayer", () => {
     await expect(closeOpenLayers()).rejects.toThrow("残り1層");
     expect(escapes).toHaveBeenCalledTimes(3);
     stubborn.remove();
+  });
+
+  it("背後の層を閉じきれなかったときは、ダイアログを出さずエラー境界へ届く", async () => {
+    silenceConsoleError();
+    const stubborn = document.createElement("div");
+    stubborn.setAttribute("data-scope", "popover");
+    stubborn.setAttribute("data-part", "content");
+    stubborn.setAttribute("data-state", "open");
+    document.body.appendChild(stubborn);
+
+    render(
+      <RootErrorBoundary>
+        <Toggle />
+      </RootErrorBoundary>,
+    );
+
+    try {
+      expect(await screen.findByRole("alert")).toHaveTextContent("Esc で閉じない層が残っています");
+      expect(screen.queryByRole("dialog", { name: "親" })).toBeNull();
+    } finally {
+      stubborn.remove();
+    }
   });
 
   it("背後に層（メニュー・ポップオーバー）が開いていると、手前から Esc で全部閉じ終えてから描く。何も開いていなければすぐ描く", async () => {

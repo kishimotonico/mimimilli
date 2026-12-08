@@ -46,16 +46,24 @@ export default function DialogLayer(props: DialogLayerProps) {
     throw new Error("ダイアログは呼び出し側の AnimatePresence の直下に置く");
   }
   const [ready, setReady] = useState(() => openLayers().length === 0);
+  const [error, setError] = useState<unknown>(null);
   useEffect(() => {
     if (ready) return;
     let cancelled = false;
-    void closeOpenLayers().then(() => {
-      if (!cancelled) setReady(true);
-    });
+    closeOpenLayers().then(
+      () => {
+        if (!cancelled) setReady(true);
+      },
+      (reason: unknown) => {
+        if (!cancelled) setError(reason);
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [ready]);
+  // 背後の層を閉じきれなかった失敗は、エラー境界へ上げる
+  if (error !== null) throw error;
   return ready ? <DialogLayerContent {...props} /> : null;
 }
 
