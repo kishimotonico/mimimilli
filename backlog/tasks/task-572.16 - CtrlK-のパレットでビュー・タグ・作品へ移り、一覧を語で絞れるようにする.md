@@ -1,10 +1,10 @@
 ---
 id: TASK-572.16
 title: Ctrl+K のパレットでビュー・タグ・作品へ移り、一覧を語で絞れるようにする
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:37'
-updated_date: '2026-12-07 09:38'
+updated_date: '2026-12-08 20:08'
 labels:
   - library
   - client
@@ -48,11 +48,17 @@ client/tests/unit/topBarSearch.test.ts と、トップバーの検索欄を使�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 lookupLibrary の real と fixture が同じ結果を返す契約テストがある（RJ コードの完全一致、タイトルの前方一致と部分一致の順、パターンの件数を含む）
-- [ ] #2 Ctrl+K がライブラリ・作品ページ・ファイル・値一覧の見出しの欄で開き、「＋タグ」の入力の中とダイアログが開いているときは開かない
-- [ ] #3 候補がビュー → タグ → 作品 → 一覧を絞るの順に、口の結果がそろってから1度に出る
-- [ ] #4 タグの Enter で「すべて」＋そのタグ、Ctrl+Enter で保持しているライブラリに足される
-- [ ] #5 「一覧を絞る」で「耳かき -雨」が保持しているライブラリのキーワードを置き換え、値一覧からは「すべて」を絞る
-- [ ] #6 日本語入力の変換確定の Enter で候補が開かない
-- [ ] #7 pnpm check・pnpm test・pnpm test:smoke が通る
+- [x] #1 lookupLibrary の real と fixture が同じ結果を返す契約テストがある（RJ コードの完全一致、タイトルの前方一致と部分一致の順、パターンの件数を含む）
+- [x] #2 Ctrl+K がライブラリ・作品ページ・ファイル・値一覧の見出しの欄で開き、「＋タグ」の入力の中とダイアログが開いているときは開かない
+- [x] #3 候補がビュー → タグ → 作品 → 一覧を絞るの順に、口の結果がそろってから1度に出る
+- [x] #4 タグの Enter で「すべて」＋そのタグ、Ctrl+Enter で保持しているライブラリに足される
+- [x] #5 「一覧を絞る」で「耳かき -雨」が保持しているライブラリのキーワードを置き換え、値一覧からは「すべて」を絞る
+- [x] #6 日本語入力の変換確定の Enter で候補が開かない
+- [x] #7 pnpm check・pnpm test・pnpm test:smoke が通る
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-09、持ち主が実機の IME で5つの手順を確かめた（問題なし）。
+<!-- SECTION:NOTES:END -->

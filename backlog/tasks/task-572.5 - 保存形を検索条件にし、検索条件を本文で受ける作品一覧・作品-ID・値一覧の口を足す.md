@@ -1,9 +1,10 @@
 ---
 id: TASK-572.5
 title: 保存形を検索条件にし、検索条件を本文で受ける作品一覧・作品 ID・値一覧の口を足す
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:34'
+updated_date: '2026-12-08 20:09'
 labels:
   - library
   - server
@@ -47,10 +48,28 @@ API:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 migration のテストで、旧形の smart_folders が新しい列と CHECK で作り直され、smart_folders_seeded が消え、起動の初期化で既定のビューがテンプレートどおりに入る
-- [ ] #2 POST /api/library/works・work-ids・groups が、extra を含む検索条件と選んだ値で旧口と同じ作品・件数を返すことを route のテストで確かめる
-- [ ] #3 limit: 0 で total だけが返る
-- [ ] #4 定義の作成・更新が query と sort {id, fixed} を受け、sort_fixed が 1 で sort が null の本文と、検証を通らない query が 400 になる
-- [ ] #5 値一覧の応答に各値の検索用のキーがあり、groupBy: tag ではパスごとの作品数が複数の同じ prefix のタグを持つ作品を1回だけ数える
-- [ ] #6 pnpm check と pnpm test が通る
+- [x] #1 migration のテストで、旧形の smart_folders が新しい列と CHECK で作り直され、smart_folders_seeded が消え、起動の初期化で既定のビューがテンプレートどおりに入る
+- [x] #2 POST /api/library/works・work-ids・groups が、extra を含む検索条件と選んだ値で旧口と同じ作品・件数を返すことを route のテストで確かめる
+- [x] #3 limit: 0 で total だけが返る
+- [x] #4 定義の作成・更新が query と sort {id, fixed} を受け、sort_fixed が 1 で sort が null の本文と、検証を通らない query が 400 になる
+- [x] #5 値一覧の応答に各値の検索用のキーがあり、groupBy: tag ではパスごとの作品数が複数の同じ prefix のタグを持つ作品を1回だけ数える
+- [x] #6 pnpm check と pnpm test が通る
 <!-- AC:END -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+値一覧の「検索用のキー」は新しいフィールドを足さず、既存の GroupValueItem.sortKey（tag は tags.search_key、prefix は value_sort_key、年は年そのもの）を使う。client の型合わせはこのタスクで最小限行い、旧口のまま画面を動かす（統合ブランチの途中も check を通す）。
+<!-- SECTION:NOTES:END -->

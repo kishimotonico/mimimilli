@@ -1,9 +1,10 @@
 ---
 id: TASK-572.6
 title: チップと条件式の文言を QUERY_FIELD_UI と conditionSentence の表にする
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:34'
+updated_date: '2026-12-08 20:09'
 labels:
   - library
   - client
@@ -45,10 +46,10 @@ ADR-0049。依存: TASK-572.3（TASK-572.5・TASK-572.7 と並行できる。TAS
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 全部の欄の全部の値の形について chipText の文言を単体テストで確かめる（365の倍数の日数、片側の日付の範囲、20〜20分を含む）
-- [ ] #2 conditionSentence のかっこの規則（親と違う子、同じ演算子の畳み、not の下の and・or と述語1つ）を単体テストで確かめる
-- [ ] #3 not(bookmarked)・not(played)・not(hasError) が反対の値で書かれ、not(played{op: within}) が not 最終再生: N日以内 になる
-- [ ] #4 分で割り切れない長さの秒が分と秒で書かれる
-- [ ] #5 QUERY_FIELD_UI が Record<QueryField, …> で、chipText と conditionSentence が述語の書き方の表を共有している
-- [ ] #6 pnpm check と pnpm test が通る
+- [x] #1 全部の欄の全部の値の形について chipText の文言を単体テストで確かめる（365の倍数の日数、片側の日付の範囲、20〜20分を含む）
+- [x] #2 conditionSentence のかっこの規則（親と違う子、同じ演算子の畳み、not の下の and・or と述語1つ）を単体テストで確かめる
+- [x] #3 not(bookmarked)・not(played)・not(hasError) が反対の値で書かれ、not(played{op: within}) が not 最終再生: N日以内 になる
+- [x] #4 分で割り切れない長さの秒が分と秒で書かれる
+- [x] #5 QUERY_FIELD_UI が Record<QueryField, …> で、chipText と conditionSentence が述語の書き方の表を共有している
+- [x] #6 pnpm check と pnpm test が通る
 <!-- AC:END -->

@@ -1,9 +1,10 @@
 ---
 id: TASK-572.9
 title: route が検索条件を持ち、URL を欄ごとのパラメーターにする
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:35'
+updated_date: '2026-12-08 20:09'
 labels:
   - library
   - client
@@ -61,11 +62,36 @@ URL（/library/<id>?group=…&work=… に、query が null でないときだ�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 全部の欄を埋めた検索条件で、URL に書いて読み戻すと同じ検索条件になる単体テストがある（+ を含むタグ、空白を含む語、パターン、ex を含む）
-- [ ] #2 group・work・sel を含むライブラリの URL のパラメーターで、+ が空白に読み替えられない
-- [ ] #3 読めないパラメーターは外れ、検証を通らない組み合わせは保存どおりに戻り、tags=・q= の古い URL は条件なしで開く
-- [ ] #4 保存どおりと同じ条件になると query が null に戻り、URL から欄のパラメーターが消える
-- [ ] #5 保存済みの条件（最近追加の追加日、お気に入りなど）がチップ列に文言で出る
-- [ ] #6 0件の「『すべて』で探す」が保存と違う条件だけを持っていく
-- [ ] #7 pnpm check・pnpm test・pnpm test:smoke が通る
+- [x] #1 全部の欄を埋めた検索条件で、URL に書いて読み戻すと同じ検索条件になる単体テストがある（+ を含むタグ、空白を含む語、パターン、ex を含む）
+- [x] #2 group・work・sel を含むライブラリの URL のパラメーターで、+ が空白に読み替えられない
+- [x] #3 読めないパラメーターは外れ、検証を通らない組み合わせは保存どおりに戻り、tags=・q= の古い URL は条件なしで開く
+- [x] #4 保存どおりと同じ条件になると query が null に戻り、URL から欄のパラメーターが消える
+- [x] #5 保存済みの条件（最近追加の追加日、お気に入りなど）がチップ列に文言で出る
+- [x] #6 0件の「『すべて』で探す」が保存と違う条件だけを持っていく
+- [x] #7 pnpm check・pnpm test・pnpm test:smoke が通る
 <!-- AC:END -->
+
+
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+削除・移したテストの行き先
+| 元のテスト | 行き先 |
+|---|---|
+| librarySearchDebounce.test.ts（useLibraryDebouncedSearchQuery の間引き・空への即時反映・AbortSignal） | 間引きと IME は topBarSearch.test.ts（useKeywordInput: 250ms の間引き・IME の変換中は書かない・外から keyword が変わったら下書きを捨てる・移った先に書かない・組めない語は欄に理由）。AbortSignal の伝播は libraryWorksPaging.test.ts（作品一覧）と useGroupValuesQuery.test.ts（値一覧） |
+| chipGuard.test.ts（chipAddFailure・viewQuery 検索語） | queryEdits.test.ts（withTagTerm の事前検査・withKeyword の語の AND と引用符・11語の失敗・changedQuery） |
+| carriedSort.test.tsx | libraryRouteSync.test.tsx に改名。補正を carriedSort と保存どおりの null の2つに広げたテストを足した |
+| workPatchInvalidation.test.ts の worksSelection 検索語（空白・引用符・空白だけ） | queryEdits.test.ts の withKeyword。worksSelection は本文が今の検索条件・並び・seed のままであることを確かめる1本 |
+| navigationUrl.test.ts の tags=・q= の往復 4本 | libraryQueryUrl.test.ts と navigationUrl.test.ts の kw=・tag=・not=（固定の例と、乱数の性質テスト）。@ 始まりのタグは検索条件の検証で落ちて保存どおりに戻る1本 |
+| libraryNavigationActions.test.ts の removeLibraryTag・clearLibraryTags・setLibrarySearchQuery | setLibraryQueryAtom（push・replace）・narrowLibraryByKeywordAtom・restoreField 相当は libraryRouteSync.test.tsx の × と ?none |
+| WorksEmptyState.test.tsx / saveSearch.test.ts の selectedTags・q | route.query から変わった欄（view.changed）で判定する形に書き換え |
+
+挙動の変化・削除したテスト（追記）
+| 元 | 今 |
+|---|---|
+| tags=@year/… のように @ で始めるタグ（旧 URL の擬似タグ）は、そのタグだけを拒否して warn し、残りは使っていた | @ のタグを含む検索条件は検証を通らないので、検索条件ごと保存どおり（null）に落ちて warn する（navigationUrl.test.ts の @ のタグ） |
+| sel=dlsite%2Fwork.mp3 | sel=dlsite/work.mp3（: と / だけ戻して書く。appReconfiguringScreen.test.tsx の期待を直した） |
+| 値一覧での空文字入力の2本（setLibrarySearchQueryAtom: 空文字は何もしない／入力のまま空白を保つ） | 空の語は route に書かず（setKeyword([]) は欄を外す）、入力中の空白は欄の中の下書きが持つ（topBarSearch.test.ts の「語を消して続けて打っても、入力中の空白が消えない」）。空にする操作は libraryNavigationActions.test.ts の「キーワードを空にすると保存どおりに戻る」 |
+| folderWorksResetKey の「検索語の正規形（前後の空白）で同じキー」 | キーは route が持つ正規形の検索条件から作るので、空白の違いは route に入る前に畳まれる（queryEdits.test.ts の withKeyword、topBarSearch.test.ts） |
+<!-- SECTION:NOTES:END -->

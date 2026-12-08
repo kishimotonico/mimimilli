@@ -1,9 +1,10 @@
 ---
 id: TASK-572.10
 title: チップの部品（値札・NOT・条件式・キーワード）と TagText・truncateTag を作る
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:35'
+updated_date: '2026-12-08 20:09'
 labels:
   - library
   - client
@@ -46,11 +47,21 @@ docs/design-system.md のライブラリ節に、チップの「種類: 値」�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 TagText が prefix の色の通常の太さ、薄いスラッシュと余白で描き、選んでコピーした文字列がタグの文字列そのままになる
-- [ ] #2 truncateTag の単体テストで、prefix が残り、深いパスの真ん中が省かれ、最後の段が残る
-- [ ] #3 今の帯と作品詳細のタグが TagText で描かれている
-- [ ] #4 NOT のセルの文字が右の部分の文字と同じ基準線にあり、セルを押しても何も起きない
-- [ ] #5 値札・角丸・NOT・条件式のチップで、ホバー・ポップオーバーが開いている・キーボードのフォーカスの見え方が枠と地の色で出て、四角い輪が出ない（幅 400・1100、ライトとダークで確かめる）
-- [ ] #6 docs/design-system.md のライブラリ節にチップの原則とタグの文字列の書き方がある
-- [ ] #7 pnpm check・pnpm test・pnpm test:smoke が通る
+- [x] #1 TagText が prefix の色の通常の太さ、薄いスラッシュと余白で描き、選んでコピーした文字列がタグの文字列そのままになる
+- [x] #2 truncateTag の単体テストで、prefix が残り、深いパスの真ん中が省かれ、最後の段が残る
+- [x] #3 今の帯と作品詳細のタグが TagText で描かれている
+- [x] #4 NOT のセルの文字が右の部分の文字と同じ基準線にあり、セルを押しても何も起きない
+- [x] #5 値札・角丸・NOT・条件式のチップで、ホバー・ポップオーバーが開いている・キーボードのフォーカスの見え方が枠と地の色で出て、四角い輪が出ない（幅 400・1100、ライトとダークで確かめる）
+- [x] #6 docs/design-system.md のライブラリ節にチップの原則とタグの文字列の書き方がある
+- [x] #7 pnpm check・pnpm test・pnpm test:smoke が通る
 <!-- AC:END -->
+
+
+
+
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+AC #5 のダーク: tokens.css にダークのトークンが無い（design-system.md でも未実装）ため、ライトだけで確かめる。色はトークン経由だけで書き、ダークを足したときにそのまま効く形にする。チップの文字は --fs-body（12px）。モックはウィンドウ全体が 13px で、本文との比率を保つ。
+<!-- SECTION:NOTES:END -->

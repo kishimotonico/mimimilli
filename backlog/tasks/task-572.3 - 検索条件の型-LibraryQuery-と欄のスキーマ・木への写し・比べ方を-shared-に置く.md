@@ -1,9 +1,10 @@
 ---
 id: TASK-572.3
 title: 検索条件の型 LibraryQuery と欄のスキーマ・木への写し・比べ方を shared に置く
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:33'
+updated_date: '2026-12-08 20:09'
 labels:
   - library
   - shared
@@ -59,11 +60,11 @@ queryToCondition の写し方（ルートの and の子として並べる）: ke
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 検証を通る語の並び terms すべてで parseKeyword(formatKeyword(terms)) が terms と等しいことを性質のテストで確かめる
-- [ ] #2 引用符を含む語・前後に空白のある語・含むと除外の両方にある語・11語目が、キーワードの欄の検証で 400 になる
-- [ ] #3 欄ごとの境界（日数 0 と 36501、1969 年と 9999 年、実在しない日付、from が to より後、長さ 6001 分、下限 > 上限、81個目のタグ、all と none の同じタグ、tags の未知のキー）が 400 になる
-- [ ] #4 全部の欄を上限まで埋めた検索条件と選んだ値で queryToCondition を呼び、ルートの子が100以下になる単体テストがある
-- [ ] #5 sameQuery と changedFields が、タグの順・キーワードの打った順・extra のルートの子の順の違いを同じとみなす
-- [ ] #6 QUERY_FIELDS が Record<QueryField, …> で、欄を1つ足すと型検査で書き忘れが分かる
-- [ ] #7 pnpm check と pnpm test が通る
+- [x] #1 検証を通る語の並び terms すべてで parseKeyword(formatKeyword(terms)) が terms と等しいことを性質のテストで確かめる
+- [x] #2 引用符を含む語・前後に空白のある語・含むと除外の両方にある語・11語目が、キーワードの欄の検証で 400 になる
+- [x] #3 欄ごとの境界（日数 0 と 36501、1969 年と 9999 年、実在しない日付、from が to より後、長さ 6001 分、下限 > 上限、81個目のタグ、all と none の同じタグ、tags の未知のキー）が 400 になる
+- [x] #4 全部の欄を上限まで埋めた検索条件と選んだ値で queryToCondition を呼び、ルートの子が100以下になる単体テストがある
+- [x] #5 sameQuery と changedFields が、タグの順・キーワードの打った順・extra のルートの子の順の違いを同じとみなす
+- [x] #6 QUERY_FIELDS が Record<QueryField, …> で、欄を1つ足すと型検査で書き忘れが分かる
+- [x] #7 pnpm check と pnpm test が通る
 <!-- AC:END -->

@@ -1,9 +1,10 @@
 ---
 id: TASK-572.1
 title: タグのパターン tagUnder と normalizeTagPath を入れ、japaneseSortKey と日付の値を shared へ移す
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:32'
+updated_date: '2026-12-08 20:09'
 labels:
   - library
   - server
@@ -32,10 +33,10 @@ ADR-0049。依存なし（TASK-572 の最初の子）。画面に見える変化
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 core と SQL の契約テストで、tagUnder が深いパス（aa/bb）、途中の段の末尾に空白のあるパス（aa/bb /* が aa/bb /cc に当たる）、path0・path. という名前のタグ、path/ の後ろにサロゲートペアの文字があるタグで同じ結果になる
-- [ ] #2 normalizeTagPath の単体テストで、最初の段の trim と小文字化、後ろの段の末尾の空白が残ること、先頭が / のパス・空の段・最後の段が * のパスを弾くことを確かめる
-- [ ] #3 normalizeTag が cv/* と * を null にし、★* と a*b はふつうのタグとして通す
-- [ ] #4 hasPrefix がコード・テスト・fixture に残っていない
-- [ ] #5 japaneseSortKey と dateValue が shared にあり、server は shared のものを使っている。dateValue は shared のほかのモジュールを import しない
-- [ ] #6 pnpm check と pnpm test が通る
+- [x] #1 core と SQL の契約テストで、tagUnder が深いパス（aa/bb）、途中の段の末尾に空白のあるパス（aa/bb /* が aa/bb /cc に当たる）、path0・path. という名前のタグ、path/ の後ろにサロゲートペアの文字があるタグで同じ結果になる
+- [x] #2 normalizeTagPath の単体テストで、最初の段の trim と小文字化、後ろの段の末尾の空白が残ること、先頭が / のパス・空の段・最後の段が * のパスを弾くことを確かめる
+- [x] #3 normalizeTag が cv/* と * を null にし、★* と a*b はふつうのタグとして通す
+- [x] #4 hasPrefix がコード・テスト・fixture に残っていない
+- [x] #5 japaneseSortKey と dateValue が shared にあり、server は shared のものを使っている。dateValue は shared のほかのモジュールを import しない
+- [x] #6 pnpm check と pnpm test が通る
 <!-- AC:END -->

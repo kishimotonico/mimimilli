@@ -1,9 +1,10 @@
 ---
 id: TASK-572.2
 title: 日の区切りをサーバーのタイムゾーンにし、日付の述語を欄の値と1対1にする
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:32'
+updated_date: '2026-12-08 20:09'
 labels:
   - library
   - server
@@ -33,11 +34,17 @@ ADR-0049。依存: TASK-572.1。
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 localDayStartUtc の単体テストが America/New_York・America/Santiago・America/Havana・Europe/London・Asia/Tokyo で、夏時間の切り替えの日（0:00 が無い日と2回ある日）を含めて通る
-- [ ] #2 タイムゾーン名が取れないときは UTC で動き、起動ログに警告が1回だけ出ることをテストで確かめる
-- [ ] #3 core と SQL の契約テストで、added・played の within・before と addedRange・playedRange（始めの日の 0:00 ちょうど・終わりの日の 23:59:59.999・片方だけの範囲）が同じ結果になる。契約テストは EvalContext.timeZone を明示して渡す
-- [ ] #4 played before が一度も再生していない作品を含まないことを契約テストで確かめる
-- [ ] #5 日本時間の1月1日 0:30 に追加した作品が、追加年の述語とグループ分けの両方でその年に入り、値一覧の年の件数とその年を選んだ作品一覧が core と SQL で一致する
-- [ ] #6 withinDays の述語がコード・テスト・テンプレートに残っていない
-- [ ] #7 pnpm check と pnpm test が通る
+- [x] #1 localDayStartUtc の単体テストが America/New_York・America/Santiago・America/Havana・Europe/London・Asia/Tokyo で、夏時間の切り替えの日（0:00 が無い日と2回ある日）を含めて通る
+- [x] #2 タイムゾーン名が取れないときは UTC で動き、起動ログに警告が1回だけ出ることをテストで確かめる
+- [x] #3 core と SQL の契約テストで、added・played の within・before と addedRange・playedRange（始めの日の 0:00 ちょうど・終わりの日の 23:59:59.999・片方だけの範囲）が同じ結果になる。契約テストは EvalContext.timeZone を明示して渡す
+- [x] #4 played before が一度も再生していない作品を含まないことを契約テストで確かめる
+- [x] #5 日本時間の1月1日 0:30 に追加した作品が、追加年の述語とグループ分けの両方でその年に入り、値一覧の年の件数とその年を選んだ作品一覧が core と SQL で一致する
+- [x] #6 withinDays の述語がコード・テスト・テンプレートに残っていない
+- [x] #7 pnpm check と pnpm test が通る
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+localDayStartUtc の候補の作り方は説明の (2) から変更した。t0 のオフセットでは UTC より東で 0:00 が2回ある日（Asia/Amman 2021-10-29 など）に2回目を返すため、候補を offset(t0 - 1日) と offset(t0 + 1日) から作る。0:00 に戻るもののうち早いほう、どちらも戻らなければ遅いほう。全ゾーン 2015〜2026 の総当たりで確かめる。
+<!-- SECTION:NOTES:END -->

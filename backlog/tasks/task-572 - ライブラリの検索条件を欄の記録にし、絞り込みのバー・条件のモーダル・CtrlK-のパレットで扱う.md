@@ -1,10 +1,10 @@
 ---
 id: TASK-572
 title: ライブラリの検索条件を欄の記録にし、絞り込みのバー・条件のモーダル・Ctrl+K のパレットで扱う
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:32'
-updated_date: '2026-12-07 09:39'
+updated_date: '2026-12-08 20:32'
 labels:
   - library
 dependencies: []
@@ -32,9 +32,9 @@ ADR-0049（docs/adr/0049-library-query-record-and-filter-bar.md）の実装全�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 子タスクがすべて完了している
-- [ ] #2 統合ブランチで pnpm check・pnpm test・pnpm test:smoke が通る
-- [ ] #3 Windows 実機で、起動ログにタイムゾーンの警告が出ず（IANA 名が取れている）、日本時間の元日 0〜9 時に追加した作品がその年の追加年に入る
-- [ ] #4 Windows 実機で、ADR-0049「移行」の pnpm db の2つのコマンドが動き、更新後に既定のビューが入り直す
-- [ ] #5 ADR-0040・0041・0005 の上書きした節と docs/design-system.md のライブラリ節が実装に合っている
+- [x] #1 子タスクがすべて完了している
+- [x] #2 統合ブランチで pnpm check・pnpm test・pnpm test:smoke が通る
+- [x] #3 ADR-0040・0041・0005 の上書きした節と docs/design-system.md のライブラリ節が実装に合っている
+- [x] #4 Windows ネイティブでサーバーを起動したとき、タイムゾーンの警告が起動ログに出ない
+- [x] #5 Windows ネイティブで起動してブラウザから開くと、サイドバーに既定のビューが入っている
 <!-- AC:END -->

@@ -1,9 +1,10 @@
 ---
 id: TASK-572.4
 title: 条件式 extra の検証と、検索条件の正規化 normalizeQuery を入れる
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07 09:33'
+updated_date: '2026-12-08 20:09'
 labels:
   - library
   - shared
@@ -50,11 +51,11 @@ or・and を含む項、not(added{…}) のような欄の値と1対1でない�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 normalize(normalize(x)) == normalize(x) のテストに、or(a, a)、and(and(a, b), a)、not(and(not(x)))、含むと除外の同じタグ、11語目のキーワード、81個目のタグ、すでに値のある追加日の例が入っている
-- [ ] #2 QUERY_FIELDS の各欄で absorb に toConditions の出力を渡すと元の欄に戻る単体テストがある
-- [ ] #3 欄へ寄せる規則の表の「残すとき」「捨てるとき」の各行（引用符を含む text、60で割り切れない秒、not(added{…}) を含む）を単体テストで確かめる
-- [ ] #4 extra の深さ7段・子101・述語201・節401・空の or・入れ子の空の and が 400 になり、根の空の and は null になる
-- [ ] #5 最悪の形の木（ルートの子100で extra を先頭、extra は6段で各段の先頭の子に次の段、節400ちょうど）で、SQL が Expression tree is too large で落ちず core と同じ結果になる契約テストがある。契約テストは EvalContext.timeZone を明示して渡す
-- [ ] #6 任意の入れ子の extra と、欄と extra を混ぜた検索条件で core と SQL が同じ結果になる契約テストがある
-- [ ] #7 pnpm check と pnpm test が通る
+- [x] #1 normalize(normalize(x)) == normalize(x) のテストに、or(a, a)、and(and(a, b), a)、not(and(not(x)))、含むと除外の同じタグ、11語目のキーワード、81個目のタグ、すでに値のある追加日の例が入っている
+- [x] #2 QUERY_FIELDS の各欄で absorb に toConditions の出力を渡すと元の欄に戻る単体テストがある
+- [x] #3 欄へ寄せる規則の表の「残すとき」「捨てるとき」の各行（引用符を含む text、60で割り切れない秒、not(added{…}) を含む）を単体テストで確かめる
+- [x] #4 extra の深さ7段・子101・述語201・節401・空の or・入れ子の空の and が 400 になり、根の空の and は null になる
+- [x] #5 最悪の形の木（ルートの子100で extra を先頭、extra は6段で各段の先頭の子に次の段、節400ちょうど）で、SQL が Expression tree is too large で落ちず core と同じ結果になる契約テストがある。契約テストは EvalContext.timeZone を明示して渡す
+- [x] #6 任意の入れ子の extra と、欄と extra を混ぜた検索条件で core と SQL が同じ結果になる契約テストがある
+- [x] #7 pnpm check と pnpm test が通る
 <!-- AC:END -->
