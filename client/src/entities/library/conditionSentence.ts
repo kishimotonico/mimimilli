@@ -1,11 +1,4 @@
-import type {
-  Condition,
-  DateCond,
-  DayOp,
-  IsoDate,
-  Predicate,
-  PredicateType,
-} from "@mimimilli/shared";
+import type { Condition, DayOp, IsoDate, Predicate, PredicateType } from "@mimimilli/shared";
 
 export interface PredicateWording {
   label: string;
@@ -29,12 +22,6 @@ function rangeValue(from: string | null | undefined, to: string | null | undefin
 
 function dateRangeValue(from?: IsoDate | null, to?: IsoDate | null): string {
   return rangeValue(from && formatDate(from), to && formatDate(to));
-}
-
-/** 日数・日付の範囲の値。追加日・最終再生で共通 */
-export function dateCondValue(cond: DateCond): string {
-  if (cond.kind === "range") return dateRangeValue(cond.from, cond.to);
-  return dayOpValue(cond.kind, cond.days);
 }
 
 /** 60の倍数なら分、そうでなければ分と秒 */
@@ -115,10 +102,6 @@ export function wordingSegments({ label, value }: PredicateWording): SentenceSeg
     { kind: "label", text: `${label}:` },
     { kind: "value", text: ` ${value}` },
   ];
-}
-
-export function wordingText(wording: PredicateWording): string {
-  return segmentsText(wordingSegments(wording));
 }
 
 function predicateWording(predicate: Predicate): PredicateWording {

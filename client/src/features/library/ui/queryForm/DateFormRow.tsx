@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import type { LibraryQuery } from "@mimimilli/shared";
 import DateChoiceList from "../../../../entities/library/ui/chipEditors/DateChoiceList";
 import type { DateValue } from "../../../../entities/library/ui/chipEditors/dateChoices";
 import { useFieldPopover } from "../../../../entities/library/ui/chipEditors/useFieldPopover";
@@ -66,5 +65,3 @@ export default function DateFormRow<K extends "added" | "lastPlayed">({
     </>
   );
 }
-
-export type DateFormRowValue = LibraryQuery["added"];

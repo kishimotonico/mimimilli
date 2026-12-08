@@ -63,12 +63,6 @@ button.mll-ce__input {
   box-shadow: none;
 }
 
-.mll-ce__message {
-  margin: 0;
-  color: var(--state-danger);
-  font-size: var(--fs-control);
-}
-
 .mll-ce__flags {
   display: flex;
   gap: 4px;

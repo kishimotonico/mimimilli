@@ -256,7 +256,7 @@ describe("FilterChipBand のチップ", () => {
     renderFilterChipBand(undefined, { onPlaceTag });
     await userEvent.click(screen.getByRole("button", { name: "＋タグ" }));
 
-    // Ark の Combobox は、続けて打つと負荷のあるときに文字を落とす（TASK-573）。このテストは打鍵ではなく候補と選択を見るので、1回の入力で入れる
+    // Ark の Combobox は、続けて打つと負荷のあるときに文字を落とす。このテストは打鍵ではなく候補と選択を見るので、1回の入力で入れる
     const field = screen.getByPlaceholderText("タグ名（-付きで NOT）");
     await userEvent.click(field);
     await userEvent.paste("asmr");

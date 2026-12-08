@@ -51,7 +51,6 @@ export type LibraryWorksRequest = z.infer<typeof libraryWorksRequestSchema>;
 export const libraryWorkIdsRequestSchema = z
   .strictObject(worksSelectionShape)
   .refine(randomNeedsSeed.check, randomNeedsSeed.params);
-export type LibraryWorkIdsRequest = z.infer<typeof libraryWorkIdsRequestSchema>;
 
 /** POST /library/groups。条件を満たす作品を groupBy の値ごとに集計する */
 export const libraryGroupsRequestSchema = z.strictObject({
