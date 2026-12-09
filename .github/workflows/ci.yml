@@ -27,7 +27,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm check && pnpm test
+      - run: pnpm check && pnpm test:run
 
       - run: pnpm --filter @mimimilli/client build
 
@@ -46,7 +46,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm check && pnpm test
+      - run: pnpm check && pnpm test:run
 
   smoke:
     runs-on: ubuntu-latest
@@ -65,7 +65,7 @@ jobs:
 
       - run: pnpm --filter @mimimilli/client exec playwright install --with-deps chromium
 
-      - run: pnpm test:smoke
+      - run: pnpm test:smoke:run
 
       - uses: actions/upload-artifact@v7
         if: failure()

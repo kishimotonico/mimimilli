@@ -1,26 +1,21 @@
-// フルの test・smoke の「通過済みの記録」。キーは ツリーのハッシュ・コマンド・実行環境。
+// フルの test・smoke の「通過済みの記録」。
+// キー: kind の結果に効くパスだけの HEAD の内容・コマンド・実行環境（効くパスは testScope.mjs が正）。
 // 記録は成功だけで、git の common dir 配下に置いて全 worktree で共有する。
+// 重い検証は全 worktree で1本ずつ（検証のロック）。順序: 検証のロック → 記録 → 流す（smoke は中で smoke のロック）。
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { acquirePortLock } from "./portLock.mjs";
 
-// smoke のロック（23417）と OS の一時ポート範囲を避けた、キーごとのロック用の範囲。
-// 異なるキーが同じポートに当たると互いに待つだけで、記録の正しさには影響しない。
-export const KEY_LOCK_PORT_BASE = 23500;
-export const KEY_LOCK_PORT_COUNT = 400;
+// smoke のロック（23417、client/tests/smoke/smokeLock.ts）とは別の番号。OS の一時ポート範囲の外。
+export const VERIFY_LOCK_PORT = 23418;
 
 export function computeKey({ tree, command, environment }) {
-  const canonical = JSON.stringify({ tree, command, environment: sortKeys(environment) });
+  const sorted = Object.fromEntries(
+    Object.entries(environment).sort(([a], [b]) => a.localeCompare(b)),
+  );
+  const canonical = JSON.stringify({ tree, command, environment: sorted });
   return createHash("sha256").update(canonical).digest("hex").slice(0, 32);
-}
-
-function sortKeys(value) {
-  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
-}
-
-export function lockPortForKey(key) {
-  return KEY_LOCK_PORT_BASE + (Number.parseInt(key.slice(0, 8), 16) % KEY_LOCK_PORT_COUNT);
 }
 
 export function createRecordStore(rootDir) {
@@ -40,48 +35,54 @@ export function createRecordStore(rootDir) {
       await writeFile(tmp, `${JSON.stringify(record, null, 2)}\n`);
       await rename(tmp, fileOf(key));
     },
+    async remove(key) {
+      await rm(fileOf(key), { force: true });
+    },
   };
 }
 
 /**
  * 記録を使って run を流す。戻り値は終了コード。
- * 順序: キーのロックを取る → 記録を見る → run（smoke はこの中で globalSetup が smoke のロックを待つ）。
- * force のときは記録を見ず、ロックも取らない（成功すれば記録する）。
+ * getState() は { clean, key }。clean でない（効くパスに未コミット・未追跡の変更がある）ときは記録を見ず・残さない。
+ * force は記録を見ずに流し、失敗したらそのキーの記録を消す。
  */
-export async function runWithRecord({
-  key,
-  describe,
-  force,
-  store,
-  acquireLock,
-  run,
-  isStillClean,
-  log,
-}) {
-  const passed = async () => {
-    const record = await store.read(key);
+export async function runWithRecord({ describe, force, store, acquireLock, getState, run, log }) {
+  const passed = async (state) => {
+    if (force || !state.clean) return false;
+    const record = await store.read(state.key);
     if (!record) return false;
     log(`通過済み: ${describe}（${record.finishedAt}、${record.durationSec}秒）。流しません。`);
     return true;
   };
 
-  let release = async () => {};
-  if (!force) {
-    if (await passed()) return 0;
-    release = await acquireLock(key);
-  }
+  if (await passed(await getState())) return 0;
+
+  const release = await acquireLock();
   try {
-    if (!force && (await passed())) return 0;
+    const state = await getState();
+    if (await passed(state)) return 0;
+    if (!state.clean)
+      log("効くパスに未コミット・未追跡の変更があるので、通過済みの記録は使わず、残しません。");
+
     const startedAt = Date.now();
     const code = await run();
-    if (code !== 0) return code;
-    if (await isStillClean()) {
-      await store.write(key, {
-        key,
-        describe,
-        finishedAt: new Date().toISOString(),
-        durationSec: Math.round((Date.now() - startedAt) / 1000),
-      });
+    if (!state.clean) return code;
+    if (code !== 0) {
+      if (force) await tryStore(() => store.remove(state.key), log);
+      return code;
+    }
+    const after = await getState();
+    if (after.clean && after.key === state.key) {
+      await tryStore(
+        () =>
+          store.write(state.key, {
+            key: state.key,
+            describe,
+            finishedAt: new Date().toISOString(),
+            durationSec: Math.round((Date.now() - startedAt) / 1000),
+          }),
+        log,
+      );
     } else {
       log("実行中にツリーが変わったので、通過済みの記録は残しません。");
     }
@@ -91,10 +92,23 @@ export async function runWithRecord({
   }
 }
 
-export function acquireKeyLock(key, { log = console.log, signal } = {}) {
+async function tryStore(action, log) {
+  try {
+    await action();
+  } catch (error) {
+    log(
+      `通過済みの記録を更新できませんでした（${error.code ?? error.message}）。結果は変わりません。`,
+    );
+  }
+}
+
+export function acquireVerifyLock({ port = VERIFY_LOCK_PORT, log = console.log, signal } = {}) {
   return acquirePortLock({
-    port: lockPortForKey(key),
+    port,
     signal,
-    onWait: () => log("同じ検証が別のプロセスで実行中です。終わるのを待って、記録を見直します。"),
+    onWait: (waitPort) =>
+      log(
+        `別の検証（test または smoke の全件）が実行中です（ポート ${waitPort}）。終了を待っています。長く続くなら持ち主を確認してください（Linux: ss -ltnp、Windows: netstat -ano）`,
+      ),
   });
 }

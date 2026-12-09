@@ -1,23 +1,26 @@
-// フルの test と smoke を、通過済みの記録つきで流す。使い方は docs/HANDOFF.md の「起動・検証コマンド」。
-//   node scripts/verify.mjs <test|smoke> [--force] [-- 追加の引数]
-// smoke に追加の引数（特定の spec・--ui など）があるときは部分実行なので、記録を見ず・残さない。
+// pnpm test / pnpm test:smoke の本体。フルの検証を、全 worktree で1本ずつ・通過済みの記録つきで流す。
+// 使い方は docs/HANDOFF.md の「起動・検証コマンド」。
+//   pnpm test [--force]
+//   pnpm test:smoke [--force] [playwright の引数]
+// smoke に追加の引数（特定の spec・--ui など）があるときは部分実行なので、ロックも記録も使わない。
 import path from "node:path";
-import { commonDir, dirtyPaths, repoRoot, treeHash } from "./lib/gitState.mjs";
+import { commonDir, effectiveDirtyPaths, effectiveTreeHash, repoRoot } from "./lib/gitState.mjs";
 import { runCommand } from "./lib/runCommand.mjs";
 import { describeEnvironment } from "./lib/verifyEnvironment.mjs";
 import {
-  acquireKeyLock,
+  acquireVerifyLock,
   computeKey,
   createRecordStore,
   runWithRecord,
 } from "./lib/verifyRecord.mjs";
 
 const RAW_SCRIPT = { test: "test:run", smoke: "test:smoke:run" };
+const COMMAND_NAME = { test: "pnpm test", smoke: "pnpm test:smoke" };
 
 async function main() {
   const [kind, ...rest] = process.argv.slice(2);
   if (!(kind in RAW_SCRIPT)) {
-    console.error("使い方: node scripts/verify.mjs <test|smoke> [--force] [追加の引数]");
+    console.error("使い方: pnpm test [--force] / pnpm test:smoke [--force] [playwright の引数]");
     return 2;
   }
   const force = rest.includes("--force");
@@ -26,32 +29,33 @@ async function main() {
 
   if (kind === "test" && extra.length > 0) {
     console.error(
-      "pnpm test は引数を取りません。範囲を絞るなら pnpm test:related、pnpm test:client / pnpm test:server を使ってください。",
+      "pnpm test は --force 以外の引数を取りません。範囲を絞るなら pnpm test:related、pnpm test:client、pnpm test:server を使ってください。",
     );
     return 2;
   }
   if (extra.length > 0) return raw();
 
   const root = repoRoot();
-  const dirty = dirtyPaths(root);
-  if (dirty.length > 0) {
-    console.log(
-      `未コミット・未追跡の変更が ${dirty.length} 件あるので、通過済みの記録は使わず、残しません。`,
-    );
-    return raw();
-  }
+  const environment = describeEnvironment(root, kind);
+  const getState = async () => {
+    const dirty = effectiveDirtyPaths(root, kind);
+    return {
+      clean: dirty.length === 0,
+      key: computeKey({
+        tree: effectiveTreeHash(root, kind),
+        command: kind,
+        environment,
+      }),
+    };
+  };
 
-  const tree = treeHash(root);
-  const key = computeKey({ tree, command: kind, environment: describeEnvironment(root, kind) });
-  const store = createRecordStore(path.join(commonDir(root), "mimimilli-verify"));
   return runWithRecord({
-    key,
-    describe: `${kind}（tree ${tree.slice(0, 10)}）`,
+    describe: COMMAND_NAME[kind],
     force,
-    store,
-    acquireLock: (lockKey) => acquireKeyLock(lockKey),
+    store: createRecordStore(path.join(commonDir(root), "mimimilli-verify")),
+    acquireLock: () => acquireVerifyLock(),
+    getState,
     run: raw,
-    isStillClean: async () => dirtyPaths(root).length === 0 && treeHash(root) === tree,
     log: (message) => console.log(message),
   });
 }

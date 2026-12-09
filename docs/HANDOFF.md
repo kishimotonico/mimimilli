@@ -28,22 +28,19 @@ fixture API は Bun サーバー（`bun --watch`）で動く。`server/src`・`s
 
 起動・デバッグの約束事（`pnpm dev` を勝手に実行しない、アクセスは `http://mimi.localhost:1355`、agent-browser は `--session` 必須など）は [AGENTS.md](../AGENTS.md) が正。ここではコマンド一覧だけを持つ。
 
-bun はルートの devDependencies（版は `pnpm-workspace.yaml` の catalog が正）で固定している。`pnpm` 経由のスクリプト・`pnpm exec` は PATH のグローバルの bun より先にこの版を使う。bun を直接叩く（`bun test` や `bun src/index.ts`）と古いグローバルの bun が使われ、終了時やスキャンの終わりに `database is locked` で落ちるので、`pnpm exec bun …` を使う。
+bun の版は `pnpm-workspace.yaml` の catalog が正。bun を直接打つときは `pnpm exec bun …`（PATH の bun は版が合う保証がなく、`database is locked` で落ちることがある）。
 
 ```bash
 # ルートから（fixture 開発）
 pnpm dev            # Vite + Bun fixture サーバーを並列起動（large シナリオ=1000件）
 pnpm check          # shared/server/client の tsc + oxlint + oxfmt --check（これが通れば typecheck/lint/fmt の DoD を満たす）
-pnpm test:related   # 変えた範囲だけ（master との merge-base からの差分 + 未コミット・未追跡）。実装中はこれ。--base <ref> で base を変える、--dry-run で対象だけ表示
-pnpm test           # フル。server (Bunランナー + node:test API) + client (vitest)。集約の直前に1回
-pnpm test --force   # 通過済みの記録を使わずに流す（安定性を測るとき）
+pnpm test:related   # 実装中はこれ。変えた範囲（master との merge-base からの差分 + 未コミット・未追跡）だけ流す。client は変更に関係するテスト、server は効く変更があれば全件。--base <ref> で base を変える、--dry-run で対象だけ表示。smoke の spec・支えの変更は流れないので pnpm test:smoke で確かめる
+pnpm test           # 集約の直前に1回。フル（server (Bunランナー + node:test API) + client (vitest)）。同じ内容で通過済みなら「通過済み」と出して流さない。フルの検証は全 worktree で1本ずつ。--force で記録を使わずに流す（安定性を測るとき）
 pnpm test:server
 # server テストは bunfig.toml [test].preload で per-test タイムアウト 30s（ハング検出。Bun既定5sは並列負荷で偽陽性になる）
 pnpm test:client
-pnpm test:smoke          # Playwright スモークテスト（roleベースの動作確認）。--force で記録を使わない。spec 名などの引数を付けると部分実行で、記録を見ず・残さない
-# test と test:smoke は、未コミット・未追跡の変更が無いツリーで、同じコマンド・同じ実行環境（Node・Bun・Chromium の版、MIMIMILLI_* の環境変数）がすでに通っていれば、流さず「通過済み」と出す。
-# 記録は成功だけで、全 worktree 共通の `<git common dir>/mimimilli-verify/` に置く。同じ条件で同時に始めた2本目は、1本目が終わるのを待って記録を見直す（キーごとの固定ポートのロック。順序は 記録のロック → 記録 → smoke のロック）。
-# 記録を介さない生のコマンドは test:run・test:smoke:run。client の vitest の worker 数は client/vitest.config.ts の maxWorkers が上限
+pnpm test:smoke          # Playwright スモークテスト（roleベースの動作確認）。通過済みの扱いと --force は pnpm test と同じ。spec 名などの引数を付けると部分実行で、記録もロックも使わない
+# 記録を介さない生のコマンドは test:run・test:smoke:run（CI はこちら）。仕組みは scripts/verify.mjs・scripts/lib/verifyRecord.mjs のコメントが正
 # smokeテストは worker ごとに MIMIMILLI_MOCK_SCENARIO=new-work（spec で test.use({ fixtureScenario }) すると変更可）の Bun + Vite サーバーペアを自前で立てる。
 # ポートは起動時にOSから空きを確保する（Bunは PORT=0 で bind して起動ログから読み、Vite は借りた空きポートを渡す）。常駐 dev server や他 worktree の smoke と衝突しない
 

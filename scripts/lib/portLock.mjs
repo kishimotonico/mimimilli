@@ -1,10 +1,11 @@
 // 固定ポートの bind によるプロセス間ロック。bind できたプロセスが所有者で、死ねば OS が解放する。
-// bind だけで接続はしない。smoke のロック（client/tests/smoke/smokeLock.ts）と同じ方式で、Windows でも動く。
+// bind だけで接続はしない（ADR-0020）。Windows でも動く。smoke のロックと検証のロックが共通で使う。
 import { createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const LOCK_HOST = "127.0.0.1";
 
+/** 取得できれば保持中の server、使用中なら null。それ以外のエラーは投げる。 */
 function tryListen(host, port) {
   return new Promise((resolve, reject) => {
     const server = createServer((socket) => socket.destroy());

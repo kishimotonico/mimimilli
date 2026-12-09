@@ -1,15 +1,11 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 
-function bunVersion() {
-  const result = spawnSync("bun", ["--version"], {
-    encoding: "utf8",
-    shell: process.platform === "win32",
-  });
-  return result.status === 0 ? result.stdout.trim() : "none";
-}
+// bun の版は pnpm-lock.yaml（tree に入る）で決まるので、キーには入れない。
+const ENV_NAMES = ["TZ", "LANG", "NODE_OPTIONS", "CI"];
+const ENV_FILE_DIRS = ["", "client", "server", "shared"];
 
 function chromiumVersion(root) {
   const fromClient = createRequire(path.join(root, "client", "package.json"));
@@ -24,14 +20,29 @@ function chromiumVersion(root) {
   return `${chromium.browserVersion}@${chromium.revision}`;
 }
 
-/** 結果に影響する実行環境。MIMIMILLI_* の環境変数（シナリオ指定など）も含める。 */
+/** ルートと各パッケージの .env* の内容のハッシュ。git に入らないので tree では拾えない。 */
+function envFilesHash(root) {
+  const hash = createHash("sha256");
+  for (const dir of ENV_FILE_DIRS) {
+    const absolute = path.join(root, dir);
+    for (const name of readdirSync(absolute)
+      .filter((entry) => entry.startsWith(".env"))
+      .sort()) {
+      hash.update(`${dir}/${name}\0`).update(readFileSync(path.join(absolute, name)));
+    }
+  }
+  return hash.digest("hex").slice(0, 16);
+}
+
+/** 結果に影響する実行環境。 */
 export function describeEnvironment(root, kind) {
   const environment = {
     node: process.version,
-    bun: bunVersion(),
     platform: `${process.platform}-${process.arch}`,
+    envFiles: envFilesHash(root),
   };
   if (kind === "smoke") environment.chromium = chromiumVersion(root);
+  for (const name of ENV_NAMES) environment[name] = process.env[name] ?? "";
   for (const [name, value] of Object.entries(process.env)) {
     if (name.startsWith("MIMIMILLI_")) environment[name] = value ?? "";
   }
