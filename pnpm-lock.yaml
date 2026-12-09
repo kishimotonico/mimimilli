@@ -4,6 +4,15 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@types/bun':
+      specifier: 1.4.5
+      version: 1.4.5
+    bun:
+      specifier: 1.4.5
+      version: 1.4.5
+
 importers:
 
   .:
@@ -11,6 +20,9 @@ importers:
       backlog.md:
         specifier: 1.47.1
         version: 1.47.1
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
@@ -173,14 +185,11 @@ importers:
         version: 4.4.3
     devDependencies:
       '@types/bun':
-        specifier: 1.4.5
+        specifier: 'catalog:'
         version: 1.4.5
       '@types/node':
         specifier: ^25.9.1
         version: 25.9.2
-      bun:
-        specifier: 1.4.5
-        version: 1.4.5
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0

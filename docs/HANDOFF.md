@@ -28,6 +28,8 @@ fixture API は Bun サーバー（`bun --watch`）で動く。`server/src`・`s
 
 起動・デバッグの約束事（`pnpm dev` を勝手に実行しない、アクセスは `http://mimi.localhost:1355`、agent-browser は `--session` 必須など）は [AGENTS.md](../AGENTS.md) が正。ここではコマンド一覧だけを持つ。
 
+bun はルートの devDependencies（版は `pnpm-workspace.yaml` の catalog が正）で固定している。`pnpm` 経由のスクリプト・`pnpm exec` は PATH のグローバルの bun より先にこの版を使う。bun を直接叩く（`bun test` や `bun src/index.ts`）と古いグローバルの bun が使われ、終了時やスキャンの終わりに `database is locked` で落ちるので、`pnpm exec bun …` を使う。
+
 ```bash
 # ルートから（fixture 開発）
 pnpm dev            # Vite + Bun fixture サーバーを並列起動（large シナリオ=1000件）
