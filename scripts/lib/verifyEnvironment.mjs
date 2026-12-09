@@ -12,7 +12,8 @@ function bunVersion() {
 }
 
 function chromiumVersion(root) {
-  const require = createRequire(path.join(root, "client", "package.json"));
+  const fromClient = createRequire(path.join(root, "client", "package.json"));
+  const require = createRequire(fromClient.resolve("@playwright/test/package.json"));
   const browsersJson = path.join(
     path.dirname(require.resolve("playwright-core/package.json")),
     "browsers.json",
