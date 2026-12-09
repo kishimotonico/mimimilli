@@ -4,6 +4,7 @@ title: 起動スクリプトが使う bun をリポジトリで 1.4.5 に固定�
 status: To Do
 assignee: []
 created_date: '2026-12-08 19:18'
+updated_date: '2026-12-09 07:21'
 labels:
   - server
   - tooling
@@ -24,3 +25,9 @@ ordinal: 744000
 - [ ] #2 そのサーバーで、フィクスチャではない一時のデータルートを使ってスキャンが最後まで通り、終了時に database is locked が出ない
 - [ ] #3 pnpm check・pnpm test が通る
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-09: smoke の fixture（client/tests/smoke/fixtures.ts）も、Bun サーバーを素の bun で起動している。ここもリポジトリの bun 1.4.5 を使うようにする。
+<!-- SECTION:NOTES:END -->
