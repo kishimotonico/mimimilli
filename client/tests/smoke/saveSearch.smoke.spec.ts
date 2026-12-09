@@ -212,10 +212,51 @@ test("「戻す」で条件とこのページのソートが保存どおりに�
   assertNoErrors(tracker);
 });
 
-const SAVE_SCENARIOS = ["複製", "新規保存（サイドバー開）", "新規保存（サイドバー閉）"];
+const sidebarToggle = (page: Page) => page.getByRole("button", { name: "サイドバー" });
+const openSave = async (page: Page) => {
+  await railRow(page, "すべて").click();
+  await narrowByPalette(page, "ボイス");
+};
+const clickSaveSearch = (page: Page) =>
+  page.getByRole("button", { name: "検索を保存", exact: true }).click();
+const activeRailRow = (page: Page) => rail(page).locator('[aria-current="true"]');
 
-for (const scenarioName of SAVE_SCENARIOS) {
-  test(`検索の保存・複製の保存中にフォーカスが body を経由せず、失敗してもダイアログ内に残る: ${scenarioName}`, async ({
+const SAVE_SCENARIOS = [
+  {
+    name: "複製",
+    open: async (page: Page) => {
+      await railRow(page, "ランダム").click();
+      await railRow(page, "ランダム").click({ button: "right" });
+      await page.getByRole("menu").getByRole("menuitem", { name: "複製…" }).click();
+    },
+    returned: activeRailRow,
+  },
+  {
+    name: "新規保存（サイドバー開）",
+    open: async (page: Page) => {
+      await openSave(page);
+      await clickSaveSearch(page);
+    },
+    returned: activeRailRow,
+  },
+  {
+    name: "新規保存（サイドバー閉）",
+    open: async (page: Page) => {
+      await openSave(page);
+      await sidebarToggle(page).click();
+      await expect(rail(page)).toHaveCount(0);
+      await clickSaveSearch(page);
+    },
+    returned: (page: Page) => page.locator("[data-results-pane]"),
+    cleanup: async (page: Page) => {
+      await sidebarToggle(page).click();
+      await expect(rail(page)).toBeVisible();
+    },
+  },
+];
+
+for (const scenario of SAVE_SCENARIOS) {
+  test(`検索の保存・複製の保存中にフォーカスが body を経由せず、失敗してもダイアログ内に残る: ${scenario.name}`, async ({
     page,
   }) => {
     const tracker = trackErrors(page);
@@ -259,74 +300,32 @@ for (const scenarioName of SAVE_SCENARIOS) {
       return release;
     };
 
-    const sidebarToggle = page.getByRole("button", { name: "サイドバー" });
-    const openSave = async () => {
-      await railRow(page, "すべて").click();
-      await narrowByPalette(page, "ボイス");
-    };
-    const scenarios = [
-      {
-        name: "複製",
-        open: async () => {
-          await railRow(page, "ランダム").click();
-          await railRow(page, "ランダム").click({ button: "right" });
-          await page.getByRole("menu").getByRole("menuitem", { name: "複製…" }).click();
-        },
-        returned: () => rail(page).locator('[aria-current="true"]'),
-      },
-      {
-        name: "新規保存（サイドバー開）",
-        open: async () => {
-          await openSave();
-          await page.getByRole("button", { name: "検索を保存", exact: true }).click();
-        },
-        returned: () => rail(page).locator('[aria-current="true"]'),
-      },
-      {
-        name: "新規保存（サイドバー閉）",
-        open: async () => {
-          await openSave();
-          await sidebarToggle.click();
-          await expect(rail(page)).toHaveCount(0);
-          await page.getByRole("button", { name: "検索を保存", exact: true }).click();
-        },
-        returned: () => page.locator("[data-results-pane]"),
-        cleanup: async () => {
-          await sidebarToggle.click();
-          await expect(rail(page)).toBeVisible();
-        },
-      },
-    ];
-    const scenario = scenarios.find((s) => s.name === scenarioName);
-    if (!scenario) throw new Error(`未定義のシナリオ: ${scenarioName}`);
-    {
-      for (let round = 0; round < 3; round += 1) {
-        const releaseFailure = await holdPost(409);
-        await scenario.open();
-        await expect(dialog.getByLabel("名前")).toBeFocused();
-        await setWatch(true);
-        await save.click();
-        await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
-        await expect(save).toBeFocused();
-        releaseFailure();
-        await expect(dialog.getByLabel("名前")).not.toHaveAttribute("readonly");
-        expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
-        await page.unroute("**/api/smart-folders");
+    for (let round = 0; round < 3; round += 1) {
+      const releaseFailure = await holdPost(409);
+      await scenario.open(page);
+      await expect(dialog.getByLabel("名前")).toBeFocused();
+      await setWatch(true);
+      await save.click();
+      await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
+      await expect(save).toBeFocused();
+      releaseFailure();
+      await expect(dialog.getByLabel("名前")).not.toHaveAttribute("readonly");
+      expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      await page.unroute("**/api/smart-folders");
 
-        const releaseSuccess = await holdPost(200);
-        await dialog
-          .getByLabel("名前")
-          .fill(`保存${round}-${Math.random().toString(36).slice(2, 6)}`);
-        await dialog.getByLabel("名前").press("Enter");
-        await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
-        await expect(dialog.getByLabel("名前")).toBeFocused();
-        releaseSuccess();
-        await expect(dialog).toHaveCount(0);
-        await expect(scenario.returned(), scenario.name).toBeFocused();
-        await setWatch(false);
-        await page.unroute("**/api/smart-folders");
-        await scenario.cleanup?.();
-      }
+      const releaseSuccess = await holdPost(200);
+      await dialog
+        .getByLabel("名前")
+        .fill(`保存${round}-${Math.random().toString(36).slice(2, 6)}`);
+      await dialog.getByLabel("名前").press("Enter");
+      await expect(dialog.getByLabel("名前")).toHaveAttribute("readonly", "");
+      await expect(dialog.getByLabel("名前")).toBeFocused();
+      releaseSuccess();
+      await expect(dialog).toHaveCount(0);
+      await expect(scenario.returned(page), scenario.name).toBeFocused();
+      await setWatch(false);
+      await page.unroute("**/api/smart-folders");
+      await scenario.cleanup?.(page);
     }
     expect(await bodyFrames()).toBe(0);
     assertNoErrors(tracker, [{ status: 409, url: /\/api\/smart-folders$/ }]);
