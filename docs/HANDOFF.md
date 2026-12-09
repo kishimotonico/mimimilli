@@ -34,11 +34,16 @@ bun はルートの devDependencies（版は `pnpm-workspace.yaml` の catalog �
 # ルートから（fixture 開発）
 pnpm dev            # Vite + Bun fixture サーバーを並列起動（large シナリオ=1000件）
 pnpm check          # shared/server/client の tsc + oxlint + oxfmt --check（これが通れば typecheck/lint/fmt の DoD を満たす）
-pnpm test           # server (Bunランナー + node:test API) + client (vitest)
+pnpm test:related   # 変えた範囲だけ（master との merge-base からの差分 + 未コミット・未追跡）。実装中はこれ。--base <ref> で base を変える、--dry-run で対象だけ表示
+pnpm test           # フル。server (Bunランナー + node:test API) + client (vitest)。集約の直前に1回
+pnpm test --force   # 通過済みの記録を使わずに流す（安定性を測るとき）
 pnpm test:server
 # server テストは bunfig.toml [test].preload で per-test タイムアウト 30s（ハング検出。Bun既定5sは並列負荷で偽陽性になる）
 pnpm test:client
-pnpm test:smoke          # Playwright スモークテスト（roleベースの動作確認）
+pnpm test:smoke          # Playwright スモークテスト（roleベースの動作確認）。--force で記録を使わない。spec 名などの引数を付けると部分実行で、記録を見ず・残さない
+# test と test:smoke は、未コミット・未追跡の変更が無いツリーで、同じコマンド・同じ実行環境（Node・Bun・Chromium の版、MIMIMILLI_* の環境変数）がすでに通っていれば、流さず「通過済み」と出す。
+# 記録は成功だけで、全 worktree 共通の `<git common dir>/mimimilli-verify/` に置く。同じ条件で同時に始めた2本目は、1本目が終わるのを待って記録を見直す（キーごとの固定ポートのロック。順序は 記録のロック → 記録 → smoke のロック）。
+# 記録を介さない生のコマンドは test:run・test:smoke:run。client の vitest の worker 数は client/vitest.config.ts の maxWorkers が上限
 # smokeテストは worker ごとに MIMIMILLI_MOCK_SCENARIO=new-work（spec で test.use({ fixtureScenario }) すると変更可）の Bun + Vite サーバーペアを自前で立てる。
 # ポートは起動時にOSから空きを確保する（Bunは PORT=0 で bind して起動ログから読み、Vite は借りた空きポートを渡す）。常駐 dev server や他 worktree の smoke と衝突しない
 

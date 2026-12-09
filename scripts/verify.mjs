@@ -2,7 +2,7 @@
 //   node scripts/verify.mjs <test|smoke> [--force] [-- 追加の引数]
 // smoke に追加の引数（特定の spec・--ui など）があるときは部分実行なので、記録を見ず・残さない。
 import path from "node:path";
-import { changedFiles, commonDir, dirtyPaths, repoRoot, treeHash } from "./lib/gitState.mjs";
+import { commonDir, dirtyPaths, repoRoot, treeHash } from "./lib/gitState.mjs";
 import { runCommand } from "./lib/runCommand.mjs";
 import { describeEnvironment } from "./lib/verifyEnvironment.mjs";
 import {
