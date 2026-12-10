@@ -34,6 +34,7 @@ import {
   updateCachesAfterDlsiteSyncFetch,
   updateCachesAfterIdentityReassign,
   markWorkDetailStaleAfterResumeSave,
+  updateCachesAfterCompletion,
   updateCachesAfterLastPlayed,
   updateCachesAfterLibraryScan,
   updateCachesAfterMissingUnregistration,
@@ -69,6 +70,7 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     tags: [],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
     defaultVariantId: variantId,
     createdAt: null,
@@ -271,6 +273,55 @@ describe("最終再生の必須更新", () => {
       sorted(["list", "otherList", "smartWorks", "groupValues"]),
     );
     expect(refetched).toEqual([KEYS.smartFolderCounts]);
+  });
+});
+
+describe("聴了の必須更新", () => {
+  it("詳細の lastCompletedAt を応答値へ、resume を空へ差し替え、一覧とグループは stale にするだけで、件数は取り直す", async () => {
+    const queryClient = seededClient();
+    const resume = {
+      variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      offsetSec: 33,
+    };
+    queryClient.setQueryData(KEYS.detail1, makeWork({ resume }));
+    const refetched: QueryKey[] = [];
+    const observe = (key: QueryKey) =>
+      new QueryObserver(queryClient, {
+        queryKey: key,
+        queryFn: async () => {
+          refetched.push(key);
+          return queryClient.getQueryData(key) ?? null;
+        },
+        staleTime: Infinity,
+      }).subscribe(() => {});
+    const unsubscribes = [KEYS.list, KEYS.groupValues, KEYS.smartFolderCounts].map(observe);
+    refetched.length = 0;
+
+    await updateCachesAfterCompletion(queryClient, "w1", "2026-12-06T10:00:00.000Z");
+    unsubscribes.forEach((unsubscribe) => unsubscribe());
+
+    const work = queryClient.getQueryData<Work>(KEYS.detail1);
+    expect(work?.lastCompletedAt).toBe("2026-12-06T10:00:00.000Z");
+    expect(work?.resume).toBeNull();
+    expect(sorted(invalidatedKeys(queryClient))).toEqual(
+      sorted(["list", "otherList", "smartWorks", "groupValues"]),
+    );
+    expect(refetched).toEqual([KEYS.smartFolderCounts]);
+  });
+
+  it("古い時刻の応答で、新しい lastCompletedAt を上書きしない", async () => {
+    const queryClient = seededClient();
+    queryClient.setQueryData(
+      KEYS.detail1,
+      makeWork({ lastCompletedAt: "2026-12-06T10:00:00.000Z" }),
+    );
+
+    await updateCachesAfterCompletion(queryClient, "w1", "2026-12-06T09:00:00.000Z");
+
+    expect(queryClient.getQueryData<Work>(KEYS.detail1)?.lastCompletedAt).toBe(
+      "2026-12-06T10:00:00.000Z",
+    );
   });
 });
 

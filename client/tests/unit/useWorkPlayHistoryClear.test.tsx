@@ -18,12 +18,13 @@ const resume = {
   offsetSec: 30,
 };
 const lastPlayedAt = "2026-06-01T21:00:00.000Z";
+const lastCompletedAt = "2026-06-02T21:00:00.000Z";
 const CLEAR = "DELETE /api/works/:id/play-history";
 const RESTORE = "PUT /api/works/:id/play-history";
 
 function setup(workOverrides = {}, isLoaded = false) {
   const queryClient = createTestQueryClient();
-  const work = buildWork({ id: "w1", resume, lastPlayedAt, ...workOverrides });
+  const work = buildWork({ id: "w1", resume, lastPlayedAt, lastCompletedAt, ...workOverrides });
   queryClient.setQueryData(WORK_QUERY_KEYS.detail("w1"), work);
   const wrapper = providersWrapper({ queryClient });
   const hook = renderHook(
@@ -36,20 +37,26 @@ function setup(workOverrides = {}, isLoaded = false) {
 describe("useWorkPlayHistoryClear", () => {
   it("履歴があり読み込まれていない作品だけ消せる", () => {
     expect(setup().result.current.canClear).toBe(true);
-    expect(setup({ resume: null, lastPlayedAt: null }).result.current.canClear).toBe(false);
+    expect(
+      setup({ resume: null, lastPlayedAt: null, lastCompletedAt: null }).result.current.canClear,
+    ).toBe(false);
     expect(setup({}, true).result.current.canClear).toBe(false);
   });
 
   it("読み込み中の理由は履歴があるときだけ出す", () => {
     expect(setup({}, true).result.current.blockedByPlayback).toBe(true);
-    expect(setup({ resume: null, lastPlayedAt: null }, true).result.current.blockedByPlayback).toBe(
-      false,
-    );
+    expect(
+      setup({ resume: null, lastPlayedAt: null, lastCompletedAt: null }, true).result.current
+        .blockedByPlayback,
+    ).toBe(false);
     expect(setup().result.current.blockedByPlayback).toBe(false);
   });
 
   it("消したあとに作品が読み込まれたら元に戻すを取り下げ、押されても戻さない", async () => {
-    const api = mockApi({ [CLEAR]: { resume, lastPlayedAt }, [RESTORE]: apiNoContent() });
+    const api = mockApi({
+      [CLEAR]: { resume, lastPlayedAt, lastCompletedAt },
+      [RESTORE]: apiNoContent(),
+    });
     const { result, rerender } = setup();
 
     await act(() => result.current.clear());
@@ -70,7 +77,10 @@ describe("useWorkPlayHistoryClear", () => {
   it("消している間に作品が読み込まれたら、元に戻すを出さずに消したことだけ伝える", async () => {
     let finish: (() => void) | undefined;
     mockApi({
-      [CLEAR]: () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+      [CLEAR]: () =>
+        new Promise(
+          (resolve) => (finish = () => resolve({ resume, lastPlayedAt, lastCompletedAt })),
+        ),
     });
     const { result, rerender } = setup();
 
@@ -92,7 +102,10 @@ describe("useWorkPlayHistoryClear", () => {
   it("消している間は項目を無効にし、続けて押しても1回しか消さない", async () => {
     let finish: (() => void) | undefined;
     const api = mockApi({
-      [CLEAR]: () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+      [CLEAR]: () =>
+        new Promise(
+          (resolve) => (finish = () => resolve({ resume, lastPlayedAt, lastCompletedAt })),
+        ),
     });
     const { result } = setup();
 
@@ -136,7 +149,10 @@ describe("useWorkPlayHistoryClear", () => {
   it("消している間に画面を離れたら、元に戻すを出さない", async () => {
     let finish: (() => void) | undefined;
     mockApi({
-      [CLEAR]: () => new Promise((resolve) => (finish = () => resolve({ resume, lastPlayedAt }))),
+      [CLEAR]: () =>
+        new Promise(
+          (resolve) => (finish = () => resolve({ resume, lastPlayedAt, lastCompletedAt })),
+        ),
     });
     const { result, unmount } = setup();
 
@@ -153,7 +169,7 @@ describe("useWorkPlayHistoryClear", () => {
   });
 
   it("消すと詳細の履歴が消えトーストを出し、元に戻すで消す前の値を書き戻す", async () => {
-    const history = { resume, lastPlayedAt };
+    const history = { resume, lastPlayedAt, lastCompletedAt };
     const api = mockApi({ [CLEAR]: history, [RESTORE]: apiNoContent() });
     const { queryClient, result } = setup();
 
@@ -199,7 +215,10 @@ describe("useWorkPlayHistoryClear", () => {
   });
 
   it("元に戻せなかったときはエラーのトーストを出し、詳細を取り直す", async () => {
-    mockApi({ [CLEAR]: { resume, lastPlayedAt }, [RESTORE]: apiError(400, "bad_request") });
+    mockApi({
+      [CLEAR]: { resume, lastPlayedAt, lastCompletedAt },
+      [RESTORE]: apiError(400, "bad_request"),
+    });
     const { queryClient, result } = setup();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
 

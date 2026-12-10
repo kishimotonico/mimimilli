@@ -27,7 +27,8 @@ export function useWorkPlayHistoryClear(work: Work, isLoaded: boolean): WorkPlay
   const toast = useToast();
   const clearMutation = useClearPlayHistoryMutation();
   const restoreMutation = useRestorePlayHistoryMutation();
-  const hasHistory = work.resume !== null || work.lastPlayedAt !== null;
+  const hasHistory =
+    work.resume !== null || work.lastPlayedAt !== null || work.lastCompletedAt !== null;
   const workId = work.id;
   const isLoadedRef = useLatest(isLoaded);
   const clearingRef = useRef(false);

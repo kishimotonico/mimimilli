@@ -15,6 +15,7 @@ import {
 } from "../../shared/api/http";
 import {
   workSchema,
+  completionResponseSchema,
   lastPlayedResponseSchema,
   dlsitePreviewSchema,
   missingWorksCountSchema,
@@ -250,6 +251,15 @@ export async function updateLastPlayed(workId: string): Promise<string> {
     `/works/${encodeURIComponent(workId)}/last-played`,
   );
   return lastPlayedAt;
+}
+
+/** 聴了の日時を今にし、続きからを消す。サーバーが決めた聴了日時を返す */
+export async function recordCompletion(workId: string): Promise<string> {
+  const { lastCompletedAt } = await postParsed(
+    completionResponseSchema,
+    `/works/${encodeURIComponent(workId)}/completion`,
+  );
+  return lastCompletedAt;
 }
 
 export async function saveResumePosition(workId: string, resume: ResumeBody): Promise<void> {

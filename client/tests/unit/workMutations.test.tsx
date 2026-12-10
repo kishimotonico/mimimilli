@@ -42,6 +42,7 @@ function makeWork(id: string): Work {
     tags: [],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
     defaultVariantId: null,
     createdAt: null,

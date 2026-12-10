@@ -22,6 +22,7 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     tags: [],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
     defaultVariantId: null,
     createdAt: null,

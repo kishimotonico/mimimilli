@@ -201,7 +201,14 @@ export async function updateCachesAfterPlayHistoryChange(
   history: PlayHistory,
 ): Promise<void> {
   queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
-    prev ? { ...prev, resume: history.resume, lastPlayedAt: history.lastPlayedAt } : prev,
+    prev
+      ? {
+          ...prev,
+          resume: history.resume,
+          lastPlayedAt: history.lastPlayedAt,
+          lastCompletedAt: history.lastCompletedAt,
+        }
+      : prev,
   );
   await invalidateWorkStateViews(queryClient);
 }
@@ -267,6 +274,31 @@ export async function updateCachesAfterLastPlayed(
     const state = queryClient.getQueryState(key);
     const needsStale = state?.isInvalidated === true || state?.fetchStatus === "fetching";
     queryClient.setQueryData<Work>(key, { ...prev, lastPlayedAt });
+    if (needsStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
+  }
+  await Promise.all([
+    invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),
+    invalidateFresh(queryClient, {
+      queryKey: LIBRARY_QUERY_KEYS.allGroups(),
+      refetchType: "none",
+    }),
+    invalidateSmartFolderCounts(queryClient),
+  ]);
+}
+
+/** 聴了の記録が成功した後。詳細の lastCompletedAt をサーバーが決めた値へ、resume を空へ差し替える。
+ *  一覧とグループは stale にするだけで、聴き終えた直後に開いている並びを動かさない（次の表示で取り直す） */
+export async function updateCachesAfterCompletion(
+  queryClient: QueryClient,
+  workId: string,
+  lastCompletedAt: string,
+): Promise<void> {
+  const key = WORK_QUERY_KEYS.detail(workId);
+  const prev = queryClient.getQueryData<Work>(key);
+  if (prev && (prev.lastCompletedAt === null || lastCompletedAt > prev.lastCompletedAt)) {
+    const state = queryClient.getQueryState(key);
+    const needsStale = state?.isInvalidated === true || state?.fetchStatus === "fetching";
+    queryClient.setQueryData<Work>(key, { ...prev, lastCompletedAt, resume: null });
     if (needsStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
   }
   await Promise.all([
