@@ -9,7 +9,9 @@ export type WorkPreparation =
   | { status: "pending"; requestId: number }
   | { status: "ready"; work: PreparedWork }
   /** 作品が無い・再生できない。項目は灰色で残る */
-  | { status: "unavailable" };
+  | { status: "unavailable" }
+  /** 通信エラー。先回りでは頼み直さず、その項目へ移るか再試行したときに頼み直す */
+  | { status: "failed" };
 
 export type Preparations = Readonly<Record<string, WorkPreparation>>;
 
@@ -31,7 +33,8 @@ export type EntryResolution =
   | { kind: "ready"; track: LoadedTrack }
   | { kind: "unplayable" }
   | { kind: "preparing" }
-  | { kind: "unprepared" };
+  /** failed は前回の準備が通信エラーだった */
+  | { kind: "unprepared"; failed: boolean };
 
 export function resolveEntry(entry: QueueEntry, preparations: Preparations): EntryResolution {
   if (entry.kind === "file") {
@@ -46,7 +49,8 @@ export function resolveEntry(entry: QueueEntry, preparations: Preparations): Ent
     };
   }
   const preparation = preparations[entry.workId];
-  if (!preparation) return { kind: "unprepared" };
+  if (!preparation) return { kind: "unprepared", failed: false };
+  if (preparation.status === "failed") return { kind: "unprepared", failed: true };
   if (preparation.status === "pending") return { kind: "preparing" };
   if (preparation.status === "unavailable") return { kind: "unplayable" };
   for (const variant of preparation.work.variants) {

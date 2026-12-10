@@ -15,15 +15,15 @@ import {
 } from "./entryResolution";
 import { isAbRepeatEstablished, type AbRepeatRange } from "./playerCoreState";
 import {
+  appendEntries,
   emptyQueue,
   entriesAfter,
   entriesBefore,
+  entryIdsAfterCursor,
   findEntry,
   insertNext,
-  appendEntries,
   moveEntries,
   removeEntries,
-  entryIdsAfterCursor,
   type EntryId,
   type Queue,
   type QueueEntry,
@@ -36,14 +36,31 @@ export type PlaybackError =
   | { kind: "engine"; error: AudioEngineError }
   | { kind: "preparation"; message: string };
 
-/** 作品の準備を待って読み込む項目 */
-export interface PendingLoad {
+/** engine に読み込んだトラックと、それに付いて回る状態 */
+export interface LoadedSlot {
+  kind: "loaded";
+  track: LoadedTrack;
+  /** メタデータが読め、初回シークが済んで engine の位置が信用できるか */
+  engineReady: boolean;
+  /** トラックの終端に達して止まっているか */
+  trackEnded: boolean;
+  /** engine が知らせたファイル全体の長さ */
+  fileDurationSec: number | null;
+  abRepeat: AbRepeatRange;
+}
+
+/** 作品の準備を待って読み込む項目。engine には何も載っていない */
+export interface WaitingSlot {
+  kind: "waiting";
   entryId: EntryId;
-  positionSec: number;
   autoplay: boolean;
   /** 準備の結果、再生できなかったときに次を探す向き */
   direction: "forward" | "backward";
+  /** 後ろ向きに移って鳴らせる項目が無かったときに戻る先 */
+  returnTo: { entryId: EntryId; positionSec: number } | null;
 }
+
+export type EngineSlot = { kind: "empty" } | WaitingSlot | LoadedSlot;
 
 export interface SavedQueue {
   queue: Queue;
@@ -61,20 +78,10 @@ export interface PlaybackState {
   status: PlaybackStatus;
   /** トラック相対の秒。読み込む前は、読み込んだときに始める位置 */
   positionSec: number;
-  durationSec: number | null;
-  /** engine に読み込んだトラック */
-  loaded: LoadedTrack | null;
-  /** メタデータが読め、初回シークが済んで engine の位置が信用できるか */
-  engineReady: boolean;
-  /** トラックの終端に達して止まっているか */
-  trackEnded: boolean;
-  /** engine が知らせたファイル全体の長さ */
-  fileDurationSec: number | null;
-  pending: PendingLoad | null;
+  slot: EngineSlot;
   preparations: Preparations;
   error: PlaybackError | null;
   consecutiveFailures: number;
-  abRepeat: AbRepeatRange;
   settings: PlaybackSettings;
   /** 「次に再生」で直前に入れた最後の項目。現在の項目が変わるか、キューを置き換えたら忘れる */
   nextInsertAnchor: EntryId | null;
@@ -89,6 +96,9 @@ export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
   channelSwap: false,
 };
 
+const EMPTY_SLOT: EngineSlot = { kind: "empty" };
+const NO_AB: AbRepeatRange = { a: null, b: null };
+
 export function initialPlaybackState(
   settings: PlaybackSettings = DEFAULT_PLAYBACK_SETTINGS,
 ): PlaybackState {
@@ -96,16 +106,10 @@ export function initialPlaybackState(
     queue: emptyQueue(),
     status: "idle",
     positionSec: 0,
-    durationSec: null,
-    loaded: null,
-    engineReady: false,
-    trackEnded: false,
-    fileDurationSec: null,
-    pending: null,
+    slot: EMPTY_SLOT,
     preparations: {},
     error: null,
     consecutiveFailures: 0,
-    abRepeat: { a: null, b: null },
     settings,
     nextInsertAnchor: null,
     previousQueue: null,
@@ -203,7 +207,7 @@ export type PlaybackCommand =
 export type PlaybackEvent =
   | { type: "entered"; track: LoadedTrack }
   | { type: "checkpoint"; reason: CheckpointReason; track: LoadedTrack; positionSec: number }
-  /** 自然に聴き終えた。次へ・エラーで離れたときは出ない */
+  /** 自然に聴き終えた。次へ・エラーで離れたとき、1トラックのリピートで頭へ戻ったときは出ない */
   | { type: "finished"; track: LoadedTrack }
   /** 読み込めずに次へ飛ばした。skipped が false なら止まった */
   | { type: "trackFailed"; track: LoadedTrack; skipped: boolean }
@@ -223,41 +227,51 @@ interface Out {
   events: PlaybackEvent[];
 }
 
-const NO_AB: AbRepeatRange = { a: null, b: null };
-
 export function isActiveStatus(status: PlaybackStatus): boolean {
   return status === "playing" || status === "loading";
 }
 
+export function loadedSlotOf(state: PlaybackState): LoadedSlot | null {
+  return state.slot.kind === "loaded" ? state.slot : null;
+}
+
+/** 今のトラックの長さ。読み込む前・未知は null */
+export function durationOf(state: PlaybackState): number | null {
+  const loaded = loadedSlotOf(state);
+  return loaded ? mediaDurationSec(loaded.track.media, loaded.fileDurationSec) : null;
+}
+
 /** 今の engine の位置を続きからとして書いてよいか。読み込み前・終端に達した後は書かない */
 export function canCheckpoint(state: PlaybackState): boolean {
-  return state.loaded !== null && state.engineReady && !state.trackEnded;
+  const loaded = loadedSlotOf(state);
+  return loaded !== null && loaded.engineReady && !loaded.trackEnded;
 }
 
 function checkpoint(state: PlaybackState, out: Out, reason: CheckpointReason): void {
-  if (!canCheckpoint(state) || !state.loaded) return;
+  const loaded = loadedSlotOf(state);
+  if (!loaded || !loaded.engineReady || loaded.trackEnded) return;
   out.events.push({
     type: "checkpoint",
     reason,
-    track: state.loaded,
+    track: loaded.track,
     positionSec: state.positionSec,
   });
 }
 
-/** engine から外し、何も読み込んでいない状態にする */
+function withLoaded(
+  state: PlaybackState,
+  loaded: LoadedSlot,
+  patch: Partial<Omit<LoadedSlot, "kind" | "track">>,
+): PlaybackState {
+  return { ...state, slot: { ...loaded, ...patch } };
+}
+
+/** engine から外し、何も載っていない状態にする。鳴っていれば止める */
 function unload(state: PlaybackState, out: Out): PlaybackState {
-  if (state.loaded && isActiveStatus(state.status)) out.commands.push({ type: "pause" });
-  return {
-    ...state,
-    loaded: null,
-    engineReady: false,
-    trackEnded: false,
-    fileDurationSec: null,
-    pending: null,
-    durationSec: null,
-    error: null,
-    abRepeat: NO_AB,
-  };
+  if (state.slot.kind === "loaded" && isActiveStatus(state.status)) {
+    out.commands.push({ type: "pause" });
+  }
+  return { ...state, slot: EMPTY_SLOT };
 }
 
 function requestPreparation(state: PlaybackState, out: Out, workId: string): PlaybackState {
@@ -276,9 +290,10 @@ function loadTrack(
   track: LoadedTrack,
   positionSec: number,
   autoplay: boolean,
+  announce = true,
 ): PlaybackState {
-  const reuses = state.engineReady && reusesAsset(state.loaded, track);
-  const fileDurationSec = reuses ? state.fileDurationSec : null;
+  const previous = loadedSlotOf(state);
+  const reuses = previous !== null && previous.engineReady && reusesAsset(previous.track, track);
   out.commands.push({
     type: "load",
     track,
@@ -287,7 +302,7 @@ function loadTrack(
     reusesAsset: reuses,
     playbackRate: state.settings.playbackRate,
   });
-  out.events.push({ type: "entered", track });
+  if (announce) out.events.push({ type: "entered", track });
   const status: PlaybackStatus = !autoplay
     ? "paused"
     : reuses && state.status === "playing"
@@ -298,21 +313,24 @@ function loadTrack(
     queue: { ...state.queue, cursorId: track.entry.id },
     status,
     positionSec,
-    durationSec: mediaDurationSec(track.media, fileDurationSec),
-    loaded: track,
-    engineReady: reuses,
-    trackEnded: false,
-    fileDurationSec,
-    pending: null,
+    slot: {
+      kind: "loaded",
+      track,
+      engineReady: reuses,
+      trackEnded: false,
+      fileDurationSec: reuses ? previous.fileDurationSec : null,
+      abRepeat: NO_AB,
+    },
     error: null,
-    abRepeat: NO_AB,
   };
 }
 
 interface MoveOptions {
+  /** 候補の先頭（狙った項目）を鳴らすときの位置。飛ばした先は0秒から */
   positionSec: number;
   autoplay: boolean;
   direction: "forward" | "backward";
+  returnTo?: WaitingSlot["returnTo"];
 }
 
 /**
@@ -332,20 +350,23 @@ function moveTo(
   const entry = candidates[index];
   const resolution = resolutions[index];
   if (!entry || !resolution) return null;
+  const positionSec = index === 0 ? options.positionSec : 0;
   if (resolution.kind === "ready") {
-    return loadTrack(state, out, resolution.track, options.positionSec, options.autoplay);
+    return loadTrack(state, out, resolution.track, positionSec, options.autoplay);
   }
   const waiting: PlaybackState = {
     ...unload(state, out),
     queue: { ...state.queue, cursorId: entry.id },
     status: options.autoplay ? "loading" : "paused",
-    positionSec: options.positionSec,
-    pending: {
+    positionSec,
+    slot: {
+      kind: "waiting",
       entryId: entry.id,
-      positionSec: options.positionSec,
       autoplay: options.autoplay,
       direction: options.direction,
+      returnTo: options.returnTo ?? null,
     },
+    error: null,
   };
   return resolution.kind === "unprepared" && entry.kind === "track"
     ? requestPreparation(waiting, out, entry.workId)
@@ -384,14 +405,21 @@ function startFromCursor(state: PlaybackState, out: Out, autoplay: boolean): Pla
 
 /** 何も読み込まず、現在位置で一時停止して待つ */
 function parkAt(state: PlaybackState, out: Out, queue: Queue, positionSec: number): PlaybackState {
-  const parked = unload(state, out);
   return {
-    ...parked,
+    ...unload(state, out),
     queue,
     status: queue.entries.length === 0 ? "idle" : "paused",
     positionSec,
+    error: null,
     consecutiveFailures: 0,
   };
+}
+
+/** 外から渡された列の現在位置を、列の中の項目（空なら null）に正す */
+function normalizedQueue(queue: Queue): Queue {
+  if (queue.entries.length === 0) return emptyQueue(queue.repeat);
+  if (findEntry(queue, queue.cursorId)) return queue;
+  return { ...queue, cursorId: queue.entries[0]!.id };
 }
 
 function saved(state: PlaybackState): SavedQueue | null {
@@ -401,23 +429,23 @@ function saved(state: PlaybackState): SavedQueue | null {
 }
 
 function finishTrack(state: PlaybackState, out: Out, virtualEnd: boolean): PlaybackState {
-  const loaded = state.loaded;
-  if (!loaded || state.trackEnded) return state;
+  const loaded = loadedSlotOf(state);
+  if (!loaded || loaded.trackEnded) return state;
   if (state.queue.repeat === "track") {
-    out.commands.push({ type: "seek", audioSec: mediaStart(loaded.media) }, { type: "play" });
+    out.commands.push({ type: "seek", audioSec: mediaStart(loaded.track.media) }, { type: "play" });
     return { ...state, status: "playing", positionSec: 0 };
   }
-  out.events.push({ type: "finished", track: loaded });
+  out.events.push({ type: "finished", track: loaded.track });
   const candidates = upcoming(state.queue);
   const firstPlayable = candidates
     .map((entry) => resolveEntry(entry, state.preparations))
     .find((resolution) => resolution.kind !== "unplayable");
   const continuesAsset =
-    firstPlayable?.kind === "ready" && sharesAsset(loaded, firstPlayable.track);
+    firstPlayable?.kind === "ready" && sharesAsset(loaded.track, firstPlayable.track);
   // 準備を待つときは unload が止める
   const waits = firstPlayable !== undefined && firstPlayable.kind !== "ready";
   if (virtualEnd && !continuesAsset && !waits) out.commands.push({ type: "pause" });
-  const ended: PlaybackState = { ...state, trackEnded: true };
+  const ended = withLoaded(state, loaded, { trackEnded: true });
   const moved = moveTo(ended, out, candidates, {
     positionSec: 0,
     autoplay: true,
@@ -427,44 +455,53 @@ function finishTrack(state: PlaybackState, out: Out, virtualEnd: boolean): Playb
 }
 
 function reduceAudioTime(state: PlaybackState, out: Out, audioSec: number): PlaybackState {
-  const loaded = state.loaded;
-  if (!loaded || !state.engineReady) return state;
-  const durationSec = mediaDurationSec(loaded.media, state.fileDurationSec);
-  const reachedEnd = hasReachedMediaEnd(audioSec, loaded.media);
-  const positionSec = toRelativeSec(audioSec, loaded.media, durationSec);
-  const { abRepeat } = state;
+  const loaded = loadedSlotOf(state);
+  if (!loaded || !loaded.engineReady) return state;
+  const { media } = loaded.track;
+  const positionSec = toRelativeSec(audioSec, media, durationOf(state));
+  const { abRepeat } = loaded;
   if (isAbRepeatEstablished(abRepeat) && positionSec >= abRepeat.b) {
-    out.commands.push({ type: "seek", audioSec: toAudioSec(abRepeat.a, loaded.media) });
+    out.commands.push({ type: "seek", audioSec: toAudioSec(abRepeat.a, media) });
     return { ...state, positionSec: abRepeat.a };
   }
-  if (reachedEnd) return finishTrack({ ...state, positionSec }, out, true);
-  return { ...state, positionSec, trackEnded: false };
+  if (hasReachedMediaEnd(audioSec, media)) return finishTrack({ ...state, positionSec }, out, true);
+  const playing = loaded.trackEnded ? withLoaded(state, loaded, { trackEnded: false }) : state;
+  return { ...playing, positionSec };
 }
 
 function onPreparationSettled(state: PlaybackState, out: Out, workId: string): PlaybackState {
-  const pending = state.pending;
-  if (!pending) return state;
-  const entry = findEntry(state.queue, pending.entryId);
+  const slot = state.slot;
+  if (slot.kind !== "waiting") return state;
+  const entry = findEntry(state.queue, slot.entryId);
   if (entry?.kind !== "track" || entry.workId !== workId) return state;
-  const waiting = { ...state, pending: null };
-  return (
-    moveTo(
-      waiting,
-      out,
-      candidatesFrom(state.queue, pending.entryId, pending.direction),
-      pending,
-    ) ?? endAt(waiting, out)
-  );
+  const settled: PlaybackState = { ...state, slot: EMPTY_SLOT };
+  const moved = moveTo(settled, out, candidatesFrom(state.queue, slot.entryId, slot.direction), {
+    positionSec: state.positionSec,
+    autoplay: slot.autoplay,
+    direction: slot.direction,
+    returnTo: slot.returnTo,
+  });
+  if (moved) return moved;
+  const returnTo = slot.returnTo;
+  if (returnTo && findEntry(state.queue, returnTo.entryId)) {
+    return {
+      ...settled,
+      queue: { ...state.queue, cursorId: returnTo.entryId },
+      status: "paused",
+      positionSec: returnTo.positionSec,
+    };
+  }
+  return endAt(settled, out);
 }
 
 function reduceFailure(state: PlaybackState, out: Out, error: AudioEngineError): PlaybackState {
-  const loaded = state.loaded;
+  const loaded = loadedSlotOf(state);
   if (!loaded || state.status === "idle" || state.status === "ended") return state;
   checkpoint(state, out, "error");
   const consecutiveFailures = state.consecutiveFailures + 1;
-  const failed: PlaybackState = { ...state, engineReady: false };
+  const failed = withLoaded(state, loaded, { engineReady: false });
   const stop = (): PlaybackState => {
-    out.events.push({ type: "trackFailed", track: loaded, skipped: false });
+    out.events.push({ type: "trackFailed", track: loaded.track, skipped: false });
     return {
       ...failed,
       status: "error",
@@ -480,7 +517,7 @@ function reduceFailure(state: PlaybackState, out: Out, error: AudioEngineError):
     direction: "forward",
   });
   if (!moved) return stop();
-  out.events.push({ type: "trackFailed", track: loaded, skipped: true });
+  out.events.push({ type: "trackFailed", track: loaded.track, skipped: true });
   out.commands.push(...skippedOut.commands);
   out.events.push(...skippedOut.events);
   return { ...moved, consecutiveFailures };
@@ -510,26 +547,98 @@ function removeAndFollow(
   );
 }
 
+function retry(state: PlaybackState, out: Out): PlaybackState {
+  const retrying: PlaybackState = { ...state, error: null, consecutiveFailures: 0 };
+  const slot = state.slot;
+  if (slot.kind === "waiting") {
+    const entry = findEntry(state.queue, slot.entryId);
+    if (entry?.kind !== "track") return state;
+    return requestPreparation(
+      { ...retrying, status: "loading", slot: { ...slot, autoplay: true } },
+      out,
+      entry.workId,
+    );
+  }
+  if (slot.kind === "loaded") {
+    return loadTrack(
+      withLoaded(retrying, slot, { engineReady: false }),
+      out,
+      slot.track,
+      state.positionSec,
+      true,
+      false,
+    );
+  }
+  return startFromCursor(retrying, out, true);
+}
+
+function play(state: PlaybackState, out: Out): PlaybackState {
+  if (state.status === "error") return retry(state, out);
+  const slot = state.slot;
+  if (slot.kind === "waiting") {
+    return { ...state, status: "loading", slot: { ...slot, autoplay: true } };
+  }
+  if (slot.kind === "loaded") {
+    if (state.status === "ended") {
+      const moved = moveTo(state, out, upcoming(state.queue), {
+        positionSec: 0,
+        autoplay: true,
+        direction: "forward",
+      });
+      if (moved) return moved;
+    }
+    out.commands.push({ type: "play" });
+    return state;
+  }
+  return startFromCursor({ ...state, consecutiveFailures: 0 }, out, true);
+}
+
+function pause(state: PlaybackState, out: Out): PlaybackState {
+  const slot = state.slot;
+  if (slot.kind === "waiting") {
+    return { ...state, status: "paused", slot: { ...slot, autoplay: false } };
+  }
+  if (slot.kind === "loaded") out.commands.push({ type: "pause" });
+  return state;
+}
+
+function step(
+  state: PlaybackState,
+  out: Out,
+  candidates: readonly QueueEntry[],
+  options: MoveOptions,
+): PlaybackState | null {
+  if (!moveTo(state, { commands: [], events: [] }, candidates, options)) return null;
+  checkpoint(state, out, "leave");
+  return moveTo({ ...state, consecutiveFailures: 0 }, out, candidates, options);
+}
+
 function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackState {
   switch (input.type) {
     case "replace": {
       if (!input.entries.some((entry) => entry.id === input.cursorId)) return state;
       checkpoint(state, out, "leave");
-      const preparations: Record<string, ReturnType<typeof preparationOf>> = {};
-      for (const work of input.works ?? []) preparations[work.id] = preparationOf(work);
       const replaced: PlaybackState = {
         ...state,
         queue: { entries: input.entries, cursorId: input.cursorId, repeat: state.queue.repeat },
-        preparations,
+        preparations: Object.fromEntries(
+          (input.works ?? []).map((work) => [work.id, preparationOf(work)]),
+        ),
         previousQueue: saved(state) ?? state.previousQueue,
         nextInsertAnchor: null,
+        error: null,
         consecutiveFailures: 0,
         positionSec: input.positionSec ?? 0,
       };
       return startFromCursor(replaced, out, true);
     }
     case "restore":
-      return parkAt({ ...state, preparations: {} }, out, input.queue, input.positionSec);
+      return parkAt(
+        { ...state, preparations: {} },
+        out,
+        normalizedQueue(input.queue),
+        input.positionSec,
+      );
     case "restorePrevious": {
       const previous = state.previousQueue;
       if (!previous) return state;
@@ -579,9 +688,8 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
     }
     case "jump": {
       if (!findEntry(state.queue, input.entryId)) return state;
-      if (input.entryId === state.queue.cursorId && state.loaded) {
-        if (!isActiveStatus(state.status)) out.commands.push({ type: "play" });
-        return state;
+      if (input.entryId === state.queue.cursorId && state.slot.kind !== "empty") {
+        return isActiveStatus(state.status) ? state : play(state, out);
       }
       checkpoint(state, out, "leave");
       return (
@@ -593,77 +701,54 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
         ) ?? state
       );
     }
-    case "next": {
-      const candidates = upcoming(state.queue);
-      const probe: Out = { commands: [], events: [] };
-      const options = {
-        positionSec: 0,
-        autoplay: isActiveStatus(state.status),
-        direction: "forward" as const,
-      };
-      if (!moveTo(state, probe, candidates, options)) return state;
-      checkpoint(state, out, "leave");
-      return moveTo({ ...state, consecutiveFailures: 0 }, out, candidates, options)!;
-    }
+    case "next":
+      return (
+        step(state, out, upcoming(state.queue), {
+          positionSec: 0,
+          autoplay: isActiveStatus(state.status),
+          direction: "forward",
+        }) ?? state
+      );
     case "previous": {
       const restart = (): PlaybackState => {
-        if (!state.loaded) return { ...state, positionSec: 0 };
-        out.commands.push({ type: "seek", audioSec: mediaStart(state.loaded.media) });
-        return { ...state, positionSec: 0, trackEnded: false };
+        const loaded = loadedSlotOf(state);
+        if (!loaded) return { ...state, positionSec: 0 };
+        out.commands.push({ type: "seek", audioSec: mediaStart(loaded.track.media) });
+        return { ...withLoaded(state, loaded, { trackEnded: false }), positionSec: 0 };
       };
-      if (state.positionSec > PREVIOUS_RESTART_THRESHOLD_SEC || state.queue.cursorId === null) {
+      const cursorId = state.queue.cursorId;
+      if (state.positionSec > PREVIOUS_RESTART_THRESHOLD_SEC || cursorId === null) {
         return restart();
       }
-      const candidates = entriesBefore(state.queue, state.queue.cursorId);
-      const options = {
-        positionSec: 0,
-        autoplay: isActiveStatus(state.status),
-        direction: "backward" as const,
-      };
-      if (!moveTo(state, { commands: [], events: [] }, candidates, options)) return restart();
-      checkpoint(state, out, "leave");
-      return moveTo({ ...state, consecutiveFailures: 0 }, out, candidates, options)!;
+      return (
+        step(state, out, entriesBefore(state.queue, cursorId), {
+          positionSec: 0,
+          autoplay: isActiveStatus(state.status),
+          direction: "backward",
+          returnTo: { entryId: cursorId, positionSec: state.positionSec },
+        }) ?? restart()
+      );
     }
     case "setRepeat":
       return input.repeat === state.queue.repeat
         ? state
         : { ...state, queue: { ...state.queue, repeat: input.repeat } };
-    case "play": {
-      if (state.pending) {
-        return { ...state, status: "loading", pending: { ...state.pending, autoplay: true } };
-      }
-      if (state.status === "ended" && state.loaded) {
-        const moved = moveTo(state, out, upcoming(state.queue), {
-          positionSec: 0,
-          autoplay: true,
-          direction: "forward",
-        });
-        if (moved) return moved;
-      }
-      if (state.loaded) {
-        out.commands.push({ type: "play" });
-        return state;
-      }
-      return startFromCursor({ ...state, consecutiveFailures: 0 }, out, true);
-    }
+    case "play":
+      return play(state, out);
     case "pause":
-      if (state.pending) {
-        return { ...state, status: "paused", pending: { ...state.pending, autoplay: false } };
-      }
-      if (state.loaded) out.commands.push({ type: "pause" });
-      return state;
+      return pause(state, out);
     case "toggle":
-      return reduce(state, { type: isActiveStatus(state.status) ? "pause" : "play" }, out);
+      return isActiveStatus(state.status) ? pause(state, out) : play(state, out);
     case "seek": {
       if (state.queue.cursorId === null) return state;
       const positionSec = Math.max(
         0,
-        Math.min(input.positionSec, state.durationSec ?? Number.POSITIVE_INFINITY),
+        Math.min(input.positionSec, durationOf(state) ?? Number.POSITIVE_INFINITY),
       );
-      if (state.loaded) {
-        out.commands.push({ type: "seek", audioSec: toAudioSec(positionSec, state.loaded.media) });
-      }
-      return { ...state, positionSec, trackEnded: false };
+      const loaded = loadedSlotOf(state);
+      if (!loaded) return { ...state, positionSec };
+      out.commands.push({ type: "seek", audioSec: toAudioSec(positionSec, loaded.track.media) });
+      return { ...withLoaded(state, loaded, { trackEnded: false }), positionSec };
     }
     case "setVolume": {
       const volume = Math.max(0, Math.min(100, input.volume));
@@ -677,36 +762,21 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
       out.commands.push({ type: "setChannelSwap", enabled: input.enabled });
       return { ...state, settings: { ...state.settings, channelSwap: input.enabled } };
     case "setAbPoint": {
-      const points = { ...state.abRepeat, [input.point]: input.positionSec };
+      const loaded = loadedSlotOf(state);
+      if (!loaded) return state;
+      const points = { ...loaded.abRepeat, [input.point]: input.positionSec };
       const abRepeat =
         points.a !== null && points.b !== null && points.a > points.b
           ? { a: points.b, b: points.a }
           : points;
-      return { ...state, abRepeat };
+      return withLoaded(state, loaded, { abRepeat });
     }
-    case "clearAb":
-      return { ...state, abRepeat: NO_AB };
-    case "retry": {
-      if (state.status !== "error") return state;
-      const retrying = { ...state, error: null, consecutiveFailures: 0 };
-      if (state.pending) {
-        const entry = findEntry(state.queue, state.pending.entryId);
-        if (entry?.kind !== "track") return state;
-        return requestPreparation(
-          { ...retrying, status: "loading", pending: { ...state.pending, autoplay: true } },
-          out,
-          entry.workId,
-        );
-      }
-      if (!state.loaded) return state;
-      return loadTrack(
-        { ...retrying, engineReady: false },
-        out,
-        state.loaded,
-        state.positionSec,
-        true,
-      );
+    case "clearAb": {
+      const loaded = loadedSlotOf(state);
+      return loaded ? withLoaded(state, loaded, { abRepeat: NO_AB }) : state;
     }
+    case "retry":
+      return state.status === "error" ? retry(state, out) : state;
     case "dismissError":
       if (state.status !== "error") return state;
       return {
@@ -714,7 +784,7 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
         status: "paused",
         error: null,
         consecutiveFailures: 0,
-        pending: null,
+        slot: state.slot.kind === "waiting" ? EMPTY_SLOT : state.slot,
       };
     case "tick":
       if (state.status === "playing") checkpoint(state, out, "interval");
@@ -723,51 +793,48 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
       checkpoint(state, out, input.reason);
       return state;
     case "audioPlaying": {
-      if (!state.loaded || state.pending) return state;
+      const loaded = loadedSlotOf(state);
+      if (!loaded) return state;
       const playing: PlaybackState = {
         ...state,
         status: "playing",
         error: null,
         consecutiveFailures: 0,
       };
-      if (!state.trackEnded) return playing;
-      out.commands.push({ type: "seek", audioSec: mediaStart(state.loaded.media) });
-      return { ...playing, trackEnded: false, positionSec: 0 };
+      if (!loaded.trackEnded) return playing;
+      out.commands.push({ type: "seek", audioSec: mediaStart(loaded.track.media) });
+      return { ...withLoaded(playing, loaded, { trackEnded: false }), positionSec: 0 };
     }
-    case "audioPaused":
-      if (
-        !state.loaded ||
-        state.pending ||
-        state.trackEnded ||
-        state.status === "ended" ||
-        state.status === "error"
-      ) {
+    case "audioPaused": {
+      const loaded = loadedSlotOf(state);
+      if (!loaded || loaded.trackEnded || state.status === "ended" || state.status === "error") {
         return state;
       }
       checkpoint(state, out, "pause");
       return { ...state, status: "paused" };
-    case "audioReady":
-      return state.loaded && !state.engineReady ? { ...state, engineReady: true } : state;
+    }
+    case "audioReady": {
+      const loaded = loadedSlotOf(state);
+      return loaded && !loaded.engineReady
+        ? withLoaded(state, loaded, { engineReady: true })
+        : state;
+    }
     case "audioTimeChanged":
       return reduceAudioTime(state, out, input.audioSec);
-    case "audioDurationChanged":
-      if (!state.loaded) return state;
-      return {
-        ...state,
-        fileDurationSec: input.durationSec,
-        durationSec: mediaDurationSec(state.loaded.media, input.durationSec),
-      };
+    case "audioDurationChanged": {
+      const loaded = loadedSlotOf(state);
+      return loaded ? withLoaded(state, loaded, { fileDurationSec: input.durationSec }) : state;
+    }
     case "audioEnded":
       return finishTrack(state, out, false);
     case "audioFailed":
       return reduceFailure(state, out, input.error);
     case "engineReleased":
+      if (state.slot.kind !== "loaded") return state;
       return {
         ...state,
-        loaded: null,
-        engineReady: false,
-        trackEnded: false,
-        fileDurationSec: null,
+        slot: EMPTY_SLOT,
+        status: isActiveStatus(state.status) ? "paused" : state.status,
       };
     case "workPrepared": {
       const current = state.preparations[input.work.id];
@@ -781,26 +848,19 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
     case "workPrepareFailed": {
       const current = state.preparations[input.workId];
       if (current?.status !== "pending" || current.requestId !== input.requestId) return state;
-      if (input.reason === "unavailable") {
-        const settled = {
-          ...state,
-          preparations: {
-            ...state.preparations,
-            [input.workId]: { status: "unavailable" as const },
-          },
-        };
-        return onPreparationSettled(settled, out, input.workId);
-      }
-      const cleared = {
+      const settled = {
         ...state,
-        preparations: Object.fromEntries(
-          Object.entries(state.preparations).filter(([workId]) => workId !== input.workId),
-        ),
+        preparations: {
+          ...state.preparations,
+          [input.workId]: { status: input.reason === "unavailable" ? "unavailable" : "failed" },
+        } satisfies Preparations,
       };
-      const pendingEntry = state.pending && findEntry(state.queue, state.pending.entryId);
-      if (pendingEntry?.kind !== "track" || pendingEntry.workId !== input.workId) return cleared;
+      if (input.reason === "unavailable") return onPreparationSettled(settled, out, input.workId);
+      const slot = state.slot;
+      const waitingEntry = slot.kind === "waiting" ? findEntry(state.queue, slot.entryId) : null;
+      if (waitingEntry?.kind !== "track" || waitingEntry.workId !== input.workId) return settled;
       return {
-        ...cleared,
+        ...settled,
         status: "error",
         error: { kind: "preparation", message: input.message },
       };
@@ -812,30 +872,46 @@ function prunePreparations(state: PlaybackState): PlaybackState {
   const workIds = new Set(
     state.queue.entries.flatMap((entry) => (entry.kind === "track" ? [entry.workId] : [])),
   );
-  const keys = Object.keys(state.preparations);
-  if (keys.every((workId) => workIds.has(workId))) return state;
+  if (Object.keys(state.preparations).every((workId) => workIds.has(workId))) return state;
   const preparations = Object.fromEntries(
     Object.entries(state.preparations).filter(([workId]) => workIds.has(workId)),
   );
   return { ...state, preparations };
 }
 
-/** 鳴らしている間に、次に鳴らす項目の作品を先回りで準備する */
+/** 鳴らしている間に、次に鳴らす項目の作品を先回りで準備する。通信エラーだった作品は頼み直さない */
 function prefetchUpcoming(state: PlaybackState, out: Out): PlaybackState {
-  if (!state.loaded || state.pending) return state;
-  const next = upcoming(state.queue).find(
-    (entry) => resolveEntry(entry, state.preparations).kind !== "unplayable",
-  );
-  if (next?.kind !== "track" || resolveEntry(next, state.preparations).kind !== "unprepared") {
-    return state;
+  if (state.slot.kind !== "loaded") return state;
+  for (const entry of upcoming(state.queue)) {
+    const resolution = resolveEntry(entry, state.preparations);
+    if (resolution.kind === "unplayable") continue;
+    if (resolution.kind !== "unprepared" || resolution.failed || entry.kind !== "track") {
+      return state;
+    }
+    return requestPreparation(state, out, entry.workId);
   }
-  return requestPreparation(state, out, next.workId);
+  return state;
+}
+
+function slotEntryId(slot: EngineSlot): EntryId | null {
+  if (slot.kind === "loaded") return slot.track.entry.id;
+  return slot.kind === "waiting" ? slot.entryId : null;
+}
+
+/** キュー・現在位置・準備の結果・載っているトラックのどれかが変わったか（位置だけの更新では false） */
+function changesQueueContext(before: PlaybackState, after: PlaybackState): boolean {
+  return (
+    before.queue !== after.queue ||
+    before.preparations !== after.preparations ||
+    before.slot.kind !== after.slot.kind ||
+    slotEntryId(before.slot) !== slotEntryId(after.slot)
+  );
 }
 
 export function transition(state: PlaybackState, input: PlaybackInput): PlaybackTransition {
   const out: Out = { commands: [], events: [] };
   let next = reduce(state, input, out);
-  if (next !== state) {
+  if (changesQueueContext(state, next)) {
     if (state.queue.cursorId !== null && next.queue.cursorId !== state.queue.cursorId) {
       next = { ...next, nextInsertAnchor: null };
     }

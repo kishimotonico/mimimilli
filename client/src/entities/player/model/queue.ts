@@ -1,6 +1,5 @@
 import {
   expandWholeWork,
-  selectDefaultVariant,
   type WholeMark,
   type WholeVia,
   type Work,
@@ -215,21 +214,16 @@ export function planWholeWork(
   start: WholeWorkStart,
   options: { groupId: string; via: WholeVia; newId: () => EntryId },
 ): WholeWorkPlan | null {
-  const defaultVariantId =
-    selectDefaultVariant(work.variants, work.defaultVariantId)?.id ?? undefined;
   const resume = start.kind === "resume" ? work.resume : null;
   const startTrackId =
     start.kind === "track" ? start.trackId : start.kind === "resume" ? resume?.trackId : undefined;
   const startVariantId =
     startTrackId === undefined ? null : variantIdContaining(work, startTrackId);
   const resumeHolds = resume !== null && startVariantId === resume.variantId;
+  if (start.kind === "track" && startVariantId === null) return null;
+  // 既定の構成は expandWholeWork が選ぶ
   const variantId =
-    start.kind === "track"
-      ? (startVariantId ?? undefined)
-      : resumeHolds
-        ? startVariantId
-        : defaultVariantId;
-  if (variantId === undefined) return null;
+    start.kind === "track" || resumeHolds ? (startVariantId ?? undefined) : undefined;
   const entries = expandWholeWork(work, {
     groupId: options.groupId,
     via: options.via,
