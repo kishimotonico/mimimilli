@@ -172,7 +172,6 @@ export type PlaybackInput =
   | { type: "audioDurationChanged"; durationSec: number }
   | { type: "audioEnded" }
   | { type: "audioFailed"; error: AudioEngineError }
-  | { type: "engineReleased" }
   | { type: "workPrepared"; requestId: number; work: PreparedWork }
   /** 作品のトラック・構成が変わった。準備の結果を捨て、次に要るときに準備し直す */
   | { type: "workChanged"; workId: string }
@@ -393,13 +392,6 @@ function upcoming(queue: Queue): QueueEntry[] {
 export function hasNextEntry(state: PlaybackState): boolean {
   return upcoming(state.queue).some(
     (entry) => resolveEntry(entry, state.preparations).kind !== "unplayable",
-  );
-}
-
-/** 現在の項目より前に項目があるか */
-export function hasPreviousEntry(state: PlaybackState): boolean {
-  return (
-    state.queue.cursorId !== null && entriesBefore(state.queue, state.queue.cursorId).length > 0
   );
 }
 
@@ -860,14 +852,6 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
       return finishTrack(state, out, false);
     case "audioFailed":
       return reduceFailure(state, out, input.error);
-    case "engineReleased":
-      if (state.slot.kind !== "loaded") return state;
-      return {
-        ...state,
-        slot: EMPTY_SLOT,
-        status: isActiveStatus(state.status) ? "paused" : state.status,
-        positionSec: state.slot.trackEnded ? 0 : state.positionSec,
-      };
     case "workPrepared": {
       const current = state.preparations[input.work.id];
       if (current?.status !== "pending" || current.requestId !== input.requestId) return state;
