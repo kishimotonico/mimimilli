@@ -77,6 +77,8 @@ test("smoke の支えのファイルは test にも効き、client の related �
   }
   assert.equal(affectsKind("client/tests/smoke/harness/popover-menu.tsx", "test"), false);
   assert.equal(affectsKind("client/tests/smoke-support/smokeLock.test.ts", "test"), false);
+  assert.equal(affectsKind("client/vite.smoke.config.ts", "test"), false);
+  assert.equal(affectsKind("client/vite.smoke.config.ts", "smoke"), true);
 });
 
 test("scripts/lib は test と smoke の両方に効き、直下の起動スクリプトと *.test.mjs は効かない", () => {

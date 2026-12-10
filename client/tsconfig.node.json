@@ -6,5 +6,10 @@
     "types": ["node", "vitest"],
     "tsBuildInfoFile": "./node_modules/.cache/tsc/node.tsbuildinfo"
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "vitest.smoke-support.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "vite.smoke.config.ts",
+    "vitest.config.ts",
+    "vitest.smoke-support.config.ts"
+  ]
 }

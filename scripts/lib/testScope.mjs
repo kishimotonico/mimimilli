@@ -16,13 +16,14 @@ export function isIgnoredPath(file) {
 }
 
 /**
- * pnpm test:smoke だけに効くパス: smoke の spec、harness、smoke の支えの単体テスト。
+ * pnpm test:smoke だけに効くパス: smoke の spec、harness、smoke のビルド設定、smoke の支えの単体テスト。
  * smoke/ のそれ以外（支えのファイル）は client/tests/unit のテストも import するので、test にも効く。
  */
 export function isSmokeOnlyPath(file) {
   return (
     /^client\/tests\/smoke\/.+\.smoke\.spec\.ts$/.test(file) ||
     file.startsWith("client/tests/smoke/harness/") ||
+    file === "client/vite.smoke.config.ts" ||
     file.startsWith("client/tests/smoke-support/")
   );
 }
