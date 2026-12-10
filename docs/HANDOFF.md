@@ -41,7 +41,7 @@ pnpm test:server
 pnpm test:client
 pnpm test:smoke          # Playwright スモークテスト（roleベースの動作確認）。通過済みの扱いと --force は pnpm test と同じ。spec 名などの引数を付ける・--ui・watch のときは、記録と検証のロックは使わない（--ui と watch以外は smoke のロックは取る）
 # 記録を介さない生のコマンドは test:run・test:smoke:run（CI はこちら）。仕組みは scripts/verify.mjs・scripts/lib/verifyRecord.mjs のコメントが正
-# smokeテストは本番ビルド（client/dist-smoke。globalSetup が毎回ビルドする。ADR-0050）を、worker ごとに MIMIMILLI_MOCK_SCENARIO=new-work（spec で test.use({ fixtureScenario }) すると変更可）の Bun サーバーが静的配信する。Vite の dev サーバーは立てない。
+# smokeテストは本番ビルド（client/dist-smoke。globalSetup が毎回ビルドする。ADR-0050）を、worker ごとに MIMIMILLI_MOCK_SCENARIO=new-work（spec で test.use({ fixtureScenario }) すると変更可）の Bun サーバーが静的配信する。`--ui`・watch では src の変更が自動でビルドし直され、再実行で反映される。
 # ポートは起動時にOSから空きを確保する（Bun は PORT=0 で bind して起動ログから読む）。常駐 dev server や他 worktree の smoke と衝突しない。本番ビルドなので StrictMode と DEV 限定の検査は smoke では効かない
 
 # fixture シナリオ

@@ -26,4 +26,4 @@ smokeのwebServer readinessを、HTTPプローブ（`url`）からログ行待�
 
 - readinessの根拠が「HTTP応答の確認」から「起動完了ログ行の出現」へ弱まる。ログ行が出た直後にポートがまだ受け付け不可という理論上の窓は残るが、実運用上の待ち時間は解消される
 - `reuseExistingServer` はwaitモードのコードパス上参照されないため、両webServerエントリから削除した
-- ポート衝突時の失敗を明示化するため、Vite側は既存の `--strictPort` を維持し、Bun側はbind失敗時に例外で即終了することを実測で確認した
+- ポート衝突時の失敗を明示化するため、Vite側は既存の `--strictPort` を維持し（smokeのVite側は[ADR-0050](0050-smoke-on-production-build.md)で無くなった）、Bun側はbind失敗時に例外で即終了することを実測で確認した
