@@ -14,6 +14,7 @@ import type { WorkListItem } from "@mimimilli/shared";
 import { openWorkInFilesAtom } from "../../../entities/file-system/model/navigationAtoms";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
+import { EnqueueMenuItems } from "../../../shared/ui/menu/EnqueueMenuItems";
 import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
 import {
   MenuPopup,
@@ -157,22 +158,7 @@ function DesktopWorkContextMenu({
                   </Menu.Item>
                 )}
                 <MotionSubMenu label="キューに追加" disabled={noneEnqueueable}>
-                  <Menu.Item
-                    value="play-next"
-                    valueText="次に再生"
-                    onSelect={() => enqueueTargets("next")}
-                    className={menuItemClass()}
-                  >
-                    <span className={MENU_LABEL_CLASS}>次に再生</span>
-                  </Menu.Item>
-                  <Menu.Item
-                    value="add-end"
-                    valueText="末尾に追加"
-                    onSelect={() => enqueueTargets("end")}
-                    className={menuItemClass()}
-                  >
-                    <span className={MENU_LABEL_CLASS}>末尾に追加</span>
-                  </Menu.Item>
+                  <EnqueueMenuItems onEnqueue={enqueueTargets} />
                 </MotionSubMenu>
                 <Menu.Item
                   value="bookmark"

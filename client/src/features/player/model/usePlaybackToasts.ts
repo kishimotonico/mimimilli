@@ -4,7 +4,7 @@ import { useLatest } from "../../../shared/lib/useLatest";
 import { useToast } from "../../../shared/ui/useToast";
 
 export function formatSkippedTrackToast(trackTitle: string): string {
-  return `「${trackTitle}」を読み込めなかったためスキップしました`;
+  return `「${trackTitle}」を読み込めなかったため飛ばしました`;
 }
 
 export function formatUnplayableSkippedToast(count: number): string {

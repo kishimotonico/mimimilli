@@ -9,7 +9,7 @@ import {
   savePlayQueuePosition,
   type PlayQueueStorage,
 } from "../../src/entities/player/model/playQueueStorage";
-import { createTestPlaybackService, startPlayback } from "../helpers/playbackService";
+import { createTestPlaybackService, enqueueWork, startPlayback } from "../helpers/playbackService";
 import { queueWork, singleEntry, wholeEntries } from "../helpers/playQueueFixtures";
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -125,10 +125,11 @@ describe("persistPlayQueueOnChange", () => {
     storage.writes.filter((written) => written === key).length;
 
   it("列が変わったときだけ列を書き、位置が進むだけでは書かない", async () => {
-    const { service, engine, storage } = await playing();
+    const playback = await playing();
+    const { service, engine, storage } = playback;
     engine().callbacks.onTimeUpdate(3);
     expect(keyWrites(storage, PLAY_QUEUE_LIST_KEY)).toBe(0);
-    service.enqueue(wholeEntries(2, 1), "end");
+    await enqueueWork(playback, queueWork(2, 1));
     expect(keyWrites(storage, PLAY_QUEUE_LIST_KEY)).toBe(1);
     service.setRepeat("queue");
     expect(keyWrites(storage, PLAY_QUEUE_LIST_KEY)).toBe(2);
@@ -175,9 +176,10 @@ describe("persistPlayQueueOnChange", () => {
   });
 
   it("列が空になったら両キーを消す", async () => {
-    const { service, engine, storage } = await playing();
+    const playback = await playing();
+    const { service, engine, storage } = playback;
     engine().callbacks.onTimeUpdate(1);
-    service.enqueue(wholeEntries(2, 1), "end");
+    await enqueueWork(playback, queueWork(2, 1));
     expect(storage.data.size).toBe(2);
     service.stop();
     service.remove(service.getState().queue.entries.map((entry) => entry.id));
@@ -185,11 +187,25 @@ describe("persistPlayQueueOnChange", () => {
   });
 
   it("止めたあとは書かない", async () => {
-    const { service, engine, storage, stop } = await playing();
+    const playback = await playing();
+    const { engine, storage, stop } = playback;
     stop();
-    service.enqueue(wholeEntries(2, 1), "end");
+    await enqueueWork(playback, queueWork(2, 1));
     engine().callbacks.onTimeUpdate(9);
     expect(storage.writes).toEqual([]);
+  });
+
+  it("最後まで聴き終えたキューは、秒を0にして保存する", async () => {
+    const { service, engine, storage } = await playing();
+    engine().callbacks.onTimeUpdate(9);
+    engine().callbacks.onEnded();
+    service.next();
+    engine().callbacks.onEnded();
+    expect(service.getState().status).toBe("ended");
+    expect(JSON.parse(storage.data.get(PLAY_QUEUE_POSITION_KEY)!)).toMatchObject({
+      cursorId: service.getState().queue.cursorId,
+      positionSec: 0,
+    });
   });
 });
 

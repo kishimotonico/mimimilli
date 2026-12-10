@@ -1,6 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
 import type { ResolvedTrack } from "@mimimilli/shared";
-import { Menu } from "@ark-ui/react/menu";
 import { I } from "../../../shared/ui/Icon";
 import {
   MenuPopup,
@@ -9,7 +8,7 @@ import {
   MotionMenuTrigger,
   useMotionMenu,
 } from "../../../shared/ui/menu/MotionMenu";
-import { MENU_LABEL_CLASS, menuItemClass } from "../../../shared/ui/menu/menuStyles";
+import { EnqueueMenuItems } from "../../../shared/ui/menu/EnqueueMenuItems";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { formatTime } from "../../../shared/lib/format";
 import { formatTrackDuration, trackDurationAriaLabel } from "../../../shared/lib/trackDuration";
@@ -21,29 +20,6 @@ import {
 } from "../../../shared/lib/gridNavigation";
 
 const MORE_TEXT = "その他の操作";
-
-function TrackMenuItems({ onEnqueue }: { onEnqueue: (at: "next" | "end") => void }) {
-  return (
-    <>
-      <Menu.Item
-        value="play-next"
-        valueText="次に再生"
-        onSelect={() => onEnqueue("next")}
-        className={menuItemClass()}
-      >
-        <span className={MENU_LABEL_CLASS}>次に再生</span>
-      </Menu.Item>
-      <Menu.Item
-        value="add-end"
-        valueText="末尾に追加"
-        onSelect={() => onEnqueue("end")}
-        className={menuItemClass()}
-      >
-        <span className={MENU_LABEL_CLASS}>末尾に追加</span>
-      </Menu.Item>
-    </>
-  );
-}
 
 /** トラック行の …。行のボタンの中には置けないので、行の右端に重ねる */
 function TrackMoreMenu({ onEnqueue }: { onEnqueue: (at: "next" | "end") => void }) {
@@ -63,7 +39,7 @@ function TrackMoreMenu({ onEnqueue }: { onEnqueue: (at: "next" | "end") => void 
         </WithTooltip>
       </MotionMenuTrigger>
       <MenuPopup aria-label={MORE_TEXT}>
-        <TrackMenuItems onEnqueue={onEnqueue} />
+        <EnqueueMenuItems onEnqueue={onEnqueue} />
       </MenuPopup>
     </MotionMenuRoot>
   );
@@ -135,7 +111,7 @@ export function WorkTrackList({
         }
         menu={
           <MenuPopup aria-label="トラック">
-            <TrackMenuItems
+            <EnqueueMenuItems
               onEnqueue={(at) => contextTrackId !== null && onEnqueue(contextTrackId, at)}
             />
           </MenuPopup>

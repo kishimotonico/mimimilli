@@ -4,7 +4,6 @@ import {
   appendEntries,
   emptyQueue,
   entryIdsAfterCursor,
-  headingRunOf,
   headingRuns,
   insertNext,
   moveEntries,
@@ -114,7 +113,6 @@ describe("並べ替え", () => {
       { workId: null, folder: "dir", entryIds: ["f-a", "f-b"] },
       { workId: null, folder: "other", entryIds: ["f-c"] },
     ]);
-    expect(headingRunOf(interrupted, "w1t2")).toEqual(["w1t1", "w1t2"]);
   });
 });
 

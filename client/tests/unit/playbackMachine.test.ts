@@ -8,7 +8,7 @@ import {
   type PlaybackInput,
   type PlaybackState,
 } from "../../src/entities/player/model/playbackMachine";
-import { isEntryUnplayable } from "../../src/entities/player/model/entryResolution";
+import { resolveEntry } from "../../src/entities/player/model/entryResolution";
 import type { QueueEntry, RepeatMode } from "../../src/entities/player/model/queue";
 import { fileEntry, queueWork, singleEntry, wholeEntries } from "../helpers/playQueueFixtures";
 
@@ -90,9 +90,16 @@ describe("鳴らし始める", () => {
       });
       expect(added.state.status).toBe("paused");
       expect(added.state.queue.cursorId).toBe("w1t0");
-      expect(added.commands).toEqual([]);
-      const started = run(added.state, { type: "play" });
-      expect(started.commands).toEqual([{ type: "prepareWork", workId: "work-1", requestId: 1 }]);
+      expect(added.commands).toEqual([{ type: "prepareWork", workId: "work-1", requestId: 1 }]);
+      const prepared = run(added.state, {
+        type: "workPrepared",
+        requestId: 1,
+        work: queueWork(1, 2),
+      });
+      expect(prepared.state.status).toBe("paused");
+      expect(durationOf(prepared.state)).toBe(10);
+      const started = run(prepared.state, { type: "play" });
+      expect(loads(started.commands)).toHaveLength(1);
       expect(started.state.status).toBe("loading");
     }
   });
@@ -221,12 +228,9 @@ describe("エラー", () => {
     });
     expect(loadedEntryId(result.commands)).toBe("s1t1");
     expect(result.state.consecutiveFailures).toBe(1);
-    expect(entries.map((entry) => isEntryUnplayable(entry, result.state.preparations))).toEqual([
-      false,
-      true,
-      true,
-      false,
-    ]);
+    expect(
+      entries.map((entry) => resolveEntry(entry, result.state.preparations).kind === "unplayable"),
+    ).toEqual([false, true, true, false]);
   });
 
   it("準備済みの作品に無いトラックも再生できない項目として飛ばす", () => {
@@ -571,9 +575,34 @@ describe("キューの編集と再生", () => {
     expect(restored.state.status).toBe("paused");
     expect(restored.state.queue).toBe(state.queue);
     expect(restored.state.positionSec).toBe(6);
-    expect(restored.commands).toEqual([]);
+    expect(restored.commands).toEqual([{ type: "prepareWork", workId: "work-1", requestId: 1 }]);
     expect(types(restored.events)).toEqual(["queueChanged"]);
     expect(restored.state.previousQueue).toBeNull();
+
+    const prepared = run(restored.state, {
+      type: "workPrepared",
+      requestId: 1,
+      work: queueWork(1, 3),
+    }).state;
+    expect(durationOf(prepared)).toBe(10);
+    expect(prepared.positionSec).toBe(6);
+  });
+
+  it("root の再設定で前のキューの控えを捨てる", () => {
+    const stopped = run(playing(), { type: "stop" }).state;
+    expect(stopped.previousQueue).not.toBeNull();
+    expect(run(stopped, { type: "forgetPrevious" }).state.previousQueue).toBeNull();
+  });
+
+  it("復元直後に現在の行を押すと、保存した秒から鳴る", () => {
+    const queue = { entries: wholeEntries(1, 2), cursorId: "w1t1", repeat: "off" as const };
+    const restored = run(
+      initialPlaybackState(),
+      { type: "restore", queue, positionSec: 12 },
+      { type: "workPrepared", requestId: 1, work: queueWork(1, 2) },
+    ).state;
+    const jumped = run(restored, { type: "jump", entryId: "w1t1" });
+    expect(loads(jumped.commands)[0]).toMatchObject({ audioSec: 12, autoplay: true });
   });
 
   it("置き換えた直前のキューを1段だけ覚える", () => {

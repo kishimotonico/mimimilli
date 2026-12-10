@@ -103,6 +103,16 @@ export async function startPlayback(playback: TestPlayback, works: readonly Work
   playback.engine().callbacks.onPlay();
 }
 
+/** 作品の詳細を work で答えるようにして、作品まるごとをキューへ入れる */
+export async function enqueueWork(
+  playback: TestPlayback,
+  work: Work,
+  at: "next" | "end" = "end",
+): Promise<void> {
+  playback.loadWorkDetail.mockResolvedValue(work);
+  await playback.service.enqueueWorks([work], at);
+}
+
 export function TestPlaybackProvider({
   service,
   children,

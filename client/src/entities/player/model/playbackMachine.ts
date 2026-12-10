@@ -84,7 +84,7 @@ export interface PlaybackState {
   error: PlaybackError | null;
   consecutiveFailures: number;
   settings: PlaybackSettings;
-  /** 「次に再生」で直前に入れた最後の項目。現在の項目が変わるか、キューを置き換えたら忘れる */
+  /** 「次に再生」で直前に入れた最後の項目。現在の項目が変わるか、並べ替えるか、キューを置き換えたら忘れる */
   nextInsertAnchor: EntryId | null;
   /** 置き換え・停止の直前のキュー。「前のキューに戻す」で戻す */
   previousQueue: SavedQueue | null;
@@ -151,6 +151,7 @@ export type PlaybackInput =
   | { type: "removeAfterCursor" }
   | { type: "removeUnplayable" }
   | { type: "stop" }
+  | { type: "forgetPrevious" }
   | { type: "jump"; entryId: EntryId }
   | { type: "next" }
   | { type: "previous" }
@@ -247,12 +248,6 @@ export function durationOf(state: PlaybackState): number | null {
   if (!entry) return null;
   const resolution = resolveEntry(entry, state.preparations);
   return resolution.kind === "ready" ? mediaDurationSec(resolution.track.media, null) : null;
-}
-
-/** 今の engine の位置を続きからとして書いてよいか。読み込み前・終端に達した後は書かない */
-export function canCheckpoint(state: PlaybackState): boolean {
-  const loaded = loadedSlotOf(state);
-  return loaded !== null && loaded.engineReady && !loaded.trackEnded;
 }
 
 function checkpoint(state: PlaybackState, out: Out, reason: CheckpointReason): void {
@@ -435,6 +430,19 @@ function parkAt(state: PlaybackState, out: Out, queue: Queue, positionSec: numbe
     error: null,
     consecutiveFailures: 0,
   };
+}
+
+/** 一時停止で待ち、現在の項目が作品のトラックなら、バーに長さと秒が出るよう作品を準備しておく */
+function parkAndPrepare(
+  state: PlaybackState,
+  out: Out,
+  queue: Queue,
+  positionSec: number,
+): PlaybackState {
+  const parked = parkAt(state, out, queue, positionSec);
+  const entry = findEntry(parked.queue, parked.queue.cursorId);
+  if (entry?.kind !== "track" || parked.preparations[entry.workId]) return parked;
+  return requestPreparation(parked, out, entry.workId);
 }
 
 /** 外から渡された列の現在位置を、列の中の項目（空なら null）に正す */
@@ -669,20 +677,18 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
     }
     case "restore": {
       const queue = normalizedQueue(input.queue);
-      const parked = parkAt(
+      return parkAndPrepare(
         { ...state, preparations: {} },
         out,
         queue,
         queue.cursorId === input.queue.cursorId ? input.positionSec : 0,
       );
-      const entry = findEntry(parked.queue, parked.queue.cursorId);
-      return entry?.kind === "track" ? requestPreparation(parked, out, entry.workId) : parked;
     }
     case "restorePrevious": {
       const previous = state.previousQueue;
       if (!previous) return state;
       checkpoint(state, out, "leave");
-      return parkAt(
+      return parkAndPrepare(
         { ...state, previousQueue: saved(state), preparations: {}, nextInsertAnchor: null },
         out,
         previous.queue,
@@ -697,7 +703,7 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
           ? insertNext(state.queue, input.entries, state.nextInsertAnchor)
           : { queue: appendEntries(state.queue, input.entries), anchor: state.nextInsertAnchor };
       const next = { ...state, queue: inserted.queue, nextInsertAnchor: inserted.anchor };
-      return wasEmpty ? parkAt(next, out, inserted.queue, 0) : next;
+      return wasEmpty ? parkAndPrepare(next, out, inserted.queue, 0) : next;
     }
     case "move": {
       const queue = moveEntries(state.queue, input.entryIds, input.beforeId);
@@ -730,9 +736,11 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
         0,
       );
     }
+    case "forgetPrevious":
+      return state.previousQueue ? { ...state, previousQueue: null } : state;
     case "jump": {
       if (!findEntry(state.queue, input.entryId)) return state;
-      if (input.entryId === state.queue.cursorId && state.slot.kind !== "empty") {
+      if (input.entryId === state.queue.cursorId) {
         return isActiveStatus(state.status) ? state : play(state, out);
       }
       checkpoint(state, out, "leave");
@@ -899,7 +907,10 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
         ...state,
         preparations: {
           ...state.preparations,
-          [input.workId]: { status: input.reason === "unavailable" ? "unavailable" : "failed" },
+          [input.workId]:
+            input.reason === "unavailable"
+              ? { status: "unavailable", cause: "notFound" }
+              : { status: "failed" },
         } satisfies Preparations,
       };
       if (input.reason === "unavailable") return onPreparationSettled(settled, out, input.workId);

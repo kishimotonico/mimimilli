@@ -76,7 +76,6 @@ export interface PlaybackService {
   /** 作品ページのトラック行。同じまとまりにあればそこへ移り、無ければ作品まるごとで置き換える */
   playTrackRow: (work: PlayableWork, trackId: string) => Promise<void>;
   playFiles: (files: readonly PlaybackFile[], startIndex: number) => void;
-  enqueue: (entries: readonly QueueEntry[], at: "next" | "end") => void;
   /**
    * 作品まるごとを渡した順にキューへ入れる。詳細（loadWorkDetail）は先に全部取り、取れてから1回で入れる。
    * 前に頼んだ入れ方が済むまで入れないので、取得の速さに関わらず押した順に並ぶ。取れなかった作品は飛ばし、最初の失敗を reject する
@@ -99,6 +98,8 @@ export interface PlaybackService {
   pause: () => void;
   togglePlay: () => void;
   stop: () => void;
+  /** root の再設定用。キューを空にし、「前のキューに戻す」の控えと取得待ちの追加も捨てる */
+  reset: () => void;
   next: () => void;
   previous: () => void;
   seek: (positionSec: number) => void;
@@ -279,6 +280,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
   }
 
   let enqueueChain: Promise<void> = Promise.resolve();
+  let enqueueEpoch = 0;
   let activeDetails = 0;
   const waitingDetails: (() => void)[] = [];
 
@@ -314,10 +316,11 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     at: "next" | "end",
   ): Promise<void> {
     const settled = Promise.allSettled(preparing);
+    const epoch = enqueueEpoch;
     const run = enqueueChain
       .then(() => settled)
       .then((results) => {
-        if (destroyed) return;
+        if (destroyed || epoch !== enqueueEpoch) return;
         const prepared = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
         dispatch({ type: "insert", entries: build(prepared), at });
         const failed = results.find((r) => r.status === "rejected");
@@ -351,7 +354,6 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       playRequests.invalidate();
       dispatch({ type: "replace", ...plan });
     },
-    enqueue: (entries, at) => dispatch({ type: "insert", entries, at }),
     enqueueWorks(works, at) {
       const playable = works.filter((work) => work.status === "ok");
       return enqueueInOrder(
@@ -403,6 +405,13 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       playRequests.invalidate();
       syncPosition();
       dispatch({ type: "stop" });
+    },
+    reset() {
+      enqueueEpoch += 1;
+      playRequests.invalidate();
+      syncPosition();
+      dispatch({ type: "stop" });
+      dispatch({ type: "forgetPrevious" });
     },
     next: () => dispatch({ type: "next" }),
     previous() {

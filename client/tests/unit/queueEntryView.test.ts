@@ -43,8 +43,10 @@ describe("キューの行の表示", () => {
   });
 
   it("再生できない理由を、作品が無いときとトラックが無いときで分ける", () => {
-    const unavailable: Preparations = { [work.id]: { status: "unavailable" } };
-    expect(queueEntryView(singleEntry(1, 0), null, unavailable).unplayable).toBe("unavailable");
+    for (const cause of ["notFound", "missing", "error"] as const) {
+      const unavailable: Preparations = { [work.id]: { status: "unavailable", cause } };
+      expect(queueEntryView(singleEntry(1, 0), null, unavailable).unplayable).toBe(cause);
+    }
 
     const ready: Preparations = { [work.id]: { status: "ready", work } };
     const missing = { ...singleEntry(1, 0), trackId: "00000000-0000-4000-8000-000000000000" };

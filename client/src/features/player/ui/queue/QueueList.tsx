@@ -325,7 +325,7 @@ function QueueRow({
           onPlayNext={() => onPlayNext(entry.id)}
           onRemove={() => onRemove([entry.id])}
           onOpenWorkPage={workId !== null ? () => onOpenWorkPage(workId) : null}
-          workPageDisabled={view.unplayable === "unavailable"}
+          workPageDisabled={view.unplayable === "notFound"}
         />
       </span>
     </div>

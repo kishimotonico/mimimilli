@@ -7,7 +7,7 @@ import { isTypingTarget } from "./shortcutTarget";
 /** 入力欄・リスト（isTypingTarget）に加えて、Space・矢印でネイティブに動く要素 */
 const NATIVE_ACTIVATION_SELECTOR = "button, a";
 
-/** 再生/一時停止・前後トラック・±10秒・ループ・速度・音量トリガーなど、常設プレイヤーの
+/** 再生/一時停止・前後トラック・±10秒・リピート・速度・音量トリガーなど、常設プレイヤーの
  *  操作ボタン。Space はここにフォーカスがあっても常にグローバルの再生/一時停止として扱う
  *  （Web標準のボタン活性化に任せると、ボタンごとに別々の意味でSpaceが反応してしまうため）。 */
 const PLAYER_CONTROL_SELECTOR = "[data-player-control]";

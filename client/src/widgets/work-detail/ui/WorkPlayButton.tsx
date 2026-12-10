@@ -10,6 +10,7 @@ import {
   MotionMenuTrigger,
   useMotionMenu,
 } from "../../../shared/ui/menu/MotionMenu";
+import { EnqueueMenuItems } from "../../../shared/ui/menu/EnqueueMenuItems";
 import {
   MENU_LABEL_CLASS,
   MENU_SEPARATOR_CLASS,
@@ -130,22 +131,7 @@ function PlayMenu({
             <Menu.Separator className={MENU_SEPARATOR_CLASS} />
           </>
         )}
-        <Menu.Item
-          value="play-next"
-          valueText="次に再生"
-          onSelect={() => onEnqueue("next")}
-          className={menuItemClass()}
-        >
-          <span className={MENU_LABEL_CLASS}>次に再生</span>
-        </Menu.Item>
-        <Menu.Item
-          value="add-end"
-          valueText="末尾に追加"
-          onSelect={() => onEnqueue("end")}
-          className={menuItemClass()}
-        >
-          <span className={MENU_LABEL_CLASS}>末尾に追加</span>
-        </Menu.Item>
+        <EnqueueMenuItems onEnqueue={onEnqueue} />
       </MenuPopup>
     </MotionMenuRoot>
   );

@@ -44,7 +44,7 @@ function renderAppWithSettings(
 ) {
   const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
-  const service = { ...createTestPlaybackService().service, stop: stopSpy };
+  const service = { ...createTestPlaybackService().service, reset: stopSpy };
 
   function Wrapper() {
     const client = useMemo(() => queryClient, []);

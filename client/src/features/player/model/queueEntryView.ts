@@ -2,14 +2,14 @@ import type { Work } from "@mimimilli/shared";
 import {
   resolveEntry,
   type Preparations,
-  type PreparedWork,
+  type UnavailableCause,
 } from "../../../entities/player/model/entryResolution";
 import type { QueueEntry } from "../../../entities/player/model/queue";
 
 /** 一覧の表示に使う作品の事実。詳細キャッシュに無ければ再生準備の結果を使う */
 export type QueueWorkFacts = Pick<Work, "id" | "variants"> & Partial<Pick<Work, "title" | "cover">>;
 
-export type UnplayableReason = "unavailable" | "missingTrack";
+export type UnplayableReason = UnavailableCause | "missingTrack";
 
 export interface QueueEntryView {
   title: string;
@@ -27,7 +27,7 @@ export function workFactsOf(
   const work = cached.get(workId);
   if (work) return work;
   const preparation = preparations[workId];
-  return preparation?.status === "ready" ? (preparation.work as PreparedWork) : null;
+  return preparation?.status === "ready" ? preparation.work : null;
 }
 
 export function queueEntryView(
@@ -39,11 +39,12 @@ export function queueEntryView(
     return { title: entry.label.title, number: null, durationSec: null, unplayable: null };
   }
   const resolution = resolveEntry(entry, preparations);
+  const preparation = preparations[entry.workId];
   const unplayable: UnplayableReason | null =
     resolution.kind !== "unplayable"
       ? null
-      : preparations[entry.workId]?.status === "unavailable"
-        ? "unavailable"
+      : preparation?.status === "unavailable"
+        ? preparation.cause
         : "missingTrack";
   for (const variant of facts?.variants ?? []) {
     const index = variant.tracks.findIndex((track) => track.id === entry.trackId);
@@ -55,7 +56,9 @@ export function queueEntryView(
 }
 
 export const UNPLAYABLE_TEXT: Record<UnplayableReason, string> = {
-  unavailable: "登録解除された作品",
+  notFound: "登録解除された作品",
+  missing: "作品のファイルが見つかりません",
+  error: "作品のメタデータを読み込めません",
   missingTrack: "作品にこのトラックがありません",
 };
 

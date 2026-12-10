@@ -1,6 +1,6 @@
 // Audio engine: HTML Audio 要素と Web Audio API の低レベル操作。
-// React に依存せず、usePlayer フックから useRef で保持して使う。
-// 副作用（再生状態・時刻）は callback で通知し、フック側で state/atom に反映する。
+// React に依存せず、再生サービスが保持して使う。
+// 副作用（再生状態・時刻）は callback で通知し、サービスが状態機械へ入力する。
 
 import type { AudioEngineError } from "../../../shared/model/audioEngineError";
 
@@ -15,7 +15,7 @@ export interface AudioEngineCallbacks {
   onTimeUpdate: (time: number) => void;
   /** ファイル全体長が判明した時点で発火する。登録トラックは DTO の durationSec を使うため無視する。 */
   onDurationChange: (duration: number) => void;
-  /** トラック再生終了時。自動送りするか、ループするかはフック側が判断する。 */
+  /** トラック再生終了時。次へ進むか、リピートするかは状態機械が決める。 */
   onEnded: () => void;
   onError: (error: AudioEngineError) => void;
 }

@@ -6,10 +6,11 @@ import { currentEntry } from "../../src/entities/player/model/queue";
 import type { RecordWrite } from "../../src/entities/player/model/recordPolicy";
 import {
   createTestPlaybackService,
+  enqueueWork,
   startPlayback,
   type TestPlayback,
 } from "../helpers/playbackService";
-import { queueWork, singleEntry, trackId, wholeEntries } from "../helpers/playQueueFixtures";
+import { queueWork, trackId, wholeEntries } from "../helpers/playQueueFixtures";
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -44,7 +45,7 @@ describe("再生サービス: 先回りの準備", () => {
     const playback = createTestPlaybackService();
     const { service } = playback;
     await startPlayback(playback, [queueWork(1, 2), queueWork(2, 1)]);
-    service.enqueue(wholeEntries(2, 1), "end");
+    await enqueueWork(playback, queueWork(2, 1));
     const engine = playback.engine();
     expect(preparedIds(playback)).toEqual(["work-1"]);
 
@@ -67,7 +68,7 @@ describe("再生サービス: 先回りの準備", () => {
   it("準備した作品の詳細が変わったら準備を捨て、頼み直す", async () => {
     const playback = createTestPlaybackService();
     await startPlayback(playback, [queueWork(1, 1), queueWork(2, 1)]);
-    playback.service.enqueue(wholeEntries(2, 1), "end");
+    await enqueueWork(playback, queueWork(2, 1));
     await settle();
     expect(playback.service.getState().preparations["work-2"]?.status).toBe("ready");
 
@@ -148,6 +149,21 @@ describe("再生サービス: キューへ追加", () => {
     expect(ids(playback)).toEqual([trackId(1, 0), trackId(2, 0), trackId(2, 1), trackId(3, 0)]);
     const added = playback.service.getState().queue.entries[1];
     expect(added?.kind === "track" && added.whole?.via).toBe("enqueue");
+  });
+
+  it("reset は前のキューの控えと取得待ちの追加を捨てる", async () => {
+    const playback = createTestPlaybackService();
+    await startPlayback(playback, [queueWork(1, 1)]);
+    const slow = deferred<Work>();
+    playback.loadWorkDetail.mockImplementation(() => slow.promise);
+    const pending = playback.service.enqueueWorks([{ id: "work-2", status: "ok" }], "end");
+
+    playback.service.reset();
+    slow.resolve(queueWork(2, 1));
+    await pending;
+    expect(playback.service.getState().queue.entries).toEqual([]);
+    playback.service.restorePrevious();
+    expect(playback.service.getState().queue.entries).toEqual([]);
   });
 
   it("取得の遅い作品を先に押しても、押した順に入る", async () => {
@@ -307,7 +323,7 @@ describe("再生サービス: 入力の列", () => {
     const playback = createTestPlaybackService();
     const pending = deferred<Work>();
     playback.prepareWork.mockImplementationOnce(() => pending.promise);
-    playback.service.enqueue(wholeEntries(1, 1), "end");
+    await enqueueWork(playback, queueWork(1, 1));
     playback.service.play();
 
     playback.service.destroy();
@@ -348,7 +364,10 @@ describe("再生サービス: 記録", () => {
     const { playback, writes } = recording();
     const { service } = playback;
     playback.prepareWork.mockResolvedValue(queueWork(1, 1));
-    service.enqueue([singleEntry(1, 0)], "end");
+    await service.enqueueTrack(
+      { workId: "work-1", trackId: trackId(1, 0), title: "t", workTitle: "w" },
+      "end",
+    );
     service.play();
     await settle();
     playback.engine().callbacks.onReady();

@@ -116,9 +116,14 @@ export function persistPlayQueueOnChange(
   function writePosition() {
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    const { queue, positionSec } = service.getState();
+    const { queue, positionSec, status } = service.getState();
     lastWrittenAt = now();
-    savePlayQueuePosition(queue.cursorId, positionSec, lastWrittenAt, storage);
+    savePlayQueuePosition(
+      queue.cursorId,
+      status === "ended" ? 0 : positionSec,
+      lastWrittenAt,
+      storage,
+    );
   }
 
   const unsubscribeState = service.subscribe((state, previous) => {

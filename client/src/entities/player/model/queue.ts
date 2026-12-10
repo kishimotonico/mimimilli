@@ -162,10 +162,6 @@ export function headingRuns(entries: readonly QueueEntry[]): HeadingRun[] {
   return runs;
 }
 
-export function headingRunOf(entries: readonly QueueEntry[], entryId: EntryId): EntryId[] {
-  return headingRuns(entries).find((run) => run.entryIds.includes(entryId))?.entryIds ?? [];
-}
-
 /**
  * entryIds を外す。現在の項目を外したときは、残った項目のうち元の並びで後ろにある最初の項目
  * （wrap なら先頭へ回る）を現在位置にし、無ければ残った最後の項目にする。

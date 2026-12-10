@@ -5,11 +5,14 @@ import type { FileQueueEntry, QueueEntry, TrackQueueEntry } from "./queue";
 /** 再生準備の結果のうち、鳴らすのに使う作品の事実 */
 export type PreparedWork = Pick<Work, "id" | "status" | "variants">;
 
+/** notFound は作品が登録されていない。ほかは作品の状態 */
+export type UnavailableCause = "notFound" | Exclude<Work["status"], "ok">;
+
 export type WorkPreparation =
   | { status: "pending"; requestId: number }
   | { status: "ready"; work: PreparedWork }
   /** 作品が無い・再生できない。項目は灰色で残る */
-  | { status: "unavailable" }
+  | { status: "unavailable"; cause: UnavailableCause }
   /** 通信エラー。先回りでは頼み直さず、その項目へ移るか再試行したときに頼み直す */
   | { status: "failed" };
 
@@ -76,10 +79,6 @@ export function resolveEntry(entry: QueueEntry, preparations: Preparations): Ent
   return { kind: "unplayable" };
 }
 
-export function isEntryUnplayable(entry: QueueEntry, preparations: Preparations): boolean {
-  return resolveEntry(entry, preparations).kind === "unplayable";
-}
-
 /** 鳴らすのに使う事実（状態・構成・トラックの中身）が同じか */
 export function hasSamePlaybackFacts(a: PreparedWork, b: PreparedWork): boolean {
   if (a.status !== b.status || a.variants.length !== b.variants.length) return false;
@@ -103,7 +102,9 @@ export function hasSamePlaybackFacts(a: PreparedWork, b: PreparedWork): boolean 
 }
 
 export function preparationOf(work: PreparedWork): WorkPreparation {
-  return work.status === "ok" ? { status: "ready", work } : { status: "unavailable" };
+  return work.status === "ok"
+    ? { status: "ready", work }
+    : { status: "unavailable", cause: work.status };
 }
 
 function isSameTrack(a: LoadedTrack, b: LoadedTrack): boolean {
