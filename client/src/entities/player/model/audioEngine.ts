@@ -29,7 +29,6 @@ export interface AudioEngine {
     url: string,
     opts: {
       playbackRate: number;
-      startSec?: number;
       pendingSeekSec?: number;
       autoplay: boolean;
     },
@@ -209,8 +208,6 @@ export function createAudioEngine(
         if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
           seekAfterMetadata();
         }
-      } else if (opts.startSec !== undefined) {
-        audio.currentTime = opts.startSec;
       }
       // seekAfterMetadata より後に登録し、シーク適用後に ready を通知する。
       audio.addEventListener("loadedmetadata", notifyReady);

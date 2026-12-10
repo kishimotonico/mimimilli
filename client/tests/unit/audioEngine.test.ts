@@ -47,16 +47,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("HTMLAudio adapter contract", () => {
-  it("loadでURL・音量・速度・開始絶対秒をHTMLAudioへ反映する", () => {
+  it("loadでURL・音量・速度をHTMLAudioへ反映する", () => {
     const events = callbacks();
     const engine = createAudioEngine(75, events);
 
-    engine.load("/audio/work-1/voice.wav", { playbackRate: 1.25, startSec: 30, autoplay: true });
+    engine.load("/audio/work-1/voice.wav", { playbackRate: 1.25, autoplay: true });
 
     expect(audio.src).toBe("/audio/work-1/voice.wav");
     expect(audio.volume).toBe(0.75);
     expect(audio.playbackRate).toBe(1.25);
-    expect(audio.currentTime).toBe(30);
     expect(audio.play).toHaveBeenCalledOnce();
   });
 
@@ -64,9 +63,8 @@ describe("HTMLAudio adapter contract", () => {
     const events = callbacks();
     const engine = createAudioEngine(75, events);
 
-    engine.load("/audio/work-1/voice.wav", { playbackRate: 1, startSec: 30, autoplay: false });
+    engine.load("/audio/work-1/voice.wav", { playbackRate: 1, autoplay: false });
 
-    expect(audio.currentTime).toBe(30);
     expect(audio.play).not.toHaveBeenCalled();
   });
 
