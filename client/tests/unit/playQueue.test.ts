@@ -1,0 +1,207 @@
+import { describe, expect, it } from "vitest";
+import {
+  appendEntries,
+  emptyQueue,
+  entryIdsAfterCursor,
+  headingRunOf,
+  headingRuns,
+  insertNext,
+  moveEntries,
+  planWholeWork,
+  removeEntries,
+  trackRowTarget,
+  type Queue,
+  type QueueEntry,
+} from "../../src/entities/player/model/queue";
+import {
+  fileEntry,
+  queueWork,
+  singleEntry,
+  trackId,
+  variantId,
+  wholeEntries,
+} from "../helpers/playQueueFixtures";
+import { testUuid } from "../helpers/builders";
+
+function queue(entries: QueueEntry[], cursorId: string | null = entries[0]?.id ?? null): Queue {
+  return { entries, cursorId, repeat: "off" };
+}
+
+const ids = (q: Queue) => q.entries.map((entry) => entry.id);
+
+describe("キューへ足す", () => {
+  it("次に再生は現在の項目の直後に入り、続けて押すと押した順に並ぶ", () => {
+    const base = queue(wholeEntries(1, 3), "w1t0");
+    const first = insertNext(base, [singleEntry(2, 0)], null);
+    expect(ids(first.queue)).toEqual(["w1t0", "s2t0", "w1t1", "w1t2"]);
+    const second = insertNext(first.queue, wholeEntries(3, 2), first.anchor);
+    expect(ids(second.queue)).toEqual(["w1t0", "s2t0", "w3t0", "w3t1", "w1t1", "w1t2"]);
+    expect(second.anchor).toBe("w3t1");
+  });
+
+  it("覚えた場所が現在の項目より前なら、現在の項目の直後に入る", () => {
+    const base = queue(wholeEntries(1, 3), "w1t2");
+    const result = insertNext(base, [singleEntry(2, 0)], "w1t0");
+    expect(ids(result.queue)).toEqual(["w1t0", "w1t1", "w1t2", "s2t0"]);
+  });
+
+  it.each([
+    ["次に再生", (q: Queue, added: QueueEntry[]) => insertNext(q, added, null).queue],
+    ["末尾に追加", appendEntries],
+  ])("空のキューへの%sは先頭を現在位置にする", (_label, add) => {
+    const result = add(emptyQueue(), wholeEntries(1, 2));
+    expect(ids(result)).toEqual(["w1t0", "w1t1"]);
+    expect(result.cursorId).toBe("w1t0");
+  });
+
+  it("末尾に追加は列の最後に足し、現在位置は変えない", () => {
+    const result = appendEntries(queue(wholeEntries(1, 2), "w1t1"), [fileEntry("a.mp3")]);
+    expect(ids(result)).toEqual(["w1t0", "w1t1", "f-a.mp3"]);
+    expect(result.cursorId).toBe("w1t1");
+  });
+});
+
+describe("並べ替え", () => {
+  const entries = [...wholeEntries(1, 3), singleEntry(2, 0), ...wholeEntries(3, 2)];
+  it.each([
+    ["1行を前へ", ["w1t2"], "w1t0", ["w1t2", "w1t0", "w1t1", "s2t0", "w3t0", "w3t1"]],
+    ["1行を末尾へ", ["w1t0"], null, ["w1t1", "w1t2", "s2t0", "w3t0", "w3t1", "w1t0"]],
+    [
+      "見出し単位で前へ",
+      ["w3t0", "w3t1"],
+      "w1t0",
+      ["w3t0", "w3t1", "w1t0", "w1t1", "w1t2", "s2t0"],
+    ],
+    ["動かす行の中を落とし先にすると何もしない", ["w1t0", "w1t1"], "w1t1", ids(queue(entries))],
+  ] as const)("%s", (_label, moving, beforeId, expected) => {
+    const result = moveEntries(queue(entries), moving, beforeId);
+    expect(ids(result)).toEqual(expected);
+  });
+
+  it("動かしても印と現在位置は変わらない", () => {
+    const base = queue(entries, "w1t1");
+    const result = moveEntries(base, ["w1t2"], null);
+    expect(result.cursorId).toBe("w1t1");
+    expect(result.entries.find((entry) => entry.id === "w1t2")).toBe(entries[2]);
+  });
+
+  it("見出しは同じ作品が続くところでまとまり、割り込みのあと同じ作品がもう一度出る", () => {
+    const interrupted = [
+      ...wholeEntries(1, 1),
+      singleEntry(2, 0),
+      ...wholeEntries(1, 3).slice(1),
+      fileEntry("a"),
+      fileEntry("b"),
+    ];
+    expect(headingRuns(interrupted)).toEqual([
+      { workId: "work-1", entryIds: ["w1t0"] },
+      { workId: "work-2", entryIds: ["s2t0"] },
+      { workId: "work-1", entryIds: ["w1t1", "w1t2"] },
+      { workId: null, entryIds: ["f-a", "f-b"] },
+    ]);
+    expect(headingRunOf(interrupted, "w1t2")).toEqual(["w1t1", "w1t2"]);
+  });
+});
+
+describe("外す", () => {
+  const entries = wholeEntries(1, 4);
+  it.each([
+    ["現在の項目以外", "w1t1", ["w1t3"], false, "kept", "w1t1", ["w1t0", "w1t1", "w1t2"]],
+    ["現在の項目は次へ移る", "w1t1", ["w1t1", "w1t2"], false, "advanced", "w1t3", ["w1t0", "w1t3"]],
+    [
+      "最後の現在の項目は残った最後へ",
+      "w1t3",
+      ["w1t3"],
+      false,
+      "fellBack",
+      "w1t2",
+      ["w1t0", "w1t1", "w1t2"],
+    ],
+    [
+      "キュー全体のリピートなら先頭へ回る",
+      "w1t3",
+      ["w1t3"],
+      true,
+      "advanced",
+      "w1t0",
+      ["w1t0", "w1t1", "w1t2"],
+    ],
+    ["全部外すと空", "w1t0", ["w1t0", "w1t1", "w1t2", "w1t3"], false, "emptied", null, []],
+  ] as const)("%s", (_label, cursorId, removing, wrap, cursor, nextCursor, rest) => {
+    const result = removeEntries(queue(entries, cursorId), removing, wrap);
+    expect(result.cursor).toBe(cursor);
+    expect(result.queue.cursorId).toBe(nextCursor);
+    expect(ids(result.queue)).toEqual(rest);
+  });
+
+  it("この後を外すのは現在の項目より後ろ", () => {
+    expect(entryIdsAfterCursor(queue(entries, "w1t1"))).toEqual(["w1t2", "w1t3"]);
+  });
+});
+
+describe("作品ページのトラック行", () => {
+  const groupA = wholeEntries(1, 3, "gA");
+  const groupB = wholeEntries(1, 3, "gB").map((entry) => ({ ...entry, id: `b-${entry.id}` }));
+  it.each([
+    ["同じ作品のまるごとで同じ groupId にあれば移る", queue([...groupA], "w1t0"), 2, "w1t2"],
+    [
+      "割り込みのあとでも同じ groupId なら移る",
+      queue([groupA[0]!, singleEntry(2, 0), groupA[1]!], "w1t0"),
+      1,
+      "w1t1",
+    ],
+    [
+      "同じ作品の別の groupId の行には移らない",
+      queue([groupA[0]!, ...groupB.slice(1)], "w1t0"),
+      2,
+      null,
+    ],
+    ["現在が単独のトラックなら置き換える", queue([singleEntry(1, 0), ...groupA], "s1t0"), 1, null],
+    ["現在が別の作品なら置き換える", queue([...wholeEntries(2, 2), ...groupA], "w2t0"), 1, null],
+    ["空のキューなら置き換える", emptyQueue(), 0, null],
+  ] as const)("%s", (_label, q, trackIndex, expected) => {
+    expect(trackRowTarget(q, "work-1", trackId(1, trackIndex))).toBe(expected);
+  });
+});
+
+describe("planWholeWork", () => {
+  let n = 0;
+  const options = { groupId: "g", via: "work" as const, newId: () => `e${n++}` };
+  const otherVariant = testUuid(999);
+
+  it.each([
+    ["先頭から", queueWork(1, 3), { kind: "head" }, 0, 0],
+    ["トラック行から", queueWork(1, 3), { kind: "track", trackId: trackId(1, 2) }, 2, 0],
+    [
+      "続きから",
+      queueWork(1, 3, {
+        resume: { variantId: variantId(1), trackId: trackId(1, 1), offsetSec: 42 },
+      }),
+      { kind: "resume" },
+      1,
+      42,
+    ],
+    [
+      "たどれない続きからは先頭",
+      queueWork(1, 3, {
+        resume: { variantId: otherVariant, trackId: trackId(1, 1), offsetSec: 42 },
+      }),
+      { kind: "resume" },
+      0,
+      0,
+    ],
+  ] as const)("%s", (_label, work, start, cursorIndex, positionSec) => {
+    const plan = planWholeWork(work, start, options)!;
+    expect(plan.entries.map((entry) => entry.trackId)).toEqual([0, 1, 2].map((i) => trackId(1, i)));
+    expect(plan.entries.map((entry) => entry.whole?.final)).toEqual([false, false, true]);
+    expect(plan.cursorId).toBe(plan.entries[cursorIndex]!.id);
+    expect(plan.positionSec).toBe(positionSec);
+  });
+
+  it("トラックが無ければ null", () => {
+    expect(planWholeWork(queueWork(1, 0), { kind: "head" }, options)).toBeNull();
+    expect(
+      planWholeWork(queueWork(1, 2), { kind: "track", trackId: testUuid(5) }, options),
+    ).toBeNull();
+  });
+});
