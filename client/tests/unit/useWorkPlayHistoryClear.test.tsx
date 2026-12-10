@@ -13,7 +13,7 @@ import { providersWrapper } from "../helpers/render";
 afterEach(() => vi.restoreAllMocks());
 
 const resume = {
-  playlistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   offsetSec: 30,
 };

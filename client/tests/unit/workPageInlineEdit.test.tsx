@@ -20,7 +20,7 @@ import { SOURCE_MUTATION_TRANSPORT_MESSAGE } from "../../src/entities/work/sourc
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiError, apiResponse, mockApi, type ApiMock, type ApiRoutes } from "../helpers/api";
 import {
-  buildResolvedPlaylist,
+  buildResolvedVariant,
   buildSettings,
   buildTagPrefix,
   buildWork,
@@ -37,7 +37,7 @@ import { createTestQueryClient } from "../helpers/render";
 const official: UrlEntry = { label: "公式", url: "https://example.com/official" };
 
 function makeWork(): Work {
-  const playlist = buildResolvedPlaylist(1, ["track"]);
+  const variant = buildResolvedVariant(1, ["track"]);
   return buildWork({
     id: "w1",
     title: "元のタイトル",
@@ -45,8 +45,8 @@ function makeWork(): Work {
     tags: nts(["癒し", "cv/天音かなで"]),
     urls: [official],
     totalDurationSec: 60,
-    defaultPlaylistId: playlist.id,
-    playlists: [playlist],
+    defaultVariantId: variant.id,
+    variants: [variant],
   });
 }
 

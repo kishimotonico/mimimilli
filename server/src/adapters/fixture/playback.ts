@@ -7,7 +7,7 @@ import {
   workPlacementOf,
 } from "@mimimilli/shared";
 import type {
-  ResolvedPlaylist,
+  ResolvedVariant,
   ResolvedTrack,
   ResumeBody,
   Work,
@@ -16,7 +16,7 @@ import type {
   WorkSummary,
   WorkspacePath,
 } from "@mimimilli/shared";
-import { SEED_TRACK_NAMES, type FixtureCoverColumns, type SeedPlaylistSpec } from "./data.ts";
+import { SEED_TRACK_NAMES, type FixtureCoverColumns, type SeedVariantSpec } from "./data.ts";
 import { fixtureCoverFromColumns } from "./coverDto.ts";
 import type { FixtureWorkRecord } from "./data.ts";
 import type { FixtureState, PlaybackIds } from "./state.ts";
@@ -29,22 +29,22 @@ function splitDurationSec(totalDurationSec: number, trackCount: number, index: n
   return index === trackCount - 1 ? base + remainder : base;
 }
 
-/** 作品の playlist/track 数に対応する安定したIDを割り当てる（初回のみ生成しキャッシュ） */
+/** 作品の variant/track 数に対応する安定したIDを割り当てる（初回のみ生成しキャッシュ） */
 function ensurePlaybackIds(
   summary: WorkSummary,
-  specPlaylists: SeedPlaylistSpec[] | undefined,
+  specVariants: SeedVariantSpec[] | undefined,
   playbackIds: Map<string, PlaybackIds>,
 ): PlaybackIds {
   const cached = playbackIds.get(summary.id);
   if (cached) return cached;
 
-  const trackCounts = specPlaylists
-    ? specPlaylists.map((p) => p.tracks.length)
+  const trackCounts = specVariants
+    ? specVariants.map((p) => p.tracks.length)
     : summary.trackCount > 0
       ? [summary.trackCount]
       : [];
   const ids: PlaybackIds = {
-    playlists: trackCounts.map((count) => ({
+    variants: trackCounts.map((count) => ({
       id: crypto.randomUUID(),
       trackIds: Array.from({ length: count }, () => crypto.randomUUID()),
     })),
@@ -57,7 +57,7 @@ function buildWorkRecordFromState(state: FixtureState, record: FixtureWorkRecord
   return buildFullWork(
     composeWork(state, record),
     workPlacementOf(record.metaPath),
-    state.playlistSpecs.get(record.id),
+    state.variantSpecs.get(record.id),
     coverColumnsOf(state, record.id),
     state.resumes,
     state.playbackIds,
@@ -81,20 +81,20 @@ export function fixtureRelativePath(
 function buildFullWork(
   summary: WorkSummary,
   placement: WorkPlacement,
-  specPlaylists: SeedPlaylistSpec[] | undefined,
+  specVariants: SeedVariantSpec[] | undefined,
   coverColumns: FixtureCoverColumns,
   resumes: Map<string, ResumeBody>,
   playbackIds: Map<string, PlaybackIds>,
 ): WorkRecord {
-  const ids = ensurePlaybackIds(summary, specPlaylists, playbackIds);
+  const ids = ensurePlaybackIds(summary, specVariants, playbackIds);
   const namedTracks = SEED_TRACK_NAMES[summary.id];
 
-  const playlists: ResolvedPlaylist[] = specPlaylists
-    ? specPlaylists.map((spec, playlistIndex) => ({
-        id: ids.playlists[playlistIndex]!.id,
+  const variants: ResolvedVariant[] = specVariants
+    ? specVariants.map((spec, variantIndex) => ({
+        id: ids.variants[variantIndex]!.id,
         name: spec.name,
         tracks: spec.tracks.map((track, trackIndex) => ({
-          id: ids.playlists[playlistIndex]!.trackIds[trackIndex]!,
+          id: ids.variants[variantIndex]!.trackIds[trackIndex]!,
           title: track.title,
           file: track.file,
           start: track.start,
@@ -102,10 +102,10 @@ function buildFullWork(
           ...toTrackDurationFieldsFromSec(track.durationSec),
         })),
       }))
-    : ids.playlists.length > 0
+    : ids.variants.length > 0
       ? [
           {
-            id: ids.playlists[0]!.id,
+            id: ids.variants[0]!.id,
             name: "default",
             tracks: Array.from({ length: summary.trackCount }, (_, i) => {
               const durationSec =
@@ -113,7 +113,7 @@ function buildFullWork(
                   ? splitDurationSec(summary.totalDurationSec, summary.trackCount, i)
                   : null;
               return {
-                id: ids.playlists[0]!.trackIds[i]!,
+                id: ids.variants[0]!.trackIds[i]!,
                 title: namedTracks?.[i] ?? `Track ${i + 1}`,
                 file:
                   placement.kind === "audio-file"
@@ -140,17 +140,17 @@ function buildFullWork(
     cover,
     coverKind: coverFields.coverKind,
     coverImage: coverFields.coverImage,
-    defaultPlaylistId: playlists[0]?.id ?? null,
+    defaultVariantId: variants[0]?.id ?? null,
     createdAt: summary.addedAt,
-    playlists,
+    variants,
     resume: resume ?? null,
   };
 }
 
-/** 作品の全playlistから file が一致する最初のトラックを探す（audio locateMedia用） */
+/** 作品の全variantから file が一致する最初のトラックを探す（audio locateMedia用） */
 export function findTrackByFile(work: Work, relPath: string): ResolvedTrack | undefined {
-  for (const playlist of work.playlists) {
-    const track = playlist.tracks.find((t) => t.file === relPath);
+  for (const variant of work.variants) {
+    const track = variant.tracks.find((t) => t.file === relPath);
     if (track) return track;
   }
   return undefined;

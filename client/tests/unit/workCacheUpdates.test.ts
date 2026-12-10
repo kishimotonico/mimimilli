@@ -49,7 +49,7 @@ beforeEach(() => {
   mockApi({ "GET /api/scan/candidates": { scanCompleted: true, candidates: [] } });
 });
 
-const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const variantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 function makeWork(overrides: Partial<Work> = {}): Work {
   return {
@@ -70,9 +70,9 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     bookmarked: false,
     lastPlayedAt: null,
     dlsite: emptyDlsiteState(),
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     createdAt: null,
-    playlists: [],
+    variants: [],
     resume: null,
     ...overrides,
   };
@@ -215,7 +215,7 @@ describe("再生開始時の投影反映", () => {
 });
 
 describe("再開位置の保存の必須更新", () => {
-  const resume = { playlistId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 33 };
+  const resume = { variantId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 33 };
 
   it("詳細の resume だけを保存した値へ差し替え、何も無効化しない", () => {
     const queryClient = seededClient();
@@ -333,7 +333,7 @@ describe("最終再生の応答の順序", () => {
 describe("bookmark の必須更新", () => {
   it("詳細の bookmarked だけを書き換え、resume は触らない", async () => {
     const queryClient = seededClient();
-    const resume = { playlistId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 12 };
+    const resume = { variantId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 12 };
     queryClient.setQueryData(KEYS.detail1, makeWork({ resume }));
 
     await updateCachesAfterBookmark(queryClient, { workId: "w1", bookmarked: true });

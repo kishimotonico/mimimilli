@@ -8,7 +8,7 @@ export interface ResumeTrackRef {
 /** trackがWorkに属していない、またはoffsetSecがトラック区間外の場合に InvalidResumeError を投げる。 */
 export function validateResumeRequest(track: ResumeTrackRef | null, offsetSec: number): void {
   if (!track) {
-    throw new InvalidResumeError("resumeのPlaylistまたはTrackが作品に属していません");
+    throw new InvalidResumeError("resumeのVariantまたはTrackが作品に属していません");
   }
   if (offsetSec < 0 || (track.durationSec !== null && offsetSec > track.durationSec)) {
     throw new InvalidResumeError("resumeのoffsetSecがトラック区間外です");

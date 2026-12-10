@@ -25,7 +25,7 @@ function writeMeta(path: string, title: string, workId = WORK_ID): void {
         formatVersion: 1,
         id: workId,
         title,
-        playlists: [
+        variants: [
           {
             id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
             name: "default",
@@ -38,7 +38,7 @@ function writeMeta(path: string, title: string, workId = WORK_ID): void {
             ],
           },
         ],
-        defaultPlaylistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        defaultVariantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       },
       null,
       2,
@@ -61,7 +61,7 @@ test("重複Work IDはmimimilli.jsonを変更せず、catalog公開せずに全p
   const first = makeWork(root, "work-a", "A");
   const second = makeWork(root, "work-z", "Z");
   const duplicateLocalIdentity = JSON.parse(readFileSync(second, "utf-8"));
-  duplicateLocalIdentity.playlists.push(structuredClone(duplicateLocalIdentity.playlists[0]));
+  duplicateLocalIdentity.variants.push(structuredClone(duplicateLocalIdentity.variants[0]));
   writeFileSync(second, `${JSON.stringify(duplicateLocalIdentity, null, 2)}\n`);
   const before = [readFileSync(first, "utf-8"), readFileSync(second, "utf-8")];
   const adapter = directory.own(createTestRealAdapter({ database: { kind: "memory" } }));
@@ -429,7 +429,7 @@ test("同一ディレクトリの壊れたメタは従来どおり作品をerror
       formatVersion: 1,
       id: WORK_ID,
       title: 123,
-      playlists: [],
+      variants: [],
     })}
 `,
   );

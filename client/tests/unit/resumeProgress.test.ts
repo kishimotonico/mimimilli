@@ -6,7 +6,7 @@ import {
   resumeProgressBarWidth,
 } from "../../src/entities/work/resumeProgress";
 
-const playlistId = testUuid(1);
+const variantId = testUuid(1);
 const [t1, t2, t3] = [testUuid(11), testUuid(12), testUuid(13)];
 
 function makeWork(overrides: Parameters<typeof buildWork>[0] = {}): Work {
@@ -14,10 +14,10 @@ function makeWork(overrides: Parameters<typeof buildWork>[0] = {}): Work {
     id: "w1",
     physicalPath: "/lib/w1",
     totalDurationSec: 300,
-    defaultPlaylistId: playlistId,
-    playlists: [
+    defaultVariantId: variantId,
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           { id: t1, title: "1", file: "1.mp3", durationSec: 100, durationKind: "resolved" },
@@ -36,42 +36,42 @@ describe("computeResumeProgressRatio", () => {
   });
 
   it("先頭トラックの途中なら、そのトラック内の位置÷合計時間", () => {
-    const work = makeWork({ resume: { playlistId, trackId: t1, offsetSec: 50 } });
+    const work = makeWork({ resume: { variantId, trackId: t1, offsetSec: 50 } });
     // 50 / 300 = 0.1666...
     expect(computeResumeProgressRatio(work)).toBeCloseTo(50 / 300, 5);
   });
 
   it("2番目のトラックの途中なら、前トラック分を積み上げた位置÷合計時間", () => {
-    const work = makeWork({ resume: { playlistId, trackId: t2, offsetSec: 20 } });
+    const work = makeWork({ resume: { variantId, trackId: t2, offsetSec: 20 } });
     // (100 + 20) / 300
     expect(computeResumeProgressRatio(work)).toBeCloseTo(120 / 300, 5);
   });
 
   it("最終トラックの終端付近なら1に近い値", () => {
-    const work = makeWork({ resume: { playlistId, trackId: t3, offsetSec: 95 } });
+    const work = makeWork({ resume: { variantId, trackId: t3, offsetSec: 95 } });
     expect(computeResumeProgressRatio(work)).toBeCloseTo(295 / 300, 5);
   });
 
   it("offsetSecが合計を超えても1でクランプする", () => {
-    const work = makeWork({ resume: { playlistId, trackId: t3, offsetSec: 9999 } });
+    const work = makeWork({ resume: { variantId, trackId: t3, offsetSec: 9999 } });
     expect(computeResumeProgressRatio(work)).toBe(1);
   });
 
-  it("resumeが指すプレイリストが見つからなければnull", () => {
-    const work = makeWork({ resume: { playlistId: testUuid(2), trackId: t1, offsetSec: 1 } });
+  it("resumeが指すバージョンが見つからなければnull", () => {
+    const work = makeWork({ resume: { variantId: testUuid(2), trackId: t1, offsetSec: 1 } });
     expect(computeResumeProgressRatio(work)).toBeNull();
   });
 
   it("resumeが指すトラックが見つからなければnull", () => {
-    const work = makeWork({ resume: { playlistId, trackId: testUuid(3), offsetSec: 1 } });
+    const work = makeWork({ resume: { variantId, trackId: testUuid(3), offsetSec: 1 } });
     expect(computeResumeProgressRatio(work)).toBeNull();
   });
 
   it("途中のトラックにdurationSec未計測（null）があれば割合を出さない", () => {
     const work = makeWork({
-      playlists: [
+      variants: [
         {
-          id: playlistId,
+          id: variantId,
           name: "default",
           tracks: [
             { id: t1, title: "1", file: "1.mp3", durationSec: null, durationKind: "unprobed" },
@@ -79,7 +79,7 @@ describe("computeResumeProgressRatio", () => {
           ],
         },
       ],
-      resume: { playlistId, trackId: t2, offsetSec: 10 },
+      resume: { variantId, trackId: t2, offsetSec: 10 },
     });
     expect(computeResumeProgressRatio(work)).toBeNull();
   });

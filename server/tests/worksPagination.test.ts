@@ -102,7 +102,7 @@ smallLibrary("一覧HTTPレスポンスは軽量DTOの許可キーだけを返�
   ]);
   assert.deepEqual(Object.keys(item.dlsite).sort(), ["rjCode", "status"]);
   assert.equal("physicalPath" in item, false);
-  assert.equal("playlists" in item, false);
+  assert.equal("variants" in item, false);
 });
 
 smallLibrary("応答は items・stats・total だけで、seed を返さない", async (harness) => {

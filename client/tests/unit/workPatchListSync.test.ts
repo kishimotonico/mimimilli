@@ -23,7 +23,7 @@ import { defaultSmartFolders } from "../helpers/smartFolders";
 import { buildWorksView } from "./fixtures/libraryNav";
 import { nts } from "../helpers/tag";
 import {
-  buildResolvedPlaylist,
+  buildResolvedVariant,
   buildScanDiagnostics,
   buildSettings,
   buildWork,
@@ -71,14 +71,14 @@ function makeWorkListItem(id: string, title = `作品 ${id}`): WorkListItem {
 }
 
 function makeWorkDetail(id: string, title = `作品 ${id}`): Work {
-  const playlist = buildResolvedPlaylist(1, ["track"]);
+  const variant = buildResolvedVariant(1, ["track"]);
   return buildWork({
     id,
     title,
     physicalPath: `/lib/${id}`,
     totalDurationSec: 60,
-    defaultPlaylistId: playlist.id,
-    playlists: [playlist],
+    defaultVariantId: variant.id,
+    variants: [variant],
   });
 }
 
@@ -230,7 +230,7 @@ describe("作品 PATCH 後の一覧キャッシュ同期", () => {
     // 進む（クライアントキャッシュへは同期されない）。ここではその状況を、
     // 次回PATCHレスポンスに含まれる detailsById の resume を直接書き換えて模す。
     const driftedResume = {
-      playlistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       offsetSec: 5025,
     };

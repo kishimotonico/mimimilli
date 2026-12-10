@@ -25,7 +25,7 @@ import {
   identityConflicts,
   invalidMetaFiles,
   unreadablePaths,
-  playlists as catalogPlaylists,
+  variants as catalogVariants,
   scanState,
   tags,
   tracks as catalogTracks,
@@ -33,7 +33,7 @@ import {
   workTags,
   works,
 } from "./catalogSchema.ts";
-import { defaultPlaylistOf, type CoverColumns } from "./workRowMapping.ts";
+import { defaultVariantOf, type CoverColumns } from "./workRowMapping.ts";
 
 export class CatalogWorkRepository {
   private readonly db: Db;
@@ -232,7 +232,7 @@ export class CatalogWorkRepository {
     },
   ): void {
     const trackCount =
-      defaultPlaylistOf({ id: work.id, defaultPlaylistId: work.defaultPlaylistId }, work.playlists)
+      defaultVariantOf({ id: work.id, defaultVariantId: work.defaultVariantId }, work.variants)
         ?.tracks.length ?? 0;
     const { cover } = options;
     const values: typeof works.$inferInsert = {
@@ -244,7 +244,7 @@ export class CatalogWorkRepository {
       coverHeight: cover.dimensions?.height ?? null,
       coverSourceSize: cover.source?.size ?? null,
       coverSourceMtimeMs: cover.source?.mtimeMs ?? null,
-      defaultPlaylistId: work.defaultPlaylistId,
+      defaultVariantId: work.defaultVariantId,
       createdAt: work.createdAt,
       status: work.status,
       physicalPath: work.physicalPath,
@@ -263,25 +263,25 @@ export class CatalogWorkRepository {
       .values(values)
       .onConflictDoUpdate({ target: works.id, set: values })
       .run();
-    this.db.catalog.delete(catalogPlaylists).where(eq(catalogPlaylists.workId, work.id)).run();
-    for (let playlistPosition = 0; playlistPosition < work.playlists.length; playlistPosition++) {
-      const playlist = work.playlists[playlistPosition]!;
+    this.db.catalog.delete(catalogVariants).where(eq(catalogVariants.workId, work.id)).run();
+    for (let variantPosition = 0; variantPosition < work.variants.length; variantPosition++) {
+      const variant = work.variants[variantPosition]!;
       this.db.catalog
-        .insert(catalogPlaylists)
+        .insert(catalogVariants)
         .values({
-          id: playlist.id,
+          id: variant.id,
           workId: work.id,
-          position: playlistPosition,
-          name: playlist.name,
+          position: variantPosition,
+          name: variant.name,
         })
         .run();
-      for (let trackPosition = 0; trackPosition < playlist.tracks.length; trackPosition++) {
-        const track = playlist.tracks[trackPosition]!;
+      for (let trackPosition = 0; trackPosition < variant.tracks.length; trackPosition++) {
+        const track = variant.tracks[trackPosition]!;
         this.db.catalog
           .insert(catalogTracks)
           .values({
             id: track.id,
-            playlistId: playlist.id,
+            variantId: variant.id,
             workId: work.id,
             position: trackPosition,
             title: track.title,
@@ -355,22 +355,22 @@ export class CatalogWorkRepository {
 
   resolveResumeTrackDuration(
     workId: string,
-    playlistId: string,
+    variantId: string,
     trackId: string,
   ): { durationSec: number | null } | null {
     const track = this.db.sqlite
       .query(`
         SELECT tracks.start, tracks.end, tracks.file,
                works.meta_path AS metaPath
-        FROM main.playlists
+        FROM main.variants
         INNER JOIN main.tracks
-          ON tracks.work_id = playlists.work_id
-         AND tracks.playlist_id = playlists.id
-        INNER JOIN main.works ON works.id = playlists.work_id
-        WHERE playlists.work_id = ? AND playlists.id = ?
+          ON tracks.work_id = variants.work_id
+         AND tracks.variant_id = variants.id
+        INNER JOIN main.works ON works.id = variants.work_id
+        WHERE variants.work_id = ? AND variants.id = ?
           AND tracks.work_id = ? AND tracks.id = ?
       `)
-      .get(workId, playlistId, workId, trackId) as {
+      .get(workId, variantId, workId, trackId) as {
       start: number | null;
       end: number | null;
       file: string;

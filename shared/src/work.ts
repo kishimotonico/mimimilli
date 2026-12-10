@@ -80,23 +80,23 @@ function refineTrackEndAfterStart(
 export const trackSchema = trackBaseSchema.superRefine(refineTrackEndAfterStart);
 export type Track = z.infer<typeof trackSchema>;
 
-export const playlistSchema = z.object({
+export const variantSchema = z.object({
   id: uuidV4Schema,
   name: z.string().min(1),
   tracks: z.array(trackSchema),
 });
-export type Playlist = z.infer<typeof playlistSchema>;
+export type Variant = z.infer<typeof variantSchema>;
 
-/** デフォルトプレイリストの純粋な選択。ID 不一致時は null（エラー変換は呼び出し側）。 */
-export function selectDefaultPlaylist<P extends { id: string }>(
-  playlists: readonly P[],
-  defaultPlaylistId: string | null | undefined,
+/** デフォルトバージョンの純粋な選択。ID 不一致時は null（エラー変換は呼び出し側）。 */
+export function selectDefaultVariant<P extends { id: string }>(
+  variants: readonly P[],
+  defaultVariantId: string | null | undefined,
 ): P | null {
-  if (playlists.length === 0) return null;
-  if (defaultPlaylistId) {
-    return playlists.find((playlist) => playlist.id === defaultPlaylistId) ?? null;
+  if (variants.length === 0) return null;
+  if (defaultVariantId) {
+    return variants.find((variant) => variant.id === defaultVariantId) ?? null;
   }
-  return playlists[0]!;
+  return variants[0]!;
 }
 
 /**
@@ -129,12 +129,12 @@ export const resolvedTrackSchema = trackBaseSchema
   });
 export type ResolvedTrack = z.infer<typeof resolvedTrackSchema>;
 
-export const resolvedPlaylistSchema = z.object({
+export const resolvedVariantSchema = z.object({
   id: uuidV4Schema,
   name: z.string().min(1),
   tracks: z.array(resolvedTrackSchema),
 });
-export type ResolvedPlaylist = z.infer<typeof resolvedPlaylistSchema>;
+export type ResolvedVariant = z.infer<typeof resolvedVariantSchema>;
 
 /**
  * トラックの解決済み再生時間（秒）を求める共通式。start/end は絶対ファイル時刻、
@@ -153,7 +153,7 @@ export { isInvalidTrackStart, resolveTrackDuration };
 
 /** 作品の再開位置。offsetSec はトラック区間先頭からの相対秒。 */
 export const resumeSchema = z.object({
-  playlistId: uuidV4Schema,
+  variantId: uuidV4Schema,
   trackId: uuidV4Schema,
   offsetSec: z.number().nonnegative(),
 });
@@ -175,7 +175,7 @@ export const workSummarySchema = z.object({
   status: workStatusSchema,
   placementKind: workPlacementKindSchema,
   physicalPath: z.string(),
-  /** デフォルトプレイリストの合計再生時間（秒）。未解決トラックを1件でも含む場合はnull（未知）。 */
+  /** デフォルトバージョンの合計再生時間（秒）。未解決トラックを1件でも含む場合はnull（未知）。 */
   totalDurationSec: z.number().nullable(),
   addedAt: z.string(),
   errorMessage: z.string().nullable(),
@@ -286,40 +286,40 @@ export function toWorkListItem(work: WorkSummary, relativePath: WorkspacePath): 
   };
 }
 
-export function refinePlaylistCollection(
-  playlists: Array<Pick<Playlist, "id"> & { tracks: Array<Pick<Track, "id">> }>,
-  defaultPlaylistId: string | null,
+export function refineVariantCollection(
+  variants: Array<Pick<Variant, "id"> & { tracks: Array<Pick<Track, "id">> }>,
+  defaultVariantId: string | null,
   ctx: z.RefinementCtx,
 ): void {
-  const playlistIds = new Set<string>();
+  const variantIds = new Set<string>();
   const trackIds = new Set<string>();
-  for (let playlistIndex = 0; playlistIndex < playlists.length; playlistIndex++) {
-    const playlist = playlists[playlistIndex]!;
-    if (playlistIds.has(playlist.id)) {
+  for (let variantIndex = 0; variantIndex < variants.length; variantIndex++) {
+    const variant = variants[variantIndex]!;
+    if (variantIds.has(variant.id)) {
       ctx.addIssue({
         code: "custom",
-        path: ["playlists", playlistIndex, "id"],
-        message: `プレイリストIDが重複しています: ${playlist.id}`,
+        path: ["variants", variantIndex, "id"],
+        message: `バージョンIDが重複しています: ${variant.id}`,
       });
     }
-    playlistIds.add(playlist.id);
-    for (let trackIndex = 0; trackIndex < playlist.tracks.length; trackIndex++) {
-      const track = playlist.tracks[trackIndex]!;
+    variantIds.add(variant.id);
+    for (let trackIndex = 0; trackIndex < variant.tracks.length; trackIndex++) {
+      const track = variant.tracks[trackIndex]!;
       if (trackIds.has(track.id)) {
         ctx.addIssue({
           code: "custom",
-          path: ["playlists", playlistIndex, "tracks", trackIndex, "id"],
+          path: ["variants", variantIndex, "tracks", trackIndex, "id"],
           message: `トラックIDが重複しています: ${track.id}`,
         });
       }
       trackIds.add(track.id);
     }
   }
-  if (defaultPlaylistId !== null && !playlistIds.has(defaultPlaylistId)) {
+  if (defaultVariantId !== null && !variantIds.has(defaultVariantId)) {
     ctx.addIssue({
       code: "custom",
-      path: ["defaultPlaylistId"],
-      message: `指定されたプレイリストIDが存在しません: ${defaultPlaylistId}`,
+      path: ["defaultVariantId"],
+      message: `指定されたバージョンIDが存在しません: ${defaultVariantId}`,
     });
   }
 }
@@ -387,13 +387,13 @@ export const workSchema = workSummarySchema
     relativePath: workspacePathSchema,
     coverKind: coverKindSchema,
     coverImage: z.string().nullable(),
-    defaultPlaylistId: uuidV4Schema.nullable(),
+    defaultVariantId: uuidV4Schema.nullable(),
     createdAt: z.string().nullable(),
-    playlists: z.array(resolvedPlaylistSchema),
+    variants: z.array(resolvedVariantSchema),
     resume: resumeSchema.nullable(),
   })
   .superRefine((work, ctx) => {
-    refinePlaylistCollection(work.playlists, work.defaultPlaylistId, ctx);
+    refineVariantCollection(work.variants, work.defaultVariantId, ctx);
     refineWorkCoverFields(work, ctx);
   });
 export type Work = z.infer<typeof workSchema>;

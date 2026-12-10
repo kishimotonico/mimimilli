@@ -81,26 +81,26 @@ async function realResumeAdapter(): Promise<{ adapter: DataAdapter; workId: stri
 
 async function assertResumeContract(adapter: DataAdapter, workId: string, label: string) {
   const work = await adapter.getWork(workId);
-  const playlist = work!.playlists[0]!;
-  const track = playlist.tracks[0]!;
+  const variant = work!.variants[0]!;
+  const track = variant.tracks[0]!;
   assert.ok(track.durationSec !== null, `${label}: durationSecが解決されていること`);
 
   await assert.rejects(
     () =>
       adapter.saveResume(workId, {
-        playlistId: playlist.id,
+        variantId: variant.id,
         trackId: crypto.randomUUID(),
         offsetSec: 0,
       }),
     (error: unknown) => {
       assert.ok(error instanceof InvalidResumeError, `${label}: 所属外trackはInvalidResumeError`);
-      assert.equal(errorMessage(error), "resumeのPlaylistまたはTrackが作品に属していません", label);
+      assert.equal(errorMessage(error), "resumeのVariantまたはTrackが作品に属していません", label);
       return true;
     },
   );
 
   await assert.rejects(
-    () => adapter.saveResume(workId, { playlistId: playlist.id, trackId: track.id, offsetSec: -1 }),
+    () => adapter.saveResume(workId, { variantId: variant.id, trackId: track.id, offsetSec: -1 }),
     (error: unknown) => {
       assert.ok(error instanceof InvalidResumeError, `${label}: 負のoffsetSecはInvalidResumeError`);
       assert.equal(errorMessage(error), "resumeのoffsetSecがトラック区間外です", label);
@@ -111,7 +111,7 @@ async function assertResumeContract(adapter: DataAdapter, workId: string, label:
   await assert.rejects(
     () =>
       adapter.saveResume(workId, {
-        playlistId: playlist.id,
+        variantId: variant.id,
         trackId: track.id,
         offsetSec: track.durationSec! + 1,
       }),
@@ -127,7 +127,7 @@ async function assertResumeContract(adapter: DataAdapter, workId: string, label:
 
   assert.equal(
     await adapter.saveResume(workId, {
-      playlistId: playlist.id,
+      variantId: variant.id,
       trackId: track.id,
       offsetSec: 0.5,
     }),

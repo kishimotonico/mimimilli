@@ -74,17 +74,17 @@ function makeWorkListItem(overrides: Partial<WorkListItem> = {}): WorkListItem {
 function makeWork(overrides: Partial<Work> = {}): Work {
   const { trackCount: _trackCount, ...summary } = makeWorkSummary();
   const { coverKind, coverImage } = coverFieldsFromCover(summary.cover);
-  const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const variantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   return {
     ...summary,
     relativePath: workspacePath("work-1"),
     coverKind,
     coverImage,
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     createdAt: null,
-    playlists: [
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           {
@@ -244,7 +244,7 @@ describe("work api", () => {
     mockFetch.mockResolvedValue(makeResponse({ saved: true }));
     await expect(
       workApi.saveResumePosition("work-1", {
-        playlistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
         offsetSec: 42.5,
       }),

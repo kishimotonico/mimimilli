@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import {
   coverFieldsFromColumns,
   resolveWorkPlacement,
-  selectDefaultPlaylist,
+  selectDefaultVariant,
   sumTrackDurations,
   unresolvedWorkPhysicalPath,
   workPlacementNotAFileMessage,
@@ -27,7 +27,7 @@ import { getCategoryLogger } from "../../lib/logger.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
 import type { CoverColumns, ScanWorkState } from "./workRowMapping.ts";
 import { coverDtoFromColumns } from "./coverDto.ts";
-import { resolvePlaylistDurations } from "./workProbe.ts";
+import { resolveVariantDurations } from "./workProbe.ts";
 import type { ScanUpsertBatch } from "./scanUpsertBatch.ts";
 import {
   canSkipIncremental,
@@ -68,7 +68,7 @@ function snapshotOfState(state: ScanWorkState): WorkSnapshot {
 }
 
 function distinctAudioFileCount(meta: MetaFile): number {
-  return new Set(meta.playlists.flatMap((p) => p.tracks.map((t) => t.file))).size;
+  return new Set(meta.variants.flatMap((p) => p.tracks.map((t) => t.file))).size;
 }
 
 function assertUniqueMetaIds(metaPath: string, meta: MetaFile, seenIds: SeenMetaIds): void {
@@ -100,8 +100,8 @@ function deriveWorkErrorMessage(
   meta: MetaFile,
   invalidStartTracks: Array<{ file: string; title: string }>,
 ): string | null {
-  const playlist = selectDefaultPlaylist(meta.playlists, meta.defaultPlaylistId);
-  const missingFiles = (playlist?.tracks ?? []).filter((t) => !existsSync(join(mediaRoot, t.file)));
+  const variant = selectDefaultVariant(meta.variants, meta.defaultVariantId);
+  const missingFiles = (variant?.tracks ?? []).filter((t) => !existsSync(join(mediaRoot, t.file)));
   if (missingFiles.length > 0) {
     return `参照先ファイルが見つかりません: ${missingFiles.map((t) => t.file).join(", ")}`;
   }
@@ -114,11 +114,10 @@ function deriveWorkErrorMessage(
 }
 
 function totalDurationFromResolved(
-  resolvedPlaylists: Array<{ id: string; tracks: Array<{ durationSec: number | null }> }>,
-  defaultPlaylistId: string | null,
+  resolvedVariants: Array<{ id: string; tracks: Array<{ durationSec: number | null }> }>,
+  defaultVariantId: string | null,
 ): number | null {
-  const defaultResolved =
-    resolvedPlaylists.find((p) => p.id === defaultPlaylistId) ?? resolvedPlaylists[0];
+  const defaultResolved = selectDefaultVariant(resolvedVariants, defaultVariantId);
   return sumTrackDurations(defaultResolved?.tracks ?? []);
 }
 
@@ -170,7 +169,7 @@ async function assembleWorkForUpsert(
     cover: workCover,
     coverKind,
     coverImage,
-    defaultPlaylistId: meta.defaultPlaylistId,
+    defaultVariantId: meta.defaultVariantId,
     createdAt: meta.createdAt ?? null,
     status: "ok",
     placementKind: placement.placement.kind,
@@ -180,7 +179,7 @@ async function assembleWorkForUpsert(
     errorMessage: null,
     urls: meta.urls,
     tags: meta.tags,
-    playlists: [],
+    variants: [],
     bookmarked: existing?.bookmarked ?? false,
     lastPlayedAt: existing?.lastPlayedAt ?? null,
     resume: existing?.resume ?? null,
@@ -296,8 +295,8 @@ export function buildProbeCache(
 
 export function trackPathsOf(entry: PreparedMeta): string[] {
   const { mediaRoot } = entry.placement.placement;
-  return entry.meta.playlists.flatMap((playlist) =>
-    playlist.tracks.map((track) => join(mediaRoot, track.file)),
+  return entry.meta.variants.flatMap((variant) =>
+    variant.tracks.map((track) => join(mediaRoot, track.file)),
   );
 }
 
@@ -416,17 +415,17 @@ export async function registerMetaFile(
   const probeCacheForWork =
     cachedStatus === "error" ? new Map<string, ProbeCacheEntry>() : probeCache;
 
-  const { resolvedPlaylists, invalidStartTracks } = await resolvePlaylistDurations(
+  const { resolvedVariants, invalidStartTracks } = await resolveVariantDurations(
     db,
     placement.placement,
-    meta.playlists,
+    meta.variants,
     probeCacheForWork,
     checkAbort,
   );
 
   const workErrorMessage =
     placementErrorMessage(placement) ?? deriveWorkErrorMessage(mediaRoot, meta, invalidStartTracks);
-  const totalDurationSec = totalDurationFromResolved(resolvedPlaylists, meta.defaultPlaylistId);
+  const totalDurationSec = totalDurationFromResolved(resolvedVariants, meta.defaultVariantId);
 
   const { assembled, coverErrors } = await assembleWorkForUpsert(
     prepared,
@@ -440,7 +439,7 @@ export async function registerMetaFile(
   assembled.work.status = workErrorMessage ? "error" : "ok";
   assembled.work.errorMessage = workErrorMessage;
   assembled.work.totalDurationSec = totalDurationSec;
-  assembled.work.playlists = resolvedPlaylists;
+  assembled.work.variants = resolvedVariants;
 
   checkAbort();
   batch.add(assembled.work, assembled.revisions, assembled.cover, metaPath);

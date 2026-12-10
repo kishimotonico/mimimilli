@@ -14,7 +14,7 @@ import { providersWrapper } from "../helpers/render";
 const RESUME_ROUTE = "POST /api/works/:id/resume";
 let api: ApiMock;
 
-const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const variantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const track: Track = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   title: "Track",
@@ -29,7 +29,7 @@ function loadedController() {
     type: "startRequested",
     item: {
       source: { kind: "work", work: buildWorkListItem({ id: "work-1" }) },
-      playlistId,
+      variantId,
       tracks: [track],
       trackIndex: 0,
       completionScope: "work",
@@ -56,29 +56,29 @@ describe("resume persistence port", () => {
   it("レジュームをController向けのtrack indexと相対位置へ解決する", () => {
     const work = buildWork({
       id: "work-1",
-      defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
-      resume: { playlistId, trackId: track.id, offsetSec: 15 },
+      defaultVariantId: variantId,
+      variants: [{ id: variantId, name: "default", tracks: [resolvedTrack] }],
+      resume: { variantId, trackId: track.id, offsetSec: 15 },
     });
 
     expect(resolveResume(work)).toEqual({
-      playlistId,
+      variantId,
       tracks: [resolvedTrack],
       trackIndex: 0,
       positionSec: 15,
     });
   });
 
-  it("resumeのtrackを解決できない場合はdefault playlistの先頭を返す", () => {
+  it("resumeのtrackを解決できない場合はdefault variantの先頭を返す", () => {
     const work = buildWork({
       id: "work-1",
-      defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
-      resume: { playlistId, trackId: testUuid(9), offsetSec: 15 },
+      defaultVariantId: variantId,
+      variants: [{ id: variantId, name: "default", tracks: [resolvedTrack] }],
+      resume: { variantId, trackId: testUuid(9), offsetSec: 15 },
     });
 
     expect(resolveResume(work)).toEqual({
-      playlistId,
+      variantId,
       tracks: [resolvedTrack],
       trackIndex: 0,
       positionSec: 0,
@@ -105,7 +105,7 @@ describe("resume persistence port", () => {
       result.current.enqueueResumeSave(
         "work-1",
         {
-          playlistId,
+          variantId,
           trackId: track.id,
           offsetSec: 0,
         },
@@ -118,7 +118,7 @@ describe("resume persistence port", () => {
     await waitFor(() => expect(api.requestsTo(RESUME_ROUTE)).toHaveLength(2));
     const lastSave = api.requestsTo(RESUME_ROUTE)[1];
     expect(lastSave?.params.id).toBe("work-1");
-    expect(lastSave?.body).toEqual({ playlistId, trackId: track.id, offsetSec: 0 });
+    expect(lastSave?.body).toEqual({ variantId, trackId: track.id, offsetSec: 0 });
   });
 
   it("保存が成功したら、作品の詳細の resume を保存した値へ差し替える", async () => {
@@ -132,13 +132,13 @@ describe("resume persistence port", () => {
     await act(() =>
       result.current.enqueueResumeSave(
         "work-1",
-        { playlistId, trackId: track.id, offsetSec: 12 },
+        { variantId, trackId: track.id, offsetSec: 12 },
         "pause",
       ),
     );
 
     expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail("work-1"))?.resume).toEqual({
-      playlistId,
+      variantId,
       trackId: track.id,
       offsetSec: 12,
     });
@@ -161,7 +161,7 @@ describe("resume persistence port", () => {
       { wrapper },
     );
     const { result } = renderHook(() => useResumePersistenceController(options()), { wrapper });
-    const resume = { playlistId, trackId: track.id, offsetSec: 12 };
+    const resume = { variantId, trackId: track.id, offsetSec: 12 };
     const rendersBefore = renders;
 
     await act(() => result.current.enqueueResumeSave("work-1", resume, "interval"));
@@ -188,7 +188,7 @@ describe("resume persistence port", () => {
     await act(() =>
       result.current.enqueueResumeSave(
         "work-1",
-        { playlistId, trackId: track.id, offsetSec: 12 },
+        { variantId, trackId: track.id, offsetSec: 12 },
         "pause",
       ),
     );

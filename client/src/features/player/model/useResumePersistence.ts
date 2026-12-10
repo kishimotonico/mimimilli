@@ -69,7 +69,7 @@ export function useResumePersistenceController({
       const position = absolutePosition ?? engineRef.current?.getCurrentTime();
       if (position === undefined) return Promise.resolve();
 
-      if (loadedTrack.kind !== "work" || loadedTrack.playlistId === null) {
+      if (loadedTrack.kind !== "work" || loadedTrack.variantId === null) {
         return Promise.resolve();
       }
       const trackDuration = isResolvedTrack(loadedTrack.track)
@@ -79,7 +79,7 @@ export function useResumePersistenceController({
       return enqueueResumeSave(
         loadedTrack.workId,
         {
-          playlistId: loadedTrack.playlistId,
+          variantId: loadedTrack.variantId,
           trackId: loadedTrack.track.id,
           offsetSec,
         },

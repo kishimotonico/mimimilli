@@ -24,15 +24,15 @@ export const works = sqliteTable(
     /** 寸法を測ったときのカバー元ファイルの size / mtime（stat の生 mtimeMs）。版の導出元。寸法と同時に NULL/非 NULL。 */
     coverSourceSize: integer("cover_source_size"),
     coverSourceMtimeMs: real("cover_source_mtime_ms"),
-    defaultPlaylistId: text("default_playlist_id"),
+    defaultVariantId: text("default_variant_id"),
     createdAt: text("created_at"),
     status: text("status").notNull(),
     physicalPath: text("physical_path").notNull(),
     /** スキャン時に確定したメタファイルの絶対パス（書き戻し先の正本） */
     metaPath: text("meta_path").notNull(),
-    /** デフォルトプレイリストの合計秒数。未解決トラックを1件でも含む場合はNULL（未知。0では埋めない）。 */
+    /** デフォルトバージョンの合計秒数。未解決トラックを1件でも含む場合はNULL（未知。0では埋めない）。 */
     totalDurationSec: real("total_duration_sec"),
-    /** デフォルトプレイリストのトラック数。upsert時に維持する。 */
+    /** デフォルトバージョンのトラック数。upsert時に維持する。 */
     trackCount: integer("track_count").notNull().default(0),
     sourceRevision: text("source_revision"),
     projectionRevision: text("projection_revision"),
@@ -54,8 +54,8 @@ export const works = sqliteTable(
   ],
 );
 
-export const playlists = sqliteTable(
-  "playlists",
+export const variants = sqliteTable(
+  "variants",
   {
     id: text("id").notNull(),
     workId: text("work_id")
@@ -66,8 +66,8 @@ export const playlists = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.workId, table.id] }),
-    index("idx_playlists_work_position").on(table.workId, table.position),
-    index("idx_playlists_work_name").on(table.workId, table.name),
+    index("idx_variants_work_position").on(table.workId, table.position),
+    index("idx_variants_work_name").on(table.workId, table.name),
   ],
 );
 
@@ -75,7 +75,7 @@ export const tracks = sqliteTable(
   "tracks",
   {
     id: text("id").notNull(),
-    playlistId: text("playlist_id").notNull(),
+    variantId: text("variant_id").notNull(),
     workId: text("work_id")
       .notNull()
       .references(() => works.id, { onDelete: "cascade" }),
@@ -86,12 +86,12 @@ export const tracks = sqliteTable(
     end: real("end"),
   },
   (table) => [
-    primaryKey({ columns: [table.workId, table.playlistId, table.id] }),
+    primaryKey({ columns: [table.workId, table.variantId, table.id] }),
     foreignKey({
-      columns: [table.workId, table.playlistId],
-      foreignColumns: [playlists.workId, playlists.id],
+      columns: [table.workId, table.variantId],
+      foreignColumns: [variants.workId, variants.id],
     }).onDelete("cascade"),
-    index("idx_tracks_playlist_position").on(table.workId, table.playlistId, table.position),
+    index("idx_tracks_variant_position").on(table.workId, table.variantId, table.position),
     index("idx_tracks_work").on(table.workId),
   ],
 );

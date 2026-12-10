@@ -228,7 +228,7 @@ export function updateCachesAfterResumeSave(
     if (!prev) return prev;
     const current = prev.resume;
     if (
-      current?.playlistId === resume.playlistId &&
+      current?.variantId === resume.variantId &&
       current.trackId === resume.trackId &&
       current.offsetSec === resume.offsetSec
     ) {

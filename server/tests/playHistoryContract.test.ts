@@ -18,8 +18,8 @@ async function detail(harness: ContractHarness, key: string) {
 
 async function play(harness: ContractHarness, key: string) {
   const work = await detail(harness, key);
-  const playlist = work.playlists[0];
-  const resume = { playlistId: playlist.id, trackId: playlist.tracks[0].id, offsetSec: 0.5 };
+  const variant = work.variants[0];
+  const resume = { variantId: variant.id, trackId: variant.tracks[0].id, offsetSec: 0.5 };
   const id = harness.workId(key);
   assert.equal((await harness.send("POST", `/api/works/${id}/resume`, resume)).status, 204);
   assert.equal((await harness.send("POST", `/api/works/${id}/last-played`)).status, 200);
@@ -102,7 +102,7 @@ contract("存在しない作品は404、書き戻しの不正な再開位置は4
 
   const path = `/api/works/${harness.workId("played")}/play-history`;
   const invalid = {
-    resume: { playlistId: crypto.randomUUID(), trackId: crypto.randomUUID(), offsetSec: 1 },
+    resume: { variantId: crypto.randomUUID(), trackId: crypto.randomUUID(), offsetSec: 1 },
     lastPlayedAt: null,
   };
   assert.equal((await harness.send("PUT", path, invalid)).status, 400);

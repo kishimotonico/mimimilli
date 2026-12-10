@@ -58,8 +58,8 @@ test("mimimilli.jsonがある既存作品は未登録候補として再判定し
     formatVersion: 1,
     id: crypto.randomUUID(),
     title: "既存",
-    playlists: [],
-    defaultPlaylistId: null,
+    variants: [],
+    defaultVariantId: null,
   });
   writeFileSync(join(work, "mimimilli.json"), source);
 

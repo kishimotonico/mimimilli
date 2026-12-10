@@ -1,5 +1,5 @@
 // fingerprint.ts の normalize系（normalizeMetaContent/normalizeRawMetaContent/
-// normalizeRawPlaylist/normalizeRawTrack/normalizeRawUrlEntry）は MetaFile の対象フィールドを
+// normalizeRawVariant/normalizeRawTrack/normalizeRawUrlEntry）は MetaFile の対象フィールドを
 // 手動列挙している。shared/src/meta.ts 等のスキーマにフィールドが追加されても fingerprint.ts の
 // 更新を忘れると、その項目の編集がスキャンに反映されないサイレント不整合になる。
 //
@@ -11,7 +11,7 @@ import { test } from "node:test";
 import {
   metaDlsiteStateSchema,
   metaFileSchema,
-  playlistSchema,
+  variantSchema,
   trackSchema,
   urlEntrySchema,
 } from "@mimimilli/shared";
@@ -29,8 +29,8 @@ test("metaFileSchemaのキー集合とfingerprintのnormalizeMetaContent対象�
   const expectedTracked = [
     "title",
     "tags",
-    "playlists",
-    "defaultPlaylistId",
+    "variants",
+    "defaultVariantId",
     "urls",
     "coverImage",
     "dlsite",
@@ -52,8 +52,8 @@ test("metaDlsiteStateSchemaのキー集合はfingerprintが完全にカバーす
   assert.deepEqual(keysOf(metaDlsiteStateSchema), ["appliedTags", "rjCode", "status"]);
 });
 
-test("playlistSchema/trackSchema/urlEntrySchemaのキー集合はfingerprintが完全にカバーする（除外なし）", () => {
-  assert.deepEqual(keysOf(playlistSchema), ["id", "name", "tracks"]);
+test("variantSchema/trackSchema/urlEntrySchemaのキー集合はfingerprintが完全にカバーする（除外なし）", () => {
+  assert.deepEqual(keysOf(variantSchema), ["id", "name", "tracks"]);
   assert.deepEqual(keysOf(trackSchema), ["end", "file", "id", "start", "title"].sort());
   assert.deepEqual(keysOf(urlEntrySchema), ["label", "url"]);
 });
@@ -63,7 +63,8 @@ test("projection revisionはdlsiteのstatusを含まずrjCode/appliedTagsだけ�
     formatVersion: 1,
     id: "00000000-0000-4000-8000-000000000010",
     title: "テスト作品",
-    playlists: [],
+    variants: [],
+    defaultVariantId: null,
     dlsite: {
       rjCode: "RJ123456",
       status: "none",

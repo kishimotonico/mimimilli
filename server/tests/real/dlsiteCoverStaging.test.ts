@@ -237,8 +237,8 @@ test("孤立メタの復元でもカバーを確定する", async () => {
     urls: [],
     tags: nts([]),
     coverImage: null,
-    playlists: [],
-    defaultPlaylistId: null,
+    variants: [],
+    defaultVariantId: null,
     createdAt: new Date().toISOString(),
     dlsite: emptyMetaDlsiteState(),
   });

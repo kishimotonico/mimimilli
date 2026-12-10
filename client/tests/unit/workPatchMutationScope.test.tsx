@@ -6,7 +6,7 @@ import { WorkPanePatchScope } from "../../src/features/library/ui/WorkPanePatchS
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiResponse, mockApi } from "../helpers/api";
 import {
-  buildResolvedPlaylist,
+  buildResolvedVariant,
   buildSettings,
   buildWork,
   buildWorkEditSnapshotOf,
@@ -32,14 +32,14 @@ vi.mock("../../src/widgets/work-detail/ui/WorkStatusWarnings", () => ({
 const baseView = buildWorksView({ selectedWorkId: "work-a" });
 
 function makeWork(id: string): Work {
-  const playlist = buildResolvedPlaylist(1, ["track"]);
+  const variant = buildResolvedVariant(1, ["track"]);
   return buildWork({
     id,
     title: `作品 ${id}`,
     physicalPath: `/lib/${id}`,
     totalDurationSec: 60,
-    defaultPlaylistId: playlist.id,
-    playlists: [playlist],
+    defaultVariantId: variant.id,
+    variants: [variant],
   });
 }
 

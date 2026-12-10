@@ -7,7 +7,7 @@ export const workStates = sqliteTable("work_states", {
   addedAt: text("added_at").notNull(),
   bookmarked: integer("bookmarked", { mode: "boolean" }).notNull().default(false),
   lastPlayedAt: text("last_played_at"),
-  resumePlaylistId: text("resume_playlist_id"),
+  resumeVariantId: text("resume_variant_id"),
   resumeTrackId: text("resume_track_id"),
   resumeOffsetSec: real("resume_offset_sec"),
 });

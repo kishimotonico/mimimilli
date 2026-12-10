@@ -20,7 +20,7 @@ export interface PlayerCoreState {
   isPlaying: boolean;
   status: PlaybackStatus;
   currentTrackIndex: number;
-  currentPlaylistId: string | null;
+  currentVariantId: string | null;
   currentWork: WorkListItem | Work | null;
   isFilePlayback: boolean;
   tracks: PlaybackTrack[];
@@ -84,7 +84,7 @@ export const PLAYER_CORE_INITIAL: PlayerCoreState = {
   isPlaying: false,
   status: "idle",
   currentTrackIndex: -1,
-  currentPlaylistId: null,
+  currentVariantId: null,
   currentWork: null,
   isFilePlayback: false,
   tracks: [],

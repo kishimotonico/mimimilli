@@ -23,9 +23,9 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     bookmarked: false,
     lastPlayedAt: null,
     dlsite: emptyDlsiteState(),
-    defaultPlaylistId: null,
+    defaultVariantId: null,
     createdAt: null,
-    playlists: [],
+    variants: [],
     resume: null,
     ...overrides,
   };

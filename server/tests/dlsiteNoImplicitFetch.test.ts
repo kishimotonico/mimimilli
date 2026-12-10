@@ -24,7 +24,7 @@ import { worksPost } from "./helpers/libraryApi.ts";
 
 const SAMPLE_COVER = new Uint8Array(Buffer.from(SAMPLE_COVER_JPEG_BASE64, "base64"));
 const OWNER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const PLAYLIST_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const VARIANT_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const TRACK_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 function writeMetaWork(workDir: string) {
@@ -36,14 +36,14 @@ function writeMetaWork(workDir: string) {
       formatVersion: 1,
       id: OWNER_ID,
       title: "RJコードあり",
-      playlists: [
+      variants: [
         {
-          id: PLAYLIST_ID,
+          id: VARIANT_ID,
           name: "default",
           tracks: [{ id: TRACK_ID, title: "本編", file: "track.wav" }],
         },
       ],
-      defaultPlaylistId: PLAYLIST_ID,
+      defaultVariantId: VARIANT_ID,
       dlsite: { rjCode: "RJ900002", status: "none", appliedTags: [] },
     })}\n`,
   );

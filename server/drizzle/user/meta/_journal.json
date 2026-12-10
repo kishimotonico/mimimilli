@@ -64,6 +64,13 @@
       "when": 1796641751772,
       "tag": "0008_library_query_saved_views",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796700000000,
+      "tag": "0009_rename_resume_playlist_to_variant",
+      "breakpoints": true
     }
   ]
 }

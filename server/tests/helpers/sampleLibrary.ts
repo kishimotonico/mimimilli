@@ -69,7 +69,7 @@ export function makeSampleLibrary(options: TestDirectoryOptions = {}): SampleLib
   writeSampleCover(join(work1, "cover.jpg"));
 
   const existingWorkId = "11111111-1111-4111-8111-111111111111";
-  const existingPlaylistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const existingVariantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const existingTrackId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const missingTrackId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
   writeFileSync(
@@ -80,9 +80,9 @@ export function makeSampleLibrary(options: TestDirectoryOptions = {}): SampleLib
         id: existingWorkId,
         title: "既存メタの作品",
         tags: ["cv/水瀬なずな", "サークル/夜想曲", "バイノーラル"],
-        playlists: [
+        variants: [
           {
-            id: existingPlaylistId,
+            id: existingVariantId,
             name: "default",
             tracks: [
               { id: existingTrackId, title: "本編", file: "track.wav" },
@@ -90,7 +90,7 @@ export function makeSampleLibrary(options: TestDirectoryOptions = {}): SampleLib
             ],
           },
         ],
-        defaultPlaylistId: existingPlaylistId,
+        defaultVariantId: existingVariantId,
         dlsite: { ...emptyMetaDlsiteState(), rjCode: "RJ900002" },
       },
       null,

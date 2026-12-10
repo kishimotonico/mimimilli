@@ -169,7 +169,7 @@ const track: Track = {
   title: "Track 1",
   file: "audio/track-1.wav",
 };
-const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const variantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 const work = buildWorkListItem({
   id: "work-1",
@@ -210,8 +210,8 @@ describe("usePlayer adapters", () => {
   it("PlayerRuntime ありで再生対象がないときは playWithResume / seek が no-op する", () => {
     const workWithoutResume = buildWork({
       id: work.id,
-      defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
+      defaultVariantId: variantId,
+      variants: [{ id: variantId, name: "default", tracks: [resolvedTrack] }],
       resume: null,
     });
     const { result } = renderHook(() => usePlayerActions(), { wrapper: makeWrapper() });
@@ -321,7 +321,7 @@ describe("usePlayer adapters", () => {
 
     render(createElement(TestRoot));
 
-    act(() => actions!.play(work, tracks, 0, playlistId));
+    act(() => actions!.play(work, tracks, 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     latestAudio().duration = 60;
 
@@ -499,7 +499,7 @@ describe("usePlayer adapters", () => {
 
   it("Audioエラー時に直近の相対位置をresumeへ保存する", async () => {
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     latestAudio().currentTime = 42;
     api.clear();
@@ -510,7 +510,7 @@ describe("usePlayer adapters", () => {
     expect(resumeSaves()).toContainEqual({
       workId: work.id,
       body: {
-        playlistId,
+        variantId,
         trackId: track.id,
         offsetSec: 42,
       },
@@ -520,16 +520,16 @@ describe("usePlayer adapters", () => {
   it("作品聴了コマンドをレジュームの先頭リセットとQuery cacheへ接続する", async () => {
     const resumableWork = buildWork({
       id: work.id,
-      defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
-      resume: { playlistId, trackId: track.id, offsetSec: 42 },
+      defaultVariantId: variantId,
+      variants: [{ id: variantId, name: "default", tracks: [resolvedTrack] }],
+      resume: { variantId, trackId: track.id, offsetSec: 42 },
     });
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), resumableWork);
     const { result } = renderHook(() => usePlayerWithClock(), {
       wrapper: makeWrapper({ queryClient }),
     });
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     api.clear();
 
@@ -538,14 +538,14 @@ describe("usePlayer adapters", () => {
     expect(resumeSaves()).toContainEqual({
       workId: work.id,
       body: {
-        playlistId,
+        variantId,
         trackId: track.id,
         offsetSec: 0,
       },
     });
     await waitFor(() =>
       expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(work.id))).toMatchObject({
-        resume: { playlistId, trackId: track.id, offsetSec: 0 },
+        resume: { variantId, trackId: track.id, offsetSec: 0 },
       }),
     );
   });
@@ -558,16 +558,16 @@ describe("usePlayer adapters", () => {
     });
     const resumableWork = buildWork({
       id: work.id,
-      defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
-      resume: { playlistId, trackId: track.id, offsetSec: 42 },
+      defaultVariantId: variantId,
+      variants: [{ id: variantId, name: "default", tracks: [resolvedTrack] }],
+      resume: { variantId, trackId: track.id, offsetSec: 42 },
     });
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), resumableWork);
     const { result } = renderHook(() => usePlayerWithClock(), {
       wrapper: makeWrapper({ queryClient }),
     });
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     api.clear();
 
@@ -586,7 +586,7 @@ describe("usePlayer adapters", () => {
       wrapper: makeWrapper({ queryClient }),
     });
 
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
 
     await waitFor(() =>
       expect(queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(work.id))?.lastPlayedAt).toBe(
@@ -597,7 +597,7 @@ describe("usePlayer adapters", () => {
 
   it("聴了後の停止・別作品の再生・flushでは最終トラックの末尾を保存し直さない", async () => {
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     act(() => result.current.player.pause());
     expect(resumeSaves().filter((save) => save.workId === work.id)).toHaveLength(1);
@@ -607,7 +607,7 @@ describe("usePlayer adapters", () => {
 
     await act(async () => {
       await result.current.player.flushCurrentResume();
-      result.current.player.play(buildWork({ id: "other-work" }), [track], 0, playlistId);
+      result.current.player.play(buildWork({ id: "other-work" }), [track], 0, variantId);
     });
     act(() => result.current.player.stop());
 
@@ -620,9 +620,9 @@ describe("usePlayer adapters", () => {
   it("ロード失敗は再開位置を上書きせず、再試行は元の再開位置から始まる", async () => {
     const resumableWork = buildWork({
       id: work.id,
-      defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
-      resume: { playlistId, trackId: track.id, offsetSec: 15 },
+      defaultVariantId: variantId,
+      variants: [{ id: variantId, name: "default", tracks: [resolvedTrack] }],
+      resume: { variantId, trackId: track.id, offsetSec: 15 },
     });
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
     api.clear();
@@ -641,12 +641,12 @@ describe("usePlayer adapters", () => {
   it("別作品の再生中に続きから開いて失敗しても、src差し替えのtimeupdateで再開位置が消えず再試行で復元される", async () => {
     const resumableWork = buildWork({
       id: "other-work",
-      defaultPlaylistId: playlistId,
-      playlists: [{ id: playlistId, name: "default", tracks: [resolvedTrack] }],
-      resume: { playlistId, trackId: track.id, offsetSec: 15 },
+      defaultVariantId: variantId,
+      variants: [{ id: variantId, name: "default", tracks: [resolvedTrack] }],
+      resume: { variantId, trackId: track.id, offsetSec: 15 },
     });
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     latestAudio().currentTime = 30;
 
@@ -668,7 +668,7 @@ describe("usePlayer adapters", () => {
       { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", title: "Track B", file: "audio/track-b.wav" },
     ];
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, tracks, 0, playlistId));
+    act(() => result.current.player.play(work, tracks, 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
 
     act(() => latestAudio().playToEnd());
@@ -678,7 +678,7 @@ describe("usePlayer adapters", () => {
     expect(result.current.player.state.isPlaying).toBe(true);
   });
 
-  it("Files相当のplaylistなし単発再生では作品聴了としてresumeをリセットしない", async () => {
+  it("Files相当のvariantなし単発再生では作品聴了としてresumeをリセットしない", async () => {
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
     act(() => result.current.player.play(work, [track], 0, null));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
@@ -696,7 +696,7 @@ describe("usePlayer adapters", () => {
       { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", title: "Track B", file: "audio/track-b.wav" },
     ];
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, tracks, 0, playlistId));
+    act(() => result.current.player.play(work, tracks, 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
 
     // 同一 act 内で連続 dispatch する: playbackRateChanged の commit（useLayoutEffect による
@@ -723,7 +723,7 @@ describe("usePlayer adapters", () => {
       },
     ];
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, tracks, 0, playlistId));
+    act(() => result.current.player.play(work, tracks, 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     latestAudio().duration = 60;
 
@@ -749,7 +749,7 @@ describe("usePlayer adapters", () => {
       },
     ];
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, tracks, 0, playlistId));
+    act(() => result.current.player.play(work, tracks, 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     latestAudio().duration = 60;
 
@@ -778,7 +778,7 @@ describe("usePlayer adapters", () => {
       },
     ];
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, tracks, 0, playlistId));
+    act(() => result.current.player.play(work, tracks, 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     latestAudio().duration = 60;
 
@@ -808,7 +808,7 @@ describe("usePlayer adapters", () => {
         },
       ];
       const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-      act(() => result.current.player.play(work, tracks, 0, playlistId));
+      act(() => result.current.player.play(work, tracks, 0, variantId));
       expect(latestAudio().play).toHaveBeenCalled();
       latestAudio().duration = 60;
       expect(result.current.player.state.status).toBe("playing");
@@ -858,7 +858,7 @@ describe("usePlayer adapters", () => {
       }),
     );
 
-    act(() => result.current.player.play(work, tracks, 0, playlistId));
+    act(() => result.current.player.play(work, tracks, 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
 
     act(() => result.current.player.nextTrack());
@@ -892,7 +892,7 @@ describe("usePlayer adapters", () => {
       wrapper: makeWrapperWithToast(),
     });
 
-    act(() => result.current.player.play(work, tracks, 0, playlistId));
+    act(() => result.current.player.play(work, tracks, 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
 
     act(() => latestAudio().dispatchEvent(new Event("error")));
@@ -916,11 +916,11 @@ describe("usePlayer adapters", () => {
 
   it("再生中に同一作品・同一トラックへ再度「最初から再生」すると先頭へシークする", async () => {
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     latestAudio().currentTime = 42;
 
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
 
     await waitFor(() => expect(latestAudio().currentTime).toBe(0));
   });
@@ -929,15 +929,15 @@ describe("usePlayer adapters", () => {
     const segment: Track = { ...track, start: 30, end: 90 };
     const resumableWork = buildWork({
       id: work.id,
-      defaultPlaylistId: playlistId,
-      playlists: [
+      defaultVariantId: variantId,
+      variants: [
         {
-          id: playlistId,
+          id: variantId,
           name: "default",
           tracks: [{ ...segment, durationSec: 60, durationKind: "resolved" }],
         },
       ],
-      resume: { playlistId, trackId: segment.id, offsetSec: 15 },
+      resume: { variantId, trackId: segment.id, offsetSec: 15 },
     });
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
     act(() => result.current.player.playWithResume(resumableWork));
@@ -957,7 +957,7 @@ describe("usePlayer adapters", () => {
 
   it("stopコマンドを相対resume保存とHTMLAudio停止へ接続する", async () => {
     const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
-    act(() => result.current.player.play(work, [track], 0, playlistId));
+    act(() => result.current.player.play(work, [track], 0, variantId));
     await waitFor(() => expect(latestAudio().play).toHaveBeenCalled());
     latestAudio().currentTime = 42;
     api.clear();
@@ -967,7 +967,7 @@ describe("usePlayer adapters", () => {
     expect(resumeSaves()).toContainEqual({
       workId: work.id,
       body: {
-        playlistId,
+        variantId,
         trackId: track.id,
         offsetSec: 42,
       },
@@ -998,7 +998,7 @@ describe("usePlayer adapters", () => {
       const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
       deferPlayEventToMicrotask(latestAudio());
 
-      act(() => result.current.player.play(work, [track], 0, playlistId));
+      act(() => result.current.player.play(work, [track], 0, variantId));
       expect(result.current.player.state.status).toBe("loading");
 
       await act(async () => {
@@ -1014,7 +1014,7 @@ describe("usePlayer adapters", () => {
       expect(resumeSaves()).toContainEqual({
         workId: work.id,
         body: {
-          playlistId,
+          variantId,
           trackId: track.id,
           offsetSec: 10,
         },
@@ -1030,7 +1030,7 @@ describe("usePlayer adapters", () => {
       const { result } = renderHook(() => usePlayerWithClock(), { wrapper: makeWrapper() });
       deferPlayEventToMicrotask(latestAudio());
 
-      act(() => result.current.player.play(work, [track], 0, playlistId));
+      act(() => result.current.player.play(work, [track], 0, variantId));
       await act(async () => {
         await Promise.resolve();
       });

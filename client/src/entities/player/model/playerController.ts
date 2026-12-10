@@ -22,7 +22,7 @@ export type PlaybackSource = { kind: "work"; work: WorkListItem | Work } | { kin
 
 export interface PlaybackItem {
   source: PlaybackSource;
-  playlistId: string | null;
+  variantId: string | null;
   tracks: PlaybackTrack[];
   trackIndex: number;
   completionScope: PlaybackCompletionScope;
@@ -115,7 +115,7 @@ const playerCoreComparators = {
   isPlaying: Object.is,
   status: Object.is,
   currentTrackIndex: Object.is,
-  currentPlaylistId: Object.is,
+  currentVariantId: Object.is,
   currentWork: Object.is,
   isFilePlayback: Object.is,
   tracks: areTracksEqual,
@@ -570,7 +570,7 @@ export function toPlayerCoreState(state: PlayerControllerState): PlayerCoreState
     isPlaying: state.status === "playing" || state.status === "loading",
     status: state.status,
     currentTrackIndex: state.item?.trackIndex ?? -1,
-    currentPlaylistId: state.item?.playlistId ?? null,
+    currentVariantId: state.item?.variantId ?? null,
     currentWork: state.item?.source.kind === "work" ? state.item.source.work : null,
     isFilePlayback: state.item?.source.kind === "file",
     tracks: state.item?.tracks ?? EMPTY_TRACKS,

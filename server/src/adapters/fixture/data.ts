@@ -438,7 +438,7 @@ export const SEED_TRACK_NAMES: Record<string, string[]> = {
   RJ501011: ["ツンな日常", "デレの瞬間", "お世話の時間", "おやすみの言葉（照れ気味）"],
 };
 
-/** シードのトラック仕様。指定された作品だけ明示的なplaylists/start/end/durationSecを持ち、
+/** シードのトラック仕様。指定された作品だけ明示的なvariants/start/end/durationSecを持ち、
  *  未指定の作品は buildFullWork が trackCount からファイル全体トラックを自動生成する。 */
 export interface SeedTrackSpec {
   title: string;
@@ -449,14 +449,14 @@ export interface SeedTrackSpec {
   durationSec: number | null;
 }
 
-export interface SeedPlaylistSpec {
+export interface SeedVariantSpec {
   name: string;
   tracks: SeedTrackSpec[];
 }
 
-/** end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外playlist
- *  の組み合わせを1作品(RJ501001)でカバーする。1つ目のプレイリストがデフォルト。 */
-export const SEED_PLAYLIST_SPECS: Record<string, SeedPlaylistSpec[]> = {
+/** end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外variant
+ *  の組み合わせを1作品(RJ501001)でカバーする。1つ目のバージョンがデフォルト。 */
+export const SEED_VARIANT_SPECS: Record<string, SeedVariantSpec[]> = {
   RJ501001: [
     {
       name: "default",
@@ -476,7 +476,7 @@ export const SEED_PLAYLIST_SPECS: Record<string, SeedPlaylistSpec[]> = {
       ],
     },
     {
-      // デフォルト外playlist。全playlistがprobe対象であることのfixtureカバレッジ用
+      // デフォルト外variant。全variantがprobe対象であることのfixtureカバレッジ用
       name: "chill mix",
       tracks: [{ title: "Lo-fi Loop", file: "track01.mp3", end: 60, durationSec: 60 }],
     },

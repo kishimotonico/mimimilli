@@ -12,7 +12,7 @@ import { nts } from "../helpers/tag.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
 
-const EXISTING_PLAYLIST_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const EXISTING_VARIANT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const EXISTING_TRACK_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 async function setup(): Promise<{
@@ -54,7 +54,7 @@ function jsonRequest(
 test("POST /api/works/:id/resume は正当な resume で 204 を返し GET で永続化を確認する", async () => {
   const { app, existingWorkId } = await setup();
   const resume = {
-    playlistId: EXISTING_PLAYLIST_ID,
+    variantId: EXISTING_VARIANT_ID,
     trackId: EXISTING_TRACK_ID,
     offsetSec: 0.5,
   };
@@ -70,7 +70,7 @@ test("POST /api/works/:id/resume は正当な resume で 204 を返し GET で�
     if (res.status !== 200) return false;
     const work = (await res.json()) as Work;
     return (
-      work.resume?.playlistId === resume.playlistId &&
+      work.resume?.variantId === resume.variantId &&
       work.resume.trackId === resume.trackId &&
       work.resume.offsetSec === resume.offsetSec
     );
@@ -82,7 +82,7 @@ test("POST /api/works/:id/resume は不正ボディを 400 invalid_request で�
 
   const schemaInvalid = await jsonRequest(app, `/api/works/${existingWorkId}/resume`, {
     method: "POST",
-    body: { playlistId: "not-a-uuid", trackId: EXISTING_TRACK_ID, offsetSec: 0 },
+    body: { variantId: "not-a-uuid", trackId: EXISTING_TRACK_ID, offsetSec: 0 },
   });
   assert.equal(schemaInvalid.status, 400);
   assert.equal((await schemaInvalid.json()).error.code, "invalid_request");
@@ -90,7 +90,7 @@ test("POST /api/works/:id/resume は不正ボディを 400 invalid_request で�
   const domainInvalid = await jsonRequest(app, `/api/works/${existingWorkId}/resume`, {
     method: "POST",
     body: {
-      playlistId: crypto.randomUUID(),
+      variantId: crypto.randomUUID(),
       trackId: EXISTING_TRACK_ID,
       offsetSec: 0,
     },
@@ -106,7 +106,7 @@ test("POST /api/works/:id/resume は存在しない作品を 404 で返す", asy
   const res = await jsonRequest(app, `/api/works/${missingId}/resume`, {
     method: "POST",
     body: {
-      playlistId: EXISTING_PLAYLIST_ID,
+      variantId: EXISTING_VARIANT_ID,
       trackId: EXISTING_TRACK_ID,
       offsetSec: 0,
     },
@@ -149,7 +149,7 @@ test("PATCH /api/works/:id は title/tags を mimimilli.json へ書き戻す", a
 test("トラックIDが変わって指す先のない再開位置でも、履歴を消して戻すと最後に再生した日時が戻る", async () => {
   const { app, existingWorkId, metaPath } = await setup();
   const resume = {
-    playlistId: EXISTING_PLAYLIST_ID,
+    variantId: EXISTING_VARIANT_ID,
     trackId: EXISTING_TRACK_ID,
     offsetSec: 0.5,
   };
@@ -161,7 +161,7 @@ test("トラックIDが変わって指す先のない再開位置でも、履歴
   assert.equal((await jsonRequest(app, `${url}/last-played`, { method: "POST" })).status, 200);
 
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
-  raw.playlists[0].tracks[0].id = crypto.randomUUID();
+  raw.variants[0].tracks[0].id = crypto.randomUUID();
   writeFileSync(metaPath, JSON.stringify(raw, null, 2));
   assert.equal((await jsonRequest(app, `${url}/reload`, { method: "POST" })).status, 204);
 

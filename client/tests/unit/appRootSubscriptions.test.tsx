@@ -130,7 +130,7 @@ function playingCoreState() {
     ...PLAYER_CORE_INITIAL,
     isPlaying: true,
     currentTrackIndex: 0,
-    currentPlaylistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    currentVariantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     currentWork: work,
     tracks: [...tracks],
   };

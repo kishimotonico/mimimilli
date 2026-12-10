@@ -104,11 +104,11 @@ export function usePlayerRuntime() {
         case "workCompleted": {
           if (command.item.source.kind !== "work") break;
           const firstTrack = command.item.tracks[0];
-          if (command.item.playlistId === null || !firstTrack) break;
+          if (command.item.variantId === null || !firstTrack) break;
           enqueueResumeSave(
             command.item.source.work.id,
             {
-              playlistId: command.item.playlistId,
+              variantId: command.item.variantId,
               trackId: firstTrack.id,
               offsetSec: 0,
             },

@@ -12,10 +12,10 @@ export function getWorkFromCatalog(
 ): Work | null {
   const detail = query.fetchWorkDetail(id);
   if (!detail) return null;
-  const probes = cachedFileProbeMap(detail.row.placement, detail.rawPlaylists, (paths) =>
+  const probes = cachedFileProbeMap(detail.row.placement, detail.rawVariants, (paths) =>
     query.fetchProbeCache(paths),
   );
-  return rowToWork(detail.row, detail.rawPlaylists, probes, root, {
+  return rowToWork(detail.row, detail.rawVariants, probes, root, {
     totalDurationFromCatalog: true,
   });
 }
@@ -27,13 +27,10 @@ export async function resolveWorkWithLiveProbe(
   detail: NonNullable<ReturnType<WorkQueryRepository["fetchWorkDetail"]>>,
   root: string,
 ): Promise<Work> {
-  const liveProbes = await liveFileProbeMap(
-    db,
-    detail.row.placement,
-    detail.rawPlaylists,
-    (paths) => query.fetchProbeCache(paths),
+  const liveProbes = await liveFileProbeMap(db, detail.row.placement, detail.rawVariants, (paths) =>
+    query.fetchProbeCache(paths),
   );
-  const work = rowToWork(detail.row, detail.rawPlaylists, liveProbes, root);
+  const work = rowToWork(detail.row, detail.rawVariants, liveProbes, root);
   catalog.syncTotalDurationSec(detail.row, work.totalDurationSec);
   return work;
 }

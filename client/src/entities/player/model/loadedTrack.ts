@@ -5,7 +5,7 @@ export type LoadedTrack =
   | {
       kind: "work";
       workId: string;
-      playlistId: string | null;
+      variantId: string | null;
       trackIndex: number;
       track: PlaybackTrack;
     }
@@ -13,7 +13,7 @@ export type LoadedTrack =
 
 interface LoadableItem {
   source: { kind: "work"; work: { id: string } } | { kind: "file" };
-  playlistId: string | null;
+  variantId: string | null;
   tracks: PlaybackTrack[];
   trackIndex: number;
 }
@@ -28,7 +28,7 @@ export function toLoadedTrack(
     ? {
         kind: "work",
         workId: item.source.work.id,
-        playlistId: item.playlistId,
+        variantId: item.variantId,
         trackIndex,
         track,
       }
@@ -38,7 +38,7 @@ export function toLoadedTrack(
 function isSameTrack(a: LoadedTrack, b: LoadedTrack): boolean {
   if (a.track.id !== b.track.id) return false;
   if (a.kind === "file" || b.kind === "file") return a.kind === b.kind;
-  return a.workId === b.workId && a.playlistId === b.playlistId;
+  return a.workId === b.workId && a.variantId === b.variantId;
 }
 
 /** 同じ音源ファイルを指すか（トラックが違っても区間違いなら true）。 */

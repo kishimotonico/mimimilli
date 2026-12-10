@@ -8,7 +8,7 @@ import { usePlayWork } from "../../src/entities/player/model/usePlayWork";
 import { createTestQueryClient } from "../helpers/render";
 
 import { mockApi } from "../helpers/api";
-import { buildResolvedPlaylist, buildWork, buildWorkListItem } from "../helpers/builders";
+import { buildResolvedVariant, buildWork, buildWorkListItem } from "../helpers/builders";
 
 const { play, playWithResume } = vi.hoisted(() => ({
   play: vi.fn(),
@@ -25,8 +25,8 @@ vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
 const listItem = buildWorkListItem({ id: "w1" });
 
 function preparedWork(): Work {
-  const playlists = [buildResolvedPlaylist(1, ["a"]), buildResolvedPlaylist(2, ["b", "c"])];
-  return buildWork({ id: "w1", defaultPlaylistId: playlists[1]!.id, playlists });
+  const variants = [buildResolvedVariant(1, ["a"]), buildResolvedVariant(2, ["b", "c"])];
+  return buildWork({ id: "w1", defaultVariantId: variants[1]!.id, variants });
 }
 
 let prepared: Work;
@@ -49,22 +49,22 @@ beforeEach(() => {
 });
 
 describe("usePlayWork", () => {
-  it("playWorkは既定プレイリストのトラックでplayを呼ぶ", async () => {
+  it("playWorkは既定バージョンのトラックでplayを呼ぶ", async () => {
     await setup().playWork(listItem, 1);
-    const [defaultPlaylist] = prepared.playlists.filter(
-      (playlist) => playlist.id === prepared.defaultPlaylistId,
+    const [defaultVariant] = prepared.variants.filter(
+      (variant) => variant.id === prepared.defaultVariantId,
     );
     expect(play).toHaveBeenCalledWith(
       listItem,
-      defaultPlaylist!.tracks,
+      defaultVariant!.tracks,
       1,
-      prepared.defaultPlaylistId,
+      prepared.defaultVariantId,
     );
   });
 
   it("trackIndexはトラック数の末尾に丸める", async () => {
     await setup().playWork(listItem, 99);
-    expect(play).toHaveBeenCalledWith(listItem, expect.any(Array), 1, prepared.defaultPlaylistId);
+    expect(play).toHaveBeenCalledWith(listItem, expect.any(Array), 1, prepared.defaultVariantId);
   });
 
   it("resumeWorkは準備済みの作品でplayWithResumeを呼ぶ", async () => {

@@ -153,8 +153,8 @@ smokeテストの注意:
   - `playerUiModeAtom`（bar⇄popup）
 - `entities/player/model/audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended/ready（メタデータ読み込みと初回シーク後）コールバック。終端由来の pause は通知せず ended に一本化する
 - `model/useAudioEngineLifecycle.ts`: エンジンの生成と、engine イベント→controller 入力・`loadTrack` コマンド→実ロード/シークの変換、last-played 送信。遷移判定は持たない。同一アセットを再利用する経路は `<audio>` の `play()` がすでに再生中だとイベントを発火しないため、reducer が再生中の status を loading に戻さない
-- `model/useResumePersistence.ts`: レジューム（playlistId/trackId/offsetSec）の保存ポート
-- `entities/player/model/resolveResume.ts`: 作品の保存済みレジュームを再生開始用のプレイリスト・トラック・位置へ解決する純関数
+- `model/useResumePersistence.ts`: レジューム（variantId/trackId/offsetSec）の保存ポート
+- `entities/player/model/resolveResume.ts`: 作品の保存済みレジュームを再生開始用のバージョン・トラック・位置へ解決する純関数
 - `model/useMediaSession.ts`: OS のメディアキー・通知（Media Session API）連携
 - `entities/player/model/trackTime.ts`: トラック区間（start/duration）とファイル絶対時間の相互変換の純関数
 - `entities/player/model/usePlayerActions.ts`: 状態を持たず `PlayerController` へ dispatch するだけの薄いアクション束。`play` / `togglePlay` / `seek` / `seekRelative` / `setVolume` / `setLoop` / `nextTrack` / `prevTrack` / `setTrackIndex` / `playWithResume` / `setPlaybackRate` / `setChannelSwap`（L⇄R入替）/ `setABPoint`・`setABPointAt`・`clearABRepeat`（A-Bリピート。a < b のときだけ成立、B→A の順で設定すると自動で入れ替え）。レジュームの定期保存は `persistTick`（5秒間隔、`status === "playing"` のときだけ実際に保存する）

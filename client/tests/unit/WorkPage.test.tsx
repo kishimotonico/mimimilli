@@ -26,7 +26,7 @@ afterEach(() => {
   cleanup();
 });
 
-const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const variantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const trackId1 = testUuid(1);
 const trackId2 = testUuid(2);
 
@@ -36,10 +36,10 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     physicalPath: "/lib/w1",
     totalDurationSec: 200,
     addedAt: "2025-01-01T00:00:00.000Z",
-    defaultPlaylistId: playlistId,
-    playlists: [
+    defaultVariantId: variantId,
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           { id: trackId1, title: "1", file: "1.mp3", durationSec: 100, durationKind: "resolved" },
@@ -128,7 +128,7 @@ describe("WorkPage: 主ボタンへの再生状態の受け渡し", () => {
 
 describe("WorkPage: 進捗バー", () => {
   it("履歴があるときだけカバーに進捗バーを表示する（role=progressbar）", () => {
-    const withResume = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 50 } });
+    const withResume = makeWork({ resume: { variantId, trackId: trackId1, offsetSec: 50 } });
     renderDetail({ work: withResume, playingTrackIndex: null });
     expect(screen.getByRole("progressbar", { name: "再開位置" })).toBeInTheDocument();
 
@@ -141,7 +141,7 @@ describe("WorkPage: 進捗バー", () => {
     // offsetSec=1 / totalDurationSec相当=200 → 実割合は0.5%。表示上の最小幅保証
     // （resumeProgressBarWidth）はaria値に影響しないことをここで確認する。
     // 実際の最小幅ロジック自体はresumeProgress.test.tsで検証する。
-    const work = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 1 } });
+    const work = makeWork({ resume: { variantId, trackId: trackId1, offsetSec: 1 } });
     renderDetail({ work, playingTrackIndex: null });
     const bar = screen.getByRole("progressbar", { name: "再開位置" });
     expect(bar.getAttribute("aria-valuenow")).toBe("1");
@@ -264,7 +264,7 @@ describe("WorkPage: 再生操作の配線", () => {
 
     await waitFor(() => expect(startedItem()).not.toBeNull());
     expect(api.requestsTo(PREPARE)[0]?.params.id).toBe("w1");
-    expect(startedItem()).toMatchObject({ playlistId, trackIndex: 0 });
+    expect(startedItem()).toMatchObject({ variantId, trackIndex: 0 });
   });
 
   it("トラック一覧で選んだトラックから再生を始める", async () => {
@@ -276,7 +276,7 @@ describe("WorkPage: 再生操作の配線", () => {
   });
 
   it("「続きから再生」は再開位置から再生を始める", async () => {
-    const work = makeWork({ resume: { playlistId, trackId: trackId2, offsetSec: 30 } });
+    const work = makeWork({ resume: { variantId, trackId: trackId2, offsetSec: 30 } });
     renderDetail({ work });
     fireEvent.click(screen.getByRole("button", { name: "続きから再生" }));
 
@@ -291,8 +291,8 @@ describe("WorkPage: 再生操作の配線", () => {
       type: "startRequested",
       item: {
         source: { kind: "work", work: makeWork() },
-        playlistId,
-        tracks: makeWork().playlists[0]!.tracks,
+        variantId,
+        tracks: makeWork().variants[0]!.tracks,
         trackIndex: 0,
         completionScope: "work",
       },

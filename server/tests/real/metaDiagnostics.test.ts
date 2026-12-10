@@ -35,21 +35,24 @@ test("JSON構文エラーは行番号と原因を返す", () => {
 });
 
 test("検証エラーはフィールドと原因を返し、複数あれば件数を添える", () => {
-  const base = { formatVersion: 1, id: ID, title: "作品" };
+  const base = { formatVersion: 1, id: ID, title: "作品", variants: [], defaultVariantId: null };
   assert.equal(describeMeta({ ...base, title: "" }), "mimimilli.json 4行目: title が空");
   assert.equal(
     describeMeta({ ...base, id: "not-uuid" }),
     "mimimilli.json 3行目: id がUUIDの形式でない",
   );
-  assert.equal(describeMeta({ formatVersion: 1, id: ID }), "mimimilli.json: title がない");
-  assert.equal(describeMeta({ ...base, tags: "x" }), "mimimilli.json 5行目: tags が配列でない");
+  assert.equal(
+    describeMeta({ formatVersion: 1, id: ID, variants: [], defaultVariantId: null }),
+    "mimimilli.json: title がない",
+  );
+  assert.equal(describeMeta({ ...base, tags: "x" }), "mimimilli.json 7行目: tags が配列でない");
   assert.equal(
     describeMeta({ ...base, tags: "x", title: "" }),
     "mimimilli.json 4行目: title が空（ほか1件）",
   );
   assert.equal(
     describeMeta({ ...base, dlsite: { rjCode: "RJ123456", status: "error", appliedTags: [] } }),
-    `mimimilli.json 7行目: dlsite.status が使えない値（"error"）`,
+    `mimimilli.json 9行目: dlsite.status が使えない値（"error"）`,
   );
 });
 

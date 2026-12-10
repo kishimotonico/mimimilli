@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Work, WorkListItem } from "@mimimilli/shared";
+import { selectDefaultVariant, type Work, type WorkListItem } from "@mimimilli/shared";
 import { prepareWorkPlayback } from "../../work/api";
 import { updateCachesAfterPlaybackPrepared } from "../../work/model/workCacheUpdates";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
@@ -34,12 +34,10 @@ export function usePlayWork() {
   const playWork = useCallback(
     (work: WorkListItem | Work, trackIndex: number) =>
       request(work, (prepared) => {
-        const playlist =
-          prepared.playlists.find((p) => p.id === prepared.defaultPlaylistId) ??
-          prepared.playlists[0];
-        const tracks = playlist?.tracks ?? [];
-        if (playlist && tracks.length > 0) {
-          player.play(work, tracks, Math.min(trackIndex, tracks.length - 1), playlist.id);
+        const variant = selectDefaultVariant(prepared.variants, prepared.defaultVariantId);
+        const tracks = variant?.tracks ?? [];
+        if (variant && tracks.length > 0) {
+          player.play(work, tracks, Math.min(trackIndex, tracks.length - 1), variant.id);
         }
       }),
     [request, player],

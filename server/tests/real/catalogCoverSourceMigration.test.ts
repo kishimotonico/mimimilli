@@ -45,7 +45,7 @@ test("migration 0017: 既存の寸法を NULL に戻し、新しい列を NULL �
 
   executeSqliteMigrations(sqlite, CATALOG_MIGRATIONS_DIR);
 
-  assert.deepEqual(sqlite.query("SELECT id FROM playlists").all(), [{ id: "p-1" }]);
+  assert.deepEqual(sqlite.query("SELECT id FROM variants").all(), [{ id: "p-1" }]);
   assert.deepEqual(sqlite.query("SELECT id FROM tracks").all(), [{ id: "t-1" }]);
 
   const row = sqlite

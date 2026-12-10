@@ -2,7 +2,7 @@
 // SQL 発行数が作品数に比例しないこととtrack_count列の維持を確認する。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ResolvedPlaylist, WorkRecord } from "@mimimilli/shared";
+import type { ResolvedVariant, WorkRecord } from "@mimimilli/shared";
 import { emptyDlsiteState } from "@mimimilli/shared";
 import { openDb, type Db } from "../../src/adapters/real/db.ts";
 import { workDlsite, works } from "../../src/adapters/real/catalogSchema.ts";
@@ -18,7 +18,7 @@ import {
 import { eq } from "drizzle-orm";
 import { makeTestScope } from "../helpers/testDirectory.ts";
 
-function makePlaylist(trackCount: number, id = crypto.randomUUID()): ResolvedPlaylist {
+function makeVariant(trackCount: number, id = crypto.randomUUID()): ResolvedVariant {
   return {
     id,
     name: "default",
@@ -37,22 +37,22 @@ function trackCountOf(query: WorkQueryRepository, id: string): number {
   return summary.trackCount;
 }
 
-test("track_count はデフォルトプレイリスト指定ありなら指定PLのトラック数", (t) => {
+test("track_count はデフォルトバージョン指定ありなら指定バージョンのトラック数", (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
-  const first = makePlaylist(3);
-  const second = makePlaylist(1);
+  const first = makeVariant(3);
+  const second = makeVariant(1);
   upsertTestWork(
     catalog,
     user,
-    makeWork({ id: "w-1", playlists: [first, second], defaultPlaylistId: second.id }),
+    makeWork({ id: "w-1", variants: [first, second], defaultVariantId: second.id }),
   );
   assert.equal(trackCountOf(query, "w-1"), 1);
 });
 
-test("track_count はデフォルトプレイリスト指定なしなら先頭PLのトラック数", (t) => {
+test("track_count はデフォルトバージョン指定なしなら先頭バージョンのトラック数", (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
@@ -60,17 +60,17 @@ test("track_count はデフォルトプレイリスト指定なしなら先頭PL
   upsertTestWork(
     catalog,
     user,
-    makeWork({ id: "w-1", playlists: [makePlaylist(3), makePlaylist(1)], defaultPlaylistId: null }),
+    makeWork({ id: "w-1", variants: [makeVariant(3), makeVariant(1)], defaultVariantId: null }),
   );
   assert.equal(trackCountOf(query, "w-1"), 3);
 });
 
-test("track_count はプレイリストなしなら0", (t) => {
+test("track_count はバージョンなしなら0", (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
-  upsertTestWork(catalog, user, makeWork({ id: "w-1", playlists: [], defaultPlaylistId: null }));
+  upsertTestWork(catalog, user, makeWork({ id: "w-1", variants: [], defaultVariantId: null }));
   assert.equal(trackCountOf(query, "w-1"), 0);
 });
 
@@ -79,11 +79,11 @@ test("track_count は update でも再計算される", (t) => {
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
-  const work = makeWork({ id: "w-1", playlists: [makePlaylist(2)], defaultPlaylistId: null });
+  const work = makeWork({ id: "w-1", variants: [makeVariant(2)], defaultVariantId: null });
   upsertTestWork(catalog, user, work);
   assert.equal(trackCountOf(query, "w-1"), 2);
 
-  upsertTestWork(catalog, user, { ...work, playlists: [makePlaylist(5)] });
+  upsertTestWork(catalog, user, { ...work, variants: [makeVariant(5)] });
   assert.equal(trackCountOf(query, "w-1"), 5);
 });
 
@@ -111,7 +111,7 @@ test("listSummaries の SQL 発行数は作品数に依存しない", (t) => {
   upsertTestWork(
     catalog,
     user,
-    makeWork({ id: "w-1", playlists: [makePlaylist(1)], defaultPlaylistId: null }),
+    makeWork({ id: "w-1", variants: [makeVariant(1)], defaultVariantId: null }),
   );
   const n1 = countQueries();
   assert.ok(n1 > 0, "計測対象のクエリが発行されていません");
@@ -120,7 +120,7 @@ test("listSummaries の SQL 発行数は作品数に依存しない", (t) => {
     upsertTestWork(
       catalog,
       user,
-      makeWork({ id: `w-${i}`, playlists: [makePlaylist(1)], defaultPlaylistId: null }),
+      makeWork({ id: `w-${i}`, variants: [makeVariant(1)], defaultVariantId: null }),
     );
   }
   const n100 = countQueries();
@@ -135,7 +135,7 @@ test("work_dlsite 行がない作品は emptyDlsiteState() になる", (t) => {
   upsertTestWork(
     catalog,
     user,
-    makeWork({ id: "w-1", playlists: [makePlaylist(1)], defaultPlaylistId: null }),
+    makeWork({ id: "w-1", variants: [makeVariant(1)], defaultVariantId: null }),
   );
   db.catalog.delete(workDlsite).where(eq(workDlsite.workId, "w-1")).run();
 
@@ -151,7 +151,7 @@ test("work_dlsite 行がない作品は emptyDlsiteState() になる", (t) => {
 });
 
 function unmeasuredWork(id: string): WorkRecord {
-  const playlistId = crypto.randomUUID();
+  const variantId = crypto.randomUUID();
   return {
     id,
     title: `作品 ${id}`,
@@ -166,11 +166,11 @@ function unmeasuredWork(id: string): WorkRecord {
     errorMessage: null,
     urls: [],
     tags: [],
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     createdAt: null,
-    playlists: [
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           {
@@ -197,7 +197,7 @@ test("listCoverSnapshotInput: カバーなしの作品は画像も stat も持�
   upsertTestWork(
     catalog,
     user,
-    makeWork({ id: "w-1", playlists: [makePlaylist(1)], defaultPlaylistId: null }),
+    makeWork({ id: "w-1", variants: [makeVariant(1)], defaultVariantId: null }),
   );
   assert.deepEqual(query.listCoverSnapshotInput().works, [
     {

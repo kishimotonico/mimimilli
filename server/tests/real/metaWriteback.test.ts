@@ -169,8 +169,8 @@ test("単一ファイル形式作品の patch が同居する mimimilli.json を
 
   const folderWorkId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const singleWorkId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-  const folderPlaylistId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-  const singlePlaylistId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const folderVariantId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const singleVariantId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const folderTrackId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
   const singleTrackId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
@@ -186,14 +186,14 @@ test("単一ファイル形式作品の patch が同居する mimimilli.json を
         id: folderWorkId,
         title: "フォルダー形式作品",
         tags: ["フォルダータグ"],
-        playlists: [
+        variants: [
           {
-            id: folderPlaylistId,
+            id: folderVariantId,
             name: "default",
             tracks: [{ id: folderTrackId, title: "folder", file: "folder-track.wav" }],
           },
         ],
-        defaultPlaylistId: folderPlaylistId,
+        defaultVariantId: folderVariantId,
         urls: [],
         dlsite: emptyDlsiteState(),
       },
@@ -211,14 +211,14 @@ test("単一ファイル形式作品の patch が同居する mimimilli.json を
         id: singleWorkId,
         title: "単一ファイル作品",
         tags: ["単一タグ"],
-        playlists: [
+        variants: [
           {
-            id: singlePlaylistId,
+            id: singleVariantId,
             name: "default",
             tracks: [{ id: singleTrackId, title: "foo", file: "foo.wav" }],
           },
         ],
-        defaultPlaylistId: singlePlaylistId,
+        defaultVariantId: singleVariantId,
         urls: [],
         dlsite: emptyDlsiteState(),
       },

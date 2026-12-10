@@ -5,7 +5,7 @@ import {
   fsListingSchema,
   scanCandidateSchema,
   scanCandidatesRegisterResponseSchema,
-  resolvedPlaylistSchema,
+  resolvedVariantSchema,
   workListItemSchema,
   worksPageSchema,
   dlsitePreviewSchema,
@@ -30,7 +30,7 @@ import {
   type ScanRecord,
   type Settings,
   type TagPrefix,
-  type ResolvedPlaylist,
+  type ResolvedVariant,
   type ScanCandidate,
   type ScanJobEvent,
   type ScanJobSnapshot,
@@ -67,9 +67,9 @@ export function buildWork(overrides: Input<typeof workSchema> = {}): Work {
     bookmarked: false,
     lastPlayedAt: null,
     dlsite: emptyDlsiteState(),
-    defaultPlaylistId: null,
+    defaultVariantId: null,
     createdAt: null,
-    playlists: [],
+    variants: [],
     resume: null,
     ...overrides,
   });
@@ -257,14 +257,14 @@ export function testUuid(n: number): string {
   return `${n.toString(16).padStart(8, "0")}-0000-4000-8000-000000000000`;
 }
 
-export function buildResolvedPlaylist(
+export function buildResolvedVariant(
   n: number,
   trackFiles: string[],
-  overrides: Input<typeof resolvedPlaylistSchema> = {},
-): ResolvedPlaylist {
-  return resolvedPlaylistSchema.parse({
+  overrides: Input<typeof resolvedVariantSchema> = {},
+): ResolvedVariant {
+  return resolvedVariantSchema.parse({
     id: testUuid(n),
-    name: `playlist-${n}`,
+    name: `variant-${n}`,
     tracks: trackFiles.map((file, i) => ({
       id: testUuid(n * 1000 + i + 1),
       title: file,

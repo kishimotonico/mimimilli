@@ -112,7 +112,7 @@ function contractMetaDlsite(work: ContractWork): MetaFile["dlsite"] {
 
 function writeRealWork(root: string, work: ContractWork): void {
   const trackId = crypto.randomUUID();
-  const playlistId = crypto.randomUUID();
+  const variantId = crypto.randomUUID();
   const file = "track.wav";
   const directory = join(root, work.key);
   mkdirSync(directory, { recursive: true });
@@ -130,14 +130,14 @@ function writeRealWork(root: string, work: ContractWork): void {
     urls: [],
     tags: nts(work.tags ?? []),
     coverImage: work.cover ? CONTRACT_COVER_FILE : null,
-    playlists: [
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [{ id: trackId, title: file, file }],
       },
     ],
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     dlsite: contractMetaDlsite(work),
   };
   writeMetaFile(join(directory, META_FILE_NAME), meta);

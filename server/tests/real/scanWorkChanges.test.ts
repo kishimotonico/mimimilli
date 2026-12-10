@@ -75,14 +75,14 @@ async function errorSingleAudioWork() {
       formatVersion: 1,
       id: "33333333-3333-4333-8333-333333333333",
       title: "single",
-      playlists: [
+      variants: [
         {
           id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
           name: "default",
           tracks: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "t", file: "single.wav" }],
         },
       ],
-      defaultPlaylistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      defaultVariantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     }),
   );
   await runScan(adapter);
@@ -130,7 +130,7 @@ test("変化の種類: トラック追加は作品情報とファイル構成の
   const { lib, adapter, workDir, metaPath } = await healthyLibrary();
   writeWav(join(workDir, "extra.wav"), 1);
   const meta = JSON.parse(readFileSync(metaPath, "utf-8"));
-  meta.playlists[0].tracks.push({
+  meta.variants[0].tracks.push({
     id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
     title: "追加",
     file: "extra.wav",

@@ -47,7 +47,7 @@ export class UserWorkStateRepository {
         addedAt: work.addedAt,
         bookmarked: work.bookmarked,
         lastPlayedAt: work.lastPlayedAt,
-        resumePlaylistId: work.resume?.playlistId ?? null,
+        resumeVariantId: work.resume?.variantId ?? null,
         resumeTrackId: work.resume?.trackId ?? null,
         resumeOffsetSec: work.resume?.offsetSec ?? null,
       })
@@ -96,7 +96,7 @@ export class UserWorkStateRepository {
     const r = this.db.user
       .update(workStates)
       .set({
-        resumePlaylistId: body.playlistId,
+        resumeVariantId: body.variantId,
         resumeTrackId: body.trackId,
         resumeOffsetSec: body.offsetSec,
       })
@@ -125,7 +125,7 @@ export class UserWorkStateRepository {
       tx.update(workStates)
         .set({
           lastPlayedAt: null,
-          resumePlaylistId: null,
+          resumeVariantId: null,
           resumeTrackId: null,
           resumeOffsetSec: null,
         })
@@ -140,7 +140,7 @@ export class UserWorkStateRepository {
       .update(workStates)
       .set({
         lastPlayedAt: history.lastPlayedAt,
-        resumePlaylistId: history.resume?.playlistId ?? null,
+        resumeVariantId: history.resume?.variantId ?? null,
         resumeTrackId: history.resume?.trackId ?? null,
         resumeOffsetSec: history.resume?.offsetSec ?? null,
       })

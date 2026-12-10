@@ -507,8 +507,8 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       const work = state.works.find((w) => w.id === id);
       if (!work) return false;
       const fullWork = buildFullWorkFromState(state, work);
-      const playlist = fullWork.playlists.find((candidate) => candidate.id === body.playlistId);
-      const track = playlist?.tracks.find((candidate) => candidate.id === body.trackId);
+      const variant = fullWork.variants.find((candidate) => candidate.id === body.variantId);
+      const track = variant?.tracks.find((candidate) => candidate.id === body.trackId);
       validateResumeRequest(track ? { durationSec: track.durationSec } : null, body.offsetSec);
       state.resumes.set(id, body);
       return true;
@@ -535,8 +535,8 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       if (!work) return false;
       if (history.resume) {
         const fullWork = buildFullWorkFromState(state, work);
-        const playlist = fullWork.playlists.find((p) => p.id === history.resume?.playlistId);
-        const track = playlist?.tracks.find((t) => t.id === history.resume?.trackId);
+        const variant = fullWork.variants.find((p) => p.id === history.resume?.variantId);
+        const track = variant?.tracks.find((t) => t.id === history.resume?.trackId);
         validateResumeRequest(
           track ? { durationSec: track.durationSec } : null,
           history.resume.offsetSec,

@@ -6,7 +6,7 @@ import {
   toTrackDurationFields,
   type MetaFile,
   type ProbeDurationResult,
-  type ResolvedPlaylist,
+  type ResolvedVariant,
   type WorkPlacement,
 } from "@mimimilli/shared";
 import type { Db } from "./db.ts";
@@ -31,10 +31,10 @@ async function mapWithConcurrency<T>(
 
 function trackFilePaths(
   placement: WorkPlacement,
-  playlists: Array<{ tracks: Array<{ file: string }> }>,
+  variants: Array<{ tracks: Array<{ file: string }> }>,
 ): string[] {
   return [
-    ...new Set(playlists.flatMap((p) => p.tracks).map((t) => join(placement.mediaRoot, t.file))),
+    ...new Set(variants.flatMap((p) => p.tracks).map((t) => join(placement.mediaRoot, t.file))),
   ];
 }
 
@@ -45,10 +45,10 @@ function trackFilePaths(
 export async function liveFileProbeMap(
   db: Db,
   placement: WorkPlacement,
-  playlists: Array<{ tracks: Array<{ file: string }> }>,
+  variants: Array<{ tracks: Array<{ file: string }> }>,
   fetchProbeCache: (paths: string[]) => Map<string, ProbeCacheEntry>,
 ): Promise<Map<string, ProbeDurationResult>> {
-  const paths = trackFilePaths(placement, playlists);
+  const paths = trackFilePaths(placement, variants);
   const map = new Map<string, ProbeDurationResult>();
   if (paths.length === 0) return map;
   const cache = fetchProbeCache(paths);
@@ -61,10 +61,10 @@ export async function liveFileProbeMap(
 /** probe cache を読むだけ。stat / parse / cache 書込みはしない。 */
 export function cachedFileProbeMap(
   placement: WorkPlacement,
-  playlists: Array<{ tracks: Array<{ file: string }> }>,
+  variants: Array<{ tracks: Array<{ file: string }> }>,
   fetchProbeCache: (paths: string[]) => Map<string, ProbeCacheEntry>,
 ): Map<string, ProbeDurationResult> {
-  const paths = trackFilePaths(placement, playlists);
+  const paths = trackFilePaths(placement, variants);
   const map = new Map<string, ProbeDurationResult>();
   if (paths.length === 0) return map;
   const cache = fetchProbeCache(paths);
@@ -74,23 +74,23 @@ export function cachedFileProbeMap(
   return map;
 }
 
-export interface ResolvedPlaylistsResult {
-  resolvedPlaylists: ResolvedPlaylist[];
+export interface ResolvedVariantsResult {
+  resolvedVariants: ResolvedVariant[];
   invalidStartTracks: Array<{ file: string; title: string }>;
 }
 
-/** 全playlistのトラックについて解決済み durationSec を求める。同一ファイルは1回だけ probe する。 */
-export async function resolvePlaylistDurations(
+/** 全variantのトラックについて解決済み durationSec を求める。同一ファイルは1回だけ probe する。 */
+export async function resolveVariantDurations(
   db: Db,
   placement: WorkPlacement,
-  playlists: MetaFile["playlists"],
+  variants: MetaFile["variants"],
   probeCache: Map<string, ProbeCacheEntry>,
   checkAbort: () => void = () => {},
-): Promise<ResolvedPlaylistsResult> {
+): Promise<ResolvedVariantsResult> {
   const fileProbeCache = new Map<string, ProbeDurationResult>();
   const invalidStartTracks: Array<{ file: string; title: string }> = [];
-  const resolvedPlaylists: ResolvedPlaylist[] = [];
-  for (const p of playlists) {
+  const resolvedVariants: ResolvedVariant[] = [];
+  for (const p of variants) {
     const tracks = [];
     for (const track of p.tracks) {
       checkAbort();
@@ -111,7 +111,7 @@ export async function resolvePlaylistDurations(
       }
       tracks.push({ ...track, ...toTrackDurationFields(resolveTrackDuration(track, probe)) });
     }
-    resolvedPlaylists.push({ id: p.id, name: p.name, tracks });
+    resolvedVariants.push({ id: p.id, name: p.name, tracks });
   }
-  return { resolvedPlaylists, invalidStartTracks };
+  return { resolvedVariants, invalidStartTracks };
 }

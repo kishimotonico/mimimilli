@@ -26,7 +26,7 @@ const tracks: Track[] = [
 function item(completionScope: PlaybackItem["completionScope"] = "work"): PlaybackItem {
   return {
     source: { kind: "work", work },
-    playlistId: completionScope === "work" ? "playlist-1" : null,
+    variantId: completionScope === "work" ? "variant-1" : null,
     tracks,
     trackIndex: 0,
     completionScope,
@@ -79,7 +79,7 @@ describe("PlayerController scenarios", () => {
   it("Filesの単発再生では作品聴了を通知しない", () => {
     const fileItem: PlaybackItem = {
       source: { kind: "file" },
-      playlistId: null,
+      variantId: null,
       tracks: [tracks[0]!],
       trackIndex: 0,
       completionScope: "queue",
@@ -585,7 +585,7 @@ describe("PlayerController scenarios", () => {
     it("Filesモードの即席トラックはファイル全体長から再生時間を解決する", () => {
       const fileItem: PlaybackItem = {
         source: { kind: "file" },
-        playlistId: null,
+        variantId: null,
         tracks: [{ id: "f", title: "f", file: "f.wav" }],
         trackIndex: 0,
         completionScope: "queue",
@@ -628,7 +628,7 @@ describe("PlayerController scenarios", () => {
       ];
       const fileItem: PlaybackItem = {
         source: { kind: "file" },
-        playlistId: null,
+        variantId: null,
         tracks: fileTracks,
         trackIndex: 0,
         completionScope: "queue",

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { WorkRecord } from "@mimimilli/shared";
 import { openDb } from "../../src/adapters/real/db.ts";
-import { playlists, works, tags } from "../../src/adapters/real/catalogSchema.ts";
+import { variants, works, tags } from "../../src/adapters/real/catalogSchema.ts";
 import { refreshIntegrity } from "../../src/adapters/real/catalogIntegrity.ts";
 import { PersistentDataError } from "../../src/adapters/real/workRowMapping.ts";
 import {
@@ -18,16 +18,16 @@ import { makeTestScope } from "../helpers/testDirectory.ts";
 
 function sampleWork(
   id: string,
-  playlistId = crypto.randomUUID(),
+  variantId = crypto.randomUUID(),
   trackId = crypto.randomUUID(),
 ): WorkRecord {
   return makeWork({
     id,
     title: "永続データ検証用",
-    defaultPlaylistId: playlistId,
-    playlists: [
+    defaultVariantId: variantId,
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           {
@@ -98,18 +98,18 @@ test("works.status が不正なら queryWorks は当該作品を隔離して続�
   );
 });
 
-test("defaultPlaylistが関係表にない場合はgetWorkが不正データとして扱う", async (t) => {
+test("defaultVariantが関係表にない場合はgetWorkが不正データとして扱う", async (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { catalog, user } = createWorkRepos(db);
-  const work = sampleWork("work-bad-playlists");
+  const work = sampleWork("work-bad-variants");
   upsertTestWork(catalog, user, work);
-  db.catalog.delete(playlists).where(eq(playlists.workId, work.id)).run();
+  db.catalog.delete(variants).where(eq(variants.workId, work.id)).run();
 
   await assertPersistentDataErrorAsync(
     () => getTestWork(db, work.id),
-    /works レコード "work-bad-playlists".*playlists に/,
+    /works レコード "work-bad-variants".*variants に/,
   );
 });
 
@@ -127,20 +127,20 @@ test("root の配下にない作品の行は、getWork が不正データとし�
   );
 });
 
-test("PlaylistとTrackのIDはWorkごとに同じ値を使える", async (t) => {
+test("VariantとTrackのIDはWorkごとに同じ値を使える", async (t) => {
   const scope = makeTestScope();
   t.after(scope.cleanup);
   const db = scope.own(openDb({ kind: "memory" }));
   const { catalog, user } = createWorkRepos(db);
-  const playlistId = crypto.randomUUID();
+  const variantId = crypto.randomUUID();
   const trackId = crypto.randomUUID();
-  const first = sampleWork("work-local-id-a", playlistId, trackId);
-  const second = sampleWork("work-local-id-b", playlistId, trackId);
+  const first = sampleWork("work-local-id-a", variantId, trackId);
+  const second = sampleWork("work-local-id-b", variantId, trackId);
   upsertTestWork(catalog, user, first);
   upsertTestWork(catalog, user, second);
 
-  assert.equal((await getTestWork(db, first.id))?.playlists[0]?.tracks[0]?.id, trackId);
-  assert.equal((await getTestWork(db, second.id))?.playlists[0]?.tracks[0]?.id, trackId);
+  assert.equal((await getTestWork(db, first.id))?.variants[0]?.tracks[0]?.id, trackId);
+  assert.equal((await getTestWork(db, second.id))?.variants[0]?.tracks[0]?.id, trackId);
 });
 
 test("tags.name が正規化されていなければ listSummaries は当該作品を隔離して続行する", (t) => {

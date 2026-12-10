@@ -43,9 +43,9 @@ function makeWork(id: string): Work {
     bookmarked: false,
     lastPlayedAt: null,
     dlsite: emptyDlsiteState(),
-    defaultPlaylistId: null,
+    defaultVariantId: null,
     createdAt: null,
-    playlists: [],
+    variants: [],
     resume: null,
   };
 }

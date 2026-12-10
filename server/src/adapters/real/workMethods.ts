@@ -536,7 +536,7 @@ export function createWorkMethods(deps: {
 
     async saveResume(id: string, body: ResumeBody): Promise<boolean> {
       if (!catalog.workExists(id)) return false;
-      const track = catalog.resolveResumeTrackDuration(id, body.playlistId, body.trackId);
+      const track = catalog.resolveResumeTrackDuration(id, body.variantId, body.trackId);
       validateResumeRequest(track, body.offsetSec);
       return user.saveResume(id, body);
     },
@@ -558,7 +558,7 @@ export function createWorkMethods(deps: {
       if (history.resume) {
         const track = catalog.resolveResumeTrackDuration(
           id,
-          history.resume.playlistId,
+          history.resume.variantId,
           history.resume.trackId,
         );
         validateResumeRequest(track, history.resume.offsetSec);

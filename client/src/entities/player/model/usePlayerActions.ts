@@ -13,15 +13,15 @@ export function usePlayerActions() {
       work: WorkListItem | Work,
       tracks: PlaybackTrack[],
       trackIndex: number = 0,
-      playlistId: string | null = null,
+      variantId: string | null = null,
       positionSec?: number,
     ) => {
       const item: PlaybackItem = {
         source: { kind: "work", work },
-        playlistId,
+        variantId,
         tracks,
         trackIndex,
-        completionScope: playlistId === null ? "queue" : "work",
+        completionScope: variantId === null ? "queue" : "work",
       };
       controller.dispatch({ type: "startRequested", item, positionSec });
     },
@@ -32,7 +32,7 @@ export function usePlayerActions() {
     (tracks: PlaybackTrack[], trackIndex: number = 0) => {
       const item: PlaybackItem = {
         source: { kind: "file" },
-        playlistId: null,
+        variantId: null,
         tracks,
         trackIndex,
         completionScope: "queue",
@@ -46,7 +46,7 @@ export function usePlayerActions() {
     (work: Work) => {
       const resume = resolveResume(work);
       if (!resume) return;
-      play(work, resume.tracks, resume.trackIndex, resume.playlistId, resume.positionSec);
+      play(work, resume.tracks, resume.trackIndex, resume.variantId, resume.positionSec);
     },
     [play],
   );

@@ -10,7 +10,7 @@ import {
 const tracks: Track[] = [{ id: "track-1", title: "Track 1", file: "audio.wav", start: 0, end: 30 }];
 
 function preparedWork(id: string): Work {
-  return { id, status: "ok", playlists: [{ id: "playlist-1", tracks }] } as unknown as Work;
+  return { id, status: "ok", variants: [{ id: "variant-1", tracks }] } as unknown as Work;
 }
 
 function deferred<T = void>() {
@@ -51,7 +51,7 @@ function setup() {
         type: "startRequested",
         item: {
           source: { kind: "work", work: prepared },
-          playlistId: "playlist-1",
+          variantId: "variant-1",
           tracks,
           trackIndex: 0,
           completionScope: "work",
@@ -139,7 +139,7 @@ describe("requestWorkPlayback", () => {
       type: "startRequested",
       item: {
         source: { kind: "file" },
-        playlistId: null,
+        variantId: null,
         tracks,
         trackIndex: 0,
         completionScope: "queue",

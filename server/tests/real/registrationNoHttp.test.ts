@@ -229,8 +229,8 @@ test("孤立メタの復元は、DLsite情報が使えるときだけ連携状�
       urls: [],
       tags: nts([]),
       coverImage: null,
-      playlists: [],
-      defaultPlaylistId: null,
+      variants: [],
+      defaultVariantId: null,
       createdAt: new Date().toISOString(),
       dlsite: { ...emptyMetaDlsiteState(), rjCode: "RJ900101", status: "skipped" },
     });

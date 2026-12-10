@@ -24,14 +24,14 @@ import type {
   WorkspacePath,
 } from "@mimimilli/shared";
 import {
-  SEED_PLAYLIST_SPECS,
+  SEED_VARIANT_SPECS,
   fixtureCoverColumnsForWork,
   fixtureCoverFromColumns,
   type FixtureCoverColumns,
   type FixtureDlsiteFailure,
   type FixtureDlsiteFetched,
   type FixtureWorkRecord,
-  type SeedPlaylistSpec,
+  type SeedVariantSpec,
 } from "./data.ts";
 import {
   dlsiteFetchStateOfProductResolution,
@@ -47,9 +47,9 @@ import { createFixtureScenario, type FixtureRootReconfiguration } from "./scenar
 
 const EMPTY_META_DLSITE_STATE: MetaDlsiteState = { rjCode: null, status: "none", appliedTags: [] };
 
-/** 作品1件ぶんの安定したplaylist/track ID（呼び出しをまたいで同一IDを保つ） */
+/** 作品1件ぶんの安定したvariant/track ID（呼び出しをまたいで同一IDを保つ） */
 export interface PlaybackIds {
-  playlists: Array<{ id: string; trackIds: string[] }>;
+  variants: Array<{ id: string; trackIds: string[] }>;
 }
 
 export function requireFixtureRoot(state: FixtureState): string {
@@ -96,7 +96,7 @@ export interface FixtureState {
   /** 作品ごとのレジューム位置 */
   resumes: Map<string, ResumeBody>;
   playbackIds: Map<string, PlaybackIds>;
-  playlistSpecs: Map<string, SeedPlaylistSpec[]>;
+  variantSpecs: Map<string, SeedVariantSpec[]>;
   /** scan() が insertedWorkIds として返す、未取り込みの新規作品ID（シナリオ "new-work" 用） */
   scanInsertedWorkIds: string[];
   /** scan() が updatedWorks として返す、変化のあった既存作品 */
@@ -139,11 +139,11 @@ export function removeWorks(state: FixtureState, ids: ReadonlySet<string>): void
   for (const id of ids) state.dlsiteLinkages.delete(id);
 }
 
-/** 作品に紐づく状態（DLsite連携・プレイリスト定義・明示カバー列）を別idへ複製する。 */
+/** 作品に紐づく状態（DLsite連携・バージョン定義・明示カバー列）を別idへ複製する。 */
 export function copyWorkState(state: FixtureState, fromId: string, toId: string): void {
   setDlsiteLinkage(state, toId, dlsiteLinkageOf(state, fromId));
-  const playlists = state.playlistSpecs.get(fromId);
-  if (playlists) state.playlistSpecs.set(toId, playlists);
+  const variants = state.variantSpecs.get(fromId);
+  if (variants) state.variantSpecs.set(toId, variants);
   const cover = state.coverColumns.get(fromId);
   if (cover) state.coverColumns.set(toId, cover);
 }
@@ -278,8 +278,8 @@ export interface FixtureAdapterOptions {
   dlsiteFetchFailures?: ReadonlyArray<{ rjCode: string; resolution: FixtureDlsiteFailure }>;
   /** works差し替え時に、rjCodeごとの取得済み情報（info が null なら parse_error）を明示的に与える（省略時は空）。 */
   dlsiteFetched?: ReadonlyArray<{ rjCode: string; fetched: FixtureDlsiteFetched }>;
-  /** 作品IDごとのプレイリスト定義（meta の playlists に相当）。シードの定義に上書きで足す */
-  playlistSpecs?: Readonly<Record<string, SeedPlaylistSpec[]>>;
+  /** 作品IDごとのバージョン定義（meta の variants に相当）。シードの定義に上書きで足す */
+  variantSpecs?: Readonly<Record<string, SeedVariantSpec[]>>;
   /** works差し替え時に、ID重複の診断を明示的に与える（省略時はシナリオ既定） */
   identityConflicts?: IdentityConflict[];
 }
@@ -348,7 +348,7 @@ export function createInitialState(options: FixtureAdapterOptions): FixtureState
     })),
     resumes: new Map(),
     playbackIds: new Map(),
-    playlistSpecs: new Map(Object.entries({ ...SEED_PLAYLIST_SPECS, ...options.playlistSpecs })),
+    variantSpecs: new Map(Object.entries({ ...SEED_VARIANT_SPECS, ...options.variantSpecs })),
     scanInsertedWorkIds: scenario.scanInsertedWorkIds,
     scanUpdatedWorks: scenario.scanUpdatedWorks,
     scanNewlyMissingWorkIds: scenario.scanNewlyMissingWorkIds,

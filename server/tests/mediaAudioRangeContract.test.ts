@@ -10,7 +10,7 @@ const contract = defineContract(
 
 async function audioUrl(harness: ContractHarness): Promise<string> {
   const { body } = await harness.json(`/api/works/${harness.workId("audio")}`);
-  return `/api/media/audio/${harness.workId("audio")}/${body.playlists[0].tracks[0].file}`;
+  return `/api/media/audio/${harness.workId("audio")}/${body.variants[0].tracks[0].file}`;
 }
 
 async function totalSize(harness: ContractHarness, url: string): Promise<number> {
