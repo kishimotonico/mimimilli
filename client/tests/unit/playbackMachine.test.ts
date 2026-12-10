@@ -1,0 +1,416 @@
+import { describe, expect, it } from "vitest";
+import {
+  initialPlaybackState,
+  MAX_CONSECUTIVE_FAILURES,
+  transition,
+  type PlaybackCommand,
+  type PlaybackEvent,
+  type PlaybackInput,
+  type PlaybackState,
+} from "../../src/entities/player/model/playbackMachine";
+import { isEntryUnplayable } from "../../src/entities/player/model/entryResolution";
+import type { QueueEntry, RepeatMode } from "../../src/entities/player/model/queue";
+import { fileEntry, queueWork, singleEntry, wholeEntries } from "../helpers/playQueueFixtures";
+
+const decodeError = { source: "media" as const, message: "decode" };
+
+interface Run {
+  state: PlaybackState;
+  commands: PlaybackCommand[];
+  events: PlaybackEvent[];
+}
+
+/** 入力を順に流す。commands・events は最後の入力の分 */
+function run(state: PlaybackState, ...inputs: PlaybackInput[]): Run {
+  let result: Run = { state, commands: [], events: [] };
+  for (const input of inputs) result = transition(result.state, input);
+  return result;
+}
+
+const READY: PlaybackInput[] = [{ type: "audioReady" }, { type: "audioPlaying" }];
+
+/** 作品1（3トラック）をまるごとで入れ、準備済みで鳴らしている状態 */
+function playing(
+  entries: QueueEntry[] = wholeEntries(1, 3),
+  cursorId = entries[0]!.id,
+  repeat: RepeatMode = "off",
+) {
+  return run(
+    initialPlaybackState(),
+    { type: "setRepeat", repeat },
+    { type: "replace", entries, cursorId, works: [queueWork(1, 3)] },
+    ...READY,
+  ).state;
+}
+
+const types = (items: { type: string }[]) => items.map((item) => item.type);
+const loads = (commands: PlaybackCommand[]) =>
+  commands.flatMap((command) => (command.type === "load" ? [command] : []));
+const loadedEntryId = (commands: PlaybackCommand[]) => loads(commands)[0]?.track.entry.id;
+
+describe("鳴らし始める", () => {
+  it("準備済みの作品で置き換えると、読み込みと「項目に入った」を出す", () => {
+    const result = run(initialPlaybackState(), {
+      type: "replace",
+      entries: wholeEntries(1, 3),
+      cursorId: "w1t1",
+      positionSec: 4,
+      works: [queueWork(1, 3)],
+    });
+    expect(result.state.status).toBe("loading");
+    expect(result.commands).toEqual([
+      expect.objectContaining({ type: "load", audioSec: 4, autoplay: true, reusesAsset: false }),
+    ]);
+    expect(types(result.events)).toEqual(["entered", "queueChanged"]);
+    expect(run(result.state, ...READY).state.status).toBe("playing");
+  });
+
+  it("準備していない作品は準備を頼んで待ち、届いたら読み込む", () => {
+    const waiting = run(initialPlaybackState(), {
+      type: "replace",
+      entries: wholeEntries(1, 3),
+      cursorId: "w1t0",
+    });
+    expect(waiting.state.status).toBe("loading");
+    expect(waiting.commands).toEqual([{ type: "prepareWork", workId: "work-1", requestId: 1 }]);
+    const loaded = run(waiting.state, {
+      type: "workPrepared",
+      requestId: 1,
+      work: queueWork(1, 3),
+    });
+    expect(loadedEntryId(loaded.commands)).toBe("w1t0");
+  });
+
+  it("空のキューへ足したときは鳴らさず一時停止で待ち、再生で読み込む", () => {
+    for (const at of ["next", "end"] as const) {
+      const added = run(initialPlaybackState(), {
+        type: "insert",
+        entries: wholeEntries(1, 2),
+        at,
+      });
+      expect(added.state.status).toBe("paused");
+      expect(added.state.queue.cursorId).toBe("w1t0");
+      expect(added.commands).toEqual([]);
+      const started = run(added.state, { type: "play" });
+      expect(started.commands).toEqual([{ type: "prepareWork", workId: "work-1", requestId: 1 }]);
+      expect(started.state.status).toBe("loading");
+    }
+  });
+});
+
+describe("送り", () => {
+  it("自然な終わりは「聴き終えた」を出して次へ移り、続きからは書かない", () => {
+    const result = run(playing(), { type: "audioEnded" });
+    expect(types(result.events)).toEqual(["finished", "entered", "queueChanged"]);
+    expect(loadedEntryId(result.commands)).toBe("w1t1");
+  });
+
+  it("次へは離れる直前の位置を出してから移り、「聴き終えた」は出さない", () => {
+    const result = run(playing(), { type: "audioTimeChanged", audioSec: 7 }, { type: "next" });
+    expect(result.events[0]).toEqual(
+      expect.objectContaining({ type: "checkpoint", reason: "leave", positionSec: 7 }),
+    );
+    expect(types(result.events)).not.toContain("finished");
+    expect(loadedEntryId(result.commands)).toBe("w1t1");
+  });
+
+  it("最後の項目で次へは何もしない", () => {
+    const last = playing(wholeEntries(1, 3), "w1t2");
+    expect(run(last, { type: "next" }).state).toBe(last);
+  });
+
+  it("一時停止中の次へは一時停止のまま読み込む", () => {
+    const paused = run(playing(), { type: "audioPaused" }).state;
+    const result = run(paused, { type: "next" });
+    expect(loads(result.commands)[0]?.autoplay).toBe(false);
+    expect(result.state.status).toBe("paused");
+  });
+
+  it.each([
+    ["off", "ended", undefined, ["finished"]],
+    ["track", "playing", undefined, []],
+    ["queue", "loading", "w1t0", ["finished", "entered", "queueChanged"]],
+  ] as const)("リピート %s で最後の項目を聴き終えると %s", (repeat, status, loadedId, events) => {
+    const result = run(playing(wholeEntries(1, 3), "w1t2", repeat), { type: "audioEnded" });
+    expect(result.state.status).toBe(status);
+    expect(loadedEntryId(result.commands)).toBe(loadedId);
+    expect(types(result.events)).toEqual(events);
+    if (repeat === "track") {
+      expect(result.commands).toEqual([{ type: "seek", audioSec: 0 }, { type: "play" }]);
+    }
+  });
+
+  it.each([
+    [5, "seek", "w1t1"],
+    [3, "load", "w1t0"],
+  ] as const)("前へは %d 秒なら %s", (positionSec, command, cursorId) => {
+    const result = run(
+      playing(wholeEntries(1, 3), "w1t1"),
+      { type: "audioTimeChanged", audioSec: positionSec },
+      { type: "previous" },
+    );
+    expect(result.commands[0]?.type).toBe(command);
+    expect(result.state.queue.cursorId).toBe(cursorId);
+  });
+
+  it("区間トラックの継ぎ目は止めずにシークだけで移る", () => {
+    const entries = wholeEntries(1, 2);
+    const state = run(
+      initialPlaybackState(),
+      { type: "replace", entries, cursorId: "w1t0", works: [queueWork(1, 2, { segments: true })] },
+      ...READY,
+    ).state;
+    const result = run(state, { type: "audioTimeChanged", audioSec: 10 });
+    expect(result.commands).toEqual([
+      expect.objectContaining({ type: "load", audioSec: 10, reusesAsset: true }),
+    ]);
+    expect(result.state.status).toBe("playing");
+  });
+
+  it("A-B リピートは B に達すると A へ戻る", () => {
+    const result = run(
+      playing(),
+      { type: "setAbPoint", point: "b", positionSec: 2 },
+      { type: "setAbPoint", point: "a", positionSec: 6 },
+      { type: "audioTimeChanged", audioSec: 6.5 },
+    );
+    expect(result.commands).toEqual([{ type: "seek", audioSec: 2 }]);
+    expect(result.state.positionSec).toBe(2);
+  });
+});
+
+describe("エラー", () => {
+  it("読み込めなければ次へ飛ばし、続けて失敗したら止まる", () => {
+    const skipped = run(playing(), { type: "audioFailed", error: decodeError });
+    expect(types(skipped.events)).toEqual(["checkpoint", "trackFailed", "entered", "queueChanged"]);
+    expect(skipped.events[0]).toEqual(expect.objectContaining({ reason: "error" }));
+    expect(skipped.events[1]).toEqual(expect.objectContaining({ skipped: true }));
+    expect(skipped.state.consecutiveFailures).toBe(1);
+
+    const stopped = run(skipped.state, { type: "audioFailed", error: decodeError });
+    expect(MAX_CONSECUTIVE_FAILURES).toBe(2);
+    expect(stopped.state.status).toBe("error");
+    expect(stopped.state.error).toEqual({ kind: "engine", error: decodeError });
+    expect(stopped.commands).toEqual([]);
+
+    const retried = run(stopped.state, { type: "retry" });
+    expect(loadedEntryId(retried.commands)).toBe("w1t1");
+    expect(retried.state.consecutiveFailures).toBe(0);
+  });
+
+  it("再生できない項目は飛ばして知らせ、連続失敗に数えない", () => {
+    const entries = [...wholeEntries(1, 1), ...wholeEntries(2, 2), singleEntry(1, 1)];
+    const state = run(
+      initialPlaybackState(),
+      { type: "replace", entries, cursorId: "w1t0", works: [queueWork(1, 3)] },
+      ...READY,
+      { type: "audioFailed", error: decodeError },
+    ).state;
+    expect(state.queue.cursorId).toBe("w2t0");
+    expect(state.consecutiveFailures).toBe(1);
+
+    const result = run(state, {
+      type: "workPrepareFailed",
+      requestId: 1,
+      workId: "work-2",
+      reason: "unavailable",
+      message: "not found",
+    });
+    expect(result.events[0]).toEqual({
+      type: "unplayableSkipped",
+      entries: entries.slice(1, 3),
+    });
+    expect(loadedEntryId(result.commands)).toBe("s1t1");
+    expect(result.state.consecutiveFailures).toBe(1);
+    expect(entries.map((entry) => isEntryUnplayable(entry, result.state.preparations))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("準備済みの作品に無いトラックも再生できない項目として飛ばす", () => {
+    const missing = { ...singleEntry(1, 0, "gone"), trackId: "no-such-track" };
+    const result = run(initialPlaybackState(), {
+      type: "replace",
+      entries: [missing, fileEntry("a.mp3")],
+      cursorId: "gone",
+      works: [queueWork(1, 1)],
+    });
+    expect(types(result.events)[0]).toBe("unplayableSkipped");
+    expect(loadedEntryId(result.commands)).toBe("f-a.mp3");
+  });
+
+  it("準備が通信エラーなら飛ばさずに止め、再試行で準備し直す", () => {
+    const waiting = run(initialPlaybackState(), {
+      type: "replace",
+      entries: [...wholeEntries(1, 1), ...wholeEntries(2, 1)],
+      cursorId: "w1t0",
+    }).state;
+    const failed = run(waiting, {
+      type: "workPrepareFailed",
+      requestId: 1,
+      workId: "work-1",
+      reason: "network",
+      message: "offline",
+    });
+    expect(failed.state.status).toBe("error");
+    expect(failed.state.error).toEqual({ kind: "preparation", message: "offline" });
+    expect(failed.state.queue.cursorId).toBe("w1t0");
+    expect(failed.commands).toEqual([]);
+
+    const retried = run(failed.state, { type: "retry" });
+    expect(retried.commands).toEqual([{ type: "prepareWork", workId: "work-1", requestId: 2 }]);
+    expect(retried.state.status).toBe("loading");
+  });
+});
+
+describe("遅れて届いた準備の結果", () => {
+  /** 作品1を鳴らし、作品2の準備を待っている */
+  function waitingForWork2() {
+    const entries = [...wholeEntries(1, 2), ...wholeEntries(2, 2)];
+    return run(
+      initialPlaybackState(),
+      { type: "replace", entries, cursorId: "w1t1", works: [queueWork(1, 2)] },
+      ...READY,
+      { type: "next" },
+    ).state;
+  }
+
+  it("先回りで準備を頼み、待つ間は前のトラックを止める", () => {
+    const entries = [...wholeEntries(1, 2), ...wholeEntries(2, 2)];
+    const entered = run(initialPlaybackState(), {
+      type: "replace",
+      entries,
+      cursorId: "w1t1",
+      works: [queueWork(1, 2)],
+    });
+    expect(entered.commands).toContainEqual({
+      type: "prepareWork",
+      workId: "work-2",
+      requestId: 1,
+    });
+    const moved = run(entered.state, ...READY, { type: "next" });
+    expect(moved.commands[0]).toEqual({ type: "pause" });
+    expect(moved.state.pending?.entryId).toBe("w2t0");
+  });
+
+  it("待つ間に別の項目へ移ったら、結果は控えるだけで読み込まない", () => {
+    const moved = run(waitingForWork2(), { type: "jump", entryId: "w1t0" }).state;
+    const late = run(moved, { type: "workPrepared", requestId: 1, work: queueWork(2, 2) });
+    expect(late.commands).toEqual([]);
+    expect(late.state.queue.cursorId).toBe("w1t0");
+    expect(late.state.preparations["work-2"]?.status).toBe("ready");
+  });
+
+  it.each([
+    ["頼み直したあとの古い結果", (state: PlaybackState) => run(state, { type: "retry" }).state],
+    [
+      "キューから外した作品の結果",
+      (state: PlaybackState) => run(state, { type: "remove", entryIds: ["w2t0", "w2t1"] }).state,
+    ],
+    [
+      "キューを置き換えたあとの結果",
+      (state: PlaybackState) =>
+        run(state, {
+          type: "replace",
+          entries: wholeEntries(3, 1),
+          cursorId: "w3t0",
+          works: [queueWork(3, 1)],
+        }).state,
+    ],
+  ])("%sは捨てる", (_label, after) => {
+    const base = run(waitingForWork2(), {
+      type: "workPrepareFailed",
+      requestId: 1,
+      workId: "work-2",
+      reason: "network",
+      message: "offline",
+    }).state;
+    const state = after(base);
+    const result = run(state, { type: "workPrepared", requestId: 1, work: queueWork(2, 2) });
+    expect(result.state).toBe(state);
+    expect(result.commands).toEqual([]);
+  });
+});
+
+describe("キューの編集と再生", () => {
+  it.each([
+    ["再生中", READY, "loading", true],
+    ["一時停止中", [...READY, { type: "audioPaused" }], "paused", false],
+  ] as const)(
+    "%sに現在の項目を外すと次の項目へ移って状態を保つ",
+    (_label, inputs, status, autoplay) => {
+      const state = run(
+        initialPlaybackState(),
+        {
+          type: "replace",
+          entries: wholeEntries(1, 3),
+          cursorId: "w1t0",
+          works: [queueWork(1, 3)],
+        },
+        ...inputs,
+      ).state;
+      const result = run(state, { type: "remove", entryIds: ["w1t0"] });
+      expect(loads(result.commands)[0]).toEqual(expect.objectContaining({ autoplay }));
+      expect(result.state.queue.cursorId).toBe("w1t1");
+      expect(result.state.status).toBe(status);
+    },
+  );
+
+  it("並べ替えは再生を止めず、列が変わったことを知らせる", () => {
+    const result = run(playing(), { type: "move", entryIds: ["w1t2"], beforeId: "w1t0" });
+    expect(result.commands).toEqual([]);
+    expect(result.events).toEqual([{ type: "queueChanged", listChanged: true }]);
+  });
+
+  it("次に再生の続けた押下は、現在の項目が変わると忘れる", () => {
+    const inserted = run(playing(), { type: "insert", entries: [singleEntry(2, 0)], at: "next" });
+    expect(inserted.state.nextInsertAnchor).toBe("s2t0");
+    expect(run(inserted.state, { type: "next" }).state.nextInsertAnchor).toBeNull();
+  });
+
+  it("停止はキューを空にし、前のキューに戻すと一時停止で戻る", () => {
+    const state = run(playing(wholeEntries(1, 3), "w1t1"), {
+      type: "audioTimeChanged",
+      audioSec: 6,
+    }).state;
+    const stopped = run(state, { type: "stop" });
+    expect(types(stopped.events)).toEqual(["checkpoint", "queueChanged"]);
+    expect(stopped.commands).toEqual([{ type: "pause" }]);
+    expect(stopped.state.status).toBe("idle");
+    expect(stopped.state.queue.entries).toEqual([]);
+
+    const restored = run(stopped.state, { type: "restorePrevious" });
+    expect(restored.state.status).toBe("paused");
+    expect(restored.state.queue).toBe(state.queue);
+    expect(restored.state.positionSec).toBe(6);
+    expect(restored.commands).toEqual([]);
+    expect(types(restored.events)).toEqual(["queueChanged"]);
+    expect(restored.state.previousQueue).toBeNull();
+  });
+
+  it("置き換えた直前のキューを1段だけ覚える", () => {
+    const first = playing();
+    const replaced = run(first, {
+      type: "replace",
+      entries: wholeEntries(2, 1),
+      cursorId: "w2t0",
+      works: [queueWork(2, 1)],
+    }).state;
+    expect(replaced.previousQueue?.queue).toBe(first.queue);
+    const back = run(replaced, { type: "restorePrevious" }).state;
+    expect(back.queue).toBe(first.queue);
+    expect(back.previousQueue?.queue).toBe(replaced.queue);
+  });
+
+  it("sessionStorage からの復元は一時停止で待ち、記録の出来事を出さない", () => {
+    const queue = { entries: wholeEntries(1, 2), cursorId: "w1t1", repeat: "queue" as const };
+    const result = run(initialPlaybackState(), { type: "restore", queue, positionSec: 12 });
+    expect(result.state.status).toBe("paused");
+    expect(result.state.positionSec).toBe(12);
+    expect(result.commands).toEqual([]);
+    expect(types(result.events)).toEqual(["queueChanged"]);
+  });
+});
