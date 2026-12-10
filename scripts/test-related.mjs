@@ -37,7 +37,7 @@ async function main() {
   if (dryRun) return 0;
   for (const step of steps) {
     console.log(`\n== ${step.label} ==`);
-    const code = await runCommand("pnpm", step.args, { cwd: root });
+    const { code } = await runCommand("pnpm", step.args, { cwd: root });
     if (code !== 0) return code;
   }
   return 0;

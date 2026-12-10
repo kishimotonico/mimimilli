@@ -43,8 +43,9 @@ export function createRecordStore(rootDir) {
 
 /**
  * 記録を使って run を流す。戻り値は終了コード。
- * getState() は { clean, key }。clean でない（効くパスに未コミット・未追跡の変更がある）ときは記録を見ず・残さない。
- * force は記録を見ずに流し、失敗したらそのキーの記録を消す。
+ * getState() は { clean, key, reason }。clean でない（効くパスに変更がある、node_modules が lockfile と食い違う）
+ * ときは reason を出して、記録を見ず・残さない。run() は { code, interrupted } を返す。
+ * force は記録を見ずに流し、テストの失敗（シグナルによる中断ではない）で終わったらそのキーの記録を消す。
  */
 export async function runWithRecord({ describe, force, store, acquireLock, getState, run, log }) {
   const passed = async (state) => {
@@ -61,14 +62,13 @@ export async function runWithRecord({ describe, force, store, acquireLock, getSt
   try {
     const state = await getState();
     if (await passed(state)) return 0;
-    if (!state.clean)
-      log("効くパスに未コミット・未追跡の変更があるので、通過済みの記録は使わず、残しません。");
+    if (!state.clean) log(state.reason);
 
     const startedAt = Date.now();
-    const code = await run();
+    const { code, interrupted } = await run();
     if (!state.clean) return code;
     if (code !== 0) {
-      if (force) await tryStore(() => store.remove(state.key), log);
+      if (force && !interrupted) await tryStore(() => store.remove(state.key), log);
       return code;
     }
     const after = await getState();

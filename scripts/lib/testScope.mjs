@@ -4,17 +4,27 @@ import path from "node:path";
 const IGNORED_PREFIXES = ["docs/", "backlog/", "scripts/", ".claude/", ".trash/", ".github/"];
 const IGNORED_ROOT_FILES = [/^\.gitignore$/, /^\.oxlintrc/, /^\.oxfmtrc/, /^\.editorconfig$/];
 
-/** どの検証にも効かないパス。scripts/ は node --test（pnpm check）で見るので、server が読む ts だけ効く。 */
+/**
+ * どの検証にも効かないパス。scripts/ は直下の起動スクリプトと *.test.mjs（pnpm check の node --test が見る）が対象で、
+ * scripts/lib/ は server・smoke・verify が読むので効く。
+ */
 export function isIgnoredPath(file) {
   if (file.endsWith(".md")) return true;
   if (!file.includes("/")) return IGNORED_ROOT_FILES.some((pattern) => pattern.test(file));
-  if (file.startsWith("scripts/")) return !/\.(ts|tsx|mts)$/.test(file);
+  if (file.startsWith("scripts/lib/")) return false;
   return IGNORED_PREFIXES.some((prefix) => file.startsWith(prefix));
 }
 
-/** pnpm test:smoke だけに効くパス。 */
+/**
+ * pnpm test:smoke だけに効くパス: smoke の spec、harness、smoke の支えの単体テスト。
+ * smoke/ のそれ以外（支えのファイル）は client/tests/unit のテストも import するので、test にも効く。
+ */
 export function isSmokeOnlyPath(file) {
-  return /^client\/tests\/(smoke|smoke-support)\//.test(file);
+  return (
+    /^client\/tests\/smoke\/.+\.smoke\.spec\.ts$/.test(file) ||
+    file.startsWith("client/tests/smoke/harness/") ||
+    file.startsWith("client/tests/smoke-support/")
+  );
 }
 
 /** kind（test | smoke）の結果に効くパスか。 */
@@ -23,7 +33,7 @@ export function affectsKind(file, kind) {
   return kind === "smoke" || !isSmokeOnlyPath(file);
 }
 
-const CLIENT_RELATED = /^client\/(src|tests\/(unit|helpers))\/.+\.(ts|tsx)$/;
+const CLIENT_RELATED = /^client\/(src|tests\/(unit|helpers|smoke))\/.+\.(ts|tsx)$/;
 
 /**
  * 変更ファイル（リポジトリ相対の posix パス）を、client と server それぞれの実行範囲に分ける。
@@ -47,7 +57,10 @@ export function classifyChanges(files, { exists = () => true } = {}) {
       } else {
         clientAll = true;
       }
-    } else if (file.startsWith("server/") || file.startsWith("scripts/")) {
+    } else if (file.startsWith("scripts/")) {
+      // scripts/lib の ts は server が import する。mjs は pnpm check の node --test と smoke が見る
+      if (file.endsWith(".ts")) serverAll = true;
+    } else if (file.startsWith("server/")) {
       serverAll = true;
     } else {
       clientAll = true;

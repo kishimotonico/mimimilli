@@ -4,8 +4,15 @@
 //   pnpm test:smoke [--force] [playwright の引数]
 // smoke に追加の引数（特定の spec・--ui など）があるときは部分実行なので、ロックも記録も使わない。
 import path from "node:path";
-import { commonDir, effectiveDirtyPaths, effectiveTreeHash, repoRoot } from "./lib/gitState.mjs";
+import {
+  commonDir,
+  effectiveDirtyPaths,
+  effectiveTreeHash,
+  installMismatch,
+  repoRoot,
+} from "./lib/gitState.mjs";
 import { runCommand } from "./lib/runCommand.mjs";
+import { holdsSession } from "./lib/smokeSession.mjs";
 import { describeEnvironment } from "./lib/verifyEnvironment.mjs";
 import {
   acquireVerifyLock,
@@ -26,6 +33,7 @@ async function main() {
   const force = rest.includes("--force");
   const extra = rest.filter((arg) => arg !== "--force");
   const raw = () => runCommand("pnpm", ["run", RAW_SCRIPT[kind], ...extra]);
+  const rawCode = async () => (await raw()).code;
 
   if (kind === "test" && extra.length > 0) {
     console.error(
@@ -33,14 +41,18 @@ async function main() {
     );
     return 2;
   }
-  if (extra.length > 0) return raw();
+  if (extra.length > 0 || (kind === "smoke" && holdsSession([], process.env))) return rawCode();
 
   const root = repoRoot();
   const environment = describeEnvironment(root, kind);
   const getState = async () => {
     const dirty = effectiveDirtyPaths(root, kind);
+    const mismatch = installMismatch(root);
     return {
-      clean: dirty.length === 0,
+      clean: dirty.length === 0 && mismatch === null,
+      reason:
+        mismatch ??
+        `効くパスに未コミット・未追跡の変更が ${dirty.length} 件あるので、通過済みの記録は使わず、残しません。`,
       key: computeKey({
         tree: effectiveTreeHash(root, kind),
         command: kind,

@@ -1,14 +1,8 @@
+import { holdsSession } from "../../../scripts/lib/smokeSession.mjs";
 import { acquireSmokeLock } from "./smokeLock.ts";
 
-// --ui と watch はロックを持ち続けて他の smoke を止めてしまうので、取らない。
-function holdsSession(): boolean {
-  return (
-    process.argv.some((arg) => arg === "--ui" || arg.startsWith("--ui-")) ||
-    process.env.PWTEST_WATCH !== undefined
-  );
-}
-
 export default async function globalSetup(): Promise<() => Promise<void>> {
+  // --ui と watch はロックを持ち続けて他の smoke を止めてしまうので、取らない。
   if (holdsSession()) return async () => {};
 
   const abort = new AbortController();

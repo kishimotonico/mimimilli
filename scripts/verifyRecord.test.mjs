@@ -53,7 +53,7 @@ function harness(store, overrides = {}) {
       getState: async () => ({ clean: true, key: "k1" }),
       run: async () => {
         calls.run += 1;
-        return 0;
+        return { code: 0, interrupted: false };
       },
       log: (message) => calls.logs.push(message),
       ...overrides,
@@ -73,7 +73,7 @@ test("成功を記録し、次はロックも取らず流さずに通過済み�
 
 test("失敗は記録せず、終了コードを返す", async () => {
   const store = await makeStore();
-  const failing = harness(store, { run: async () => 1 });
+  const failing = harness(store, { run: async () => ({ code: 1, interrupted: false }) });
   assert.equal(await runWithRecord(failing.options), 1);
   assert.equal(await store.read("k1"), null);
 });
@@ -84,8 +84,17 @@ test("force は記録を見ずに流し、失敗したらそのキーの記録�
   const forced = harness(store, { force: true });
   await runWithRecord(forced.options);
   assert.equal(forced.calls.run, 1);
-  await runWithRecord(harness(store, { force: true, run: async () => 1 }).options);
+  const failing = { force: true, run: async () => ({ code: 1, interrupted: false }) };
+  await runWithRecord(harness(store, failing).options);
   assert.equal(await store.read("k1"), null);
+});
+
+test("force がシグナルで中断されたときは、記録を消さない", async () => {
+  const store = await makeStore();
+  await runWithRecord(harness(store).options);
+  const interrupted = { force: true, run: async () => ({ code: 1, interrupted: true }) };
+  assert.equal(await runWithRecord(harness(store, interrupted).options), 1);
+  assert.notEqual(await store.read("k1"), null);
 });
 
 test("効くパスが dirty なら記録を使わず、残さない", async () => {

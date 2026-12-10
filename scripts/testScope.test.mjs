@@ -66,3 +66,25 @@ test("smoke の spec は test には効かず、smoke には効く", () => {
   assert.equal(affectsKind(file, "smoke"), true);
   assert.deepEqual(modes([file]), ["none", "none"]);
 });
+
+test("smoke の支えのファイルは test にも効き、client の related に渡る", () => {
+  for (const file of [
+    "client/tests/smoke/networkChange.ts",
+    "client/tests/smoke/processSupport.ts",
+  ]) {
+    assert.equal(affectsKind(file, "test"), true, file);
+    assert.deepEqual(modes([file]), ["related", "none"], file);
+  }
+  assert.equal(affectsKind("client/tests/smoke/harness/popover-menu.tsx", "test"), false);
+  assert.equal(affectsKind("client/tests/smoke-support/smokeLock.test.ts", "test"), false);
+});
+
+test("scripts/lib は test と smoke の両方に効き、直下の起動スクリプトと *.test.mjs は効かない", () => {
+  for (const kind of ["test", "smoke"]) {
+    assert.equal(affectsKind("scripts/lib/portLock.mjs", kind), true);
+    assert.equal(affectsKind("scripts/verify.mjs", kind), false);
+    assert.equal(affectsKind("scripts/verifyRecord.test.mjs", kind), false);
+  }
+  assert.deepEqual(modes(["scripts/lib/portLock.mjs"]), ["none", "none"]);
+  assert.deepEqual(modes(["scripts/lib/portLock.d.mts"]), ["none", "none"]);
+});

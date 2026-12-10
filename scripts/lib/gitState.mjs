@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { affectsKind } from "./testScope.mjs";
 
@@ -56,4 +57,24 @@ export function changedFiles(cwd, base) {
   const tracked = splitNul(git(["diff", "--name-only", "--no-renames", "-z", base], cwd));
   const untracked = splitNul(git(["ls-files", "--others", "--exclude-standard", "-z"], cwd));
   return [...new Set([...tracked, ...untracked])];
+}
+
+/**
+ * node_modules が pnpm-lock.yaml と食い違っていれば、その理由。揃っていれば null。
+ * pnpm は install 時点の lockfile を node_modules/.pnpm/lock.yaml に写す。改行は正規化して比べる。
+ */
+export function installMismatch(root) {
+  const read = (file) => {
+    try {
+      return readFileSync(path.join(root, file), "utf8").replaceAll("\r\n", "\n");
+    } catch {
+      return null;
+    }
+  };
+  const installed = read("node_modules/.pnpm/lock.yaml");
+  if (installed === null) return "pnpm install が済んでいないので記録を使いません。";
+  if (installed !== read("pnpm-lock.yaml")) {
+    return "node_modules が pnpm-lock.yaml と食い違っている（pnpm install が必要）ので記録を使いません。";
+  }
+  return null;
 }
