@@ -20,7 +20,12 @@ async function playWork(page: Page) {
     .locator(".mle-prv")
     .getByRole("button", { name: `${titles[1]!}を再生` })
     .click();
-  await expect(page.locator(".mle-bar1__track")).toHaveText(titles[1]!);
+  // フィクスチャの音声は短く、押した直後に次のトラックへ進むことがある
+  await expect
+    .poll(async () =>
+      titles.slice(1).includes((await page.locator(".mle-bar1__track").textContent()) ?? ""),
+    )
+    .toBe(true);
   return titles;
 }
 
