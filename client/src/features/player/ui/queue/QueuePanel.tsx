@@ -32,6 +32,7 @@ const NEW_ROW_MS = 1600;
 /** 開いている間に足された行。置き換え・戻したとき（全部が新しい）は数えない */
 function useNewEntryIds(entryIds: readonly EntryId[]): ReadonlySet<EntryId> {
   const previous = useRef<ReadonlySet<EntryId> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [fresh, setFresh] = useState<ReadonlySet<EntryId>>(new Set());
   useEffect(() => {
     const before = previous.current;
@@ -40,9 +41,10 @@ function useNewEntryIds(entryIds: readonly EntryId[]): ReadonlySet<EntryId> {
     const added = entryIds.filter((id) => !before.has(id));
     if (added.length === 0 || added.length === entryIds.length) return;
     setFresh(new Set(added));
-    const timer = setTimeout(() => setFresh(new Set()), NEW_ROW_MS);
-    return () => clearTimeout(timer);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setFresh(new Set()), NEW_ROW_MS);
   }, [entryIds]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return fresh;
 }
 

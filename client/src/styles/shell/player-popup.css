@@ -20,16 +20,6 @@
   border-radius: var(--r-3);
   box-shadow: var(--shadow-pop);
   padding: 14px;
-  transition: right 0.2s ease;
-}
-/* キューのパネル（340px）を開いている間は、その左へよける */
-.mle-popup.is-beside-queue {
-  right: 356px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .mle-popup {
-    transition: none;
-  }
 }
 /* 左に再生中作品への導線、右にサイズ変更系ボタンをまとめる。 */
 .mle-popup__head {

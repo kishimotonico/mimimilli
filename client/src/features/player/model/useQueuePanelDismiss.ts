@@ -16,6 +16,8 @@ const KEEP_OPEN_SELECTOR = [
 ].join(", ");
 
 const FOCUS_SURFACE_SELECTOR = ".mle-focus";
+/** 集中モードの面の中でも、押した先の操作をそのまま通すもの */
+const CONTROL_SELECTOR = "button, a, input, [role='slider'], [data-scope='slider']";
 
 function isOutside(target: EventTarget | null): target is Element {
   return target instanceof Element && target.isConnected && !target.closest(KEEP_OPEN_SELECTOR);
@@ -24,7 +26,8 @@ function isOutside(target: EventTarget | null): target is Element {
 /**
  * 外側のクリックと Esc でパネルを閉じる。Esc はメニューなどの層が受けたものには反応せず、
  * document の bubble 段で受けて、window で受ける集中モードより先に閉じる。
- * 層が開いている間のクリックは層だけを閉じる。集中モードの面のクリックは再生の切り替えに渡さない
+ * 層が開いている間のクリックは層だけを閉じる。集中モードの面そのもののクリックは再生の切り替えに渡さない
+ * （ボタンなどの操作は閉じたうえで通す）
  */
 export function useQueuePanelDismiss(
   active: boolean,
@@ -48,7 +51,10 @@ export function useQueuePanelDismiss(
       const outside = pressedOutside && isOutside(event.target);
       pressedOutside = false;
       if (!outside) return;
-      if ((event.target as Element).closest(FOCUS_SURFACE_SELECTOR)) event.stopPropagation();
+      const target = event.target as Element;
+      if (target.closest(FOCUS_SURFACE_SELECTOR) && !target.closest(CONTROL_SELECTOR)) {
+        event.stopPropagation();
+      }
       closeRef.current({ returnFocus: false });
     };
     document.addEventListener("keydown", onKeyDown);

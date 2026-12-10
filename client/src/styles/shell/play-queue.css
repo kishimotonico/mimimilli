@@ -4,10 +4,12 @@
 
 .mle-queue {
   position: fixed;
+  /* アプリのグリッドの上2行（トップバー 48px とアドレスバー 38px）の下 */
   top: 86px;
   right: 0;
   bottom: 0;
   z-index: 33;
+  /* QUEUE_DRAWER_WIDTH_PX（ポップアップがよける幅）と揃える */
   width: 340px;
   display: flex;
   flex-direction: column;
@@ -22,6 +24,7 @@
 }
 .mle-queue.is-dark {
   position: absolute;
+  cursor: default;
   top: 76px;
   right: 24px;
   /* シーク行（62px）の上に 12px あける */

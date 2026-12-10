@@ -20,6 +20,9 @@ export const queuePanelOpenAtom = atom((get) => get(queuePanelAtom).open);
 /** 閉じた見出しの鍵（まとまりの先頭の項目 ID）。タブの中でだけ覚える */
 export const queueCollapsedAtom = atom<ReadonlySet<string>>(new Set<string>());
 
+/** ドロワーの幅。play-queue.css の .mle-queue と揃える */
+export const QUEUE_DRAWER_WIDTH_PX = 340;
+
 export const QUEUE_ENTRY_SELECTOR = "[data-queue-entry]";
 export const QUEUE_PANEL_SELECTOR = "[data-queue-panel]";
 

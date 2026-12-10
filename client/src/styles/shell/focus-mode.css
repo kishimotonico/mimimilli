@@ -157,8 +157,8 @@
   gap: 10px;
 }
 .mle-focus__queue-button {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   display: grid;
   place-items: center;
