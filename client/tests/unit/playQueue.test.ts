@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { workspacePath } from "@mimimilli/shared";
 import {
   appendEntries,
   emptyQueue,
@@ -104,12 +105,14 @@ describe("並べ替え", () => {
       ...wholeEntries(1, 3).slice(1),
       fileEntry("a"),
       fileEntry("b"),
+      { ...fileEntry("c"), path: workspacePath("other/c") },
     ];
     expect(headingRuns(interrupted)).toEqual([
-      { workId: "work-1", entryIds: ["w1t0"] },
-      { workId: "work-2", entryIds: ["s2t0"] },
-      { workId: "work-1", entryIds: ["w1t1", "w1t2"] },
-      { workId: null, entryIds: ["f-a", "f-b"] },
+      { workId: "work-1", folder: null, entryIds: ["w1t0"] },
+      { workId: "work-2", folder: null, entryIds: ["s2t0"] },
+      { workId: "work-1", folder: null, entryIds: ["w1t1", "w1t2"] },
+      { workId: null, folder: "dir", entryIds: ["f-a", "f-b"] },
+      { workId: null, folder: "other", entryIds: ["f-c"] },
     ]);
     expect(headingRunOf(interrupted, "w1t2")).toEqual(["w1t1", "w1t2"]);
   });

@@ -139,17 +139,25 @@ export function moveEntries(
 export interface HeadingRun {
   /** file の連続は null */
   workId: string | null;
+  /** file の連続のフォルダー（root 直下は ""）。作品のトラックは null */
+  folder: string | null;
   entryIds: EntryId[];
 }
 
-/** 一覧の見出しの単位。同じ作品のトラック（またはファイル）が続くところを1つにまとめる */
+export function folderOf(path: WorkspacePath): string {
+  const slash = path.lastIndexOf("/");
+  return slash < 0 ? "" : path.slice(0, slash);
+}
+
+/** 一覧の見出しの単位。同じ作品のトラック（または同じフォルダーのファイル）が続くところを1つにまとめる */
 export function headingRuns(entries: readonly QueueEntry[]): HeadingRun[] {
   const runs: HeadingRun[] = [];
   for (const entry of entries) {
     const workId = entry.kind === "track" ? entry.workId : null;
+    const folder = entry.kind === "file" ? folderOf(entry.path) : null;
     const last = runs[runs.length - 1];
-    if (last && last.workId === workId) last.entryIds.push(entry.id);
-    else runs.push({ workId, entryIds: [entry.id] });
+    if (last && last.workId === workId && last.folder === folder) last.entryIds.push(entry.id);
+    else runs.push({ workId, folder, entryIds: [entry.id] });
   }
   return runs;
 }
