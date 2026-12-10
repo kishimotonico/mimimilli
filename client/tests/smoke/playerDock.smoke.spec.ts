@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { assertNoErrors, openApp, trackErrors } from "./support";
+import { assertNoErrors, focusMode, openApp, trackErrors } from "./support";
 
 const WORK_TITLE = "ツンデレ後輩ちゃんの秘密のお世話ボイス";
 
@@ -135,5 +135,55 @@ test("バーの音量ポップオーバー: サムを掴んでポップオーバ
   await expect(thumb).toHaveAttribute("aria-valuenow", "0");
   await page.keyboard.press("ArrowRight");
   await expect(thumb).toHaveAttribute("aria-valuenow", "1");
+  assertNoErrors(tracker);
+});
+
+test("再生中に作品のタイトルとカバーを変えると、バー・ポップアップ・集中モードの表示に出る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await playFirstWork(page);
+  const bar = page.locator(".mle-bar1");
+  const popup = page.locator(".mle-popup");
+
+  async function coversOnEachSurface(title: string) {
+    const covers: string[] = [];
+    await expect(bar.getByRole("button", { name: title })).toBeVisible();
+    covers.push((await bar.locator(".mle-bar1__cover img").getAttribute("src")) ?? "");
+    await bar.getByRole("button", { name: "ポップアップ" }).click();
+    await expect(popup.getByRole("button", { name: title })).toBeVisible();
+    covers.push((await popup.locator(".mle-popup__cover img").getAttribute("src")) ?? "");
+    await popup.getByRole("button", { name: "集中モード" }).click();
+    await expect(focusMode(page).locator(".mle-focus__eyebrow")).toHaveText(title);
+    covers.push((await focusMode(page).locator(".mle-focus__cover img").getAttribute("src")) ?? "");
+    await page.keyboard.press("Escape");
+    await expect(focusMode(page)).toHaveCount(0);
+    await popup.getByRole("button", { name: "バー" }).click();
+    await expect(bar).toBeVisible();
+    return covers;
+  }
+
+  await bar.getByRole("button", { name: WORK_TITLE }).click();
+  await expect(page).toHaveURL(/\/work\/[^?]+$/);
+  const before = await coversOnEachSurface(`【新作】${WORK_TITLE}`);
+  expect(before.every((src) => src.includes("/media/cover/"))).toBe(true);
+
+  await page.getByRole("button", { name: "DLsite連携を開く" }).click();
+  await page.getByRole("button", { name: "取得結果を確認" }).click();
+  const dialog = page.getByRole("dialog", { name: /DLsite情報の適用/ });
+  await dialog.getByRole("checkbox", { name: "タイトル", exact: true }).check();
+  await dialog.getByRole("checkbox", { name: "カバー", exact: true }).check();
+  await dialog.getByRole("button", { name: "選択内容を適用" }).click();
+  await expect(dialog).toBeHidden();
+  const after = await coversOnEachSurface("（fixture）RJ501011");
+  after.forEach((src, i) => expect(src).not.toBe(before[i]));
+
+  await page.getByRole("button", { name: "タイトルを変更" }).click();
+  const input = page.getByRole("textbox", { name: "タイトル", exact: true });
+  await input.fill("改題した作品");
+  await input.press("Enter");
+  await coversOnEachSurface("改題した作品");
+
   assertNoErrors(tracker);
 });
