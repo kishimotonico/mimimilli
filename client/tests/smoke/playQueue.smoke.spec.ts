@@ -33,6 +33,64 @@ const rowTitles = (page: Page) =>
     .locator("[data-queue-row]")
     .evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")));
 
+async function defaultTrackTitles(page: Page, workId: string) {
+  const work = (await (await page.request.get(`/api/works/${workId}`)).json()) as FixtureWork;
+  return work.variants
+    .find((variant) => variant.id === work.defaultVariantId)!
+    .tracks.map((track) => track.title);
+}
+
+test("作品の右クリックの「キューに追加」から次に再生すると、現在の直後へ入る", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  const titles = await playWork(page);
+  const row = page.locator("[data-work-id][data-flat-index]").filter({ hasNotText: WORK_TITLE });
+  const other = row.first();
+  const otherId = (await other.getAttribute("data-work-id"))!;
+  const otherTitles = await defaultTrackTitles(page, otherId);
+
+  await other.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "キューに追加" }).hover();
+  await page.getByRole("menuitem", { name: "次に再生" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await barEntry(page).click();
+  const nowTitle = (await queuePanel(page)
+    .locator("[data-queue-row].is-now")
+    .getAttribute("aria-label"))!;
+  const nowIndex = titles.indexOf(nowTitle);
+  await expect
+    .poll(() => rowTitles(page))
+    .toEqual([...titles.slice(0, nowIndex + 1), ...otherTitles, ...titles.slice(nowIndex + 1)]);
+  await expect(page.locator("[data-scope='toast'][data-part='root']")).toHaveCount(0);
+
+  assertNoErrors(tracker);
+});
+
+test("作品ページのトラック行の … から末尾に追加すると、単独のトラックとして入る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  const titles = await playWork(page);
+
+  const row = page.locator(".mle-prv__trkrow").filter({ hasText: titles[0]! });
+  await row.hover();
+  await row.getByRole("button", { name: "その他の操作" }).click();
+  await page.getByRole("menuitem", { name: "末尾に追加" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await row.getByRole("button", { name: `${titles[0]!}を再生` }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "次に再生" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await barEntry(page).click();
+  await expect.poll(() => rowTitles(page)).toEqual([...titles, titles[0]]);
+  await expect(page.locator("[data-scope='toast'][data-part='root']")).toHaveCount(0);
+
+  assertNoErrors(tracker);
+});
+
 test("キューはバーのボタンと Q で開き、Esc と外側で閉じる", async ({ page }) => {
   const tracker = trackErrors(page);
   await openApp(page);
