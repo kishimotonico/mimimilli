@@ -212,92 +212,97 @@ test("「戻す」で条件とこのページのソートが保存どおりに�
   assertNoErrors(tracker);
 });
 
-test("検索の保存・複製の保存中にフォーカスが body を経由せず、失敗してもダイアログ内に残る", async ({
-  page,
-}) => {
-  const tracker = trackErrors(page);
-  await openApp(page);
-  await page.evaluate(() => {
-    const w = window as unknown as { __watch: boolean; __bodyFrames: number };
-    w.__watch = false;
-    w.__bodyFrames = 0;
-    const sample = () => {
-      const open = document.querySelector('[role="dialog"]:not([inert])') !== null;
-      if (w.__watch && open && document.activeElement === document.body) w.__bodyFrames += 1;
-      requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  });
-  const setWatch = (on: boolean) =>
-    page.evaluate((value) => {
-      (window as unknown as { __watch: boolean }).__watch = value;
-    }, on);
-  const bodyFrames = () =>
-    page.evaluate(() => (window as unknown as { __bodyFrames: number }).__bodyFrames);
-  const dialog = page.getByRole("dialog");
-  const save = dialog.getByRole("button", { name: "保存", exact: true });
-  /** 保存のレスポンスを release まで止める。断言が済んでから返すので、負荷で遅れても落ちない */
-  const holdPost = async (status: number) => {
-    let release: () => void = () => {};
-    const released = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route("**/api/smart-folders", async (route) => {
-      if (route.request().method() !== "POST") return route.fallback();
-      await released;
-      return status === 200
-        ? route.fallback()
-        : route.fulfill({
-            status,
-            contentType: "application/json",
-            body: JSON.stringify({ error: { code: "conflict", message: "すでにあります" } }),
-          });
-    });
-    return release;
-  };
+const sidebarToggle = (page: Page) => page.getByRole("button", { name: "サイドバー" });
+const openSave = async (page: Page) => {
+  await railRow(page, "すべて").click();
+  await narrowByPalette(page, "ボイス");
+};
+const clickSaveSearch = (page: Page) =>
+  page.getByRole("button", { name: "検索を保存", exact: true }).click();
+const activeRailRow = (page: Page) => rail(page).locator('[aria-current="true"]');
 
-  const sidebarToggle = page.getByRole("button", { name: "サイドバー" });
-  const openSave = async () => {
-    await railRow(page, "すべて").click();
-    await narrowByPalette(page, "ボイス");
-  };
-  const scenarios = [
-    {
-      name: "複製",
-      open: async () => {
-        await railRow(page, "ランダム").click();
-        await railRow(page, "ランダム").click({ button: "right" });
-        await page.getByRole("menu").getByRole("menuitem", { name: "複製…" }).click();
-      },
-      returned: () => rail(page).locator('[aria-current="true"]'),
+const SAVE_SCENARIOS = [
+  {
+    name: "複製",
+    open: async (page: Page) => {
+      await railRow(page, "ランダム").click();
+      await railRow(page, "ランダム").click({ button: "right" });
+      await page.getByRole("menu").getByRole("menuitem", { name: "複製…" }).click();
     },
-    {
-      name: "新規保存（サイドバー開）",
-      open: async () => {
-        await openSave();
-        await page.getByRole("button", { name: "検索を保存", exact: true }).click();
-      },
-      returned: () => rail(page).locator('[aria-current="true"]'),
+    returned: activeRailRow,
+  },
+  {
+    name: "新規保存（サイドバー開）",
+    open: async (page: Page) => {
+      await openSave(page);
+      await clickSaveSearch(page);
     },
-    {
-      name: "新規保存（サイドバー閉）",
-      open: async () => {
-        await openSave();
-        await sidebarToggle.click();
-        await expect(rail(page)).toHaveCount(0);
-        await page.getByRole("button", { name: "検索を保存", exact: true }).click();
-      },
-      returned: () => page.locator("[data-results-pane]"),
-      cleanup: async () => {
-        await sidebarToggle.click();
-        await expect(rail(page)).toBeVisible();
-      },
+    returned: activeRailRow,
+  },
+  {
+    name: "新規保存（サイドバー閉）",
+    open: async (page: Page) => {
+      await openSave(page);
+      await sidebarToggle(page).click();
+      await expect(rail(page)).toHaveCount(0);
+      await clickSaveSearch(page);
     },
-  ];
-  for (const scenario of scenarios) {
+    returned: (page: Page) => page.locator("[data-results-pane]"),
+    cleanup: async (page: Page) => {
+      await sidebarToggle(page).click();
+      await expect(rail(page)).toBeVisible();
+    },
+  },
+];
+
+for (const scenario of SAVE_SCENARIOS) {
+  test(`検索の保存・複製の保存中にフォーカスが body を経由せず、失敗してもダイアログ内に残る: ${scenario.name}`, async ({
+    page,
+  }) => {
+    const tracker = trackErrors(page);
+    await openApp(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { __watch: boolean; __bodyFrames: number };
+      w.__watch = false;
+      w.__bodyFrames = 0;
+      const sample = () => {
+        const open = document.querySelector('[role="dialog"]:not([inert])') !== null;
+        if (w.__watch && open && document.activeElement === document.body) w.__bodyFrames += 1;
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    const setWatch = (on: boolean) =>
+      page.evaluate((value) => {
+        (window as unknown as { __watch: boolean }).__watch = value;
+      }, on);
+    const bodyFrames = () =>
+      page.evaluate(() => (window as unknown as { __bodyFrames: number }).__bodyFrames);
+    const dialog = page.getByRole("dialog");
+    const save = dialog.getByRole("button", { name: "保存", exact: true });
+    /** 保存のレスポンスを release まで止める。断言が済んでから返すので、負荷で遅れても落ちない */
+    const holdPost = async (status: number) => {
+      let release: () => void = () => {};
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route("**/api/smart-folders", async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        await released;
+        return status === 200
+          ? route.fallback()
+          : route.fulfill({
+              status,
+              contentType: "application/json",
+              body: JSON.stringify({ error: { code: "conflict", message: "すでにあります" } }),
+            });
+      });
+      return release;
+    };
+
     for (let round = 0; round < 3; round += 1) {
       const releaseFailure = await holdPost(409);
-      await scenario.open();
+      await scenario.open(page);
       await expect(dialog.getByLabel("名前")).toBeFocused();
       await setWatch(true);
       await save.click();
@@ -317,15 +322,15 @@ test("検索の保存・複製の保存中にフォーカスが body を経由�
       await expect(dialog.getByLabel("名前")).toBeFocused();
       releaseSuccess();
       await expect(dialog).toHaveCount(0);
-      await expect(scenario.returned(), scenario.name).toBeFocused();
+      await expect(scenario.returned(page), scenario.name).toBeFocused();
       await setWatch(false);
       await page.unroute("**/api/smart-folders");
-      await scenario.cleanup?.();
+      await scenario.cleanup?.(page);
     }
-  }
-  expect(await bodyFrames()).toBe(0);
-  assertNoErrors(tracker, [{ status: 409, url: /\/api\/smart-folders$/ }]);
-});
+    expect(await bodyFrames()).toBe(0);
+    assertNoErrors(tracker, [{ status: 409, url: /\/api\/smart-folders$/ }]);
+  });
+}
 
 test("結果面は、マウスでクリックしたときはフォーカスリングを出さず、フォーカスは受ける", async ({
   page,

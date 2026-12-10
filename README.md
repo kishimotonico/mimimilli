@@ -42,7 +42,7 @@ Files モード（物理フォルダーの巡回とポップアッププレイ�
 
 - **Node.js** 24+
 - **pnpm**（開発は v11 系で確認）
-- **Bun**（server の実行・テストに使用。fixture のみの UI 開発なら不要）
+- **Bun**（server の実行・テストに使用。`pnpm install` で入るので別に入れなくてよい）
 
 ### インストールと起動
 
@@ -119,9 +119,9 @@ pnpm test:smoke     # Playwright スモークテスト（roleベースの動作�
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) が `master` への push と pull_request で次の3ジョブを実行する。
 
-- `check-and-test`: Ubuntu 上で `pnpm check && pnpm test` を実行し、client をビルドする
-- `check-and-test-windows`: windows-latest 上で `pnpm check && pnpm test` を実行する
-- `smoke`: Ubuntu 上で `pnpm test:smoke` を実行する。失敗時は Playwright の report と trace を artifact として保存する
+- `check-and-test`: Ubuntu 上で `pnpm check && pnpm test:run` を実行し、client をビルドする
+- `check-and-test-windows`: windows-latest 上で `pnpm check && pnpm test:run` を実行する
+- `smoke`: Ubuntu 上で `pnpm test:smoke:run` を実行する。失敗時は Playwright の report と trace を artifact として保存する
 
 同じブランチで新しい実行が始まると、古い実行は取り消される（concurrency）。ブランチ保護を使う場合は、GitHub のリポジトリ設定でこれらのジョブを required check に指定する。
 
