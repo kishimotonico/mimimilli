@@ -168,6 +168,7 @@ function buildWork(index: number, libRoot: string, rng: () => number): WorkRecor
     ],
     bookmarked,
     lastPlayedAt: hasPlayed ? isoDaysAgo(rng, intBetween(rng, 0, 120)) : null,
+    lastCompletedAt: null,
     resume: null,
     dlsite: buildDlsite(rng, rjNum),
   };

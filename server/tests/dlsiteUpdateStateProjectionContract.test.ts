@@ -46,6 +46,7 @@ function makeWork(): WorkSummary {
     trackCount: 0,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: {
       rjCode: RJ_CODE,
       status: "none",

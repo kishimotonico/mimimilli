@@ -104,6 +104,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 6,
     bookmarked: true,
     lastPlayedAt: "2026-06-01T21:00:00.000Z",
+    lastCompletedAt: null,
   },
   {
     id: "RJ501002",
@@ -129,6 +130,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 4,
     bookmarked: true,
     lastPlayedAt: "2026-05-28T22:15:00.000Z",
+    lastCompletedAt: null,
   },
   {
     id: "RJ501003",
@@ -153,6 +155,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 3,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
   },
   {
     id: "RJ501004",
@@ -178,6 +181,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 5,
     bookmarked: false,
     lastPlayedAt: "2025-12-20T23:00:00.000Z",
+    lastCompletedAt: null,
   },
   {
     id: "RJ501005",
@@ -204,6 +208,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 8,
     bookmarked: true,
     lastPlayedAt: "2026-03-11T19:45:00.000Z",
+    lastCompletedAt: null,
   },
   {
     id: "RJ501006",
@@ -231,6 +236,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 20,
     bookmarked: false,
     lastPlayedAt: "2025-08-05T20:00:00.000Z",
+    lastCompletedAt: null,
   },
   {
     id: "RJ501007",
@@ -247,6 +253,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: "2025-02-14T05:30:00.000Z",
+    lastCompletedAt: null,
   },
   {
     id: "RJ501008",
@@ -273,6 +280,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 2,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
   },
   {
     id: "RJ501009",
@@ -289,6 +297,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 0,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
   },
   {
     id: "RJ501010",
@@ -307,6 +316,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 4,
     bookmarked: true,
     lastPlayedAt: "2024-10-10T18:00:00.000Z",
+    lastCompletedAt: null,
   },
   {
     id: "RJ501011",
@@ -331,6 +341,7 @@ const RAW_SEED_WORKS: Array<
     trackCount: 4,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
   },
 ];
 
@@ -357,6 +368,7 @@ export const SINGLE_FILE_SEED_WORK: FixtureWorkRecord = {
   trackCount: 1,
   bookmarked: false,
   lastPlayedAt: null,
+  lastCompletedAt: null,
 };
 
 /** SINGLE_FILE_SEED_WORK のID重複。コピー側にも同じIDのメタファイルがある */

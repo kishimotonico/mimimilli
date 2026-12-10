@@ -272,6 +272,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         tags: plan.tags,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
       };
       const coverSkipped = applyFixtureCachedCover(state, work, plan.coverUrl);
       const registered = checkWorkPlacement(state, work);
@@ -327,6 +328,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         tags: [],
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
       };
       const reassigned = checkWorkPlacement(state, {
         ...template,
@@ -334,6 +336,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         ...placementOf(target),
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
       });
       if (owner) copyWorkState(state, diagnostic.workId, newId);
       state.sourceRevisions.set(newId, "fixture");
@@ -521,12 +524,25 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return work.lastPlayedAt;
     },
 
+    async recordCompletion(id: string): Promise<string | null> {
+      const work = state.works.find((w) => w.id === id);
+      if (!work) return null;
+      work.lastCompletedAt = new Date().toISOString();
+      state.resumes.delete(id);
+      return work.lastCompletedAt;
+    },
+
     async clearPlayHistory(id: string) {
       const work = state.works.find((w) => w.id === id);
       if (!work) return null;
-      const previous = { resume: state.resumes.get(id) ?? null, lastPlayedAt: work.lastPlayedAt };
+      const previous = {
+        resume: state.resumes.get(id) ?? null,
+        lastPlayedAt: work.lastPlayedAt,
+        lastCompletedAt: work.lastCompletedAt,
+      };
       state.resumes.delete(id);
       work.lastPlayedAt = null;
+      work.lastCompletedAt = null;
       return previous;
     },
 
@@ -546,6 +562,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         state.resumes.delete(id);
       }
       work.lastPlayedAt = history.lastPlayedAt;
+      work.lastCompletedAt = history.lastCompletedAt;
       return true;
     },
 

@@ -546,11 +546,16 @@ export function createWorkMethods(deps: {
       return user.touchLastPlayed(id);
     },
 
+    async recordCompletion(id: string): Promise<string | null> {
+      if (!catalog.workExists(id)) return null;
+      return user.recordCompletion(id);
+    },
+
     async clearPlayHistory(id: string): Promise<PlayHistory | null> {
       if (!catalog.workExists(id)) return null;
       const resume = getWorkFromCatalog(query, id, requireRoot())?.resume ?? null;
       const cleared = user.clearPlayHistory(id);
-      return cleared ? { resume, lastPlayedAt: cleared.lastPlayedAt } : null;
+      return cleared ? { resume, ...cleared } : null;
     },
 
     async restorePlayHistory(id: string, history: PlayHistory): Promise<boolean> {

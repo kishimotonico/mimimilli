@@ -47,6 +47,7 @@ export function makeWork(overrides: Partial<WorkRecord> & Pick<WorkRecord, "id">
     ],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     resume: null,
     dlsite: emptyDlsiteState(),
     ...rest,
@@ -69,6 +70,7 @@ export function makeWorkSummary(overrides: Partial<WorkSummary> = {}): WorkSumma
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
     ...overrides,
   };

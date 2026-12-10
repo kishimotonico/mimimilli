@@ -25,6 +25,7 @@ export const WORK_USER_COLUMNS = {
   addedAt: workStates.addedAt,
   bookmarked: workStates.bookmarked,
   lastPlayedAt: workStates.lastPlayedAt,
+  lastCompletedAt: workStates.lastCompletedAt,
 } satisfies Record<string, AnyColumn>;
 
 /** 作品の一覧・要約が読む列。キーが行のプロパティ名で、行スキーマ（workRowMapping.ts）と1対1に対応する */
@@ -55,6 +56,7 @@ export const SCAN_WORK_COLUMNS = {
   addedAt: workStates.addedAt,
   bookmarked: workStates.bookmarked,
   lastPlayedAt: workStates.lastPlayedAt,
+  lastCompletedAt: workStates.lastCompletedAt,
   resumeVariantId: workStates.resumeVariantId,
   resumeTrackId: workStates.resumeTrackId,
   resumeOffsetSec: workStates.resumeOffsetSec,

@@ -184,6 +184,7 @@ function unmeasuredWork(id: string): WorkRecord {
     ],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     resume: null,
     dlsite: emptyDlsiteState(),
   };

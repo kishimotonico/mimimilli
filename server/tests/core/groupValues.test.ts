@@ -20,6 +20,7 @@ function work(id: string, tags: string[], patch: Partial<WorkSummary> = {}): Wor
     trackCount: 0,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
     ...patch,
   };

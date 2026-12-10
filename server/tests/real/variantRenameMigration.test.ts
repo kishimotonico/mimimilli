@@ -88,3 +88,26 @@ test("user migration 0009: resume_playlist_id を resume_variant_id に改名し
   sqlite.close(true);
   directory.cleanup();
 });
+
+test("user migration 0010: last_completed_at を足し、既存の行は NULL", () => {
+  const directory = makeTestDirectory("user-migration-last-completed-at");
+  const beforeDir = join(directory.path, "before");
+  mkdirSync(beforeDir, { recursive: true });
+  buildMigrationsDirBefore("user", "0010_work_states_last_completed_at", beforeDir);
+
+  const sqlite = new Database(join(directory.path, "user.sqlite"), { create: true });
+  executeSqliteMigrations(sqlite, beforeDir);
+  sqlite.exec(
+    `INSERT INTO work_states (work_id, added_at, last_played_at)
+     VALUES ('w-1', '2026-01-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z')`,
+  );
+
+  executeSqliteMigrations(sqlite, join(DRIZZLE_DIR, "user"));
+
+  assert.deepEqual(
+    sqlite.query("SELECT last_played_at, last_completed_at FROM work_states").all(),
+    [{ last_played_at: "2026-02-01T00:00:00.000Z", last_completed_at: null }],
+  );
+  sqlite.close(true);
+  directory.cleanup();
+});

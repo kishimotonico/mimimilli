@@ -8,6 +8,7 @@ import {
   workBulkBookmarkBodySchema,
   workBulkIdsBodySchema,
   workBulkTagBodySchema,
+  completionResponseSchema,
   playHistorySchema,
   resumeBodySchema,
   tagSchema,
@@ -209,6 +210,12 @@ export function worksRoute(adapter: DataAdapter): Hono {
     const lastPlayedAt = await adapter.touchLastPlayed(c.req.param("id"));
     if (lastPlayedAt === null) notFound(`作品が見つかりません: ${c.req.param("id")}`);
     return c.json(lastPlayedResponseSchema.parse({ lastPlayedAt }));
+  });
+
+  app.post("/works/:id/completion", async (c) => {
+    const lastCompletedAt = await adapter.recordCompletion(c.req.param("id"));
+    if (lastCompletedAt === null) notFound(`作品が見つかりません: ${c.req.param("id")}`);
+    return c.json(completionResponseSchema.parse({ lastCompletedAt }));
   });
 
   app.delete("/works/:id/play-history", async (c) => {

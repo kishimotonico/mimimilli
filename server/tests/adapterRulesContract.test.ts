@@ -48,6 +48,7 @@ function fixtureResumeAdapter(): DataAdapter {
         trackCount: 1,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
         dlsite: {
           rjCode: null,
           status: "none",
@@ -186,6 +187,7 @@ test("dlsiteApply: tags/title/urlのパッチ構築がreal/fixtureで一致す�
         trackCount: 0,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
         dlsite: {
           rjCode: null,
           status: "none",
@@ -273,6 +275,7 @@ test("createWork: 重複登録の拒否メッセージがreal/fixtureで一致�
         trackCount: 0,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
         dlsite: {
           rjCode: null,
           status: "none",
@@ -332,6 +335,7 @@ test("createWork: 配下に登録済み作品がある親の登録拒否がreal/
         trackCount: 1,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
         dlsite: {
           rjCode: null,
           status: "none",

@@ -239,12 +239,16 @@ export type IdentityConflictReassignResponse = z.infer<
 export const resumeBodySchema = resumeSchema;
 export type ResumeBody = z.infer<typeof resumeBodySchema>;
 
-/** 作品の再生履歴（再開位置と最後に再生した日時）。DELETE /api/works/:id/play-history が消す前の値を返し、PUT で書き戻す */
+/** 作品の再生履歴（再開位置・最後に再生した日時・最後に聴き終えた日時）。DELETE /api/works/:id/play-history が消す前の値を返し、PUT で書き戻す */
 export const playHistorySchema = z.object({
   resume: resumeSchema.nullable(),
   lastPlayedAt: z.iso.datetime().nullable(),
+  lastCompletedAt: z.iso.datetime().nullable(),
 });
 export type PlayHistory = z.infer<typeof playHistorySchema>;
+
+/** POST /api/works/:id/completion の応答。サーバーが決めた聴了日時。続きからは同じトランザクションで消える */
+export const completionResponseSchema = z.object({ lastCompletedAt: z.iso.datetime() });
 
 /** POST /api/works/:id/last-played の応答。サーバーが決めた最終再生日時 */
 export const lastPlayedResponseSchema = z.object({ lastPlayedAt: z.iso.datetime() });

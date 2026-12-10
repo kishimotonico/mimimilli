@@ -35,6 +35,7 @@ function minimalUnmeasuredWork(id: string): WorkRecord {
     tags: [],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
     defaultVariantId: variantId,
     createdAt: null,

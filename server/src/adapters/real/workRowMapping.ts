@@ -46,6 +46,7 @@ export interface ScanWorkState {
   addedAt: string;
   bookmarked: boolean;
   lastPlayedAt: string | null;
+  lastCompletedAt: string | null;
   resume: Work["resume"];
   cover: Pick<CoverColumns, "image" | "dimensions">;
 }
@@ -142,6 +143,7 @@ const userWorkRowShape = {
   addedAt: z.string(),
   bookmarked: z.number().transform((value) => value !== 0),
   lastPlayedAt: z.string().nullable(),
+  lastCompletedAt: z.string().nullable(),
 } satisfies Record<keyof typeof WORK_USER_COLUMNS, z.ZodType>;
 
 const storedWorkRowShape = {
@@ -286,6 +288,7 @@ export function toWorkSummary(row: StoredWorkRow): WorkSummary {
     trackCount: row.trackCount,
     bookmarked: row.bookmarked,
     lastPlayedAt: row.lastPlayedAt,
+    lastCompletedAt: row.lastCompletedAt,
     dlsite: row.dlsite,
   };
 }
@@ -301,6 +304,7 @@ export function toWorkListItem(row: StoredWorkRow, root: string): WorkListItem {
     trackCount: row.trackCount,
     bookmarked: row.bookmarked,
     lastPlayedAt: row.lastPlayedAt,
+    lastCompletedAt: row.lastCompletedAt,
     circleName: extractCircleName(row.tags),
     relativePath: relativePathOfRow(row, root),
     dlsite: toWorkListItemDlsite(row.dlsite),
@@ -397,6 +401,7 @@ export function rowToWork(
       variants,
       bookmarked: row.bookmarked,
       lastPlayedAt: row.lastPlayedAt,
+      lastCompletedAt: row.lastCompletedAt,
       resume,
       dlsite: row.dlsite,
     },

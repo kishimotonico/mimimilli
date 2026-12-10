@@ -184,6 +184,7 @@ export const workSummarySchema = z.object({
   trackCount: z.number().int().nonnegative(),
   bookmarked: z.boolean(),
   lastPlayedAt: z.string().nullable(),
+  lastCompletedAt: z.string().nullable(),
   dlsite: dlsiteStateSchema,
 });
 export type WorkSummary = z.infer<typeof workSummarySchema>;
@@ -206,6 +207,7 @@ export const workListItemSchema = z.object({
   trackCount: z.number().int().nonnegative(),
   bookmarked: z.boolean(),
   lastPlayedAt: z.string().nullable(),
+  lastCompletedAt: z.string().nullable(),
   circleName: z.string().nullable(),
   /** 作品フォルダー自身のライブラリルートからの相対パス（ScanCandidate.pathと同じ形）。
    *  フォルダー列にはこの親ディレクトリ部分をUI側で取り出して表示する。フルパスは持たせない。 */
@@ -280,6 +282,7 @@ export function toWorkListItem(work: WorkSummary, relativePath: WorkspacePath): 
     trackCount: work.trackCount,
     bookmarked: work.bookmarked,
     lastPlayedAt: work.lastPlayedAt,
+    lastCompletedAt: work.lastCompletedAt,
     circleName: extractCircleName(work.tags),
     relativePath,
     dlsite: toWorkListItemDlsite(work.dlsite),

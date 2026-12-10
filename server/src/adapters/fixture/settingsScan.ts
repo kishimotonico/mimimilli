@@ -290,6 +290,7 @@ export function createSettingsScanMethods(
         tags: plan.tags,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
       };
       const coverSkipped = applyFixtureCachedCover(state, work, plan.coverUrl);
       state.works.push(work);

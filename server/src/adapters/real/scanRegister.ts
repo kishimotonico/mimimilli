@@ -182,6 +182,7 @@ async function assembleWorkForUpsert(
     variants: [],
     bookmarked: existing?.bookmarked ?? false,
     lastPlayedAt: existing?.lastPlayedAt ?? null,
+    lastCompletedAt: existing?.lastCompletedAt ?? null,
     resume: existing?.resume ?? null,
     dlsite: resolveMetaDlsiteProjection(meta.dlsite, dlsiteCache),
   };

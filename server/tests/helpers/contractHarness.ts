@@ -92,6 +92,7 @@ function fixtureSeedWork(work: ContractWork): FixtureSeedWork {
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: {
       ...contractMetaDlsite(work),
       lastAttemptAt: null,

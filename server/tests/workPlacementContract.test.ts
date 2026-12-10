@@ -150,6 +150,7 @@ test("配置形式の不整合はscanでerrorになり、文言がreal/fixture�
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: { ...emptyMetaDlsiteState(), lastAttemptAt: null, error: null, errorKind: null },
   }));
   const adapter = createFixtureAdapter({
@@ -187,6 +188,7 @@ test("ルート直下の単一ファイル形式の作品は、scanで整合し�
         trackCount: 1,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
         dlsite: { ...emptyMetaDlsiteState(), lastAttemptAt: null, error: null, errorKind: null },
       },
     ],
@@ -451,6 +453,7 @@ function fixtureReassignHarness(
         trackCount: 1,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
         dlsite: { ...emptyMetaDlsiteState(), lastAttemptAt: null, error: null, errorKind: null },
       },
     ],
