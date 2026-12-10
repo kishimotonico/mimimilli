@@ -4,6 +4,8 @@ packages:
   - server
   - shared
 
+verifyDepsBeforeRun: error
+
 onlyBuiltDependencies:
   - esbuild
 
