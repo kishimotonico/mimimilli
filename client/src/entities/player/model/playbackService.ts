@@ -65,7 +65,7 @@ export interface PlaybackService {
   jumpTo: (entryId: EntryId) => void;
   move: (entryIds: readonly EntryId[], beforeId: EntryId | null) => void;
   remove: (entryIds: readonly EntryId[]) => void;
-  /** 保存したキューへ戻し、一時停止で待つ。記録は書かない */
+  /** 起動時の復元用。保存したキューへ戻し、一時停止で待つ。記録は書かず、鳴っている再生の続きからも書かない */
   restore: (queue: Queue, positionSec: number) => void;
   play: () => void;
   pause: () => void;

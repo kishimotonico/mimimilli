@@ -658,11 +658,12 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
       return startFromCursor(replaced, out, true);
     }
     case "restore": {
+      const queue = normalizedQueue(input.queue);
       const parked = parkAt(
         { ...state, preparations: {} },
         out,
-        normalizedQueue(input.queue),
-        input.positionSec,
+        queue,
+        queue.cursorId === input.queue.cursorId ? input.positionSec : 0,
       );
       const entry = findEntry(parked.queue, parked.queue.cursorId);
       return entry?.kind === "track" ? requestPreparation(parked, out, entry.workId) : parked;

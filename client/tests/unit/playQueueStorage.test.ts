@@ -84,6 +84,18 @@ describe("loadPlayQueue", () => {
     expect(storage.data.size).toBe(0);
   });
 
+  it("片方のキーしか無いときも両キーを捨てる", () => {
+    const listOnly = memoryStorage();
+    savePlayQueueList({ entries: wholeEntries(1, 1), cursorId: "w1t0", repeat: "off" }, listOnly);
+    expect(loadPlayQueue(listOnly)).toBeNull();
+    expect(listOnly.data.size).toBe(0);
+
+    const positionOnly = memoryStorage();
+    savePlayQueuePosition("w1t0", 1, 1, positionOnly);
+    expect(loadPlayQueue(positionOnly)).toBeNull();
+    expect(positionOnly.data.size).toBe(0);
+  });
+
   it("空の列は復元しない", () => {
     const storage = memoryStorage();
     savePlayQueueList({ entries: [], cursorId: null, repeat: "off" }, storage);
@@ -162,6 +174,16 @@ describe("persistPlayQueueOnChange", () => {
     });
   });
 
+  it("列が空になったら両キーを消す", async () => {
+    const { service, engine, storage } = await playing();
+    engine().callbacks.onTimeUpdate(1);
+    service.enqueue(wholeEntries(2, 1), "end");
+    expect(storage.data.size).toBe(2);
+    service.stop();
+    service.remove(service.getState().queue.entries.map((entry) => entry.id));
+    expect(storage.data.size).toBe(0);
+  });
+
   it("止めたあとは書かない", async () => {
     const { service, engine, storage, stop } = await playing();
     stop();
@@ -209,6 +231,7 @@ describe("復元", () => {
     const { service } = createTestPlaybackService();
     service.restore({ ...queue, cursorId: "gone" }, 3);
     expect(service.getState().queue.cursorId).toBe("w1t0");
+    expect(service.getState().positionSec).toBe(0);
   });
 
   it("再生を押すと今の作品を準備して、保存した秒から鳴る", async () => {

@@ -10,7 +10,7 @@ export async function openApp(page: Page, options: { clearStorageOnce?: boolean 
       if (!clearOnce || !sessionStorage.getItem("smoke:booted")) {
         localStorage.clear();
         sessionStorage.clear();
-        sessionStorage.setItem("smoke:booted", "1");
+        if (clearOnce) sessionStorage.setItem("smoke:booted", "1");
       }
       const fixedTime = new Date(fixedNow as string).getTime();
       const RealDate = Date;

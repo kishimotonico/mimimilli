@@ -30,7 +30,7 @@ const entrySchema = z.discriminatedUnion("kind", [
     path: workspacePathSchema,
     label: z.object({ title: z.string() }),
   }),
-]);
+]) satisfies z.ZodType<QueueEntry>;
 
 const listSchema = z.object({
   version: z.literal(LIST_VERSION),
@@ -65,17 +65,13 @@ function readJson(storage: PlayQueueStorage, key: string): unknown {
 export function loadPlayQueue(storage: PlayQueueStorage = sessionStorage): RestoredQueue | null {
   const list = listSchema.safeParse(readJson(storage, PLAY_QUEUE_LIST_KEY));
   const position = positionSchema.safeParse(readJson(storage, PLAY_QUEUE_POSITION_KEY));
-  if (!list.success || list.data.entries.length === 0) {
-    if (storage.getItem(PLAY_QUEUE_LIST_KEY) !== null) clearPlayQueue(storage);
-    return null;
-  }
-  if (!position.success) {
-    if (storage.getItem(PLAY_QUEUE_POSITION_KEY) !== null) clearPlayQueue(storage);
+  if (!list.success || !position.success || list.data.entries.length === 0) {
+    clearPlayQueue(storage);
     return null;
   }
   const { entries, repeat } = list.data;
   return {
-    queue: { entries: entries as QueueEntry[], cursorId: position.data.cursorId, repeat },
+    queue: { entries, cursorId: position.data.cursorId, repeat },
     positionSec: position.data.positionSec,
   };
 }
@@ -126,6 +122,14 @@ export function persistPlayQueueOnChange(
   }
 
   const unsubscribeState = service.subscribe((state, previous) => {
+    if (state.queue.entries.length === 0) {
+      if (previous.queue.entries.length > 0) {
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+        clearPlayQueue(storage);
+      }
+      return;
+    }
     if (
       state.queue.entries !== previous.queue.entries ||
       state.queue.repeat !== previous.queue.repeat
