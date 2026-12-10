@@ -28,7 +28,7 @@ fixture API は Bun サーバー（`bun --watch`）で動く。`server/src`・`s
 
 起動・デバッグの約束事（`pnpm dev` を勝手に実行しない、アクセスは `http://mimi.localhost:1355`、agent-browser は `--session` 必須など）は [AGENTS.md](../AGENTS.md) が正。ここではコマンド一覧だけを持つ。
 
-bun の版は `pnpm-workspace.yaml` の catalog が正。bun を直接打つときは `pnpm exec bun …`（PATH の bun は版が合う保証がなく、`database is locked` で落ちることがある）。
+bun の版は `pnpm-workspace.yaml` の catalog が正。bun を直接打つときは `pnpm exec bun …`（PATH の bun は版が合う保証がなく、`database is locked` で落ちることがある）。lockfile や catalog と node_modules が食い違うと、pnpm のスクリプトは `verifyDepsBeforeRun: error` で止まる。`git pull` のあとは `pnpm install` する。
 
 ```bash
 # ルートから（fixture 開発）
