@@ -86,6 +86,17 @@ export function createTestPlaybackService(
   };
 }
 
+/** 準備の API を works で答えるようにし、1つ目の作品をまるごと頭から鳴らして engine を読み込み済みにする */
+export async function startPlayback(playback: TestPlayback, works: readonly Work[]) {
+  playback.prepareWork.mockImplementation((workId) => {
+    const work = works.find((candidate) => candidate.id === workId);
+    return work ? Promise.resolve(work) : Promise.reject(new Error(`unknown ${workId}`));
+  });
+  await playback.service.playWork(works[0]!, { kind: "head" });
+  playback.engine().callbacks.onReady();
+  playback.engine().callbacks.onPlay();
+}
+
 export function TestPlaybackProvider({
   service,
   children,

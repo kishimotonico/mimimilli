@@ -147,10 +147,10 @@ smokeテストの注意:
 - `queue.ts`: キューの項目（作品のトラック・Files のファイル）と、置き換え・挿入・並べ替えの純関数。作品まるごとの計画（`planWholeWork`。頭から・続きから・指定トラックから）、Files の計画（`planFiles`）、作品ページのトラック行の行き先（`trackRowTarget`。同じまとまりにあればそこへ移るだけ）。リピートはキューの `repeat`（off / track / queue）
 - `entryResolution.ts`: 項目を準備の結果から鳴らせるトラックに解決する。トラック区間とファイル絶対時間の変換もここ
 - `recordPolicy.ts`: 出来事から server へ書く記録（最後に聴いた日時・続きから・聴了）を決める純関数。続きからは作品まるごとの項目だけ、聴了はまとまりの最後のトラックを自然に聴き終えたときだけ
-- `playbackService.ts`: 芯を駆動する React 非依存のサービス（タブに1つ）。入力は1本の列に積み、処理中に来た入力は今の入力を終えてから順に処理する（入れ子の dispatch をしない）。engine は最初の読み込みで作る。鳴らしている間は5秒ごとに続きからの出来事を出す。`playWork`（準備してから作品まるごとで置き換える。後から押した要求だけを通す `playRequestGuard`）・`playTrackRow`・`playFiles`・`flush` / `flushRecords`（今の位置を書き、聞き手の書き込みが終わるまで待つ）ほか
-- `playbackRecorder.ts`: 出来事の聞き手で、記録を1本の列で順に server へ送る。pagehide の続きからだけは列に積まず `keepalive` の fetch ですぐ送る
+- `playbackService.ts`: 芯を駆動する React 非依存のサービス（タブに1つ）。入力は1本の列に積み、処理中に来た入力は今の入力を終えてから順に処理する（入れ子の dispatch をしない）。コマンドや聞き手の1つが例外を出しても `reportError` して残りを流す。生の入力は公開せず、画面はメソッドだけを呼ぶ。engine は最初の読み込みで作る。鳴らしている間は5秒ごとに続きからの出来事を出す。`playWork`（準備してから作品まるごとで置き換える。後から押した要求だけを通す `playRequestGuard`）・`playTrackRow`・`playFiles`・`flush` / `flushRecords`（今の位置を書き、聞き手の書き込みが終わるまで待つ）ほか
+- `playbackRecorder.ts`: 出来事の聞き手で、記録を1本の列で順に server へ送る。pagehide の続きからだけは列に積まず `keepalive` の fetch ですぐ送る（送信中だった5秒ごとの書き込みが後から着くと、最大5秒古い位置が残ることがある。まれなので受け入れている）
 - `playbackMediaSession.ts`: OS のメディアキー・通知（Media Session API）を出来事の聞き手として設定する。前へ・次へはサービスの `previous` / `next` を呼ぶ
-- `app/model/appPlayback.ts`: サービスの組み立て（app 層）。engine・準備 API とキャッシュ更新・記録係・MediaSession・設定の保存・atom への写し・作品の変更の監視・pagehide をつなぐ。モジュールに1つだけ作り（StrictMode でも二重にしない）、Jotai は同じファイルの `appStore` を使う。root 再設定の前は `flushRecords` のあと `stop` する
+- `app/model/appPlayback.ts`: サービスの組み立て（app 層）。engine・準備 API とキャッシュ更新・記録係・MediaSession・設定の保存・atom への写し・作品の変更の監視・pagehide をつなぐ。モジュールに1つだけ作り（StrictMode でも二重にしない）、開発中に評価し直されたら `import.meta.hot.dispose` で前の組み立てを畳む（続きからを書き、購読・listener を外し、音を止める）。Jotai の store は player と関係ない `app/model/appStore.ts` に置き、評価し直しで UI の状態が消えないようにする。記録の書き込みとキャッシュ反映、MediaSession のメタデータは `app/model/playbackRecords.ts`。root 再設定の前は `flushRecords` のあと `stop` する
 - `app/model/bindPlayerAtoms.ts` と `playerCoreProjection.ts`: サービスの状態を表示の atom へ写す唯一の場所。作品の表示は詳細キャッシュから引く
 - `atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。位置だけの更新では差し替えない）と、そこからの派生（`playingWorkIdAtom`・`playingTrackIdAtom` ほか）

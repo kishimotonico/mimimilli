@@ -53,8 +53,8 @@ export interface PlaybackService {
   getState: () => PlaybackState;
   subscribe: (listener: PlaybackStateListener) => () => void;
   subscribeEvents: (listener: PlaybackEventListener) => () => void;
-  /** 状態機械へ入力を積む。画面からはメソッドを使う */
-  dispatch: (input: PlaybackInput) => void;
+  /** 作品のトラック・構成が変わった。その作品の準備の結果を捨てる */
+  workChanged: (workId: string) => void;
   /** 準備を済ませ、作品まるごとでキューを置き換えて鳴らす。準備に失敗したら reject する */
   playWork: (work: PlayableWork, start: WholeWorkStart) => Promise<void>;
   /** 作品ページのトラック行。同じまとまりにあればそこへ移り、無ければ作品まるごとで置き換える */
@@ -87,7 +87,13 @@ export interface PlaybackService {
   registerDrain: (drain: () => Promise<void>) => () => void;
   /** 今の位置を続きからとして書き、それまでの記録が届くのを待つ */
   flushRecords: () => Promise<void>;
+  /** 音を止め、聞き手と engine を手放す。あとから届いた入力は捨てる */
   destroy: () => void;
+}
+
+function reportFailure(error: unknown) {
+  if (typeof globalThis.reportError === "function") globalThis.reportError(error);
+  else console.error(error);
 }
 
 export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackService {
@@ -97,6 +103,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
   const drains = new Set<() => Promise<void>>();
   const inbox: PlaybackInput[] = [];
   let draining = false;
+  let destroyed = false;
   let engine: AudioEngine | null = null;
   let loadCleanup: (() => void) | null = null;
   let tickTimer: ReturnType<typeof setInterval> | null = null;
@@ -180,27 +187,40 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     }
   }
 
+  /** 1つ失敗しても、ほかのコマンド・聞き手と、残りの入力は流しきる */
+  function guarded(run: () => void) {
+    try {
+      run();
+    } catch (error) {
+      reportFailure(error);
+    }
+  }
+
+  function process(input: PlaybackInput) {
+    const previous = state;
+    const result = transition(previous, input);
+    state = result.state;
+    for (const command of result.commands) guarded(() => execute(command));
+    if (state !== previous) {
+      updateTicker();
+      for (const listener of stateListeners) guarded(() => listener(state, previous));
+    }
+    for (const event of result.events) {
+      for (const listener of eventListeners) guarded(() => listener(event, state));
+    }
+  }
+
   function dispatch(input: PlaybackInput) {
+    if (destroyed) return;
     inbox.push(input);
     if (draining) return;
     draining = true;
-    try {
-      for (let next = inbox.shift(); next; next = inbox.shift()) {
-        const previous = state;
-        const result = transition(previous, next);
-        state = result.state;
-        for (const command of result.commands) execute(command);
-        if (state !== previous) {
-          updateTicker();
-          for (const listener of stateListeners) listener(state, previous);
-        }
-        for (const event of result.events) {
-          for (const listener of eventListeners) listener(event, state);
-        }
-      }
-    } finally {
-      draining = false;
+    while (!destroyed) {
+      const next = inbox.shift();
+      if (!next) break;
+      guarded(() => process(next));
     }
+    draining = false;
   }
 
   function syncPosition() {
@@ -237,7 +257,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       eventListeners.add(listener);
       return () => eventListeners.delete(listener);
     },
-    dispatch,
+    workChanged: (workId) => dispatch({ type: "workChanged", workId }),
     playWork,
     async playTrackRow(work, trackId) {
       const target = trackRowTarget(state.queue, work.id, trackId);
@@ -297,6 +317,9 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       await Promise.all([...drains].map((drain) => drain()));
     },
     destroy() {
+      destroyed = true;
+      inbox.length = 0;
+      playRequests.invalidate();
       if (tickTimer !== null) clearInterval(tickTimer);
       tickTimer = null;
       loadCleanup?.();
@@ -305,6 +328,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       engine = null;
       stateListeners.clear();
       eventListeners.clear();
+      drains.clear();
     },
   };
 }
