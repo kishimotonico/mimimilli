@@ -1,4 +1,3 @@
-import type { Work, WorkListItem } from "../../work/model";
 import type { PlaybackError, PlaybackStatus } from "./playbackMachine";
 import type { RepeatMode } from "./queue";
 
@@ -16,22 +15,26 @@ export function isAbRepeatEstablished(
   return abRepeat.a !== null && abRepeat.b !== null && abRepeat.a < abRepeat.b;
 }
 
-/** いま再生中の項目。作品のトラックなら workId・trackId を持つ */
+/** いま再生中の項目。作品のトラックなら workId・trackId を持つ。詳細キャッシュには依らない */
 export interface PlayingTrack {
   workId: string | null;
   trackId: string | null;
   title: string;
+  /** 項目の控え。ファイルは「ファイル」 */
+  workTitle: string;
   /** 作品のトラックは作品フォルダーからの相対パス、ファイルはワークスペースのパス。読み込む前は null */
   file: string | null;
+  canPrev: boolean;
+  canNext: boolean;
 }
 
 export interface PlayerCoreState {
   isPlaying: boolean;
   status: PlaybackStatus;
-  currentWork: WorkListItem | Work | null;
   isFilePlayback: boolean;
   currentTrack: PlayingTrack | null;
-  hasNext: boolean;
+  /** 次の項目の作品。詳細キャッシュに無ければ先に取りに行く */
+  nextWorkId: string | null;
   volume: number;
   repeat: RepeatMode;
   playbackRate: number;
@@ -40,50 +43,17 @@ export interface PlayerCoreState {
   playbackError: PlaybackError | null;
 }
 
-interface PlaybackSourceFields {
-  currentWork: WorkListItem | Work | null;
-  isFilePlayback: boolean;
-}
-
-type ResolvedPlaybackSource =
-  | { isFilePlayback: true; currentWork: WorkListItem | Work | null }
-  | { isFilePlayback: false; currentWork: WorkListItem | Work };
-
-/** ファイル再生か、作品再生で currentWork が確定しているか（= 再生対象が成立しているか）。 */
-export function hasResolvedPlaybackSource<T extends PlaybackSourceFields>(
-  state: T,
-): state is T & ResolvedPlaybackSource {
-  return state.currentWork !== null || state.isFilePlayback;
-}
-
 /** キューに現在の項目があるか */
 export function isPlayerActive(state: { currentTrack: PlayingTrack | null }): boolean {
   return state.currentTrack !== null;
 }
 
-export interface ActiveTrackView {
-  workTitle: string;
-  trackTitle: string;
-}
-
-export function selectActiveTrackView(state: {
-  currentWork: WorkListItem | Work | null;
-  isFilePlayback: boolean;
-  currentTrack: PlayingTrack | null;
-}): ActiveTrackView {
-  return {
-    workTitle: state.isFilePlayback ? "ファイル" : (state.currentWork?.title ?? ""),
-    trackTitle: state.currentTrack?.title ?? "—",
-  };
-}
-
 export const PLAYER_CORE_INITIAL: PlayerCoreState = {
   isPlaying: false,
   status: "idle",
-  currentWork: null,
   isFilePlayback: false,
   currentTrack: null,
-  hasNext: false,
+  nextWorkId: null,
   volume: 75,
   repeat: "off",
   playbackRate: 1,

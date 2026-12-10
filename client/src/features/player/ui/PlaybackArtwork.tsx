@@ -1,10 +1,10 @@
 import CoverImg from "../../../entities/work/ui/CoverImg";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { I } from "../../../shared/ui/Icon";
-import type { PlayerState } from "../model/usePlayerState";
+import type { NowPlaying } from "../../../entities/player/model/nowPlaying";
 
 interface PlaybackArtworkProps {
-  state: Pick<PlayerState, "currentWork" | "isFilePlayback">;
+  now: Pick<NowPlaying, "kind" | "work">;
   size: number;
   radius: number;
   fit?: "fixed" | "fill";
@@ -13,14 +13,14 @@ interface PlaybackArtworkProps {
 }
 
 export default function PlaybackArtwork({
-  state,
+  now,
   size,
   radius,
   fit = "fixed",
   objectFit,
   requestWidth,
 }: PlaybackArtworkProps) {
-  if (state.isFilePlayback) {
+  if (now.kind === "file") {
     return (
       <div
         className="grid place-items-center bg-paper-2 text-ink-3"
@@ -36,13 +36,13 @@ export default function PlaybackArtwork({
     );
   }
 
-  if (!state.currentWork) return null;
+  if (!now.work) return null;
 
   return (
     <CoverImg
-      id={state.currentWork.id}
-      title={state.currentWork.title}
-      cover={state.currentWork.cover}
+      id={now.work.id}
+      title={now.work.title}
+      cover={now.work.cover}
       size={size}
       radius={radius}
       fit={fit}

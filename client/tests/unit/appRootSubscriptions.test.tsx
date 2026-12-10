@@ -68,7 +68,15 @@ const tracks = [
 
 function playingTrackOf(index: 0 | 1) {
   const track = tracks[index];
-  return { workId: work.id, trackId: track.id, title: track.title, file: track.file };
+  return {
+    workId: work.id,
+    trackId: track.id,
+    title: track.title,
+    workTitle: work.title,
+    file: track.file,
+    canPrev: true,
+    canNext: true,
+  };
 }
 
 function seedQueryCache(queryClient: QueryClient) {
@@ -134,7 +142,6 @@ function playingCoreState() {
   return {
     ...PLAYER_CORE_INITIAL,
     isPlaying: true,
-    currentWork: work,
     currentTrack: playingTrackOf(0),
   };
 }

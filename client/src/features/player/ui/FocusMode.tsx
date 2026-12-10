@@ -8,7 +8,6 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
 import { closeLayerAtom, layerAtom } from "../../../entities/navigation/model/appRouteStore";
-import { selectActiveTrackView } from "../../../entities/player/model/playerCoreState";
 import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
 import { getCoverImageUrl } from "../../../entities/work/api";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
@@ -21,6 +20,7 @@ import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { I } from "../../../shared/ui/Icon";
 import { FOCUS_IDLE_MS, useFocusIdle } from "../model/useFocusIdle";
 import { usePlayerState } from "../model/usePlayerState";
+import { useNowPlaying } from "../model/useNowPlaying";
 import PlaybackArtwork from "./PlaybackArtwork";
 import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import FocusMiniControls from "./FocusMiniControls";
@@ -90,11 +90,9 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
   const surfaceRef = useRef<HTMLElement>(null);
   const state = usePlayerState();
   const playback = usePlaybackService();
-  const { currentWork, isFilePlayback, currentTrack, hasNext, isPlaying, volume, playbackRate } =
-    state;
-  const trackKey = currentTrack
-    ? `${currentTrack.workId ?? ""}\u0000${currentTrack.trackId ?? currentTrack.file ?? ""}`
-    : null;
+  const now = useNowPlaying();
+  const { isPlaying, volume, playbackRate } = state;
+  const trackKey = now ? `${now.workId ?? ""}\u0000${now.trackId ?? now.file ?? ""}` : null;
   // マウス移動・キー操作の監視は1箇所（このidle）に集約し、ミニコントロールへは
   // 表示用の値だけをpropsで渡す（window listener・timerの二重化を避ける）。
   const idle = useFocusIdle(isPresent);
@@ -112,15 +110,15 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
     surfaceRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const { workTitle, trackTitle } = selectActiveTrackView(state);
-  const ambientUrl =
-    !isFilePlayback && currentWork?.cover
-      ? getCoverImageUrl(
-          currentWork.id,
-          currentWork.cover.version,
-          selectFixedCoverThumbnailWidth(AMBIENT_DISPLAY_SIZE, window.devicePixelRatio),
-        )
-      : null;
+  const workTitle = now?.workTitle ?? "";
+  const trackTitle = now?.trackTitle ?? "—";
+  const ambientUrl = now?.work?.cover
+    ? getCoverImageUrl(
+        now.work.id,
+        now.work.cover.version,
+        selectFixedCoverThumbnailWidth(AMBIENT_DISPLAY_SIZE, window.devicePixelRatio),
+      )
+    : null;
 
   return (
     <motion.section
@@ -141,17 +139,19 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
         />
         <div className="mle-focus__scrim" aria-hidden />
         <div className="mle-focus__cover">
-          <PlaybackArtwork
-            state={state}
-            size={COVER_PLACEHOLDER_SIZE}
-            radius={0}
-            fit="fixed"
-            objectFit="contain"
-            requestWidth={selectFixedCoverThumbnailWidth(
-              Math.min(window.innerWidth, 1920),
-              window.devicePixelRatio,
-            )}
-          />
+          {now && (
+            <PlaybackArtwork
+              now={now}
+              size={COVER_PLACEHOLDER_SIZE}
+              radius={0}
+              fit="fixed"
+              objectFit="contain"
+              requestWidth={selectFixedCoverThumbnailWidth(
+                Math.min(window.innerWidth, 1920),
+                window.devicePixelRatio,
+              )}
+            />
+          )}
         </div>
 
         <FocusPlaybackBurst isPlaying={isPlaying} active={isPresent} />
@@ -201,7 +201,7 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
           isPlaying={isPlaying}
           volume={volume}
           playbackRate={playbackRate}
-          isLastTrack={!hasNext}
+          isLastTrack={!now?.canNext}
           onTogglePlay={playback.togglePlay}
           onNext={playback.next}
           onPrev={playback.previous}

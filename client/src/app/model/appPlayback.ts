@@ -106,7 +106,7 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
     service.registerDrain(recorder.drain),
     persistPlaybackPrefsOnChange(service),
     persistPlayQueueOnChange(service),
-    bindPlayerAtoms(service, store, queryClient),
+    bindPlayerAtoms(service, store),
     watchWorkChanges(service, queryClient),
     mediaSession ? bindMediaSession(service, mediaSession, describeEntry(queryClient)) : null,
   ];

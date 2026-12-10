@@ -4,7 +4,7 @@ import { describeEntry, writeRecord } from "../../src/app/model/playbackRecords"
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { buildWork } from "../helpers/builders";
-import { fileEntry, singleEntry } from "../helpers/playQueueFixtures";
+import { playingTrack } from "./fixtures/playerCore";
 import { createTestQueryClient } from "../helpers/render";
 
 const resume = { variantId: "v1", trackId: "t1", offsetSec: 42 };
@@ -82,7 +82,9 @@ describe("describeEntry", () => {
       }),
     );
 
-    const metadata = describeEntry(queryClient)(singleEntry(1, 0), "読み込んだ曲名");
+    const metadata = describeEntry(queryClient)(
+      playingTrack("work-1", 1, { title: "読み込んだ曲名", workTitle: "作品1" }),
+    );
 
     expect(metadata).toMatchObject({ title: "読み込んだ曲名", album: "詳細の作品名" });
     expect(metadata.artwork?.[0]?.src).toContain("/media/cover/work-1?v=7&w=512");
@@ -91,11 +93,23 @@ describe("describeEntry", () => {
   it("詳細が無ければキューの控えを出し、ファイルは名前だけ", () => {
     const describe = describeEntry(createTestQueryClient());
 
-    expect(describe(singleEntry(1, 0), null)).toMatchObject({
+    expect(
+      describe(playingTrack("work-1", 1, { title: "w1-t0", workTitle: "作品1" })),
+    ).toMatchObject({
       title: "w1-t0",
       album: "作品1",
       artwork: [],
     });
-    expect(describe(fileEntry("a.wav"), null)).toEqual({ title: "a.wav" });
+    expect(
+      describe(
+        playingTrack("work-1", 1, {
+          workId: null,
+          trackId: null,
+          title: "a.wav",
+          workTitle: "ファイル",
+          file: "a.wav",
+        }),
+      ),
+    ).toEqual({ title: "a.wav" });
   });
 });

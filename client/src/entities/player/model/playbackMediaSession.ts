@@ -1,18 +1,15 @@
-import { currentEntry, type QueueEntry } from "./queue";
-import {
-  durationOf,
-  hasNextEntry,
-  isActiveStatus,
-  loadedSlotOf,
-  type PlaybackState,
-} from "./playbackMachine";
+import { currentEntry } from "./queue";
+import { selectNavigation } from "./nowPlaying";
+import { durationOf, isActiveStatus, loadedSlotOf, type PlaybackState } from "./playbackMachine";
 import type { PlaybackService } from "./playbackService";
+import { playingTrackOf } from "./playerCoreProjection";
+import type { PlayingTrack } from "./playerCoreState";
 
 const DEFAULT_SEEK_OFFSET_SEC = 10;
 /** 再生の進みと見なす位置の変化。これを超える飛びはシークとして位置を知らせ直す */
 const POSITION_JUMP_SEC = 1.5;
 
-export type DescribeEntry = (entry: QueueEntry, trackTitle: string | null) => MediaMetadataInit;
+export type DescribeEntry = (playing: PlayingTrack) => MediaMetadataInit;
 
 const ACTIONS: readonly MediaSessionAction[] = [
   "play",
@@ -51,8 +48,7 @@ export function bindMediaSession(
   let handlers: { active: boolean; hasNext: boolean } | null = null;
 
   const updateHandlers = (state: PlaybackState) => {
-    const active = state.queue.cursorId !== null;
-    const hasNext = active && hasNextEntry(state);
+    const { canPrev: active, canNext: hasNext } = selectNavigation(state);
     if (handlers?.active === active && handlers.hasNext === hasNext) return;
     handlers = { active, hasNext };
     const when = (enabled: boolean, handler: MediaSessionActionHandler) =>
@@ -118,10 +114,8 @@ export function bindMediaSession(
     updateHandlers(state);
     const key = metadataKey(state);
     if (previous === null || key !== metadataKey(previous)) {
-      const entry = currentEntry(state.queue);
-      mediaSession.metadata = entry
-        ? new MediaMetadata(describe(entry, loadedSlotOf(state)?.track.title ?? null))
-        : null;
+      const playing = playingTrackOf(state);
+      mediaSession.metadata = playing ? new MediaMetadata(describe(playing)) : null;
     }
     if (previous === null || state.status !== previous.status) {
       mediaSession.playbackState =

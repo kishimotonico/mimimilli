@@ -1,7 +1,11 @@
 import { StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { buildWorkListItem } from "../helpers/builders";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { buildWork } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
+import { playingTrack } from "./fixtures/playerCore";
+import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkResultsDismiss } from "../../src/widgets/work-list/ui/useWorkResultsDismiss";
@@ -42,16 +46,19 @@ function seedStore({ playing, canBack = true }: { playing: boolean; canBack?: bo
   if (playing) {
     store.set(playerCoreAtom, {
       ...PLAYER_CORE_INITIAL,
-      currentWork: buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 }),
-      currentTrack: {
-        workId: "work-1",
-        trackId: "track-1",
-        title: "Track 1",
-        file: "audio/track-1.wav",
-      },
+      currentTrack: playingTrack("work-1", 1, { workTitle: "Work 1" }),
     });
   }
   return store;
+}
+
+function seededQueryClient() {
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(
+    WORK_QUERY_KEYS.detail("work-1"),
+    buildWork({ id: "work-1", title: "Work 1" }),
+  );
+  return queryClient;
 }
 
 function setup({
@@ -66,10 +73,12 @@ function setup({
   const store = seedStore({ playing, canBack });
   render(
     <StrictMode>
-      <JotaiProvider store={store}>
-        {onDeselect && <DismissProbe onDeselect={onDeselect} />}
-        <FocusMode />
-      </JotaiProvider>
+      <QueryClientProvider client={seededQueryClient()}>
+        <JotaiProvider store={store}>
+          {onDeselect && <DismissProbe onDeselect={onDeselect} />}
+          <FocusMode />
+        </JotaiProvider>
+      </QueryClientProvider>
     </StrictMode>,
   );
   return store;

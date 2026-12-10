@@ -32,7 +32,7 @@ afterEach(() => vi.unstubAllGlobals());
 async function setup(unsupported: MediaSessionAction[] = []) {
   const playback = createTestPlaybackService();
   const media = fakeMediaSession(unsupported);
-  bindMediaSession(playback.service, media.session, (entry) => ({ title: entry.label.title }));
+  bindMediaSession(playback.service, media.session, (playing) => ({ title: playing.title }));
   await startPlayback(playback, [queueWork(1, 2)]);
   const cursor = () => {
     const entry = currentEntry(playback.service.getState().queue);

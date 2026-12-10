@@ -11,16 +11,22 @@ import {
 } from "../../src/entities/player/model/atoms";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { PlayerState } from "../../src/features/player/model/usePlayerState";
-import { buildWorkListItem } from "../helpers/builders";
+import { nowPlayingOf, playingTrack } from "./fixtures/playerCore";
 
-const work = buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 });
+const FILE_TRACK = playingTrack("work-1", 1, {
+  workId: null,
+  trackId: null,
+  workTitle: "ファイル",
+  canNext: false,
+});
+const WORK_TRACK = playingTrack("work-1", 1, { workTitle: "Work 1" });
 
 function buildState(overrides: Partial<PlayerState> = {}): PlayerState {
   return {
     ...PLAYER_CORE_INITIAL,
     isPlaying: false,
     isFilePlayback: true,
-    currentTrack: { workId: null, trackId: null, title: "Track 1", file: "audio/track-1.wav" },
+    currentTrack: FILE_TRACK,
     volume: 50,
     ...overrides,
   };
@@ -59,6 +65,7 @@ function renderPopup(
       { store },
       createElement(PopupContent, {
         state: buildState(overrides),
+        now: nowPlayingOf(FILE_TRACK),
         ...handlers,
         ...propOverrides,
       }),
@@ -80,7 +87,7 @@ describe("PopupContent", () => {
   });
 
   it("前後トラックボタンでonPrev/onNextを呼ぶ", () => {
-    const handlers = renderPopup({ hasNext: true });
+    const handlers = renderPopup({}, { now: nowPlayingOf({ ...FILE_TRACK, canNext: true }) });
     fireEvent.click(screen.getByRole("button", { name: "前のトラック" }));
     fireEvent.click(screen.getByRole("button", { name: "次のトラック" }));
     expect(handlers.onPrev).toHaveBeenCalledTimes(1);
@@ -88,7 +95,7 @@ describe("PopupContent", () => {
   });
 
   it("次の項目がなければ次へだけが無効になり、前へはいつも押せる", () => {
-    renderPopup({ hasNext: false });
+    renderPopup();
     expect(screen.getByRole("button", { name: "前のトラック" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "次のトラック" })).toBeDisabled();
   });
@@ -164,7 +171,7 @@ describe("PopupContent", () => {
   });
 
   it("作品の再生では ↗ と作品名で onOpenWorkPage を呼ぶ。ファイル再生ではどちらも無い", () => {
-    const handlers = renderPopup({ isFilePlayback: false, currentWork: work });
+    const handlers = renderPopup({}, { now: nowPlayingOf(WORK_TRACK) });
     fireEvent.click(screen.getByRole("button", { name: "作品ページ" }));
     fireEvent.click(screen.getByRole("button", { name: "Work 1" }));
     expect(handlers.onOpenWorkPage).toHaveBeenCalledTimes(2);

@@ -1,18 +1,17 @@
-import type { Work, WorkListItem } from "../../work/model";
 import { resolveEntry } from "./entryResolution";
+import { selectNavigation } from "./nowPlaying";
 import {
-  hasNextEntry,
   isActiveStatus,
   loadedSlotOf,
   type PlaybackError,
   type PlaybackState,
 } from "./playbackMachine";
 import type { PlayerCoreState, PlayingTrack } from "./playerCoreState";
-import { currentEntry } from "./queue";
+import { currentEntry, entriesAfter, type Queue } from "./queue";
 
 const NO_AB = { a: null, b: null };
 
-function playingTrackOf(state: PlaybackState): PlayingTrack | null {
+export function playingTrackOf(state: PlaybackState): PlayingTrack | null {
   const entry = currentEntry(state.queue);
   if (!entry) return null;
   const loaded = loadedSlotOf(state);
@@ -23,21 +22,45 @@ function playingTrackOf(state: PlaybackState): PlayingTrack | null {
       : resolved.kind === "ready"
         ? resolved.track
         : null;
+  const { canPrev, canNext } = selectNavigation(state);
   return entry.kind === "file"
-    ? { workId: null, trackId: null, title: entry.label.title, file: entry.path }
+    ? {
+        workId: null,
+        trackId: null,
+        title: entry.label.title,
+        workTitle: "ファイル",
+        file: entry.path,
+        canPrev,
+        canNext,
+      }
     : {
         workId: entry.workId,
         trackId: entry.trackId,
         title: track?.title ?? entry.label.title,
+        workTitle: entry.label.workTitle,
         file: track?.media.file ?? null,
+        canPrev,
+        canNext,
       };
+}
+
+function nextWorkIdOf(queue: Queue): string | null {
+  if (queue.cursorId === null) return null;
+  const next = entriesAfter(queue, queue.cursorId, queue.repeat === "queue")[0];
+  return next?.kind === "track" ? next.workId : null;
 }
 
 function samePlayingTrack(a: PlayingTrack | null, b: PlayingTrack | null): boolean {
   if (a === b) return true;
   if (a === null || b === null) return false;
   return (
-    a.workId === b.workId && a.trackId === b.trackId && a.title === b.title && a.file === b.file
+    a.workId === b.workId &&
+    a.trackId === b.trackId &&
+    a.title === b.title &&
+    a.workTitle === b.workTitle &&
+    a.file === b.file &&
+    a.canPrev === b.canPrev &&
+    a.canNext === b.canNext
   );
 }
 
@@ -57,26 +80,23 @@ function samePlaybackError(a: PlaybackError | null, b: PlaybackError | null): bo
 
 /**
  * 再生サービスの状態を、表示の atom へ写す形にする。前回と同じ意味なら previous をそのまま返し、
- * 位置だけの更新で購読者を描き直さない。作品は workOf（詳細キャッシュ）から引く。
+ * 位置だけの更新で購読者を描き直さない。詳細キャッシュには依らない
  */
 export function projectPlayerCore(
   state: PlaybackState,
-  workOf: (workId: string) => WorkListItem | Work | null,
   previous: PlayerCoreState,
 ): PlayerCoreState {
   const currentTrack = playingTrackOf(state);
   const isFilePlayback = currentEntry(state.queue)?.kind === "file";
-  const currentWork = currentTrack?.workId ? workOf(currentTrack.workId) : null;
   const ab = loadedSlotOf(state)?.abRepeat ?? NO_AB;
   const next: PlayerCoreState = {
     isPlaying: isActiveStatus(state.status),
     status: state.status,
-    currentWork,
     isFilePlayback,
     currentTrack: samePlayingTrack(previous.currentTrack, currentTrack)
       ? previous.currentTrack
       : currentTrack,
-    hasNext: hasNextEntry(state),
+    nextWorkId: nextWorkIdOf(state.queue),
     volume: state.settings.volume,
     repeat: state.queue.repeat,
     playbackRate: state.settings.playbackRate,

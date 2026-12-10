@@ -1,5 +1,9 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { buildWorkListItem } from "../helpers/builders";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { buildWork } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
+import { playingTrack as playingTrackFixture } from "./fixtures/playerCore";
+import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FocusMode from "../../src/features/player/ui/FocusMode";
@@ -25,36 +29,31 @@ vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
 }));
 
 function playingTrack(n: number) {
-  return {
-    workId: "work-1",
-    trackId: `track-${n}`,
-    title: `Track ${n}`,
-    file: `audio/track-${n}.wav`,
-  };
+  return playingTrackFixture("work-1", n, { workTitle: "Work 1" });
 }
 
 function baseCoreState() {
   return {
     ...PLAYER_CORE_INITIAL,
-    currentWork: buildWorkListItem({
-      id: "work-1",
-      title: "Work 1",
-      totalDurationSec: 120,
-      trackCount: 2,
-    }),
     currentTrack: playingTrack(1),
-    hasNext: true,
   };
 }
 
 function renderFocusMode() {
   const store = createStore();
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(
+    WORK_QUERY_KEYS.detail("work-1"),
+    buildWork({ id: "work-1", title: "Work 1" }),
+  );
   store.set(playerCoreAtom, baseCoreState());
   seedRoute(store, (route) => ({ ...route, layer: { kind: "focus" } }));
   const { container } = render(
-    <JotaiProvider store={store}>
-      <FocusMode />
-    </JotaiProvider>,
+    <QueryClientProvider client={queryClient}>
+      <JotaiProvider store={store}>
+        <FocusMode />
+      </JotaiProvider>
+    </QueryClientProvider>,
   );
   const miniControls = container.querySelector(".mle-focus__minicontrols");
   if (!(miniControls instanceof HTMLElement)) throw new Error("mini controls not found");

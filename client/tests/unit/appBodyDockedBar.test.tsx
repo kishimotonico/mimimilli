@@ -81,8 +81,7 @@ describe("AppBody: 再生バーのドッキング表示と作品一覧の末尾�
     const store = createStore();
     store.set(playerCoreAtom, {
       ...PLAYER_CORE_INITIAL,
-      currentWork: WORK,
-      currentTrack: playingTrack(WORK.id),
+      currentTrack: playingTrack(WORK.id, 1, { workTitle: WORK.title }),
     });
     store.set(playerUiModeAtom, "bar");
     const heightWithBar = await renderLibraryListHeight(store);

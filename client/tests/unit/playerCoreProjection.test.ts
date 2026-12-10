@@ -14,21 +14,23 @@ function run(...inputs: PlaybackInput[]): PlaybackState {
 }
 
 const work = queueWork(1, 2);
-const workOf = (workId: string) => (workId === work.id ? work : null);
 
 describe("projectPlayerCore", () => {
-  it("準備を待つ間も、キューの控えから項目と前後を写す", () => {
+  it("準備を待つ間も、キューの控えから項目・前後・次の作品を写す", () => {
     const waiting = run({ type: "replace", entries: wholeEntries(1, 2), cursorId: "w1t0" });
 
-    const core = projectPlayerCore(waiting, () => null, PLAYER_CORE_INITIAL);
+    const core = projectPlayerCore(waiting, PLAYER_CORE_INITIAL);
 
     expect(core.currentTrack).toEqual({
       workId: "work-1",
       trackId: trackId(1, 0),
       title: "w1-t0",
+      workTitle: "作品1",
       file: null,
+      canPrev: true,
+      canNext: true,
     });
-    expect(core).toMatchObject({ status: "loading", hasNext: true });
+    expect(core).toMatchObject({ status: "loading", nextWorkId: "work-1" });
   });
 
   it("位置だけが変わったときは前回の値をそのまま返す", () => {
@@ -37,11 +39,10 @@ describe("projectPlayerCore", () => {
       { type: "audioReady" },
       { type: "audioPlaying" },
     );
-    const first = projectPlayerCore(playing, workOf, PLAYER_CORE_INITIAL);
+    const first = projectPlayerCore(playing, PLAYER_CORE_INITIAL);
     const moved = transition(playing, { type: "audioTimeChanged", audioSec: 4 }).state;
 
     expect(moved.positionSec).toBe(4);
-    expect(projectPlayerCore(moved, workOf, first)).toBe(first);
-    expect(first.currentWork).toBe(work);
+    expect(projectPlayerCore(moved, first)).toBe(first);
   });
 });

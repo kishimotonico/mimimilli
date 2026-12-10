@@ -1,5 +1,6 @@
 // ポップアップのシークバー + 時刻行 leaf。currentTime/duration を自前で購読し、親を再レンダリングさせない。
 
+import { memo } from "react";
 import { usePlaybackProgress } from "../model/usePlaybackProgress";
 import { useSeekDrag } from "./useSeekDrag";
 import { formatTime, formatDuration } from "../../../shared/lib/format";
@@ -11,7 +12,7 @@ interface PopupSeekProps {
   abRepeat: PlayerState["abRepeat"];
 }
 
-export default function PopupSeek({ onSeek, abRepeat }: PopupSeekProps) {
+export default memo(function PopupSeek({ onSeek, abRepeat }: PopupSeekProps) {
   const { currentTime, duration, pct } = usePlaybackProgress();
   const seek = useSeekDrag({ duration, currentTime, onSeek });
 
@@ -40,4 +41,4 @@ export default function PopupSeek({ onSeek, abRepeat }: PopupSeekProps) {
       </div>
     </>
   );
-}
+});

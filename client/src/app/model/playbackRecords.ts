@@ -7,7 +7,7 @@ import {
   saveResumePosition,
   updateLastPlayed,
 } from "../../entities/work/api";
-import { getCircleName } from "../../entities/work/model";
+import { selectNowPlaying } from "../../entities/player/model/nowPlaying";
 import { WORK_QUERY_KEYS } from "../../entities/work/queryKeys";
 import {
   markWorkDetailStaleAfterResumeSave,
@@ -44,15 +44,21 @@ export function writeRecord(queryClient: QueryClient, write: RecordWrite): Promi
 
 /** MediaSession のメタデータ。作品名・サークル・カバーは詳細キャッシュから引く */
 export function describeEntry(queryClient: QueryClient): DescribeEntry {
-  return (entry, trackTitle) => {
-    if (entry.kind === "file") return { title: entry.label.title };
-    const work = queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(entry.workId));
+  return (playing) => {
+    const now = selectNowPlaying(
+      playing,
+      playing.workId === null
+        ? null
+        : queryClient.getQueryData<Work>(WORK_QUERY_KEYS.detail(playing.workId)),
+    );
+    if (!now) return { title: playing.title };
+    if (now.kind === "file") return { title: now.trackTitle };
     return {
-      title: trackTitle ?? entry.label.title,
-      artist: work ? (getCircleName(work) ?? "") : "",
-      album: work?.title ?? entry.label.workTitle,
-      artwork: work?.cover
-        ? [{ src: getCoverImageUrl(work.id, work.cover.version, ARTWORK_WIDTH) }]
+      title: now.trackTitle,
+      artist: now.circleName ?? "",
+      album: now.workTitle,
+      artwork: now.work?.cover
+        ? [{ src: getCoverImageUrl(now.work.id, now.work.cover.version, ARTWORK_WIDTH) }]
         : [],
     };
   };

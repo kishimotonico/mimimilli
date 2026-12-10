@@ -2,6 +2,7 @@
 // A-B リピートと左右の入れ替えは操作行の左端の「再生オプション」メニューにまとめる。
 
 import { useState } from "react";
+import type { NowPlaying } from "../../../entities/player/model/nowPlaying";
 import type { PlayerState } from "../model/usePlayerState";
 import PopupSeek from "./PopupSeek";
 import PlaybackErrorNotice from "./PlaybackErrorNotice";
@@ -23,6 +24,7 @@ import type { RepeatMode } from "../../../entities/player/model/queue";
 
 interface PopupContentProps {
   state: PlayerState;
+  now: NowPlaying | null;
   onTogglePlay: () => void;
   onSeek: (t: number) => void;
   onSeekRelative: (deltaSec: number) => void;
@@ -43,6 +45,7 @@ interface PopupContentProps {
 
 export default function PopupContent({
   state,
+  now,
   onTogglePlay,
   onSeek,
   onSeekRelative,
@@ -60,20 +63,8 @@ export default function PopupContent({
   onRetryError,
   onDismissError,
 }: PopupContentProps) {
-  const {
-    currentWork,
-    isFilePlayback,
-    isPlaying,
-    currentTrack: track,
-    hasNext,
-    volume,
-    repeat,
-    playbackRate,
-    playbackError,
-    abRepeat,
-    channelSwap,
-  } = state;
-  const hasWorkPage = !isFilePlayback && currentWork !== null;
+  const { isPlaying, volume, repeat, playbackRate, playbackError, abRepeat, channelSwap } = state;
+  const workPageTitle = now?.kind === "track" ? now.workTitle : null;
   // 速度メニューが開いている間はカバー右側の±10秒ボタンと縦位置が重なるため隠す
   const [rateMenuOpen, setRateMenuOpen] = useState(false);
 
@@ -85,7 +76,7 @@ export default function PopupContent({
   return (
     <>
       <div className="mle-popup__head">
-        {hasWorkPage ? (
+        {workPageTitle !== null ? (
           <IconButton size="sm" icon={I.arrowUR} label="作品ページ" onClick={onOpenWorkPage} />
         ) : (
           <div />
@@ -104,9 +95,9 @@ export default function PopupContent({
 
       <div className="mle-popup__cover-wrap">
         <div className="mle-popup__cover">
-          {(currentWork || isFilePlayback) && (
+          {now && (
             <PlaybackArtwork
-              state={state}
+              now={now}
               size={308}
               radius={8}
               fit="fill"
@@ -148,8 +139,8 @@ export default function PopupContent({
       </div>
 
       <div className="mle-popup__meta">
-        <div className="mle-popup__track" title={track?.title ?? ""}>
-          {track?.title ?? "—"}
+        <div className="mle-popup__track" title={now?.trackTitle ?? ""}>
+          {now?.trackTitle ?? "—"}
         </div>
         {playbackError ? (
           <PlaybackErrorNotice
@@ -158,17 +149,17 @@ export default function PopupContent({
             onRetry={onRetryError}
             onDismiss={onDismissError}
           />
-        ) : hasWorkPage ? (
+        ) : workPageTitle !== null ? (
           <button
             type="button"
             className="mle-popup__work mle-worklink"
-            title={currentWork.title}
+            title={workPageTitle}
             onClick={onOpenWorkPage}
           >
-            {currentWork.title}
+            {workPageTitle}
           </button>
         ) : (
-          <div className="mle-popup__work">{isFilePlayback ? "ファイル" : ""}</div>
+          <div className="mle-popup__work">{now?.workTitle ?? ""}</div>
         )}
       </div>
 
@@ -206,7 +197,7 @@ export default function PopupContent({
           <button
             className="mle-popup__tbtn"
             aria-label={next.text}
-            disabled={!hasNext}
+            disabled={!now?.canNext}
             data-player-control
             onClick={onNext}
           >

@@ -8,6 +8,8 @@ import { openWorkPageAtom } from "../../../entities/work/model/navigationActions
 import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
 import type { RepeatMode } from "../../../entities/player/model/queue";
 import { usePlayerState, type PlayerState } from "../model/usePlayerState";
+import { useNowPlaying, useWarmNextWork } from "../model/useNowPlaying";
+import type { NowPlaying } from "../../../entities/player/model/nowPlaying";
 import { usePopupDrag } from "../model/usePopupDrag";
 import { playerUiModeAtom } from "../model/playerPresentationAtoms";
 import BarContent from "./BarContent";
@@ -17,6 +19,7 @@ interface DockBarProps {
   variant: MotionVariant;
   switching: boolean;
   state: PlayerState;
+  now: NowPlaying | null;
   onTogglePlay: () => void;
   onNext: () => void;
   onPrev: () => void;
@@ -48,6 +51,7 @@ interface DockPopupProps {
   variant: MotionVariant;
   switching: boolean;
   state: PlayerState;
+  now: NowPlaying | null;
   onTogglePlay: () => void;
   onSeek: (t: number) => void;
   onSeekRelative: (deltaSec: number) => void;
@@ -94,6 +98,8 @@ function DockPopup({ variant, switching, ...popupProps }: DockPopupProps) {
 
 export default function PlayerDock() {
   const state = usePlayerState();
+  const now = useNowPlaying();
+  useWarmNextWork();
   const playback = usePlaybackService();
   const isPlaying = useAtomValue(playerIsActiveAtom);
   const openFocus = useSetAtom(openFocusModeAtom);
@@ -102,7 +108,7 @@ export default function PlayerDock() {
   const [switchingUiMode, setSwitchingUiMode] = useState(false);
   const { dockBarSlide, dockBarSwitch, dockPopupScale } = useMotionVariants();
 
-  const workId = state.currentTrack?.workId;
+  const workId = now?.workId;
   const openWorkPage = useCallback(() => {
     if (workId) setOpenWorkPage(workId);
   }, [setOpenWorkPage, workId]);
@@ -132,6 +138,7 @@ export default function PlayerDock() {
             variant={barVariant}
             switching={switchingUiMode}
             state={state}
+            now={now}
             onTogglePlay={playback.togglePlay}
             onNext={playback.next}
             onPrev={playback.previous}
@@ -153,6 +160,7 @@ export default function PlayerDock() {
             variant={popupVariant}
             switching={switchingUiMode}
             state={state}
+            now={now}
             onTogglePlay={playback.togglePlay}
             onSeek={playback.seek}
             onSeekRelative={playback.seekRelative}

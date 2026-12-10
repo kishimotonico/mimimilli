@@ -7,9 +7,8 @@ import PlayerDock from "../../src/features/player/ui/PlayerDock";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";
 import { playerUiModeAtom } from "../../src/features/player/model/playerPresentationAtoms";
-import { buildWorkListItem } from "../helpers/builders";
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
-import { playingTrack } from "./fixtures/playerCore";
+import { playingTrack, seedPlayingWork } from "./fixtures/playerCore";
 
 // PopupContent はモックしない: 退出中に開いていた再生速度メニューが
 // 閉じることを実物のコンポーネントで検証する。
@@ -38,12 +37,11 @@ function renderPlayerDock() {
   const store = createStore();
   store.set(playerCoreAtom, {
     ...PLAYER_CORE_INITIAL,
-    currentWork: buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 }),
-    currentTrack: playingTrack(),
+    currentTrack: playingTrack("work-1", 1, { workTitle: "Work 1" }),
   });
   store.set(playerUiModeAtom, "popup");
   return render(
-    <QueryClientProvider client={createSmartFolderQueryClient()}>
+    <QueryClientProvider client={seedPlayingWork(createSmartFolderQueryClient())}>
       <JotaiProvider store={store}>
         <LibraryNavigationProvider>
           <PlayerDock />

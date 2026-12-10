@@ -5,24 +5,19 @@ import { Provider as JotaiProvider, createStore } from "jotai";
 import { describe, expect, it, vi } from "vitest";
 import { PLAYER_CORE_INITIAL, type PlayerCoreState } from "../../src/entities/player/model/atoms";
 import BarContent from "../../src/features/player/ui/BarContent";
-import { buildWorkListItem } from "../helpers/builders";
-import { playingTrack } from "./fixtures/playerCore";
-
-const work = buildWorkListItem({
-  id: "work-1",
-  title: "Work 1",
-  totalDurationSec: 120,
-  trackCount: 2,
-});
+import { nowPlayingOf, playingTrack } from "./fixtures/playerCore";
 
 function renderBar(trackIndex: number) {
+  const currentTrack = playingTrack("work-1", trackIndex + 1, {
+    workTitle: "Work 1",
+    canNext: trackIndex < 1,
+  });
   const state: PlayerCoreState = {
     ...PLAYER_CORE_INITIAL,
-    currentWork: work,
-    currentTrack: playingTrack("work-1", trackIndex + 1),
-    hasNext: trackIndex < 1,
+    currentTrack,
     isPlaying: true,
   };
+  const now = nowPlayingOf(currentTrack);
   const handlers = {
     onTogglePlay: vi.fn(),
     onNext: vi.fn(),
@@ -41,7 +36,7 @@ function renderBar(trackIndex: number) {
     createElement(
       JotaiProvider,
       { store: createStore() },
-      createElement(BarContent, { state, ...handlers }),
+      createElement(BarContent, { state, now, ...handlers }),
     ),
   );
 
