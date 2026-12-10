@@ -14,18 +14,18 @@ import { seedAppMode, seedRoute } from "../helpers/route";
 
 const playerActions = {
   togglePlay: vi.fn(),
-  nextTrack: vi.fn(),
-  prevTrack: vi.fn(),
+  next: vi.fn(),
+  previous: vi.fn(),
   seek: vi.fn(),
   setVolume: vi.fn(),
   setPlaybackRate: vi.fn(),
-  setABPointAt: vi.fn(),
-  retryPlayback: vi.fn(),
+  setAbPoint: vi.fn(),
+  retry: vi.fn(),
   dismissError: vi.fn(),
 };
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => playerActions,
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => playerActions,
 }));
 
 function DismissProbe({ onDeselect }: { onDeselect: () => void }) {
@@ -42,9 +42,13 @@ function seedStore({ playing, canBack = true }: { playing: boolean; canBack?: bo
   if (playing) {
     store.set(playerCoreAtom, {
       ...PLAYER_CORE_INITIAL,
-      currentTrackIndex: 0,
       currentWork: buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 }),
-      tracks: [{ id: "track-1", title: "Track 1", file: "audio/track-1.wav" }],
+      currentTrack: {
+        workId: "work-1",
+        trackId: "track-1",
+        title: "Track 1",
+        file: "audio/track-1.wav",
+      },
     });
   }
   return store;
@@ -186,13 +190,13 @@ describe("集中モード", () => {
     act(() => {
       store.set(playerCoreAtom, {
         ...store.get(playerCoreAtom),
-        playbackError: { source: "media", message: "読み込めません" },
+        playbackError: { kind: "engine", error: { source: "media", message: "読み込めません" } },
       });
     });
     expect(screen.getByRole("status")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "再試行" }));
-    expect(playerActions.retryPlayback).toHaveBeenCalledOnce();
+    expect(playerActions.retry).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
     expect(playerActions.dismissError).toHaveBeenCalledOnce();
     expect(playerActions.togglePlay).not.toHaveBeenCalled();

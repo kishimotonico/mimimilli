@@ -29,28 +29,28 @@ describe("buildFolderAudioQueue", () => {
   ];
 
   it("表示順（ディレクトリ除外・名前昇順）で音声のみキュー化する", () => {
-    const { tracks } = buildFolderAudioQueue(folder, entry("02_b.wav"));
-    expect(tracks.map((t) => t.title)).toEqual(["01_a.mp3", "02_b.wav", "03_c.flac"]);
+    const { files } = buildFolderAudioQueue(folder, entry("02_b.wav"));
+    expect(files.map((file) => file.title)).toEqual(["01_a.mp3", "02_b.wav", "03_c.flac"]);
   });
 
   it("開始エントリのインデックスを返す", () => {
     const start = entry("03_c.flac");
-    const { trackIndex } = buildFolderAudioQueue(folder, start);
-    expect(trackIndex).toBe(2);
+    const { startIndex } = buildFolderAudioQueue(folder, start);
+    expect(startIndex).toBe(2);
   });
 
   it("音声以外を指定した場合は空キュー", () => {
-    const { tracks, trackIndex } = buildFolderAudioQueue(
+    const { files, startIndex } = buildFolderAudioQueue(
       folder,
       entry("cover.jpg", { fileType: "jpg", mediaKind: "image" }),
     );
-    expect(tracks).toEqual([]);
-    expect(trackIndex).toBe(0);
+    expect(files).toEqual([]);
+    expect(startIndex).toBe(0);
   });
 
   it("サブフォルダ内のファイルは含めない（呼び出し側が同一階層のみ渡す前提）", () => {
     const shallow = [entry("a.mp3"), entry("b.mp3")];
-    const { tracks } = buildFolderAudioQueue(shallow, entry("b.mp3"));
-    expect(tracks).toHaveLength(2);
+    const { files } = buildFolderAudioQueue(shallow, entry("b.mp3"));
+    expect(files).toHaveLength(2);
   });
 });

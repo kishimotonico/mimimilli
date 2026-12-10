@@ -135,35 +135,36 @@ smokeテストの注意:
 - **scanのジョブ追跡**: スナップショット・SSE接続・世代管理・終端検知は React 外の純 TS ストア（`entities/scan/model/scanJobStore.ts`）が持つ。`getState`/`subscribe`（状態）と `subscribeEvents`（終端などの一回きりの通知）、`start`/`cancel`/`attach`（サーバー上の実行中ジョブへの後乗り）/`reset`（ローカルの追跡だけを捨てる。サーバー側のジョブには触れない）を持つ。ストアは Jotai store ごとに1つ（`scanJobStoreAtom`）で、操作は Runtime のマウントに依存しない。React からは `useScanJob` の `useStoreSelector` 経由の hook で読む。`ScanRuntime` はイベントをトースト・キャッシュ更新へつなぐだけ
 - **DLsite取得ジョブの追跡**: scanと同じ形の純 TS ストア（`entities/dlsite/model/dlsiteJobStore.ts`、`useDlsiteJob`）がSSE接続と現在のジョブ状態を持つ。`DlsiteJobRuntime` がコードの終端を候補一覧・作品キャッシュの更新とエラートーストへつなぐ。未登録タブの行の状態と上のバーの輪は、このストアから読む。候補一覧（`GET /scan/candidates`）はキャッシュ由来の状態（未取得・取得済み・該当なし・失敗）だけを返し、取得中の表示はジョブの状態からだけ出す。サーバー状態は revision が進むものだけ取り込み、行の表示は候補の値とジョブで見た終端の結果のうち revision が大きい方を出す（ジョブの終端で候補一覧は取り直さない）。作品の詳細と一覧の無効化は、終端に達したコードを集め、ジョブの終わりにまとめて行う。終わりを見ないままミラーのジョブが替わったコードは結果不明として、無効化に加えて候補一覧を1回取り直す（[ADR-0038](adr/0038-dlsite-job-state-revision.md)）
 - **共通UIコンポーネント**: `client/src/shared/ui/` の `Button` / `IconButton` / `TagCombobox` を使う（CSSクラス直付けボタンは廃止済み。円形トランスポートとトップバー・アドレスバーの道具 `ToolButton` は固有意匠）
-- `App.tsx` はランタイム状態も TanStack Query も購読しない。`libraryTotalQuery` やスキャンの記録（`GET /scan/last`、キー `["scan", "last"]`）のような画面固有の購読は、それを使う消費者（`ScanModal` / `TopBar` の `useScanEntryStatus`）が自分で行う。この境界は `.oxlintrc.json` の `**/App.tsx` override で機械的に強制されており、`features/**/model/**` の import は deny-by-default（型モジュールだけ否定 glob で許可。player の `usePlayerActions` は `entities/player/model` にあるため制限対象外）
+- `App.tsx` はランタイム状態も TanStack Query も購読しない。`libraryTotalQuery` やスキャンの記録（`GET /scan/last`、キー `["scan", "last"]`）のような画面固有の購読は、それを使う消費者（`ScanModal` / `TopBar` の `useScanEntryStatus`）が自分で行う。この境界は `.oxlintrc.json` の `**/App.tsx` override で機械的に強制されており、`features/**/model/**` の import は deny-by-default（型モジュールだけ否定 glob で許可。再生サービスの `usePlaybackService` は `entities/player/model` にあるため制限対象外）
 
 ## プレイヤーのアーキテクチャ
 
 プレイヤーの UI と audio ランタイムは `client/src/features/player/`、再生状態機械とコマンド層は他 feature からも使うため `client/src/entities/player/model/` に置く。UIは「画面下バー + 右下ポップアップ」（`PlayerDock.tsx` が AnimatePresence で切替）と、バーとポップアップの ⤢ から開く集中モード（カバー全面の層）の構成。作品のトラック一覧やタグはプレイヤーに持たず、作品ページに置く（[ADR-0044](adr/0044-work-page-single-view-inline-edit.md)）。集中モードの開閉は AppRoute の層（履歴エントリーの状態にだけ持ち、URL は下の画面のまま）が正で、開いている間も `PlayerDock` は描画したまま inert にして集中モードの下に隠す。
 
-状態遷移は `PlayerController` 状態機械に集約している。model 層の分担（特記のないものは `features/player/model/`）:
+再生はすべて1本のキューを通る（[ADR-0052](adr/0052-play-queue.md)）。状態遷移は React の外の再生サービスに集約し、画面はサービスのメソッドを呼ぶことと atom を読むことだけをする。model 層の分担（特記のないものは `entities/player/model/`）:
 
-- `entities/player/model/playerController.ts`: 再生状態の正。`PlayerControllerState`（`status`: idle/loading/playing/paused/ended/error、`PlaybackItem`、position/duration、volume/loop/playbackRate/channelSwap/abRepeat 等）と、入力→遷移+コマンドの純粋な `reducePlayer`、それを駆動する `PlayerController` クラス。聴了（トラック終端到達）もここのドメインイベントとして扱う。トラック切替は `withTrackIndex` が再生意図を決める: `intent: "preserve"`（次へ・前へ・自動送り）は現在の再生状態を維持し、`intent: "explicit"`（明示選択）は常に再生を開始する。実ロードへは `loadTrack` コマンド（再開位置 `positionSec`・autoplay・`reusesAsset` フラグ付き）で配線する。再開位置の保存可否は `canSaveResume`（ロード済み・engineReady・未聴了）だけが決め、満たさないときは `persistResume` を出さない。engine ロード済みトラック（`loaded`）・engine 位置が信用できるか（`engineReady`。メタデータ読み込みと初回シーク後に true。false の間は時刻更新を無視する）・トラック終端待ち（`trackEnded`）・Files 即席トラックのファイル全体長（`fileDurationSec`）も state で持ち、区間トラックの仮想終端・同一音源の継続判定・再生し直し時の先頭復帰はすべて reducer の遷移（`audioTimeChanged` / `audioEnded` / `audioPlaying`）として扱う。`playRequests`（`PlayRequestGuard`）も持ち、`stopRequested` / `startRequested` の dispatch で未完了の作品再生要求を無効化する
-- `entities/player/model/loadedTrack.ts`: engine ロード済みトラックの判別共用体（作品のトラック / Files のファイル）と、同一音源判定の純関数
-- `entities/player/model/playerRuntime.ts`: controller と React の間で共有する参照型（`PlayerRuntimeRefs` 等。engine ハンドルとロードのクリーンアップだけを ref で持つ）
-- `entities/player/model/atoms.ts`（他 feature からも読むため entity 層に置く）:
-  - `playerCoreAtom`（低頻度 state。`toPlayerCoreState` で controller state から導出）
-  - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。timeupdate 毎に更新。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
-- `model/playerPresentationAtoms.ts`: プレイヤーの表示状態（いずれも localStorage 永続）
-  - `playerUiModeAtom`（bar⇄popup）
-- `entities/player/model/audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended/ready（メタデータ読み込みと初回シーク後）コールバック。終端由来の pause は通知せず ended に一本化する
-- `model/useAudioEngineLifecycle.ts`: エンジンの生成と、engine イベント→controller 入力・`loadTrack` コマンド→実ロード/シークの変換、last-played 送信。遷移判定は持たない。同一アセットを再利用する経路は `<audio>` の `play()` がすでに再生中だとイベントを発火しないため、reducer が再生中の status を loading に戻さない
-- `model/useResumePersistence.ts`: レジューム（variantId/trackId/offsetSec）の保存ポート
-- `entities/player/model/resolveResume.ts`: 作品の保存済みレジュームを再生開始用のバージョン・トラック・位置へ解決する純関数
-- `model/useMediaSession.ts`: OS のメディアキー・通知（Media Session API）連携
-- `entities/player/model/trackTime.ts`: トラック区間（start/duration）とファイル絶対時間の相互変換の純関数
-- `entities/player/model/usePlayerActions.ts`: 状態を持たず `PlayerController` へ dispatch するだけの薄いアクション束。`play` / `togglePlay` / `seek` / `seekRelative` / `setVolume` / `setLoop` / `nextTrack` / `prevTrack` / `setTrackIndex` / `playWithResume` / `setPlaybackRate` / `setChannelSwap`（L⇄R入替）/ `setABPoint`・`setABPointAt`・`clearABRepeat`（A-Bリピート。a < b のときだけ成立、B→A の順で設定すると自動で入れ替え）。レジュームの定期保存は `persistTick`（5秒間隔、`status === "playing"` のときだけ実際に保存する）
-- `entities/player/model/usePlayWork.ts` / `workPlaybackRequest.ts`: 作品の再生開始の唯一の入口。`usePlayWork()` の `playWork(work, trackIndex)` / `resumeWork(work)` を各画面が直接呼ぶ。`requestWorkPlayback` が再生準備（`prepareWorkPlayback` → キャッシュ更新）と `PlayerController.playRequests` による鮮度確認（待ち中に後続要求・停止・別の再生開始があれば捨てる）、失敗時のトースト（root 再設定中のエラーは除く）を担い、通常再生と続きから再生の違いは開始処理だけ。root 再設定時は `rootReconfigurationController` が `stop()` を呼び、未完了の要求も無効になる
-- `model/usePlayer.ts`（`usePlayerRuntime`）: controller ⇄ audioEngine ⇄ atoms を橋渡しするランタイム。`<PlayerRuntime />` 内でだけ呼ぶ
+- `playbackMachine.ts`: 芯。`transition(state, input) → { state, commands, events }` の純関数。キュー・現在位置（トラック相対の秒）・engine に載っているもの（`slot`: empty / waiting（準備待ち）/ loaded）・作品ごとの準備の結果・エラー・音量などの設定を持つ。commands は engine への指示（load・play・pause・seek ほか）と準備の依頼（`prepareWork`）、events は聞き手向けの出来事（entered・checkpoint・finished・trackFailed・unplayableSkipped・queueChanged）。次に鳴らす項目の作品は先回りで準備を頼む。前へは3秒を境に頭へ戻るか前の項目へ移る。詳細キャッシュの作品が変わったら `workChanged` で準備を捨てる
+- `queue.ts`: キューの項目（作品のトラック・Files のファイル）と、置き換え・挿入・並べ替えの純関数。作品まるごとの計画（`planWholeWork`。頭から・続きから・指定トラックから）、Files の計画（`planFiles`）、作品ページのトラック行の行き先（`trackRowTarget`。同じまとまりにあればそこへ移るだけ）。リピートはキューの `repeat`（off / track / queue）
+- `entryResolution.ts`: 項目を準備の結果から鳴らせるトラックに解決する。トラック区間とファイル絶対時間の変換もここ
+- `recordPolicy.ts`: 出来事から server へ書く記録（最後に聴いた日時・続きから・聴了）を決める純関数。続きからは作品まるごとの項目だけ、聴了はまとまりの最後のトラックを自然に聴き終えたときだけ
+- `playbackService.ts`: 芯を駆動する React 非依存のサービス（タブに1つ）。入力は1本の列に積み、処理中に来た入力は今の入力を終えてから順に処理する（入れ子の dispatch をしない）。engine は最初の読み込みで作る。鳴らしている間は5秒ごとに続きからの出来事を出す。`playWork`（準備してから作品まるごとで置き換える。後から押した要求だけを通す `playRequestGuard`）・`playTrackRow`・`playFiles`・`flush` / `flushRecords`（今の位置を書き、聞き手の書き込みが終わるまで待つ）ほか
+- `playbackRecorder.ts`: 出来事の聞き手で、記録を1本の列で順に server へ送る。pagehide の続きからだけは列に積まず `keepalive` の fetch ですぐ送る
+- `playbackMediaSession.ts`: OS のメディアキー・通知（Media Session API）を出来事の聞き手として設定する。前へ・次へはサービスの `previous` / `next` を呼ぶ
+- `app/model/appPlayback.ts`: サービスの組み立て（app 層）。engine・準備 API とキャッシュ更新・記録係・MediaSession・設定の保存・atom への写し・作品の変更の監視・pagehide をつなぐ。モジュールに1つだけ作り（StrictMode でも二重にしない）、Jotai は同じファイルの `appStore` を使う。root 再設定の前は `flushRecords` のあと `stop` する
+- `app/model/bindPlayerAtoms.ts` と `playerCoreProjection.ts`: サービスの状態を表示の atom へ写す唯一の場所。作品の表示は詳細キャッシュから引く
+- `atoms.ts`（他 feature からも読むため entity 層に置く）:
+  - `playerCoreAtom`（低頻度 state。位置だけの更新では差し替えない）と、そこからの派生（`playingWorkIdAtom`・`playingTrackIdAtom` ほか）
+  - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
+- `PlaybackServiceProvider.tsx`: React からサービスを取る `usePlaybackService()`
+- `usePlayWork.ts`: 作品を鳴らし始める画面の入口（`playWork` / `resumeWork` / `playTrack`）。準備に失敗したらトーストを出す（root 再設定中のエラーは除く）
+- `playerPlaybackPrefs.ts`: 音量・再生速度・左右の入れ替えを localStorage に保存する
+- `audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended/ready（メタデータ読み込みと初回シーク後）コールバック。終端由来の pause は通知せず ended に一本化する
+- `features/player/model/usePlaybackToasts.ts`: 読み込めずに飛ばしたトラックと、再生できない項目を飛ばしたことのトースト。`<PlayerRuntime />` がショートカットと一緒に持つ
+- `features/player/model/playerPresentationAtoms.ts`: プレイヤーの表示状態（localStorage 永続）。`playerUiModeAtom`（bar⇄popup）
 - 集中モードの間は `AppShell` が TopBar/AddressBar/サイドバー/本文と、バー・ポップアップ（`PlayerDock`）を inert 化し、フォーカスを集中モードの面へ移す。閉じたら開いたボタンへ戻す（Esc は集中モードだけを閉じる）
 - `ui/PlayerDock.tsx`: バー⇄ポップアップの外枠・切替。集中モードの間も描画したまま
 - `ui/BarContent.tsx`（画面下バー）: カバー / トラック名・作品名（作品ページへ）/ 前・再生切替・次 / ポップアップへ / 集中モードへ / 再生を終える + バー下辺に貼り付くシークバー（`BarSeekStrip`。時間表示なし）。バークリックでポップアップへ
-- `ui/PopupContent.tsx`（右下ポップアップ）: 作品ページへ・バーへ・集中モードへ / 大カバー / シーク（`PopupSeek`）/ 前・次・ループ / ±10秒 / 倍速 / 音量 / 再生オプション
+- `ui/PopupContent.tsx`（右下ポップアップ）: 作品ページへ・バーへ・集中モードへ / 大カバー / シーク（`PopupSeek`）/ 前・次・リピート（オフ → 1トラック → キュー全体）/ ±10秒 / 倍速 / 音量 / 再生オプション
 - `ui/PlaybackOptionsMenu.tsx`: 再生オプションのメニュー（A-Bリピートの A・B の設定と解除、左右の入れ替え）。A を設定する前は今の位置を出す `CurrentTime` だけが高頻度 atom を読む
 - `ui/AbRepeatMarks.tsx`: A-B リピートの区間と A・B の印。バーとポップアップのシークで共用
 - `ui/FocusMode.tsx`（集中モードの層）: 開閉・Esc・フォーカスの移し戻し・再生していないのに開いていたときの外し方（閉じるときと同じく履歴を1件戻り、戻り先が無ければ置き換えで層を外す）を持つ。中身はビューポート全面のカバーと、シーク（`ui/FocusSeek.tsx`。その上に再生エラーの通知）・ミニコントロール（`ui/FocusMiniControls.tsx`）。マウスが止まったら操作を隠す判定は `model/useFocusIdle.ts`

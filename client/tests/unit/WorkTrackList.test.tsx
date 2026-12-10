@@ -21,7 +21,7 @@ function renderList(overrides: Partial<React.ComponentProps<typeof WorkTrackList
     <WorkTrackList
       tracks={makeTracks(3)}
       isPlayable
-      playingTrackIndex={null}
+      playingTrackId={null}
       hasResume={false}
       resumeTrackId={null}
       resumeOffsetSec={0}
@@ -43,7 +43,7 @@ describe("WorkTrackList のキーボード操作", () => {
   });
 
   it("再生中のトラックがあれば、初期のroving位置はそこになる", () => {
-    renderList({ playingTrackIndex: 2 });
+    renderList({ playingTrackId: "t2" });
     const rows = screen.getAllByRole("button");
     expect(rows[2]).toHaveAttribute("tabindex", "0");
   });
@@ -76,7 +76,7 @@ describe("WorkTrackList のキーボード操作", () => {
     const { onPlay } = renderList();
     const rows = screen.getAllByRole("button");
     fireEvent.click(rows[1]!);
-    expect(onPlay).toHaveBeenCalledWith(1);
+    expect(onPlay).toHaveBeenCalledWith("t1");
   });
 
   it("トラックが0件でも見出しと「トラックなし」を出す", () => {

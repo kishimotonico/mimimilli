@@ -9,7 +9,7 @@ import { WorkPane } from "./WorkPane";
 interface WorkPanePatchScopeProps {
   work: Work;
   view: ResolvedLibraryView;
-  playingTrackIndex: number | null;
+  playingTrackId: string | null;
   isPlaybackActive?: boolean;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
   onOpenWorkPage: () => void;

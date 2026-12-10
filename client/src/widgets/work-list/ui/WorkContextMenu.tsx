@@ -129,7 +129,7 @@ function DesktopWorkContextMenu({
                     value="play"
                     valueText="再生"
                     disabled={singleWork.status !== "ok"}
-                    onSelect={() => void playWork(singleWork, 0)}
+                    onSelect={() => void playWork(singleWork)}
                     className={menuItemClass()}
                   >
                     <span className={MENU_LABEL_CLASS}>再生</span>

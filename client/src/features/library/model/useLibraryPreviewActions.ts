@@ -3,7 +3,7 @@ import { useAtomValue } from "jotai";
 import type { Work } from "@mimimilli/shared";
 import {
   playerIsPlayingOrLoadingAtom,
-  playingTrackIndexAtom,
+  playingTrackIdAtom,
   playingWorkIdAtom,
 } from "../../../entities/player/model/atoms";
 
@@ -18,7 +18,7 @@ export function useLibraryPreviewActions({
   openWorkPage,
 }: UseLibraryPreviewActionsOptions) {
   const playingWorkId = useAtomValue(playingWorkIdAtom);
-  const playingTrackIndex = useAtomValue(playingTrackIndexAtom);
+  const playingTrackId = useAtomValue(playingTrackIdAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
   const isSelectedWorkPlaying = Boolean(selectedWork) && playingWorkId === selectedWork?.id;
 
@@ -28,7 +28,7 @@ export function useLibraryPreviewActions({
 
   return {
     isPlaybackActive,
-    playingTrackIndexForSelected: isSelectedWorkPlaying ? (playingTrackIndex ?? null) : null,
+    playingTrackIdForSelected: isSelectedWorkPlaying ? (playingTrackId ?? null) : null,
     handleOpenWorkPage,
   };
 }

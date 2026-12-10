@@ -34,7 +34,7 @@ const BAND_COVER_PX = 26;
 
 interface WorkPageProps {
   work: Work;
-  playingTrackIndex: number | null;
+  playingTrackId: string | null;
   isPlaybackActive?: boolean;
   bookmarkMutation: BookmarkWorkMutation;
   deleteMutation: UnregisterWorkMutation;
@@ -50,14 +50,14 @@ interface WorkPageProps {
 /** 作品ページ（/work/:id）。ヒーローの下に、トラックと情報欄を同時に見せる。 */
 export function WorkPage({
   work,
-  playingTrackIndex,
+  playingTrackId,
   isPlaybackActive,
   bookmarkMutation,
   deleteMutation,
   onTagClick,
   prepareUnregister,
 }: WorkPageProps) {
-  const playback = useWorkPlayback(work, playingTrackIndex, isPlaybackActive);
+  const playback = useWorkPlayback(work, playingTrackId, isPlaybackActive);
   const historyClear = useWorkPlayHistoryClear(work, playback.isLoaded);
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
@@ -117,12 +117,12 @@ export function WorkPage({
             heading={<WorkTrackBand work={work} playback={playback} scrollRoot={scrollRoot} />}
             tracks={playback.tracks}
             isPlayable={playback.isPlayable}
-            playingTrackIndex={playingTrackIndex}
+            playingTrackId={playingTrackId}
             isPlaybackActive={isPlaybackActive}
             hasResume={playback.hasResume}
             resumeTrackId={playback.resumeTrackId}
             resumeOffsetSec={playback.resumeOffsetSec}
-            onPlay={playback.play}
+            onPlay={playback.playTrack}
           />
           <WorkInfoPanel work={work} editor={editor} />
         </div>
@@ -188,7 +188,7 @@ function WorkTrackBand({ work, playback, scrollRoot }: WorkTrackBandProps) {
             isLoaded={playback.isLoaded}
             isPlaying={playback.isPlaying}
             resumeTime={playback.resumeTime}
-            onPlayFromStart={() => playback.play(0)}
+            onPlayFromStart={playback.playFromStart}
             onResume={playback.resume}
             onTogglePlay={playback.togglePlay}
           />

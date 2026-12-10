@@ -51,7 +51,7 @@ export default function WorkListPane({
   const cursorId = selection.cursorId;
   const dragSource = useWorkDragSource(works);
   const { playWork } = usePlayWork();
-  const onPlay = useCallback((work: WorkListItem) => void playWork(work, 0), [playWork]);
+  const onPlay = useCallback((work: WorkListItem) => void playWork(work), [playWork]);
   const playingWorkId = useAtomValue(playingWorkIdAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
   const paddingEnd = dockedBarActive

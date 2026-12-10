@@ -16,10 +16,10 @@ import { createTestQueryClient } from "../helpers/render";
 import { providersWrapper } from "../helpers/render";
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn(), playTrack: vi.fn() }),
 }));
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({ playFiles: vi.fn(), togglePlay: vi.fn() }),
 }));
 
 vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
@@ -53,7 +53,7 @@ function renderScopedDetail(workId: string) {
       key={workId}
       work={makeWork(workId)}
       view={baseView}
-      playingTrackIndex={null}
+      playingTrackId={null}
       onTagClick={vi.fn()}
       onOpenWorkPage={vi.fn()}
     />,
@@ -97,7 +97,7 @@ describe("WorkPanePatchScope", () => {
         key="work-b"
         work={makeWork("work-b")}
         view={baseView}
-        playingTrackIndex={null}
+        playingTrackId={null}
         onTagClick={vi.fn()}
         onOpenWorkPage={vi.fn()}
       />,

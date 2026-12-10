@@ -9,37 +9,41 @@ import { seedRoute } from "../helpers/route";
 
 const playerActions = {
   togglePlay: vi.fn(),
-  nextTrack: vi.fn(),
-  prevTrack: vi.fn(),
+  next: vi.fn(),
+  previous: vi.fn(),
   seek: vi.fn(),
   seekRelative: vi.fn(),
   setVolume: vi.fn(),
-  setLoop: vi.fn(),
+  setRepeat: vi.fn(),
   setChannelSwap: vi.fn(),
-  setTrackIndex: vi.fn(),
-  setABPoint: vi.fn(),
-  setABPointAt: vi.fn(),
-  clearABRepeat: vi.fn(),
+  setAbPoint: vi.fn(),
+  clearAb: vi.fn(),
 };
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => playerActions,
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => playerActions,
 }));
+
+function playingTrack(n: number) {
+  return {
+    workId: "work-1",
+    trackId: `track-${n}`,
+    title: `Track ${n}`,
+    file: `audio/track-${n}.wav`,
+  };
+}
 
 function baseCoreState() {
   return {
     ...PLAYER_CORE_INITIAL,
-    currentTrackIndex: 0,
     currentWork: buildWorkListItem({
       id: "work-1",
       title: "Work 1",
       totalDurationSec: 120,
       trackCount: 2,
     }),
-    tracks: [
-      { id: "track-1", title: "Track 1", file: "audio/track-1.wav" },
-      { id: "track-2", title: "Track 2", file: "audio/track-2.wav" },
-    ],
+    currentTrack: playingTrack(1),
+    hasNext: true,
   };
 }
 
@@ -109,7 +113,7 @@ describe("集中モードのミニコントロールのidleフェード", () => 
     expect(toggle).toHaveClass("is-idle");
 
     act(() => {
-      store.set(playerCoreAtom, { ...baseCoreState(), currentTrackIndex: 1 });
+      store.set(playerCoreAtom, { ...baseCoreState(), currentTrack: playingTrack(2) });
     });
 
     // 出るボタン・タイトルはトラック切替で再表示されるが、ミニコントロールは対象外。

@@ -67,8 +67,8 @@
 
 - ダイアログがある間は、フォーカス位置に関わらずグローバルショートカットを全キー無効化する（ダイアログ内でSpaceや矢印キーが背後の再生・seekを変えない）。判定は `hasDialogLayer()`（`layer/layerDom.ts`）で、退出中のダイアログも含み、フォーカスが BODY・content にあるときも止める
 - 除外セレクタ（ネイティブ操作を優先する）: `input, textarea, [contenteditable], [role="menu"], [role="listbox"], button, a`。フォーカスがこれらの中にあれば、Web標準どおりその要素自身の操作（テキスト入力・メニュー操作・ボタン活性化等）を優先し、グローバルショートカットは発火しない
-- ただし常設プレイヤーの操作ボタン（再生/一時停止・前後トラック・±10秒・ループ・速度トリガー・音量トリガー）には `data-player-control` 属性を付与しており、この属性を持つ要素にフォーカスがあるときだけ、Spaceは通常のbutton除外をバイパスして常にグローバルの再生/一時停止に回る（矢印キーは対象外で、通常のbuttonと同じくネイティブ動作優先のまま）。判定は`data-player-control`属性で行い、クラス名の文字列一致やDOM構造の推測には頼らない。ボタン自身のネイティブSpace活性化とグローバル側の再生トグルが二重発火しないよう、preventDefaultでボタンの既定動作を止める
-  - 付与した対象: `BarContent`（下部バー）・`PopupContent`（ポップアップ）・`FocusMiniControls`（集中モードのミニコントロール）の各再生/一時停止・前後トラック、`PopupContent`の±10秒・ループボタン、`PlaybackRatePicker`の速度トリガー（`mle-ratepill`。ポップアップと集中モード）、`PlaybackOptionsMenu`の再生オプショントリガー、`BarVolumePopover`の音量トリガー。メニュー項目自体（速度・A-B リピート・左右の入れ替え）は`role="menu"`配下として除外のまま
+- ただし常設プレイヤーの操作ボタン（再生/一時停止・前後トラック・±10秒・リピート・速度トリガー・音量トリガー）には `data-player-control` 属性を付与しており、この属性を持つ要素にフォーカスがあるときだけ、Spaceは通常のbutton除外をバイパスして常にグローバルの再生/一時停止に回る（矢印キーは対象外で、通常のbuttonと同じくネイティブ動作優先のまま）。判定は`data-player-control`属性で行い、クラス名の文字列一致やDOM構造の推測には頼らない。ボタン自身のネイティブSpace活性化とグローバル側の再生トグルが二重発火しないよう、preventDefaultでボタンの既定動作を止める
+  - 付与した対象: `BarContent`（下部バー）・`PopupContent`（ポップアップ）・`FocusMiniControls`（集中モードのミニコントロール）の各再生/一時停止・前後トラック、`PopupContent`の±10秒・リピートボタン、`PlaybackRatePicker`の速度トリガー（`mle-ratepill`。ポップアップと集中モード）、`PlaybackOptionsMenu`の再生オプショントリガー、`BarVolumePopover`の音量トリガー。メニュー項目自体（速度・A-B リピート・左右の入れ替え）は`role="menu"`配下として除外のまま
   - 意図的に付与しなかった対象: 再生を終える・バーとポップアップの切り替え・集中モード・作品ページ等のナビゲーション系ボタン（再生状態を切り替える操作ではないため）
 - 集中モードはEscで閉じる。閉じるのは集中モードだけで、下の画面（一覧の選択解除など）には効かない。`FocusMode` は window の bubble 段で Esc を受け、先に Ark UI の層（メニュー・ポップオーバー）が受けて `defaultPrevented` になったもの、IME変換中・キーリピートのもの、ダイアログがある間（`hasDialogLayer()`）のものでは閉じない。
 - Escapeはレイヤーごとに一段だけ閉じる。ダイアログ・メニュー・ポップオーバー・コンボボックスのリスト・セレクトは、Ark UI が document の capture 段で Escape を受け、最前面の層から一段ずつ閉じる。
@@ -368,7 +368,7 @@ UI 全体は `client/src/styles/shell/index.css` の `@layer base` で `body { u
 
 アイコンは `client/src/shared/ui/Icon.tsx` の `I` レジストリに集約する。呼び出し側は必ず `I.xxx` 経由で参照し、`lucide-react` を直接importしない。ライブラリ選定の経緯は [ADR-0009](adr/0009-icon-library-lucide.md)。
 
-- 一般的な意匠で足りるアイコンは `lucide-react` から取得して `I` に登録する。製品固有の意匠（`ratio11`・`gridJustified`・`loopOne`・`swapLR`・プレイヤー系の塗り表現など、一般カタログに対応がないもの）は自作を維持し、同じ `I` に追加する
+- 一般的な意匠で足りるアイコンは `lucide-react` から取得して `I` に登録する。製品固有の意匠（`ratio11`・`gridJustified`・`repeat`・`repeatOne`・`swapLR`・プレイヤー系の塗り表現など、一般カタログに対応がないもの）は自作を維持し、同じ `I` に追加する
 - stroke幅（1.5）・`currentColor`・`aria-hidden="true"` はアダプタ層（`Icon.tsx`）で固定する。呼び出し側やベンダー固有propsをこれらの値に触れさせない
 - 文字色は `tone`（既定＝ink-1、`muted`＝ink-2でhoverにink-0、`faint`＝ink-3でhover/focusにink-1、`danger`＝hoverで `--state-danger`）で指定し、`className` で文字色を指定しない。無効時は tone に関わらず ink-4
 - サイズは `IconButton` のサイズ契約（`sm`/`md`/`lg` = 箱26/30/38px、アイコン14/16/20px）に従う。呼び出し側で独自の数値を散らさない

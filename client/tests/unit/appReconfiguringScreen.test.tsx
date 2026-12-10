@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../src/app/App";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
 import NavigationHistorySync from "../../src/features/navigation/ui/NavigationHistorySync";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { TestPlaybackProvider } from "../helpers/playbackService";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { appModeAtom, setAppModeAtom } from "../../src/entities/navigation/model/appRouteStore";
@@ -50,7 +50,7 @@ function renderAppWithSettings(settings: Settings) {
         JotaiProvider,
         { store },
         createElement(
-          PlayerRuntimeProvider,
+          TestPlaybackProvider,
           null,
           createElement(NavigationHistorySync),
           createElement(ScanRuntime),

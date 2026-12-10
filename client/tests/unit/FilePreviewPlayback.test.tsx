@@ -27,10 +27,10 @@ import {
 } from "../helpers/builders";
 import { createTestQueryClient } from "../helpers/render";
 
-const playFile = vi.fn();
+const playFiles = vi.fn();
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile, togglePlay: vi.fn() }),
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({ playFiles, togglePlay: vi.fn() }),
 }));
 
 function audioFile(name: string): FsEntry {
@@ -46,7 +46,7 @@ function renderPreview(
   routeOverrides: ApiRoutes = {},
   extra: ReactNode = null,
 ) {
-  playFile.mockClear();
+  playFiles.mockClear();
   const settings = buildSettings({ rootFolder: "/lib" });
   api = mockApi({
     "GET /api/fs": buildFsListing(entries),
@@ -73,14 +73,14 @@ function renderPreview(
 afterEach(cleanup);
 
 describe("FilePreview 再生キュー", () => {
-  it("音声2件のフォルダーで2件目のファイルを選び「このファイルを再生」→ 2トラック・trackIndex=1で再生される", async () => {
+  it("音声2件のフォルダーで2件目のファイルを選び「このファイルを再生」→ 2件・2件目から再生される", async () => {
     const entries = [audioFile("audio1.wav"), audioFile("audio2.wav")];
     renderPreview("audio2.wav", entries);
 
     await userEvent.click(await screen.findByRole("button", { name: "このファイルを再生" }));
 
-    expect(playFile).toHaveBeenCalledTimes(1);
-    const [tracks, trackIndex] = playFile.mock.calls[0] ?? [];
+    expect(playFiles).toHaveBeenCalledTimes(1);
+    const [tracks, trackIndex] = playFiles.mock.calls[0] ?? [];
     expect(tracks).toHaveLength(2);
     expect(trackIndex).toBe(1);
   });
@@ -91,8 +91,8 @@ describe("FilePreview 再生キュー", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "先頭の音声を再生" }));
 
-    expect(playFile).toHaveBeenCalledTimes(1);
-    const [tracks, trackIndex] = playFile.mock.calls[0] ?? [];
+    expect(playFiles).toHaveBeenCalledTimes(1);
+    const [tracks, trackIndex] = playFiles.mock.calls[0] ?? [];
     expect(tracks).toHaveLength(2);
     expect(trackIndex).toBe(0);
   });

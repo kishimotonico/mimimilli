@@ -13,12 +13,12 @@ import {
 interface WorkTrackListProps {
   tracks: ResolvedTrack[];
   isPlayable: boolean;
-  playingTrackIndex: number | null;
+  playingTrackId: string | null;
   isPlaybackActive?: boolean;
   hasResume: boolean;
   resumeTrackId: string | null;
   resumeOffsetSec: number;
-  onPlay: (trackIndex: number) => void;
+  onPlay: (trackId: string) => void;
   /** 一覧の上に置く見出し。右ペインは区切り線つき、作品ページは貼り付く帯を渡す */
   heading: ReactNode;
 }
@@ -26,7 +26,7 @@ interface WorkTrackListProps {
 export function WorkTrackList({
   tracks,
   isPlayable,
-  playingTrackIndex,
+  playingTrackId,
   isPlaybackActive,
   hasResume,
   resumeTrackId,
@@ -36,7 +36,12 @@ export function WorkTrackList({
 }: WorkTrackListProps) {
   // roving tabindexの現在位置。トラックに「選択」概念は無いため、初期値は再生中の
   // トラック（無ければ先頭）。フォーカス移動のたびにonFocusで更新する。
-  const [activeIndex, setActiveIndex] = useState(() => playingTrackIndex ?? 0);
+  const [activeIndex, setActiveIndex] = useState(() =>
+    Math.max(
+      0,
+      tracks.findIndex((track) => track.id === playingTrackId),
+    ),
+  );
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   if (tracks.length === 0) {
@@ -53,7 +58,7 @@ export function WorkTrackList({
       {heading}
       <div className="mle-prv__tracks">
         {tracks.map((tr, i) => {
-          const isNowPlaying = playingTrackIndex === i;
+          const isNowPlaying = playingTrackId === tr.id;
           return (
             <button
               type="button"
@@ -73,7 +78,7 @@ export function WorkTrackList({
               // 行全体がトラックの再生操作。右端のアイコンは補助的な視覚ヒントで、
               // 独立したボタンではない（トラックに「選択」概念は持たせない）。
               onClick={() => {
-                if (isPlayable) onPlay(i);
+                if (isPlayable) onPlay(tr.id);
               }}
               onFocus={() => setActiveIndex(i)}
               onKeyDown={(event) => {

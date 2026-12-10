@@ -45,13 +45,13 @@ export default function BarContent({
     currentWork,
     isFilePlayback,
     isPlaying,
-    tracks,
-    currentTrackIndex,
+    currentTrack: track,
+    hasPrevious,
+    hasNext,
     playbackError,
     volume,
     abRepeat,
   } = state;
-  const track = tracks[currentTrackIndex] ?? null;
   const playText = togglePlayText(isPlaying);
 
   return (
@@ -104,7 +104,7 @@ export default function BarContent({
             <button
               className="mle-bar1__track-button"
               aria-label={PLAYER_CONTROL_TEXT.prev.text}
-              disabled={currentTrackIndex <= 0}
+              disabled={!hasPrevious}
               data-player-control
               onClick={(e) => {
                 e.stopPropagation();
@@ -131,7 +131,7 @@ export default function BarContent({
             <button
               className="mle-bar1__track-button"
               aria-label={PLAYER_CONTROL_TEXT.next.text}
-              disabled={currentTrackIndex >= tracks.length - 1}
+              disabled={!hasNext}
               data-player-control
               onClick={(e) => {
                 e.stopPropagation();

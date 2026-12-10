@@ -5,7 +5,8 @@ import { type MotionVariant, useMotionVariants } from "../../../shared/ui/useMot
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
 import { openFocusModeAtom } from "../../../entities/navigation/model/appRouteStore";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
-import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
+import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
+import type { RepeatMode } from "../../../entities/player/model/queue";
 import { usePlayerState, type PlayerState } from "../model/usePlayerState";
 import { usePopupDrag } from "../model/usePopupDrag";
 import { playerUiModeAtom } from "../model/playerPresentationAtoms";
@@ -51,7 +52,7 @@ interface DockPopupProps {
   onSeek: (t: number) => void;
   onSeekRelative: (deltaSec: number) => void;
   onSetVolume: (v: number) => void;
-  onSetLoop: (l: boolean) => void;
+  onSetRepeat: (repeat: RepeatMode) => void;
   onSetChannelSwap: (enabled: boolean) => void;
   onSetABPoint: (point: "a" | "b") => void;
   onClearABRepeat: () => void;
@@ -93,7 +94,7 @@ function DockPopup({ variant, switching, ...popupProps }: DockPopupProps) {
 
 export default function PlayerDock() {
   const state = usePlayerState();
-  const actions = usePlayerActions();
+  const playback = usePlaybackService();
   const isPlaying = useAtomValue(playerIsActiveAtom);
   const openFocus = useSetAtom(openFocusModeAtom);
   const setOpenWorkPage = useSetAtom(openWorkPageAtom);
@@ -101,7 +102,7 @@ export default function PlayerDock() {
   const [switchingUiMode, setSwitchingUiMode] = useState(false);
   const { dockBarSlide, dockBarSwitch, dockPopupScale } = useMotionVariants();
 
-  const workId = state.isFilePlayback ? undefined : state.currentWork?.id;
+  const workId = state.currentTrack?.workId;
   const openWorkPage = useCallback(() => {
     if (workId) setOpenWorkPage(workId);
   }, [setOpenWorkPage, workId]);
@@ -131,17 +132,17 @@ export default function PlayerDock() {
             variant={barVariant}
             switching={switchingUiMode}
             state={state}
-            onTogglePlay={actions.togglePlay}
-            onNext={actions.nextTrack}
-            onPrev={actions.prevTrack}
-            onSeek={actions.seek}
+            onTogglePlay={playback.togglePlay}
+            onNext={playback.next}
+            onPrev={playback.previous}
+            onSeek={playback.seek}
             onSwitchToPopup={() => switchUiMode("popup")}
             onOpenFocus={() => openFocus()}
             onOpenWorkPage={openWorkPage}
-            onSetVolume={actions.setVolume}
-            onStop={actions.stop}
-            onRetryError={actions.retryPlayback}
-            onDismissError={actions.dismissError}
+            onSetVolume={playback.setVolume}
+            onStop={playback.stop}
+            onRetryError={playback.retry}
+            onDismissError={playback.dismissError}
           />
         )}
       </AnimatePresence>
@@ -152,22 +153,22 @@ export default function PlayerDock() {
             variant={popupVariant}
             switching={switchingUiMode}
             state={state}
-            onTogglePlay={actions.togglePlay}
-            onSeek={actions.seek}
-            onSeekRelative={actions.seekRelative}
-            onSetVolume={actions.setVolume}
-            onSetLoop={actions.setLoop}
-            onSetChannelSwap={actions.setChannelSwap}
-            onSetABPoint={actions.setABPoint}
-            onClearABRepeat={actions.clearABRepeat}
-            onSetPlaybackRate={actions.setPlaybackRate}
-            onNext={actions.nextTrack}
-            onPrev={actions.prevTrack}
+            onTogglePlay={playback.togglePlay}
+            onSeek={playback.seek}
+            onSeekRelative={playback.seekRelative}
+            onSetVolume={playback.setVolume}
+            onSetRepeat={playback.setRepeat}
+            onSetChannelSwap={playback.setChannelSwap}
+            onSetABPoint={playback.setAbPoint}
+            onClearABRepeat={playback.clearAb}
+            onSetPlaybackRate={playback.setPlaybackRate}
+            onNext={playback.next}
+            onPrev={playback.previous}
             onFold={() => switchUiMode("bar")}
             onOpenFocus={() => openFocus()}
             onOpenWorkPage={openWorkPage}
-            onRetryError={actions.retryPlayback}
-            onDismissError={actions.dismissError}
+            onRetryError={playback.retry}
+            onDismissError={playback.dismissError}
           />
         )}
       </AnimatePresence>

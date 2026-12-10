@@ -186,6 +186,24 @@ export function trackRowTarget(queue: Queue, workId: string, trackId: string): E
   return target?.id ?? null;
 }
 
+/** ファイルの列でキューを組む。startIndex の項目を現在位置にする */
+export function planFiles(
+  files: readonly { path: WorkspacePath; title: string }[],
+  startIndex: number,
+  newId: () => EntryId,
+): { entries: FileQueueEntry[]; cursorId: EntryId } | null {
+  const entries = files.map(
+    (file): FileQueueEntry => ({
+      id: newId(),
+      kind: "file",
+      path: file.path,
+      label: { title: file.title },
+    }),
+  );
+  const cursor = entries[startIndex];
+  return cursor ? { entries, cursorId: cursor.id } : null;
+}
+
 export type WholeWorkStart =
   | { kind: "head" }
   | { kind: "track"; trackId: string }

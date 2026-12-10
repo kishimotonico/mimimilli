@@ -69,7 +69,7 @@ export function WorkHeroCover({ work, playback, size }: WorkHeroCoverProps) {
         isLoaded={playback.isLoaded}
         isPlaying={playback.isPlaying}
         resumeTime={playback.resumeTime}
-        onPlayFromStart={() => playback.play(0)}
+        onPlayFromStart={playback.playFromStart}
         onResume={playback.resume}
         onTogglePlay={playback.togglePlay}
       />

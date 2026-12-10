@@ -13,7 +13,7 @@ vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => 
 }));
 
 vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn(), playTrack: vi.fn() }),
 }));
 
 function createWorks(count: number): WorkListItem[] {

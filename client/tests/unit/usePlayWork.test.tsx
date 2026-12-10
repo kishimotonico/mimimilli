@@ -1,75 +1,40 @@
-import { createElement, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { renderHook } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Work } from "@mimimilli/shared";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePlayWork } from "../../src/entities/player/model/usePlayWork";
-import { createTestQueryClient } from "../helpers/render";
-
-import { mockApi } from "../helpers/api";
-import { buildResolvedVariant, buildWork, buildWorkListItem } from "../helpers/builders";
-
-const { play, playWithResume } = vi.hoisted(() => ({
-  play: vi.fn(),
-  playWithResume: vi.fn(),
-}));
-
-vi.mock("../../src/entities/work/model/workCacheUpdates", () => ({
-  updateCachesAfterPlaybackPrepared: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ play, playWithResume }),
-}));
-
-const listItem = buildWorkListItem({ id: "w1" });
-
-function preparedWork(): Work {
-  const variants = [buildResolvedVariant(1, ["a"]), buildResolvedVariant(2, ["b", "c"])];
-  return buildWork({ id: "w1", defaultVariantId: variants[1]!.id, variants });
-}
-
-let prepared: Work;
+import { toaster } from "../../src/shared/ui/toaster";
+import { buildWorkListItem } from "../helpers/builders";
+import { createTestPlaybackService, TestPlaybackProvider } from "../helpers/playbackService";
+import { toastRequests } from "../helpers/toasts";
 
 function setup() {
-  const queryClient = createTestQueryClient();
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(
-      QueryClientProvider,
-      { client: queryClient },
-      createElement(PlayerRuntimeProvider, null, children),
-    );
-  return renderHook(() => usePlayWork(), { wrapper }).result.current;
+  const playback = createTestPlaybackService();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <TestPlaybackProvider service={playback.service}>{children}</TestPlaybackProvider>
+  );
+  return { playback, actions: renderHook(() => usePlayWork(), { wrapper }).result.current };
 }
 
-beforeEach(() => {
+afterEach(() => {
+  toaster.dismiss();
   vi.clearAllMocks();
-  prepared = preparedWork();
-  mockApi({ "POST /api/works/:id/playback-preparation": () => prepared });
 });
 
 describe("usePlayWork", () => {
-  it("playWorkは既定バージョンのトラックでplayを呼ぶ", async () => {
-    await setup().playWork(listItem, 1);
-    const [defaultVariant] = prepared.variants.filter(
-      (variant) => variant.id === prepared.defaultVariantId,
-    );
-    expect(play).toHaveBeenCalledWith(
-      listItem,
-      defaultVariant!.tracks,
-      1,
-      prepared.defaultVariantId,
-    );
+  it("準備に失敗したらトーストで知らせる", async () => {
+    const { playback, actions } = setup();
+    playback.prepareWork.mockRejectedValueOnce(new Error("boom"));
+
+    await actions.playWork(buildWorkListItem({ id: "w1" }));
+
+    expect(toastRequests().map((toast) => toast.message)).toEqual(["作品の再生に失敗しました"]);
   });
 
-  it("trackIndexはトラック数の末尾に丸める", async () => {
-    await setup().playWork(listItem, 99);
-    expect(play).toHaveBeenCalledWith(listItem, expect.any(Array), 1, prepared.defaultVariantId);
-  });
+  it("鳴らせない作品は準備を頼まない", async () => {
+    const { playback, actions } = setup();
 
-  it("resumeWorkは準備済みの作品でplayWithResumeを呼ぶ", async () => {
-    await setup().resumeWork(buildWork({ id: "w1" }));
-    expect(playWithResume).toHaveBeenCalledWith(prepared);
-    expect(play).not.toHaveBeenCalled();
+    await actions.resumeWork(buildWorkListItem({ id: "w1", status: "missing" }));
+
+    expect(playback.prepareWork).not.toHaveBeenCalled();
   });
 });

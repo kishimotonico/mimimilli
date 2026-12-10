@@ -9,7 +9,7 @@ import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
 import { closeLayerAtom, layerAtom } from "../../../entities/navigation/model/appRouteStore";
 import { selectActiveTrackView } from "../../../entities/player/model/playerCoreState";
-import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
+import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
 import { getCoverImageUrl } from "../../../entities/work/api";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { SHORTCUTS } from "../../../shared/lib/shortcuts";
@@ -89,16 +89,20 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
   const { fade } = useMotionVariants();
   const surfaceRef = useRef<HTMLElement>(null);
   const state = usePlayerState();
-  const actions = usePlayerActions();
+  const playback = usePlaybackService();
   const {
     currentWork,
     isFilePlayback,
-    tracks,
-    currentTrackIndex,
+    currentTrack,
+    hasPrevious,
+    hasNext,
     isPlaying,
     volume,
     playbackRate,
   } = state;
+  const trackKey = currentTrack
+    ? `${currentTrack.workId ?? ""}\u0000${currentTrack.trackId ?? currentTrack.file ?? ""}`
+    : null;
   // マウス移動・キー操作の監視は1箇所（このidle）に集約し、ミニコントロールへは
   // 表示用の値だけをpropsで渡す（window listener・timerの二重化を避ける）。
   const idle = useFocusIdle(isPresent);
@@ -109,7 +113,7 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
     setTrackJustChanged(true);
     const timer = setTimeout(() => setTrackJustChanged(false), FOCUS_IDLE_MS);
     return () => clearTimeout(timer);
-  }, [currentTrackIndex]);
+  }, [trackKey]);
   const titleIdle = idle && !trackJustChanged;
 
   useEffect(() => {
@@ -134,7 +138,7 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
       aria-label="集中モード"
       inert={!isPresent}
       data-idle={titleIdle || undefined}
-      onClick={actions.togglePlay}
+      onClick={playback.togglePlay}
       {...fade()}
     >
       <InverseTooltips>
@@ -190,13 +194,13 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
             className="mle-focus__error"
             iconSize={13}
             buttonClassName={ERROR_BUTTON}
-            onRetry={actions.retryPlayback}
-            onDismiss={actions.dismissError}
+            onRetry={playback.retry}
+            onDismiss={playback.dismissError}
           />
           <FocusSeek
-            onSeek={actions.seek}
+            onSeek={playback.seek}
             abRepeat={state.abRepeat}
-            onSetABPointAt={actions.setABPointAt}
+            onSetABPointAt={playback.setAbPoint}
           />
         </div>
 
@@ -205,13 +209,13 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
           isPlaying={isPlaying}
           volume={volume}
           playbackRate={playbackRate}
-          isFirstTrack={currentTrackIndex <= 0}
-          isLastTrack={currentTrackIndex >= tracks.length - 1}
-          onTogglePlay={actions.togglePlay}
-          onNext={actions.nextTrack}
-          onPrev={actions.prevTrack}
-          onSetVolume={actions.setVolume}
-          onSetPlaybackRate={actions.setPlaybackRate}
+          isFirstTrack={!hasPrevious}
+          isLastTrack={!hasNext}
+          onTogglePlay={playback.togglePlay}
+          onNext={playback.next}
+          onPrev={playback.previous}
+          onSetVolume={playback.setVolume}
+          onSetPlaybackRate={playback.setPlaybackRate}
         />
       </InverseTooltips>
     </motion.section>

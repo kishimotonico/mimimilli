@@ -4,10 +4,10 @@ import { WorkPane } from "../../src/features/library/ui/WorkPane";
 import { buildWork } from "../helpers/builders";
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn(), playTrack: vi.fn() }),
 }));
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({ playFiles: vi.fn(), togglePlay: vi.fn() }),
 }));
 const workTagsProps = vi.hoisted(() => [] as object[]);
 vi.mock(import("../../src/widgets/work-detail/ui/WorkTags"), () => ({
@@ -30,7 +30,7 @@ function renderPane(title = "作品タイトル") {
   render(
     <WorkPane
       work={buildWork({ title })}
-      playingTrackIndex={null}
+      playingTrackId={null}
       bookmarkMutation={
         {
           isPending: false,

@@ -19,8 +19,8 @@ import { buildFsListing, buildScanDiagnostics, buildSettings } from "../helpers/
 import { workspacePath } from "@mimimilli/shared";
 import { createTestQueryClient } from "../helpers/render";
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({ playFiles: vi.fn(), togglePlay: vi.fn() }),
 }));
 
 const MISSING_PATH = workspacePath("dlsite/夜想曲スタジオ/nonexistent");

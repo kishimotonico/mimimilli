@@ -1,13 +1,13 @@
 import { selectDefaultVariant, type Work } from "@mimimilli/shared";
+import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
-import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
 import { computeResumeProgressRatio } from "../../../entities/work/resumeProgress";
 import { formatTime } from "../../../shared/lib/format";
 
 /** 作品ページと右ペインが共有する、再生まわりの導出値と操作。 */
 export function useWorkPlayback(
   work: Work,
-  playingTrackIndex: number | null,
+  playingTrackId: string | null,
   isPlaybackActive: boolean | undefined,
 ) {
   const variant = selectDefaultVariant(work.variants, work.defaultVariantId);
@@ -19,12 +19,11 @@ export function useWorkPlayback(
     ? (resumeVariant?.tracks.find((candidate) => candidate.id === work.resume?.trackId) ?? null)
     : null;
   const hasResume = work.resume !== null && work.resume.offsetSec > 0 && resumeTrack !== null;
-  // playingTrackIndexは呼び出し側で「表示中の作品と再生中の作品が一致するときだけ値を渡す」
-  // ガードがかかっている（一致しなければnull）ため、非nullはそのまま「この作品がロード中」を意味する。
-  // isPlaybackActiveはそのガードが無いのでisLoadedと組み合わせて初めて「この作品が実際に再生中」になる。
-  const isLoaded = playingTrackIndex !== null;
-  const { togglePlay } = usePlayerActions();
-  const { playWork, resumeWork } = usePlayWork();
+  // playingTrackId は呼び出し側で「表示中の作品と再生中の作品が一致するときだけ値を渡す」
+  // ガードがかかっている（一致しなければ null）ため、非 null はそのまま「この作品がロード中」を意味する。
+  const isLoaded = playingTrackId !== null;
+  const { togglePlay } = usePlaybackService();
+  const { playWork, resumeWork, playTrack } = usePlayWork();
 
   return {
     tracks,
@@ -37,8 +36,9 @@ export function useWorkPlayback(
     isLoaded,
     isPlaying: isLoaded && Boolean(isPlaybackActive),
     togglePlay,
-    resume: () => resumeWork(work),
-    play: (trackIndex: number) => playWork(work, trackIndex),
+    resume: () => void resumeWork(work),
+    playFromStart: () => void playWork(work),
+    playTrack: (trackId: string) => void playTrack(work, trackId),
   };
 }
 

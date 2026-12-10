@@ -174,6 +174,8 @@ export type PlaybackInput =
   | { type: "audioFailed"; error: AudioEngineError }
   | { type: "engineReleased" }
   | { type: "workPrepared"; requestId: number; work: PreparedWork }
+  /** 作品のトラック・構成が変わった。準備の結果を捨て、次に要るときに準備し直す */
+  | { type: "workChanged"; workId: string }
   | {
       type: "workPrepareFailed";
       requestId: number;
@@ -385,6 +387,20 @@ function upcoming(queue: Queue): QueueEntry[] {
   return queue.cursorId === null
     ? []
     : entriesAfter(queue, queue.cursorId, queue.repeat === "queue");
+}
+
+/** 「次へ」で移れる項目があるか */
+export function hasNextEntry(state: PlaybackState): boolean {
+  return upcoming(state.queue).some(
+    (entry) => resolveEntry(entry, state.preparations).kind !== "unplayable",
+  );
+}
+
+/** 現在の項目より前に項目があるか */
+export function hasPreviousEntry(state: PlaybackState): boolean {
+  return (
+    state.queue.cursorId !== null && entriesBefore(state.queue, state.queue.cursorId).length > 0
+  );
 }
 
 /** 鳴らせる項目が無く、今の位置で終わる */
@@ -860,6 +876,14 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
         preparations: { ...state.preparations, [input.work.id]: preparationOf(input.work) },
       };
       return onPreparationSettled(settled, out, input.work.id);
+    }
+    case "workChanged": {
+      const current = state.preparations[input.workId];
+      if (!current || current.status === "pending") return state;
+      const preparations = Object.fromEntries(
+        Object.entries(state.preparations).filter(([workId]) => workId !== input.workId),
+      );
+      return { ...state, preparations };
     }
     case "workPrepareFailed": {
       const current = state.preparations[input.workId];

@@ -8,7 +8,7 @@ import { workDetailQueryOptions } from "../../../entities/work/workDetailQueryOp
 import { leaveMissingWorkPageAtom } from "../../../entities/navigation/model/appRouteStore";
 import {
   playerIsPlayingOrLoadingAtom,
-  playingTrackIndexAtom,
+  playingTrackIdAtom,
   playingWorkIdAtom,
 } from "../../../entities/player/model/atoms";
 import {
@@ -25,7 +25,7 @@ import { focusListOnReturnAtom } from "../../../widgets/work-list/model/focusLis
 export default function WorkPageView() {
   const workId = useAtomValue(workPageIdAtom);
   const playingWorkId = useAtomValue(playingWorkIdAtom);
-  const playingTrackIndex = useAtomValue(playingTrackIndexAtom);
+  const playingTrackId = useAtomValue(playingTrackIdAtom);
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
   const leaveMissingWorkPage = useSetAtom(leaveMissingWorkPageAtom);
   const queryClient = useQueryClient();
@@ -81,7 +81,7 @@ export default function WorkPageView() {
     <WorkPage
       key={work.id}
       work={work}
-      playingTrackIndex={isCurrentWorkPlaying ? (playingTrackIndex ?? null) : null}
+      playingTrackId={isCurrentWorkPlaying ? (playingTrackId ?? null) : null}
       isPlaybackActive={isPlaybackActive}
       bookmarkMutation={bookmarkMutation}
       deleteMutation={deleteMutation}

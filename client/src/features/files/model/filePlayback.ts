@@ -1,19 +1,15 @@
-import type { Track, WorkspacePath } from "@mimimilli/shared";
+import type { PlaybackFile } from "../../../entities/player/model/playbackService";
 import type { FsEntry } from "./types";
 import { classifyFile, sortEntries } from "./types";
 
-/** 同一フォルダー内の音声ファイルを表示順でキュー化する */
+/** 同一フォルダー内の音声ファイルを表示順に並べ、startEntry の位置を返す */
 export function buildFolderAudioQueue(
   folderEntries: readonly FsEntry[],
   startEntry: FsEntry,
-): { tracks: Track[]; trackIndex: number } {
+): { files: PlaybackFile[]; startIndex: number } {
   const audioFiles = sortEntries(folderEntries).filter((e) => classifyFile(e) === "audio");
-  const trackIndex = audioFiles.findIndex((e) => e.path === startEntry.path);
-  if (trackIndex < 0) return { tracks: [], trackIndex: 0 };
-  const tracks = audioFiles.map((e) => ({
-    id: e.path,
-    title: e.name,
-    file: e.path as WorkspacePath,
-  }));
-  return { tracks, trackIndex };
+  const startIndex = audioFiles.findIndex((e) => e.path === startEntry.path);
+  if (startIndex < 0) return { files: [], startIndex: 0 };
+  const files = audioFiles.map((e) => ({ path: e.path, title: e.name }));
+  return { files, startIndex };
 }

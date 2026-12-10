@@ -28,7 +28,7 @@ import {
   buildWorkSourceMutationResult,
 } from "../helpers/builders";
 import { nts } from "../helpers/tag";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { TestPlaybackProvider } from "../helpers/playbackService";
 import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 import { toastRequests } from "../helpers/toasts";
@@ -101,12 +101,12 @@ function renderPage() {
     createElement(
       QueryClientProvider,
       { client: queryClient },
-      createElement(PlayerRuntimeProvider, null, children),
+      createElement(TestPlaybackProvider, null, children),
     );
   render(
     <WorkPage
       work={makeWork()}
-      playingTrackIndex={null}
+      playingTrackId={null}
       bookmarkMutation={
         {
           isPending: false,
@@ -323,11 +323,11 @@ describe("作品ページの切り替え", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <PlayerRuntimeProvider>
+          <TestPlaybackProvider>
             <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
               <WorkPageView />
             </LibraryNavigationStub>
-          </PlayerRuntimeProvider>
+          </TestPlaybackProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );
@@ -354,11 +354,11 @@ describe("作品ページの保存の完了", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <PlayerRuntimeProvider>
+          <TestPlaybackProvider>
             <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
               <WorkPageView />
             </LibraryNavigationStub>
-          </PlayerRuntimeProvider>
+          </TestPlaybackProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );

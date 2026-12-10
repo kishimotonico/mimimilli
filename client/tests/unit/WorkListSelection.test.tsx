@@ -38,7 +38,7 @@ vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => 
 }));
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn(), playTrack: vi.fn() }),
 }));
 vi.mock("../../src/shared/ui/useToast", () => ({
   useToast: () => ({ show: vi.fn(), error: toastError, dismiss: vi.fn() }),

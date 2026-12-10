@@ -4,7 +4,8 @@ import { lazy, Suspense, type ReactNode } from "react";
 import DlsiteJobRuntime from "../features/dlsite/ui/DlsiteJobRuntime";
 import ScanRuntime from "../features/scan/ui/ScanRuntime";
 import NavigationHistorySync from "../features/navigation/ui/NavigationHistorySync";
-import { PlayerRuntimeProvider } from "../entities/player/model/PlayerRuntimeProvider";
+import { PlaybackServiceProvider } from "../entities/player/model/PlaybackServiceProvider";
+import { appStore, getAppPlaybackService } from "./model/appPlayback";
 import { queryClient } from "./model/queryClient";
 import { useRootReconfiguringApiErrorHandler } from "./model/useRootReconfiguringApiErrorHandler";
 
@@ -40,9 +41,9 @@ export default function Providers({ children }: ProvidersProps) {
   useRootReconfiguringApiErrorHandler(queryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      <JotaiProvider>
+      <JotaiProvider store={appStore}>
         <NavigationHistorySync />
-        <PlayerRuntimeProvider>
+        <PlaybackServiceProvider service={getAppPlaybackService()}>
           <ScanRuntime />
           <DlsiteJobRuntime />
           {children}
@@ -52,7 +53,7 @@ export default function Providers({ children }: ProvidersProps) {
               <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
             </Suspense>
           )}
-        </PlayerRuntimeProvider>
+        </PlaybackServiceProvider>
       </JotaiProvider>
     </QueryClientProvider>
   );

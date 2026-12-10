@@ -15,7 +15,7 @@ vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => 
 }));
 
 vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn(), playTrack: vi.fn() }),
 }));
 
 const BANNER = "1件の作品がデータ不整合のため除外されました";

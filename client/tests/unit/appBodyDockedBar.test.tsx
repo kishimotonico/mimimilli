@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import AppBody from "../../src/app/AppBody";
 import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { TestPlaybackProvider } from "../helpers/playbackService";
+import { playingTrack } from "./fixtures/playerCore";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { libraryViewModeAtom } from "../../src/features/library/model/atoms";
@@ -53,13 +54,13 @@ async function renderLibraryListHeight(store: ReturnType<typeof createStore>): P
   render(
     <QueryClientProvider client={queryClient}>
       <JotaiProvider store={store}>
-        <PlayerRuntimeProvider>
+        <TestPlaybackProvider>
           <LibraryNavigationProvider>
             <WorkBulkActionsProvider>
               <AppBody />
             </WorkBulkActionsProvider>
           </LibraryNavigationProvider>
-        </PlayerRuntimeProvider>
+        </TestPlaybackProvider>
       </JotaiProvider>
     </QueryClientProvider>,
   );
@@ -80,8 +81,8 @@ describe("AppBody: 再生バーのドッキング表示と作品一覧の末尾�
     const store = createStore();
     store.set(playerCoreAtom, {
       ...PLAYER_CORE_INITIAL,
-      currentTrackIndex: 0,
       currentWork: WORK,
+      currentTrack: playingTrack(WORK.id),
     });
     store.set(playerUiModeAtom, "bar");
     const heightWithBar = await renderLibraryListHeight(store);

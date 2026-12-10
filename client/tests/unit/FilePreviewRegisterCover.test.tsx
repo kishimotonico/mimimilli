@@ -21,8 +21,8 @@ import {
 } from "../helpers/builders";
 import { createTestQueryClient } from "../helpers/render";
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({ playFiles: vi.fn(), togglePlay: vi.fn() }),
 }));
 
 const preview = workRegisterPreviewSchema.parse({

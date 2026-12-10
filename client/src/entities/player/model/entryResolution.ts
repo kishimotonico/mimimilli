@@ -80,6 +80,28 @@ export function isEntryUnplayable(entry: QueueEntry, preparations: Preparations)
   return resolveEntry(entry, preparations).kind === "unplayable";
 }
 
+/** 鳴らすのに使う事実（状態・構成・トラックの中身）が同じか */
+export function hasSamePlaybackFacts(a: PreparedWork, b: PreparedWork): boolean {
+  if (a.status !== b.status || a.variants.length !== b.variants.length) return false;
+  return a.variants.every((variant, index) => {
+    const other = b.variants[index];
+    if (!other || other.id !== variant.id || other.tracks.length !== variant.tracks.length) {
+      return false;
+    }
+    return variant.tracks.every((track, trackIndex) => {
+      const peer = other.tracks[trackIndex]!;
+      return (
+        peer.id === track.id &&
+        peer.title === track.title &&
+        peer.file === track.file &&
+        peer.start === track.start &&
+        peer.end === track.end &&
+        peer.durationSec === track.durationSec
+      );
+    });
+  });
+}
+
 export function preparationOf(work: PreparedWork): WorkPreparation {
   return work.status === "ok" ? { status: "ready", work } : { status: "unavailable" };
 }

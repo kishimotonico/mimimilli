@@ -2,7 +2,7 @@
 // 既にrunning/failedだった場合）で入ったときも、再生が止まることを確認する。
 // runStartRootReconfiguration経由（自分で開始した202成功）でのstop呼び出しは
 // runStartRootReconfiguration.test.tsxで既に縛っている。ここではApp.tsx側の
-// reconfiguring突入検知effectがplayer.stop()を呼ぶことを、usePlayerActionsをモックして確認する。
+// reconfiguring突入検知effectが再生サービスの stop() を呼ぶことを確認する。
 import { createElement, useMemo } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { Provider as JotaiProvider } from "jotai";
@@ -12,7 +12,7 @@ import { z } from "zod";
 import App from "../../src/app/App";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
 import NavigationHistorySync from "../../src/features/navigation/ui/NavigationHistorySync";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { createTestPlaybackService, TestPlaybackProvider } from "../helpers/playbackService";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { getParsed } from "../../src/shared/api/http";
 import { useRootReconfiguringApiErrorHandler } from "../../src/app/model/useRootReconfiguringApiErrorHandler";
@@ -30,33 +30,6 @@ function settingsOf(
 }
 
 const stopSpy = vi.fn();
-const playerActionsStub = {
-  play: vi.fn(),
-  playFile: vi.fn(),
-  playWithResume: vi.fn(),
-  togglePlay: vi.fn(),
-  stop: stopSpy,
-  seek: vi.fn(),
-  seekRelative: vi.fn(),
-  setVolume: vi.fn(),
-  setLoop: vi.fn(),
-  nextTrack: vi.fn(),
-  prevTrack: vi.fn(),
-  setTrackIndex: vi.fn(),
-  setPlaybackRate: vi.fn(),
-  setChannelSwap: vi.fn(),
-  setABPoint: vi.fn(),
-  setABPointAt: vi.fn(),
-  clearABRepeat: vi.fn(),
-  resume: vi.fn(),
-  pause: vi.fn(),
-  retryPlayback: vi.fn(),
-  dismissError: vi.fn(),
-};
-
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => playerActionsStub,
-}));
 
 // Providers.tsxは通さず手組みするため、409購読（useRootReconfiguringApiErrorHandler）は
 // 既定では配線しない。実際の409を模す個別のテストでだけwithApiErrorHandlerを立てる。
@@ -71,6 +44,7 @@ function renderAppWithSettings(
 ) {
   const queryClient = createTestQueryClient({ staleTime: Number.POSITIVE_INFINITY });
   queryClient.setQueryData(SETTINGS_QUERY_KEYS.all(), settings);
+  const service = { ...createTestPlaybackService().service, stop: stopSpy };
 
   function Wrapper() {
     const client = useMemo(() => queryClient, []);
@@ -81,8 +55,8 @@ function renderAppWithSettings(
         JotaiProvider,
         null,
         createElement(
-          PlayerRuntimeProvider,
-          null,
+          TestPlaybackProvider,
+          { service },
           options.withApiErrorHandler ? createElement(ApiErrorSubscriber, { client }) : null,
           createElement(NavigationHistorySync),
           createElement(ScanRuntime),

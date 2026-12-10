@@ -3,7 +3,7 @@ import { queryOf } from "../helpers/queries";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { TestPlaybackProvider } from "../helpers/playbackService";
 import LibraryView from "../../src/features/library/ui/LibraryView";
 import { WorkBulkActionsProvider } from "../../src/widgets/work-list/ui/WorkBulkActionsProvider";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
@@ -36,13 +36,13 @@ describe("LibraryView: 0件の画面から選択つきのエントリーへ戻�
     render(
       <QueryClientProvider client={createTestQueryClient()}>
         <JotaiProvider store={store}>
-          <PlayerRuntimeProvider>
+          <TestPlaybackProvider>
             <LibraryNavigationProvider>
               <WorkBulkActionsProvider>
                 <LibraryView dockedBarActive={false} />
               </WorkBulkActionsProvider>
             </LibraryNavigationProvider>
-          </PlayerRuntimeProvider>
+          </TestPlaybackProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );

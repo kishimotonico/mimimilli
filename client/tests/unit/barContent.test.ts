@@ -3,29 +3,25 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { describe, expect, it, vi } from "vitest";
-import type { Track } from "../../src/entities/work/model";
 import { PLAYER_CORE_INITIAL, type PlayerCoreState } from "../../src/entities/player/model/atoms";
 import BarContent from "../../src/features/player/ui/BarContent";
 import { buildWorkListItem } from "../helpers/builders";
-
-const tracks: Track[] = [
-  { id: "track-1", title: "Track 1", file: "audio/track-1.wav" },
-  { id: "track-2", title: "Track 2", file: "audio/track-2.wav" },
-];
+import { playingTrack } from "./fixtures/playerCore";
 
 const work = buildWorkListItem({
   id: "work-1",
   title: "Work 1",
   totalDurationSec: 120,
-  trackCount: tracks.length,
+  trackCount: 2,
 });
 
-function renderBar(currentTrackIndex: number) {
+function renderBar(trackIndex: number) {
   const state: PlayerCoreState = {
     ...PLAYER_CORE_INITIAL,
     currentWork: work,
-    tracks,
-    currentTrackIndex,
+    currentTrack: playingTrack("work-1", trackIndex + 1),
+    hasPrevious: trackIndex > 0,
+    hasNext: trackIndex < 1,
     isPlaying: true,
   };
   const handlers = {

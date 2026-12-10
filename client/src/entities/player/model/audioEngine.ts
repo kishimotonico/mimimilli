@@ -23,7 +23,7 @@ export interface AudioEngineCallbacks {
 export interface AudioEngine {
   /**
    * トラックを読み込む。pendingSeekSec > 0 のとき metadata 取得後にシークする。
-   * 再生するかどうかは autoplay が決める（controller の状態機械が宣言する再生意図）。
+   * 再生するかどうかは autoplay が決める（再生の状態機械が宣言する再生意図）。
    */
   load: (
     url: string,

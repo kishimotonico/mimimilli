@@ -8,6 +8,7 @@ import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/m
 import { playerUiModeAtom } from "../../src/features/player/model/playerPresentationAtoms";
 import { buildWorkListItem } from "../helpers/builders";
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
+import { playingTrack } from "./fixtures/playerCore";
 
 vi.mock("../../src/features/player/ui/BarContent", () => ({
   default: ({ onSwitchToPopup }: { onSwitchToPopup: () => void }) => (
@@ -25,15 +26,15 @@ vi.mock("../../src/features/player/ui/PopupContent", () => ({
   ),
 }));
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({
     togglePlay: vi.fn(),
-    nextTrack: vi.fn(),
-    prevTrack: vi.fn(),
+    next: vi.fn(),
+    previous: vi.fn(),
     seek: vi.fn(),
     seekRelative: vi.fn(),
     setVolume: vi.fn(),
-    setLoop: vi.fn(),
+    setRepeat: vi.fn(),
     setPlaybackRate: vi.fn(),
   }),
 }));
@@ -42,13 +43,12 @@ function renderPlayerDock(uiMode: "bar" | "popup" = "bar") {
   const store = createStore();
   store.set(playerCoreAtom, {
     ...PLAYER_CORE_INITIAL,
-    currentTrackIndex: 0,
     currentWork: buildWorkListItem({
       id: "work-1",
       title: "Work 1",
       totalDurationSec: 120,
     }),
-    tracks: [{ id: "track-1", title: "Track 1", file: "audio/track-1.wav" }],
+    currentTrack: playingTrack(),
   });
   store.set(playerUiModeAtom, uiMode);
   return render(

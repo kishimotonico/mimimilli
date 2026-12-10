@@ -1,8 +1,8 @@
 import type { Work, WorkListItem } from "../../work/model";
-import type { AudioEngineError } from "../../../shared/model/audioEngineError";
-import type { PlaybackTrack } from "./playbackTrack";
+import type { PlaybackError, PlaybackStatus } from "./playbackMachine";
+import type { RepeatMode } from "./queue";
 
-export type PlaybackStatus = "idle" | "loading" | "playing" | "paused" | "ended" | "error";
+export type { PlaybackStatus } from "./playbackMachine";
 
 export interface AbRepeatRange {
   a: number | null;
@@ -16,20 +16,29 @@ export function isAbRepeatEstablished(
   return abRepeat.a !== null && abRepeat.b !== null && abRepeat.a < abRepeat.b;
 }
 
+/** いま再生中の項目。作品のトラックなら workId・trackId を持つ */
+export interface PlayingTrack {
+  workId: string | null;
+  trackId: string | null;
+  title: string;
+  /** 作品のトラックは作品フォルダーからの相対パス、ファイルはワークスペースのパス。読み込む前は null */
+  file: string | null;
+}
+
 export interface PlayerCoreState {
   isPlaying: boolean;
   status: PlaybackStatus;
-  currentTrackIndex: number;
-  currentVariantId: string | null;
   currentWork: WorkListItem | Work | null;
   isFilePlayback: boolean;
-  tracks: PlaybackTrack[];
+  currentTrack: PlayingTrack | null;
+  hasPrevious: boolean;
+  hasNext: boolean;
   volume: number;
-  loop: boolean;
+  repeat: RepeatMode;
   playbackRate: number;
   channelSwap: boolean;
   abRepeat: AbRepeatRange;
-  playbackError: AudioEngineError | null;
+  playbackError: PlaybackError | null;
 }
 
 interface PlaybackSourceFields {
@@ -48,11 +57,9 @@ export function hasResolvedPlaybackSource<T extends PlaybackSourceFields>(
   return state.currentWork !== null || state.isFilePlayback;
 }
 
-/** currentTrackIndex >= 0 && (currentWork !== null || isFilePlayback) が成立しているか。 */
-export function isPlayerActive<T extends PlaybackSourceFields & { currentTrackIndex: number }>(
-  state: T,
-): state is T & ResolvedPlaybackSource {
-  return state.currentTrackIndex >= 0 && hasResolvedPlaybackSource(state);
+/** キューに現在の項目があるか */
+export function isPlayerActive(state: { currentTrack: PlayingTrack | null }): boolean {
+  return state.currentTrack !== null;
 }
 
 export interface ActiveTrackView {
@@ -60,36 +67,27 @@ export interface ActiveTrackView {
   trackTitle: string;
 }
 
-/**
- * 表示用の作品名・トラック名を求める。isPlayerActive が成立していない呼び出しでは、
- * 呼び出し元（playerIsActiveAtom 等）の前提が崩れているとみなし空表示を返す。
- */
 export function selectActiveTrackView(state: {
   currentWork: WorkListItem | Work | null;
   isFilePlayback: boolean;
-  tracks: PlaybackTrack[];
-  currentTrackIndex: number;
+  currentTrack: PlayingTrack | null;
 }): ActiveTrackView {
-  if (!hasResolvedPlaybackSource(state)) {
-    return { workTitle: "", trackTitle: "—" };
-  }
-  const track = state.tracks[state.currentTrackIndex];
   return {
-    workTitle: state.isFilePlayback ? "ファイル" : state.currentWork.title,
-    trackTitle: track?.title ?? "—",
+    workTitle: state.isFilePlayback ? "ファイル" : (state.currentWork?.title ?? ""),
+    trackTitle: state.currentTrack?.title ?? "—",
   };
 }
 
 export const PLAYER_CORE_INITIAL: PlayerCoreState = {
   isPlaying: false,
   status: "idle",
-  currentTrackIndex: -1,
-  currentVariantId: null,
   currentWork: null,
   isFilePlayback: false,
-  tracks: [],
+  currentTrack: null,
+  hasPrevious: false,
+  hasNext: false,
   volume: 75,
-  loop: false,
+  repeat: "off",
   playbackRate: 1,
   channelSwap: false,
   abRepeat: { a: null, b: null },

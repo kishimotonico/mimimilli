@@ -1,4 +1,4 @@
-// 右下ポップアップの中身。日常操作（音量・トラック移動・ループ・再生速度）を並べ、
+// 右下ポップアップの中身。日常操作（音量・トラック移動・リピート・再生速度）を並べ、
 // A-B リピートと左右の入れ替えは操作行の左端の「再生オプション」メニューにまとめる。
 
 import { useState } from "react";
@@ -13,7 +13,13 @@ import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";
 import IconButton from "../../../shared/ui/IconButton";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
-import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
+import {
+  nextRepeatMode,
+  PLAYER_CONTROL_TEXT,
+  repeatText,
+  togglePlayText,
+} from "./playerControlText";
+import type { RepeatMode } from "../../../entities/player/model/queue";
 
 interface PopupContentProps {
   state: PlayerState;
@@ -21,7 +27,7 @@ interface PopupContentProps {
   onSeek: (t: number) => void;
   onSeekRelative: (deltaSec: number) => void;
   onSetVolume: (v: number) => void;
-  onSetLoop: (l: boolean) => void;
+  onSetRepeat: (repeat: RepeatMode) => void;
   onSetChannelSwap: (enabled: boolean) => void;
   onSetABPoint: (point: "a" | "b") => void;
   onClearABRepeat: () => void;
@@ -41,7 +47,7 @@ export default function PopupContent({
   onSeek,
   onSeekRelative,
   onSetVolume,
-  onSetLoop,
+  onSetRepeat,
   onSetChannelSwap,
   onSetABPoint,
   onClearABRepeat,
@@ -58,24 +64,23 @@ export default function PopupContent({
     currentWork,
     isFilePlayback,
     isPlaying,
-    tracks,
-    currentTrackIndex,
+    currentTrack: track,
+    hasPrevious,
+    hasNext,
     volume,
-    loop,
+    repeat,
     playbackRate,
     playbackError,
     abRepeat,
     channelSwap,
   } = state;
   const hasWorkPage = !isFilePlayback && currentWork !== null;
-  const track = tracks[currentTrackIndex] ?? null;
-  const isFirstTrack = currentTrackIndex <= 0;
-  const isLastTrack = currentTrackIndex >= tracks.length - 1;
   // 速度メニューが開いている間はカバー右側の±10秒ボタンと縦位置が重なるため隠す
   const [rateMenuOpen, setRateMenuOpen] = useState(false);
 
   const { prev, next, seekBackward, seekForward } = PLAYER_CONTROL_TEXT;
-  const loopText = PLAYER_CONTROL_TEXT.loop;
+  const repeatLabel = repeatText(repeat);
+  const RepeatIcon = repeat === "track" ? I.repeatOne : I.repeat;
   const playText = togglePlayText(isPlaying);
 
   return (
@@ -182,7 +187,7 @@ export default function PopupContent({
           <button
             className="mle-popup__tbtn"
             aria-label={prev.text}
-            disabled={isFirstTrack}
+            disabled={!hasPrevious}
             data-player-control
             onClick={onPrev}
           >
@@ -203,22 +208,21 @@ export default function PopupContent({
           <button
             className="mle-popup__tbtn"
             aria-label={next.text}
-            disabled={isLastTrack}
+            disabled={!hasNext}
             data-player-control
             onClick={onNext}
           >
             <I.next size={16} />
           </button>
         </WithTooltip>
-        <WithTooltip content={loopText.text}>
+        <WithTooltip content={repeatLabel.text}>
           <button
-            className={`mle-popup__tbtn ${loop ? "is-on" : ""}`}
-            aria-label={loopText.text}
-            aria-pressed={loop}
+            className={`mle-popup__tbtn ${repeat !== "off" ? "is-on" : ""}`}
+            aria-label={repeatLabel.text}
             data-player-control
-            onClick={() => onSetLoop(!loop)}
+            onClick={() => onSetRepeat(nextRepeatMode(repeat))}
           >
-            <I.loopOne size={15} />
+            <RepeatIcon size={15} />
           </button>
         </WithTooltip>
       </div>

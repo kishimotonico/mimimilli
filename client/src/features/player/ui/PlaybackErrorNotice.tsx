@@ -1,6 +1,6 @@
 // 再生エラーの通知（文言・再試行・閉じる）。
 
-import type { AudioEngineError } from "../../../entities/player/model/audioEngine";
+import type { PlaybackError } from "../../../entities/player/model/playbackMachine";
 import { formatPlaybackError } from "./formatPlaybackError";
 import { I } from "../../../shared/ui/Icon";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
@@ -8,7 +8,7 @@ import IconButton from "../../../shared/ui/IconButton";
 import { cn } from "../../../shared/lib/cn";
 
 interface PlaybackErrorNoticeProps {
-  error: AudioEngineError | null;
+  error: PlaybackError | null;
   className?: string;
   iconSize?: number;
   /** 再試行・閉じるボタンに足すクラス（暗い面の上で色を上書きする用） */

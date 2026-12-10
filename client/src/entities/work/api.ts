@@ -266,6 +266,16 @@ export async function saveResumePosition(workId: string, resume: ResumeBody): Pr
   await postVoid(`/works/${encodeURIComponent(workId)}/resume`, resume);
 }
 
+/** ページを閉じる間際に再開位置を送る。ページが消えても届くよう keepalive で送り、結果は待たない */
+export function sendResumePositionOnPageHide(workId: string, resume: ResumeBody): void {
+  void fetch(`${API_BASE}/works/${encodeURIComponent(workId)}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(resume),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 /** 再開位置と最後に再生した日時を消し、消す前の値を返す */
 export async function clearPlayHistory(workId: string): Promise<PlayHistory> {
   return deleteParsed(playHistorySchema, `/works/${encodeURIComponent(workId)}/play-history`);

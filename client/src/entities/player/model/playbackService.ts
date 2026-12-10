@@ -1,0 +1,310 @@
+import type { Work, WorkspacePath } from "@mimimilli/shared";
+import type { AudioEngine, AudioEngineCallbacks } from "./audioEngine";
+import type { LoadedTrack } from "./entryResolution";
+import {
+  initialPlaybackState,
+  loadedSlotOf,
+  transition,
+  type EngineCommand,
+  type PlaybackCommand,
+  type PlaybackEvent,
+  type PlaybackInput,
+  type PlaybackSettings,
+  type PlaybackState,
+} from "./playbackMachine";
+import { createPlayRequestGuard } from "./playRequestGuard";
+import {
+  planFiles,
+  planWholeWork,
+  trackRowTarget,
+  type EntryId,
+  type QueueEntry,
+  type RepeatMode,
+  type WholeWorkStart,
+} from "./queue";
+
+export interface PlaybackServiceDeps {
+  createEngine: (callbacks: AudioEngineCallbacks, settings: PlaybackSettings) => AudioEngine;
+  audioUrlOf: (track: LoadedTrack) => string;
+  /** 再生準備の API を呼び、詳細キャッシュへ書く */
+  prepareWork: (workId: string) => Promise<Work>;
+  /** 準備の失敗を、作品が無い（灰色で残す）か通信エラー（止めて再試行を待つ）かに分ける */
+  classifyPrepareError: (error: unknown) => { reason: "unavailable" | "network"; message: string };
+  newId: () => string;
+  settings: PlaybackSettings;
+  /** 位置を続きからとして書く間隔 */
+  tickIntervalMs: number;
+}
+
+export type PlaybackStateListener = (state: PlaybackState, previous: PlaybackState) => void;
+export type PlaybackEventListener = (event: PlaybackEvent, state: PlaybackState) => void;
+
+export interface PlayableWork {
+  id: string;
+  status: Work["status"];
+}
+
+export interface PlaybackFile {
+  path: WorkspacePath;
+  title: string;
+}
+
+export interface PlaybackService {
+  getState: () => PlaybackState;
+  subscribe: (listener: PlaybackStateListener) => () => void;
+  subscribeEvents: (listener: PlaybackEventListener) => () => void;
+  /** 状態機械へ入力を積む。画面からはメソッドを使う */
+  dispatch: (input: PlaybackInput) => void;
+  /** 準備を済ませ、作品まるごとでキューを置き換えて鳴らす。準備に失敗したら reject する */
+  playWork: (work: PlayableWork, start: WholeWorkStart) => Promise<void>;
+  /** 作品ページのトラック行。同じまとまりにあればそこへ移り、無ければ作品まるごとで置き換える */
+  playTrackRow: (work: PlayableWork, trackId: string) => Promise<void>;
+  playFiles: (files: readonly PlaybackFile[], startIndex: number) => void;
+  enqueue: (entries: readonly QueueEntry[], at: "next" | "end") => void;
+  jumpTo: (entryId: EntryId) => void;
+  move: (entryIds: readonly EntryId[], beforeId: EntryId | null) => void;
+  remove: (entryIds: readonly EntryId[]) => void;
+  play: () => void;
+  pause: () => void;
+  togglePlay: () => void;
+  stop: () => void;
+  next: () => void;
+  previous: () => void;
+  seek: (positionSec: number) => void;
+  seekRelative: (deltaSec: number) => void;
+  setVolume: (volume: number) => void;
+  setPlaybackRate: (playbackRate: number) => void;
+  setChannelSwap: (enabled: boolean) => void;
+  setRepeat: (repeat: RepeatMode) => void;
+  /** positionSec を省くと今の位置 */
+  setAbPoint: (point: "a" | "b", positionSec?: number) => void;
+  clearAb: () => void;
+  retry: () => void;
+  dismissError: () => void;
+  /** engine の今の位置を取り込んでから、続きからを書く出来事を出す */
+  flush: (reason: "flush" | "pagehide") => void;
+  /** 聞き手が出来事から始めた書き込みを待てるようにする。戻り値で外す */
+  registerDrain: (drain: () => Promise<void>) => () => void;
+  /** 今の位置を続きからとして書き、それまでの記録が届くのを待つ */
+  flushRecords: () => Promise<void>;
+  destroy: () => void;
+}
+
+export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackService {
+  let state = initialPlaybackState(deps.settings);
+  const stateListeners = new Set<PlaybackStateListener>();
+  const eventListeners = new Set<PlaybackEventListener>();
+  const drains = new Set<() => Promise<void>>();
+  const inbox: PlaybackInput[] = [];
+  let draining = false;
+  let engine: AudioEngine | null = null;
+  let loadCleanup: (() => void) | null = null;
+  let tickTimer: ReturnType<typeof setInterval> | null = null;
+  const playRequests = createPlayRequestGuard();
+
+  function ensureEngine(): AudioEngine {
+    if (engine) return engine;
+    const created = deps.createEngine(
+      {
+        onPlay: () => dispatch({ type: "audioPlaying" }),
+        onPause: () => dispatch({ type: "audioPaused" }),
+        onReady: () => dispatch({ type: "audioReady" }),
+        onTimeUpdate: (audioSec) => dispatch({ type: "audioTimeChanged", audioSec }),
+        onDurationChange: (durationSec) => dispatch({ type: "audioDurationChanged", durationSec }),
+        onEnded: () => dispatch({ type: "audioEnded" }),
+        onError: (error) => dispatch({ type: "audioFailed", error }),
+      },
+      state.settings,
+    );
+    engine = created;
+    return created;
+  }
+
+  function load(command: Extract<EngineCommand, { type: "load" }>) {
+    const target = ensureEngine();
+    if (command.reusesAsset) {
+      target.seek(command.audioSec);
+      if (command.autoplay) target.play();
+      else target.pause();
+      return;
+    }
+    loadCleanup?.();
+    loadCleanup = target.load(deps.audioUrlOf(command.track), {
+      playbackRate: command.playbackRate,
+      pendingSeekSec: command.audioSec > 0 ? command.audioSec : undefined,
+      autoplay: command.autoplay,
+    });
+  }
+
+  function prepare(workId: string, requestId: number) {
+    deps.prepareWork(workId).then(
+      (work) => dispatch({ type: "workPrepared", requestId, work }),
+      (error: unknown) =>
+        dispatch({
+          type: "workPrepareFailed",
+          requestId,
+          workId,
+          ...deps.classifyPrepareError(error),
+        }),
+    );
+  }
+
+  function execute(command: PlaybackCommand) {
+    switch (command.type) {
+      case "load":
+        return load(command);
+      case "prepareWork":
+        return prepare(command.workId, command.requestId);
+      case "play":
+        return engine?.play();
+      case "pause":
+        return engine?.pause();
+      case "seek":
+        return engine?.seek(command.audioSec);
+      case "setVolume":
+        return engine?.setVolume(command.volume);
+      case "setPlaybackRate":
+        return engine?.setPlaybackRate(command.playbackRate);
+      case "setChannelSwap":
+        return engine?.setChannelSwap(command.enabled);
+    }
+  }
+
+  function updateTicker() {
+    const playing = state.status === "playing";
+    if (playing && tickTimer === null) {
+      tickTimer = setInterval(() => dispatch({ type: "tick" }), deps.tickIntervalMs);
+    } else if (!playing && tickTimer !== null) {
+      clearInterval(tickTimer);
+      tickTimer = null;
+    }
+  }
+
+  function dispatch(input: PlaybackInput) {
+    inbox.push(input);
+    if (draining) return;
+    draining = true;
+    try {
+      for (let next = inbox.shift(); next; next = inbox.shift()) {
+        const previous = state;
+        const result = transition(previous, next);
+        state = result.state;
+        for (const command of result.commands) execute(command);
+        if (state !== previous) {
+          updateTicker();
+          for (const listener of stateListeners) listener(state, previous);
+        }
+        for (const event of result.events) {
+          for (const listener of eventListeners) listener(event, state);
+        }
+      }
+    } finally {
+      draining = false;
+    }
+  }
+
+  function syncPosition() {
+    if (!engine || !loadedSlotOf(state)) return;
+    dispatch({ type: "audioTimeChanged", audioSec: engine.getCurrentTime() });
+  }
+
+  function flush(reason: "flush" | "pagehide") {
+    syncPosition();
+    dispatch({ type: "flush", reason });
+  }
+
+  async function playWork(work: PlayableWork, start: WholeWorkStart): Promise<void> {
+    if (work.status !== "ok") return;
+    const token = playRequests.next();
+    const prepared = await deps.prepareWork(work.id);
+    if (!playRequests.isCurrent(token)) return;
+    const plan = planWholeWork(prepared, start, {
+      groupId: deps.newId(),
+      via: start.kind === "resume" ? "resume" : "work",
+      newId: deps.newId,
+    });
+    if (!plan) return;
+    dispatch({ type: "replace", ...plan, works: [prepared] });
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      stateListeners.add(listener);
+      return () => stateListeners.delete(listener);
+    },
+    subscribeEvents(listener) {
+      eventListeners.add(listener);
+      return () => eventListeners.delete(listener);
+    },
+    dispatch,
+    playWork,
+    async playTrackRow(work, trackId) {
+      const target = trackRowTarget(state.queue, work.id, trackId);
+      if (target === null) return playWork(work, { kind: "track", trackId });
+      playRequests.invalidate();
+      dispatch({ type: "jump", entryId: target });
+    },
+    playFiles(files, startIndex) {
+      const plan = planFiles(files, startIndex, deps.newId);
+      if (!plan) return;
+      playRequests.invalidate();
+      dispatch({ type: "replace", ...plan });
+    },
+    enqueue: (entries, at) => dispatch({ type: "insert", entries, at }),
+    jumpTo(entryId) {
+      playRequests.invalidate();
+      dispatch({ type: "jump", entryId });
+    },
+    move: (entryIds, beforeId) => dispatch({ type: "move", entryIds, beforeId }),
+    remove: (entryIds) => dispatch({ type: "remove", entryIds }),
+    play: () => dispatch({ type: "play" }),
+    pause: () => dispatch({ type: "pause" }),
+    togglePlay: () => dispatch({ type: "toggle" }),
+    stop() {
+      playRequests.invalidate();
+      syncPosition();
+      dispatch({ type: "stop" });
+    },
+    next: () => dispatch({ type: "next" }),
+    previous() {
+      syncPosition();
+      dispatch({ type: "previous" });
+    },
+    seek: (positionSec) => dispatch({ type: "seek", positionSec }),
+    seekRelative(deltaSec) {
+      syncPosition();
+      dispatch({ type: "seek", positionSec: state.positionSec + deltaSec });
+    },
+    setVolume: (volume) => dispatch({ type: "setVolume", volume }),
+    setPlaybackRate: (playbackRate) => dispatch({ type: "setPlaybackRate", playbackRate }),
+    setChannelSwap: (enabled) => dispatch({ type: "setChannelSwap", enabled }),
+    setRepeat: (repeat) => dispatch({ type: "setRepeat", repeat }),
+    setAbPoint(point, positionSec) {
+      if (positionSec === undefined) syncPosition();
+      dispatch({ type: "setAbPoint", point, positionSec: positionSec ?? state.positionSec });
+    },
+    clearAb: () => dispatch({ type: "clearAb" }),
+    retry: () => dispatch({ type: "retry" }),
+    dismissError: () => dispatch({ type: "dismissError" }),
+    flush,
+    registerDrain(drain) {
+      drains.add(drain);
+      return () => drains.delete(drain);
+    },
+    async flushRecords() {
+      flush("flush");
+      await Promise.all([...drains].map((drain) => drain()));
+    },
+    destroy() {
+      if (tickTimer !== null) clearInterval(tickTimer);
+      tickTimer = null;
+      loadCleanup?.();
+      loadCleanup = null;
+      engine?.destroy();
+      engine = null;
+      stateListeners.clear();
+      eventListeners.clear();
+    },
+  };
+}

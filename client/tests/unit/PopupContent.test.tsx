@@ -11,36 +11,16 @@ import {
 } from "../../src/entities/player/model/atoms";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { PlayerState } from "../../src/features/player/model/usePlayerState";
-import type { Track } from "../../src/entities/work/model";
 import { buildWorkListItem } from "../helpers/builders";
 
 const work = buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 });
-
-const track: Track = {
-  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-  title: "Track 1",
-  file: "audio/track-1.wav",
-};
-
-const track2: Track = {
-  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  title: "Track 2",
-  file: "audio/track-2.wav",
-};
-
-const track3: Track = {
-  id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-  title: "Track 3",
-  file: "audio/track-3.wav",
-};
 
 function buildState(overrides: Partial<PlayerState> = {}): PlayerState {
   return {
     ...PLAYER_CORE_INITIAL,
     isPlaying: false,
     isFilePlayback: true,
-    tracks: [track],
-    currentTrackIndex: 0,
+    currentTrack: { workId: null, trackId: null, title: "Track 1", file: "audio/track-1.wav" },
     volume: 50,
     ...overrides,
   };
@@ -59,7 +39,7 @@ function renderPopup(
     onSeek: vi.fn(),
     onSeekRelative: vi.fn(),
     onSetVolume: vi.fn(),
-    onSetLoop: vi.fn(),
+    onSetRepeat: vi.fn(),
     onSetChannelSwap: vi.fn(),
     onSetABPoint: vi.fn(),
     onClearABRepeat: vi.fn(),
@@ -100,23 +80,27 @@ describe("PopupContent", () => {
   });
 
   it("前後トラックボタンでonPrev/onNextを呼ぶ", () => {
-    const handlers = renderPopup({ tracks: [track, track2, track3], currentTrackIndex: 1 });
+    const handlers = renderPopup({ hasPrevious: true, hasNext: true });
     fireEvent.click(screen.getByRole("button", { name: "前のトラック" }));
     fireEvent.click(screen.getByRole("button", { name: "次のトラック" }));
     expect(handlers.onPrev).toHaveBeenCalledTimes(1);
     expect(handlers.onNext).toHaveBeenCalledTimes(1);
   });
 
-  it("先頭/末尾トラックでは前後ボタンが無効になる", () => {
-    renderPopup({ tracks: [track, track2, track3], currentTrackIndex: 0 });
+  it("前後の項目がなければ前後ボタンが無効になる", () => {
+    renderPopup({ hasPrevious: false, hasNext: true });
     expect(screen.getByRole("button", { name: "前のトラック" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "次のトラック" })).not.toBeDisabled();
   });
 
-  it("ループボタンでonSetLoopをトグルする", () => {
-    const handlers = renderPopup({ loop: false });
-    fireEvent.click(screen.getByRole("button", { name: "ループ" }));
-    expect(handlers.onSetLoop).toHaveBeenCalledWith(true);
+  it.each([
+    ["off", "リピート: オフ", "track"],
+    ["track", "リピート: 1トラック", "queue"],
+    ["queue", "リピート: キュー全体", "off"],
+  ] as const)("リピート %s のボタンは次の段へ進める", (repeat, label, next) => {
+    const handlers = renderPopup({ repeat });
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(handlers.onSetRepeat).toHaveBeenCalledWith(next);
   });
 
   it("±10秒ボタンでonSeekRelativeを呼ぶ", () => {
