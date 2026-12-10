@@ -115,16 +115,12 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
   };
 }
 
-let appPlayback: AppPlayback | null = null;
+// 開発中にこのモジュールが評価し直されたら、前の組み立てを畳んで二重に鳴らさない。
+// Vite は境界でない module の dispose を呼ばないので、hot.data に前の組み立てを控える
+(import.meta.hot?.data.appPlayback as AppPlayback | undefined)?.dispose();
 
-/** タブに1つの再生サービス。最初に呼ばれたときに組み立てる */
-export function getAppPlaybackService(): PlaybackService {
-  appPlayback ??= assembleAppPlayback(queryClient, appStore);
-  return appPlayback.service;
-}
+/** タブに1つの再生サービス。描画中に store へ書かないよう、評価したときに組み立てる */
+const appPlayback = assembleAppPlayback(queryClient, appStore);
+if (import.meta.hot) import.meta.hot.data.appPlayback = appPlayback;
 
-// 開発中にこのモジュールが評価し直されたら、前のサービスを畳んで二重に鳴らさない
-import.meta.hot?.dispose(() => {
-  appPlayback?.dispose();
-  appPlayback = null;
-});
+export const appPlaybackService: PlaybackService = appPlayback.service;

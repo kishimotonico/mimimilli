@@ -5,7 +5,7 @@ import DlsiteJobRuntime from "../features/dlsite/ui/DlsiteJobRuntime";
 import ScanRuntime from "../features/scan/ui/ScanRuntime";
 import NavigationHistorySync from "../features/navigation/ui/NavigationHistorySync";
 import { PlaybackServiceProvider } from "../entities/player/model/PlaybackServiceProvider";
-import { getAppPlaybackService } from "./model/appPlayback";
+import { appPlaybackService } from "./model/appPlayback";
 import { appStore } from "./model/appStore";
 import { queryClient } from "./model/queryClient";
 import { useRootReconfiguringApiErrorHandler } from "./model/useRootReconfiguringApiErrorHandler";
@@ -44,7 +44,7 @@ export default function Providers({ children }: ProvidersProps) {
     <QueryClientProvider client={queryClient}>
       <JotaiProvider store={appStore}>
         <NavigationHistorySync />
-        <PlaybackServiceProvider service={getAppPlaybackService()}>
+        <PlaybackServiceProvider service={appPlaybackService}>
           <ScanRuntime />
           <DlsiteJobRuntime />
           {children}
