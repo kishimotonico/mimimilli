@@ -151,6 +151,7 @@ smokeテストの注意:
 - `playbackRecorder.ts`: 出来事の聞き手で、記録を1本の列で順に server へ送る。pagehide の続きからだけは列に積まず `keepalive` の fetch ですぐ送る（送信中だった5秒ごとの書き込みが後から着くと、最大5秒古い位置が残ることがある。まれなので受け入れている）
 - `playbackMediaSession.ts`: OS のメディアキー・通知（Media Session API）を出来事の聞き手として設定する。前へ・次へはサービスの `previous` / `next` を呼ぶ
 - `app/model/appPlayback.ts`: サービスの組み立て（app 層）。engine・準備 API とキャッシュ更新・記録係・MediaSession・設定の保存・atom への写し・作品の変更の監視・pagehide をつなぐ。モジュールを評価したときに1つだけ作る（描画中に作らないので、StrictMode でも二重にならず、描画中に store へ書かない）。開発中に評価し直されたら、`import.meta.hot.data` に控えた前の組み立てを畳む（続きからを書き、購読・listener を外し、音を止める。Vite は境界でない module の `hot.dispose` を呼ばないため）。Jotai の store は player と関係ない `app/model/appStore.ts` に置き、評価し直しで UI の状態が消えないようにする。記録の書き込みとキャッシュ反映、MediaSession のメタデータは `app/model/playbackRecords.ts`。root 再設定の前は `flushRecords` のあと `stop` する
+- `playQueueStorage.ts`: キューの保存係（聞き手）と読み込み。sessionStorage の `mimimilli:playQueueList`（版・列・リピート。変わったときだけ）と `mimimilli:playQueuePosition`（現在位置の ID・秒・保存日時。再生中の秒は5秒に1回、一時停止・項目の移動・pagehide は即座）。起動時に zod で検査して `service.restore` で一時停止に戻し、形が合わなければ両キーを捨てる。復元は記録を書かない
 - `app/model/bindPlayerAtoms.ts` と `playerCoreProjection.ts`: サービスの状態を表示の atom へ写す唯一の場所。作品の表示は詳細キャッシュから引く
 - `atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。位置だけの更新では差し替えない）と、そこからの派生（`playingWorkIdAtom`・`playingTrackIdAtom` ほか）

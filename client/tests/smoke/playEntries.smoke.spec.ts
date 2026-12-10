@@ -80,3 +80,38 @@ test("Files の「このファイルを再生」でファイルが鳴る", async
 
   assertNoErrors(tracker);
 });
+
+test("再読み込みすると同じ項目・同じ秒で一時停止の状態に戻り、再生を押すとそこから鳴る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page, { clearStorageOnce: true });
+  const { variantId, tracks } = await fixtureTracks(page);
+  const saved = await page.request.post(`/api/works/${WORK_ID}/resume`, {
+    data: { variantId, trackId: tracks[2]!.id, offsetSec: 201 },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.getByText(WORK_TITLE, { exact: false }).click();
+  await page.locator(".mle-prv").getByRole("button", { name: "続きから再生" }).click();
+  await expect(barTrack(page)).toHaveText(tracks[2]!.title);
+  const seek = page.getByRole("slider", { name: "再生位置" });
+  const seekSec = async () => Number(await seek.getAttribute("aria-valuenow"));
+  await expect.poll(seekSec).toBeGreaterThanOrEqual(201);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(barTrack(page)).toHaveText(tracks[2]!.title, { timeout: 20_000 });
+  const bar = page.locator(".mle-bar1");
+  await expect(bar.getByRole("button", { name: "再生", exact: true })).toBeVisible();
+  const storedSec = await page.evaluate(
+    () => JSON.parse(sessionStorage.getItem("mimimilli:playQueuePosition") ?? "{}").positionSec,
+  );
+  expect(storedSec).toBeGreaterThanOrEqual(201);
+  expect(storedSec).toBeLessThan(231);
+
+  await bar.getByRole("button", { name: "再生", exact: true }).click();
+  await expect(bar.getByRole("button", { name: "一時停止" })).toBeVisible();
+  await expect(barTrack(page)).toHaveText(tracks[2]!.title);
+  expect(await seekSec()).toBeGreaterThanOrEqual(201);
+
+  assertNoErrors(tracker);
+});
