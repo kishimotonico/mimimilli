@@ -208,11 +208,11 @@ describe("再生開始時の投影反映", () => {
     const queryClient = seededClient();
     const prepared = makeWork({ title: "投影後" });
 
-    await updateCachesAfterPlaybackPrepared(queryClient, prepared);
+    updateCachesAfterPlaybackPrepared(queryClient, prepared);
 
     expect(queryClient.getQueryData(KEYS.detail1)).toEqual(prepared);
-    // 件数だけを取り直し、定義の一覧と開いている一覧の並びは動かさない（ADR-0040）
-    expect(invalidatedKeys(queryClient)).toEqual(["smartFolderCounts"]);
+    // 件数だけを取り直し（待たない）、定義の一覧と開いている一覧の並びは動かさない（ADR-0040）
+    await vi.waitFor(() => expect(invalidatedKeys(queryClient)).toEqual(["smartFolderCounts"]));
   });
 });
 

@@ -107,12 +107,10 @@ export function updateCachesAfterSourceEditFailure(
   return invalidateWorkDetail(queryClient, workId);
 }
 
-export async function updateCachesAfterPlaybackPrepared(
-  queryClient: QueryClient,
-  work: Work,
-): Promise<void> {
+/** 再生の準備は作品の境目ごとに走るので、件数の取り直しは待たない */
+export function updateCachesAfterPlaybackPrepared(queryClient: QueryClient, work: Work): void {
   queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), work);
-  await invalidateSmartFolderCounts(queryClient);
+  void invalidateSmartFolderCounts(queryClient);
 }
 
 /** excludedListKey は画面が apply で揃え済みの一覧。その key だけ無効化しない。
