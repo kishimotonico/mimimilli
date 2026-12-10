@@ -93,7 +93,7 @@ smokeテストの注意:
 | `settings.ts`            | 設定の取得                                                                                                                                                                        |
 | `rootReconfiguration.ts` | ルートフォルダーの再設定ワークフロー（[ADR-0029](adr/0029-root-reconfiguration-workflow.md)）                                                                                     |
 | `scan.ts`                | スキャンジョブ（開始・取得・キャンセル・SSE）、候補プール・除外・登録、診断                                                                                                       |
-| `works.ts`               | 作品の登録・正本編集・タグ編集・しおり・再生準備・resume・登録解除、`/tags`、`/export`                                                                                            |
+| `works.ts`               | 作品の登録・正本編集・タグ編集・しおり・再生準備・resume・聴了（`POST /works/:id/completion`）・登録解除、`/tags`、`/export`                                                      |
 | `dlsite.ts`              | DLsite の取得・適用・取得ジョブ（SSE）（[dlsite.md](dlsite.md)）                                                                                                                  |
 | `tagPrefixes.ts`         | prefix 定義の一覧・追加・変更・削除・並び替え・候補                                                                                                                               |
 | `smartFolders.ts`        | スマートフォルダーの作成（既定から追加・削除の取り消しを含む）・部分更新・削除・並び替え、作品一覧、件数、グループの値一覧（[ADR-0040](adr/0040-smart-folder-condition-tree.md)） |
@@ -150,18 +150,20 @@ smokeテストの注意:
 - `playbackService.ts`: 芯を駆動する React 非依存のサービス（タブに1つ）。入力は1本の列に積み、処理中に来た入力は今の入力を終えてから順に処理する（入れ子の dispatch をしない）。コマンドや聞き手の1つが例外を出しても `reportError` して残りを流す。生の入力は公開せず、画面はメソッドだけを呼ぶ。engine は最初の読み込みで作る。鳴らしている間は5秒ごとに続きからの出来事を出す。`playWork`（準備してから作品まるごとで置き換える。後から押した要求だけを通す `playRequestGuard`）・`playTrackRow`・`playFiles`・`flush` / `flushRecords`（今の位置を書き、聞き手の書き込みが終わるまで待つ）ほか
 - `playbackRecorder.ts`: 出来事の聞き手で、記録を1本の列で順に server へ送る。pagehide の続きからだけは列に積まず `keepalive` の fetch ですぐ送る（送信中だった5秒ごとの書き込みが後から着くと、最大5秒古い位置が残ることがある。まれなので受け入れている）
 - `playbackMediaSession.ts`: OS のメディアキー・通知（Media Session API）を出来事の聞き手として設定する。前へ・次へはサービスの `previous` / `next` を呼ぶ
-- `app/model/appPlayback.ts`: サービスの組み立て（app 層）。engine・準備 API とキャッシュ更新・記録係・MediaSession・設定の保存・atom への写し・作品の変更の監視・pagehide をつなぐ。モジュールを評価したときに1つだけ作る（描画中に作らないので、StrictMode でも二重にならず、描画中に store へ書かない）。開発中に評価し直されたら、`import.meta.hot.data` に控えた前の組み立てを畳む（続きからを書き、購読・listener を外し、音を止める。Vite は境界でない module の `hot.dispose` を呼ばないため）。Jotai の store は player と関係ない `app/model/appStore.ts` に置き、評価し直しで UI の状態が消えないようにする。記録の書き込みとキャッシュ反映、MediaSession のメタデータは `app/model/playbackRecords.ts`。root 再設定の前は `flushRecords` のあと `stop` する
+- `app/model/appPlayback.ts`: サービスの組み立て（app 層）。engine・準備 API とキャッシュ更新・記録係・MediaSession・設定の保存・atom への写し・作品の変更の監視・pagehide をつなぐ。モジュールを評価したときに1つだけ作る（描画中に作らないので、StrictMode でも二重にならず、描画中に store へ書かない）。開発中に評価し直されたら、`import.meta.hot.data` に控えた前の組み立てを畳む（続きからを書き、購読・listener を外し、音を止める。Vite は境界でない module の `hot.dispose` を呼ばないため）。Jotai の store は player と関係ない `app/model/appStore.ts` に置き、評価し直しで UI の状態が消えないようにする。記録の書き込みとキャッシュ反映、MediaSession のメタデータは `app/model/playbackRecords.ts`。root 再設定の前は `flushRecords` のあと `reset`（キューを空にし、前のキューの控えと取得待ちの追加も捨てる）する
 - `playQueueStorage.ts`: キューの保存係（聞き手）と読み込み。sessionStorage の `mimimilli:playQueueList`（版・列・リピート。変わったときだけ）と `mimimilli:playQueuePosition`（現在位置の ID・秒・保存日時。再生中の秒は5秒に1回、一時停止・項目の移動・pagehide は即座）。起動時に zod で検査して `service.restore` で一時停止に戻し、形が合わなければ両キーを捨てる。復元は記録を書かない
-- `app/model/bindPlayerAtoms.ts` と `playerCoreProjection.ts`: サービスの状態を表示の atom へ写す唯一の場所。詳細キャッシュには依らず、項目の ID・label の控え・前後へ移れるか（`nowPlaying.ts` の `selectNavigation`、1か所）・次の項目の作品だけを写す
+- 一覧からのキューへの追加: `enqueueWorks`（作品まるごと）・`enqueueTrack`（トラック1つ）。作品の詳細を取ってから展開し（同時4件、1件15秒まで）、`enqueueInOrder` の列で押した順に入れる
+- `app/model/bindPlayerAtoms.ts` と `playerCoreProjection.ts`・`playerQueueProjection.ts`: サービスの状態を表示の atom へ写す唯一の場所。`playerQueueAtom` はキューの一覧用（列・現在位置・準備の結果・前のキューに戻せるか。位置の更新では変わらない）。詳細キャッシュには依らず、項目の ID・label の控え・前後へ移れるか（`nowPlaying.ts` の `selectNavigation`、1か所）・次の項目の作品だけを写す
 - `nowPlaying.ts`: 「いま再生中」の selector（`selectNowPlaying`）。項目の控えに、詳細キャッシュ（`["work", id]`）から引いた作品・トラックを重ねる。キャッシュに無い間は label。React は `features/player/model/useNowPlaying.ts`（キャッシュに無いときだけ取りに行き、今の項目と次の項目の作品だけを先に入れる）、MediaSession は `describeEntry` が queryClient から読む。作品のコピーは atom に持たない
 - `atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。位置だけの更新では差し替えない）と、そこからの派生（`playingWorkIdAtom`・`playingTrackIdAtom` ほか）
   - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
 - `PlaybackServiceProvider.tsx`: React からサービスを取る `usePlaybackService()`
-- `usePlayWork.ts`: 作品を鳴らし始める画面の入口（`playWork` / `resumeWork` / `playTrack`）。準備に失敗したらトーストを出す（root 再設定中のエラーは除く）
+- `usePlayWork.ts`: 作品を鳴らし始める画面の入口（`playWork` / `resumeWork` / `playTrack` / `enqueueWorks` / `enqueueTrack`）。準備に失敗したらトーストを出す（root 再設定中のエラーは除く）
 - `playerPlaybackPrefs.ts`: 音量・再生速度・左右の入れ替えを localStorage に保存する
 - `audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended/ready（メタデータ読み込みと初回シーク後）コールバック。終端由来の pause は通知せず ended に一本化する
 - `features/player/model/usePlaybackToasts.ts`: 読み込めずに飛ばしたトラックと、再生できない項目を飛ばしたことのトースト。`<PlayerRuntime />` がショートカットと一緒に持つ
+- キューのパネル: model は `features/player/model/queuePanel.ts`（開閉・Q・フォーカス）・`queueList.ts`（見出しのまとまり）・`queueEntryView.ts`（行の表示と灰色の理由）・`useQueuePanelDismiss.ts`（外側クリックと Esc）、見た目は `features/player/ui/queue/`（見た目は design-system.md）
 - `features/player/model/playerPresentationAtoms.ts`: プレイヤーの表示状態（localStorage 永続）。`playerUiModeAtom`（bar⇄popup）
 - 集中モードの間は `AppShell` が TopBar/AddressBar/サイドバー/本文と、バー・ポップアップ（`PlayerDock`）を inert 化し、フォーカスを集中モードの面へ移す。閉じたら開いたボタンへ戻す（Esc は集中モードだけを閉じる）
 - `ui/PlayerDock.tsx`: バー⇄ポップアップの外枠・切替。集中モードの間も描画したまま

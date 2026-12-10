@@ -108,5 +108,5 @@ jq の出力は server が書く形（2字下げ、末尾に改行1つ）と同�
 - 既定の構成を選ぶ規則が1か所になり、client と server で結果が食い違う余地がなくなる
 - ユーザーは更新の前に mimimilli.json を書き換える必要がある。忘れた作品は「メタファイル不正」として見え、黙ってトラックが消えることはない
 - 外部のツールや手で書いた mimimilli.json も、新しいキー名で書くことになる
-- 文書の「プレイリスト」（作品内の構成の意味）は実装のタスクで書き換える。`docs/requirements-v4.md`（3.2 の例、3.4、スキャン、トラックモード、レジュームの節）と `docs/HANDOFF.md` は、作品内の構成を「バージョン」、キーを `variants`・`defaultVariantId` にする。requirements-v4 の将来機能にある作品横断の「プレイリスト」はそのまま残す
+- 文書の「プレイリスト」（作品内の構成の意味）は、`docs/requirements-v4.md`（3.2 の例、3.4、スキャン、トラックモード、レジュームの節）と `docs/HANDOFF.md` で「バージョン」、キーを `variants`・`defaultVariantId` に書き換えた。requirements-v4 の将来機能にある作品横断の「プレイリスト」はそのまま残す
 - この ADR より前の ADR（0008・0017・0032 など）にある `Playlist`・`playlists`・`defaultPlaylistId` は書き換えない。そこでの「Playlist」は、この ADR の variant と読む
