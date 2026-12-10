@@ -92,6 +92,7 @@ smallLibrary("一覧HTTPレスポンスは軽量DTOの許可キーだけを返�
     "cover",
     "dlsite",
     "id",
+    "lastCompletedAt",
     "lastPlayedAt",
     "placementKind",
     "relativePath",
