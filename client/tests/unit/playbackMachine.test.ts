@@ -500,6 +500,21 @@ describe("準備を待つ間と、飛ばした先の位置", () => {
       expect.objectContaining({ type: "load" }),
     ]);
   });
+
+  it("終端で止まったあとに engine を手放すと、再生はトラックの頭から読み込む", () => {
+    const ended = run(
+      initialPlaybackState(),
+      { type: "replace", entries: wholeEntries(1, 1), cursorId: "w1t0", works: [queueWork(1, 1)] },
+      ...READY,
+      { type: "audioTimeChanged", audioSec: 10 },
+      { type: "audioEnded" },
+    ).state;
+    expect(ended.status).toBe("ended");
+    const released = run(ended, { type: "engineReleased" }).state;
+    expect(loads(run(released, { type: "play" }).commands)[0]).toEqual(
+      expect.objectContaining({ audioSec: 0 }),
+    );
+  });
 });
 
 describe("キューの編集と再生", () => {

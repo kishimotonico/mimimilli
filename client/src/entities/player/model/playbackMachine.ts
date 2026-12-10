@@ -845,6 +845,7 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
         ...state,
         slot: EMPTY_SLOT,
         status: isActiveStatus(state.status) ? "paused" : state.status,
+        positionSec: state.slot.trackEnded ? 0 : state.positionSec,
       };
     case "workPrepared": {
       const current = state.preparations[input.work.id];
