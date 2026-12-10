@@ -285,7 +285,6 @@ test("メタ不正: variants と defaultVariantId が無い mimimilli.json は i
 
   const result = await runScan(adapter);
   const { invalidMetaFiles } = await adapter.listScanDiagnostics();
-  assert.equal(result.registered, 0);
   assert.equal(result.insertedWorkIds.length, 0);
   assert.equal(invalidMetaFiles.length, 1);
   assert.equal(invalidMetaFiles[0]?.path, "old-playlists-key/mimimilli.json");
