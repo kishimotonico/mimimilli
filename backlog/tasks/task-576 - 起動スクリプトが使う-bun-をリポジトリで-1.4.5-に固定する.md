@@ -1,10 +1,10 @@
 ---
 id: TASK-576
 title: 起動スクリプトが使う bun をリポジトリで 1.4.5 に固定する
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-08 19:18'
-updated_date: '2026-12-09 07:21'
+updated_date: '2026-12-10 15:05'
 labels:
   - server
   - tooling
@@ -21,13 +21,17 @@ ordinal: 744000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 PATH の bun が 1.4.5 より古い環境でも、ルートの pnpm スクリプト（dev:real・start・db）で起動したプロセスが bun 1.4.5 で動く
-- [ ] #2 そのサーバーで、フィクスチャではない一時のデータルートを使ってスキャンが最後まで通り、終了時に database is locked が出ない
-- [ ] #3 pnpm check・pnpm test が通る
+- [x] #1 PATH の bun が 1.4.5 より古い環境でも、ルートの pnpm スクリプト（dev:real・start・db）で起動したプロセスが bun 1.4.5 で動く
+- [x] #2 そのサーバーで、フィクスチャではない一時のデータルートを使ってスキャンが最後まで通り、終了時に database is locked が出ない
+- [x] #3 pnpm check・pnpm test が通る
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-09: smoke の fixture（client/tests/smoke/fixtures.ts）も、Bun サーバーを素の bun で起動している。ここもリポジトリの bun 1.4.5 を使うようにする。
+
+2026-12-09 実装担当: bun と @types/bun を pnpm-workspace.yaml の catalog（1.4.5）へ集約し、bun はルート devDependencies、server は @types/bun のみ。前後比較: PATH の bun 1.3.14 で起動 → root-reconfiguration が database is locked で failed、終了時にも database is locked。pnpm --filter @mimimilli/server start と run-server-watch.mjs（dev:real の実体）では exe が node_modules/.pnpm/bun@1.4.5/.../bun.exe、再設定・スキャン完了、終了時 locked 0件。pnpm exec / --filter server exec / dev-real.mjs 経由の bun --version も 1.4.5。smoke fixture は pnpm 経由で PATH 先頭がルート .bin になるため変更不要（playwright を pnpm 抜きで直接叩くと PATH の bun）。CI の setup-bun は未変更。
+
+2026-12-09: ci.yml の setup-bun を3ジョブから外した（c480e922）。smoke の saveSearch は fixture の Bun サーバーが bun@1.4.5 で動くことを /proc/<pid>/exe で確認（9件中8件通過、1件は warmUp 90秒超過）。pnpm check 通過、pnpm test は server 1586 pass / client 2257 pass。
 <!-- SECTION:NOTES:END -->

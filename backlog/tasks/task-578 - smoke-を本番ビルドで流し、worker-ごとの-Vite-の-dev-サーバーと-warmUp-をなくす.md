@@ -4,6 +4,7 @@ title: smoke を本番ビルドで流し、worker ごとの Vite の dev サー�
 status: To Do
 assignee: []
 created_date: '2026-12-09 07:21'
+updated_date: '2026-12-09 08:29'
 labels:
   - client
   - test
@@ -28,3 +29,9 @@ ordinal: 745000
 - [ ] #4 smoke で StrictMode と DEV 限定の検査が効かなくなることと、その扱いが ADR に残っている
 - [ ] #5 pnpm check・pnpm test・pnpm test:smoke が通る
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-09: TASK-579 の実機確認（load 約12の時間帯）で、全件 smoke の2回目に chipEditor.smoke.spec.ts:58（最近使った値は閉じたときに記録され、再読み込みしても残る）・library.smoke.spec.ts:575（作品ページの広い幅と狭い幅のレイアウト）・library.smoke.spec.ts:700（DLsite のポップオーバーから確認ダイアログ）が落ち、再実行では通った。trace は残っておらず原因は未調査。比べる計測で同じ spec が落ちたら、環境由来と決めつけずに trace で分類する。同じ時間帯に client の単体テストが1件落ちたが、どのテストかは記録されていない。
+<!-- SECTION:NOTES:END -->
