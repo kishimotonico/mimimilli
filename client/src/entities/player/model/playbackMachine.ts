@@ -481,17 +481,20 @@ function onPreparationSettled(state: PlaybackState, out: Out, workId: string): P
     direction: slot.direction,
     returnTo: slot.returnTo,
   });
-  if (moved) return moved;
+  return moved ?? returnFromWaiting(settled, slot) ?? endAt(settled, out);
+}
+
+/** 後ろ向きに移って待っていた項目を諦め、元の項目と秒へ戻って一時停止で待つ。戻り先が無ければ null */
+function returnFromWaiting(state: PlaybackState, slot: WaitingSlot): PlaybackState | null {
   const returnTo = slot.returnTo;
-  if (returnTo && findEntry(state.queue, returnTo.entryId)) {
-    return {
-      ...settled,
-      queue: { ...state.queue, cursorId: returnTo.entryId },
-      status: "paused",
-      positionSec: returnTo.positionSec,
-    };
-  }
-  return endAt(settled, out);
+  if (!returnTo || !findEntry(state.queue, returnTo.entryId)) return null;
+  return {
+    ...state,
+    queue: { ...state.queue, cursorId: returnTo.entryId },
+    slot: EMPTY_SLOT,
+    status: "paused",
+    positionSec: returnTo.positionSec,
+  };
 }
 
 function reduceFailure(state: PlaybackState, out: Out, error: AudioEngineError): PlaybackState {
@@ -787,15 +790,17 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
     }
     case "retry":
       return state.status === "error" ? retry(state, out) : state;
-    case "dismissError":
+    case "dismissError": {
       if (state.status !== "error") return state;
-      return {
+      const dismissed: PlaybackState = {
         ...state,
         status: "paused",
         error: null,
         consecutiveFailures: 0,
-        slot: state.slot.kind === "waiting" ? EMPTY_SLOT : state.slot,
       };
+      if (state.slot.kind !== "waiting") return dismissed;
+      return returnFromWaiting(dismissed, state.slot) ?? { ...dismissed, slot: EMPTY_SLOT };
+    }
     case "tick":
       if (state.status === "playing") checkpoint(state, out, "interval");
       return state;

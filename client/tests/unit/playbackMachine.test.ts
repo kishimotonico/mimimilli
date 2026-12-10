@@ -399,6 +399,30 @@ describe("遅れて届いた準備の結果", () => {
     expect(result.state.queue.cursorId).toBe("w2t0");
     expect(result.state.positionSec).toBe(2);
   });
+
+  it("前へで移った先の準備が通信エラーなら、エラーを閉じると元の項目と秒へ戻る", () => {
+    const entries = [...wholeEntries(1, 1), ...wholeEntries(2, 2)];
+    const failed = run(
+      initialPlaybackState(),
+      { type: "replace", entries, cursorId: "w2t0", works: [queueWork(2, 2)] },
+      ...READY,
+      { type: "audioTimeChanged", audioSec: 2 },
+      { type: "previous" },
+      {
+        type: "workPrepareFailed",
+        requestId: 1,
+        workId: "work-1",
+        reason: "network",
+        message: "offline",
+      },
+    ).state;
+    expect(failed.status).toBe("error");
+    const result = run(failed, { type: "dismissError" });
+    expect(result.state.status).toBe("paused");
+    expect(result.state.queue.cursorId).toBe("w2t0");
+    expect(result.state.positionSec).toBe(2);
+    expect(result.state.slot).toEqual({ kind: "empty" });
+  });
 });
 
 describe("準備を待つ間と、飛ばした先の位置", () => {
