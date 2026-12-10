@@ -4,7 +4,13 @@ import { WorkPane } from "../../src/features/library/ui/WorkPane";
 import { buildWork } from "../helpers/builders";
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn(), playTrack: vi.fn() }),
+  usePlayWork: () => ({
+    playWork: vi.fn(),
+    resumeWork: vi.fn(),
+    playTrack: vi.fn(),
+    enqueueWorks: vi.fn(),
+    enqueueTrack: vi.fn(),
+  }),
 }));
 vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
   usePlaybackService: () => ({ playFiles: vi.fn(), togglePlay: vi.fn() }),

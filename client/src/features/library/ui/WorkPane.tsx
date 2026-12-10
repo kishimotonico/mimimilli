@@ -117,6 +117,7 @@ export function WorkPane({
         resumeTrackId={playback.resumeTrackId}
         resumeOffsetSec={playback.resumeOffsetSec}
         onPlay={playback.playTrack}
+        onEnqueue={playback.enqueueTrack}
       />
       {unregister.dialog}
     </div>

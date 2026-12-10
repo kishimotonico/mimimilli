@@ -17,6 +17,7 @@ function renderButton(props: Partial<React.ComponentProps<typeof WorkPlayButton>
       onPlayFromStart={vi.fn()}
       onResume={vi.fn()}
       onTogglePlay={vi.fn()}
+      onEnqueue={vi.fn()}
       {...props}
     />,
   );
@@ -32,6 +33,7 @@ describe("WorkPlayButton", () => {
       onPlayFromStart: vi.fn(),
       onResume: vi.fn(),
       onTogglePlay: vi.fn(),
+      onEnqueue: vi.fn(),
     };
     const { rerender } = render(<WorkPlayButton {...props} isPlaying={false} />, {
       wrapper: TooltipHostWrapper,
@@ -45,17 +47,26 @@ describe("WorkPlayButton", () => {
     expect(paused).toHaveFocus();
   });
 
-  it("履歴なし・非ロード: 「最初から再生」を主ボタンに出し、▾は省略する", async () => {
+  it("履歴なし・非ロード: 「最初から再生」を主ボタンに出し、▾にはキューへの追加だけを置く", async () => {
     const onPlayFromStart = vi.fn();
+    const onEnqueue = vi.fn();
     const user = userEvent.setup();
-    renderButton({ hasResume: false, isLoaded: false, onPlayFromStart });
+    renderButton({ hasResume: false, isLoaded: false, onPlayFromStart, onEnqueue });
 
     const main = screen.getByRole("button", { name: "最初から再生" });
     expect(screen.getByText("再生")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "再生メニュー" })).toBeNull();
 
     await user.click(main);
     expect(onPlayFromStart).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "再生メニュー" }));
+    expect(screen.queryByRole("menuitem", { name: "最初から再生" })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: "次に再生" }));
+    expect(onEnqueue).toHaveBeenLastCalledWith("next");
+
+    await user.click(screen.getByRole("button", { name: "再生メニュー" }));
+    await user.click(screen.getByRole("menuitem", { name: "末尾に追加" }));
+    expect(onEnqueue).toHaveBeenLastCalledWith("end");
   });
 
   it("履歴あり・非ロード: 「続きから再生」を主ボタンに出し、▾から最初から再生を選べる", async () => {

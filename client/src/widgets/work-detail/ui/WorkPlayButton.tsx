@@ -1,5 +1,5 @@
 // 詳細パネルの再生スプリットボタン。主ボタン1つに再生アクションを集約し、
-// 隣の▾から「最初から再生」を選べる（履歴あり/再生中のときのみ意味を持つ）。
+// 隣の▾から「最初から再生」（履歴あり/再生中のときのみ）と、キューへの追加を選べる。
 
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { Menu } from "@ark-ui/react/menu";
@@ -10,7 +10,11 @@ import {
   MotionMenuTrigger,
   useMotionMenu,
 } from "../../../shared/ui/menu/MotionMenu";
-import { MENU_LABEL_CLASS, menuItemClass } from "../../../shared/ui/menu/menuStyles";
+import {
+  MENU_LABEL_CLASS,
+  MENU_SEPARATOR_CLASS,
+  menuItemClass,
+} from "../../../shared/ui/menu/menuStyles";
 
 interface WorkPlayButtonProps {
   hasResume: boolean;
@@ -26,6 +30,8 @@ interface WorkPlayButtonProps {
   onResume: () => void;
   /** ロード中のトラックの再生/一時停止を切り替える */
   onTogglePlay: () => void;
+  /** 作品まるごとをキューへ入れる */
+  onEnqueue: (at: "next" | "end") => void;
 }
 
 interface MainAction {
@@ -52,13 +58,14 @@ function getMainAction(props: WorkPlayButtonProps): MainAction {
 }
 
 export function WorkPlayButton(props: WorkPlayButtonProps) {
-  const { isPlayable, isLoaded, hasResume, resumeTime, onPlayFromStart } = props;
+  const { isPlayable, isLoaded, hasResume, resumeTime, onPlayFromStart, onEnqueue } = props;
   const main = getMainAction(props);
   const MainIcon = main.icon;
   // ▾は「最初から再生」が主ボタンと別の意味を持つときだけ出す。ロード中（再生/一時停止）
   // か、非ロードで履歴ありのときは主ボタンが「続きから」/トグルなので▾に意味がある。
   // 非ロードで履歴なしは主ボタン自体が既に「最初から再生」なので▾は省略する。
-  const showMenuTrigger = isPlayable && (isLoaded || hasResume);
+  const showFromStart = isLoaded || hasResume;
+  const showMenuTrigger = isPlayable;
   const tooltip = isLoaded
     ? main.label === main.text
       ? null
@@ -81,13 +88,27 @@ export function WorkPlayButton(props: WorkPlayButtonProps) {
           <span>{main.text}</span>
         </button>
       </WithTooltip>
-      {showMenuTrigger && <PlayFromStartMenu onPlayFromStart={onPlayFromStart} />}
+      {showMenuTrigger && (
+        <PlayMenu
+          showFromStart={showFromStart}
+          onPlayFromStart={onPlayFromStart}
+          onEnqueue={onEnqueue}
+        />
+      )}
     </div>
   );
 }
 
-/** ▾の「最初から再生」。▾が消えるとき開いた状態を持ち越さないよう、メニューの状態ごとこの部品に閉じる */
-function PlayFromStartMenu({ onPlayFromStart }: { onPlayFromStart: () => void }) {
+/** ▾のメニュー。▾が消えるとき開いた状態を持ち越さないよう、メニューの状態ごとこの部品に閉じる */
+function PlayMenu({
+  showFromStart,
+  onPlayFromStart,
+  onEnqueue,
+}: {
+  showFromStart: boolean;
+  onPlayFromStart: () => void;
+  onEnqueue: (at: "next" | "end") => void;
+}) {
   const menu = useMotionMenu({ positioning: { placement: "bottom-end" } });
   return (
     <MotionMenuRoot handle={menu}>
@@ -97,13 +118,34 @@ function PlayFromStartMenu({ onPlayFromStart }: { onPlayFromStart: () => void })
         </button>
       </MotionMenuTrigger>
       <MenuPopup aria-label="再生メニュー">
+        {showFromStart && (
+          <>
+            <Menu.Item
+              value="play-from-start"
+              valueText="最初から再生"
+              onSelect={onPlayFromStart}
+              className={menuItemClass()}
+            >
+              <span className={MENU_LABEL_CLASS}>最初から再生</span>
+            </Menu.Item>
+            <Menu.Separator className={MENU_SEPARATOR_CLASS} />
+          </>
+        )}
         <Menu.Item
-          value="play-from-start"
-          valueText="最初から再生"
-          onSelect={onPlayFromStart}
+          value="play-next"
+          valueText="次に再生"
+          onSelect={() => onEnqueue("next")}
           className={menuItemClass()}
         >
-          <span className={MENU_LABEL_CLASS}>最初から再生</span>
+          <span className={MENU_LABEL_CLASS}>次に再生</span>
+        </Menu.Item>
+        <Menu.Item
+          value="add-end"
+          valueText="末尾に追加"
+          onSelect={() => onEnqueue("end")}
+          className={menuItemClass()}
+        >
+          <span className={MENU_LABEL_CLASS}>末尾に追加</span>
         </Menu.Item>
       </MenuPopup>
     </MotionMenuRoot>

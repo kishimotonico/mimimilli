@@ -123,6 +123,7 @@ export function WorkPage({
             resumeTrackId={playback.resumeTrackId}
             resumeOffsetSec={playback.resumeOffsetSec}
             onPlay={playback.playTrack}
+            onEnqueue={playback.enqueueTrack}
           />
           <WorkInfoPanel work={work} editor={editor} />
         </div>
@@ -191,6 +192,7 @@ function WorkTrackBand({ work, playback, scrollRoot }: WorkTrackBandProps) {
             onPlayFromStart={playback.playFromStart}
             onResume={playback.resume}
             onTogglePlay={playback.togglePlay}
+            onEnqueue={playback.enqueueWork}
           />
         </div>
       )}

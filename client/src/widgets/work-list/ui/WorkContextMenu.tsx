@@ -15,7 +15,12 @@ import { openWorkInFilesAtom } from "../../../entities/file-system/model/navigat
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
-import { MenuPopup, MotionContextMenu, useMotionMenu } from "../../../shared/ui/menu/MotionMenu";
+import {
+  MenuPopup,
+  MotionContextMenu,
+  MotionSubMenu,
+  useMotionMenu,
+} from "../../../shared/ui/menu/MotionMenu";
 import {
   MENU_COUNT_CLASS,
   MENU_LABEL_CLASS,
@@ -68,7 +73,7 @@ function DesktopWorkContextMenu({
   const selectionApi = useWorkSelection();
   const latest = useLatest({ selectionApi });
   const bulk = useWorkBulkActions();
-  const { playWork } = usePlayWork();
+  const { playWork, enqueueWorks } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const [target, setTarget] = useState<MenuTarget>({ kind: "background" });
@@ -107,6 +112,19 @@ function DesktopWorkContextMenu({
     if (open && targetGone) closeAndReturn();
   }, [open, targetGone, closeAndReturn]);
 
+  const enqueueTargets = (at: "next" | "end") => {
+    const chosen = new Set(targetIds);
+    const order = workIds.data?.ids;
+    const ordered = order
+      ? order.filter((id) => chosen.has(id))
+      : works.filter((work) => chosen.has(work.id)).map((work) => work.id);
+    const statusOf = new Map(works.map((work) => [work.id, work.status]));
+    void enqueueWorks(
+      ordered.map((id) => ({ id, status: statusOf.get(id) ?? "ok" })),
+      at,
+    );
+  };
+
   const allBookmarked: boolean | null =
     targetIds.length === 1
       ? (singleWork?.bookmarked ?? null)
@@ -135,6 +153,24 @@ function DesktopWorkContextMenu({
                     <span className={MENU_LABEL_CLASS}>再生</span>
                   </Menu.Item>
                 )}
+                <MotionSubMenu label="キューに追加">
+                  <Menu.Item
+                    value="play-next"
+                    valueText="次に再生"
+                    onSelect={() => enqueueTargets("next")}
+                    className={menuItemClass()}
+                  >
+                    <span className={MENU_LABEL_CLASS}>次に再生</span>
+                  </Menu.Item>
+                  <Menu.Item
+                    value="add-end"
+                    valueText="末尾に追加"
+                    onSelect={() => enqueueTargets("end")}
+                    className={menuItemClass()}
+                  >
+                    <span className={MENU_LABEL_CLASS}>末尾に追加</span>
+                  </Menu.Item>
+                </MotionSubMenu>
                 <Menu.Item
                   value="bookmark"
                   valueText="お気に入り"

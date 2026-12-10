@@ -72,6 +72,7 @@ export function WorkHeroCover({ work, playback, size }: WorkHeroCoverProps) {
         onPlayFromStart={playback.playFromStart}
         onResume={playback.resume}
         onTogglePlay={playback.togglePlay}
+        onEnqueue={playback.enqueueWork}
       />
       <AnimatePresence>
         {isLightboxOpen && work.cover && (

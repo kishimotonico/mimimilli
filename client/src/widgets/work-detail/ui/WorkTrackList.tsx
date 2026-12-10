@@ -1,6 +1,16 @@
 import { useRef, useState, type ReactNode } from "react";
 import type { ResolvedTrack } from "@mimimilli/shared";
+import { Menu } from "@ark-ui/react/menu";
 import { I } from "../../../shared/ui/Icon";
+import {
+  MenuPopup,
+  MotionContextMenu,
+  MotionMenuRoot,
+  MotionMenuTrigger,
+  useMotionMenu,
+} from "../../../shared/ui/menu/MotionMenu";
+import { MENU_LABEL_CLASS, menuItemClass } from "../../../shared/ui/menu/menuStyles";
+import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { formatTime } from "../../../shared/lib/format";
 import { formatTrackDuration, trackDurationAriaLabel } from "../../../shared/lib/trackDuration";
 import { cn } from "../../../shared/lib/cn";
@@ -9,6 +19,55 @@ import {
   isGridArrowKey,
   LIST_ARROW_KEYS,
 } from "../../../shared/lib/gridNavigation";
+
+const MORE_TEXT = "その他の操作";
+
+function TrackMenuItems({ onEnqueue }: { onEnqueue: (at: "next" | "end") => void }) {
+  return (
+    <>
+      <Menu.Item
+        value="play-next"
+        valueText="次に再生"
+        onSelect={() => onEnqueue("next")}
+        className={menuItemClass()}
+      >
+        <span className={MENU_LABEL_CLASS}>次に再生</span>
+      </Menu.Item>
+      <Menu.Item
+        value="add-end"
+        valueText="末尾に追加"
+        onSelect={() => onEnqueue("end")}
+        className={menuItemClass()}
+      >
+        <span className={MENU_LABEL_CLASS}>末尾に追加</span>
+      </Menu.Item>
+    </>
+  );
+}
+
+/** トラック行の …。行のボタンの中には置けないので、行の右端に重ねる */
+function TrackMoreMenu({ onEnqueue }: { onEnqueue: (at: "next" | "end") => void }) {
+  const menu = useMotionMenu({ positioning: { placement: "bottom-end" } });
+  return (
+    <MotionMenuRoot handle={menu}>
+      <MotionMenuTrigger>
+        <WithTooltip content={MORE_TEXT}>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={MORE_TEXT}
+            className="mle-icbtn mle-prv__trkmore"
+          >
+            <I.more size={15} />
+          </button>
+        </WithTooltip>
+      </MotionMenuTrigger>
+      <MenuPopup aria-label={MORE_TEXT}>
+        <TrackMenuItems onEnqueue={onEnqueue} />
+      </MenuPopup>
+    </MotionMenuRoot>
+  );
+}
 
 interface WorkTrackListProps {
   tracks: ResolvedTrack[];
@@ -19,6 +78,8 @@ interface WorkTrackListProps {
   resumeTrackId: string | null;
   resumeOffsetSec: number;
   onPlay: (trackId: string) => void;
+  /** 単独のトラックとしてキューへ入れる */
+  onEnqueue: (trackId: string, at: "next" | "end") => void;
   /** 一覧の上に置く見出し。右ペインは区切り線つき、作品ページは貼り付く帯を渡す */
   heading: ReactNode;
 }
@@ -32,6 +93,7 @@ export function WorkTrackList({
   resumeTrackId,
   resumeOffsetSec,
   onPlay,
+  onEnqueue,
   heading,
 }: WorkTrackListProps) {
   // roving tabindexの現在位置。トラックに「選択」概念は無いため、初期値は再生中の
@@ -43,6 +105,8 @@ export function WorkTrackList({
     ),
   );
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const contextMenu = useMotionMenu({ positioning: { placement: "bottom-start", gutter: 2 } });
+  const [contextTrackId, setContextTrackId] = useState<string | null>(null);
 
   if (tracks.length === 0) {
     return (
@@ -56,82 +120,102 @@ export function WorkTrackList({
   return (
     <section className="mle-prv__tracksec">
       {heading}
-      <div className="mle-prv__tracks">
-        {tracks.map((tr, i) => {
-          const isNowPlaying = playingTrackId === tr.id;
-          return (
-            <button
-              type="button"
-              key={tr.id}
-              ref={(el) => {
-                rowRefs.current[i] = el;
-              }}
-              className={cn(
-                "group mle-prv__trk",
-                isNowPlaying && "is-now",
-                hasResume && resumeTrackId === tr.id && "is-resume",
-                !isPlayable && "is-disabled",
-              )}
-              disabled={!isPlayable}
-              tabIndex={i === activeIndex ? 0 : -1}
-              aria-label={`${tr.title}を再生`}
-              // 行全体がトラックの再生操作。右端のアイコンは補助的な視覚ヒントで、
-              // 独立したボタンではない（トラックに「選択」概念は持たせない）。
-              onClick={() => {
-                if (isPlayable) onPlay(tr.id);
-              }}
-              onFocus={() => setActiveIndex(i)}
-              onKeyDown={(event) => {
-                if (!isGridArrowKey(event.key, LIST_ARROW_KEYS)) return;
-                event.preventDefault();
-                const nextIndex = getNextGridIndex(i, event.key, 1, tracks.length);
-                if (nextIndex === i) return;
-                rowRefs.current[nextIndex]?.focus();
-              }}
-            >
-              <span className="num">{String(i + 1).padStart(2, "0")}</span>
-              <span className="name">
-                <span className="title" title={tr.title}>
-                  {tr.title}
-                </span>
-                {hasResume && resumeTrackId === tr.id && (
-                  <span className="resume">再開 {formatTime(resumeOffsetSec) ?? "--:--"}</span>
-                )}
-              </span>
-              <span className="dur" aria-label={trackDurationAriaLabel(tr.durationKind)}>
-                {formatTrackDuration(tr)}
-              </span>
-              <div className="src">
-                {isNowPlaying ? (
-                  <span
-                    className="mle-icbtn inline-flex items-center gap-[1px] text-acc"
-                    aria-hidden="true"
-                  >
-                    {[6, 10, 8].map((height, barIndex) => (
+      <MotionContextMenu
+        handle={contextMenu}
+        resolveTarget={(event) => {
+          const row =
+            event.target instanceof Element ? event.target.closest("[data-track-id]") : null;
+          const id = row?.getAttribute("data-track-id") ?? null;
+          if (id === null || !isPlayable) return false;
+          setContextTrackId(id);
+          return true;
+        }}
+        returnFocusTo={() =>
+          rowRefs.current[tracks.findIndex((t) => t.id === contextTrackId)] ?? null
+        }
+        menu={
+          <MenuPopup aria-label="トラック">
+            <TrackMenuItems
+              onEnqueue={(at) => contextTrackId !== null && onEnqueue(contextTrackId, at)}
+            />
+          </MenuPopup>
+        }
+      >
+        <div className="mle-prv__tracks">
+          {tracks.map((tr, i) => {
+            const isNowPlaying = playingTrackId === tr.id;
+            return (
+              <div key={tr.id} className="group mle-prv__trkrow">
+                <button
+                  type="button"
+                  data-track-id={tr.id}
+                  ref={(el) => {
+                    rowRefs.current[i] = el;
+                  }}
+                  className={cn(
+                    "mle-prv__trk",
+                    isNowPlaying && "is-now",
+                    hasResume && resumeTrackId === tr.id && "is-resume",
+                    !isPlayable && "is-disabled",
+                  )}
+                  disabled={!isPlayable}
+                  tabIndex={i === activeIndex ? 0 : -1}
+                  aria-label={`${tr.title}を再生`}
+                  // 行全体がトラックの再生操作。右端のアイコンは補助的な視覚ヒントで、
+                  // 独立したボタンではない（トラックに「選択」概念は持たせない）。
+                  onClick={() => {
+                    if (isPlayable) onPlay(tr.id);
+                  }}
+                  onFocus={() => setActiveIndex(i)}
+                  onKeyDown={(event) => {
+                    if (!isGridArrowKey(event.key, LIST_ARROW_KEYS)) return;
+                    event.preventDefault();
+                    const nextIndex = getNextGridIndex(i, event.key, 1, tracks.length);
+                    if (nextIndex === i) return;
+                    rowRefs.current[nextIndex]?.focus();
+                  }}
+                >
+                  <span className="num">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="name">
+                    <span className="title" title={tr.title}>
+                      {tr.title}
+                    </span>
+                    {hasResume && resumeTrackId === tr.id && (
+                      <span className="resume">再開 {formatTime(resumeOffsetSec) ?? "--:--"}</span>
+                    )}
+                  </span>
+                  <span className="dur" aria-label={trackDurationAriaLabel(tr.durationKind)}>
+                    {formatTrackDuration(tr)}
+                  </span>
+                  <div className="src">
+                    {isNowPlaying ? (
                       <span
-                        key={height}
-                        className={cn(
-                          "block w-[2px] origin-bottom rounded-[1px] bg-current motion-reduce:animate-none",
-                          isPlaybackActive &&
-                            "motion-safe:animate-[mll-eq-bar_840ms_ease-in-out_infinite]",
-                        )}
-                        style={{ height, animationDelay: `${barIndex * 120}ms` }}
-                      />
-                    ))}
-                  </span>
-                ) : (
-                  <span
-                    className="mle-icbtn opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-                    aria-hidden="true"
-                  >
-                    <I.play size={11} />
-                  </span>
-                )}
+                        className="mle-icbtn inline-flex items-center gap-[1px] text-acc"
+                        aria-hidden="true"
+                      >
+                        {[6, 10, 8].map((height, barIndex) => (
+                          <span
+                            key={height}
+                            className={cn(
+                              "block w-[2px] origin-bottom rounded-[1px] bg-current transition-opacity duration-150 group-focus-within:opacity-0 group-hover:opacity-0 motion-reduce:animate-none",
+                              isPlaybackActive &&
+                                "motion-safe:animate-[mll-eq-bar_840ms_ease-in-out_infinite]",
+                            )}
+                            style={{ height, animationDelay: `${barIndex * 120}ms` }}
+                          />
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="mle-icbtn" aria-hidden="true" />
+                    )}
+                  </div>
+                </button>
+                {isPlayable && <TrackMoreMenu onEnqueue={(at) => onEnqueue(tr.id, at)} />}
               </div>
-            </button>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </MotionContextMenu>
     </section>
   );
 }
