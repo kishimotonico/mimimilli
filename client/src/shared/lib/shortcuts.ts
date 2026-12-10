@@ -22,6 +22,11 @@ export const SHORTCUTS = {
     matches: (e) =>
       e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey,
   },
+  toggleQueue: {
+    keys: ["Q"],
+    matches: (e) =>
+      e.key.toLowerCase() === "q" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey,
+  },
   exitFocusMode: { keys: ["Esc"], matches: (e) => e.key === "Escape" },
   clearSelection: { keys: ["Esc"], matches: (e) => e.key === "Escape" },
 } as const satisfies Record<string, Shortcut>;

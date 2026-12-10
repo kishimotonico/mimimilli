@@ -34,6 +34,7 @@ import {
   LayoutGrid,
   Link2,
   List,
+  ListMusic,
   Maximize,
   Minimize,
   Music,
@@ -274,6 +275,8 @@ export const I = {
   minimize: lucideIcon(Minimize),
   sliders: lucideIcon(SlidersHorizontal),
   lock: lucideIcon(Lock),
+  queue: lucideIcon(ListMusic),
+  disclosure: (p) => <Svg {...p} fill="currentColor" d="M9 6l8 6-8 6z" />,
 } as const satisfies Record<string, IconFC>;
 
 export type IconName = keyof typeof I;

@@ -1,0 +1,423 @@
+/* キューのパネル（.mle-queue*）。画面の右に重ねるドロワーで z-index 33（プレイヤーの上、集中モードの下）。
+   集中モードでは面の中に暗い板（.mle-queue.is-dark）で出す。
+   z-index の割り当ては docs/design-system.md の Overlay/z-index 一覧を参照。 */
+
+.mle-queue {
+  position: fixed;
+  top: 86px;
+  right: 0;
+  bottom: 0;
+  z-index: 33;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper-1);
+  border-left: 1px solid var(--line);
+  box-shadow: var(--shadow-drawer);
+  font-family: var(--font-jp);
+}
+.mle-app.has-docked-bar .mle-queue:not(.is-dark) {
+  bottom: var(--dock-height);
+}
+.mle-queue.is-dark {
+  position: absolute;
+  top: 76px;
+  right: 24px;
+  /* シーク行（62px）の上に 12px あける */
+  bottom: calc(var(--focus-controls-h) + 74px);
+  z-index: 5;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgb(24 20 16 / 0.58);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.5);
+  color: #fff;
+}
+
+/* 一覧の上 */
+.mle-queue__head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 48px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.mle-queue__title {
+  margin-right: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-0);
+  white-space: nowrap;
+}
+.mle-queue__summary {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mle-queue__spacer {
+  flex: 1;
+  min-width: 4px;
+}
+
+.mle-queue__list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 6px 10px;
+}
+.mle-queue__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 64px 0;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.mle-queue__item.is-gap {
+  padding-top: 6px;
+}
+
+/* 見出し（同じ作品が続く塊） */
+.mle-queue__heading {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px 20px minmax(0, 1fr) auto 22px;
+  gap: 6px;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 6px 4px 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.mle-queue__heading:hover {
+  background: var(--paper-2);
+}
+.mle-queue__tri {
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+  transition: rotate 0.12s;
+}
+.mle-queue__heading.is-open .mle-queue__tri {
+  rotate: 90deg;
+}
+.mle-queue__cover {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.mle-queue__cover.is-file {
+  background: var(--cover-none);
+  color: var(--ink-2);
+}
+.mle-queue__heading-text {
+  min-width: 0;
+}
+.mle-queue__heading-name {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mle-queue__heading-name.is-path {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.mle-queue__heading-now {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--acc-ink);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mle-queue__heading-now > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mle-queue__heading-now > em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--acc);
+}
+.mle-queue__count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.mle-queue__heading.has-now:not(.is-open) {
+  background: var(--acc-soft);
+}
+.mle-queue__heading.is-played .mle-queue__heading-name {
+  color: var(--ink-2);
+}
+.mle-queue__heading.is-off .mle-queue__heading-name {
+  color: var(--ink-3);
+}
+.mle-queue__heading.is-off .mle-queue__cover {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+/* 行 */
+.mle-queue__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px 22px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  min-height: 34px;
+  padding: 3px 6px 3px 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.mle-queue__row:hover {
+  background: var(--paper-2);
+}
+.mle-queue__grip {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  color: var(--ink-3);
+  cursor: grab;
+  opacity: 0;
+}
+.mle-queue__row:hover .mle-queue__grip {
+  opacity: 1;
+}
+.mle-queue__num {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+.mle-queue__name {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink-0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mle-queue__tail {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 44px;
+}
+.mle-queue__tail .barwave,
+.mle-queue__heading-now .barwave {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.mle-queue__duration {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+.mle-queue__row .mle-queue__more {
+  display: none;
+}
+.mle-queue__heading .mle-queue__more {
+  opacity: 0;
+}
+.mle-queue__row:hover .mle-queue__more,
+.mle-queue__row:has([aria-expanded="true"]) .mle-queue__more {
+  display: grid;
+}
+.mle-queue__heading:hover .mle-queue__more,
+.mle-queue__heading:has([aria-expanded="true"]) .mle-queue__more {
+  opacity: 1;
+}
+.mle-queue__row:hover .mle-queue__duration,
+.mle-queue__row:has([aria-expanded="true"]) .mle-queue__duration {
+  display: none;
+}
+.mle-queue__row:has([aria-expanded="true"]),
+.mle-queue__heading:has([aria-expanded="true"]) {
+  background: var(--paper-3);
+}
+.mle-queue__row.is-played .mle-queue__name {
+  color: var(--ink-2);
+}
+.mle-queue__row.is-now {
+  background: var(--acc-soft);
+}
+.mle-queue__row.is-now .mle-queue__name {
+  color: var(--acc-ink);
+  font-weight: 600;
+}
+.mle-queue__row.is-now .mle-queue__num {
+  color: var(--acc);
+}
+.mle-queue__row.is-off {
+  cursor: not-allowed;
+}
+.mle-queue__row.is-off:hover {
+  background: none;
+}
+.mle-queue__row.is-off .mle-queue__name {
+  color: var(--ink-3);
+}
+.mle-queue__row.is-off .mle-queue__duration {
+  color: var(--ink-4);
+}
+.mle-queue__row.is-new {
+  animation: mle-queue-new 1.6s ease-out;
+}
+@keyframes mle-queue-new {
+  0%,
+  30% {
+    background: var(--acc-soft);
+  }
+}
+.mle-queue__row.is-dragging,
+.mle-queue__heading.is-dragging {
+  opacity: 0.35;
+}
+.mle-queue__row.is-drop-before::before,
+.mle-queue__row.is-drop-after::after,
+.mle-queue__heading.is-drop-before::before,
+.mle-queue__heading.is-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  z-index: 2;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--acc);
+}
+.mle-queue__row.is-drop-before::before,
+.mle-queue__heading.is-drop-before::before {
+  top: -1px;
+}
+.mle-queue__row.is-drop-after::after,
+.mle-queue__heading.is-drop-after::after {
+  bottom: -1px;
+}
+.mle-queue__row:focus-visible,
+.mle-queue__heading:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: var(--focus-ring-offset-clipped);
+}
+
+/* 集中モードの暗い板 */
+.mle-queue.is-dark .mle-queue__head {
+  border-bottom-color: rgb(255 255 255 / 0.12);
+}
+.mle-queue.is-dark .mle-queue__title {
+  color: #fff;
+}
+.mle-queue.is-dark .mle-queue__summary,
+.mle-queue.is-dark .mle-queue__count,
+.mle-queue.is-dark .mle-queue__tri {
+  color: rgb(255 255 255 / 0.55);
+}
+.mle-queue.is-dark .mle-queue__heading:hover,
+.mle-queue.is-dark .mle-queue__row:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.mle-queue.is-dark .mle-queue__row:has([aria-expanded="true"]),
+.mle-queue.is-dark .mle-queue__heading:has([aria-expanded="true"]) {
+  background: rgb(255 255 255 / 0.12);
+}
+.mle-queue.is-dark .mle-queue__heading-name {
+  color: rgb(255 255 255 / 0.8);
+}
+.mle-queue.is-dark .mle-queue__heading-now,
+.mle-queue.is-dark .mle-queue__heading-now > em {
+  color: #fff;
+}
+.mle-queue.is-dark .mle-queue__heading.has-now:not(.is-open),
+.mle-queue.is-dark .mle-queue__row.is-now {
+  background: rgb(255 255 255 / 0.16);
+}
+.mle-queue.is-dark .mle-queue__name {
+  color: rgb(255 255 255 / 0.92);
+}
+.mle-queue.is-dark .mle-queue__duration,
+.mle-queue.is-dark .mle-queue__num,
+.mle-queue.is-dark .mle-queue__row.is-played .mle-queue__name {
+  color: rgb(255 255 255 / 0.55);
+}
+.mle-queue.is-dark .mle-queue__row.is-now .mle-queue__name,
+.mle-queue.is-dark .mle-queue__row.is-now .mle-queue__num {
+  color: #fff;
+}
+.mle-queue.is-dark .mle-queue__row.is-off .mle-queue__name,
+.mle-queue.is-dark .mle-queue__row.is-off .mle-queue__duration {
+  color: rgb(255 255 255 / 0.3);
+}
+.mle-queue.is-dark .mle-queue__grip {
+  color: rgb(255 255 255 / 0.5);
+}
+.mle-queue.is-dark .barwave span {
+  background: #fff;
+}
+.mle-queue.is-dark .mle-queue__empty {
+  color: rgb(255 255 255 / 0.5);
+}
+.mle-queue.is-dark .mle-queue__icon-button {
+  color: rgb(255 255 255 / 0.85);
+}
+.mle-queue.is-dark .mle-queue__icon-button:hover:not(:disabled),
+.mle-queue.is-dark .mle-queue__icon-button[aria-expanded="true"] {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+.mle-queue__icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--ink-1);
+}
+.mle-queue__icon-button:hover:not(:disabled),
+.mle-queue__icon-button[aria-expanded="true"] {
+  background: var(--paper-2);
+  color: var(--ink-0);
+}
+.mle-queue__head .mle-queue__icon-button[aria-expanded="true"] {
+  background: var(--acc-soft);
+  color: var(--acc);
+}
+.mle-queue__row .mle-queue__icon-button,
+.mle-queue__heading .mle-queue__icon-button {
+  width: 24px;
+  height: 24px;
+}
+.mle-queue__heading .mle-queue__icon-button {
+  width: 22px;
+  height: 22px;
+  color: var(--ink-2);
+}
+.mle-queue.is-dark .mle-queue__row .mle-queue__icon-button,
+.mle-queue.is-dark .mle-queue__heading .mle-queue__icon-button {
+  color: #fff;
+}

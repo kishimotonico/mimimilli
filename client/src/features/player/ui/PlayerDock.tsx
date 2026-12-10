@@ -12,8 +12,11 @@ import { useNowPlaying, useWarmNextWork } from "../model/useNowPlaying";
 import type { NowPlaying } from "../../../entities/player/model/nowPlaying";
 import { usePopupDrag } from "../model/usePopupDrag";
 import { playerUiModeAtom } from "../model/playerPresentationAtoms";
+import { queuePanelOpenAtom } from "../model/queuePanel";
+import { cn } from "../../../shared/lib/cn";
 import BarContent from "./BarContent";
 import PopupContent from "./PopupContent";
+import { QueueDrawer } from "./queue/QueuePanel";
 
 interface DockBarProps {
   variant: MotionVariant;
@@ -73,10 +76,11 @@ interface DockPopupProps {
 function DockPopup({ variant, switching, ...popupProps }: DockPopupProps) {
   const isPresent = useIsPresent();
   const drag = usePopupDrag();
+  const queueOpen = useAtomValue(queuePanelOpenAtom);
   return (
     <motion.div
       ref={drag.popupRef}
-      className="mle-popup"
+      className={cn("mle-popup", queueOpen && "is-beside-queue")}
       data-ui-switching={switching || undefined}
       inert={!isPresent}
       drag
@@ -180,6 +184,7 @@ export default function PlayerDock() {
           />
         )}
       </AnimatePresence>
+      <QueueDrawer />
     </>
   );
 }

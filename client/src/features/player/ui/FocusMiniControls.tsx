@@ -12,6 +12,7 @@ import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";
 import { cn } from "../../../shared/lib/cn";
 import PlaybackRatePicker from "./PlaybackRatePicker";
+import QueueToggleButton from "./queue/QueueToggleButton";
 
 interface FocusMiniControlsProps {
   idle: boolean;
@@ -102,6 +103,7 @@ export default function FocusMiniControls({
           onSetPlaybackRate={onSetPlaybackRate}
           overlay
         />
+        <QueueToggleButton surface="focus" />
       </div>
 
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 集中モードの面全体のトグルクリックへの伝播を遮断するだけのラッパー */}

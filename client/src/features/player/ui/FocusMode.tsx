@@ -25,6 +25,7 @@ import PlaybackArtwork from "./PlaybackArtwork";
 import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import FocusMiniControls from "./FocusMiniControls";
 import FocusSeek from "./FocusSeek";
+import { FocusQueueBoard } from "./queue/QueuePanel";
 
 /** ファイル再生・カバー欠損時のプレースホルダーの表示サイズ（正方形）。 */
 const COVER_PLACEHOLDER_SIZE = 480;
@@ -208,6 +209,7 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
           onSetVolume={playback.setVolume}
           onSetPlaybackRate={playback.setPlaybackRate}
         />
+        <FocusQueueBoard />
       </InverseTooltips>
     </motion.section>
   );

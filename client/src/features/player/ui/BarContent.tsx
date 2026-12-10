@@ -10,6 +10,7 @@ import BarSeekStrip from "./BarSeekStrip";
 import BarVolumePopover from "./BarVolumePopover";
 import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import PlaybackArtwork from "./PlaybackArtwork";
+import QueueToggleButton from "./queue/QueueToggleButton";
 import { I } from "../../../shared/ui/Icon";
 import { isFromPortaledLayer } from "../../../shared/ui/layer/layerEvents";
 
@@ -132,6 +133,7 @@ export default function BarContent({
             </button>
           </WithTooltip>
           <BarVolumePopover volume={volume} onSetVolume={onSetVolume} />
+          <QueueToggleButton surface="bar" />
         </div>
 
         <WithTooltip content="ポップアップ">

@@ -156,6 +156,23 @@
   align-items: center;
   gap: 10px;
 }
+.mle-focus__queue-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: rgb(255 255 255 / 0.9);
+  filter: drop-shadow(0 1px 5px color-mix(in oklch, var(--shadow-black) 65%, transparent));
+}
+.mle-focus__queue-button:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+}
+.mle-focus__queue-button.is-on {
+  color: #fff;
+  background: rgb(255 255 255 / 0.22);
+}
 .mle-focus__minicontrols-group .mle-slider {
   --slider-track: oklch(100% 0 0 / 0.3);
   --slider-fill: #fff;

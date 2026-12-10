@@ -9,6 +9,7 @@ import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import PlaybackArtwork from "./PlaybackArtwork";
 import PlaybackRatePicker from "./PlaybackRatePicker";
 import PlaybackOptionsMenu from "./PlaybackOptionsMenu";
+import QueueToggleButton from "./queue/QueueToggleButton";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";
@@ -82,6 +83,7 @@ export default function PopupContent({
           <div />
         )}
         <div className="mle-popup__head-actions">
+          <QueueToggleButton surface="popup" />
           <IconButton size="sm" icon={I.chevD} label="バー" onClick={onFold} />
           <IconButton
             size="sm"
