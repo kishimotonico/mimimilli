@@ -283,11 +283,14 @@ test("メタ不正: variants と defaultVariantId が無い mimimilli.json は i
     }),
   );
 
-  await runScan(adapter);
+  const result = await runScan(adapter);
   const { invalidMetaFiles } = await adapter.listScanDiagnostics();
+  assert.equal(result.registered, 0);
+  assert.equal(result.insertedWorkIds.length, 0);
   assert.equal(invalidMetaFiles.length, 1);
   assert.equal(invalidMetaFiles[0]?.path, "old-playlists-key/mimimilli.json");
   assert.match(invalidMetaFiles[0]?.message ?? "", /variants/);
+  assert.equal(await adapter.getWork("88888888-8888-4888-8888-888888888888"), null);
 });
 
 test("大量ディレクトリの走査中、walking フェーズの進捗イベントが複数回発火する（同期walkの詰まり修正の検証）", async () => {
