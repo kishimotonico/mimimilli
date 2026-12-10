@@ -24,7 +24,7 @@
 :where(.mle-prv__trkrow:hover, .mle-prv__trkrow:has([data-state="open"])) > .mle-prv__trk {
   background: var(--paper-2);
 }
-.mle-prv__trkrow:has([data-state="open"]) > .mle-prv__trk:not(.is-now) {
+.mle-prv__trkrow:is(.is-menu-open, :has([data-state="open"])) > .mle-prv__trk:not(.is-now) {
   background: var(--paper-3);
 }
 .mle-prv__trkmore {

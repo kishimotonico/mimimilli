@@ -50,6 +50,7 @@ export interface TestPlayback {
   /** 最初の読み込みで作られる */
   engine: () => FakeEngine;
   prepareWork: ReturnType<typeof vi.fn<(workId: string) => Promise<Work>>>;
+  loadWorkDetail: ReturnType<typeof vi.fn<(workId: string) => Promise<Work>>>;
 }
 
 export function createTestPlaybackService(
@@ -60,6 +61,9 @@ export function createTestPlaybackService(
   const prepareWork = vi.fn<(workId: string) => Promise<Work>>(() =>
     Promise.reject(new Error("prepareWork is not stubbed")),
   );
+  const loadWorkDetail = vi.fn<(workId: string) => Promise<Work>>(() =>
+    Promise.reject(new Error("loadWorkDetail is not stubbed")),
+  );
   const service = createPlaybackService({
     createEngine: (callbacks) => {
       engine = createFakeEngine(callbacks);
@@ -67,6 +71,7 @@ export function createTestPlaybackService(
     },
     audioUrlOf: (track) => (track.kind === "work" ? `work:${track.media.file}` : track.entry.path),
     prepareWork,
+    loadWorkDetail,
     classifyPrepareError: (error) => ({
       reason: "network",
       message: error instanceof Error ? error.message : "failed",
@@ -83,6 +88,7 @@ export function createTestPlaybackService(
       return engine;
     },
     prepareWork,
+    loadWorkDetail,
   };
 }
 

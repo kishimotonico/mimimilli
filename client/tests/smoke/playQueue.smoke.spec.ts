@@ -67,6 +67,31 @@ test("作品の右クリックの「キューに追加」から次に再生す�
   assertNoErrors(tracker);
 });
 
+test("「キューに追加 ▸」の Esc は子のメニューだけを閉じ、もう一度で全部閉じて行へ戻る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  const rows = page.locator("[data-work-id][data-flat-index]");
+  const target = rows.nth(1);
+  await target.click();
+  await target.click({ button: "right" });
+  const parent = page.getByRole("menu", { name: "作品" });
+  await page.getByRole("menuitem", { name: "キューに追加" }).hover();
+  await expect(page.getByRole("menu", { name: "キューに追加" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu", { name: "キューに追加" })).toHaveCount(0);
+  await expect(parent).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(target).toBeFocused();
+  await expect(page.locator("[data-work-id].is-on")).toHaveCount(1);
+
+  assertNoErrors(tracker);
+});
+
 test("作品ページのトラック行の … から末尾に追加すると、単独のトラックとして入る", async ({
   page,
 }) => {

@@ -129,7 +129,7 @@ describe("再生サービス: キューへ追加", () => {
     const playback = createTestPlaybackService();
     await startPlayback(playback, [queueWork(1, 1)]);
     const slow = deferred<Work>();
-    playback.prepareWork.mockImplementation((workId) =>
+    playback.loadWorkDetail.mockImplementation((workId) =>
       workId === "work-2" ? slow.promise : Promise.resolve(queueWork(3, 1)),
     );
 
@@ -154,7 +154,7 @@ describe("再生サービス: キューへ追加", () => {
     const playback = createTestPlaybackService();
     await startPlayback(playback, [queueWork(1, 1)]);
     const slow = deferred<Work>();
-    playback.prepareWork.mockImplementation((workId) =>
+    playback.loadWorkDetail.mockImplementation((workId) =>
       workId === "work-2" ? slow.promise : Promise.resolve(queueWork(3, 1)),
     );
 
@@ -175,7 +175,7 @@ describe("再生サービス: キューへ追加", () => {
   it("取れなかった作品は飛ばして残りを入れ、失敗を返す", async () => {
     const playback = createTestPlaybackService();
     await startPlayback(playback, [queueWork(1, 1)]);
-    playback.prepareWork.mockImplementation((workId) =>
+    playback.loadWorkDetail.mockImplementation((workId) =>
       workId === "work-2" ? Promise.reject(new Error("boom")) : Promise.resolve(queueWork(3, 1)),
     );
 
@@ -189,6 +189,55 @@ describe("再生サービス: キューへ追加", () => {
       ),
     ).rejects.toThrow("boom");
     expect(ids(playback)).toEqual([trackId(1, 0), trackId(3, 0)]);
+  });
+
+  it("展開では準備（実ファイルの確認）を呼ばず、詳細の取得は同時に4件までにする", async () => {
+    const playback = createTestPlaybackService();
+    await startPlayback(playback, [queueWork(1, 1)]);
+    const prepared = playback.prepareWork.mock.calls.length;
+    const gates = new Map<string, ReturnType<typeof deferred<Work>>>();
+    playback.loadWorkDetail.mockImplementation((workId) => {
+      const gate = deferred<Work>();
+      gates.set(workId, gate);
+      return gate.promise;
+    });
+
+    const pending = playback.service.enqueueWorks(
+      Array.from({ length: 6 }, (_, i) => ({ id: `work-${i + 2}`, status: "ok" as const })),
+      "end",
+    );
+    await settle();
+    expect(playback.loadWorkDetail).toHaveBeenCalledTimes(4);
+
+    for (const [workId, gate] of gates) gate.resolve(queueWork(Number(workId.slice(5)), 1));
+    await settle();
+    expect(playback.loadWorkDetail).toHaveBeenCalledTimes(6);
+    for (const [workId, gate] of gates) gate.resolve(queueWork(Number(workId.slice(5)), 1));
+    await pending;
+
+    // 準備は鳴らす側の先回り（次の作品1つ）だけで、展開のために全件へは投げない
+    expect(playback.prepareWork.mock.calls.length - prepared).toBeLessThanOrEqual(1);
+    expect(ids(playback)).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => trackId(n, 0)));
+  });
+
+  it("詳細が返らない作品は上限で失敗にし、後ろの追加を止めない", async () => {
+    vi.useFakeTimers();
+    const playback = createTestPlaybackService({ detailTimeoutMs: 1000 });
+    playback.loadWorkDetail.mockImplementation((workId) =>
+      workId === "work-2" ? new Promise<Work>(() => {}) : Promise.resolve(queueWork(3, 1)),
+    );
+
+    const hung = playback.service.enqueueWorks([{ id: "work-2", status: "ok" }], "end");
+    const hungResult = expect(hung).rejects.toThrow("タイムアウト");
+    const after = playback.service.enqueueTrack(
+      { workId: "work-4", trackId: trackId(4, 0), title: "t", workTitle: "w" },
+      "end",
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    await hungResult;
+    await after;
+
+    expect(ids(playback)).toEqual([trackId(4, 0)]);
   });
 });
 

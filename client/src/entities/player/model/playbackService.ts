@@ -25,11 +25,18 @@ import {
   type WholeWorkStart,
 } from "./queue";
 
+const DETAIL_CONCURRENCY = 4;
+const DETAIL_TIMEOUT_MS = 15_000;
+
 export interface PlaybackServiceDeps {
   createEngine: (callbacks: AudioEngineCallbacks, settings: PlaybackSettings) => AudioEngine;
   audioUrlOf: (track: LoadedTrack) => string;
   /** 再生準備の API を呼び、詳細キャッシュへ書く */
   prepareWork: (workId: string) => Promise<Work>;
+  /** キューへ入れるときの展開用。構成とトラックだけが要るので、準備（実ファイルの確認）はしない詳細の取得 */
+  loadWorkDetail: (workId: string) => Promise<Work>;
+  /** 詳細の取得を待つ上限。省くと 15 秒 */
+  detailTimeoutMs?: number;
   /** 準備の失敗を、作品が無い（灰色で残す）か通信エラー（止めて再試行を待つ）かに分ける */
   classifyPrepareError: (error: unknown) => { reason: "unavailable" | "network"; message: string };
   newId: () => string;
@@ -71,7 +78,7 @@ export interface PlaybackService {
   playFiles: (files: readonly PlaybackFile[], startIndex: number) => void;
   enqueue: (entries: readonly QueueEntry[], at: "next" | "end") => void;
   /**
-   * 作品まるごとを渡した順にキューへ入れる。詳細は先に全部取り、取れてから1回で入れる。
+   * 作品まるごとを渡した順にキューへ入れる。詳細（loadWorkDetail）は先に全部取り、取れてから1回で入れる。
    * 前に頼んだ入れ方が済むまで入れないので、取得の速さに関わらず押した順に並ぶ。取れなかった作品は飛ばし、最初の失敗を reject する
    */
   enqueueWorks: (works: readonly PlayableWork[], at: "next" | "end") => Promise<void>;
@@ -272,6 +279,34 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
   }
 
   let enqueueChain: Promise<void> = Promise.resolve();
+  let activeDetails = 0;
+  const waitingDetails: (() => void)[] = [];
+
+  /** 同時に取る数を絞り、1件ごとに待つ時間へ上限を付ける */
+  async function fetchDetail(workId: string): Promise<Work> {
+    if (activeDetails >= DETAIL_CONCURRENCY) {
+      await new Promise<void>((resolve) => waitingDetails.push(resolve));
+    } else {
+      activeDetails += 1;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        deps.loadWorkDetail(workId),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("作品の詳細の取得がタイムアウトしました")),
+            deps.detailTimeoutMs ?? DETAIL_TIMEOUT_MS,
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      const next = waitingDetails.shift();
+      if (next) next();
+      else activeDetails -= 1;
+    }
+  }
 
   function enqueueInOrder(
     preparing: readonly Promise<Work>[],
@@ -320,7 +355,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     enqueueWorks(works, at) {
       const playable = works.filter((work) => work.status === "ok");
       return enqueueInOrder(
-        playable.map((work) => deps.prepareWork(work.id)),
+        playable.map((work) => fetchDetail(work.id)),
         (prepared) =>
           prepared.flatMap((work) =>
             wholeWorkEntries(work, { groupId: deps.newId(), via: "enqueue", newId: deps.newId }),

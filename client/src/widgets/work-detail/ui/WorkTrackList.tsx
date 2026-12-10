@@ -145,10 +145,16 @@ export function WorkTrackList({
           {tracks.map((tr, i) => {
             const isNowPlaying = playingTrackId === tr.id;
             return (
-              <div key={tr.id} className="group mle-prv__trkrow">
+              <div
+                key={tr.id}
+                data-track-id={tr.id}
+                className={cn(
+                  "group mle-prv__trkrow",
+                  contextMenu.open && contextTrackId === tr.id && "is-menu-open",
+                )}
+              >
                 <button
                   type="button"
-                  data-track-id={tr.id}
                   ref={(el) => {
                     rowRefs.current[i] = el;
                   }}
@@ -161,8 +167,8 @@ export function WorkTrackList({
                   disabled={!isPlayable}
                   tabIndex={i === activeIndex ? 0 : -1}
                   aria-label={`${tr.title}を再生`}
-                  // 行全体がトラックの再生操作。右端のアイコンは補助的な視覚ヒントで、
-                  // 独立したボタンではない（トラックに「選択」概念は持たせない）。
+                  // 行全体がトラックの再生操作（トラックに「選択」概念は持たせない）。
+                  // 右端の … は兄弟の別ボタンで、この行の右端に重ねる。
                   onClick={() => {
                     if (isPlayable) onPlay(tr.id);
                   }}
@@ -197,7 +203,7 @@ export function WorkTrackList({
                           <span
                             key={height}
                             className={cn(
-                              "block w-[2px] origin-bottom rounded-[1px] bg-current transition-opacity duration-150 group-focus-within:opacity-0 group-hover:opacity-0 motion-reduce:animate-none",
+                              "block w-[2px] origin-bottom rounded-[1px] bg-current transition-opacity duration-150 group-focus-within:opacity-0 group-hover:opacity-0 [@media(hover:none)]:opacity-0 motion-reduce:animate-none",
                               isPlaybackActive &&
                                 "motion-safe:animate-[mll-eq-bar_840ms_ease-in-out_infinite]",
                             )}
@@ -206,6 +212,7 @@ export function WorkTrackList({
                         ))}
                       </span>
                     ) : (
+                      // … を重ねる右端の列の幅を保つ
                       <span className="mle-icbtn" aria-hidden="true" />
                     )}
                   </div>

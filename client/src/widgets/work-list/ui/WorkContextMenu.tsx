@@ -112,13 +112,16 @@ function DesktopWorkContextMenu({
     if (open && targetGone) closeAndReturn();
   }, [open, targetGone, closeAndReturn]);
 
+  const statusOf = new Map(works.map((work) => [work.id, work.status]));
+  const noneEnqueueable = targetIds.every((id) => (statusOf.get(id) ?? "ok") !== "ok");
   const enqueueTargets = (at: "next" | "end") => {
     const chosen = new Set(targetIds);
-    const order = workIds.data?.ids;
-    const ordered = order
-      ? order.filter((id) => chosen.has(id))
-      : works.filter((work) => chosen.has(work.id)).map((work) => work.id);
-    const statusOf = new Map(works.map((work) => [work.id, work.status]));
+    const rank = workIds.data?.ids ?? works.map((work) => work.id);
+    const ranked = new Set(rank);
+    const ordered = [
+      ...rank.filter((id) => chosen.has(id)),
+      ...targetIds.filter((id) => !ranked.has(id)),
+    ];
     void enqueueWorks(
       ordered.map((id) => ({ id, status: statusOf.get(id) ?? "ok" })),
       at,
@@ -153,7 +156,7 @@ function DesktopWorkContextMenu({
                     <span className={MENU_LABEL_CLASS}>再生</span>
                   </Menu.Item>
                 )}
-                <MotionSubMenu label="キューに追加">
+                <MotionSubMenu label="キューに追加" disabled={noneEnqueueable}>
                   <Menu.Item
                     value="play-next"
                     valueText="次に再生"

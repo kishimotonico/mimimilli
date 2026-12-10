@@ -61,9 +61,8 @@ export function WorkPlayButton(props: WorkPlayButtonProps) {
   const { isPlayable, isLoaded, hasResume, resumeTime, onPlayFromStart, onEnqueue } = props;
   const main = getMainAction(props);
   const MainIcon = main.icon;
-  // ▾は「最初から再生」が主ボタンと別の意味を持つときだけ出す。ロード中（再生/一時停止）
-  // か、非ロードで履歴ありのときは主ボタンが「続きから」/トグルなので▾に意味がある。
-  // 非ロードで履歴なしは主ボタン自体が既に「最初から再生」なので▾は省略する。
+  // ▾は再生できる作品なら常に出し、キューへの追加を置く。「最初から再生」は主ボタンと別の
+  // 意味を持つとき（ロード中、または非ロードで履歴あり）だけ足す。
   const showFromStart = isLoaded || hasResume;
   const showMenuTrigger = isPlayable;
   const tooltip = isLoaded
