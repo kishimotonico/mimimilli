@@ -162,21 +162,21 @@ function QueueSurface({ tone }: { tone: "light" | "dark" }) {
 
 /** 画面の右に重ねるドロワー。集中モードの間は集中モードの暗い板が代わりに出る */
 export function QueueDrawer() {
-  const { open } = useQueuePanelControls();
+  const { open, session } = useAtomValue(queuePanelAtom);
   const focusLayerOpen = useAtomValue(layerAtom) !== null;
   return (
     <AnimatePresence initial={false}>
-      {open && !focusLayerOpen && <QueueSurface key="queue" tone="light" />}
+      {open && !focusLayerOpen && <QueueSurface key={session} tone="light" />}
     </AnimatePresence>
   );
 }
 
 /** 集中モードの中の暗い板 */
 export function FocusQueueBoard() {
-  const { open } = useQueuePanelControls();
+  const { open, session } = useAtomValue(queuePanelAtom);
   return (
     <AnimatePresence initial={false}>
-      {open && <QueueSurface key="queue" tone="dark" />}
+      {open && <QueueSurface key={session} tone="dark" />}
     </AnimatePresence>
   );
 }

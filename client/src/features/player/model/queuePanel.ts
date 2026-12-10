@@ -5,9 +5,15 @@ export interface QueuePanelState {
   open: boolean;
   /** Q で開いた。開いたら現在の行へフォーカスを移す */
   focusCurrent: boolean;
+  /** 開くたびに増やす。閉じる途中で開き直しても、パネルを新しく作る */
+  session: number;
 }
 
-export const queuePanelAtom = atom<QueuePanelState>({ open: false, focusCurrent: false });
+export const queuePanelAtom = atom<QueuePanelState>({
+  open: false,
+  focusCurrent: false,
+  session: 0,
+});
 
 export const queuePanelOpenAtom = atom((get) => get(queuePanelAtom).open);
 
@@ -49,14 +55,19 @@ export function useQueuePanelControls(): QueuePanelControls {
   const close = useCallback(
     ({ returnFocus = true }: { returnFocus?: boolean } = {}) => {
       if (returnFocus) returnFocusToEntry();
-      setState((current) => (current.open ? { open: false, focusCurrent: false } : current));
+      setState((current) => (current.open ? { ...current, open: false } : current));
     },
     [setState],
   );
   const toggle = useCallback(
     (via: "pointer" | "key") => {
       if (open) close();
-      else setState({ open: true, focusCurrent: via === "key" });
+      else
+        setState((current) => ({
+          open: true,
+          focusCurrent: via === "key",
+          session: current.session + 1,
+        }));
     },
     [open, close, setState],
   );
