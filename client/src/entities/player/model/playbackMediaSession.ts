@@ -44,8 +44,12 @@ export function bindMediaSession(
   service: PlaybackService,
   mediaSession: MediaSession,
   describe: DescribeEntry,
+  /** 作品の表示が変わりうる間、refresh を呼ぶ。戻り値で外す */
+  watchDescription?: (workId: string, refresh: () => void) => () => void,
 ): () => void {
   let handlers: { active: boolean; hasNext: boolean } | null = null;
+  let watchedWorkId: string | null = null;
+  let unwatchDescription: (() => void) | null = null;
 
   const updateHandlers = (state: PlaybackState) => {
     const { canPrev: active, canNext: hasNext } = selectNavigation(state);
@@ -110,12 +114,23 @@ export function bindMediaSession(
     });
   };
 
+  const refresh = () => {
+    const playing = playingTrackOf(service.getState());
+    mediaSession.metadata = playing ? new MediaMetadata(describe(playing)) : null;
+  };
+
   const apply = (state: PlaybackState, previous: PlaybackState | null) => {
     updateHandlers(state);
     const key = metadataKey(state);
     if (previous === null || key !== metadataKey(previous)) {
       const playing = playingTrackOf(state);
       mediaSession.metadata = playing ? new MediaMetadata(describe(playing)) : null;
+      const workId = playing?.workId ?? null;
+      if (workId !== watchedWorkId) {
+        unwatchDescription?.();
+        watchedWorkId = workId;
+        unwatchDescription = workId && watchDescription ? watchDescription(workId, refresh) : null;
+      }
     }
     if (previous === null || state.status !== previous.status) {
       mediaSession.playbackState =
@@ -141,6 +156,7 @@ export function bindMediaSession(
   const unsubscribe = service.subscribe((state, previous) => apply(state, previous));
   return () => {
     unsubscribe();
+    unwatchDescription?.();
     for (const action of ACTIONS) trySetActionHandler(mediaSession, action, null);
     mediaSession.metadata = null;
     mediaSession.playbackState = "none";

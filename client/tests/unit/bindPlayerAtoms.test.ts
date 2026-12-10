@@ -20,7 +20,6 @@ describe("bindPlayerAtoms", () => {
       currentTrack: {
         workId: work.id,
         trackId: trackId(1, 0),
-        canPrev: true,
         canNext: true,
       },
       nextWorkId: work.id,

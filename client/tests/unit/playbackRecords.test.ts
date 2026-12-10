@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
-import { describeEntry, writeRecord } from "../../src/app/model/playbackRecords";
+import {
+  describeEntry,
+  watchWorkDescription,
+  writeRecord,
+} from "../../src/app/model/playbackRecords";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
 import { buildWork } from "../helpers/builders";
@@ -65,6 +69,24 @@ describe("writeRecord", () => {
     await writeRecord(queryClient, { type: "lastPlayed", workId: "work-1" });
 
     expect(detail()?.lastPlayedAt).toBe(lastPlayedAt);
+  });
+});
+
+describe("watchWorkDescription", () => {
+  it("今の作品の詳細が書き換わったときだけ refresh を呼び、外すと呼ばない", () => {
+    const queryClient = createTestQueryClient();
+    const refresh = vi.fn();
+    const unwatch = watchWorkDescription(queryClient)("work-1", refresh);
+
+    queryClient.setQueryData(WORK_QUERY_KEYS.detail("work-2"), buildWork({ id: "work-2" }));
+    expect(refresh).not.toHaveBeenCalled();
+
+    queryClient.setQueryData(WORK_QUERY_KEYS.detail("work-1"), buildWork({ id: "work-1" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    unwatch();
+    queryClient.setQueryData(WORK_QUERY_KEYS.detail("work-1"), buildWork({ id: "work-1" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
 

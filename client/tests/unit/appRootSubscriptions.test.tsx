@@ -74,7 +74,6 @@ function playingTrackOf(index: 0 | 1) {
     title: track.title,
     workTitle: work.title,
     file: track.file,
-    canPrev: true,
     canNext: true,
   };
 }

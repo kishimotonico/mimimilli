@@ -392,11 +392,18 @@ function upcoming(queue: Queue): QueueEntry[] {
     : entriesAfter(queue, queue.cursorId, queue.repeat === "queue");
 }
 
+/** 「次へ」で移る項目。鳴らせない項目は飛ばす */
+export function nextEntry(state: PlaybackState): QueueEntry | null {
+  return (
+    upcoming(state.queue).find(
+      (entry) => resolveEntry(entry, state.preparations).kind !== "unplayable",
+    ) ?? null
+  );
+}
+
 /** 「次へ」で移れる項目があるか */
 export function hasNextEntry(state: PlaybackState): boolean {
-  return upcoming(state.queue).some(
-    (entry) => resolveEntry(entry, state.preparations).kind !== "unplayable",
-  );
+  return nextEntry(state) !== null;
 }
 
 /** 鳴らせる項目が無く、今の位置で終わる */

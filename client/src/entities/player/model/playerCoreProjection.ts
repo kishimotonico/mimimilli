@@ -3,11 +3,12 @@ import { selectNavigation } from "./nowPlaying";
 import {
   isActiveStatus,
   loadedSlotOf,
+  nextEntry,
   type PlaybackError,
   type PlaybackState,
 } from "./playbackMachine";
 import type { PlayerCoreState, PlayingTrack } from "./playerCoreState";
-import { currentEntry, entriesAfter, type Queue } from "./queue";
+import { currentEntry } from "./queue";
 
 const NO_AB = { a: null, b: null };
 
@@ -22,7 +23,7 @@ export function playingTrackOf(state: PlaybackState): PlayingTrack | null {
       : resolved.kind === "ready"
         ? resolved.track
         : null;
-  const { canPrev, canNext } = selectNavigation(state);
+  const { canNext } = selectNavigation(state);
   return entry.kind === "file"
     ? {
         workId: null,
@@ -30,7 +31,6 @@ export function playingTrackOf(state: PlaybackState): PlayingTrack | null {
         title: entry.label.title,
         workTitle: "ファイル",
         file: entry.path,
-        canPrev,
         canNext,
       }
     : {
@@ -39,14 +39,12 @@ export function playingTrackOf(state: PlaybackState): PlayingTrack | null {
         title: track?.title ?? entry.label.title,
         workTitle: entry.label.workTitle,
         file: track?.media.file ?? null,
-        canPrev,
         canNext,
       };
 }
 
-function nextWorkIdOf(queue: Queue): string | null {
-  if (queue.cursorId === null) return null;
-  const next = entriesAfter(queue, queue.cursorId, queue.repeat === "queue")[0];
+function nextWorkIdOf(state: PlaybackState): string | null {
+  const next = nextEntry(state);
   return next?.kind === "track" ? next.workId : null;
 }
 
@@ -59,7 +57,6 @@ function samePlayingTrack(a: PlayingTrack | null, b: PlayingTrack | null): boole
     a.title === b.title &&
     a.workTitle === b.workTitle &&
     a.file === b.file &&
-    a.canPrev === b.canPrev &&
     a.canNext === b.canNext
   );
 }
@@ -96,7 +93,7 @@ export function projectPlayerCore(
     currentTrack: samePlayingTrack(previous.currentTrack, currentTrack)
       ? previous.currentTrack
       : currentTrack,
-    nextWorkId: nextWorkIdOf(state.queue),
+    nextWorkId: nextWorkIdOf(state),
     volume: state.settings.volume,
     repeat: state.queue.repeat,
     playbackRate: state.settings.playbackRate,

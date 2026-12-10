@@ -27,7 +27,6 @@ describe("projectPlayerCore", () => {
       title: "w1-t0",
       workTitle: "作品1",
       file: null,
-      canPrev: true,
       canNext: true,
     });
     expect(core).toMatchObject({ status: "loading", nextWorkId: "work-1" });

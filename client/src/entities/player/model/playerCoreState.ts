@@ -24,7 +24,6 @@ export interface PlayingTrack {
   workTitle: string;
   /** 作品のトラックは作品フォルダーからの相対パス、ファイルはワークスペースのパス。読み込む前は null */
   file: string | null;
-  canPrev: boolean;
   canNext: boolean;
 }
 

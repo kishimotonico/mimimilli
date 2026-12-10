@@ -27,7 +27,7 @@ import {
 } from "../../entities/player/model/playerPlaybackPrefs";
 import { appStore } from "./appStore";
 import { bindPlayerAtoms } from "./bindPlayerAtoms";
-import { describeEntry, writeRecord } from "./playbackRecords";
+import { describeEntry, watchWorkDescription, writeRecord } from "./playbackRecords";
 import { queryClient } from "./queryClient";
 
 type JotaiStore = ReturnType<typeof createStore>;
@@ -108,7 +108,14 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
     persistPlayQueueOnChange(service),
     bindPlayerAtoms(service, store),
     watchWorkChanges(service, queryClient),
-    mediaSession ? bindMediaSession(service, mediaSession, describeEntry(queryClient)) : null,
+    mediaSession
+      ? bindMediaSession(
+          service,
+          mediaSession,
+          describeEntry(queryClient),
+          watchWorkDescription(queryClient),
+        )
+      : null,
   ];
   window.addEventListener("pagehide", onPageHide);
   return {

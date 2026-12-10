@@ -20,7 +20,6 @@ export interface NowPlaying {
   circleName: string | null;
   /** 詳細キャッシュに作品があるときだけ */
   work: Work | null;
-  canPrev: boolean;
   canNext: boolean;
 }
 
@@ -39,7 +38,6 @@ export function selectNowPlaying(
       trackTitle: playing.title,
       circleName: null,
       work: null,
-      canPrev: playing.canPrev,
       canNext: playing.canNext,
     };
   }
@@ -56,7 +54,6 @@ export function selectNowPlaying(
     trackTitle: cachedTrack?.title ?? playing.title,
     circleName: cached ? getCircleName(cached) : null,
     work: cached,
-    canPrev: playing.canPrev,
     canNext: playing.canNext,
   };
 }

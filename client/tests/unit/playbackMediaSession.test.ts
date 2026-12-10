@@ -41,6 +41,34 @@ async function setup(unsupported: MediaSessionAction[] = []) {
   return { ...playback, ...media, cursor };
 }
 
+describe("MediaSession のメタデータの作り直し", () => {
+  it("今の作品を見張り、通知を受けると作り直し、解除で見張りも外す", async () => {
+    const playback = createTestPlaybackService();
+    const media = fakeMediaSession();
+    let title = "一回目";
+    const unwatch = vi.fn();
+    const watch = vi.fn((_workId: string, _refresh: () => void) => unwatch);
+    const unbind = bindMediaSession(
+      playback.service,
+      media.session,
+      () => ({ title }),
+      (workId, refresh) => watch(workId, refresh),
+    );
+    await startPlayback(playback, [queueWork(1, 2)]);
+
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(watch.mock.calls[0]![0]).toBe("work-1");
+    expect(media.raw.metadata?.init.title).toBe("一回目");
+
+    title = "二回目";
+    watch.mock.calls[0]![1]();
+    expect(media.raw.metadata?.init.title).toBe("二回目");
+
+    unbind();
+    expect(unwatch).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("MediaSession", () => {
   it("次へはキューの次の項目へ移り、最後の項目では無効になる", async () => {
     const { fire, handlers, cursor, raw } = await setup();

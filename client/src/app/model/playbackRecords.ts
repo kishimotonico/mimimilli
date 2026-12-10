@@ -1,5 +1,5 @@
 // 再生サービスの出来事を、server への記録・キャッシュと MediaSession の表示へつなぐ関数。
-import type { QueryClient } from "@tanstack/react-query";
+import { hashKey, type QueryClient } from "@tanstack/react-query";
 import type { Work } from "@mimimilli/shared";
 import {
   getCoverImageUrl,
@@ -40,6 +40,24 @@ export function writeRecord(queryClient: QueryClient, write: RecordWrite): Promi
         updateCachesAfterCompletion(queryClient, write.workId, lastCompletedAt),
       );
   }
+}
+
+/** 今の作品の詳細が届いた・書き換わったときに refresh を呼ぶ。戻り値で外す */
+export function watchWorkDescription(
+  queryClient: QueryClient,
+): (workId: string, refresh: () => void) => () => void {
+  return (workId, refresh) => {
+    const key = WORK_QUERY_KEYS.detail(workId);
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (
+        event.type === "updated" &&
+        event.action.type === "success" &&
+        event.query.queryHash === hashKey(key)
+      ) {
+        refresh();
+      }
+    });
+  };
 }
 
 /** MediaSession のメタデータ。作品名・サークル・カバーは詳細キャッシュから引く */
