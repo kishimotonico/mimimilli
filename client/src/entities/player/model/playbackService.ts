@@ -17,6 +17,7 @@ import {
   planFiles,
   planWholeWork,
   trackRowTarget,
+  wholeWorkEntries,
   type EntryId,
   type Queue,
   type QueueEntry,
@@ -45,6 +46,13 @@ export interface PlayableWork {
   status: Work["status"];
 }
 
+export interface EnqueueTrack {
+  workId: string;
+  trackId: string;
+  title: string;
+  workTitle: string;
+}
+
 export interface PlaybackFile {
   path: WorkspacePath;
   title: string;
@@ -62,6 +70,13 @@ export interface PlaybackService {
   playTrackRow: (work: PlayableWork, trackId: string) => Promise<void>;
   playFiles: (files: readonly PlaybackFile[], startIndex: number) => void;
   enqueue: (entries: readonly QueueEntry[], at: "next" | "end") => void;
+  /**
+   * 作品まるごとを渡した順にキューへ入れる。詳細は先に全部取り、取れてから1回で入れる。
+   * 前に頼んだ入れ方が済むまで入れないので、取得の速さに関わらず押した順に並ぶ。取れなかった作品は飛ばし、最初の失敗を reject する
+   */
+  enqueueWorks: (works: readonly PlayableWork[], at: "next" | "end") => Promise<void>;
+  /** 単独のトラックの項目として入れる。enqueueWorks と同じ列で順を保つ */
+  enqueueTrack: (track: EnqueueTrack, at: "next" | "end") => Promise<void>;
   jumpTo: (entryId: EntryId) => void;
   move: (entryIds: readonly EntryId[], beforeId: EntryId | null) => void;
   /** キューの中の項目を「次に再生」の位置へ動かす */
@@ -256,6 +271,27 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     dispatch({ type: "replace", ...plan, works: [prepared] });
   }
 
+  let enqueueChain: Promise<void> = Promise.resolve();
+
+  function enqueueInOrder(
+    preparing: readonly Promise<Work>[],
+    build: (prepared: readonly Work[]) => QueueEntry[],
+    at: "next" | "end",
+  ): Promise<void> {
+    const settled = Promise.allSettled(preparing);
+    const run = enqueueChain
+      .then(() => settled)
+      .then((results) => {
+        if (destroyed) return;
+        const prepared = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+        dispatch({ type: "insert", entries: build(prepared), at });
+        const failed = results.find((r) => r.status === "rejected");
+        if (failed) throw failed.reason;
+      });
+    enqueueChain = run.catch(() => {});
+    return run;
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -281,6 +317,32 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       dispatch({ type: "replace", ...plan });
     },
     enqueue: (entries, at) => dispatch({ type: "insert", entries, at }),
+    enqueueWorks(works, at) {
+      const playable = works.filter((work) => work.status === "ok");
+      return enqueueInOrder(
+        playable.map((work) => deps.prepareWork(work.id)),
+        (prepared) =>
+          prepared.flatMap((work) =>
+            wholeWorkEntries(work, { groupId: deps.newId(), via: "enqueue", newId: deps.newId }),
+          ),
+        at,
+      );
+    },
+    enqueueTrack: (track, at) =>
+      enqueueInOrder(
+        [],
+        () => [
+          {
+            id: deps.newId(),
+            kind: "track",
+            workId: track.workId,
+            trackId: track.trackId,
+            whole: null,
+            label: { title: track.title, workTitle: track.workTitle },
+          },
+        ],
+        at,
+      ),
     jumpTo(entryId) {
       playRequests.invalidate();
       dispatch({ type: "jump", entryId });

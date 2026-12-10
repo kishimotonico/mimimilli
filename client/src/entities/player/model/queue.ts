@@ -249,6 +249,18 @@ function variantIdContaining(work: Work, trackId: string): string | null {
   );
 }
 
+/** 作品まるごとの項目の列。variantId を省くと既定の構成 */
+export function wholeWorkEntries(
+  work: Work,
+  options: { groupId: string; via: WholeVia; newId: () => EntryId; variantId?: string },
+): TrackQueueEntry[] {
+  return expandWholeWork(work, {
+    groupId: options.groupId,
+    via: options.via,
+    variantId: options.variantId,
+  }).map((item): TrackQueueEntry => ({ id: options.newId(), kind: "track", ...item }));
+}
+
 /**
  * 作品まるごとでキューを組み、どこから鳴らすかを決める。既定の構成に始める行が無いとき
  * （続きから・トラック行が別の構成を指す）は、その行を含む構成で展開する。
@@ -268,11 +280,7 @@ export function planWholeWork(
   // 既定の構成は expandWholeWork が選ぶ
   const variantId =
     start.kind === "track" || resumeHolds ? (startVariantId ?? undefined) : undefined;
-  const entries = expandWholeWork(work, {
-    groupId: options.groupId,
-    via: options.via,
-    variantId,
-  }).map((item): TrackQueueEntry => ({ id: options.newId(), kind: "track", ...item }));
+  const entries = wholeWorkEntries(work, { ...options, variantId });
   const cursor =
     start.kind === "head" || (start.kind === "resume" && !resumeHolds)
       ? entries[0]
