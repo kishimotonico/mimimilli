@@ -552,6 +552,8 @@ describe("キューの編集と再生", () => {
     const inserted = run(playing(), { type: "insert", entries: [singleEntry(2, 0)], at: "next" });
     expect(inserted.state.nextInsertAnchor).toBe("s2t0");
     expect(run(inserted.state, { type: "next" }).state.nextInsertAnchor).toBeNull();
+    const moved = run(inserted.state, { type: "move", entryIds: ["w1t2"], beforeId: "w1t1" });
+    expect(moved.state.nextInsertAnchor).toBeNull();
   });
 
   it("停止はキューを空にし、前のキューに戻すと一時停止で戻る", () => {

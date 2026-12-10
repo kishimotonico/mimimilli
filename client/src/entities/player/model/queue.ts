@@ -101,6 +101,24 @@ export function insertNext(
   return { queue: withEntries(queue, entries), anchor: last.id };
 }
 
+/** キューの中の項目を「次に再生」と同じ位置へ動かす。現在の項目は動かさない */
+export function moveToNext(
+  queue: Queue,
+  entryIds: readonly EntryId[],
+  anchor: EntryId | null,
+): { queue: Queue; anchor: EntryId | null } {
+  const moving = new Set(entryIds);
+  if (queue.cursorId !== null) moving.delete(queue.cursorId);
+  const moved = queue.entries.filter((entry) => moving.has(entry.id));
+  if (moved.length === 0 || queue.cursorId === null) return { queue, anchor };
+  const rest = { ...queue, entries: queue.entries.filter((entry) => !moving.has(entry.id)) };
+  const inserted = insertNext(rest, moved, moving.has(anchor ?? "") ? null : anchor);
+  if (inserted.queue.entries.every((entry, index) => entry === queue.entries[index])) {
+    return { queue, anchor: inserted.anchor };
+  }
+  return inserted;
+}
+
 /** entryIds をキューの中の順を保ったまま beforeId の直前へ動かす。null は末尾。beforeId が動かす側に入っていれば何もしない */
 export function moveEntries(
   queue: Queue,

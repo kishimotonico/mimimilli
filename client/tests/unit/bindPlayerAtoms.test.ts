@@ -1,7 +1,11 @@
 import { createStore } from "jotai";
 import { describe, expect, it } from "vitest";
 import { bindPlayerAtoms } from "../../src/app/model/bindPlayerAtoms";
-import { playerCoreAtom, playerCurrentTimeAtom } from "../../src/entities/player/model/atoms";
+import {
+  playerCoreAtom,
+  playerCurrentTimeAtom,
+  playerQueueAtom,
+} from "../../src/entities/player/model/atoms";
 import { createTestPlaybackService, startPlayback } from "../helpers/playbackService";
 import { queueWork, trackId } from "../helpers/playQueueFixtures";
 
@@ -25,8 +29,13 @@ describe("bindPlayerAtoms", () => {
       nextWorkId: work.id,
     });
     expect(store.get(playerCurrentTimeAtom)).toBe(3);
+    const queue = store.get(playerQueueAtom);
+    expect(queue.entries).toHaveLength(2);
+    playback.engine().callbacks.onTimeUpdate(4);
+    expect(store.get(playerQueueAtom)).toBe(queue);
 
     playback.service.next();
+    expect(store.get(playerQueueAtom).cursorId).toBe(queue.entries[1]!.id);
     expect(store.get(playerCoreAtom).currentTrack).toMatchObject({
       trackId: trackId(1, 1),
       canNext: false,

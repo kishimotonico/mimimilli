@@ -3,7 +3,9 @@ import {
   playerCoreAtom,
   playerCurrentTimeAtom,
   playerDurationAtom,
+  playerQueueAtom,
 } from "../../entities/player/model/atoms";
+import { projectPlayerQueue } from "../../entities/player/model/playerQueueProjection";
 import { durationOf } from "../../entities/player/model/playbackMachine";
 import { projectPlayerCore } from "../../entities/player/model/playerCoreProjection";
 import type { PlaybackService } from "../../entities/player/model/playbackService";
@@ -17,6 +19,9 @@ export function bindPlayerAtoms(service: PlaybackService, store: JotaiStore): ()
     const previous = store.get(playerCoreAtom);
     const next = projectPlayerCore(state, previous);
     if (next !== previous) store.set(playerCoreAtom, next);
+    const previousQueue = store.get(playerQueueAtom);
+    const nextQueue = projectPlayerQueue(state, previousQueue);
+    if (nextQueue !== previousQueue) store.set(playerQueueAtom, nextQueue);
     store.set(playerCurrentTimeAtom, state.positionSec);
     store.set(playerDurationAtom, durationOf(state));
   };

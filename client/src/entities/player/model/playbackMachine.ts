@@ -23,6 +23,7 @@ import {
   findEntry,
   insertNext,
   moveEntries,
+  moveToNext,
   removeEntries,
   type EntryId,
   type Queue,
@@ -144,6 +145,8 @@ export type PlaybackInput =
   | { type: "restorePrevious" }
   | { type: "insert"; entries: readonly QueueEntry[]; at: "next" | "end" }
   | { type: "move"; entryIds: readonly EntryId[]; beforeId: EntryId | null }
+  /** キューの中の項目を「次に再生」の位置へ動かす */
+  | { type: "moveNext"; entryIds: readonly EntryId[] }
   | { type: "remove"; entryIds: readonly EntryId[] }
   | { type: "removeAfterCursor" }
   | { type: "removeUnplayable" }
@@ -698,7 +701,12 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
     }
     case "move": {
       const queue = moveEntries(state.queue, input.entryIds, input.beforeId);
-      return queue === state.queue ? state : { ...state, queue };
+      return queue === state.queue ? state : { ...state, queue, nextInsertAnchor: null };
+    }
+    case "moveNext": {
+      const moved = moveToNext(state.queue, input.entryIds, state.nextInsertAnchor);
+      if (moved.queue === state.queue && moved.anchor === state.nextInsertAnchor) return state;
+      return { ...state, queue: moved.queue, nextInsertAnchor: moved.anchor };
     }
     case "remove":
       return removeAndFollow(state, out, input.entryIds);

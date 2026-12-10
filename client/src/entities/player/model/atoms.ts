@@ -7,10 +7,14 @@
 
 import { atom } from "jotai";
 import { isPlayerActive, PLAYER_CORE_INITIAL, type PlayerCoreState } from "./playerCoreState";
+import { PLAYER_QUEUE_INITIAL, type PlayerQueueState } from "./playerQueueProjection";
 
 export { PLAYER_CORE_INITIAL, type PlayerCoreState } from "./playerCoreState";
 
 export const playerCoreAtom = atom<PlayerCoreState>(PLAYER_CORE_INITIAL);
+
+/** キューの一覧。列・現在位置・準備の結果が変わったときだけ変わる */
+export const playerQueueAtom = atom<PlayerQueueState>(PLAYER_QUEUE_INITIAL);
 
 export const playerIsActiveAtom = atom((get) => isPlayerActive(get(playerCoreAtom)));
 

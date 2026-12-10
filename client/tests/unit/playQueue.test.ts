@@ -7,6 +7,7 @@ import {
   headingRuns,
   insertNext,
   moveEntries,
+  moveToNext,
   planWholeWork,
   removeEntries,
   trackRowTarget,
@@ -52,6 +53,17 @@ describe("キューへ足す", () => {
     const result = add(emptyQueue(), wholeEntries(1, 2));
     expect(ids(result)).toEqual(["w1t0", "w1t1"]);
     expect(result.cursorId).toBe("w1t0");
+  });
+
+  it("キューの中の項目の「次に再生」は、現在の直後か直前に入れた項目の後ろへ動かす", () => {
+    const base = queue([...wholeEntries(1, 3), singleEntry(2, 0), singleEntry(3, 0)], "w1t0");
+    const first = moveToNext(base, ["s3t0"], null);
+    expect(ids(first.queue)).toEqual(["w1t0", "s3t0", "w1t1", "w1t2", "s2t0"]);
+    const second = moveToNext(first.queue, ["s2t0"], first.anchor);
+    expect(ids(second.queue)).toEqual(["w1t0", "s3t0", "s2t0", "w1t1", "w1t2"]);
+    expect(second.anchor).toBe("s2t0");
+    const current = moveToNext(second.queue, ["w1t0"], second.anchor);
+    expect(current.queue).toBe(second.queue);
   });
 
   it("末尾に追加は列の最後に足し、現在位置は変えない", () => {

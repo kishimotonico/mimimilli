@@ -64,7 +64,13 @@ export interface PlaybackService {
   enqueue: (entries: readonly QueueEntry[], at: "next" | "end") => void;
   jumpTo: (entryId: EntryId) => void;
   move: (entryIds: readonly EntryId[], beforeId: EntryId | null) => void;
+  /** キューの中の項目を「次に再生」の位置へ動かす */
+  moveNext: (entryIds: readonly EntryId[]) => void;
   remove: (entryIds: readonly EntryId[]) => void;
+  removeAfterCursor: () => void;
+  removeUnplayable: () => void;
+  /** 置き換え・停止の直前のキューと入れ替え、一時停止で待つ */
+  restorePrevious: () => void;
   /** 起動時の復元用。保存したキューへ戻し、一時停止で待つ。記録は書かず、鳴っている再生の続きからも書かない */
   restore: (queue: Queue, positionSec: number) => void;
   play: () => void;
@@ -280,7 +286,15 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       dispatch({ type: "jump", entryId });
     },
     move: (entryIds, beforeId) => dispatch({ type: "move", entryIds, beforeId }),
+    moveNext: (entryIds) => dispatch({ type: "moveNext", entryIds }),
     remove: (entryIds) => dispatch({ type: "remove", entryIds }),
+    removeAfterCursor: () => dispatch({ type: "removeAfterCursor" }),
+    removeUnplayable: () => dispatch({ type: "removeUnplayable" }),
+    restorePrevious() {
+      playRequests.invalidate();
+      syncPosition();
+      dispatch({ type: "restorePrevious" });
+    },
     restore(queue, positionSec) {
       playRequests.invalidate();
       dispatch({ type: "restore", queue, positionSec });
