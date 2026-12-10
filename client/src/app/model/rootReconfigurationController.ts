@@ -60,7 +60,7 @@ export function resetReconfigurationAffectedQueries(queryClient: QueryClient): v
 
 export interface RootReconfigurationControllerDeps {
   queryClient: QueryClient;
-  stopPlayback: () => void;
+  resetPlayback: () => void;
   closeActiveModal: () => void;
   scanJob: { reset: () => void };
   navigateToDefaultRoute: () => void;
@@ -99,7 +99,7 @@ export function createRootReconfigurationController(
   const { queryClient } = deps;
 
   const entryResets: readonly (() => void)[] = [
-    deps.stopPlayback,
+    deps.resetPlayback,
     deps.closeActiveModal,
     deps.scanJob.reset,
     deps.navigateToDefaultRoute,

@@ -24,7 +24,7 @@ export function useRootReconfigurationController(): RootReconfigurationControlle
     () =>
       createRootReconfigurationController({
         queryClient,
-        stopPlayback: playback.reset,
+        resetPlayback: playback.reset,
         closeActiveModal: () => store.set(activeModalAtom, null),
         scanJob: store.get(scanJobStoreAtom),
         navigateToDefaultRoute: () =>
