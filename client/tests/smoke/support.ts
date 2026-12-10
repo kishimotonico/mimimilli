@@ -2,7 +2,7 @@ import { expect, type ConsoleMessage, type Page, type Request } from "@playwrigh
 
 export const FIXED_NOW = "2026-05-29T00:00:00+09:00";
 
-/** smoke共通のアプリ起動処理。日時を固定し、アニメーション・devtoolsボタンを止めて
+/** smoke共通のアプリ起動処理。日時を固定し、アニメーションを止めて
  *  遷移待ちの揺らぎを減らす。 */
 export async function openApp(page: Page) {
   await page.addInitScript((fixedNow) => {
@@ -39,9 +39,6 @@ export async function openApp(page: Page) {
         transition-duration: 0s !important;
         transition-delay: 0s !important;
         caret-color: transparent !important;
-      }
-      button[aria-label="Open Tanstack query devtools"] {
-        display: none !important;
       }
     `,
   });
