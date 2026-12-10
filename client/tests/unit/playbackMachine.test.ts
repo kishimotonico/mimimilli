@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  durationOf,
   initialPlaybackState,
   transition,
   type PlaybackCommand,
@@ -592,7 +593,19 @@ describe("キューの編集と再生", () => {
     const result = run(initialPlaybackState(), { type: "restore", queue, positionSec: 12 });
     expect(result.state.status).toBe("paused");
     expect(result.state.positionSec).toBe(12);
-    expect(result.commands).toEqual([]);
+    expect(result.commands).toEqual([{ type: "prepareWork", workId: "work-1", requestId: 1 }]);
     expect(types(result.events)).toEqual(["queueChanged"]);
+    expect(durationOf(result.state)).toBeNull();
+
+    const prepared = run(result.state, {
+      type: "workPrepared",
+      requestId: 1,
+      work: queueWork(1, 2),
+    });
+    expect(prepared.state.status).toBe("paused");
+    expect(prepared.state.positionSec).toBe(12);
+    expect(prepared.commands).toEqual([]);
+    expect(prepared.events).toEqual([]);
+    expect(durationOf(prepared.state)).toBe(10);
   });
 });

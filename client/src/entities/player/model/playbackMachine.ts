@@ -236,10 +236,14 @@ export function loadedSlotOf(state: PlaybackState): LoadedSlot | null {
   return state.slot.kind === "loaded" ? state.slot : null;
 }
 
-/** 今のトラックの長さ。読み込む前・未知は null */
+/** 今のトラックの長さ。読み込む前は準備済みの作品の記載から引く。未知は null */
 export function durationOf(state: PlaybackState): number | null {
   const loaded = loadedSlotOf(state);
-  return loaded ? mediaDurationSec(loaded.track.media, loaded.fileDurationSec) : null;
+  if (loaded) return mediaDurationSec(loaded.track.media, loaded.fileDurationSec);
+  const entry = findEntry(state.queue, state.queue.cursorId);
+  if (!entry) return null;
+  const resolution = resolveEntry(entry, state.preparations);
+  return resolution.kind === "ready" ? mediaDurationSec(resolution.track.media, null) : null;
 }
 
 /** 今の engine の位置を続きからとして書いてよいか。読み込み前・終端に達した後は書かない */
@@ -653,13 +657,16 @@ function reduce(state: PlaybackState, input: PlaybackInput, out: Out): PlaybackS
       };
       return startFromCursor(replaced, out, true);
     }
-    case "restore":
-      return parkAt(
+    case "restore": {
+      const parked = parkAt(
         { ...state, preparations: {} },
         out,
         normalizedQueue(input.queue),
         input.positionSec,
       );
+      const entry = findEntry(parked.queue, parked.queue.cursorId);
+      return entry?.kind === "track" ? requestPreparation(parked, out, entry.workId) : parked;
+    }
     case "restorePrevious": {
       const previous = state.previousQueue;
       if (!previous) return state;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PlaybackEvent } from "../../src/entities/player/model/playbackMachine";
+import { durationOf, type PlaybackEvent } from "../../src/entities/player/model/playbackMachine";
 import {
   PLAY_QUEUE_LIST_KEY,
   PLAY_QUEUE_POSITION_KEY,
@@ -174,15 +174,35 @@ describe("persistPlayQueueOnChange", () => {
 describe("復元", () => {
   const queue = { entries: wholeEntries(1, 2), cursorId: "w1t1", repeat: "off" as const };
 
-  it("一時停止で待ち、続きから・最後に再生・聴了のどれも出さない", () => {
-    const { service, prepareWork } = createTestPlaybackService();
+  it("一時停止で待ち、現在の作品だけ準備して、続きから・最後に再生・聴了のどれも出さない", async () => {
+    const playback = createTestPlaybackService();
+    const { service, prepareWork } = playback;
+    prepareWork.mockImplementation(() => Promise.resolve(queueWork(1, 2)));
     const events: PlaybackEvent[] = [];
     service.subscribeEvents((event) => events.push(event));
     service.restore(queue, 12);
     expect(service.getState()).toMatchObject({ status: "paused", positionSec: 12 });
     expect(service.getState().queue.cursorId).toBe("w1t1");
+    expect(prepareWork.mock.calls).toEqual([["work-1"]]);
+    await settle();
+    expect(service.getState()).toMatchObject({ status: "paused", positionSec: 12 });
+    expect(durationOf(service.getState())).toBe(10);
     expect(events.map((event) => event.type)).toEqual(["queueChanged"]);
-    expect(prepareWork).not.toHaveBeenCalled();
+    expect(() => playback.engine()).toThrow();
+  });
+
+  it("準備が通信エラーなら待ったままで、再生を押すと頼み直す", async () => {
+    const playback = createTestPlaybackService();
+    const { service, prepareWork } = playback;
+    service.restore(queue, 12);
+    await settle();
+    expect(service.getState()).toMatchObject({ status: "paused", positionSec: 12 });
+    expect(durationOf(service.getState())).toBeNull();
+    prepareWork.mockImplementation(() => Promise.resolve(queueWork(1, 2)));
+    service.play();
+    await settle();
+    expect(prepareWork).toHaveBeenCalledTimes(2);
+    expect(playback.engine().loads[0]).toMatchObject({ pendingSeekSec: 12 });
   });
 
   it("cursor が列に無ければ先頭に正す", () => {

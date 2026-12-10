@@ -102,11 +102,9 @@ test("再読み込みすると同じ項目・同じ秒で一時停止の状態�
   await expect(barTrack(page)).toHaveText(tracks[2]!.title, { timeout: 20_000 });
   const bar = page.locator(".mle-bar1");
   await expect(bar.getByRole("button", { name: "再生", exact: true })).toBeVisible();
-  const storedSec = await page.evaluate(
-    () => JSON.parse(sessionStorage.getItem("mimimilli:playQueuePosition") ?? "{}").positionSec,
-  );
-  expect(storedSec).toBeGreaterThanOrEqual(201);
-  expect(storedSec).toBeLessThan(231);
+  await expect.poll(seekSec, { timeout: 20_000 }).toBeGreaterThanOrEqual(201);
+  expect(await seekSec()).toBeLessThan(231);
+  await expect(seek).not.toHaveAttribute("aria-disabled", "true");
 
   await bar.getByRole("button", { name: "再生", exact: true }).click();
   await expect(bar.getByRole("button", { name: "一時停止" })).toBeVisible();
