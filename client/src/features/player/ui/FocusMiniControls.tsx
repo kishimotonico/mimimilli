@@ -18,7 +18,6 @@ interface FocusMiniControlsProps {
   isPlaying: boolean;
   volume: number;
   playbackRate: number;
-  isFirstTrack: boolean;
   isLastTrack: boolean;
   onTogglePlay: () => void;
   onNext: () => void;
@@ -35,7 +34,6 @@ export default function FocusMiniControls({
   isPlaying,
   volume,
   playbackRate,
-  isFirstTrack,
   isLastTrack,
   onTogglePlay,
   onNext,
@@ -56,7 +54,6 @@ export default function FocusMiniControls({
           <button
             type="button"
             aria-label={prev.text}
-            disabled={isFirstTrack}
             data-player-control
             onClick={(e) => {
               e.stopPropagation();

@@ -65,7 +65,6 @@ export default function PopupContent({
     isFilePlayback,
     isPlaying,
     currentTrack: track,
-    hasPrevious,
     hasNext,
     volume,
     repeat,
@@ -187,7 +186,6 @@ export default function PopupContent({
           <button
             className="mle-popup__tbtn"
             aria-label={prev.text}
-            disabled={!hasPrevious}
             data-player-control
             onClick={onPrev}
           >

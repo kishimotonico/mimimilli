@@ -31,7 +31,6 @@ export interface PlayerCoreState {
   currentWork: WorkListItem | Work | null;
   isFilePlayback: boolean;
   currentTrack: PlayingTrack | null;
-  hasPrevious: boolean;
   hasNext: boolean;
   volume: number;
   repeat: RepeatMode;
@@ -84,7 +83,6 @@ export const PLAYER_CORE_INITIAL: PlayerCoreState = {
   currentWork: null,
   isFilePlayback: false,
   currentTrack: null,
-  hasPrevious: false,
   hasNext: false,
   volume: 75,
   repeat: "off",

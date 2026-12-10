@@ -2,7 +2,6 @@ import type { Work, WorkListItem } from "../../work/model";
 import { resolveEntry } from "./entryResolution";
 import {
   hasNextEntry,
-  hasPreviousEntry,
   isActiveStatus,
   loadedSlotOf,
   type PlaybackError,
@@ -77,7 +76,6 @@ export function projectPlayerCore(
     currentTrack: samePlayingTrack(previous.currentTrack, currentTrack)
       ? previous.currentTrack
       : currentTrack,
-    hasPrevious: hasPreviousEntry(state),
     hasNext: hasNextEntry(state),
     volume: state.settings.volume,
     repeat: state.queue.repeat,

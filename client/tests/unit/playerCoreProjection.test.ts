@@ -28,7 +28,7 @@ describe("projectPlayerCore", () => {
       title: "w1-t0",
       file: null,
     });
-    expect(core).toMatchObject({ status: "loading", hasPrevious: false, hasNext: true });
+    expect(core).toMatchObject({ status: "loading", hasNext: true });
   });
 
   it("位置だけが変わったときは前回の値をそのまま返す", () => {

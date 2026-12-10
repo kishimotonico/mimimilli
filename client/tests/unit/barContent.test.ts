@@ -20,7 +20,6 @@ function renderBar(trackIndex: number) {
     ...PLAYER_CORE_INITIAL,
     currentWork: work,
     currentTrack: playingTrack("work-1", trackIndex + 1),
-    hasPrevious: trackIndex > 0,
     hasNext: trackIndex < 1,
     isPlaying: true,
   };
@@ -50,18 +49,18 @@ function renderBar(trackIndex: number) {
 }
 
 describe("BarContent", () => {
-  it("先頭トラックでは前を無効化し、次のトラックへ移動できる", () => {
+  it("先頭トラックでも前は押せ、次のトラックへ移動できる", () => {
     const { onNext, onPrev, onSwitchToPopup } = renderBar(0);
     const previousButton = screen.getByRole("button", { name: "前のトラック" });
     const nextButton = screen.getByRole("button", { name: "次のトラック" });
 
-    expect(previousButton).toBeDisabled();
+    expect(previousButton).toBeEnabled();
     expect(nextButton).toBeEnabled();
 
     fireEvent.click(previousButton);
     fireEvent.click(nextButton);
 
-    expect(onPrev).not.toHaveBeenCalled();
+    expect(onPrev).toHaveBeenCalledTimes(1);
     expect(onNext).toHaveBeenCalledTimes(1);
     expect(onSwitchToPopup).not.toHaveBeenCalled();
   });

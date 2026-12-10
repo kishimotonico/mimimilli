@@ -80,17 +80,17 @@ describe("PopupContent", () => {
   });
 
   it("前後トラックボタンでonPrev/onNextを呼ぶ", () => {
-    const handlers = renderPopup({ hasPrevious: true, hasNext: true });
+    const handlers = renderPopup({ hasNext: true });
     fireEvent.click(screen.getByRole("button", { name: "前のトラック" }));
     fireEvent.click(screen.getByRole("button", { name: "次のトラック" }));
     expect(handlers.onPrev).toHaveBeenCalledTimes(1);
     expect(handlers.onNext).toHaveBeenCalledTimes(1);
   });
 
-  it("前後の項目がなければ前後ボタンが無効になる", () => {
-    renderPopup({ hasPrevious: false, hasNext: true });
-    expect(screen.getByRole("button", { name: "前のトラック" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "次のトラック" })).not.toBeDisabled();
+  it("次の項目がなければ次へだけが無効になり、前へはいつも押せる", () => {
+    renderPopup({ hasNext: false });
+    expect(screen.getByRole("button", { name: "前のトラック" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "次のトラック" })).toBeDisabled();
   });
 
   it.each([

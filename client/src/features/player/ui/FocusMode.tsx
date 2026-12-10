@@ -90,16 +90,8 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
   const surfaceRef = useRef<HTMLElement>(null);
   const state = usePlayerState();
   const playback = usePlaybackService();
-  const {
-    currentWork,
-    isFilePlayback,
-    currentTrack,
-    hasPrevious,
-    hasNext,
-    isPlaying,
-    volume,
-    playbackRate,
-  } = state;
+  const { currentWork, isFilePlayback, currentTrack, hasNext, isPlaying, volume, playbackRate } =
+    state;
   const trackKey = currentTrack
     ? `${currentTrack.workId ?? ""}\u0000${currentTrack.trackId ?? currentTrack.file ?? ""}`
     : null;
@@ -209,7 +201,6 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
           isPlaying={isPlaying}
           volume={volume}
           playbackRate={playbackRate}
-          isFirstTrack={!hasPrevious}
           isLastTrack={!hasNext}
           onTogglePlay={playback.togglePlay}
           onNext={playback.next}

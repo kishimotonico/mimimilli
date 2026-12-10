@@ -46,7 +46,6 @@ export default function BarContent({
     isFilePlayback,
     isPlaying,
     currentTrack: track,
-    hasPrevious,
     hasNext,
     playbackError,
     volume,
@@ -104,7 +103,6 @@ export default function BarContent({
             <button
               className="mle-bar1__track-button"
               aria-label={PLAYER_CONTROL_TEXT.prev.text}
-              disabled={!hasPrevious}
               data-player-control
               onClick={(e) => {
                 e.stopPropagation();
