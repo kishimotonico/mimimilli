@@ -12,6 +12,7 @@ node_modules
 # Build and test output
 dist
 dist-ssr
+dist-smoke
 .vite/
 *.local
 *.tsbuildinfo

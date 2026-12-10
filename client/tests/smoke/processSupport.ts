@@ -10,28 +10,8 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
-/** run が ms 以内に終わらなければ label 付きで reject する。run 自体は打ち切れない。 */
-export async function withDeadline<T>(
-  run: () => Promise<T>,
-  ms: number,
-  label: string,
-): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const expired = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`${label} が ${ms}ms の期限内に終わりませんでした`)),
-      ms,
-    );
-  });
-  try {
-    return await Promise.race([run(), expired]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// spawnしたコマンド（pnpm exec cross-env ... vite ... 等）はラッパー越しの子プロセスを持つため、
-// ラッパーのPIDだけをkillしても実体（vite・bun本体）が残り、次回起動時のポート衝突を招く。
+// spawnしたコマンド（bun等）は監督プロセス越しの子プロセスを持つため、
+// 監督のPIDだけをkillしても実体が残り、次回起動時のポート衝突を招く。
 // POSIX では detached: true でspawnし、プロセスグループごと（-pid）シグナルを送って確実に止める。
 // グループはプロセスグループ先頭（監督プロセス）が先に終了しても、残りのメンバーが居る間は残る。
 function signalGroup(proc: ChildProcess, signal: NodeJS.Signals): void {
