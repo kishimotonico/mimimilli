@@ -18,6 +18,7 @@ import {
   planWholeWork,
   trackRowTarget,
   type EntryId,
+  type Queue,
   type QueueEntry,
   type RepeatMode,
   type WholeWorkStart,
@@ -64,6 +65,8 @@ export interface PlaybackService {
   jumpTo: (entryId: EntryId) => void;
   move: (entryIds: readonly EntryId[], beforeId: EntryId | null) => void;
   remove: (entryIds: readonly EntryId[]) => void;
+  /** 保存したキューへ戻し、一時停止で待つ。記録は書かない */
+  restore: (queue: Queue, positionSec: number) => void;
   play: () => void;
   pause: () => void;
   togglePlay: () => void;
@@ -278,6 +281,10 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     },
     move: (entryIds, beforeId) => dispatch({ type: "move", entryIds, beforeId }),
     remove: (entryIds) => dispatch({ type: "remove", entryIds }),
+    restore(queue, positionSec) {
+      playRequests.invalidate();
+      dispatch({ type: "restore", queue, positionSec });
+    },
     play: () => dispatch({ type: "play" }),
     pause: () => dispatch({ type: "pause" }),
     togglePlay: () => dispatch({ type: "toggle" }),

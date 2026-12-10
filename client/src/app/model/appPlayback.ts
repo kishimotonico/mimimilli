@@ -18,6 +18,10 @@ import {
   type PlaybackService,
 } from "../../entities/player/model/playbackService";
 import {
+  loadPlayQueue,
+  persistPlayQueueOnChange,
+} from "../../entities/player/model/playQueueStorage";
+import {
   loadPlayerPlaybackPrefs,
   persistPlaybackPrefsOnChange,
 } from "../../entities/player/model/playerPlaybackPrefs";
@@ -87,6 +91,8 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
     settings: loadPlayerPlaybackPrefs(),
     tickIntervalMs: TICK_INTERVAL_MS,
   });
+  const restored = loadPlayQueue();
+  if (restored) service.restore(restored.queue, restored.positionSec);
   const recorder = createPlaybackRecorder({
     write: (write) => writeRecord(queryClient, write),
     writeOnPageHide: (write) => {
@@ -99,6 +105,7 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
     service.subscribeEvents((event) => recorder.record(event)),
     service.registerDrain(recorder.drain),
     persistPlaybackPrefsOnChange(service),
+    persistPlayQueueOnChange(service),
     bindPlayerAtoms(service, store, queryClient),
     watchWorkChanges(service, queryClient),
     mediaSession ? bindMediaSession(service, mediaSession, describeEntry(queryClient)) : null,
