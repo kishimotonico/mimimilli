@@ -576,7 +576,16 @@ function play(state: PlaybackState, out: Out): PlaybackState {
   if (state.status === "error") return retry(state, out);
   const slot = state.slot;
   if (slot.kind === "waiting") {
-    return { ...state, status: "loading", slot: { ...slot, autoplay: true } };
+    const resumed: PlaybackState = {
+      ...state,
+      status: "loading",
+      slot: { ...slot, autoplay: true },
+    };
+    const entry = findEntry(state.queue, slot.entryId);
+    if (entry?.kind !== "track" || state.preparations[entry.workId]?.status === "pending") {
+      return resumed;
+    }
+    return requestPreparation(resumed, out, entry.workId);
   }
   if (slot.kind === "loaded") {
     if (state.status === "ended") {
@@ -594,6 +603,7 @@ function play(state: PlaybackState, out: Out): PlaybackState {
 }
 
 function pause(state: PlaybackState, out: Out): PlaybackState {
+  if (state.status === "error") return state;
   const slot = state.slot;
   if (slot.kind === "waiting") {
     return { ...state, status: "paused", slot: { ...slot, autoplay: false } };

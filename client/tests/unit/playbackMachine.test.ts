@@ -445,6 +445,24 @@ describe("準備を待つ間と、飛ばした先の位置", () => {
     },
   );
 
+  it("準備の通信エラー中の一時停止はエラーを保ち、そのあとの再生で準備を頼み直す", () => {
+    const failed = run(
+      initialPlaybackState(),
+      { type: "replace", entries: wholeEntries(1, 1), cursorId: "w1t0" },
+      {
+        type: "workPrepareFailed",
+        requestId: 1,
+        workId: "work-1",
+        reason: "network",
+        message: "offline",
+      },
+    ).state;
+    const paused = run(failed, { type: "pause" });
+    expect(paused.state).toBe(failed);
+    const result = run(paused.state, { type: "play" });
+    expect(result.commands).toEqual([{ type: "prepareWork", workId: "work-1", requestId: 2 }]);
+  });
+
   it("読み込みエラーで止まっているとき、現在の行を押すと読み込み直す", () => {
     const stopped = run(playing(wholeEntries(1, 3), "w1t2"), {
       type: "audioFailed",
