@@ -152,7 +152,8 @@ smokeテストの注意:
 - `playbackMediaSession.ts`: OS のメディアキー・通知（Media Session API）を出来事の聞き手として設定する。前へ・次へはサービスの `previous` / `next` を呼ぶ
 - `app/model/appPlayback.ts`: サービスの組み立て（app 層）。engine・準備 API とキャッシュ更新・記録係・MediaSession・設定の保存・atom への写し・作品の変更の監視・pagehide をつなぐ。モジュールを評価したときに1つだけ作る（描画中に作らないので、StrictMode でも二重にならず、描画中に store へ書かない）。開発中に評価し直されたら、`import.meta.hot.data` に控えた前の組み立てを畳む（続きからを書き、購読・listener を外し、音を止める。Vite は境界でない module の `hot.dispose` を呼ばないため）。Jotai の store は player と関係ない `app/model/appStore.ts` に置き、評価し直しで UI の状態が消えないようにする。記録の書き込みとキャッシュ反映、MediaSession のメタデータは `app/model/playbackRecords.ts`。root 再設定の前は `flushRecords` のあと `stop` する
 - `playQueueStorage.ts`: キューの保存係（聞き手）と読み込み。sessionStorage の `mimimilli:playQueueList`（版・列・リピート。変わったときだけ）と `mimimilli:playQueuePosition`（現在位置の ID・秒・保存日時。再生中の秒は5秒に1回、一時停止・項目の移動・pagehide は即座）。起動時に zod で検査して `service.restore` で一時停止に戻し、形が合わなければ両キーを捨てる。復元は記録を書かない
-- `app/model/bindPlayerAtoms.ts` と `playerCoreProjection.ts`: サービスの状態を表示の atom へ写す唯一の場所。作品の表示は詳細キャッシュから引く
+- `app/model/bindPlayerAtoms.ts` と `playerCoreProjection.ts`: サービスの状態を表示の atom へ写す唯一の場所。詳細キャッシュには依らず、項目の ID・label の控え・前後へ移れるか（`nowPlaying.ts` の `selectNavigation`、1か所）・次の項目の作品だけを写す
+- `nowPlaying.ts`: 「いま再生中」の selector（`selectNowPlaying`）。項目の控えに、詳細キャッシュ（`["work", id]`）から引いた作品・トラックを重ねる。キャッシュに無い間は label。React は `features/player/model/useNowPlaying.ts`（キャッシュに無いときだけ取りに行き、今の項目と次の項目の作品だけを先に入れる）、MediaSession は `describeEntry` が queryClient から読む。作品のコピーは atom に持たない
 - `atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。位置だけの更新では差し替えない）と、そこからの派生（`playingWorkIdAtom`・`playingTrackIdAtom` ほか）
   - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
