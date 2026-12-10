@@ -43,6 +43,10 @@ describe("useWorkPlayHistoryClear", () => {
     expect(setup({}, true).result.current.canClear).toBe(false);
   });
 
+  it("聴了の日時だけがあっても消せる", () => {
+    expect(setup({ resume: null, lastPlayedAt: null }).result.current.canClear).toBe(true);
+  });
+
   it("読み込み中の理由は履歴があるときだけ出す", () => {
     expect(setup({}, true).result.current.blockedByPlayback).toBe(true);
     expect(

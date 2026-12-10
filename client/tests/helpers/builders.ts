@@ -308,7 +308,6 @@ export function buildGroupValueItem(
     sortKey: overrides.value ?? "値",
     lastAddedAt: "2026-01-01T00:00:00.000Z",
     lastPlayedAt: null,
-    lastCompletedAt: null,
     count: 1,
     durationSec: 0,
     covers: [],

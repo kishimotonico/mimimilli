@@ -42,7 +42,6 @@ import {
   getWorkEditSnapshot,
   patchWorkBookmark,
   patchWorkSource,
-  recordCompletion,
   projectWorkSource,
   reassignIdentityConflict,
   registerScanCandidates,
@@ -59,7 +58,6 @@ import {
   updateCachesAfterBulkBookmarkFailure,
   updateCachesAfterBulkTagChange,
   updateCachesAfterBulkUnregistration,
-  updateCachesAfterCompletion,
   updateCachesAfterDlsiteLinkageChange,
   updateCachesAfterDlsiteSyncFetch,
   updateCachesAfterIdentityReassign,
@@ -209,17 +207,6 @@ export function useClearPlayHistoryMutation() {
         lastPlayedAt: null,
         lastCompletedAt: null,
       }),
-    onError: (_error, workId) => updateCachesAfterPlayHistoryFailure(queryClient, workId),
-  });
-}
-
-/** 聴了を記録する。サーバーが聴了日時を書き、同じトランザクションで続きからを消す */
-export function useRecordCompletionMutation() {
-  const queryClient = useQueryClient();
-  return useMutation<string, Error, string>({
-    mutationFn: (workId) => recordCompletion(workId),
-    onSuccess: (lastCompletedAt, workId) =>
-      updateCachesAfterCompletion(queryClient, workId, lastCompletedAt),
     onError: (_error, workId) => updateCachesAfterPlayHistoryFailure(queryClient, workId),
   });
 }

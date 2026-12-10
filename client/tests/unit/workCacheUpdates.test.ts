@@ -277,7 +277,7 @@ describe("最終再生の必須更新", () => {
 });
 
 describe("聴了の必須更新", () => {
-  it("詳細の lastCompletedAt を応答値へ、resume を空へ差し替え、一覧とグループは stale にするだけで、件数は取り直す", async () => {
+  it("詳細の lastCompletedAt を応答値へ、resume を空へ差し替え、一覧は stale にするだけで、グループと件数は触らない", async () => {
     const queryClient = seededClient();
     const resume = {
       variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -285,29 +285,15 @@ describe("聴了の必須更新", () => {
       offsetSec: 33,
     };
     queryClient.setQueryData(KEYS.detail1, makeWork({ resume }));
-    const refetched: QueryKey[] = [];
-    const observe = (key: QueryKey) =>
-      new QueryObserver(queryClient, {
-        queryKey: key,
-        queryFn: async () => {
-          refetched.push(key);
-          return queryClient.getQueryData(key) ?? null;
-        },
-        staleTime: Infinity,
-      }).subscribe(() => {});
-    const unsubscribes = [KEYS.list, KEYS.groupValues, KEYS.smartFolderCounts].map(observe);
-    refetched.length = 0;
 
     await updateCachesAfterCompletion(queryClient, "w1", "2026-12-06T10:00:00.000Z");
-    unsubscribes.forEach((unsubscribe) => unsubscribe());
 
     const work = queryClient.getQueryData<Work>(KEYS.detail1);
     expect(work?.lastCompletedAt).toBe("2026-12-06T10:00:00.000Z");
     expect(work?.resume).toBeNull();
     expect(sorted(invalidatedKeys(queryClient))).toEqual(
-      sorted(["list", "otherList", "smartWorks", "groupValues"]),
+      sorted(["list", "otherList", "smartWorks"]),
     );
-    expect(refetched).toEqual([KEYS.smartFolderCounts]);
   });
 
   it("古い時刻の応答で、新しい lastCompletedAt を上書きしない", async () => {

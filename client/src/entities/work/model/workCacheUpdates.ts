@@ -287,7 +287,7 @@ export async function updateCachesAfterLastPlayed(
 }
 
 /** 聴了の記録が成功した後。詳細の lastCompletedAt をサーバーが決めた値へ、resume を空へ差し替える。
- *  一覧とグループは stale にするだけで、聴き終えた直後に開いている並びを動かさない（次の表示で取り直す） */
+ *  一覧は stale にするだけで、聴き終えた直後に開いている並びを動かさない（次の表示で取り直す）。グループと件数は聴了に依らないので触らない */
 export async function updateCachesAfterCompletion(
   queryClient: QueryClient,
   workId: string,
@@ -301,14 +301,7 @@ export async function updateCachesAfterCompletion(
     queryClient.setQueryData<Work>(key, { ...prev, lastCompletedAt, resume: null });
     if (needsStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
   }
-  await Promise.all([
-    invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" }),
-    invalidateFresh(queryClient, {
-      queryKey: LIBRARY_QUERY_KEYS.allGroups(),
-      refetchType: "none",
-    }),
-    invalidateSmartFolderCounts(queryClient),
-  ]);
+  await invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" });
 }
 
 async function invalidateWorkStateViews(queryClient: QueryClient): Promise<void> {
