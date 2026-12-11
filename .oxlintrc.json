@@ -213,6 +213,80 @@
       }
     },
     {
+      "files": ["**/client/src/widgets/sidebar/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/features/**",
+                  "../features/**",
+                  "../../features/**",
+                  "../../../features/**",
+                  "../../../../features/**",
+                  "../../../../../features/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/work-detail/**",
+                  "../work-detail/**",
+                  "../../work-detail/**",
+                  "../../../work-detail/**",
+                  "../../../../work-detail/**",
+                  "../../../../../work-detail/**"
+                ],
+                "message": "widgets/sidebar から widgets/work-detail への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/work-list/**",
+                  "../work-list/**",
+                  "../../work-list/**",
+                  "../../../work-list/**",
+                  "../../../../work-list/**",
+                  "../../../../../work-list/**"
+                ],
+                "message": "widgets/sidebar から widgets/work-list への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/client/src/widgets/work-detail/**"],
       "rules": {
         "no-restricted-imports": [
@@ -240,6 +314,17 @@
                   "../../../../../app/**"
                 ],
                 "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/sidebar/**",
+                  "../sidebar/**",
+                  "../../sidebar/**",
+                  "../../../sidebar/**",
+                  "../../../../sidebar/**",
+                  "../../../../../sidebar/**"
+                ],
+                "message": "widgets/work-detail から widgets/sidebar への sibling import は禁止"
               },
               {
                 "group": [
@@ -303,6 +388,17 @@
                   "../../../../../app/**"
                 ],
                 "message": "widgets から features/app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/widgets/sidebar/**",
+                  "../sidebar/**",
+                  "../../sidebar/**",
+                  "../../../sidebar/**",
+                  "../../../../sidebar/**",
+                  "../../../../../sidebar/**"
+                ],
+                "message": "widgets/work-list から widgets/sidebar への sibling import は禁止"
               },
               {
                 "group": [
@@ -410,6 +506,17 @@
                   "../../../../../player/**"
                 ],
                 "message": "features/dlsite から features/player への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/dlsite から features/playlist への sibling import は禁止"
               },
               {
                 "group": [
@@ -553,6 +660,17 @@
               },
               {
                 "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/files から features/playlist への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/scan/**",
                   "../scan/**",
                   "../../scan/**",
@@ -690,6 +808,17 @@
                   "../../../../../player/**"
                 ],
                 "message": "features/library から features/player への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/library から features/playlist への sibling import は禁止"
               },
               {
                 "group": [
@@ -833,6 +962,17 @@
               },
               {
                 "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/navigation から features/playlist への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/scan/**",
                   "../scan/**",
                   "../../scan/**",
@@ -970,6 +1110,17 @@
                   "../../../../../player/**"
                 ],
                 "message": "features/palette から features/player への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/palette から features/playlist への sibling import は禁止"
               },
               {
                 "group": [
@@ -1113,6 +1264,17 @@
               },
               {
                 "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/player から features/playlist への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/scan/**",
                   "../scan/**",
                   "../../scan/**",
@@ -1154,6 +1316,157 @@
                   "../../../../../work-page/**"
                 ],
                 "message": "features/player から features/work-page への sibling import は禁止"
+              },
+              {
+                "group": ["@ark-ui/react/tooltip"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
+              },
+              {
+                "group": ["@ark-ui/react"],
+                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
+                "importNamePattern": "^(Tooltip|useTooltip)"
+              },
+              {
+                "group": ["@mimimilli/shared/testing"],
+                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/client/src/features/playlist/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/app/**",
+                  "../app/**",
+                  "../../app/**",
+                  "../../../app/**",
+                  "../../../../app/**",
+                  "../../../../../app/**"
+                ],
+                "message": "features から app への import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/dlsite/**",
+                  "../dlsite/**",
+                  "../../dlsite/**",
+                  "../../../dlsite/**",
+                  "../../../../dlsite/**",
+                  "../../../../../dlsite/**"
+                ],
+                "message": "features/playlist から features/dlsite への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/files/**",
+                  "../files/**",
+                  "../../files/**",
+                  "../../../files/**",
+                  "../../../../files/**",
+                  "../../../../../files/**"
+                ],
+                "message": "features/playlist から features/files への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/library/**",
+                  "../library/**",
+                  "../../library/**",
+                  "../../../library/**",
+                  "../../../../library/**",
+                  "../../../../../library/**"
+                ],
+                "message": "features/playlist から features/library への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/navigation/**",
+                  "../navigation/**",
+                  "../../navigation/**",
+                  "../../../navigation/**",
+                  "../../../../navigation/**",
+                  "../../../../../navigation/**"
+                ],
+                "message": "features/playlist から features/navigation への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/palette/**",
+                  "../palette/**",
+                  "../../palette/**",
+                  "../../../palette/**",
+                  "../../../../palette/**",
+                  "../../../../../palette/**"
+                ],
+                "message": "features/playlist から features/palette への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/player/**",
+                  "../player/**",
+                  "../../player/**",
+                  "../../../player/**",
+                  "../../../../player/**",
+                  "../../../../../player/**"
+                ],
+                "message": "features/playlist から features/player への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/scan/**",
+                  "../scan/**",
+                  "../../scan/**",
+                  "../../../scan/**",
+                  "../../../../scan/**",
+                  "../../../../../scan/**"
+                ],
+                "message": "features/playlist から features/scan への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/settings/**",
+                  "../settings/**",
+                  "../../settings/**",
+                  "../../../settings/**",
+                  "../../../../settings/**",
+                  "../../../../../settings/**"
+                ],
+                "message": "features/playlist から features/settings への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/setup/**",
+                  "../setup/**",
+                  "../../setup/**",
+                  "../../../setup/**",
+                  "../../../../setup/**",
+                  "../../../../../setup/**"
+                ],
+                "message": "features/playlist から features/setup への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/work-page/**",
+                  "../work-page/**",
+                  "../../work-page/**",
+                  "../../../work-page/**",
+                  "../../../../work-page/**",
+                  "../../../../../work-page/**"
+                ],
+                "message": "features/playlist から features/work-page への sibling import は禁止"
               },
               {
                 "group": ["@ark-ui/react/tooltip"],
@@ -1261,6 +1574,17 @@
                   "../../../../../player/**"
                 ],
                 "message": "features/scan から features/player への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/scan から features/playlist への sibling import は禁止"
               },
               {
                 "group": [
@@ -1404,6 +1728,17 @@
               },
               {
                 "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/settings から features/playlist への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/scan/**",
                   "../scan/**",
                   "../../scan/**",
@@ -1544,6 +1879,17 @@
               },
               {
                 "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/setup から features/playlist への sibling import は禁止"
+              },
+              {
+                "group": [
                   "**/features/scan/**",
                   "../scan/**",
                   "../../scan/**",
@@ -1681,6 +2027,17 @@
                   "../../../../../player/**"
                 ],
                 "message": "features/work-page から features/player への sibling import は禁止"
+              },
+              {
+                "group": [
+                  "**/features/playlist/**",
+                  "../playlist/**",
+                  "../../playlist/**",
+                  "../../../playlist/**",
+                  "../../../../playlist/**",
+                  "../../../../../playlist/**"
+                ],
+                "message": "features/work-page から features/playlist への sibling import は禁止"
               },
               {
                 "group": [
