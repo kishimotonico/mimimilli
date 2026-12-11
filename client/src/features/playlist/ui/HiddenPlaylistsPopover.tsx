@@ -27,7 +27,7 @@ export default function HiddenPlaylistsPopover({
   const popover = useMotionPopover({
     open,
     ids: { trigger: triggerId },
-    positioning: { placement: "right-start" },
+    positioning: { placement: "right-start", offset: { mainAxis: 6, crossAxis: -6 } },
     onOpenChange: ({ open: nextOpen }) => {
       if (!nextOpen) onClose();
     },
@@ -58,7 +58,7 @@ export default function HiddenPlaylistsPopover({
               </button>
               <button
                 type="button"
-                className="h-[22px] shrink-0 cursor-default rounded-1 px-1.5 font-sans text-[10.5px] font-semibold text-acc-ink hover:bg-paper-3"
+                className="h-[22px] shrink-0 cursor-default rounded-1 px-1.5 font-sans text-[11px] font-medium text-acc-ink hover:bg-paper-3"
                 aria-label={`「${playlist.name}」を表示する`}
                 onClick={() => onShow(playlist)}
               >

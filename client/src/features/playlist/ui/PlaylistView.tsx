@@ -44,7 +44,7 @@ export default function PlaylistView() {
   const itemCount = detailQuery.data?.items.length ?? null;
 
   return (
-    <div className="mx-auto max-w-[880px] px-10 pt-8 pb-20">
+    <div className="mx-auto w-full max-w-[880px] px-10 pt-8 pb-20">
       <header className="flex flex-col gap-1.5 pb-4">
         {playlist.hidden && (
           <div className="mb-1 flex items-center gap-2">
