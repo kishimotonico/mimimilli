@@ -98,7 +98,7 @@ function reduceAudioTime(state: PlaybackState, fx: Effects, audioSec: number): P
     return { ...state, positionSec: abRepeat.a };
   }
   if (hasReachedMediaEnd(audioSec, media)) return finishTrack({ ...state, positionSec }, fx, true);
-  return { ...withPhase(state, leaveEnd(phase)), positionSec };
+  return { ...state, positionSec };
 }
 
 function reduceFailure(state: PlaybackState, fx: Effects, error: AudioEngineError): PlaybackState {

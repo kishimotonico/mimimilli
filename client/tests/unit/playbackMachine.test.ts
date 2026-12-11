@@ -194,6 +194,31 @@ describe("送り", () => {
       expect(run(played.state, { type: "audioPlaying" }).commands).toEqual([]);
     });
 
+    it("時間の知らせ・flush・pagehide では ended のままで、続きからを出さない", () => {
+      const result = run(
+        ended(),
+        { type: "audioTimeChanged", audioSec: 10 },
+        { type: "flush", reason: "flush" },
+        { type: "flush", reason: "pagehide" },
+      );
+      expect(result.state.phase.kind).toBe("ended");
+      expect(types(result.events)).not.toContain("checkpoint");
+    });
+
+    it("終端の位置の時間の知らせのあとに再生すると、後ろに足した項目へ進む", () => {
+      const withNext = run(ended(), {
+        type: "insert",
+        entries: [fileEntry("extra")],
+        at: "end",
+      });
+      const result = run(
+        withNext.state,
+        { type: "audioTimeChanged", audioSec: 10 },
+        { type: "play" },
+      );
+      expect(result.state.queue.cursorId).toBe("f-extra");
+    });
+
     it("終端のままの再生は、後ろに足した項目へ移り、無ければ頭から鳴らす", () => {
       const withNext = run(ended(), {
         type: "insert",
