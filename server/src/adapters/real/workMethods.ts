@@ -461,6 +461,10 @@ export function createWorkMethods(deps: {
       return query.countWorksByStatus("missing");
     },
 
+    async listMissingWorkIds(): Promise<string[]> {
+      return query.listWorkIdsByStatus("missing");
+    },
+
     async unregisterMissingWorks(): Promise<UnregisterMissingWorksResult> {
       const { deletedIds, failedIds } = await unregisterEach(query.listWorkIdsByStatus("missing"), {
         onlyMissing: true,

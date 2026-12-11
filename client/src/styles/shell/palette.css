@@ -104,6 +104,11 @@
   font-family: var(--font-mono);
   font-size: var(--fs-mono);
 }
+.mll-pal__tag {
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
 .mll-pal__dest {
   color: var(--ink-1);
   font-family: var(--font-jp);

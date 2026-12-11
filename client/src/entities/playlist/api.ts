@@ -2,13 +2,21 @@
 
 import { deleteParsed, getParsed, patchParsed, postParsed, putParsed } from "../../shared/api/http";
 import {
+  playlistContainingResultSchema,
   playlistCreateResultSchema,
   playlistContentsSchema,
   playlistDetailSchema,
+  playlistItemsAddResultSchema,
+  playlistItemsRemoveResultSchema,
   playlistListSchema,
   playlistSchema,
   playlistSnapshotSchema,
   type Playlist,
+  type PlaylistContaining,
+  type PlaylistItemsAdd,
+  type PlaylistItemsAddResult,
+  type PlaylistItemsRemove,
+  type PlaylistItemsRemoveResult,
   type PlaylistCreate,
   type PlaylistCreateResult,
   type PlaylistContents,
@@ -52,4 +60,39 @@ export function restorePlaylist(snapshot: PlaylistSnapshot): Promise<PlaylistDet
 /** 非表示のものも含む全件の ID を、新しい position の順に送る */
 export function reorderPlaylists(ids: string[]): Promise<Playlist[]> {
   return putParsed(playlistListSchema, "/playlists/order", { ids } satisfies PlaylistOrder);
+}
+
+/** 末尾へ足す。catalog に無いものは弾かれ、数が skippedCount で返る */
+export function addPlaylistItems(
+  id: string,
+  items: PlaylistItemsAdd["items"],
+): Promise<PlaylistItemsAddResult> {
+  return postParsed(playlistItemsAddResultSchema, `${playlistPath(id)}/items`, {
+    items,
+    before: null,
+  } satisfies PlaylistItemsAdd);
+}
+
+/** 外した項目を返す。足した直後の取り消しは、返ってきた itemIds を渡す */
+export function removePlaylistItems(
+  id: string,
+  itemIds: string[],
+): Promise<PlaylistItemsRemoveResult> {
+  return postParsed(playlistItemsRemoveResultSchema, `${playlistPath(id)}/items/remove`, {
+    itemIds,
+  } satisfies PlaylistItemsRemove);
+}
+
+/** これらの作品（または missing の全作品）を指す項目を持つプレイリストの数 */
+export async function countPlaylistsContaining(
+  target: PlaylistContaining,
+  options?: { signal?: AbortSignal },
+): Promise<number> {
+  const { playlistCount } = await postParsed(
+    playlistContainingResultSchema,
+    "/playlists/containing",
+    target,
+    options,
+  );
+  return playlistCount;
 }

@@ -221,3 +221,16 @@ export const playlistItemsRestoreSchema = z.strictObject({
     .refine((items) => uniqueIds(items, (item) => item.id), DUPLICATED_ITEM_IDS),
 });
 export type PlaylistItemsRestore = z.infer<typeof playlistItemsRestoreSchema>;
+
+/** POST /playlists/containing。作品（workIds、または missing の全作品）を指す項目（作品まるごと・トラックとも）を1件でも持つプレイリストの数を引く。登録解除の確認用 */
+export const playlistContainingSchema = z.union([
+  z.strictObject({ workIds: z.array(z.string().min(1)).min(1) }),
+  /** 行方不明（missing）の作品すべて。まとめての登録解除の確認用 */
+  z.strictObject({ missing: z.literal(true) }),
+]);
+export type PlaylistContaining = z.infer<typeof playlistContainingSchema>;
+
+export const playlistContainingResultSchema = z.object({
+  playlistCount: z.number().int().nonnegative(),
+});
+export type PlaylistContainingResult = z.infer<typeof playlistContainingResultSchema>;

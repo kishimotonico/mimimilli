@@ -450,6 +450,10 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return state.works.filter((w) => w.status === "missing").length;
     },
 
+    async listMissingWorkIds(): Promise<string[]> {
+      return state.works.filter((w) => w.status === "missing").map((w) => w.id);
+    },
+
     async unregisterMissingWorks(): Promise<UnregisterMissingWorksResult> {
       const missingIds = new Set(
         state.works.filter((w) => w.status === "missing").map((w) => w.id),

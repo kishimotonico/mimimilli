@@ -1,5 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
-import type { ResolvedTrack, Work } from "@mimimilli/shared";
+import { Menu } from "@ark-ui/react/menu";
+import type { ItemRef, ResolvedTrack, Work } from "@mimimilli/shared";
+import { AddToPlaylistSubMenu } from "../../../entities/playlist/ui/AddToPlaylistSubMenu";
+import {
+  usePlaylistAddFlow,
+  type PlaylistAddFlow,
+} from "../../../entities/playlist/ui/usePlaylistAddFlow";
+import { MENU_SEPARATOR_CLASS } from "../../../shared/ui/menu/menuStyles";
 import { useTrackDrag } from "./useTrackDrag";
 import { I } from "../../../shared/ui/Icon";
 import {
@@ -23,7 +30,15 @@ import {
 const MORE_TEXT = "その他の操作";
 
 /** トラック行の …。行のボタンの中には置けないので、行の右端に重ねる */
-function TrackMoreMenu({ onEnqueue }: { onEnqueue: (at: "next" | "end") => void }) {
+function TrackMoreMenu({
+  onEnqueue,
+  playlistRefs,
+  playlistFlow,
+}: {
+  onEnqueue: (at: "next" | "end") => void;
+  playlistRefs: readonly ItemRef[];
+  playlistFlow: PlaylistAddFlow;
+}) {
   const menu = useMotionMenu({ positioning: { placement: "bottom-end" } });
   return (
     <MotionMenuRoot handle={menu}>
@@ -41,6 +56,12 @@ function TrackMoreMenu({ onEnqueue }: { onEnqueue: (at: "next" | "end") => void 
       </MotionMenuTrigger>
       <MenuPopup aria-label={MORE_TEXT}>
         <EnqueueMenuItems onEnqueue={onEnqueue} />
+        <Menu.Separator className={MENU_SEPARATOR_CLASS} />
+        <AddToPlaylistSubMenu
+          refs={playlistRefs}
+          onAdd={playlistFlow.add}
+          onNewPlaylist={playlistFlow.requestNew}
+        />
       </MenuPopup>
     </MotionMenuRoot>
   );
@@ -89,6 +110,8 @@ export function WorkTrackList({
   const [contextTrackId, setContextTrackId] = useState<string | null>(null);
   const tracksRef = useRef<HTMLDivElement>(null);
   useTrackDrag(tracksRef, work, isPlayable, tracks);
+  const playlistFlow = usePlaylistAddFlow();
+  const trackRef = (trackId: string): ItemRef => ({ kind: "track", workId: work.id, trackId });
 
   if (tracks.length === 0) {
     return (
@@ -119,6 +142,12 @@ export function WorkTrackList({
           <MenuPopup aria-label="トラック">
             <EnqueueMenuItems
               onEnqueue={(at) => contextTrackId !== null && onEnqueue(contextTrackId, at)}
+            />
+            <Menu.Separator className={MENU_SEPARATOR_CLASS} />
+            <AddToPlaylistSubMenu
+              refs={contextTrackId === null ? [] : [trackRef(contextTrackId)]}
+              onAdd={playlistFlow.add}
+              onNewPlaylist={playlistFlow.requestNew}
             />
           </MenuPopup>
         }
@@ -199,12 +228,19 @@ export function WorkTrackList({
                     )}
                   </div>
                 </button>
-                {isPlayable && <TrackMoreMenu onEnqueue={(at) => onEnqueue(tr.id, at)} />}
+                {isPlayable && (
+                  <TrackMoreMenu
+                    onEnqueue={(at) => onEnqueue(tr.id, at)}
+                    playlistRefs={[trackRef(tr.id)]}
+                    playlistFlow={playlistFlow}
+                  />
+                )}
               </div>
             );
           })}
         </div>
       </MotionContextMenu>
+      {playlistFlow.dialog}
     </section>
   );
 }

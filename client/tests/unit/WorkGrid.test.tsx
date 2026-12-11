@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "../helpers/render";
 import userEvent from "@testing-library/user-event";
 import { Provider, createStore } from "jotai";
 import type { WorkListItem } from "@mimimilli/shared";
@@ -80,7 +81,7 @@ function renderWorkGrid({
   store.set(workGridLayoutModeAtom, gridLayoutMode);
   seedLibraryRoute(store, { selectedWorkId: overrides.selectedWorkId ?? null });
 
-  const result = render(
+  const result = renderWithProviders(
     <Provider store={store}>
       <WorkGrid {...buildProps(overrides)} />
     </Provider>,
@@ -187,7 +188,7 @@ describe("WorkGrid virtual scrolling", () => {
     store.set(workTileSizeAtom, 160);
     store.set(workGridLayoutModeAtom, "square");
     setPlayingWork(store, "work-3", { isPlaying: true });
-    render(
+    renderWithProviders(
       <Provider store={store}>
         <WorkGrid {...buildProps({ works: createWorks(10) })} />
       </Provider>,
@@ -202,7 +203,7 @@ describe("WorkGrid virtual scrolling", () => {
     store.set(workTileSizeAtom, 160);
     store.set(workGridLayoutModeAtom, "square");
     setPlayingWork(store, "work-3", { isPlaying: false });
-    render(
+    renderWithProviders(
       <Provider store={store}>
         <WorkGrid {...buildProps({ works: createWorks(10) })} />
       </Provider>,

@@ -359,10 +359,12 @@ function useSubmenuEscape() {
 export function MotionSubMenu({
   label,
   disabled = false,
+  popupClassName,
   children,
 }: {
   label: string;
   disabled?: boolean;
+  popupClassName?: string;
   children: ReactNode;
 }) {
   if (disabled) {
@@ -373,10 +375,22 @@ export function MotionSubMenu({
       </Menu.Item>
     );
   }
-  return <EnabledSubMenu label={label}>{children}</EnabledSubMenu>;
+  return (
+    <EnabledSubMenu label={label} popupClassName={popupClassName}>
+      {children}
+    </EnabledSubMenu>
+  );
 }
 
-function EnabledSubMenu({ label, children }: { label: string; children: ReactNode }) {
+function EnabledSubMenu({
+  label,
+  popupClassName,
+  children,
+}: {
+  label: string;
+  popupClassName?: string;
+  children: ReactNode;
+}) {
   useSubmenuEscape();
   const menu = useMotionMenu({ positioning: { placement: "right-start", gutter: 2 } });
   return (
@@ -385,13 +399,17 @@ function EnabledSubMenu({ label, children }: { label: string; children: ReactNod
         <span className={MENU_LABEL_CLASS}>{label}</span>
         <I.chev size={13} className="shrink-0 text-ink-3" />
       </Menu.TriggerItem>
-      <MenuPopup aria-label={label}>{children}</MenuPopup>
+      <MenuPopup aria-label={label} className={popupClassName}>
+        {children}
+      </MenuPopup>
     </MotionMenuRoot>
   );
 }
 
 interface MenuPopupProps {
   narrow?: boolean;
+  /** パネルの寸法の上書き（幅の固定など） */
+  className?: string;
   "aria-label"?: string;
   children: ReactNode;
 }
@@ -400,6 +418,7 @@ interface MenuPopupProps {
 function Popup({
   container,
   narrow,
+  className,
   children,
   ...rest
 }: MenuPopupProps & { container: HTMLElement | null }) {
@@ -415,7 +434,7 @@ function Popup({
             {...rest}
             onKeyDownCapture={ignoreComposingKey}
             inert={!isPresent}
-            className={menuPanelClass({ narrow })}
+            className={menuPanelClass({ narrow, className })}
           >
             {children}
           </motion.div>

@@ -3,8 +3,8 @@ import { layerPanelClass } from "../layer/layerStyles";
 
 const PANEL_BASE = `${layerPanelClass} grid w-max max-w-[280px] grid-cols-[minmax(0,1fr)] p-1 outline-none`;
 
-export function menuPanelClass(options: { narrow?: boolean } = {}): string {
-  return cn(PANEL_BASE, options.narrow ? "min-w-[112px]" : "min-w-[180px]");
+export function menuPanelClass(options: { narrow?: boolean; className?: string } = {}): string {
+  return cn(PANEL_BASE, options.narrow ? "min-w-[112px]" : "min-w-[180px]", options.className);
 }
 
 const ITEM_BASE =

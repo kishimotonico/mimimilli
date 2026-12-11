@@ -104,6 +104,9 @@ export function createPlaylistMethods(deps: {
     async movePlaylistItems(id, itemIds, before) {
       return playlists.moveItems(id, itemIds, before);
     },
+    async countPlaylistsContaining(workIds) {
+      return playlists.countContaining(workIds);
+    },
     async removePlaylistItems(id, itemIds) {
       return playlists.removeItems(id, itemIds);
     },

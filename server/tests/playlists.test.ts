@@ -604,3 +604,50 @@ withFacts("GET は項目ごとに作品・トラックの事実と1つの状態�
     track: null,
   });
 });
+
+contract(
+  "作品を含むプレイリストの数を、作品まるごと・トラックのどちらでも数える",
+  async (harness) => {
+    const count = async (workKeys: string[]) => {
+      const res = await harness.send<{ playlistCount: number }>(
+        "POST",
+        "/api/playlists/containing",
+        {
+          workIds: workKeys.map((key) => harness.workId(key)),
+        },
+      );
+      assert.equal(res.status, 200);
+      return res.body.playlistCount;
+    };
+    assert.equal(await count(["a"]), 0);
+    await create(harness, "一", [workRef(harness, "a"), workRef(harness, "a")]);
+    await create(harness, "二", [await trackRef(harness, "a"), workRef(harness, "b")]);
+    await create(harness, "空");
+    assert.equal(await count(["a"]), 2);
+    assert.equal(await count(["b"]), 1);
+    assert.equal(await count(["a", "b"]), 2);
+    assert.equal(await count(["c"]), 0);
+
+    assert.equal(
+      (await harness.send("POST", "/api/playlists/containing", { workIds: [] })).status,
+      400,
+    );
+  },
+);
+
+withMissing(
+  "missing の作品を含むプレイリストの数を { missing: true } で引ける",
+  async (harness) => {
+    const count = async () =>
+      (
+        await harness.send<{ playlistCount: number }>("POST", "/api/playlists/containing", {
+          missing: true,
+        })
+      ).body.playlistCount;
+    await create(harness, "一", [workRef(harness, "a")]);
+    assert.equal(await count(), 0);
+    await create(harness, "二", [workRef(harness, "m")]);
+    await create(harness, "三", [workRef(harness, "m"), workRef(harness, "a")]);
+    assert.equal(await count(), 2);
+  },
+);

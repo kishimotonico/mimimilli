@@ -3,6 +3,7 @@ import { createListCollection, Listbox } from "@ark-ui/react/listbox";
 import { useSetAtom } from "jotai";
 import { useIsPresent } from "motion/react";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
+import { openPlaylistAtom } from "../../../entities/playlist/model/navigationActions";
 import { useLibraryActions } from "../../../entities/library/model/libraryNavigationHooks";
 import { useTagPrefixes } from "../../../entities/tag/useTagPrefixes";
 import { tagPrefixTextColor } from "../../../entities/work/tagPrefixColor";
@@ -29,6 +30,7 @@ interface CommandPaletteProps {
 export default function CommandPalette({ onClose }: CommandPaletteProps) {
   const actions = useLibraryActions();
   const openWorkPage = useSetAtom(openWorkPageAtom);
+  const openPlaylist = useSetAtom(openPlaylistAtom);
   const toast = useToast();
   const { tagPrefixes } = useTagPrefixes();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -62,6 +64,10 @@ export default function CommandPalette({ onClose }: CommandPaletteProps) {
       case "view":
         if (ctrl) return;
         actions.openFolder(row.folderId);
+        break;
+      case "playlist":
+        if (ctrl) return;
+        openPlaylist(row.playlistId);
         break;
       case "tag":
         actions.clickTag(row.tag, { ctrlKey: ctrl, metaKey: false });
@@ -121,7 +127,7 @@ export default function CommandPalette({ onClose }: CommandPaletteProps) {
           <Listbox.Input
             ref={inputRef}
             aria-label="検索"
-            placeholder="ビュー・タグ・作品を探す、語で一覧を絞る"
+            placeholder="ビュー・プレイリスト・タグ・作品を探す、語で一覧を絞る"
             value={text}
             onChange={(event) => setText(event.target.value)}
             onCompositionStart={() => setComposing(true)}
@@ -203,6 +209,18 @@ function PaletteItem({
         <>
           <I.folder size={14} />
           <span className="mll-pal__label">{row.label}</span>
+        </>
+      );
+    case "playlist":
+      return (
+        <>
+          <I.playlist size={14} />
+          <span className="mll-pal__label">{row.name}</span>
+          {row.hidden && (
+            <span className="mll-pal__r">
+              <span className="mll-pal__tag">非表示</span>
+            </span>
+          )}
         </>
       );
     case "tag":

@@ -2,6 +2,7 @@
 //   GET    /playlists                     一覧（position の順。非表示のものも含む）
 //   POST   /playlists                     作成（項目は catalog で確かめる）
 //   POST   /playlists/restore             削除の取り消し（DELETE の応答をそのまま戻す）
+//   POST   /playlists/containing          作品を含むプレイリストの数（登録解除の確認用）
 //   PUT    /playlists/order               全件の順序を置き換える
 //   GET    /playlists/:id                 項目の列と、項目ごとの作品・トラックの事実
 //   PATCH  /playlists/:id                 名前・ピン留め・非表示
@@ -12,6 +13,7 @@
 //   POST   /playlists/:id/items/remove    外す
 import { Hono } from "hono";
 import {
+  playlistContainingSchema,
   playlistCreateSchema,
   playlistItemsAddSchema,
   playlistItemsMoveSchema,
@@ -68,6 +70,14 @@ export function playlistsRoute(adapter: DataAdapter): Hono {
       conflict(result.error === "playlist_exists" ? `すでにあります: ${snapshot.id}` : ITEM_EXISTS);
     }
     return c.json(result.ok, 201);
+  });
+
+  app.post("/playlists/containing", async (c) => {
+    const body = await readJsonBody(c, playlistContainingSchema, "作品の指定が不正です");
+    const workIds = "workIds" in body ? body.workIds : await adapter.listMissingWorkIds();
+    return c.json({
+      playlistCount: workIds.length === 0 ? 0 : await adapter.countPlaylistsContaining(workIds),
+    });
   });
 
   app.put("/playlists/order", async (c) => {

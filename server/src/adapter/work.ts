@@ -58,6 +58,7 @@ export interface WorkAdapter {
   deleteWork(id: string): Promise<boolean>;
   /** status === "missing" の作品数 */
   countMissingWorks(): Promise<number>;
+  listMissingWorkIds(): Promise<string[]>;
   /** status === "missing" の作品を全件登録解除する。一部失敗しても残りを続行する */
   unregisterMissingWorks(): Promise<UnregisterMissingWorksResult>;
   /** 指定IDのうち、いま存在する作品のstatus。存在しないIDは含まない */

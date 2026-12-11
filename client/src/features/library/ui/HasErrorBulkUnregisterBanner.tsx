@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import Button from "../../../shared/ui/Button";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
+import { useFetchInPlaylists } from "../../../entities/playlist/model/useFetchInPlaylists";
 import { useToast } from "../../../shared/ui/useToast";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useUnregisterMissingWorksMutation } from "../../../entities/work/model/workMutations";
@@ -15,6 +16,8 @@ export function HasErrorBulkUnregisterBanner({ missingCount }: HasErrorBulkUnreg
   const mutation = useUnregisterMissingWorksMutation();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const toast = useToast();
+  const [inPlaylists, setInPlaylists] = useState(false);
+  const fetchInPlaylists = useFetchInPlaylists();
   const unregisterMissing = async () => {
     try {
       await mutation.mutateAsync();
@@ -32,7 +35,12 @@ export function HasErrorBulkUnregisterBanner({ missingCount }: HasErrorBulkUnreg
       </span>
       <Button
         variant="ghost"
-        onClick={() => setIsConfirmOpen(true)}
+        onClick={() =>
+          void fetchInPlaylists({ missing: true }).then((found) => {
+            setInPlaylists(found);
+            setIsConfirmOpen(true);
+          })
+        }
         disabled={mutation.isPending}
         className="shrink-0 text-[color:var(--r-coral)]"
       >
@@ -42,7 +50,7 @@ export function HasErrorBulkUnregisterBanner({ missingCount }: HasErrorBulkUnreg
         {isConfirmOpen && (
           <ConfirmDialog
             title="登録解除"
-            message={`${missingCount}件の作品をライブラリから外します。タグや再生履歴（mimimilli.json）は消え、音声などのファイルは残ります。`}
+            message={`${missingCount}件の作品をライブラリから外します。タグや再生履歴（mimimilli.json）は消え、${inPlaylists ? "プレイリストからも外れます。" : ""}音声などのファイルは残ります。`}
             confirmLabel="まとめて解除する"
             onConfirm={() => {
               setIsConfirmOpen(false);

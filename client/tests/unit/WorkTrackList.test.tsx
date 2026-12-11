@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "../helpers/render";
 import type { ResolvedTrack } from "@mimimilli/shared";
 import userEvent from "@testing-library/user-event";
 import { WorkTrackList } from "../../src/widgets/work-detail/ui/WorkTrackList";
@@ -21,7 +22,7 @@ const trackRows = () => screen.getAllByRole("button", { name: /を再生$/ });
 function renderList(overrides: Partial<React.ComponentProps<typeof WorkTrackList>> = {}) {
   const onPlay = vi.fn();
   const onEnqueue = vi.fn();
-  render(
+  renderWithProviders(
     <WorkTrackList
       work={{ id: "w1", title: "作品", cover: null }}
       tracks={makeTracks(3)}

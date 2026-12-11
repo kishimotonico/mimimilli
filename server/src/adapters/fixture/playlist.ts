@@ -187,6 +187,13 @@ export function createPlaylistMethods(state: FixtureState): PlaylistAdapter {
       return { ok: null };
     },
 
+    async countPlaylistsContaining(workIds) {
+      const wanted = new Set(workIds);
+      return [...state.playlistItems.values()].filter((items) =>
+        items.some((item) => wanted.has(item.ref.workId)),
+      ).length;
+    },
+
     async removePlaylistItems(id, itemIds) {
       if (!find(id)) return null;
       const items = itemsOf(id);

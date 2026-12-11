@@ -83,6 +83,7 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}
     "GET /api/works/:id/source": () => buildWorkEditSnapshotOf(prepared),
     "GET /api/tags": [],
     "GET /api/tag-prefixes": [],
+    "POST /api/playlists/containing": { playlistCount: 0 },
   });
   const queryClient = createTestQueryClient();
   return render(

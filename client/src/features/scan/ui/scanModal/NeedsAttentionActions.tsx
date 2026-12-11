@@ -11,6 +11,7 @@ import {
   useReloadWorkMutation,
   useUnregisterWorkMutation,
 } from "../../../../entities/work/model/workMutations";
+import { useFetchInPlaylists } from "../../../../entities/playlist/model/useFetchInPlaylists";
 import { sourceMutationErrorMessage } from "../../../../entities/work/sourceMutation";
 import { ApiRequestError } from "../../../../shared/api/http";
 import { apiErrorMessage } from "../../../../shared/lib/apiError";
@@ -94,6 +95,8 @@ export function UnregisterWorkButton({ workId, title }: { workId: string; title:
   const outcome = useOutcomeToast();
   const mutation = useUnregisterWorkMutation();
   const [confirming, setConfirming] = useState(false);
+  const [inPlaylists, setInPlaylists] = useState(false);
+  const fetchInPlaylists = useFetchInPlaylists();
   const unregister = async () => {
     try {
       await mutation.mutateAsync(workId);
@@ -107,14 +110,23 @@ export function UnregisterWorkButton({ workId, title }: { workId: string; title:
   };
   return (
     <>
-      <Button size="sm" disabled={mutation.isPending} onClick={() => setConfirming(true)}>
+      <Button
+        size="sm"
+        disabled={mutation.isPending}
+        onClick={() =>
+          void fetchInPlaylists({ workIds: [workId] }).then((found) => {
+            setInPlaylists(found);
+            setConfirming(true);
+          })
+        }
+      >
         登録解除
       </Button>
       <AnimatePresence>
         {confirming && (
           <ConfirmDialog
             title="登録解除"
-            message={`「${title}」をライブラリから外します。タグや再生履歴は消えます。`}
+            message={`「${title}」をライブラリから外します。タグや再生履歴は消え${inPlaylists ? "、プレイリストからも外れ" : ""}ます。`}
             confirmLabel="解除する"
             onConfirm={() => void unregister()}
             onCancel={() => setConfirming(false)}

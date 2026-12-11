@@ -1,7 +1,8 @@
 import { EMPTY_QUERY } from "@mimimilli/shared";
 import { queryOf } from "../helpers/queries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders } from "../helpers/render";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import userEvent from "@testing-library/user-event";
 import { CancelledError } from "@tanstack/react-query";
@@ -98,7 +99,7 @@ async function renderList(workIds: WorkIdsSource = idleSource()) {
       <Harness workIds={source} view={view} />
     </JotaiProvider>
   );
-  const view = render(tree(workIds));
+  const view = renderWithProviders(tree(workIds));
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
     flushAllResizeObservers({ width: 300, height: 600 });
@@ -225,7 +226,7 @@ describe("作品リストの複数選択", () => {
 
 describe("FilterChipBand の選択件数", () => {
   function renderBand(count: number, onClear = vi.fn()) {
-    render(
+    renderWithProviders(
       <FilterChipBand
         tagPrefixes={[]}
         query={EMPTY_QUERY}

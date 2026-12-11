@@ -55,6 +55,8 @@ export interface PlaylistAdapter {
     itemIds: readonly string[],
     before: string | null,
   ): Promise<PlaylistItemsEdit<null>>;
+  /** これらの作品を指す項目を1件でも持つプレイリストの数 */
+  countPlaylistsContaining(workIds: readonly string[]): Promise<number>;
   /** プレイリストが無ければ null */
   removePlaylistItems(
     id: string,

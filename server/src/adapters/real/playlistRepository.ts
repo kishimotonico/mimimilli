@@ -214,6 +214,20 @@ export class PlaylistRepository {
     });
   }
 
+  countContaining(workIds: readonly string[]): number {
+    const found = new Set<string>();
+    for (const ids of chunk([...new Set(workIds)], SQLITE_IN_CHUNK_SIZE)) {
+      for (const row of this.db.user
+        .selectDistinct({ playlistId: playlistItems.playlistId })
+        .from(playlistItems)
+        .where(inArray(playlistItems.workId, ids))
+        .all()) {
+        found.add(row.playlistId);
+      }
+    }
+    return found.size;
+  }
+
   /** 登録解除。作品を指す項目を消して、残った項目の位置を詰める。呼び出し側のトランザクションの中で使う */
   removeWorkItems(workId: string): void {
     const touched = this.db.user

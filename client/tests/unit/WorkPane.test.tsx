@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders } from "../helpers/render";
 import { WorkPane } from "../../src/features/library/ui/WorkPane";
 import { buildWork } from "../helpers/builders";
 
@@ -34,7 +35,7 @@ afterEach(() => cleanup());
 
 function renderPane(title = "作品タイトル") {
   const onOpenWorkPage = vi.fn();
-  render(
+  renderWithProviders(
     <WorkPane
       work={buildWork({ title })}
       playingTrackId={null}
