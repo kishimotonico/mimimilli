@@ -7,6 +7,7 @@ import {
   nextItemAfterRemoval,
   planItemMove,
   playableItems,
+  shuffled,
   toQueueItems,
   totalDurationSec,
 } from "../../src/entities/playlist/model/playlistItems";
@@ -87,5 +88,42 @@ describe("項目の並べ替えと取り外し", () => {
     expect(nextItemAfterRemoval(order, new Set(["b", "c"]))).toBe("d");
     expect(nextItemAfterRemoval(order, new Set(["d", "e"]))).toBe("c");
     expect(nextItemAfterRemoval(order, new Set(order))).toBeNull();
+  });
+});
+
+describe("shuffled", () => {
+  const sequence = (values: number[]) => {
+    let i = 0;
+    return () => values[i++ % values.length]!;
+  };
+
+  it("乱数に従って項目を並べ替え、元の列は変えない", () => {
+    const source = ["a", "b", "c", "d"];
+    expect(shuffled(source, () => 0)).toEqual(["b", "c", "d", "a"]);
+    expect(shuffled(source, () => 0.999)).toEqual(source);
+    expect(source).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("どの乱数でも、項目は欠けず重ならない", () => {
+    const source = Array.from({ length: 20 }, (_, i) => i);
+    const result = shuffled(source, sequence([0.1, 0.7, 0.35, 0.9, 0.5]));
+    expect([...result].sort((a, b) => a - b)).toEqual(source);
+    expect(result).not.toEqual(source);
+  });
+
+  it("作品まるごとの項目は1つの単位のまま動き、項目の数は変わらない", () => {
+    const items = toQueueItems([
+      { ref: { kind: "work", workId: "w1" } },
+      { ref: { kind: "track", workId: "w2", trackId: "t" } },
+      { ref: { kind: "work", workId: "w3" } },
+    ] as PlaylistItemView[]);
+    const result = shuffled(items, () => 0);
+    expect(result).toHaveLength(3);
+    expect(result.filter((item) => item.kind === "work")).toHaveLength(2);
+  });
+
+  it("空と1件はそのまま", () => {
+    expect(shuffled([], () => 0.5)).toEqual([]);
+    expect(shuffled(["x"], () => 0.5)).toEqual(["x"]);
   });
 });

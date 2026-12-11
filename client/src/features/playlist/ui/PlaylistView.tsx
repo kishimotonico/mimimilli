@@ -104,6 +104,7 @@ export default function PlaylistView() {
           editor={editor}
           canPlay={canPlay}
           onPlay={() => items && void playback.playItems(items)}
+          onShuffle={() => items && void playback.shuffleItems(items)}
           onEnqueue={(at) => items && void playback.enqueueItems(items, at)}
           onRename={() => setRenamingId(playlist.id)}
           unplayableCount={unplayable.length}

@@ -1,8 +1,12 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { useAtomValue, useSetAtom } from "jotai";
 import { cn } from "../../lib/cn";
+import { useLatest } from "../../lib/useLatest";
 import { I } from "../Icon";
 import { setSidebarSectionCollapsedAtom, sidebarCollapsedAtom } from "./model/sidebarCollapsedAtom";
+
+export const SIDEBAR_DRAG_OPEN_MS = 500;
 
 interface SidebarSectionProps extends Omit<ComponentProps<"section">, "title"> {
   /** 畳んだかどうかを端末に覚えるときのキー */
@@ -13,6 +17,8 @@ interface SidebarSectionProps extends Omit<ComponentProps<"section">, "title"> {
   onDone: () => void;
   /** 見出しの右の ＋・✎。畳んでいても出し、押したら節を開く */
   actions: ReactNode;
+  /** 畳んだ節の見出しの上でこのドラッグが止まったら節を開く。開いた状態は保存する */
+  opensOnDrag?: (data: Record<string | symbol, unknown>) => boolean;
   /** 行の一覧。畳んでいる間は描かない */
   children: ReactNode;
 }
@@ -24,6 +30,7 @@ export default function SidebarSection({
   editing,
   onDone,
   actions,
+  opensOnDrag,
   children,
   className,
   ...props
@@ -31,6 +38,36 @@ export default function SidebarSection({
   const collapsedIds = useAtomValue(sidebarCollapsedAtom);
   const setCollapsed = useSetAtom(setSidebarSectionCollapsedAtom);
   const collapsed = collapsedIds.includes(sectionId);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const opensOnDragRef = useLatest(opensOnDrag);
+  const canOpenByDrag = opensOnDrag !== undefined;
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || !collapsed || !canOpenByDrag) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      clearTimeout(timer);
+      timer = undefined;
+    };
+    const cleanup = dropTargetForElements({
+      element: header,
+      canDrop: ({ source }) => opensOnDragRef.current?.(source.data) ?? false,
+      onDragEnter: () => {
+        stop();
+        timer = setTimeout(
+          () => setCollapsed({ id: sectionId, collapsed: false }),
+          SIDEBAR_DRAG_OPEN_MS,
+        );
+      },
+      onDragLeave: stop,
+      onDrop: stop,
+    });
+    return () => {
+      cleanup();
+      stop();
+    };
+  }, [collapsed, canOpenByDrag, sectionId, setCollapsed, opensOnDragRef]);
 
   return (
     <section
@@ -38,7 +75,7 @@ export default function SidebarSection({
       className={cn("mll-sidebar__sec", className)}
       data-sidebar-section={sectionId}
     >
-      <div className="mll-sidebar__hd">
+      <div ref={headerRef} className="mll-sidebar__hd">
         <button
           type="button"
           className="mll-sidebar__title"

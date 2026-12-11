@@ -129,3 +129,16 @@ export function nextItemAfterRemoval(
   const before = order.slice(0, last).filter((id) => !removedIds.has(id));
   return before[before.length - 1] ?? null;
 }
+
+/**
+ * 項目を混ぜた列（Fisher–Yates）。混ぜる単位は項目で、作品まるごとの項目の中のトラックの順は
+ * 展開で決まるので崩れない。random は [0, 1) を返す
+ */
+export function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [result[i], result[j]] = [result[j]!, result[i]!];
+  }
+  return result;
+}

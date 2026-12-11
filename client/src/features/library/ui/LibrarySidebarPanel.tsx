@@ -22,6 +22,7 @@ import {
   MENU_SEPARATOR_CLASS,
   menuItemClass,
 } from "../../../shared/ui/menu/menuStyles";
+import { workDragIds } from "../../../entities/work/model/workDrag";
 import { reorderIds } from "../../../shared/ui/sidebar/model/reorder";
 import SidebarEditRow from "../../../shared/ui/sidebar/SidebarEditRow";
 import SidebarRowContextMenu from "../../../shared/ui/sidebar/SidebarRowContextMenu";
@@ -170,6 +171,7 @@ export default function LibrarySidebarPanel({
     >
       <SidebarSection
         sectionId="library"
+        opensOnDrag={(data) => workDragIds(data) !== null}
         title="ライブラリ"
         editing={editing}
         onDone={() => setEditing(false)}

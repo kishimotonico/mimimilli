@@ -7,6 +7,9 @@ import {
   openPlaylistAtom,
   playlistPageIdAtom,
 } from "../../../entities/playlist/model/navigationActions";
+import { refDragOf } from "../../../entities/playlist/model/dragRefs";
+import { useAddToPlaylist } from "../../../entities/playlist/model/useAddToPlaylist";
+import { useDragRefs } from "../../../entities/playlist/model/useDragRefs";
 import { groupPlaylists, placeInSlots } from "../../../entities/playlist/model/sidebarGroups";
 import { playlistsQueryOptions } from "../../../entities/playlist/queryOptions";
 import { cn } from "../../../shared/lib/cn";
@@ -19,6 +22,7 @@ import {
   MENU_SEPARATOR_CLASS,
   menuItemClass,
 } from "../../../shared/ui/menu/menuStyles";
+import { useToast } from "../../../shared/ui/useToast";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { reorderIds } from "../../../shared/ui/sidebar/model/reorder";
 import SidebarEditRow from "../../../shared/ui/sidebar/SidebarEditRow";
@@ -28,6 +32,7 @@ import SidebarSection from "../../../shared/ui/sidebar/SidebarSection";
 import { useSidebarReorder } from "../../../shared/ui/sidebar/useSidebarReorder";
 import { usePlaylistEditor } from "../model/usePlaylistEditor";
 import { usePlaylistPlayback } from "../model/usePlaylistPlayback";
+import { acceptsOnRow, usePlaylistRowDrop } from "../model/usePlaylistRowDrop";
 import HiddenPlaylistsPopover from "./HiddenPlaylistsPopover";
 import PlaylistRowPlayItems from "./PlaylistRowPlayItems";
 import PlaylistRowItem from "./PlaylistRowItem";
@@ -43,6 +48,9 @@ export default function PlaylistSidebarSection() {
   const currentId = useAtomValue(playlistPageIdAtom);
   const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
   const hiddenTriggerId = useId();
+  const { add } = useAddToPlaylist();
+  const refsOf = useDragRefs();
+  const toast = useToast();
 
   const [editing, setEditing] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -54,6 +62,15 @@ export default function PlaylistSidebarSection() {
   const visibleCount = groups.pinned.length + groups.others.length;
   const current = playlists.find((playlist) => playlist.id === currentId) ?? null;
   const hiddenOpenNow = hiddenOpen && groups.hidden.length > 0;
+  const dragging = usePlaylistRowDrop(!editing && !isMobile, (playlistId, drag) => {
+    const target = playlists.find((playlist) => playlist.id === playlistId);
+    if (!target || target.hidden) return;
+    const refs = refsOf(drag);
+    if (refs.length === 0) toast.error("追加できる項目がありません");
+    else void add(target, refs);
+  });
+  const rowDrag = (playlist: Playlist) =>
+    dragging === null ? null : acceptsOnRow(dragging, playlist.id) ? "drop" : "dim";
 
   const { saving: reordering } = useSidebarReorder({
     enabled: editing,
@@ -140,6 +157,7 @@ export default function PlaylistSidebarSection() {
         name={playlist.name}
         pinned={playlist.pinned}
         active={playlist.id === currentId}
+        drag={rowDrag(playlist)}
         onSelect={() => {
           setHiddenOpen(false);
           openPlaylist(playlist.id);
@@ -205,6 +223,7 @@ export default function PlaylistSidebarSection() {
     >
       <SidebarSection
         sectionId="playlists"
+        opensOnDrag={(data) => refDragOf(data) !== null}
         title="プレイリスト"
         editing={editing}
         onDone={finishEditing}
@@ -259,6 +278,7 @@ export default function PlaylistSidebarSection() {
               id={hiddenTriggerId}
               className={cn(
                 "mll-sbrow is-hidden-row",
+                dragging !== null && "is-work-dim",
                 hiddenRowOn && "is-on",
                 hiddenOpenNow && "is-open",
               )}

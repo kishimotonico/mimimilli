@@ -1,5 +1,6 @@
 import { Menu } from "@ark-ui/react/menu";
 import { I } from "../../../../shared/ui/Icon";
+import { MenuLayerItem } from "../../../../shared/ui/menu/MenuLayerItem";
 import {
   MenuPopup,
   MotionMenuRoot,
@@ -34,6 +35,9 @@ function MoreTrigger({ size }: { size: number }) {
 }
 
 interface QueueHeadMenuProps {
+  /** キューが空なら「プレイリストとして保存…」は無効 */
+  canSave: boolean;
+  onSave: () => void;
   canRestore: boolean;
   afterCount: number;
   unplayableCount: number;
@@ -44,6 +48,8 @@ interface QueueHeadMenuProps {
 
 /** 一覧の上の … */
 export function QueueHeadMenu({
+  canSave,
+  onSave,
   canRestore,
   afterCount,
   unplayableCount,
@@ -92,6 +98,16 @@ export function QueueHeadMenu({
           <span className={MENU_LABEL_CLASS}>再生できない項目を外す</span>
           {unplayableCount > 0 && <span className={MENU_COUNT_CLASS}>{unplayableCount}</span>}
         </Menu.Item>
+        <Menu.Separator className={MENU_SEPARATOR_CLASS} />
+        <MenuLayerItem
+          value="save-as-playlist"
+          valueText="プレイリストとして保存"
+          disabled={!canSave}
+          onSelect={onSave}
+          className={menuItemClass()}
+        >
+          <span className={MENU_LABEL_CLASS}>プレイリストとして保存…</span>
+        </MenuLayerItem>
       </MenuPopup>
     </MotionMenuRoot>
   );

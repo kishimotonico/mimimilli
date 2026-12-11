@@ -14,7 +14,12 @@ export interface AddToPlaylist {
   /** 足す。失敗はトーストで知らせる */
   add: (playlist: Pick<Playlist, "id" | "name">, refs: readonly ItemRef[]) => Promise<void>;
   /** 作って足す。画面は移らない。失敗は false */
-  createAndAdd: (name: string, refs: readonly ItemRef[]) => Promise<boolean>;
+  createAndAdd: (
+    name: string,
+    refs: readonly ItemRef[],
+    /** 呼び出し側で項目にできなかった数。知らせの「追加できませんでした」に足す */
+    notAdded?: number,
+  ) => Promise<boolean>;
 }
 
 export function addedMessage(name: string, count: number, skipped: number): string {
@@ -75,11 +80,12 @@ export function useAddToPlaylist(): AddToPlaylist {
         await refresh();
         void invalidateDetail(playlist.id);
       },
-      createAndAdd: async (name, refs) => {
+      createAndAdd: async (name, refs, notAdded = 0) => {
         try {
           const { playlist, skippedCount } = await createPlaylist({ name, items: [...refs] });
-          showUndoable(createdMessage(playlist.name, playlist.items.length, skippedCount), () =>
-            deletePlaylist(playlist.id),
+          showUndoable(
+            createdMessage(playlist.name, playlist.items.length, skippedCount + notAdded),
+            () => deletePlaylist(playlist.id),
           );
           await refresh();
           return true;

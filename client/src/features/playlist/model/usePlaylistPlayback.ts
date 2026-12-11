@@ -7,7 +7,11 @@ import type { PlaylistItemView } from "@mimimilli/shared";
 import { startAt } from "../../../entities/player/model/queueRequest";
 import { useEnqueueRequest } from "../../../entities/player/model/useEnqueueRequest";
 import { playlistDetailQueryOptions } from "../../../entities/playlist/queryOptions";
-import { playableItems, toQueueItems } from "../../../entities/playlist/model/playlistItems";
+import {
+  playableItems,
+  shuffled,
+  toQueueItems,
+} from "../../../entities/playlist/model/playlistItems";
 import { useToast } from "../../../shared/ui/useToast";
 
 export type EnqueueAt = "next" | "end";
@@ -17,6 +21,8 @@ const NOTHING_PLAYABLE = "再生できる項目がありません";
 export interface PlaylistPlayback {
   /** items の再生できる項目でキューを置き換え、fromItemId の項目から（無ければ先頭から）鳴らす */
   playItems: (items: readonly PlaylistItemView[], fromItemId?: string) => Promise<void>;
+  /** 再生できる項目を項目の単位で混ぜ、キューを置き換えて先頭から鳴らす */
+  shuffleItems: (items: readonly PlaylistItemView[], random?: () => number) => Promise<void>;
   enqueueItems: (items: readonly PlaylistItemView[], at: EnqueueAt) => Promise<void>;
   /** 項目を取り直してから再生・追加する（サイドバーの右クリック用） */
   playPlaylist: (playlistId: string) => Promise<void>;
@@ -44,6 +50,8 @@ export function usePlaylistPlayback(): PlaylistPlayback {
         place: { kind: "replace", start: startAt(index) },
       });
     };
+    const shuffleItems: PlaylistPlayback["shuffleItems"] = (items, random = Math.random) =>
+      playItems(shuffled(playableItems(items), random));
     const enqueueItems: PlaylistPlayback["enqueueItems"] = async (items, at) => {
       const playable = playableItems(items);
       if (playable.length === 0) {
@@ -66,6 +74,7 @@ export function usePlaylistPlayback(): PlaylistPlayback {
     };
     return {
       playItems,
+      shuffleItems,
       enqueueItems,
       playPlaylist: async (playlistId) => {
         const items = await fetchItems(playlistId);

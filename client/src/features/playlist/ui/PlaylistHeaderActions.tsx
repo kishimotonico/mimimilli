@@ -26,6 +26,7 @@ interface PlaylistHeaderActionsProps {
   /** 再生できる項目があるか。無ければ再生とシャッフル再生は無効 */
   canPlay: boolean;
   onPlay: () => void;
+  onShuffle: () => void;
   onEnqueue: (at: EnqueueAt) => void;
   onRename: () => void;
   /** 再生できない項目の数。0 なら「再生できない項目を外す」は無効 */
@@ -39,6 +40,7 @@ export default function PlaylistHeaderActions({
   editor,
   canPlay,
   onPlay,
+  onShuffle,
   onEnqueue,
   onRename,
   unplayableCount,
@@ -60,8 +62,9 @@ export default function PlaylistHeaderActions({
       </SplitButton>
       <button
         type="button"
-        disabled
-        className="flex h-[26px] cursor-not-allowed items-center gap-1.5 rounded-full border border-line bg-paper-1 pr-3 pl-2.5 font-sans text-[11px] font-medium text-ink-4"
+        disabled={!canPlay}
+        onClick={onShuffle}
+        className="flex h-[26px] items-center gap-1.5 rounded-full border border-line bg-paper-1 pr-3 pl-2.5 font-sans text-[11px] font-medium text-ink-1 hover:bg-paper-2 hover:text-ink-0 disabled:cursor-not-allowed disabled:bg-paper-1 disabled:text-ink-4"
       >
         <I.shuffle size={14} />
         シャッフル再生
