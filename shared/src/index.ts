@@ -4,6 +4,8 @@ export * from "./tagNormalize.ts";
 export * from "./dataIntegrity.ts";
 export * from "./work.ts";
 export * from "./playQueue.ts";
+export * from "./itemRef.ts";
+export * from "./playlist.ts";
 export * from "./cover.ts";
 export * from "./duration.ts";
 export * from "./meta.ts";
