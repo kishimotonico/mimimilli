@@ -108,15 +108,9 @@ export function requestPreparation(
   };
 }
 
-/** 結果を全部捨てる。works は準備を済ませた作品として残す */
-export function resetPreparations(
-  ledger: PreparationLedger,
-  works: readonly PreparedWork[] = [],
-): PreparationLedger {
-  return {
-    works: Object.fromEntries(works.map((work) => [work.id, preparationOf(work)])),
-    nextRequestId: ledger.nextRequestId,
-  };
+/** 結果を全部捨てる */
+export function resetPreparations(ledger: PreparationLedger): PreparationLedger {
+  return { works: {}, nextRequestId: ledger.nextRequestId };
 }
 
 /** キューに残っていない作品の結果を捨てる */

@@ -57,23 +57,23 @@ describe("loadPlayQueue", () => {
   it.each([
     ["壊れた JSON", "{not json", JSON.stringify({ cursorId: "w1t0", positionSec: 1, savedAt: 1 })],
     [
-      "版の違う列",
-      JSON.stringify({ version: 2, entries: wholeEntries(1, 1), repeat: "off" }),
+      "古い版の列",
+      JSON.stringify({ version: 1, entries: wholeEntries(1, 1), repeat: "off" }),
       JSON.stringify({ cursorId: "w1t0", positionSec: 1, savedAt: 1 }),
     ],
     [
       "項目の形が違う",
-      JSON.stringify({ version: 1, entries: [{ id: "x", kind: "track" }], repeat: "off" }),
+      JSON.stringify({ version: 2, entries: [{ id: "x", kind: "track" }], repeat: "off" }),
       JSON.stringify({ cursorId: "w1t0", positionSec: 1, savedAt: 1 }),
     ],
     [
       "位置の形が違う",
-      JSON.stringify({ version: 1, entries: wholeEntries(1, 1), repeat: "off" }),
+      JSON.stringify({ version: 2, entries: wholeEntries(1, 1), repeat: "off" }),
       JSON.stringify({ cursorId: "w1t0", positionSec: -1, savedAt: 1 }),
     ],
     [
       "位置が無い",
-      JSON.stringify({ version: 1, entries: wholeEntries(1, 1), repeat: "off" }),
+      JSON.stringify({ version: 2, entries: wholeEntries(1, 1), repeat: "off" }),
       "[]",
     ],
   ])("%s は両キーを捨てて null", (_name, list, position) => {

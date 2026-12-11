@@ -17,7 +17,7 @@ import { useMotionVariants } from "../../../../shared/ui/useMotionVariants";
 import { queueEntryView, remainingSummary, type QueueEntryView } from "../../model/queueEntryView";
 import { buildQueueList } from "../../model/queueList";
 import { queueCollapsedAtom, queuePanelAtom, useQueuePanelControls } from "../../model/queuePanel";
-import { useCachedWorks } from "../../model/useCachedWorks";
+import { useCachedTitles } from "../../model/useCachedTitles";
 import { useQueuePanelDismiss } from "../../model/useQueuePanelDismiss";
 import { QueueHeadMenu } from "./QueueMenus";
 import QueueList from "./QueueList";
@@ -49,21 +49,21 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
   const playback = usePlaybackService();
   const { close } = useQueuePanelControls();
   const [collapsed, setCollapsed] = useAtom(queueCollapsedAtom);
-  const { entries, cursorId, playability } = queue;
+  const { entries, cursorId, unplayable } = queue;
 
   const workIds = useMemo(
     () => [...new Set(entries.flatMap((entry) => (entry.kind === "track" ? [entry.workId] : [])))],
     [entries],
   );
-  const works = useCachedWorks(workIds);
+  const titles = useCachedTitles(workIds);
   const views = useMemo(() => {
     const map = new Map<EntryId, QueueEntryView>();
     for (const entry of entries) {
-      const cached = entry.kind === "track" ? (works.get(entry.workId) ?? null) : null;
-      map.set(entry.id, queueEntryView(entry, cached, playability.get(entry.id) ?? null));
+      const cached = entry.kind === "track" ? (titles.get(entry.workId) ?? null) : null;
+      map.set(entry.id, queueEntryView(entry, cached, unplayable.get(entry.id) ?? null));
     }
     return map;
-  }, [entries, works, playability]);
+  }, [entries, titles, unplayable]);
   const items = useMemo(
     () => buildQueueList(entries, cursorId, collapsed),
     [entries, cursorId, collapsed],
@@ -125,7 +125,7 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
           items={items}
           entries={entries}
           views={views}
-          works={works}
+          titles={titles}
           isPlaying={isPlaying}
           newIds={newIds}
           focusCurrent={focusCurrent}

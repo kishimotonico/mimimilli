@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from "react";
 import { useSetAtom } from "jotai";
-import type { Work } from "@mimimilli/shared";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import {
   draggable,
@@ -24,9 +23,9 @@ import {
 import { usePlaybackService } from "../../../../entities/player/model/PlaybackServiceProvider";
 import { folderOf, type EntryId, type QueueEntry } from "../../../../entities/player/model/queue";
 import CoverImg from "../../../../entities/work/ui/CoverImg";
-import CoverPlaceholder from "../../../../entities/work/ui/CoverPlaceholder";
 import { selectFixedCoverThumbnailWidth } from "../../../../entities/work/ui/coverThumbnailWidth";
 import { openWorkPageAtom } from "../../../../entities/work/model/navigationActions";
+import type { CachedTitles } from "../../model/useCachedTitles";
 import { cn } from "../../../../shared/lib/cn";
 import { focusVirtualItem } from "../../../../shared/lib/focusVirtualItem";
 import { formatTime } from "../../../../shared/lib/format";
@@ -131,38 +130,35 @@ interface ItemCommonProps {
   onKeyDown: (event: ReactKeyboardEvent<HTMLElement>, index: number) => void;
 }
 
-function HeadingCover({ heading, work }: { heading: QueueHeadingItem; work: Work | undefined }) {
-  if (heading.first.kind === "file") {
+function HeadingCover({ heading, workTitle }: { heading: QueueHeadingItem; workTitle: string }) {
+  const { first } = heading;
+  if (first.kind === "file") {
     return (
       <span className="mle-queue__cover is-file" aria-hidden>
         <I.file size={12} />
       </span>
     );
   }
-  const workId = heading.first.workId;
-  const title = work?.title ?? heading.first.label.workTitle;
+  const { coverVersion } = first.label;
   return (
     <span className="mle-queue__cover" aria-hidden>
-      {work ? (
-        <CoverImg
-          id={workId}
-          title={title}
-          cover={work.cover}
-          size={20}
-          radius={3}
-          loading="lazy"
-          requestWidth={selectFixedCoverThumbnailWidth(20, window.devicePixelRatio)}
-        />
-      ) : (
-        <CoverPlaceholder id={workId} title={title} size={20} borderRadius={3} />
-      )}
+      <CoverImg
+        id={first.workId}
+        title={workTitle}
+        cover={coverVersion === null ? null : { version: coverVersion }}
+        size={20}
+        radius={3}
+        loading="lazy"
+        requestWidth={selectFixedCoverThumbnailWidth(20, window.devicePixelRatio)}
+      />
     </span>
   );
 }
 
 interface HeadingProps extends ItemCommonProps {
   heading: QueueHeadingItem;
-  work: Work | undefined;
+  /** 詳細キャッシュにある作品の題 */
+  cachedWorkTitle: string | undefined;
   views: ReadonlyMap<EntryId, QueueEntryView>;
   onToggle: (key: string) => void;
   onRemove: (entryIds: readonly EntryId[]) => void;
@@ -171,7 +167,7 @@ interface HeadingProps extends ItemCommonProps {
 
 function QueueHeading({
   heading,
-  work,
+  cachedWorkTitle,
   views,
   index,
   tabIndex,
@@ -187,7 +183,9 @@ function QueueHeading({
   const { first } = heading;
   const isFolder = first.kind === "file";
   const name =
-    first.kind === "file" ? folderOf(first.path) || "/" : (work?.title ?? first.label.workTitle);
+    first.kind === "file"
+      ? folderOf(first.path) || "/"
+      : (cachedWorkTitle ?? first.label.workTitle);
   const allOff = heading.entryIds.every((id) => views.get(id)?.unplayable);
   const nowView = heading.current ? views.get(heading.current.id) : undefined;
   const workId = heading.workId;
@@ -222,7 +220,7 @@ function QueueHeading({
       <span className="mle-queue__tri" aria-hidden>
         <I.disclosure size={10} />
       </span>
-      <HeadingCover heading={heading} work={work} />
+      <HeadingCover heading={heading} workTitle={name} />
       <span className="mle-queue__heading-text">
         <b className={cn("mle-queue__heading-name", isFolder && "is-path")} title={name}>
           {name}
@@ -338,7 +336,7 @@ interface QueueListProps {
   items: readonly QueueListItem[];
   entries: readonly QueueEntry[];
   views: ReadonlyMap<EntryId, QueueEntryView>;
-  works: ReadonlyMap<string, Work>;
+  titles: ReadonlyMap<string, CachedTitles>;
   isPlaying: boolean;
   newIds: ReadonlySet<EntryId>;
   /** 開いたときに現在の行へフォーカスを移す */
@@ -351,7 +349,7 @@ export default function QueueList({
   items,
   entries,
   views,
-  works,
+  titles,
   isPlaying,
   newIds,
   focusCurrent,
@@ -469,7 +467,7 @@ export default function QueueList({
         <QueueHeading
           {...common}
           heading={item}
-          work={item.workId !== null ? works.get(item.workId) : undefined}
+          cachedWorkTitle={item.workId !== null ? titles.get(item.workId)?.work : undefined}
           views={views}
           onToggle={onToggleHeading}
           onRemove={onRemove}

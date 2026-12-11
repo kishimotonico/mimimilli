@@ -1,33 +1,30 @@
-import type { Work } from "@mimimilli/shared";
-import {
-  trackFactsIn,
-  type EntryPlayability,
-  type UnplayableReason,
-} from "../../../entities/player/model/playerQueueProjection";
+import type { UnplayableReason } from "../../../entities/player/model/playerQueueProjection";
 import type { QueueEntry } from "../../../entities/player/model/queue";
+import type { CachedTitles } from "./useCachedTitles";
 
 export interface QueueEntryView {
   title: string;
-  /** 作品の中の番号。作品の事実が手元に無ければ null */
+  /** 作品の中の番号。ファイルは null */
   number: number | null;
   durationSec: number | null;
   unplayable: UnplayableReason | null;
 }
 
-/** 題・番号・長さは詳細キャッシュを先に、無ければ準備の結果を、どちらも無ければ label を使う */
+/** 番号・長さは項目の控えから。題は詳細キャッシュにあればそちらへ差し替える */
 export function queueEntryView(
   entry: QueueEntry,
-  cached: Pick<Work, "variants"> | null,
-  playability: EntryPlayability | null,
+  cached: CachedTitles | null,
+  unplayable: UnplayableReason | null,
 ): QueueEntryView {
   if (entry.kind === "file") {
     return { title: entry.label.title, number: null, durationSec: null, unplayable: null };
   }
-  const unplayable = playability?.unplayable ?? null;
-  const facts = cached ? trackFactsIn(cached, entry.trackId) : (playability?.track ?? null);
-  return facts
-    ? { title: facts.title, number: facts.number, durationSec: facts.durationSec, unplayable }
-    : { title: entry.label.title, number: null, durationSec: null, unplayable };
+  return {
+    title: cached?.tracks.get(entry.trackId) ?? entry.label.title,
+    number: entry.label.number,
+    durationSec: entry.label.durationSec,
+    unplayable,
+  };
 }
 
 export const UNPLAYABLE_TEXT: Record<UnplayableReason, string> = {

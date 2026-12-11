@@ -6,8 +6,8 @@ import { getCoverImageUrl } from "../api";
 interface CoverImgProps {
   id: string;
   title: string;
-  /** 表示可能なカバー。null は正方形プレースホルダで表す */
-  cover: Cover;
+  /** 表示可能なカバー。null は正方形プレースホルダで表す。image が無ければ版だけで読み分ける */
+  cover: (Pick<NonNullable<Cover>, "version"> & { image?: string }) | null;
   size?: number;
   radius?: number;
   fit?: "fixed" | "fill";

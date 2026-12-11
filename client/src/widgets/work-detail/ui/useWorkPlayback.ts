@@ -40,14 +40,7 @@ export function useWorkPlayback(
     playFromStart: () => void playWork(work),
     playTrack: (trackId: string) => void playTrack(work, trackId),
     enqueueWork: (at: "next" | "end") => void enqueueWorks([work], at),
-    enqueueTrack: (trackId: string, at: "next" | "end") => {
-      const track = tracks.find((candidate) => candidate.id === trackId);
-      if (!track) return;
-      void enqueueTrack(
-        { workId: work.id, trackId, title: track.title, workTitle: work.title },
-        at,
-      );
-    },
+    enqueueTrack: (trackId: string, at: "next" | "end") => void enqueueTrack(work.id, trackId, at),
   };
 }
 

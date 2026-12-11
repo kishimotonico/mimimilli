@@ -27,11 +27,20 @@ import {
 } from "../helpers/builders";
 import { createTestQueryClient } from "../helpers/render";
 
-const playFiles = vi.fn();
+const enqueue = vi.fn();
 
 vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
-  usePlaybackService: () => ({ playFiles, togglePlay: vi.fn() }),
+  usePlaybackService: () => ({ enqueue, togglePlay: vi.fn() }),
 }));
+
+/** enqueue へ渡したファイルの列と、始めるファイルの位置 */
+function playedFiles() {
+  const [request] = enqueue.mock.calls[0] ?? [];
+  return {
+    files: request?.items.kind === "files" ? request.items.files : [],
+    index: request?.place.kind === "replace" ? request.place.start.index : null,
+  };
+}
 
 function audioFile(name: string): FsEntry {
   return buildFsEntry({ path: name });
@@ -46,7 +55,7 @@ function renderPreview(
   routeOverrides: ApiRoutes = {},
   extra: ReactNode = null,
 ) {
-  playFiles.mockClear();
+  enqueue.mockClear();
   const settings = buildSettings({ rootFolder: "/lib" });
   api = mockApi({
     "GET /api/fs": buildFsListing(entries),
@@ -79,10 +88,9 @@ describe("FilePreview 再生キュー", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "このファイルを再生" }));
 
-    expect(playFiles).toHaveBeenCalledTimes(1);
-    const [tracks, trackIndex] = playFiles.mock.calls[0] ?? [];
-    expect(tracks).toHaveLength(2);
-    expect(trackIndex).toBe(1);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(playedFiles().files).toHaveLength(2);
+    expect(playedFiles().index).toBe(1);
   });
 
   it("フォルダー選択時の「先頭の音声を再生」→ 1件目から再生される", async () => {
@@ -91,10 +99,9 @@ describe("FilePreview 再生キュー", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "先頭の音声を再生" }));
 
-    expect(playFiles).toHaveBeenCalledTimes(1);
-    const [tracks, trackIndex] = playFiles.mock.calls[0] ?? [];
-    expect(tracks).toHaveLength(2);
-    expect(trackIndex).toBe(0);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(playedFiles().files).toHaveLength(2);
+    expect(playedFiles().index).toBe(0);
   });
 });
 

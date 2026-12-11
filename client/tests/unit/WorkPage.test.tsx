@@ -11,7 +11,9 @@ import { currentEntry } from "../../src/entities/player/model/queue";
 import { mockApi } from "../helpers/api";
 import {
   createTestPlaybackService,
+  replaceRequest,
   TestPlaybackProvider,
+  untilLoaded,
   type TestPlayback,
 } from "../helpers/playbackService";
 import { buildWork, buildWorkEditSnapshotOf, testUuid } from "../helpers/builders";
@@ -76,7 +78,7 @@ function makeDeleteMutationStub(
 function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}) {
   prepared = props.work ?? makeWork();
   playback = createTestPlaybackService();
-  playback.prepareWork.mockImplementation(() => Promise.resolve(prepared));
+  playback.serve([prepared]);
   mockApi({
     "GET /api/works/:id/source": () => buildWorkEditSnapshotOf(prepared),
     "GET /api/tags": [],
@@ -295,7 +297,8 @@ describe("WorkPage: 再生操作の配線", () => {
 
   it("ロード済みのときの主ボタンは再生の一時停止で、新規再生は始めない", async () => {
     renderDetail({ playingTrackId: trackId1, isPlaybackActive: true });
-    await playback.service.playWork(prepared, { kind: "head" });
+    await playback.service.enqueue(replaceRequest(prepared.id));
+    await untilLoaded(playback.service);
     playback.engine().callbacks.onPlay();
 
     fireEvent.click(screen.getByRole("button", { name: "一時停止" }));

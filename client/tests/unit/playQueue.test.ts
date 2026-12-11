@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { workspacePath } from "@mimimilli/shared";
+import { toWorkExpansion, workspacePath, type Work } from "@mimimilli/shared";
 import {
   appendEntries,
   emptyQueue,
@@ -19,6 +19,7 @@ import {
   queueWork,
   singleEntry,
   trackId,
+  trackLabelOf,
   variantId,
   wholeEntries,
 } from "../helpers/playQueueFixtures";
@@ -179,12 +180,21 @@ describe("作品ページのトラック行", () => {
 
 describe("planWholeWork", () => {
   let n = 0;
-  const options = { groupId: "g", via: "work" as const, newId: () => `e${n++}` };
+  const options = { groupId: "g", newId: () => `e${n++}` };
   const otherVariant = testUuid(999);
+  const expand = (work: Work) => toWorkExpansion(work, { kind: "default" });
 
   it.each([
-    ["先頭から", queueWork(1, 3), { kind: "head" }, 0, 0],
-    ["トラック行から", queueWork(1, 3), { kind: "track", trackId: trackId(1, 2) }, 2, 0],
+    ["先頭から", queueWork(1, 3), { kind: "head" }, 0, 0, "head"],
+    ["トラック行から", queueWork(1, 3), { kind: "track", trackId: trackId(1, 2) }, 2, 0, "track"],
+    [
+      "トラック行の1曲目は先頭から",
+      queueWork(1, 3),
+      { kind: "track", trackId: trackId(1, 0) },
+      0,
+      0,
+      "head",
+    ],
     [
       "続きから",
       queueWork(1, 3, {
@@ -193,6 +203,7 @@ describe("planWholeWork", () => {
       { kind: "resume" },
       1,
       42,
+      "resume",
     ],
     [
       "たどれない続きからは先頭",
@@ -202,19 +213,21 @@ describe("planWholeWork", () => {
       { kind: "resume" },
       0,
       0,
+      "head",
     ],
-  ] as const)("%s", (_label, work, start, cursorIndex, positionSec) => {
-    const plan = planWholeWork(work, start, options)!;
+  ] as const)("%s", (_label, work, start, cursorIndex, positionSec, startedFrom) => {
+    const plan = planWholeWork(expand(work), start, options);
     expect(plan.entries.map((entry) => entry.trackId)).toEqual([0, 1, 2].map((i) => trackId(1, i)));
     expect(plan.entries.map((entry) => entry.whole?.final)).toEqual([false, false, true]);
+    expect(plan.entries.every((entry) => entry.whole?.startedFrom === startedFrom)).toBe(true);
+    expect(plan.entries[1]!.label).toEqual(trackLabelOf(1, 1));
     expect(plan.cursorId).toBe(plan.entries[cursorIndex]!.id);
     expect(plan.positionSec).toBe(positionSec);
   });
 
-  it("トラックが無ければ null", () => {
-    expect(planWholeWork(queueWork(1, 0), { kind: "head" }, options)).toBeNull();
-    expect(
-      planWholeWork(queueWork(1, 2), { kind: "track", trackId: testUuid(5) }, options),
-    ).toBeNull();
+  it("トラックが無ければ始める項目も無い", () => {
+    const plan = planWholeWork(expand(queueWork(1, 0)), { kind: "head" }, options);
+    expect(plan.entries).toEqual([]);
+    expect(plan.cursorId).toBeNull();
   });
 });

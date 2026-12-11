@@ -1,46 +1,81 @@
 import { useCallback, useMemo } from "react";
+import type { Work } from "@mimimilli/shared";
 import { isRootReconfiguringError } from "../../settings/apiErrorHelpers";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
+import type { InsertAt } from "./playbackIO";
 import { usePlaybackService } from "./PlaybackServiceProvider";
-import type { EnqueueTrack, PlayableWork } from "./playbackService";
+import type { QueueRequest } from "./queueRequest";
 
-/** 作品を鳴らし始める入口。準備に失敗したらトーストで知らせる */
+export interface PlayableWork {
+  id: string;
+  status: Work["status"];
+}
+
+/** 画面からキューへ入れる入口。どれも service.enqueue を通し、失敗したらトーストで知らせる */
 export function usePlayWork() {
   const service = usePlaybackService();
   const toast = useToast();
 
-  const reportWith = useCallback(
-    (fallback: string) => (started: Promise<void>) =>
-      started.catch((error: unknown) => {
-        if (!isRootReconfiguringError(error)) toast.error(apiErrorMessage(error, fallback));
+  const enqueue = useCallback(
+    (request: QueueRequest) =>
+      service.enqueue(request).catch((error: unknown) => {
+        if (isRootReconfiguringError(error)) return;
+        const fallback =
+          request.place.kind === "replace"
+            ? "作品の再生に失敗しました"
+            : "キューへの追加に失敗しました";
+        toast.error(apiErrorMessage(error, fallback));
       }),
-    [toast],
+    [service, toast],
   );
-  const report = useMemo(() => reportWith("作品の再生に失敗しました"), [reportWith]);
-  const reportEnqueue = useMemo(() => reportWith("キューへの追加に失敗しました"), [reportWith]);
 
   const playWork = useCallback(
-    (work: PlayableWork) => report(service.playWork(work, { kind: "head" })),
-    [report, service],
+    async (work: PlayableWork) => {
+      if (work.status !== "ok") return;
+      await enqueue({
+        items: { kind: "works", works: [{ workId: work.id }] },
+        place: { kind: "replace", start: { kind: "head" } },
+      });
+    },
+    [enqueue],
   );
   const resumeWork = useCallback(
-    (work: PlayableWork) => report(service.playWork(work, { kind: "resume" })),
-    [report, service],
+    async (work: PlayableWork) => {
+      if (work.status !== "ok") return;
+      await enqueue({
+        items: { kind: "works", works: [{ workId: work.id }] },
+        place: { kind: "replace", start: { kind: "resume" } },
+      });
+    },
+    [enqueue],
   );
+  /** 作品ページのトラック行。今のまとまりにあればそこへ移り、無ければ作品まるごとで置き換える */
   const playTrack = useCallback(
-    (work: PlayableWork, trackId: string) => report(service.playTrackRow(work, trackId)),
-    [report, service],
+    async (work: PlayableWork, trackId: string) => {
+      if (work.status !== "ok") return;
+      await enqueue({
+        items: { kind: "works", works: [{ workId: work.id }] },
+        place: { kind: "replace", start: { kind: "track", trackId } },
+      });
+    },
+    [enqueue],
   );
-
   const enqueueWorks = useCallback(
-    (works: readonly PlayableWork[], at: "next" | "end") =>
-      reportEnqueue(service.enqueueWorks(works, at)),
-    [reportEnqueue, service],
+    async (works: readonly PlayableWork[], at: InsertAt) => {
+      const playable = works.filter((work) => work.status === "ok");
+      if (playable.length === 0) return;
+      await enqueue({
+        items: { kind: "works", works: playable.map((work) => ({ workId: work.id })) },
+        place: { kind: "insert", at },
+      });
+    },
+    [enqueue],
   );
   const enqueueTrack = useCallback(
-    (track: EnqueueTrack, at: "next" | "end") => reportEnqueue(service.enqueueTrack(track, at)),
-    [reportEnqueue, service],
+    (workId: string, trackId: string, at: InsertAt) =>
+      enqueue({ items: { kind: "track", workId, trackId }, place: { kind: "insert", at } }),
+    [enqueue],
   );
 
   return useMemo(

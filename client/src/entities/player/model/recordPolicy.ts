@@ -30,8 +30,10 @@ export function recordWrites(event: PlaybackEvent): RecordWrite[] {
       ];
     }
     case "finished": {
+      // 聴了は、先頭から・続きからで始めたまとまりの最後のトラックを聴き終えたときだけ
       const { track } = event;
-      return track.kind === "work" && track.entry.whole?.final
+      const whole = track.kind === "work" ? track.entry.whole : null;
+      return track.kind === "work" && whole?.final && whole.startedFrom !== "track"
         ? [{ type: "completed", workId: track.entry.workId }]
         : [];
     }

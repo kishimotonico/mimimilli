@@ -15,7 +15,7 @@ import { queueWork, trackId } from "../helpers/playQueueFixtures";
 import { playingTrack } from "./fixtures/playerCore";
 
 vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
-  usePlaybackService: () => ({ playTrackRow: vi.fn(), togglePlay: vi.fn(), playWork: vi.fn() }),
+  usePlaybackService: () => ({ enqueue: vi.fn(), togglePlay: vi.fn() }),
 }));
 vi.mock("../../src/entities/library/model/libraryNavigationHooks", () => ({
   useLibraryActions: () => ({ clickTag: vi.fn() }),

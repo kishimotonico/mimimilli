@@ -7,7 +7,7 @@ import type { Queue, QueueEntry } from "./queue";
 export const PLAY_QUEUE_LIST_KEY = "mimimilli:playQueueList";
 export const PLAY_QUEUE_POSITION_KEY = "mimimilli:playQueuePosition";
 
-const LIST_VERSION = 1;
+const LIST_VERSION = 2;
 export const POSITION_WRITE_INTERVAL_MS = 5000;
 
 const entrySchema = z.discriminatedUnion("kind", [
@@ -20,10 +20,16 @@ const entrySchema = z.discriminatedUnion("kind", [
       .object({
         groupId: z.string(),
         final: z.boolean(),
-        via: z.enum(["work", "resume", "playlist", "enqueue"]),
+        startedFrom: z.enum(["head", "resume", "track"]),
       })
       .nullable(),
-    label: z.object({ title: z.string(), workTitle: z.string() }),
+    label: z.object({
+      title: z.string(),
+      workTitle: z.string(),
+      number: z.number().int().positive(),
+      durationSec: z.number().finite().positive().nullable(),
+      coverVersion: z.string().nullable(),
+    }),
   }),
   z.object({
     id: z.string(),

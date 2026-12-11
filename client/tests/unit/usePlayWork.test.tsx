@@ -22,18 +22,21 @@ afterEach(() => {
 });
 
 describe("usePlayWork", () => {
-  it("準備に失敗したらトーストで知らせる", async () => {
+  it("展開に失敗したら、再生と追加で分けてトーストで知らせる", async () => {
     const { playback, actions } = setup();
-    playback.prepareWork.mockRejectedValueOnce(new Error("boom"));
+    playback.expandWorks.mockRejectedValue(new Error("boom"));
 
     await actions.playWork(buildWorkListItem({ id: "w1" }));
-
     expect(toastRequests().map((toast) => toast.message)).toEqual(["作品の再生に失敗しました"]);
+    toaster.dismiss();
+
+    await actions.enqueueWorks([buildWorkListItem({ id: "w1" })], "end");
+    expect(toastRequests().map((toast) => toast.message)).toEqual(["キューへの追加に失敗しました"]);
   });
 
-  it("root の再設定中で準備できなかったときはトーストを出さない", async () => {
+  it("root の再設定中で展開できなかったときはトーストを出さない", async () => {
     const { playback, actions } = setup();
-    playback.prepareWork.mockRejectedValueOnce(
+    playback.expandWorks.mockRejectedValueOnce(
       new ApiRequestError(409, "root_reconfiguring", "再設定中です"),
     );
 
@@ -42,11 +45,12 @@ describe("usePlayWork", () => {
     expect(toastRequests()).toEqual([]);
   });
 
-  it("鳴らせない作品は準備を頼まない", async () => {
+  it("鳴らせない作品は展開を頼まない", async () => {
     const { playback, actions } = setup();
 
     await actions.resumeWork(buildWorkListItem({ id: "w1", status: "missing" }));
+    await actions.enqueueWorks([buildWorkListItem({ id: "w1", status: "missing" })], "end");
 
-    expect(playback.prepareWork).not.toHaveBeenCalled();
+    expect(playback.expandWorks).not.toHaveBeenCalled();
   });
 });

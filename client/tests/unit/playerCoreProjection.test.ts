@@ -18,7 +18,12 @@ const work = queueWork(1, 2);
 
 describe("projectPlayerCore", () => {
   it("準備を待つ間も、キューの控えから項目・前後・次の作品を写す", () => {
-    const waiting = run({ type: "replace", entries: wholeEntries(1, 2), cursorId: "w1t0" });
+    const waiting = run({
+      type: "replace",
+      entries: wholeEntries(1, 2),
+      cursorId: "w1t0",
+      positionSec: 0,
+    });
 
     const core = projectPlayerCore(waiting, DEFAULT_PLAYBACK_SETTINGS, PLAYER_CORE_INITIAL);
 
@@ -35,7 +40,8 @@ describe("projectPlayerCore", () => {
 
   it("位置だけが変わったときは前回の値をそのまま返す", () => {
     const playing = run(
-      { type: "replace", entries: wholeEntries(1, 2), cursorId: "w1t0", works: [work] },
+      { type: "replace", entries: wholeEntries(1, 2), cursorId: "w1t0", positionSec: 0 },
+      { type: "workPrepared", requestId: 1, work },
       { type: "audioReady" },
       { type: "audioPlaying" },
     );

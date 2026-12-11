@@ -16,6 +16,7 @@ import {
   emptyQueue,
   entryIdsAfterCursor,
   findEntry,
+  insertBefore,
   insertNext,
   moveEntries,
   moveToNext,
@@ -72,11 +73,11 @@ export function reduceQueueEdit(
       const replaced: PlaybackState = {
         ...state,
         queue: { entries: input.entries, cursorId: input.cursorId, repeat: state.queue.repeat },
-        preparations: resetPreparations(state.preparations, input.works),
+        preparations: resetPreparations(state.preparations),
         previousQueue: saved(state) ?? state.previousQueue,
         nextInsertAnchor: null,
         consecutiveFailures: 0,
-        positionSec: input.positionSec ?? 0,
+        positionSec: input.positionSec,
       };
       return startFromCursor(replaced, fx, true);
     }
@@ -111,7 +112,13 @@ export function reduceQueueEdit(
       const inserted =
         input.at === "next"
           ? insertNext(state.queue, input.entries, state.nextInsertAnchor)
-          : { queue: appendEntries(state.queue, input.entries), anchor: state.nextInsertAnchor };
+          : {
+              queue:
+                input.at === "end"
+                  ? appendEntries(state.queue, input.entries)
+                  : insertBefore(state.queue, input.entries, input.at.before),
+              anchor: state.nextInsertAnchor,
+            };
       const next = { ...state, queue: inserted.queue, nextInsertAnchor: inserted.anchor };
       return wasEmpty ? parkAndPrepare(next, fx, inserted.queue, 0) : next;
     }

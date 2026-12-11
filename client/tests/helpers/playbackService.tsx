@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { vi } from "vitest";
-import type { Work } from "@mimimilli/shared";
+import { toWorkExpansion, type Work, type WorkExpansion } from "@mimimilli/shared";
+import type { InsertAt } from "../../src/entities/player/model/playbackIO";
+import { loadedOf } from "../../src/entities/player/model/playbackState";
+import type { QueueStart } from "../../src/entities/player/model/queue";
+import type { QueueRequest } from "../../src/entities/player/model/queueRequest";
 import type {
   AudioEngine,
   AudioEngineCallbacks,
@@ -45,12 +49,28 @@ export function createFakeEngine(callbacks: AudioEngineCallbacks): FakeEngine {
   return engine;
 }
 
+type ExpandWorks = PlaybackServiceDeps["expandWorks"];
+
 export interface TestPlayback {
   service: PlaybackService;
   /** 最初の読み込みで作られる */
   engine: () => FakeEngine;
+  /** 既定では serve した作品で答え、無ければ reject する */
   prepareWork: ReturnType<typeof vi.fn<(workId: string) => Promise<Work>>>;
-  loadWorkDetail: ReturnType<typeof vi.fn<(workId: string) => Promise<Work>>>;
+  /** 既定では serve した作品を展開し、無ければ見つからないと答える */
+  expandWorks: ReturnType<typeof vi.fn<ExpandWorks>>;
+  /** 展開と準備の API が答える作品を足す */
+  serve: (works: readonly Work[]) => void;
+}
+
+export function expansionsFrom(
+  library: ReadonlyMap<string, Work>,
+  works: Parameters<ExpandWorks>[0],
+): WorkExpansion[] {
+  return works.map(({ workId, variant }) => {
+    const work = library.get(workId);
+    return work ? toWorkExpansion(work, variant) : { workId, found: false };
+  });
 }
 
 export function createTestPlaybackService(
@@ -58,11 +78,13 @@ export function createTestPlaybackService(
 ): TestPlayback {
   let engine: FakeEngine | null = null;
   let count = 0;
-  const prepareWork = vi.fn<(workId: string) => Promise<Work>>(() =>
-    Promise.reject(new Error("prepareWork is not stubbed")),
-  );
-  const loadWorkDetail = vi.fn<(workId: string) => Promise<Work>>(() =>
-    Promise.reject(new Error("loadWorkDetail is not stubbed")),
+  const library = new Map<string, Work>();
+  const prepareWork = vi.fn<(workId: string) => Promise<Work>>((workId) => {
+    const work = library.get(workId);
+    return work ? Promise.resolve(work) : Promise.reject(new Error(`unknown ${workId}`));
+  });
+  const expandWorks = vi.fn<ExpandWorks>((works) =>
+    Promise.resolve(expansionsFrom(library, works)),
   );
   const service = createPlaybackService({
     createEngine: (callbacks) => {
@@ -71,7 +93,7 @@ export function createTestPlaybackService(
     },
     audioUrlOf: (track) => (track.kind === "work" ? `work:${track.media.file}` : track.entry.path),
     prepareWork,
-    loadWorkDetail,
+    expandWorks,
     classifyPrepareError: (error) => ({
       reason: "network",
       message: error instanceof Error ? error.message : "failed",
@@ -88,29 +110,56 @@ export function createTestPlaybackService(
       return engine;
     },
     prepareWork,
-    loadWorkDetail,
+    expandWorks,
+    serve(works) {
+      for (const work of works) library.set(work.id, work);
+    },
   };
 }
 
-/** 準備の API を works で答えるようにし、1つ目の作品をまるごと頭から鳴らして engine を読み込み済みにする */
-export async function startPlayback(playback: TestPlayback, works: readonly Work[]) {
-  playback.prepareWork.mockImplementation((workId) => {
-    const work = works.find((candidate) => candidate.id === workId);
-    return work ? Promise.resolve(work) : Promise.reject(new Error(`unknown ${workId}`));
+/** engine にトラックが載るまで待つ（準備の結果は非同期に届く） */
+export function untilLoaded(service: PlaybackService): Promise<void> {
+  return new Promise((resolve) => {
+    if (loadedOf(service.getState().phase)) return resolve();
+    const unsubscribe = service.subscribe((state) => {
+      if (!loadedOf(state.phase)) return;
+      unsubscribe();
+      resolve();
+    });
   });
-  await playback.service.playWork(works[0]!, { kind: "head" });
+}
+
+export function replaceRequest(workId: string, start: QueueStart = { kind: "head" }) {
+  return {
+    items: { kind: "works", works: [{ workId }] },
+    place: { kind: "replace", start },
+  } satisfies QueueRequest;
+}
+
+export function insertRequest(workIds: readonly string[], at: InsertAt = "end") {
+  return {
+    items: { kind: "works", works: workIds.map((workId) => ({ workId })) },
+    place: { kind: "insert", at },
+  } satisfies QueueRequest;
+}
+
+/** works を serve し、1つ目の作品をまるごと頭から鳴らして engine を読み込み済みにする */
+export async function startPlayback(playback: TestPlayback, works: readonly Work[]) {
+  playback.serve(works);
+  await playback.service.enqueue(replaceRequest(works[0]!.id));
+  await untilLoaded(playback.service);
   playback.engine().callbacks.onReady();
   playback.engine().callbacks.onPlay();
 }
 
-/** 作品の詳細を work で答えるようにして、作品まるごとをキューへ入れる */
+/** work を serve し、作品まるごとをキューへ入れる */
 export async function enqueueWork(
   playback: TestPlayback,
   work: Work,
-  at: "next" | "end" = "end",
+  at: InsertAt = "end",
 ): Promise<void> {
-  playback.loadWorkDetail.mockResolvedValue(work);
-  await playback.service.enqueueWorks([work], at);
+  playback.serve([work]);
+  await playback.service.enqueue(insertRequest([work.id], at));
 }
 
 export function TestPlaybackProvider({

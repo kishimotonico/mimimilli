@@ -1,6 +1,6 @@
 import type { AudioEngineError } from "../../../shared/model/audioEngineError";
 import type { LoadedTrack } from "./entryResolution";
-import type { PreparationInput, PreparedWork, PrepareWorkCommand } from "./preparationLedger";
+import type { PreparationInput, PrepareWorkCommand } from "./preparationLedger";
 import type { EntryId, Queue, QueueEntry, RepeatMode } from "./queue";
 
 export type CheckpointReason =
@@ -12,18 +12,12 @@ export type CheckpointReason =
   | "flush"
   | "pagehide";
 
-export type InsertAt = "next" | "end";
+/** before は指定の項目の前。その項目が無くなっていれば末尾 */
+export type InsertAt = "next" | "end" | { before: EntryId };
 
 /** キューの列・現在位置・リピートを変える入力 */
 export type QueueEditInput =
-  | {
-      type: "replace";
-      entries: readonly QueueEntry[];
-      cursorId: EntryId;
-      positionSec?: number;
-      /** 置き換える前に準備を済ませた作品 */
-      works?: readonly PreparedWork[];
-    }
+  | { type: "replace"; entries: readonly QueueEntry[]; cursorId: EntryId; positionSec: number }
   | { type: "restore"; queue: Queue; positionSec: number }
   | { type: "restorePrevious" }
   | { type: "insert"; entries: readonly QueueEntry[]; at: InsertAt }

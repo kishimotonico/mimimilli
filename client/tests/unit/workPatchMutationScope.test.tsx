@@ -25,7 +25,7 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
   }),
 }));
 vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
-  usePlaybackService: () => ({ playFiles: vi.fn(), togglePlay: vi.fn() }),
+  usePlaybackService: () => ({ enqueue: vi.fn(), togglePlay: vi.fn() }),
 }));
 
 vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({

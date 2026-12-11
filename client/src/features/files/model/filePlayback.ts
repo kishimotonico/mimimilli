@@ -1,4 +1,4 @@
-import type { PlaybackFile } from "../../../entities/player/model/playbackService";
+import type { PlaybackFile } from "../../../entities/player/model/queueRequest";
 import type { FsEntry } from "./types";
 import { classifyFile, sortEntries } from "./types";
 

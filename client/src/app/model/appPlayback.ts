@@ -6,13 +6,13 @@ import type { Work } from "@mimimilli/shared";
 import { ApiRequestError } from "../../shared/api/http";
 import { apiErrorMessage } from "../../shared/lib/apiError";
 import {
+  expandWorks,
   prepareWorkPlayback,
   sendCompletionOnPageHide,
   sendLastPlayedOnPageHide,
   sendResumePositionOnPageHide,
 } from "../../entities/work/api";
 import { WORK_QUERY_KEYS } from "../../entities/work/queryKeys";
-import { workDetailQueryOptions } from "../../entities/work/workDetailQueryOptions";
 import { updateCachesAfterPlaybackPrepared } from "../../entities/work/model/workCacheUpdates";
 import { createAudioEngine } from "../../entities/player/model/audioEngine";
 import { audioUrlOf } from "../../entities/player/model/audioUrl";
@@ -42,8 +42,6 @@ import { queryClient } from "./queryClient";
 type JotaiStore = ReturnType<typeof createStore>;
 
 const TICK_INTERVAL_MS = 5000;
-/** キューへ入れる展開用に、直近に取った詳細を使い回す時間 */
-const DETAIL_STALE_MS = 30_000;
 
 function createEntryId(): () => string {
   const prefix = Math.random().toString(36).slice(2, 8);
@@ -97,8 +95,7 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
       updateCachesAfterPlaybackPrepared(queryClient, work);
       return work;
     },
-    loadWorkDetail: (workId) =>
-      queryClient.fetchQuery({ ...workDetailQueryOptions(workId), staleTime: DETAIL_STALE_MS }),
+    expandWorks: (works, signal) => expandWorks(works, { signal }),
     classifyPrepareError,
     newId: createEntryId(),
     settings: loadPlayerPlaybackPrefs(),

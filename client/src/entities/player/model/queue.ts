@@ -1,8 +1,9 @@
 import {
   expandWholeWork,
+  trackLabel,
+  type FoundWorkExpansion,
+  type TrackLabel,
   type WholeMark,
-  type WholeVia,
-  type Work,
   type WorkspacePath,
 } from "@mimimilli/shared";
 
@@ -16,8 +17,8 @@ export interface TrackQueueEntry {
   trackId: string;
   /** null は単独で入ったトラック */
   whole: WholeMark | null;
-  /** 詳細キャッシュに無い間だけ使う表示名の控え */
-  label: { title: string; workTitle: string };
+  /** 入れた時点の事実。一覧はこれで描き、題だけは詳細キャッシュがあればそちらを使う */
+  label: TrackLabel;
 }
 
 export interface FileQueueEntry {
@@ -81,6 +82,14 @@ function withEntries(queue: Queue, entries: readonly QueueEntry[]): Queue {
 export function appendEntries(queue: Queue, added: readonly QueueEntry[]): Queue {
   if (added.length === 0) return queue;
   return withEntries(queue, [...queue.entries, ...added]);
+}
+
+/** beforeId の直前へ入れる。beforeId が列に無ければ末尾 */
+export function insertBefore(queue: Queue, added: readonly QueueEntry[], beforeId: EntryId): Queue {
+  if (added.length === 0) return queue;
+  const at = indexOf(queue, beforeId);
+  if (at < 0) return appendEntries(queue, added);
+  return withEntries(queue, [...queue.entries.slice(0, at), ...added, ...queue.entries.slice(at)]);
 }
 
 /**
@@ -208,83 +217,72 @@ export function trackRowTarget(queue: Queue, workId: string, trackId: string): E
   return target?.id ?? null;
 }
 
-/** ファイルの列でキューを組む。startIndex の項目を現在位置にする */
-export function planFiles(
+export function fileEntries(
   files: readonly { path: WorkspacePath; title: string }[],
-  startIndex: number,
   newId: () => EntryId,
-): { entries: FileQueueEntry[]; cursorId: EntryId } | null {
-  const entries = files.map(
-    (file): FileQueueEntry => ({
-      id: newId(),
-      kind: "file",
-      path: file.path,
-      label: { title: file.title },
-    }),
-  );
-  const cursor = entries[startIndex];
-  return cursor ? { entries, cursorId: cursor.id } : null;
+): FileQueueEntry[] {
+  return files.map((file) => ({
+    id: newId(),
+    kind: "file",
+    path: file.path,
+    label: { title: file.title },
+  }));
 }
 
-export type WholeWorkStart =
+/** 単独のトラックの項目。展開の結果にそのトラックが無ければ null */
+export function singleTrackEntry(
+  expansion: FoundWorkExpansion,
+  trackId: string,
+  newId: () => EntryId,
+): TrackQueueEntry | null {
+  const track = expansion.tracks.find((candidate) => candidate.id === trackId);
+  if (!track) return null;
+  return {
+    id: newId(),
+    kind: "track",
+    workId: expansion.workId,
+    trackId,
+    whole: null,
+    label: trackLabel(expansion, track),
+  };
+}
+
+/** どこから始めるか。works の始め方は先頭の作品に効く */
+export type QueueStart =
   | { kind: "head" }
+  | { kind: "resume" }
   | { kind: "track"; trackId: string }
-  | { kind: "resume" };
+  | { kind: "file"; index: number };
 
 export interface WholeWorkPlan {
   entries: TrackQueueEntry[];
-  cursorId: EntryId;
+  /** 始める項目。始め方に当たる行が無ければ先頭 */
+  cursorId: EntryId | null;
   /** トラック相対の開始位置 */
   positionSec: number;
 }
 
-function variantIdContaining(work: Work, trackId: string): string | null {
-  return (
-    work.variants.find((variant) => variant.tracks.some((track) => track.id === trackId))?.id ??
-    null
-  );
-}
-
-/** 作品まるごとの項目の列。variantId を省くと既定の構成 */
-export function wholeWorkEntries(
-  work: Work,
-  options: { groupId: string; via: WholeVia; newId: () => EntryId; variantId?: string },
-): TrackQueueEntry[] {
-  return expandWholeWork(work, {
-    groupId: options.groupId,
-    via: options.via,
-    variantId: options.variantId,
-  }).map((item): TrackQueueEntry => ({ id: options.newId(), kind: "track", ...item }));
-}
-
-/**
- * 作品まるごとでキューを組み、どこから鳴らすかを決める。既定の構成に始める行が無いとき
- * （続きから・トラック行が別の構成を指す）は、その行を含む構成で展開する。
- */
+/** 作品まるごとの項目の列と、始め方に当たる項目。続きからは、展開した構成に続きからの行があるときだけ効く */
 export function planWholeWork(
-  work: Work,
-  start: WholeWorkStart,
-  options: { groupId: string; via: WholeVia; newId: () => EntryId },
-): WholeWorkPlan | null {
-  const resume = start.kind === "resume" ? work.resume : null;
-  const startTrackId =
-    start.kind === "track" ? start.trackId : start.kind === "resume" ? resume?.trackId : undefined;
-  const startVariantId =
-    startTrackId === undefined ? null : variantIdContaining(work, startTrackId);
-  const resumeHolds = resume !== null && startVariantId === resume.variantId;
-  if (start.kind === "track" && startVariantId === null) return null;
-  // 既定の構成は expandWholeWork が選ぶ
-  const variantId =
-    start.kind === "track" || resumeHolds ? (startVariantId ?? undefined) : undefined;
-  const entries = wholeWorkEntries(work, { ...options, variantId });
-  const cursor =
-    start.kind === "head" || (start.kind === "resume" && !resumeHolds)
-      ? entries[0]
-      : entries.find((entry) => entry.trackId === startTrackId);
-  if (!cursor) return null;
+  expansion: FoundWorkExpansion,
+  start: QueueStart,
+  options: { groupId: string; newId: () => EntryId },
+): WholeWorkPlan {
+  const { resume } = expansion;
+  const resumeIndex =
+    start.kind === "resume" && resume !== null && resume.variantId === expansion.variantId
+      ? expansion.tracks.findIndex((track) => track.id === resume.trackId)
+      : -1;
+  const trackIndex =
+    start.kind === "track" ? expansion.tracks.findIndex((track) => track.id === start.trackId) : -1;
+  const startIndex = Math.max(resumeIndex, trackIndex, 0);
+  const startedFrom = resumeIndex >= 0 ? "resume" : trackIndex > 0 ? "track" : "head";
+  const entries = expandWholeWork(expansion, { groupId: options.groupId, startedFrom }).map(
+    (item): TrackQueueEntry => ({ id: options.newId(), kind: "track", ...item }),
+  );
   return {
     entries,
-    cursorId: cursor.id,
-    positionSec: resumeHolds ? resume.offsetSec : 0,
+    cursorId: entries[startIndex]?.id ?? null,
+    positionSec: resumeIndex >= 0 ? resume!.offsetSec : 0,
   };
 }

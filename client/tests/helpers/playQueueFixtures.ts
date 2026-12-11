@@ -1,4 +1,10 @@
-import { workspacePath, type ResolvedTrack, type Work } from "@mimimilli/shared";
+import {
+  workspacePath,
+  type ResolvedTrack,
+  type TrackLabel,
+  type WholeStart,
+  type Work,
+} from "@mimimilli/shared";
 import type { FileQueueEntry, TrackQueueEntry } from "../../src/entities/player/model/queue";
 import { buildWork, testUuid } from "./builders";
 
@@ -33,20 +39,31 @@ export function trackId(n: number, i: number): string {
   return testUuid(n * 100 + i + 1);
 }
 
+/** queueWork の i 番目のトラックの控え */
+export function trackLabelOf(n: number, i: number): TrackLabel {
+  return {
+    title: `w${n}-t${i}`,
+    workTitle: `作品${n}`,
+    number: i + 1,
+    durationSec: 10,
+    coverVersion: null,
+  };
+}
+
 /** 作品まるごとの項目。id は `w{n}t{i}` */
 export function wholeEntries(
   n: number,
   trackCount: number,
   groupId = `g${n}`,
-  via: "work" | "resume" | "playlist" | "enqueue" = "work",
+  startedFrom: WholeStart = "head",
 ): TrackQueueEntry[] {
   return Array.from({ length: trackCount }, (_, i) => ({
     id: `w${n}t${i}`,
     kind: "track",
     workId: `work-${n}`,
     trackId: trackId(n, i),
-    whole: { groupId, final: i === trackCount - 1, via },
-    label: { title: `w${n}-t${i}`, workTitle: `作品${n}` },
+    whole: { groupId, final: i === trackCount - 1, startedFrom },
+    label: trackLabelOf(n, i),
   }));
 }
 
@@ -57,7 +74,7 @@ export function singleEntry(n: number, i: number, id = `s${n}t${i}`): TrackQueue
     workId: `work-${n}`,
     trackId: trackId(n, i),
     whole: null,
-    label: { title: `w${n}-t${i}`, workTitle: `作品${n}` },
+    label: trackLabelOf(n, i),
   };
 }
 

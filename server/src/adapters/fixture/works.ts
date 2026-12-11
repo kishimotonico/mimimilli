@@ -25,6 +25,8 @@ import type {
   WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkEditSnapshot,
+  WorkExpansion,
+  WorkExpansionRequest,
   WorkRegisterPreview,
   WorkCreateResponse,
   WorkSourceMutationResult,
@@ -39,6 +41,7 @@ import { lookupFromWorks, lookupKeys, matchUnder } from "../../core/libraryLooku
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { fileRegisterNaming, folderRegisterNaming } from "../../core/workRegisterPreview.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
+import { expandRequestedWorks } from "../../core/workExpansion.ts";
 import { assertRegistrationAllowed } from "../../core/workRegistrationGuard.ts";
 import {
   countWorksByConditions,
@@ -229,6 +232,13 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
     async getWork(id: string): Promise<Work | null> {
       const work = state.works.find((w) => w.id === id);
       return work ? buildFullWorkFromState(state, work) : null;
+    },
+
+    async expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
+      return expandRequestedWorks(requests, (workId) => {
+        const work = state.works.find((candidate) => candidate.id === workId);
+        return work ? buildFullWorkFromState(state, work) : null;
+      });
     },
 
     async prepareWorkPlayback(id: string): Promise<Work | null> {

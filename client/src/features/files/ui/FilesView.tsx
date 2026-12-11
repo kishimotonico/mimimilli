@@ -16,6 +16,7 @@ import { buildFolderAudioQueue } from "../model/filePlayback";
 import { classifyFile, rootLabel, type FsEntry } from "../model/types";
 import { filesPreviewOpenAtom } from "../model/previewLayoutAtoms";
 import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
+import { playFilesRequest } from "../../../entities/player/model/queueRequest";
 import { playerIsPlayingOrLoadingAtom } from "../../../entities/player/model/atoms";
 import { useMotionVariants } from "../../../shared/ui/useMotionVariants";
 import FileColumn from "./FileColumn";
@@ -67,7 +68,7 @@ export default function FilesView() {
     (entry: FsEntry, folderEntries: readonly FsEntry[]) => {
       if (classifyFile(entry) !== "audio") return;
       const { files, startIndex } = buildFolderAudioQueue(folderEntries, entry);
-      playback.playFiles(files, startIndex);
+      void playback.enqueue(playFilesRequest(files, startIndex));
     },
     [playback],
   );

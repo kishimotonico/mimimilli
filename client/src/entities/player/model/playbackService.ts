@@ -1,4 +1,9 @@
-import type { Work, WorkspacePath } from "@mimimilli/shared";
+import {
+  WORK_EXPANSION_MAX_WORKS,
+  type Work,
+  type WorkExpansion,
+  type WorkExpansionRequest,
+} from "@mimimilli/shared";
 import type { AudioEngine, AudioEngineCallbacks } from "./audioEngine";
 import type { LoadedTrack } from "./entryResolution";
 import type { EngineCommand, PlaybackCommand, PlaybackEvent, PlaybackInput } from "./playbackIO";
@@ -9,31 +14,28 @@ import {
   type PlaybackSettingsListener,
 } from "./playbackSettings";
 import { initialPlaybackState, loadedOf, type PlaybackState } from "./playbackState";
-import { createPlayRequestGuard } from "./playRequestGuard";
+import { trackRowTarget, type EntryId, type Queue, type RepeatMode } from "./queue";
 import {
-  planFiles,
-  planWholeWork,
-  trackRowTarget,
-  wholeWorkEntries,
-  type EntryId,
-  type Queue,
-  type QueueEntry,
-  type RepeatMode,
-  type WholeWorkStart,
-} from "./queue";
+  buildEntries,
+  expansionRequests,
+  type BuiltEntries,
+  type QueueRequest,
+} from "./queueRequest";
 
-const DETAIL_CONCURRENCY = 4;
-const DETAIL_TIMEOUT_MS = 15_000;
+const EXPANSION_TIMEOUT_MS = 15_000;
 
 export interface PlaybackServiceDeps {
   createEngine: (callbacks: AudioEngineCallbacks, settings: PlaybackSettings) => AudioEngine;
   audioUrlOf: (track: LoadedTrack) => string;
   /** 再生準備の API を呼び、詳細キャッシュへ書く */
   prepareWork: (workId: string) => Promise<Work>;
-  /** キューへ入れるときの展開用。構成とトラックだけが要るので、準備（実ファイルの確認）はしない詳細の取得 */
-  loadWorkDetail: (workId: string) => Promise<Work>;
-  /** 詳細の取得を待つ上限。省くと 15 秒 */
-  detailTimeoutMs?: number;
+  /** 作品の展開の API。1回に渡すのは WORK_EXPANSION_MAX_WORKS 件まで */
+  expandWorks: (
+    works: WorkExpansionRequest["works"],
+    signal: AbortSignal,
+  ) => Promise<WorkExpansion[]>;
+  /** 展開を待つ上限。省くと 15 秒 */
+  expansionTimeoutMs?: number;
   /** 準備の失敗を、作品が無い（灰色で残す）か通信エラー（止めて再試行を待つ）かに分ける */
   classifyPrepareError: (error: unknown) => { reason: "unavailable" | "network"; message: string };
   newId: () => string;
@@ -46,23 +48,6 @@ export interface PlaybackServiceDeps {
 export type PlaybackStateListener = (state: PlaybackState, previous: PlaybackState) => void;
 export type PlaybackEventListener = (event: PlaybackEvent, state: PlaybackState) => void;
 
-export interface PlayableWork {
-  id: string;
-  status: Work["status"];
-}
-
-export interface EnqueueTrack {
-  workId: string;
-  trackId: string;
-  title: string;
-  workTitle: string;
-}
-
-export interface PlaybackFile {
-  path: WorkspacePath;
-  title: string;
-}
-
 export interface PlaybackService {
   getState: () => PlaybackState;
   subscribe: (listener: PlaybackStateListener) => () => void;
@@ -72,18 +57,13 @@ export interface PlaybackService {
   subscribeSettings: (listener: PlaybackSettingsListener) => () => void;
   /** 作品のトラック・構成が変わった。その作品の準備の結果を捨てる */
   workChanged: (workId: string) => void;
-  /** 準備を済ませ、作品まるごとでキューを置き換えて鳴らす。準備に失敗したら reject する */
-  playWork: (work: PlayableWork, start: WholeWorkStart) => Promise<void>;
-  /** 作品ページのトラック行。同じまとまりにあればそこへ移り、無ければ作品まるごとで置き換える */
-  playTrackRow: (work: PlayableWork, trackId: string) => Promise<void>;
-  playFiles: (files: readonly PlaybackFile[], startIndex: number) => void;
   /**
-   * 作品まるごとを渡した順にキューへ入れる。詳細（loadWorkDetail）は先に全部取り、取れてから1回で入れる。
-   * 前に頼んだ入れ方が済むまで入れないので、取得の速さに関わらず押した順に並ぶ。取れなかった作品は飛ばし、最初の失敗を reject する
+   * キューへ入れる唯一の入口。作品は展開の API でまとめて展開し、頼んだ順に入れる（取得の速さに関わらない）。
+   * 置き換えは、取得待ちの追加を捨ててから鳴らす。1作品の置き換えでトラックから始めるとき、今のまとまりに
+   * そのトラックがあればそこへ移る。準備は状態機械が行う。展開に失敗したら reject する
    */
-  enqueueWorks: (works: readonly PlayableWork[], at: "next" | "end") => Promise<void>;
-  /** 単独のトラックの項目として入れる。enqueueWorks と同じ列で順を保つ */
-  enqueueTrack: (track: EnqueueTrack, at: "next" | "end") => Promise<void>;
+  enqueue: (request: QueueRequest) => Promise<void>;
+  /** 取得待ちの置き換えは捨てる */
   jumpTo: (entryId: EntryId) => void;
   move: (entryIds: readonly EntryId[], beforeId: EntryId | null) => void;
   /** キューの中の項目を「次に再生」の位置へ動かす */
@@ -91,15 +71,16 @@ export interface PlaybackService {
   remove: (entryIds: readonly EntryId[]) => void;
   removeAfterCursor: () => void;
   removeUnplayable: () => void;
-  /** 置き換え・停止の直前のキューと入れ替え、一時停止で待つ */
+  /** 置き換え・停止の直前のキューと入れ替え、一時停止で待つ。取得待ちの追加は捨てる */
   restorePrevious: () => void;
   /** 起動時の復元用。保存したキューへ戻し、一時停止で待つ。記録は書かず、鳴っている再生の続きからも書かない */
   restore: (queue: Queue, positionSec: number) => void;
   play: () => void;
   pause: () => void;
   togglePlay: () => void;
+  /** キューを空にする。取得待ちの追加は捨てる */
   stop: () => void;
-  /** root の再設定用。キューを空にし、「前のキューに戻す」の控えと取得待ちの追加も捨てる */
+  /** root の再設定用。stop に加え、「前のキューに戻す」の控えも捨てる */
   reset: () => void;
   next: () => void;
   previous: () => void;
@@ -144,7 +125,6 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
   let engine: AudioEngine | null = null;
   let loadCleanup: (() => void) | null = null;
   let tickTimer: ReturnType<typeof setInterval> | null = null;
-  const playRequests = createPlayRequestGuard();
 
   function ensureEngine(): AudioEngine {
     if (engine) return engine;
@@ -275,66 +255,104 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     dispatch({ type: "flush", reason });
   }
 
-  async function playWork(work: PlayableWork, start: WholeWorkStart): Promise<void> {
-    if (work.status !== "ok") return;
-    const token = playRequests.next();
-    const prepared = await deps.prepareWork(work.id);
-    if (!playRequests.isCurrent(token)) return;
-    const plan = planWholeWork(prepared, start, {
-      groupId: deps.newId(),
-      via: start.kind === "resume" ? "resume" : "work",
-      newId: deps.newId,
-    });
-    if (!plan) return;
-    dispatch({ type: "replace", ...plan, works: [prepared] });
+  /** 頼んだ順に入れるための列。キューを捨てる操作で空にする */
+  let enqueueChain: Promise<void> = Promise.resolve();
+  /** キューを捨てる操作のたびに進める。取得待ちの追加・置き換えはこれが変わったら捨てる */
+  let queueEpoch = 0;
+  /** 置き換えを頼むたび・移動したときに進める。取得待ちの置き換えはこれが変わったら捨てる */
+  let replaceEpoch = 0;
+  const pendingFetches = new Set<AbortController>();
+
+  /** 取得待ちの追加と置き換えを捨て、裏の取得も止める */
+  function discardPending() {
+    queueEpoch += 1;
+    replaceEpoch += 1;
+    enqueueChain = Promise.resolve();
+    for (const controller of pendingFetches) controller.abort();
+    pendingFetches.clear();
   }
 
-  let enqueueChain: Promise<void> = Promise.resolve();
-  let enqueueEpoch = 0;
-  let activeDetails = 0;
-  const waitingDetails: (() => void)[] = [];
-
-  /** 同時に取る数を絞り、1件ごとに待つ時間へ上限を付ける */
-  async function fetchDetail(workId: string): Promise<Work> {
-    if (activeDetails >= DETAIL_CONCURRENCY) {
-      await new Promise<void>((resolve) => waitingDetails.push(resolve));
-    } else {
-      activeDetails += 1;
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined;
+  async function expandChunk(works: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
+    const controller = new AbortController();
+    pendingFetches.add(controller);
+    const timer = setTimeout(
+      () => controller.abort(new Error("作品の展開がタイムアウトしました")),
+      deps.expansionTimeoutMs ?? EXPANSION_TIMEOUT_MS,
+    );
     try {
       return await Promise.race([
-        deps.loadWorkDetail(workId),
+        deps.expandWorks(works, controller.signal),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error("作品の詳細の取得がタイムアウトしました")),
-            deps.detailTimeoutMs ?? DETAIL_TIMEOUT_MS,
-          );
+          controller.signal.addEventListener("abort", () => reject(controller.signal.reason), {
+            once: true,
+          });
         }),
       ]);
     } finally {
       clearTimeout(timer);
-      const next = waitingDetails.shift();
-      if (next) next();
-      else activeDetails -= 1;
+      pendingFetches.delete(controller);
     }
   }
 
-  function enqueueInOrder(
-    preparing: readonly Promise<Work>[],
-    build: (prepared: readonly Work[]) => QueueEntry[],
-    at: "next" | "end",
-  ): Promise<void> {
-    const settled = Promise.allSettled(preparing);
-    const epoch = enqueueEpoch;
+  async function expand(request: QueueRequest): Promise<BuiltEntries> {
+    const requests = expansionRequests(request);
+    const chunks: WorkExpansionRequest["works"][] = [];
+    for (let at = 0; at < requests.length; at += WORK_EXPANSION_MAX_WORKS) {
+      chunks.push(requests.slice(at, at + WORK_EXPANSION_MAX_WORKS));
+    }
+    const expansions = (await Promise.all(chunks.map(expandChunk))).flat();
+    return buildEntries(request, expansions, deps.newId);
+  }
+
+  function apply(request: QueueRequest, built: BuiltEntries) {
+    const { place } = request;
+    if (place.kind === "insert") {
+      dispatch({ type: "insert", entries: built.entries, at: place.at });
+      return;
+    }
+    if (built.cursorId === null) {
+      if (built.missing) throw new Error("作品が見つかりません");
+      return;
+    }
+    dispatch({
+      type: "replace",
+      entries: built.entries,
+      cursorId: built.cursorId,
+      positionSec: built.positionSec,
+    });
+  }
+
+  /** 1作品をトラックから始める置き換えで、今のまとまりにそのトラックがあればその項目 */
+  function rowInCurrentGroup(request: QueueRequest): EntryId | null {
+    const { items, place } = request;
+    if (place.kind !== "replace" || place.start.kind !== "track") return null;
+    if (items.kind !== "works" || items.works.length !== 1) return null;
+    return trackRowTarget(state.queue, items.works[0]!.workId, place.start.trackId);
+  }
+
+  function enqueue(request: QueueRequest): Promise<void> {
+    if (destroyed) return Promise.resolve();
+    const replacing = request.place.kind === "replace";
+    const row = rowInCurrentGroup(request);
+    if (row !== null) {
+      replaceEpoch += 1;
+      dispatch({ type: "jump", entryId: row });
+      return Promise.resolve();
+    }
+    if (replacing) discardPending();
+    const epochs = { queue: queueEpoch, replace: replaceEpoch };
+    const isCurrent = () =>
+      !destroyed && epochs.queue === queueEpoch && (!replacing || epochs.replace === replaceEpoch);
+    const settled = expand(request).then(
+      (built) => ({ ok: true as const, built }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
     const run = enqueueChain
       .then(() => settled)
-      .then((results) => {
-        if (destroyed || epoch !== enqueueEpoch) return;
-        const prepared = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-        dispatch({ type: "insert", entries: build(prepared), at });
-        const failed = results.find((r) => r.status === "rejected");
-        if (failed) throw failed.reason;
+      .then((result) => {
+        if (!isCurrent()) return;
+        if (!result.ok) throw result.error;
+        apply(request, result.built);
       });
     enqueueChain = run.catch(() => {});
     return run;
@@ -353,47 +371,9 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     getSettings: settings.get,
     subscribeSettings: settings.subscribe,
     workChanged: (workId) => dispatch({ type: "workChanged", workId }),
-    playWork,
-    async playTrackRow(work, trackId) {
-      const target = trackRowTarget(state.queue, work.id, trackId);
-      if (target === null) return playWork(work, { kind: "track", trackId });
-      playRequests.invalidate();
-      dispatch({ type: "jump", entryId: target });
-    },
-    playFiles(files, startIndex) {
-      const plan = planFiles(files, startIndex, deps.newId);
-      if (!plan) return;
-      playRequests.invalidate();
-      dispatch({ type: "replace", ...plan });
-    },
-    enqueueWorks(works, at) {
-      const playable = works.filter((work) => work.status === "ok");
-      return enqueueInOrder(
-        playable.map((work) => fetchDetail(work.id)),
-        (prepared) =>
-          prepared.flatMap((work) =>
-            wholeWorkEntries(work, { groupId: deps.newId(), via: "enqueue", newId: deps.newId }),
-          ),
-        at,
-      );
-    },
-    enqueueTrack: (track, at) =>
-      enqueueInOrder(
-        [],
-        () => [
-          {
-            id: deps.newId(),
-            kind: "track",
-            workId: track.workId,
-            trackId: track.trackId,
-            whole: null,
-            label: { title: track.title, workTitle: track.workTitle },
-          },
-        ],
-        at,
-      ),
+    enqueue,
     jumpTo(entryId) {
-      playRequests.invalidate();
+      replaceEpoch += 1;
       dispatch({ type: "jump", entryId });
     },
     move: (entryIds, beforeId) => dispatch({ type: "move", entryIds, beforeId }),
@@ -402,25 +382,24 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     removeAfterCursor: () => dispatch({ type: "removeAfterCursor" }),
     removeUnplayable: () => dispatch({ type: "removeUnplayable" }),
     restorePrevious() {
-      playRequests.invalidate();
+      discardPending();
       syncPosition();
       dispatch({ type: "restorePrevious" });
     },
     restore(queue, positionSec) {
-      playRequests.invalidate();
+      discardPending();
       dispatch({ type: "restore", queue, positionSec });
     },
     play: () => dispatch({ type: "play" }),
     pause: () => dispatch({ type: "pause" }),
     togglePlay: () => dispatch({ type: "toggle" }),
     stop() {
-      playRequests.invalidate();
+      discardPending();
       syncPosition();
       dispatch({ type: "stop" });
     },
     reset() {
-      enqueueEpoch += 1;
-      playRequests.invalidate();
+      discardPending();
       syncPosition();
       dispatch({ type: "stop" });
       dispatch({ type: "forgetPrevious" });
@@ -463,7 +442,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     destroy() {
       destroyed = true;
       inbox.length = 0;
-      playRequests.invalidate();
+      discardPending();
       if (tickTimer !== null) clearInterval(tickTimer);
       tickTimer = null;
       loadCleanup?.();

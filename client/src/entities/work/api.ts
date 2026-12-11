@@ -55,6 +55,9 @@ import {
   type ResumeBody,
   type UnregisterMissingWorksResult,
   type WorkspacePath,
+  type WorkExpansion,
+  type WorkExpansionRequest,
+  workExpansionResponseSchema,
 } from "@mimimilli/shared";
 
 /** GET /works/:id は存在しない場合404を返す契約。呼び出し側はnull分岐でなくエラー（TanStack QueryのisError等）で扱う */
@@ -64,6 +67,14 @@ export async function getWork(id: string, options?: { signal?: AbortSignal }): P
 
 export async function prepareWorkPlayback(id: string): Promise<Work> {
   return postParsed(workSchema, `/works/${encodeURIComponent(id)}/playback-preparation`);
+}
+
+export async function expandWorks(
+  works: WorkExpansionRequest["works"],
+  options?: { signal?: AbortSignal },
+): Promise<WorkExpansion[]> {
+  const body: WorkExpansionRequest = { works };
+  return (await postParsed(workExpansionResponseSchema, "/works/expansion", body, options)).works;
 }
 
 export async function getWorkEditSnapshot(

@@ -19,6 +19,8 @@ import type {
   WorkCreateBody,
   WorkCreateResponse,
   WorkEditSnapshot,
+  WorkExpansion,
+  WorkExpansionRequest,
   WorkRegisterPreview,
   WorkSourceMutationResult,
   WorkSourcePatch,
@@ -47,6 +49,7 @@ import {
 } from "../../errors.ts";
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
+import { expandRequestedWorks } from "../../core/workExpansion.ts";
 import { identityConflictMetaPath, identityConflictPathOf, resolveWithin } from "./paths.ts";
 import { Scanner } from "./scanner.ts";
 import { logDataIntegritySkips, toDataIntegrityWarning } from "./dataIntegrity.ts";
@@ -303,6 +306,11 @@ export function createWorkMethods(deps: {
 
     async getWork(id: string): Promise<Work | null> {
       return getWorkFromCatalog(query, id, requireRoot());
+    },
+
+    async expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
+      const root = requireRoot();
+      return expandRequestedWorks(requests, (workId) => getWorkFromCatalog(query, workId, root));
     },
 
     async prepareWorkPlayback(id: string): Promise<Work | null> {

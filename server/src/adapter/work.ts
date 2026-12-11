@@ -17,6 +17,8 @@ import type {
   WorkCreateBody,
   WorkCreateResponse,
   WorkEditSnapshot,
+  WorkExpansion,
+  WorkExpansionRequest,
   WorkIdsResponse,
   WorkRegisterPreview,
   WorkSourceMutationResult,
@@ -60,6 +62,8 @@ export interface WorkAdapter {
   /** 指定IDのうち、いま存在する作品のstatus。存在しないIDは含まない */
   getWorkStatuses(ids: readonly string[]): Promise<Map<string, Work["status"]>>;
   getWork(id: string): Promise<Work | null>;
+  /** キューへ入れる展開に要る事実。catalog だけを読み、ファイルは確かめない。要求と同じ順で返す */
+  expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]>;
   /** 再生準備。対象作品を live probe し、総時間を catalog へ公開する。存在しなければ null */
   prepareWorkPlayback(id: string): Promise<Work | null>;
   getWorkEditSnapshot(id: string): Promise<WorkEditSnapshot | null>;

@@ -25,6 +25,8 @@ function track(entry: QueueEntry): LoadedTrack {
 const whole = wholeEntries(1, 3);
 const middle = track(whole[1]!);
 const final = track(whole[2]!);
+const resumedFinal = track(wholeEntries(1, 3, "g", "resume")[2]!);
+const fromRowFinal = track(wholeEntries(1, 3, "g", "track")[2]!);
 const single = track(singleEntry(1, 2));
 const file = track(fileEntry("a.mp3"));
 
@@ -56,9 +58,19 @@ describe("recordWrites", () => {
     ["単独の位置", { type: "checkpoint", reason: "pause", track: single, positionSec: 7 }, []],
     ["ファイルの位置", { type: "checkpoint", reason: "pagehide", track: file, positionSec: 7 }, []],
     [
-      "final を聴き終えた",
+      "先頭から始めたまとまりの final を聴き終えた",
       { type: "finished", track: final },
       [{ type: "completed", workId: "work-1" }],
+    ],
+    [
+      "続きからで始めたまとまりの final を聴き終えた",
+      { type: "finished", track: resumedFinal },
+      [{ type: "completed", workId: "work-1" }],
+    ],
+    [
+      "トラック行の途中から始めたまとまりの final を聴き終えた",
+      { type: "finished", track: fromRowFinal },
+      [],
     ],
     ["final でない行を聴き終えた", { type: "finished", track: middle }, []],
     ["単独の最後のトラックを聴き終えた", { type: "finished", track: single }, []],
@@ -81,7 +93,8 @@ describe("recordWrites", () => {
   }
 
   const start: PlaybackInput[] = [
-    { type: "replace", entries: whole, cursorId: "w1t2", works: [queueWork(1, 3)] },
+    { type: "replace", entries: whole, cursorId: "w1t2", positionSec: 0 },
+    { type: "workPrepared", requestId: 1, work: queueWork(1, 3) },
     { type: "audioReady" },
     { type: "audioPlaying" },
   ];

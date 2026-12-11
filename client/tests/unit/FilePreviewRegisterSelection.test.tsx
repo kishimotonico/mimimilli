@@ -21,7 +21,7 @@ import {
 import { createTestQueryClient } from "../helpers/render";
 
 vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
-  usePlaybackService: () => ({ playFiles: vi.fn(), togglePlay: vi.fn() }),
+  usePlaybackService: () => ({ enqueue: vi.fn(), togglePlay: vi.fn() }),
 }));
 
 function previewFor(title: string) {
