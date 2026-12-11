@@ -61,7 +61,13 @@ export default function PlaylistHeaderActions({
       </button>
       <MotionMenuRoot handle={menu}>
         <MotionMenuTrigger>
-          <IconButton icon={I.more} label="その他" size="sm" active={menu.open} />
+          <IconButton
+            icon={I.more}
+            label="その他"
+            size="sm"
+            active={menu.open}
+            className="rounded-full"
+          />
         </MotionMenuTrigger>
         <MenuPopup aria-label="プレイリストの操作">
           <Menu.Item
