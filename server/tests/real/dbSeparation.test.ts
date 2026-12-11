@@ -8,6 +8,7 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
+import { nextRecordedAt } from "../helpers/recordedAt.ts";
 
 test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JOINで作品を読める", async () => {
   const library = makeSampleLibrary();
@@ -29,9 +30,10 @@ test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JO
       variantId: variant.id,
       trackId: resumedTrack.id,
       offsetSec: 12.5,
+      at: nextRecordedAt(),
     }),
   );
-  assert.ok(await adapter.touchLastPlayed(library.existingWorkId));
+  assert.ok(await adapter.touchLastPlayed(library.existingWorkId, nextRecordedAt()));
   assert.ok(
     await adapter.createTagPrefix({
       prefix: "気分",

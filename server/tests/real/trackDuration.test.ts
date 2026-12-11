@@ -12,6 +12,7 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { nextRecordedAt } from "../helpers/recordedAt.ts";
 
 test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外variant / probe失敗", async () => {
   const directory = makeTestDirectory("track-duration-combo");
@@ -115,6 +116,7 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
       variantId: defaultVariant.id,
       trackId: startOnly!.id,
       offsetSec: 1,
+      at: nextRecordedAt(),
     }),
     true,
   );
@@ -123,6 +125,7 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
       variantId: defaultVariant.id,
       trackId: startOnly!.id,
       offsetSec: 3,
+      at: nextRecordedAt(),
     }),
   );
 
@@ -132,6 +135,7 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
       variantId: defaultVariant.id,
       trackId: probeFailed!.id,
       offsetSec: 9999,
+      at: nextRecordedAt(),
     }),
     true,
   );

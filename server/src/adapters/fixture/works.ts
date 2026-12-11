@@ -41,6 +41,12 @@ import { lookupFromWorks, lookupKeys, matchUnder } from "../../core/libraryLooku
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { fileRegisterNaming, folderRegisterNaming } from "../../core/workRegisterPreview.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
+import {
+  applyCompletion,
+  applyLastPlayed,
+  applyResume,
+  type PlayRecordState,
+} from "../../core/playRecordRules.ts";
 import { expandRequestedWorks } from "../../core/workExpansion.ts";
 import { assertRegistrationAllowed } from "../../core/workRegistrationGuard.ts";
 import {
@@ -191,6 +197,27 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       else if (changed) changedIds.push(id);
     }
     return { changedIds, failedIds, pendingIds: [] };
+  }
+
+  function applyPlayRecord(
+    id: string,
+    apply: (record: PlayRecordState) => PlayRecordState,
+  ): PlayRecordState | null {
+    const work = state.works.find((w) => w.id === id);
+    if (!work) return null;
+    const next = apply({
+      lastPlayedAt: work.lastPlayedAt,
+      lastCompletedAt: work.lastCompletedAt,
+      resume: state.resumes.get(id) ?? null,
+      resumeRecordedAt: state.resumeRecordedAt.get(id) ?? null,
+    });
+    work.lastPlayedAt = next.lastPlayedAt;
+    work.lastCompletedAt = next.lastCompletedAt;
+    if (next.resume) state.resumes.set(id, next.resume);
+    else state.resumes.delete(id);
+    if (next.resumeRecordedAt !== null) state.resumeRecordedAt.set(id, next.resumeRecordedAt);
+    else state.resumeRecordedAt.delete(id);
+    return next;
   }
 
   return {
@@ -523,23 +550,17 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       const variant = fullWork.variants.find((candidate) => candidate.id === body.variantId);
       const track = variant?.tracks.find((candidate) => candidate.id === body.trackId);
       validateResumeRequest(track ? { durationSec: track.durationSec } : null, body.offsetSec);
-      state.resumes.set(id, body);
+      const { at, ...resume } = body;
+      applyPlayRecord(id, (record) => applyResume(record, resume, at));
       return true;
     },
 
-    async touchLastPlayed(id: string): Promise<string | null> {
-      const work = state.works.find((w) => w.id === id);
-      if (!work) return null;
-      work.lastPlayedAt = new Date().toISOString();
-      return work.lastPlayedAt;
+    async touchLastPlayed(id: string, at: string): Promise<string | null> {
+      return applyPlayRecord(id, (record) => applyLastPlayed(record, at))?.lastPlayedAt ?? null;
     },
 
-    async recordCompletion(id: string): Promise<string | null> {
-      const work = state.works.find((w) => w.id === id);
-      if (!work) return null;
-      work.lastCompletedAt = new Date().toISOString();
-      state.resumes.delete(id);
-      return work.lastCompletedAt;
+    async recordCompletion(id: string, at: string): Promise<string | null> {
+      return applyPlayRecord(id, (record) => applyCompletion(record, at))?.lastCompletedAt ?? null;
     },
 
     async clearPlayHistory(id: string) {
@@ -551,6 +572,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         lastCompletedAt: work.lastCompletedAt,
       };
       state.resumes.delete(id);
+      state.resumeRecordedAt.delete(id);
       work.lastPlayedAt = null;
       work.lastCompletedAt = null;
       return previous;
@@ -571,6 +593,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       } else {
         state.resumes.delete(id);
       }
+      state.resumeRecordedAt.delete(id);
       work.lastPlayedAt = history.lastPlayedAt;
       work.lastCompletedAt = history.lastCompletedAt;
       return true;

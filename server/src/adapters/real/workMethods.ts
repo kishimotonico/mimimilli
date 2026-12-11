@@ -547,14 +547,14 @@ export function createWorkMethods(deps: {
       return user.saveResume(id, body);
     },
 
-    async touchLastPlayed(id: string): Promise<string | null> {
+    async touchLastPlayed(id: string, at: string): Promise<string | null> {
       if (!catalog.workExists(id)) return null;
-      return user.touchLastPlayed(id);
+      return user.touchLastPlayed(id, at);
     },
 
-    async recordCompletion(id: string): Promise<string | null> {
+    async recordCompletion(id: string, at: string): Promise<string | null> {
       if (!catalog.workExists(id)) return null;
-      return user.recordCompletion(id);
+      return user.recordCompletion(id, at);
     },
 
     async clearPlayHistory(id: string): Promise<PlayHistory | null> {

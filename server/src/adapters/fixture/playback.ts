@@ -9,7 +9,7 @@ import {
 import type {
   ResolvedVariant,
   ResolvedTrack,
-  ResumeBody,
+  Resume,
   Work,
   WorkPlacement,
   WorkRecord,
@@ -83,7 +83,7 @@ function buildFullWork(
   placement: WorkPlacement,
   specVariants: SeedVariantSpec[] | undefined,
   coverColumns: FixtureCoverColumns,
-  resumes: Map<string, ResumeBody>,
+  resumes: Map<string, Resume>,
   playbackIds: Map<string, PlaybackIds>,
 ): WorkRecord {
   const ids = ensurePlaybackIds(summary, specVariants, playbackIds);

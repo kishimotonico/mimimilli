@@ -1,0 +1,1 @@
+ALTER TABLE `work_states` ADD `resume_recorded_at` text;

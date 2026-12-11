@@ -14,6 +14,7 @@ import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { makeSampleLibrary, writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { nts } from "./helpers/tag.ts";
+import { nextRecordedAt } from "./helpers/recordedAt.ts";
 import { DEFAULT_DLSITE_REQUEST_CONFIG } from "../src/adapters/real/dlsiteConfig.ts";
 import { applyFetchedDlsite, fetchDlsiteForWork } from "./helpers/dlsiteApply.ts";
 import { htmlResponse, mockDlsiteTransport, sampleWorkHtml } from "./helpers/dlsiteTransport.ts";
@@ -92,6 +93,7 @@ async function assertResumeContract(adapter: DataAdapter, workId: string, label:
         variantId: variant.id,
         trackId: crypto.randomUUID(),
         offsetSec: 0,
+        at: nextRecordedAt(),
       }),
     (error: unknown) => {
       assert.ok(error instanceof InvalidResumeError, `${label}: 所属外trackはInvalidResumeError`);
@@ -101,7 +103,13 @@ async function assertResumeContract(adapter: DataAdapter, workId: string, label:
   );
 
   await assert.rejects(
-    () => adapter.saveResume(workId, { variantId: variant.id, trackId: track.id, offsetSec: -1 }),
+    () =>
+      adapter.saveResume(workId, {
+        variantId: variant.id,
+        trackId: track.id,
+        offsetSec: -1,
+        at: nextRecordedAt(),
+      }),
     (error: unknown) => {
       assert.ok(error instanceof InvalidResumeError, `${label}: 負のoffsetSecはInvalidResumeError`);
       assert.equal(errorMessage(error), "resumeのoffsetSecがトラック区間外です", label);
@@ -115,6 +123,7 @@ async function assertResumeContract(adapter: DataAdapter, workId: string, label:
         variantId: variant.id,
         trackId: track.id,
         offsetSec: track.durationSec! + 1,
+        at: nextRecordedAt(),
       }),
     (error: unknown) => {
       assert.ok(
@@ -131,6 +140,7 @@ async function assertResumeContract(adapter: DataAdapter, workId: string, label:
       variantId: variant.id,
       trackId: track.id,
       offsetSec: 0.5,
+      at: nextRecordedAt(),
     }),
     true,
     `${label}: 正当なresumeは保存できる`,

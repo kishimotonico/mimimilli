@@ -235,9 +235,16 @@ export type IdentityConflictReassignResponse = z.infer<
   typeof identityConflictReassignResponseSchema
 >;
 
+/** 再生の記録（続きから・聴了・最後に再生）が起きた時刻。client の時計で付ける。server はこの時刻で新旧を決めるので、何回・どの順で届いても結果が同じになる */
+export const recordedAtSchema = z.iso.datetime();
+
 /** POST /api/works/:id/resume（高頻度更新のため PATCH と分離） */
-export const resumeBodySchema = resumeSchema;
+export const resumeBodySchema = resumeSchema.extend({ at: recordedAtSchema });
 export type ResumeBody = z.infer<typeof resumeBodySchema>;
+
+/** POST /api/works/:id/completion と /last-played の本文 */
+export const playRecordBodySchema = z.object({ at: recordedAtSchema });
+export type PlayRecordBody = z.infer<typeof playRecordBodySchema>;
 
 /** 作品の再生履歴（再開位置・最後に再生した日時・最後に聴き終えた日時）。DELETE /api/works/:id/play-history が消す前の値を返し、PUT で書き戻す */
 export const playHistorySchema = z.object({
@@ -247,10 +254,10 @@ export const playHistorySchema = z.object({
 });
 export type PlayHistory = z.infer<typeof playHistorySchema>;
 
-/** POST /api/works/:id/completion の応答。サーバーが決めた聴了日時。続きからは同じトランザクションで消える */
+/** POST /api/works/:id/completion の応答。届いた聴了のうち最も新しい日時 */
 export const completionResponseSchema = z.object({ lastCompletedAt: z.iso.datetime() });
 
-/** POST /api/works/:id/last-played の応答。サーバーが決めた最終再生日時 */
+/** POST /api/works/:id/last-played の応答。届いた最後に再生のうち最も新しい日時 */
 export const lastPlayedResponseSchema = z.object({ lastPlayedAt: z.iso.datetime() });
 
 // ── カバー画像サムネイル（GET /api/media/cover/:id?w=）───────

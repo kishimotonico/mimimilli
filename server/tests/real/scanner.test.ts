@@ -35,6 +35,7 @@ import { createWorkRepos, getTestWork, saveTestResume } from "../helpers/workTes
 import { makeSampleLibrary, writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { nextRecordedAt } from "../helpers/recordedAt.ts";
 
 async function setup() {
   const lib = makeSampleLibrary();
@@ -369,7 +370,12 @@ test("増分スキャン: スキップした作品もVariant/Trackとresumeを�
   const variant = before!.variants[0]!;
   const track = variant.tracks[0]!;
   assert.ok(
-    await adapter.saveResume(workId, { variantId: variant.id, trackId: track.id, offsetSec: 1 }),
+    await adapter.saveResume(workId, {
+      variantId: variant.id,
+      trackId: track.id,
+      offsetSec: 1,
+      at: nextRecordedAt(),
+    }),
   );
 
   const second = await runScan(adapter);
@@ -900,6 +906,7 @@ test("変更済みの複数resume作品でもprobe cache SELECTは一括取得�
         variantId: variant.id,
         trackId: track.id,
         offsetSec: 1,
+        at: nextRecordedAt(),
       }),
     );
     const metaPath = join(root, work.title, "mimimilli.json");

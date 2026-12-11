@@ -30,6 +30,7 @@ import { nts } from "../helpers/tag.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { nextRecordedAt } from "../helpers/recordedAt.ts";
 
 interface FileSnapshot {
   path: string;
@@ -519,6 +520,8 @@ test("POST /works: 別パスのライブ作品と同一IDの孤立メタ復元�
 
   const lastPlayedRes = await app.request(`/api/works/${existingWork.id}/last-played`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ at: nextRecordedAt() }),
   });
   assert.equal(lastPlayedRes.status, 200);
   const beforeExisting = await (await app.request(`/api/works/${existingWork.id}`)).json();
@@ -597,6 +600,8 @@ test("POST /works: missing の同一IDを別パスから復元すると再接続
 
   const lastPlayedRes = await app.request(`/api/works/${existingWork.id}/last-played`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ at: nextRecordedAt() }),
   });
   assert.equal(lastPlayedRes.status, 200);
   const before = await (await app.request(`/api/works/${existingWork.id}`)).json();

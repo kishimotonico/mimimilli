@@ -11,6 +11,8 @@ export const workStates = sqliteTable("work_states", {
   resumeVariantId: text("resume_variant_id"),
   resumeTrackId: text("resume_track_id"),
   resumeOffsetSec: real("resume_offset_sec"),
+  /** 続きからを最後に決めた出来事の時刻。聴了で消したときも進む。null はどの時刻より古い */
+  resumeRecordedAt: text("resume_recorded_at"),
 });
 
 /** タグ prefix 定義。id は登録順の安定化用（同順位のタイブレーク）、表示順は sortOrder。

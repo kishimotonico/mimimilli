@@ -17,6 +17,7 @@ import {
   saveTestResume,
 } from "../helpers/workTestUtils.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
+import { nextRecordedAt } from "../helpers/recordedAt.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 
 function sampleWork(id: string): WorkRecord {
@@ -68,6 +69,7 @@ test("レジュームは区間相対秒で保存され、並べ替え後もTrack
       variantId: variant.id,
       trackId: track.id,
       offsetSec: 15,
+      at: nextRecordedAt(),
     }),
     true,
   );
@@ -104,6 +106,7 @@ test("保存時に所属と区間を検証し、読出し時に解決不能な�
         variantId: crypto.randomUUID(),
         trackId: track.id,
         offsetSec: 1,
+        at: nextRecordedAt(),
       }),
     InvalidResumeError,
   );
@@ -113,6 +116,7 @@ test("保存時に所属と区間を検証し、読出し時に解決不能な�
         variantId: variant.id,
         trackId: track.id,
         offsetSec: 61,
+        at: nextRecordedAt(),
       }),
     InvalidResumeError,
   );
@@ -161,6 +165,7 @@ test("end省略Trackは音声ファイルを300秒から60秒へ差し替えた�
       variantId: variant.id,
       trackId: track.id,
       offsetSec: 200,
+      at: nextRecordedAt(),
     }),
     true,
   );
@@ -178,6 +183,7 @@ test("end省略Trackは音声ファイルを300秒から60秒へ差し替えた�
         variantId: variant.id,
         trackId: track.id,
         offsetSec: 200,
+        at: nextRecordedAt(),
       }),
     InvalidResumeError,
   );

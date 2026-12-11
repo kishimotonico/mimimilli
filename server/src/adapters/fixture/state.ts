@@ -15,7 +15,7 @@ import type {
   DlsiteProductSummary,
   InvalidMetaFile,
   MetaDlsiteState,
-  ResumeBody,
+  Resume,
   ScanCandidateFolder,
   UpdatedWork,
   IdentityConflict,
@@ -94,7 +94,9 @@ export interface FixtureState {
   /** 位置の昇順 */
   smartFolders: SmartFolder[];
   /** 作品ごとのレジューム位置 */
-  resumes: Map<string, ResumeBody>;
+  resumes: Map<string, Resume>;
+  /** 作品ごとの、続きからを最後に決めた出来事の時刻（real の resume_recorded_at） */
+  resumeRecordedAt: Map<string, string>;
   playbackIds: Map<string, PlaybackIds>;
   variantSpecs: Map<string, SeedVariantSpec[]>;
   /** scan() が insertedWorkIds として返す、未取り込みの新規作品ID（シナリオ "new-work" 用） */
@@ -347,6 +349,7 @@ export function createInitialState(options: FixtureAdapterOptions): FixtureState
       position,
     })),
     resumes: new Map(),
+    resumeRecordedAt: new Map(),
     playbackIds: new Map(),
     variantSpecs: new Map(Object.entries({ ...SEED_VARIANT_SPECS, ...options.variantSpecs })),
     scanInsertedWorkIds: scenario.scanInsertedWorkIds,

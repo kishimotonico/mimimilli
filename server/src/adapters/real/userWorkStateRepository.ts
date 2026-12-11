@@ -22,6 +22,12 @@ import type {
 } from "@mimimilli/shared";
 import { UnreadableSmartFolderError, type UnreadableSmartFolderRow } from "../../errors.ts";
 import type { SmartFolderInsert, SmartFolderUpdateResult } from "../../adapter/smartFolder.ts";
+import {
+  applyCompletion,
+  applyLastPlayed,
+  applyResume,
+  type PlayRecordState,
+} from "../../core/playRecordRules.ts";
 import type { Db } from "./db.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 import {
@@ -93,45 +99,55 @@ export class UserWorkStateRepository {
     return r !== undefined;
   }
 
-  saveResume(id: string, body: ResumeBody): boolean {
-    const r = this.db.user
-      .update(workStates)
-      .set({
-        resumeVariantId: body.variantId,
-        resumeTrackId: body.trackId,
-        resumeOffsetSec: body.offsetSec,
-      })
-      .where(eq(workStates.workId, id))
-      .returning({ id: workStates.workId })
-      .get();
-    return r !== undefined;
+  /** 今の記録を読み、規則で畳んだ結果を同じトランザクションで書く。行が無ければ null */
+  private applyPlayRecord(
+    id: string,
+    apply: (state: PlayRecordState) => PlayRecordState,
+  ): PlayRecordState | null {
+    return this.db.userTransaction(() => {
+      const row = this.db.user.select().from(workStates).where(eq(workStates.workId, id)).get();
+      if (!row) return null;
+      const next = apply({
+        lastPlayedAt: row.lastPlayedAt,
+        lastCompletedAt: row.lastCompletedAt,
+        resume:
+          row.resumeVariantId !== null && row.resumeTrackId !== null && row.resumeOffsetSec !== null
+            ? {
+                variantId: row.resumeVariantId,
+                trackId: row.resumeTrackId,
+                offsetSec: row.resumeOffsetSec,
+              }
+            : null,
+        resumeRecordedAt: row.resumeRecordedAt,
+      });
+      this.db.user
+        .update(workStates)
+        .set({
+          lastPlayedAt: next.lastPlayedAt,
+          lastCompletedAt: next.lastCompletedAt,
+          resumeVariantId: next.resume?.variantId ?? null,
+          resumeTrackId: next.resume?.trackId ?? null,
+          resumeOffsetSec: next.resume?.offsetSec ?? null,
+          resumeRecordedAt: next.resumeRecordedAt,
+        })
+        .where(eq(workStates.workId, id))
+        .run();
+      return next;
+    });
   }
 
-  /** 最終再生日時を今にして、その値を返す。行が無ければ null */
-  touchLastPlayed(id: string): string | null {
-    const r = this.db.user
-      .update(workStates)
-      .set({ lastPlayedAt: new Date().toISOString() })
-      .where(eq(workStates.workId, id))
-      .returning({ lastPlayedAt: workStates.lastPlayedAt })
-      .get();
-    return r?.lastPlayedAt ?? null;
+  saveResume(id: string, { at, ...resume }: ResumeBody): boolean {
+    return this.applyPlayRecord(id, (state) => applyResume(state, resume, at)) !== null;
   }
 
-  /** 聴了の日時を今にし、同じトランザクションで続きからを消す。行が無ければ null */
-  recordCompletion(id: string): string | null {
-    const r = this.db.user
-      .update(workStates)
-      .set({
-        lastCompletedAt: new Date().toISOString(),
-        resumeVariantId: null,
-        resumeTrackId: null,
-        resumeOffsetSec: null,
-      })
-      .where(eq(workStates.workId, id))
-      .returning({ lastCompletedAt: workStates.lastCompletedAt })
-      .get();
-    return r?.lastCompletedAt ?? null;
+  /** 最終再生日時を記録し、残った値を返す。行が無ければ null */
+  touchLastPlayed(id: string, at: string): string | null {
+    return this.applyPlayRecord(id, (state) => applyLastPlayed(state, at))?.lastPlayedAt ?? null;
+  }
+
+  /** 聴了を記録し、残った聴了の日時を返す。行が無ければ null */
+  recordCompletion(id: string, at: string): string | null {
+    return this.applyPlayRecord(id, (state) => applyCompletion(state, at))?.lastCompletedAt ?? null;
   }
 
   /** 消す前の `lastPlayedAt` と `lastCompletedAt` を返す。行が無ければ null */
@@ -146,6 +162,7 @@ export class UserWorkStateRepository {
           resumeVariantId: null,
           resumeTrackId: null,
           resumeOffsetSec: null,
+          resumeRecordedAt: null,
         })
         .where(eq(workStates.workId, id))
         .run();
@@ -162,6 +179,7 @@ export class UserWorkStateRepository {
         resumeVariantId: history.resume?.variantId ?? null,
         resumeTrackId: history.resume?.trackId ?? null,
         resumeOffsetSec: history.resume?.offsetSec ?? null,
+        resumeRecordedAt: null,
       })
       .where(eq(workStates.workId, id))
       .returning({ id: workStates.workId })

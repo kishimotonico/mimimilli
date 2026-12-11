@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { playHistorySchema } from "@mimimilli/shared";
 import { worksPost } from "./helpers/libraryApi.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
+import { nextRecordedAt } from "./helpers/recordedAt.ts";
 
 const contract = defineContract({
   works: [
@@ -22,20 +23,35 @@ async function play(harness: ContractHarness, key: string) {
   const variant = work.variants[0];
   const resume = { variantId: variant.id, trackId: variant.tracks[0].id, offsetSec: 0.5 };
   const id = harness.workId(key);
-  assert.equal((await harness.send("POST", `/api/works/${id}/resume`, resume)).status, 204);
-  assert.equal((await harness.send("POST", `/api/works/${id}/last-played`)).status, 200);
+  assert.equal(
+    (await harness.send("POST", `/api/works/${id}/resume`, { ...resume, at: nextRecordedAt() }))
+      .status,
+    204,
+  );
+  assert.equal(
+    (await harness.send("POST", `/api/works/${id}/last-played`, { at: nextRecordedAt() })).status,
+    200,
+  );
   return resume;
+}
+
+function complete(harness: ContractHarness, key: string, at = nextRecordedAt()) {
+  return harness.send("POST", `/api/works/${harness.workId(key)}/completion`, { at });
 }
 
 contract("last-played の応答は、保存した最終再生日時そのもの", async (harness) => {
   const id = harness.workId("played");
 
-  const touched = await harness.send("POST", `/api/works/${id}/last-played`);
+  const touched = await harness.send("POST", `/api/works/${id}/last-played`, {
+    at: nextRecordedAt(),
+  });
 
   assert.equal(touched.status, 200);
   assert.equal(typeof touched.body.lastPlayedAt, "string");
   assert.equal((await detail(harness, "played")).lastPlayedAt, touched.body.lastPlayedAt);
-  const missing = await harness.send("POST", `/api/works/${crypto.randomUUID()}/last-played`);
+  const missing = await harness.send("POST", `/api/works/${crypto.randomUUID()}/last-played`, {
+    at: nextRecordedAt(),
+  });
   assert.equal(missing.status, 404);
 });
 
@@ -130,7 +146,7 @@ contract("聴了を記録すると日時が付き、続きからが消え、最�
   await play(harness, "other");
   const before = await detail(harness, "played");
 
-  const done = await harness.send("POST", `/api/works/${id}/completion`);
+  const done = await complete(harness, "played");
 
   assert.equal(done.status, 200);
   assert.equal(typeof done.body.lastCompletedAt, "string");
@@ -145,7 +161,11 @@ contract("聴了を記録すると日時が付き、続きからが消え、最�
   assert.ok(other.resume);
   assert.equal(other.lastCompletedAt, null);
   assert.equal(
-    (await harness.send("POST", `/api/works/${crypto.randomUUID()}/completion`)).status,
+    (
+      await harness.send("POST", `/api/works/${crypto.randomUUID()}/completion`, {
+        at: nextRecordedAt(),
+      })
+    ).status,
     404,
   );
 });
@@ -154,7 +174,7 @@ contract("聴了の日時は再生履歴の消去で消え、書き戻しで元�
   const id = harness.workId("played");
   const path = `/api/works/${id}/play-history`;
   await play(harness, "played");
-  const done = await harness.send("POST", `/api/works/${id}/completion`);
+  const done = await complete(harness, "played");
   await play(harness, "played");
 
   const cleared = await harness.send("DELETE", path);
@@ -166,4 +186,129 @@ contract("聴了の日時は再生履歴の消去で消え、書き戻しで元�
   assert.equal(restored.lastCompletedAt, done.body.lastCompletedAt);
   assert.deepEqual(restored.resume, cleared.body.resume);
   assert.equal((await harness.send("PUT", path, { resume: null, lastPlayedAt: null })).status, 400);
+});
+
+const T1 = "2030-01-01T00:00:01.000Z";
+const T2 = "2030-01-01T00:00:02.000Z";
+const T3 = "2030-01-01T00:00:03.000Z";
+
+type RecordWrite =
+  | { kind: "resume"; offsetSec: number; at: string }
+  | { kind: "completion"; at: string }
+  | { kind: "last-played"; at: string };
+
+/** 履歴を消してから writes を順に送り、残った記録を返す */
+async function arriveInOrder(harness: ContractHarness, writes: readonly RecordWrite[]) {
+  const id = harness.workId("played");
+  await harness.send("DELETE", `/api/works/${id}/play-history`);
+  const variant = (await detail(harness, "played")).variants[0];
+  for (const write of writes) {
+    const body =
+      write.kind === "resume"
+        ? {
+            variantId: variant.id,
+            trackId: variant.tracks[0].id,
+            offsetSec: write.offsetSec,
+            at: write.at,
+          }
+        : { at: write.at };
+    const res = await harness.send("POST", `/api/works/${id}/${write.kind}`, body);
+    assert.ok(res.status === 200 || res.status === 204, `${write.kind}: ${res.status}`);
+  }
+  const { resume, lastCompletedAt, lastPlayedAt } = await detail(harness, "played");
+  return { offsetSec: resume?.offsetSec ?? null, lastCompletedAt, lastPlayedAt };
+}
+
+async function assertSameForEveryOrder(
+  harness: ContractHarness,
+  orders: readonly (readonly RecordWrite[])[],
+  expected: Awaited<ReturnType<typeof arriveInOrder>>,
+) {
+  for (const writes of orders) {
+    assert.deepEqual(
+      await arriveInOrder(harness, writes),
+      expected,
+      writes.map((w) => `${w.kind}@${w.at}`).join(" → "),
+    );
+  }
+}
+
+contract("聴了の前の続きからは、聴了と逆の順で届いても消えたまま", async (harness) => {
+  const resume: RecordWrite = { kind: "resume", offsetSec: 1, at: T1 };
+  const completion: RecordWrite = { kind: "completion", at: T2 };
+  await assertSameForEveryOrder(
+    harness,
+    [
+      [resume, completion],
+      [completion, resume],
+    ],
+    { offsetSec: null, lastCompletedAt: T2, lastPlayedAt: null },
+  );
+});
+
+contract("聴了のあとの続きからは、聴了より先に届いても残る", async (harness) => {
+  const completion: RecordWrite = { kind: "completion", at: T2 };
+  const resume: RecordWrite = { kind: "resume", offsetSec: 0.2, at: T3 };
+  await assertSameForEveryOrder(
+    harness,
+    [
+      [completion, resume],
+      [resume, completion],
+    ],
+    { offsetSec: 0.2, lastCompletedAt: T2, lastPlayedAt: null },
+  );
+});
+
+contract("同じ時刻の続きからと聴了は、聴了が勝つ", async (harness) => {
+  const resume: RecordWrite = { kind: "resume", offsetSec: 1, at: T2 };
+  const completion: RecordWrite = { kind: "completion", at: T2 };
+  await assertSameForEveryOrder(
+    harness,
+    [
+      [resume, completion],
+      [completion, resume],
+    ],
+    { offsetSec: null, lastCompletedAt: T2, lastPlayedAt: null },
+  );
+});
+
+contract(
+  "同じ書き込みが二重に届いても、古い書き込みが遅れて届いても結果は同じ",
+  async (harness) => {
+    const r1: RecordWrite = { kind: "resume", offsetSec: 1, at: T1 };
+    const c2: RecordWrite = { kind: "completion", at: T2 };
+    const r3: RecordWrite = { kind: "resume", offsetSec: 0.3, at: T3 };
+    const l1: RecordWrite = { kind: "last-played", at: T1 };
+    const l3: RecordWrite = { kind: "last-played", at: T3 };
+    await assertSameForEveryOrder(
+      harness,
+      [
+        [l1, r1, c2, l3, r3],
+        [r3, l3, c2, r1, l1],
+        [l1, r1, r1, c2, c2, l3, l3, r3, r3],
+        [r3, c2, r1, l3, r3, l1, c2, r1, l3],
+      ],
+      { offsetSec: 0.3, lastCompletedAt: T2, lastPlayedAt: T3 },
+    );
+  },
+);
+
+contract("聴了と最後に再生の応答は、届いた中で最も新しい日時を返す", async (harness) => {
+  const id = harness.workId("played");
+  assert.equal((await complete(harness, "played", T3)).body.lastCompletedAt, T3);
+  assert.equal((await complete(harness, "played", T1)).body.lastCompletedAt, T3);
+  assert.equal(
+    (await complete(harness, "played", "2030-01-01T00:00:03Z")).body.lastCompletedAt,
+    T3,
+  );
+  const lastPlayed = (at: string) => harness.send("POST", `/api/works/${id}/last-played`, { at });
+  assert.equal((await lastPlayed(T2)).body.lastPlayedAt, T2);
+  assert.equal((await lastPlayed(T1)).body.lastPlayedAt, T2);
+  for (const path of ["completion", "last-played"]) {
+    assert.equal((await harness.send("POST", `/api/works/${id}/${path}`)).status, 400);
+    assert.equal(
+      (await harness.send("POST", `/api/works/${id}/${path}`, { at: "foo" })).status,
+      400,
+    );
+  }
 });
