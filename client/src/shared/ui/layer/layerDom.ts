@@ -46,14 +46,20 @@ export function hasDialogLayer(): boolean {
 
 const dismissClicks = new WeakSet<Event>();
 
-/** 外側のクリックで層を閉じたことを、そのクリックに印として残す。document の capture 段で呼ぶ */
+/**
+ * 外側のクリックで層を閉じたことを、そのクリックに印として残す。document の capture 段で呼ぶ。
+ * 今これを付けるのはキューのパネル（useQueuePanelDismiss）だけで、Ark UI のメニュー・ポップオーバーは
+ * zag が pointerdown で閉じるので印が付かない。ほかの層へ広げるときは、pointerdown で閉じたことを
+ * 同じポインタの次の click へ引き継ぐ仕組みを足す
+ */
 export function markDismissClick(event: Event) {
   dismissClicks.add(event);
 }
 
 /**
  * 層を閉じるのに使われたクリックか。面そのものを押したときの動作（集中モードの再生の切り替えなど）は、
- * これが真なら動かさない。ボタンなどの操作は見ずにそのまま動く
+ * これが真なら動かさない。ボタンなどの操作は見ずにそのまま動く。印は document の capture 段で付くので、
+ * 読むのは click の、それより後の段（React のハンドラなど）に限る
  */
 export function isDismissClick(event: Event): boolean {
   return dismissClicks.has(event);

@@ -180,6 +180,8 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
       closing = true;
       try {
         checkpoint();
+      } catch (error) {
+        report(error);
       } finally {
         closing = false;
       }

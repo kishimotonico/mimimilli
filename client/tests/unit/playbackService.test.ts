@@ -769,6 +769,26 @@ describe("記録係", () => {
     expect(signals.every((signal) => signal.aborted)).toBe(true);
   });
 
+  it("pagehide で閉じる間際の続きからを出す関数が投げても、報告して持っている書き込みを送る", () => {
+    const writeOnPageHide = vi.fn();
+    const reportError = vi.fn();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      reportError,
+      write: () => new Promise<void>(() => {}),
+      writeOnPageHide,
+    });
+    recorder.record({ type: "finished", track: trackOf(1) });
+    recorder.flushOnPageHide(() => {
+      throw new Error("x");
+    });
+
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(writeOnPageHide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "completed" }),
+    );
+  });
+
   it("reset は送信中の書き込みを止め、そのあとに届いた成功をキャッシュへ書かない", async () => {
     const responses = new Map<string, ReturnType<typeof deferred<() => void>>>();
     const signals = new Map<string, AbortSignal>();
