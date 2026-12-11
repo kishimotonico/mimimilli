@@ -101,7 +101,7 @@ type RemovedPlaylistItem = { id; ref: ItemRef; addedAt; before: itemId | null };
   - `work` は題・サークル名・カバーの版で、`unknown_work` のときだけ null。たどれない行も、分かる限りの事実は返す
   - 作品まるごとの項目は、既定の構成の `trackCount` と合計の `durationSec`（全トラックの長さが分かるときだけ。分からなければ null）。トラックの項目は `track`（題と構成の中の番号。見つからなければ null）とそのトラックの `durationSec`
   - 中身は展開と同じ規則で、server の中で `toWorkExpansion` を使って組む。保存値が読めない作品は `unknown_work` にする
-- 作品 ID の集合から variants・tracks・probe をまとめて引く読み方（`WorkReader`）を1つ置き、`GET /playlists/:id` と展開（`POST /works/expansion`）の両方がそれを使う。問い合わせは作品の数によらず、作品900件ごとに詳細・タグ・構成・probe の各1回。プレイリストで数百作品を一度に展開するので、作品の数だけ詳細を組み立てる読み方をやめる
+- 作品 ID の集合から variants・tracks・probe をまとめて引く読み方（`WorkReader`）を1つ置き、`GET /playlists/:id` と展開（`POST /works/expansion`）の両方がそれを使う。問い合わせは作品ごとに回さず、詳細・タグ・構成は作品900件ごとに1回、probe はファイルパス900件ごとに1回。ルートフォルダーが未設定のときは catalog が空のときと同じ扱いで、項目は `unknown_work` になる。プレイリストで数百作品を一度に展開するので、作品の数だけ詳細を組み立てる読み方をやめる
 - ページ分けはしない。画面の行は client で仮想化する
 - フィクスチャアダプタにも同じ振る舞いを持たせる
 

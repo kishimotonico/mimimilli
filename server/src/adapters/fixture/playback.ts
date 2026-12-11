@@ -75,6 +75,7 @@ export function buildFullWorkFromState(state: FixtureState, record: FixtureWorkR
 /** 作品 ID の集合から、あるものをまとめて引く（real の readWorksFromCatalog と同じ口） */
 export function readFixtureWorks(state: FixtureState): WorkReader {
   return (workIds) => {
+    if (!state.rootFolder) return new Map();
     const wanted = new Set(workIds);
     return new Map(
       state.works

@@ -45,4 +45,37 @@ for (const [kind, build] of Object.entries(builders)) {
       await app.shutdown();
     }
   });
+
+  test(`ルート未設定でもプレイリストの中身は返り、項目は unknown_work になる (${kind})`, async () => {
+    const app = createApp(build(), { timeZone: "UTC" });
+    try {
+      const id = crypto.randomUUID();
+      const at = "2026-01-01T00:00:00.000Z";
+      const snapshot = {
+        id,
+        name: "p",
+        position: 0,
+        pinned: false,
+        hidden: false,
+        createdAt: at,
+        lastAddedAt: at,
+        items: [{ id: crypto.randomUUID(), ref: { kind: "work", workId: "w-1" }, addedAt: at }],
+      };
+      const restored = await app.request("/api/playlists/restore", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(snapshot),
+      });
+      assert.equal(restored.status, 201);
+      const res = await app.request(`/api/playlists/${id}`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { items: Array<{ state: string; work: unknown }> };
+      assert.deepEqual(
+        body.items.map((item) => [item.state, item.work]),
+        [["unknown_work", null]],
+      );
+    } finally {
+      await app.shutdown();
+    }
+  });
 }

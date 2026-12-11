@@ -1,6 +1,7 @@
 import { inArray } from "drizzle-orm";
 import type { ItemRef } from "@mimimilli/shared";
 import type { PlaylistAdapter } from "../../adapter/playlist.ts";
+import { NotConfiguredError } from "../../errors.ts";
 import { keepFoundRefs } from "../../core/playlistOrder.ts";
 import { toPlaylistContents } from "../../core/playlistContents.ts";
 import { tracks, works } from "./catalogSchema.ts";
@@ -50,6 +51,15 @@ export function createPlaylistMethods(deps: {
   requireRoot: () => string;
 }): PlaylistAdapter {
   const { db, query, playlists, requireRoot } = deps;
+  /** ルートが無ければ catalog は空と同じで、項目は unknown_work になる */
+  const optionalRoot = (): string | null => {
+    try {
+      return requireRoot();
+    } catch (error) {
+      if (error instanceof NotConfiguredError) return null;
+      throw error;
+    }
+  };
   return {
     async listPlaylists() {
       return playlists.list();
@@ -57,9 +67,10 @@ export function createPlaylistMethods(deps: {
     async getPlaylist(id) {
       const detail = playlists.get(id);
       if (!detail) return null;
-      return toPlaylistContents(detail, (workIds) =>
-        readWorksFromCatalog(query, workIds, requireRoot(), "playlist"),
-      );
+      return toPlaylistContents(detail, (workIds) => {
+        const root = optionalRoot();
+        return root === null ? new Map() : readWorksFromCatalog(query, workIds, root, "playlist");
+      });
     },
     async createPlaylist(name, refs, now) {
       const found = keepFoundRefs(refs, itemRefsInCatalog(db, refs));
