@@ -5,7 +5,7 @@ import Modal, { ModalFooter, ModalHeader } from "../../../shared/ui/dialog/Modal
 import TextInput from "../../../shared/ui/TextInput";
 import type { AddToPlaylist } from "../model/useAddToPlaylist";
 
-export const NEW_PLAYLIST_DEFAULT_NAME = "新しいプレイリスト";
+const NEW_PLAYLIST_DEFAULT_NAME = "新しいプレイリスト";
 
 /** 名前を聞いて、作って足す。画面は移らない */
 export default function NewPlaylistDialog({

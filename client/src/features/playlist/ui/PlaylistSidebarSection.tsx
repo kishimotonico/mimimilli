@@ -36,7 +36,7 @@ import HiddenPlaylistsPopover from "./HiddenPlaylistsPopover";
 import PlaylistRowPlayItems from "./PlaylistRowPlayItems";
 import PlaylistRowItem from "./PlaylistRowItem";
 
-export const PLAYLIST_DRAG_TYPE = "playlist";
+const PLAYLIST_DRAG_TYPE = "playlist";
 
 /** サイドバーの「プレイリスト」の節。ピン留め → 区切り線 → していないもの → 「非表示」の行（ADR-0053） */
 export default function PlaylistSidebarSection() {

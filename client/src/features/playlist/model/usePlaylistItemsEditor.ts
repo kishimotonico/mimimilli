@@ -29,7 +29,7 @@ export interface PlaylistItemsEditor {
   move: (ids: readonly string[], before: string | null) => Promise<void>;
 }
 
-export function removalMessage(
+function removalMessage(
   items: readonly PlaylistItemView[],
   unplayable: boolean | undefined,
 ): string {

@@ -5,7 +5,7 @@ interface SidebarShellProps {
   label: string;
   /** スクロール領域の外、最下部に出すもの（統計など） */
   footer?: ReactNode;
-  /** 節。スクロール領域（SidebarScroll）を持つ */
+  /** スクロール領域（SidebarScroll）と、その中の節 */
   children: ReactNode;
 }
 

@@ -22,12 +22,12 @@ export interface AddToPlaylist {
   ) => Promise<boolean>;
 }
 
-export function addedMessage(name: string, count: number, skipped: number): string {
+function addedMessage(name: string, count: number, skipped: number): string {
   const base = count >= 2 ? `${count}件を「${name}」に追加しました` : `「${name}」に追加しました`;
   return skipped > 0 ? `${base}（${skipped}件は追加できませんでした）` : base;
 }
 
-export function createdMessage(name: string, added: number, skipped: number): string {
+function createdMessage(name: string, added: number, skipped: number): string {
   if (added === 0) return `「${name}」を作りましたが、${skipped}件は追加できませんでした`;
   return skipped > 0
     ? `「${name}」を作って追加しました（${skipped}件は追加できませんでした）`

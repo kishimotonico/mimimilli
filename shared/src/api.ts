@@ -266,7 +266,7 @@ export const playHistorySchema = z.object({
 export type PlayHistory = z.infer<typeof playHistorySchema>;
 
 /** server に残った続きからと、それを決めた出来事の時刻 */
-export const resumeStateSchema = z.object({
+const resumeStateSchema = z.object({
   resume: resumeSchema.nullable(),
   resumeRecordedAt: z.iso.datetime().nullable(),
 });

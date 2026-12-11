@@ -6,7 +6,7 @@ import { useLatest } from "../../lib/useLatest";
 import { I } from "../Icon";
 import { setSidebarSectionCollapsedAtom, sidebarCollapsedAtom } from "./model/sidebarCollapsedAtom";
 
-export const SIDEBAR_DRAG_OPEN_MS = 500;
+const SIDEBAR_DRAG_OPEN_MS = 500;
 
 interface SidebarSectionProps extends Omit<ComponentProps<"section">, "title"> {
   /** 畳んだかどうかを端末に覚えるときのキー */

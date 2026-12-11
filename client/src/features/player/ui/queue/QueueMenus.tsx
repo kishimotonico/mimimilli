@@ -35,7 +35,7 @@ function MoreTrigger({ size }: { size: number }) {
 }
 
 interface QueueHeadMenuProps {
-  /** キューが空なら「プレイリストとして保存…」は無効 */
+  /** トラックが無いキューでは「プレイリストとして保存…」は無効 */
   canSave: boolean;
   onSave: () => void;
   canRestore: boolean;
