@@ -5,7 +5,7 @@ import {
   playerDurationAtom,
   playerQueueAtom,
 } from "../../entities/player/model/atoms";
-import { projectPlayerQueue } from "../../entities/player/model/playerQueueProjection";
+import { createPlayerQueueProjection } from "../../entities/player/model/playerQueueProjection";
 import { durationOf } from "../../entities/player/model/playbackState";
 import { projectPlayerCore } from "../../entities/player/model/playerCoreProjection";
 import type { PlaybackService } from "../../entities/player/model/playbackService";
@@ -14,6 +14,7 @@ type JotaiStore = ReturnType<typeof createStore>;
 
 /** 再生サービスの状態と設定を player の表示 atom へ写す。写すのはここだけ。戻り値で止める */
 export function bindPlayerAtoms(service: PlaybackService, store: JotaiStore): () => void {
+  const projectPlayerQueue = createPlayerQueueProjection();
   const apply = () => {
     const state = service.getState();
     const previous = store.get(playerCoreAtom);

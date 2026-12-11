@@ -63,39 +63,45 @@ export function entryPlayability(
   return { unplayable, track };
 }
 
-let lastRows: {
-  entries: readonly QueueEntry[];
-  preparations: Preparations;
-  playability: ReadonlyMap<EntryId, EntryPlayability>;
-} | null = null;
-
-/** 列か準備の結果が変わったときだけ作り直す */
 function playabilityOf(
   entries: readonly QueueEntry[],
   preparations: Preparations,
 ): ReadonlyMap<EntryId, EntryPlayability> {
-  if (lastRows?.entries === entries && lastRows.preparations === preparations) {
-    return lastRows.playability;
-  }
   const playability = new Map<EntryId, EntryPlayability>();
   for (const entry of entries) {
     if (entry.kind === "track") playability.set(entry.id, entryPlayability(entry, preparations));
   }
-  lastRows = { entries, preparations, playability };
   return playability;
 }
 
-/** 前回と同じ意味なら previous をそのまま返す */
-export function projectPlayerQueue(
+export type PlayerQueueProjection = (
   state: PlaybackState,
   previous: PlayerQueueState,
-): PlayerQueueState {
-  const next: PlayerQueueState = {
-    entries: state.queue.entries,
-    cursorId: state.queue.cursorId,
-    playability: playabilityOf(state.queue.entries, state.preparations.works),
-    canRestorePrevious: state.previousQueue !== null,
+) => PlayerQueueState;
+
+/**
+ * 写し手を作る。前回と同じ意味なら previous をそのまま返す。
+ * 行ごとの再生できるかは、列か準備の結果が変わったときだけ作り直す
+ */
+export function createPlayerQueueProjection(): PlayerQueueProjection {
+  let last: {
+    entries: readonly QueueEntry[];
+    preparations: Preparations;
+    playability: ReadonlyMap<EntryId, EntryPlayability>;
+  } | null = null;
+  return (state, previous) => {
+    const { entries } = state.queue;
+    const preparations = state.preparations.works;
+    if (last?.entries !== entries || last.preparations !== preparations) {
+      last = { entries, preparations, playability: playabilityOf(entries, preparations) };
+    }
+    const next: PlayerQueueState = {
+      entries,
+      cursorId: state.queue.cursorId,
+      playability: last.playability,
+      canRestorePrevious: state.previousQueue !== null,
+    };
+    const keys = Object.keys(next) as (keyof PlayerQueueState)[];
+    return keys.every((key) => Object.is(next[key], previous[key])) ? previous : next;
   };
-  const keys = Object.keys(next) as (keyof PlayerQueueState)[];
-  return keys.every((key) => Object.is(next[key], previous[key])) ? previous : next;
 }
