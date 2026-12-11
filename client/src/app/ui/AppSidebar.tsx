@@ -1,6 +1,7 @@
 import LibrarySidebarSection from "../../features/library/ui/LibrarySidebarSection";
 import LibrarySidebarStats from "../../features/library/ui/LibrarySidebarStats";
 import PlaylistSidebarSection from "../../features/playlist/ui/PlaylistSidebarSection";
+import { refDragOf } from "../../entities/playlist/model/dragRefs";
 import { LIBRARY_ROOT_LABEL } from "../../entities/library/rootLabel";
 import SidebarScroll from "../../shared/ui/sidebar/SidebarScroll";
 import SidebarShell from "../../shared/ui/sidebar/SidebarShell";
@@ -9,7 +10,7 @@ import SidebarShell from "../../shared/ui/sidebar/SidebarShell";
 export default function AppSidebar() {
   return (
     <SidebarShell label={LIBRARY_ROOT_LABEL} footer={<LibrarySidebarStats />}>
-      <SidebarScroll>
+      <SidebarScroll canAutoScroll={(data) => refDragOf(data) !== null}>
         <LibrarySidebarSection />
         <PlaylistSidebarSection />
       </SidebarScroll>

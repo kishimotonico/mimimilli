@@ -12,6 +12,7 @@ import { useToast } from "../../../shared/ui/useToast";
 import { I } from "../../../shared/ui/Icon";
 import Button from "../../../shared/ui/Button";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
+import { useFetchInPlaylists } from "../../../entities/playlist/model/useFetchInPlaylists";
 import { coverSkipMessage } from "../../../entities/dlsite/coverSkip";
 import { updateCachesAfterRegistration } from "../../../entities/work/model/workCacheUpdates";
 import {
@@ -99,6 +100,8 @@ export default function FilePreviewWorkActions({
     preview: WorkRegisterPreview;
   } | null>(null);
   const [showUnregisterConfirm, setShowUnregisterConfirm] = useState(false);
+  const [inPlaylists, setInPlaylists] = useState(false);
+  const fetchInPlaylists = useFetchInPlaylists();
   const [showReassignConfirm, setShowReassignConfirm] = useState(false);
   const pendingProjection = useAtomValue(pendingProjectionsAtom).get(entry.path) ?? null;
   const setPendingProjection = useSetAtom(setPendingProjectionAtom);
@@ -199,7 +202,11 @@ export default function FilePreviewWorkActions({
         disabled={unregisterBusy}
         onClick={() => {
           toast.dismiss();
-          setShowUnregisterConfirm(true);
+          if (!entry.workId) return;
+          void fetchInPlaylists({ workIds: [entry.workId] }).then((found) => {
+            setInPlaylists(found);
+            setShowUnregisterConfirm(true);
+          });
         }}
       >
         登録解除
@@ -258,11 +265,15 @@ export default function FilePreviewWorkActions({
         {showUnregisterConfirm && (
           <ConfirmDialog
             title="登録解除"
-            message={
+            message={`${
               isSingleFileWorkEntry
-                ? "このファイルの作品データ（再生履歴・タグを含む）と管理ファイル（.mimimilli.json）を削除します。音声ファイル自体は削除されません。"
-                : "このフォルダーの作品データ（再生履歴・タグを含む）と管理ファイル（mimimilli.json）を削除します。音声などの物理ファイルは削除されません。"
-            }
+                ? "このファイルの作品データ（再生履歴・タグを含む）と管理ファイル（.mimimilli.json）を削除します。"
+                : "このフォルダーの作品データ（再生履歴・タグを含む）と管理ファイル（mimimilli.json）を削除します。"
+            }${inPlaylists ? "プレイリストからも外れます。" : ""}${
+              isSingleFileWorkEntry
+                ? "音声ファイル自体は削除されません。"
+                : "音声などの物理ファイルは削除されません。"
+            }`}
             confirmLabel="解除する"
             onConfirm={() => {
               if (entry.workId) void unregister(entry.workId);

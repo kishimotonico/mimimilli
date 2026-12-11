@@ -1,23 +1,34 @@
-import { createContext, useContext, useRef, type ComponentProps, type RefObject } from "react";
+import { useEffect, useRef, type ComponentProps } from "react";
+import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
 import { cn } from "../../lib/cn";
+import { useLatest } from "../../lib/useLatest";
 
-const SidebarScrollContext = createContext<RefObject<HTMLDivElement | null> | null>(null);
-
-/** サイドバーのスクロール要素。ドラッグの自動スクロールが対象にする */
-export function useSidebarScrollRef(): RefObject<HTMLDivElement | null> {
-  const ref = useContext(SidebarScrollContext);
-  if (!ref) throw new Error("SidebarScroll の中で使う");
-  return ref;
+interface SidebarScrollProps extends ComponentProps<"div"> {
+  /** ドラッグ中に端でスクロールさせるドラッグか。省略すると自動スクロールしない */
+  canAutoScroll?: (data: Record<string | symbol, unknown>) => boolean;
 }
 
-/** サイドバーのスクロール領域。節をまとめて1本で包む */
+/** サイドバーのスクロール領域。節をまとめて1本で包み、ドラッグの自動スクロールを受け持つ */
 export default function SidebarScroll({
   className,
   children,
   ref,
+  canAutoScroll,
   ...props
-}: ComponentProps<"div">) {
+}: SidebarScrollProps) {
   const ownRef = useRef<HTMLDivElement | null>(null);
+  const enabled = canAutoScroll !== undefined;
+  const canAutoScrollRef = useLatest(canAutoScroll);
+
+  useEffect(() => {
+    const element = ownRef.current;
+    if (!enabled || !element) return;
+    return autoScrollForElements({
+      element,
+      canScroll: ({ source }) => canAutoScrollRef.current?.(source.data) ?? false,
+    });
+  }, [enabled, canAutoScrollRef]);
+
   return (
     <div
       {...props}
@@ -28,7 +39,7 @@ export default function SidebarScroll({
       }}
       className={cn("mll-sidebar__scroll", className)}
     >
-      <SidebarScrollContext.Provider value={ownRef}>{children}</SidebarScrollContext.Provider>
+      {children}
     </div>
   );
 }

@@ -26,7 +26,6 @@ import { workDragIds } from "../../../entities/work/model/workDrag";
 import { reorderIds } from "../../../shared/ui/sidebar/model/reorder";
 import SidebarEditRow from "../../../shared/ui/sidebar/SidebarEditRow";
 import SidebarRowContextMenu from "../../../shared/ui/sidebar/SidebarRowContextMenu";
-import { useSidebarScrollRef } from "../../../shared/ui/sidebar/SidebarScroll";
 import SidebarSection from "../../../shared/ui/sidebar/SidebarSection";
 import { useSidebarReorder } from "../../../shared/ui/sidebar/useSidebarReorder";
 import { smartFolderDialogAtom } from "../model/atoms";
@@ -96,11 +95,9 @@ export default function LibrarySidebarPanel({
   const { data: counts } = useQuery(smartFolderCountsQueryOptions);
   const rows = buildSidebarRows(readyFolders, counts);
 
-  const scrollRef = useSidebarScrollRef();
   const workDropEnabled = !editing && !isMobile;
   const workDragging = useSidebarWorkDrop({
     enabled: workDropEnabled,
-    scrollRef,
     onDragStart: closeOverlay,
     onDrop: onDropWorks,
   });
