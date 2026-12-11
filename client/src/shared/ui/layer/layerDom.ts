@@ -12,6 +12,9 @@ export const DATE_PICKER_CONTENT_SELECTOR = '[data-scope="date-picker"][data-par
 
 export const DIALOG_CONTENT_SELECTOR = '[data-scope="dialog"][data-part="content"]';
 
+/** ページ全体に重なり、押しても下の層を外側のクリックとして閉じさせないもの（ダイアログ・トースト） */
+export const OVERLAY_SELECTOR = '[data-scope="dialog"], [data-scope="toast"]';
+
 /** メニュー・ポップオーバーの中身（開いている・退出中を問わない） */
 export const LAYER_CONTENT_SELECTOR = `${MENU_CONTENT_SELECTOR}, ${POPOVER_CONTENT_SELECTOR}`;
 
@@ -39,6 +42,21 @@ export function openLayers(): HTMLElement[] {
  */
 export function hasDialogLayer(): boolean {
   return document.querySelector(DIALOG_CONTENT_SELECTOR) !== null;
+}
+
+const dismissClicks = new WeakSet<Event>();
+
+/** 外側のクリックで層を閉じたことを、そのクリックに印として残す。document の capture 段で呼ぶ */
+export function markDismissClick(event: Event) {
+  dismissClicks.add(event);
+}
+
+/**
+ * 層を閉じるのに使われたクリックか。面そのものを押したときの動作（集中モードの再生の切り替えなど）は、
+ * これが真なら動かさない。ボタンなどの操作は見ずにそのまま動く
+ */
+export function isDismissClick(event: Event): boolean {
+  return dismissClicks.has(event);
 }
 
 /** メニューの中身（ポータルされた先を含む）の中の要素か */

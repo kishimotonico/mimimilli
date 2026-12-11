@@ -1,7 +1,12 @@
 import { trackDismissableElement } from "@zag-js/dismissable";
 import { useEffect, type RefObject } from "react";
 import { useLatest } from "../../../shared/lib/useLatest";
-import { hasDialogLayer, openLayers } from "../../../shared/ui/layer/layerDom";
+import {
+  hasDialogLayer,
+  markDismissClick,
+  openLayers,
+  OVERLAY_SELECTOR,
+} from "../../../shared/ui/layer/layerDom";
 import {
   QUEUE_ENTRY_SELECTOR,
   QUEUE_KEEP_OPEN_ATTRIBUTE,
@@ -13,13 +18,8 @@ const KEEP_OPEN_SELECTOR = [
   QUEUE_PANEL_SELECTOR,
   QUEUE_ENTRY_SELECTOR,
   `[${QUEUE_KEEP_OPEN_ATTRIBUTE}]`,
-  '[data-scope="dialog"]',
-  '[data-scope="toast"]',
+  OVERLAY_SELECTOR,
 ].join(", ");
-
-const FOCUS_SURFACE_SELECTOR = ".mle-focus";
-/** 集中モードの面の中でも、押した先の操作をそのまま通すもの */
-const CONTROL_SELECTOR = "button, a, input, [role='slider'], [data-scope='slider']";
 
 function isOutside(target: EventTarget | null): target is Element {
   return target instanceof Element && target.isConnected && !target.closest(KEEP_OPEN_SELECTOR);
@@ -29,8 +29,8 @@ function isOutside(target: EventTarget | null): target is Element {
  * 外側のクリックと Esc でパネルを閉じる。Esc は Ark UI と同じ dismissable layer のスタックに
  * 層として入り、最前面のときだけ受ける（メニュー → パネルの順）。受けた Esc は preventDefault するので、
  * スタックの外にある集中モードは反応しない。
- * 層が開いている間のクリックは層だけを閉じる。集中モードの面そのもののクリックは再生の切り替えに渡さない
- * （ボタンなどの操作は閉じたうえで通す）
+ * 層が開いている間のクリックは層だけを閉じる。外側のクリックは閉じたうえで先へ通し、閉じるのに使ったことを
+ * markDismissClick で残す（面そのもののクリックの動作は、受け取る側がそれを見て動かさない）
  */
 export function useQueuePanelDismiss(
   panelRef: RefObject<HTMLElement | null>,
@@ -59,10 +59,7 @@ export function useQueuePanelDismiss(
       const outside = pressedOutside && isOutside(event.target);
       pressedOutside = false;
       if (!outside) return;
-      const target = event.target as Element;
-      if (target.closest(FOCUS_SURFACE_SELECTOR) && !target.closest(CONTROL_SELECTOR)) {
-        event.stopPropagation();
-      }
+      markDismissClick(event);
       closeRef.current({ returnFocus: false });
     };
     document.addEventListener("pointerdown", onPointerDown, true);

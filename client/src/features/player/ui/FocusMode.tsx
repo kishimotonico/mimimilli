@@ -13,7 +13,7 @@ import { getCoverImageUrl } from "../../../entities/work/api";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 import { cn } from "../../../shared/lib/cn";
-import { hasDialogLayer } from "../../../shared/ui/layer/layerDom";
+import { hasDialogLayer, isDismissClick } from "../../../shared/ui/layer/layerDom";
 import { useMotionVariants } from "../../../shared/ui/useMotionVariants";
 import InverseTooltips from "../../../shared/ui/tooltip/InverseTooltips";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
@@ -129,7 +129,9 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
       aria-label="集中モード"
       inert={!isPresent}
       data-idle={titleIdle || undefined}
-      onClick={playback.togglePlay}
+      onClick={(event) => {
+        if (!isDismissClick(event.nativeEvent)) playback.togglePlay();
+      }}
       {...fade()}
     >
       <InverseTooltips>
