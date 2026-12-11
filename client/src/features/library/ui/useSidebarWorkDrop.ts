@@ -27,7 +27,7 @@ interface SidebarWorkDropOptions {
 /** サイドバーが見ているドラッグ。work は行へ落とせる作品、other は落とせないもの（トラック行・プレイリストの項目）で、行を薄くするだけ */
 export type SidebarDrag = "work" | "other";
 
-/** 作品・トラックのドラッグを見張り、作品がサイドバーの行へ落ちたら onDrop を呼ぶ。
+/** 作品・トラック行・プレイリストの項目のドラッグを見張り、作品がサイドバーの行へ落ちたら onDrop を呼ぶ。
  *  返り値はドラッグ中の種類で、行の強調と薄くする表示に使う */
 export function useSidebarWorkDrop({
   enabled,

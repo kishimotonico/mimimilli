@@ -13,6 +13,8 @@ export interface WholeMark {
   /** 展開した時点で、その構成の最後のトラックだったか */
   final: boolean;
   startedFrom: WholeStart;
+  /** 入れた構成が、作品の既定の構成だったか。既定でなければ、作品まるごとの参照では同じ中身を再現できない */
+  isDefaultVariant: boolean;
 }
 
 /** キューの一覧を詳細なしで描くための控え */
@@ -335,7 +337,12 @@ export function planWholeWork(
       kind: "track",
       workId: expansion.workId,
       trackId: track.id,
-      whole: { groupId: options.groupId, final: index === lastIndex, startedFrom },
+      whole: {
+        groupId: options.groupId,
+        final: index === lastIndex,
+        startedFrom,
+        isDefaultVariant: expansion.isDefaultVariant,
+      },
       label: trackLabel(expansion, track),
     }),
   );

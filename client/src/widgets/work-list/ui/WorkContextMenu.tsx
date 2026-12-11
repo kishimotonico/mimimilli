@@ -121,7 +121,7 @@ function DesktopWorkContextMenu({
   const statusOf = new Map(works.map((work) => [work.id, work.status]));
   const noneEnqueueable = targetIds.every((id) => (statusOf.get(id) ?? "ok") !== "ok");
   const rankedIds = workIds.data?.ids;
-  const playlistRefs = useMemo<ItemRef[]>(
+  const targetRefs = useMemo<ItemRef[]>(
     () =>
       inListOrder(targetIds, rankedIds ?? works.map((work) => work.id)).map((workId) => ({
         kind: "work" as const,
@@ -130,7 +130,7 @@ function DesktopWorkContextMenu({
     [targetIds, rankedIds, works],
   );
   const playlistFlow = usePlaylistAddFlow();
-  const enqueueTargets = (at: "next" | "end") => void enqueueRefs(playlistRefs, at);
+  const enqueueTargets = (at: "next" | "end") => void enqueueRefs(targetRefs, at);
 
   const allBookmarked: boolean | null =
     targetIds.length === 1
@@ -164,7 +164,7 @@ function DesktopWorkContextMenu({
                   <EnqueueMenuItems onEnqueue={enqueueTargets} />
                 </MotionSubMenu>
                 <AddToPlaylistSubMenu
-                  refs={playlistRefs}
+                  refs={targetRefs}
                   onAdd={playlistFlow.add}
                   onNewPlaylist={playlistFlow.requestNew}
                 />

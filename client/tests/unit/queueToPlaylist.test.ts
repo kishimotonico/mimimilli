@@ -31,11 +31,19 @@ describe("queueToPlaylistItems", () => {
     ]);
   });
 
-  it("途中から始めたまとまりは、作品まるごとにせずトラックの項目に分ける", () => {
+  it("先頭を外したまとまりは、作品まるごとにせずトラックの項目に分ける", () => {
     expect(queueToPlaylistItems(wholeEntries(1, 3).slice(1)).refs).toEqual([
       track(1, 1),
       track(1, 2),
     ]);
+  });
+
+  it("既定でない構成のまとまりは、番号が揃っていてもトラックの項目に分ける", () => {
+    expect(queueToPlaylistItems(wholeEntries(1, 2, "g1", "resume", false)).refs).toEqual([
+      track(1, 0),
+      track(1, 1),
+    ]);
+    expect(queueToPlaylistItems(wholeEntries(1, 2, "g1", "resume", true)).refs).toEqual([work(1)]);
   });
 
   it("間に別の項目が入って分かれたまとまりは、続いていないのでトラックの項目に分ける", () => {

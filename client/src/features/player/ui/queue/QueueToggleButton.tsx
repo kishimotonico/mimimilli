@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { cn } from "../../../../shared/lib/cn";
 import { useLatest } from "../../../../shared/lib/useLatest";
-import { refDragOf } from "../../../../entities/playlist/model/dragRefs";
-import { isQueueDrag, useEnqueueDrop, useQueueDragging } from "../../model/queueDrop";
+import { isRefDrag, refDragOf } from "../../../../entities/playlist/model/dragRefs";
+import { useEnqueueDrop, useQueueDragging } from "../../model/queueDrop";
 import { SHORTCUTS } from "../../../../shared/lib/shortcuts";
 import { I } from "../../../../shared/ui/Icon";
 import IconButton from "../../../../shared/ui/IconButton";
@@ -34,7 +34,7 @@ function useQueueButtonDrop(ref: RefObject<HTMLElement | null>) {
     };
     const cleanup = dropTargetForElements({
       element,
-      canDrop: isQueueDrag,
+      canDrop: isRefDrag,
       onDragEnter: () => {
         setOver(true);
         stop();

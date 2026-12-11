@@ -55,13 +55,14 @@ export function wholeEntries(
   trackCount: number,
   groupId = `g${n}`,
   startedFrom: WholeStart = "head",
+  isDefaultVariant = true,
 ): TrackQueueEntry[] {
   return Array.from({ length: trackCount }, (_, i) => ({
     id: `w${n}t${i}`,
     kind: "track",
     workId: `work-${n}`,
     trackId: trackId(n, i),
-    whole: { groupId, final: i === trackCount - 1, startedFrom },
+    whole: { groupId, final: i === trackCount - 1, startedFrom, isDefaultVariant },
     label: trackLabelOf(n, i),
   }));
 }

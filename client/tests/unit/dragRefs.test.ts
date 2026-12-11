@@ -13,7 +13,7 @@ describe("refDragOf", () => {
       trackId: "t",
     });
     expect(
-      refDragOf(playlistItemDragData({ playlistId: "p", itemIds: ["i"], refs: [], grabbedId: "i" }))
+      refDragOf(playlistItemDragData({ playlistId: "p", itemIds: ["i"], addRefs: [], grabbedId: "i" }))
         ?.kind,
     ).toBe("playlist-items");
     expect(refDragOf({ type: "play-queue-item", key: "k" })).toBeNull();
@@ -22,33 +22,24 @@ describe("refDragOf", () => {
 
 describe("dragItemRefs", () => {
   it("作品は表示順のまま作品まるごとの参照にし、トラックは1つの参照にする", () => {
-    expect(dragItemRefs({ kind: "works", ids: ["b", "a"] }, null)).toEqual([
+    expect(dragItemRefs({ kind: "works", ids: ["b", "a"] })).toEqual([
       { kind: "work", workId: "b" },
       { kind: "work", workId: "a" },
     ]);
-    expect(dragItemRefs({ kind: "track", workId: "w", trackId: "t" }, null)).toEqual([
+    expect(dragItemRefs({ kind: "track", workId: "w", trackId: "t" })).toEqual([
       { kind: "track", workId: "w", trackId: "t" },
     ]);
   });
 
-  it("プレイリストの項目は、再生できる項目の参照だけを並びのまま残す", () => {
+  it("プレイリストの項目は、始めた時点で灰色を除いた参照をそのまま渡す", () => {
+    const addRefs = [
+      { kind: "work" as const, workId: "w1" },
+      { kind: "work" as const, workId: "w3" },
+    ];
     const drag = {
       kind: "playlist-items" as const,
-      drag: {
-        playlistId: "p",
-        itemIds: ["i1", "i2", "i3"],
-        refs: [
-          { kind: "work" as const, workId: "w1" },
-          { kind: "track" as const, workId: "w2", trackId: "t" },
-          { kind: "work" as const, workId: "w3" },
-        ],
-        grabbedId: "i1",
-      },
+      drag: { playlistId: "p", itemIds: ["i1", "i2", "i3"], addRefs, grabbedId: "i1" },
     };
-    expect(dragItemRefs(drag, new Set(["i1", "i3"]))).toEqual([
-      { kind: "work", workId: "w1" },
-      { kind: "work", workId: "w3" },
-    ]);
-    expect(dragItemRefs(drag, null)).toHaveLength(3);
+    expect(dragItemRefs(drag)).toEqual(addRefs);
   });
 });

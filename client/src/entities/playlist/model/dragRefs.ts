@@ -24,25 +24,14 @@ export function refDragOf(data: Record<string | symbol, unknown>): RefDrag | nul
 export const isRefDrag = ({ source }: { source: { data: Record<string | symbol, unknown> } }) =>
   refDragOf(source.data) !== null;
 
-/**
- * 運んでいるものの ItemRef の列。プレイリストの項目は、再生できる項目（playableItemIds）だけを残す。
- * playableItemIds が null（画面のデータが無い）ときは全部を渡し、入れられるかは落とした先に任せる
- */
-export function dragItemRefs(
-  drag: RefDrag,
-  playableItemIds: ReadonlySet<string> | null,
-): ItemRef[] {
+/** 運んでいるものの ItemRef の列。プレイリストの項目は、始めた時点で灰色を除いた参照 */
+export function dragItemRefs(drag: RefDrag): ItemRef[] {
   switch (drag.kind) {
     case "works":
       return drag.ids.map((workId) => ({ kind: "work", workId }));
     case "track":
       return [{ kind: "track", workId: drag.workId, trackId: drag.trackId }];
-    case "playlist-items": {
-      const { itemIds, refs } = drag.drag;
-      return refs.filter((_, index) => {
-        const id = itemIds[index];
-        return playableItemIds === null || (id !== undefined && playableItemIds.has(id));
-      });
-    }
+    case "playlist-items":
+      return [...drag.drag.addRefs];
   }
 }

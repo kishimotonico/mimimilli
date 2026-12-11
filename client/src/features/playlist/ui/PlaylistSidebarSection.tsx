@@ -7,9 +7,8 @@ import {
   openPlaylistAtom,
   playlistPageIdAtom,
 } from "../../../entities/playlist/model/navigationActions";
-import { refDragOf } from "../../../entities/playlist/model/dragRefs";
+import { dragItemRefs, refDragOf } from "../../../entities/playlist/model/dragRefs";
 import { useAddToPlaylist } from "../../../entities/playlist/model/useAddToPlaylist";
-import { useDragRefs } from "../../../entities/playlist/model/useDragRefs";
 import { groupPlaylists, placeInSlots } from "../../../entities/playlist/model/sidebarGroups";
 import { playlistsQueryOptions } from "../../../entities/playlist/queryOptions";
 import { cn } from "../../../shared/lib/cn";
@@ -49,7 +48,6 @@ export default function PlaylistSidebarSection() {
   const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
   const hiddenTriggerId = useId();
   const { add } = useAddToPlaylist();
-  const refsOf = useDragRefs();
   const toast = useToast();
 
   const [editing, setEditing] = useState(false);
@@ -65,7 +63,7 @@ export default function PlaylistSidebarSection() {
   const dragging = usePlaylistRowDrop(!editing && !isMobile, (playlistId, drag) => {
     const target = playlists.find((playlist) => playlist.id === playlistId);
     if (!target || target.hidden) return;
-    const refs = refsOf(drag);
+    const refs = dragItemRefs(drag);
     if (refs.length === 0) toast.error("追加できる項目がありません");
     else void add(target, refs);
   });

@@ -53,6 +53,8 @@ export const foundWorkExpansionSchema = z.object({
    * tracks は見つかったトラックだけを頼んだ順に持つ（number はそれぞれの構成の中の番号）
    */
   variantId: z.string().nullable(),
+  /** 選んだ構成が、その作品の既定の構成か。tracks で頼んだとき・構成が見つからないときは false */
+  isDefaultVariant: z.boolean(),
   tracks: z.array(expansionTrackSchema),
 });
 export type FoundWorkExpansion = z.infer<typeof foundWorkExpansionSchema>;
@@ -128,12 +130,20 @@ export function toWorkExpansion(
     resume: work.resume,
   };
   if (choice.kind === "tracks") {
-    return { ...base, variantId: null, tracks: requestedTracks(work, choice.trackIds) };
+    return {
+      ...base,
+      variantId: null,
+      isDefaultVariant: false,
+      tracks: requestedTracks(work, choice.trackIds),
+    };
   }
   const variant = chooseVariant(work, choice);
   return {
     ...base,
     variantId: variant?.id ?? null,
+    isDefaultVariant:
+      variant !== null &&
+      variant.id === selectDefaultVariant(work.variants, work.defaultVariantId)?.id,
     tracks: (variant?.tracks ?? []).map(expansionTrack),
   };
 }

@@ -112,7 +112,7 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
         )}
         <span className="mle-queue__spacer" />
         <QueueHeadMenu
-          canSave={entries.length > 0}
+          canSave={entries.some((entry) => entry.kind === "track")}
           onSave={() => setSaving(queueToPlaylistItems(entries))}
           canRestore={queue.canRestorePrevious}
           afterCount={after.length}

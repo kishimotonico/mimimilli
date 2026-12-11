@@ -7,7 +7,7 @@ import type { Queue, QueueEntry } from "./queue";
 export const PLAY_QUEUE_LIST_KEY = "mimimilli:playQueueList";
 export const PLAY_QUEUE_POSITION_KEY = "mimimilli:playQueuePosition";
 
-const LIST_VERSION = 3;
+const LIST_VERSION = 4;
 export const POSITION_WRITE_INTERVAL_MS = 5000;
 
 const index = z.number().int().min(0);
@@ -21,6 +21,7 @@ const storedWorkSchema = z.object({
 const storedGroupSchema = z.object({
   groupId: z.string(),
   startedFrom: z.enum(["head", "resume", "track"]),
+  isDefaultVariant: z.boolean(),
 });
 const storedRowSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -84,10 +85,16 @@ export function encodeQueueList(
     const group =
       whole === null
         ? null
-        : internIndex(groups, groupIndex, JSON.stringify([whole.groupId, whole.startedFrom]), {
-            groupId: whole.groupId,
-            startedFrom: whole.startedFrom,
-          });
+        : internIndex(
+            groups,
+            groupIndex,
+            JSON.stringify([whole.groupId, whole.startedFrom, whole.isDefaultVariant]),
+            {
+              groupId: whole.groupId,
+              startedFrom: whole.startedFrom,
+              isDefaultVariant: whole.isDefaultVariant,
+            },
+          );
     return {
       id: entry.id,
       kind: "track",
@@ -122,7 +129,12 @@ export function decodeQueueList(stored: StoredList): QueueEntry[] | null {
       whole:
         group === null
           ? null
-          : { groupId: group.groupId, final: row.final, startedFrom: group.startedFrom },
+          : {
+              groupId: group.groupId,
+              final: row.final,
+              startedFrom: group.startedFrom,
+              isDefaultVariant: group.isDefaultVariant,
+            },
       label: {
         title: row.title,
         workTitle: work.workTitle,

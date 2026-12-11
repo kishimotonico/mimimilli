@@ -211,6 +211,8 @@ test("プレイリストの項目を、キューボタンとパネルへ落と�
   await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height - 3, { steps: 2 });
   await page.mouse.up();
   await expect.poll(async () => (await queueTitles(page)).length).toBe(before.length * 2 + 1);
+  const after = await queueTitles(page);
+  expect(after.slice(0, 2)).toEqual([before[0], seeded.trackTitle]);
   assertNoErrors(tracker);
 });
 
@@ -244,7 +246,7 @@ test("プレイリストの項目を別のプレイリストの行へ落とす�
   assertNoErrors(tracker);
 });
 
-test("キューのパネルの … から、作品まるごとは1項目、途中から始めたまとまりはトラックの項目にして保存する", async ({
+test("キューのパネルの … から、1番から最後までのまとまりは作品まるごとの1項目、単独のトラックはトラックの項目にして保存する", async ({
   page,
 }) => {
   const tracker = trackErrors(page);

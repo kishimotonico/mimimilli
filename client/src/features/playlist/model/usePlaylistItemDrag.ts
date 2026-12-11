@@ -13,7 +13,7 @@ import {
   playlistItemDragData,
   playlistItemDragOf,
 } from "../../../entities/playlist/model/itemDrag";
-import { planItemMove } from "../../../entities/playlist/model/playlistItems";
+import { isPlayableItem, planItemMove } from "../../../entities/playlist/model/playlistItems";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { setWorkDragPreview } from "../../../entities/work/ui/WorkDragPreview";
 import type { PlaylistRowDrag } from "../ui/PlaylistItemRow";
@@ -80,7 +80,9 @@ export function usePlaylistItemDrag({
         return playlistItemDragData({
           playlistId: id,
           itemIds,
-          refs: current.filter((item) => wanted.has(item.id)).map((item) => item.ref),
+          addRefs: current
+            .filter((item) => wanted.has(item.id) && isPlayableItem(item))
+            .map((item) => item.ref),
           grabbedId: itemId,
         });
       },

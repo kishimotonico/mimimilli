@@ -160,7 +160,7 @@ describe("保存の形", () => {
         kind: "track",
         workId: "work-9",
         trackId: "t-9",
-        whole: { groupId: "g9", final: true, startedFrom: "resume" },
+        whole: { groupId: "g9", final: true, startedFrom: "resume", isDefaultVariant: false },
         label: {
           title: "題",
           workTitle: "作品9",

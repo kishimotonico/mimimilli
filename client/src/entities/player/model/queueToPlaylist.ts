@@ -13,7 +13,9 @@ export interface QueueSnapshotItems {
 function isWholeRun(run: readonly TrackQueueEntry[]): boolean {
   const last = run[run.length - 1];
   return (
-    last?.whole?.final === true && run.every((entry, index) => entry.label.number === index + 1)
+    last?.whole?.final === true &&
+    run.every((entry) => entry.whole?.isDefaultVariant === true) &&
+    run.every((entry, index) => entry.label.number === index + 1)
   );
 }
 
