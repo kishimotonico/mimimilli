@@ -1,9 +1,10 @@
 ---
 id: TASK-583
 title: queryFilterModal の smoke の幅の比較が負荷で 0.5px ずれて落ちることがある
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-11 03:45'
+updated_date: '2026-12-11 05:57'
 labels:
   - test
 dependencies: []
@@ -19,5 +20,5 @@ feat/play-queue のフル smoke（2026-12-11）で queryFilterModal.smoke.spec.t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 原因（丸めか描画の待ち）を特定し、比較を許容幅つきにするか待ちを足して、フル smoke で再現しないことを確かめる
+- [x] #1 原因（丸めか描画の待ち）を特定し、比較を許容幅つきにするか待ちを足して、フル smoke で再現しないことを確かめる
 <!-- AC:END -->
