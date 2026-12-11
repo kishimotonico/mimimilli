@@ -21,14 +21,18 @@ import type { RecordWrite } from "../../entities/player/model/recordPolicy";
 const ARTWORK_WIDTH = 512;
 
 /** 記録を1件 server へ書き、成功したらキャッシュへ反映する */
-export function writeRecord(queryClient: QueryClient, write: RecordWrite): Promise<void> {
+export function writeRecord(
+  queryClient: QueryClient,
+  write: RecordWrite,
+  signal: AbortSignal,
+): Promise<void> {
   switch (write.type) {
     case "lastPlayed":
-      return updateLastPlayed(write.workId).then((lastPlayedAt) =>
+      return updateLastPlayed(write.workId, signal).then((lastPlayedAt) =>
         updateCachesAfterLastPlayed(queryClient, write.workId, lastPlayedAt),
       );
     case "resume":
-      return saveResumePosition(write.workId, write.resume).then(() => {
+      return saveResumePosition(write.workId, write.resume, signal).then(() => {
         // 5秒ごとの保存で詳細を差し替えると、再生中に作品ページ全体が描き直される
         if (write.reason === "interval") {
           return markWorkDetailStaleAfterResumeSave(queryClient, write.workId);
@@ -36,7 +40,7 @@ export function writeRecord(queryClient: QueryClient, write: RecordWrite): Promi
         updateCachesAfterResumeSave(queryClient, write.workId, write.resume);
       });
     case "completed":
-      return recordCompletion(write.workId).then((lastCompletedAt) =>
+      return recordCompletion(write.workId, signal).then((lastCompletedAt) =>
         updateCachesAfterCompletion(queryClient, write.workId, lastCompletedAt),
       );
   }

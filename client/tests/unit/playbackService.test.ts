@@ -406,52 +406,134 @@ describe("再生サービス: 記録", () => {
 });
 
 describe("記録係", () => {
-  const trackOf = <T extends PlaybackEvent["type"]>(_type: T) =>
+  const trackOf = (n = 1) =>
     ({
       kind: "work",
-      entry: wholeEntries(1, 1)[0]!,
+      entry: wholeEntries(n, 1)[0]!,
       variantId: "v",
     }) as unknown as Extract<PlaybackEvent, { type: "entered" }>["track"];
 
-  it("書き込みを1本の列で順に送り、失敗しても後ろを止めない", async () => {
-    const order: string[] = [];
+  const checkpoint = (positionSec: number, n = 1, reason: "interval" | "pagehide" = "interval") =>
+    ({ type: "checkpoint", reason, track: trackOf(n), positionSec }) as PlaybackEvent;
+
+  const options = {
+    sendTimeoutMs: 100,
+    retryDelayMs: 10,
+    maxAttempts: 3,
+    drainTimeoutMs: 50,
+  };
+
+  const offsets = (writes: RecordWrite[]) =>
+    writes.map((write) => (write.type === "resume" ? write.resume.offsetSec : write.type));
+
+  it("続きからは作品ごとに最新の1件だけを送り、古い未送信は捨てる", async () => {
+    const sent: RecordWrite[] = [];
     const first = deferred<void>();
     const recorder = createPlaybackRecorder({
+      ...options,
       write: (write) => {
-        order.push(`start:${write.type}`);
-        if (write.type === "lastPlayed") {
-          return first.promise.then(() => Promise.reject(new Error("x")));
-        }
+        sent.push(write);
+        return sent.length === 1 ? first.promise : Promise.resolve();
+      },
+      writeOnPageHide: vi.fn(),
+    });
+    recorder.record(checkpoint(1));
+    recorder.record(checkpoint(2));
+    recorder.record(checkpoint(3));
+    recorder.record(checkpoint(4));
+    first.resolve();
+    await recorder.drain();
+
+    expect(offsets(sent)).toEqual([1, 4]);
+  });
+
+  it("聴了と最後に再生は、失敗しても残って再試行で届き、上限で報告して捨てる", async () => {
+    vi.useFakeTimers();
+    const sent: string[] = [];
+    let failures = 1;
+    const reportError = vi.fn();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      reportError,
+      write: (write) => {
+        sent.push(write.type);
+        if (write.type === "completed" && failures-- > 0) return Promise.reject(new Error("x"));
+        if (write.type === "lastPlayed") return Promise.reject(new Error("y"));
         return Promise.resolve();
       },
       writeOnPageHide: vi.fn(),
     });
-    const track = trackOf("entered");
-    recorder.record({ type: "entered", track });
-    recorder.record({ type: "finished", track });
-    await settle();
-    expect(order).toEqual(["start:lastPlayed"]);
+    recorder.record({ type: "finished", track: trackOf() });
+    await vi.advanceTimersByTimeAsync(options.retryDelayMs);
+    expect(sent).toEqual(["completed", "completed"]);
+    expect(reportError).not.toHaveBeenCalled();
 
-    first.resolve();
-    await recorder.drain();
-    expect(order).toEqual(["start:lastPlayed", "start:completed"]);
+    recorder.record({ type: "entered", track: trackOf(2) });
+    await vi.advanceTimersByTimeAsync(options.retryDelayMs * 3);
+    expect(sent.filter((type) => type === "lastPlayed")).toHaveLength(options.maxAttempts);
+    expect(reportError).toHaveBeenCalledTimes(1);
   });
 
-  it("pagehide の続きからは列に積まず、すぐ送る", () => {
-    const writeOnPageHide = vi.fn();
-    const write = vi.fn(() => Promise.resolve());
-    const recorder = createPlaybackRecorder({ write, writeOnPageHide });
-
-    recorder.record({
-      type: "checkpoint",
-      reason: "pagehide",
-      track: trackOf("checkpoint"),
-      positionSec: 3,
+  it("同じ作品では聴了のあとに古い続きからを送らず、返らない1件で他の作品や後続が止まらない", async () => {
+    vi.useFakeTimers();
+    const sent: string[] = [];
+    const reportError = vi.fn();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      reportError,
+      write: (write, signal) => {
+        sent.push(`${write.workId}:${write.type}`);
+        if (write.workId !== "work-1" || write.type !== "lastPlayed") return Promise.resolve();
+        return new Promise<void>((_, reject) => signal.addEventListener("abort", () => reject(1)));
+      },
+      writeOnPageHide: vi.fn(),
     });
+    recorder.record({ type: "entered", track: trackOf(1) });
+    recorder.record(checkpoint(5, 1));
+    recorder.record({ type: "finished", track: trackOf(1) });
+    recorder.record(checkpoint(5, 2));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual(["work-1:lastPlayed", "work-2:resume"]);
 
-    expect(writeOnPageHide).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ type: "resume", reason: "pagehide" }),
+    await vi.advanceTimersByTimeAsync(
+      (options.sendTimeoutMs + options.retryDelayMs) * options.maxAttempts,
     );
-    expect(write).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(sent.filter((entry) => entry.startsWith("work-1:")).at(-1)).toBe("work-1:completed");
+    expect(sent).not.toContain("work-1:resume");
+  });
+
+  it("drain は上限時間で、残りを持ったまま解決する", async () => {
+    vi.useFakeTimers();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      write: () => new Promise<void>(() => {}),
+      writeOnPageHide: vi.fn(),
+    });
+    recorder.record({ type: "finished", track: trackOf() });
+    let drained = false;
+    void recorder.drain().then(() => {
+      drained = true;
+    });
+    await vi.advanceTimersByTimeAsync(options.drainTimeoutMs);
+    expect(drained).toBe(true);
+  });
+
+  it("pagehide では、未送信の書き込みを全部 keepalive で送る", async () => {
+    const writeOnPageHide = vi.fn();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      write: () => new Promise<void>(() => {}),
+      writeOnPageHide,
+    });
+    recorder.record({ type: "entered", track: trackOf(1) });
+    recorder.record({ type: "finished", track: trackOf(2) });
+    recorder.record(checkpoint(3, 1, "pagehide"));
+
+    expect(writeOnPageHide.mock.calls.map(([write]) => `${write.workId}:${write.type}`)).toEqual([
+      "work-1:lastPlayed",
+      "work-1:resume",
+      "work-2:completed",
+    ]);
   });
 });

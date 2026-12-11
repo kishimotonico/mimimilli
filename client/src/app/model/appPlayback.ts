@@ -5,7 +5,12 @@ import type { createStore } from "jotai";
 import type { Work } from "@mimimilli/shared";
 import { ApiRequestError } from "../../shared/api/http";
 import { apiErrorMessage } from "../../shared/lib/apiError";
-import { prepareWorkPlayback, sendResumePositionOnPageHide } from "../../entities/work/api";
+import {
+  prepareWorkPlayback,
+  sendCompletionOnPageHide,
+  sendLastPlayedOnPageHide,
+  sendResumePositionOnPageHide,
+} from "../../entities/work/api";
 import { WORK_QUERY_KEYS } from "../../entities/work/queryKeys";
 import { workDetailQueryOptions } from "../../entities/work/workDetailQueryOptions";
 import { updateCachesAfterPlaybackPrepared } from "../../entities/work/model/workCacheUpdates";
@@ -99,9 +104,16 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
   const restored = loadPlayQueue();
   if (restored) service.restore(restored.queue, restored.positionSec);
   const recorder = createPlaybackRecorder({
-    write: (write) => writeRecord(queryClient, write),
+    write: (write, signal) => writeRecord(queryClient, write, signal),
     writeOnPageHide: (write) => {
-      if (write.type === "resume") sendResumePositionOnPageHide(write.workId, write.resume);
+      switch (write.type) {
+        case "resume":
+          return sendResumePositionOnPageHide(write.workId, write.resume);
+        case "completed":
+          return sendCompletionOnPageHide(write.workId);
+        case "lastPlayed":
+          return sendLastPlayedOnPageHide(write.workId);
+      }
     },
   });
   const onPageHide = () => service.flush("pagehide");
