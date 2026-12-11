@@ -20,6 +20,8 @@ export interface UseVirtualListOptions {
   resetKey?: string;
   gap?: number;
   padding?: VirtualListPadding;
+  /** スクロール要素の先頭から、一覧の先頭までの距離。一覧の上に見出しなどがあるときに渡す */
+  scrollMargin?: number;
   overscan?: number;
   measureElement?: (element: Element) => number;
   /** 行の key。既定は index。行の中身が入れ替わる一覧は、行を表す ID を返す */
@@ -58,6 +60,7 @@ export function useVirtualList({
   resetKey,
   gap = 0,
   padding,
+  scrollMargin = 0,
   overscan = 5,
   measureElement,
   getItemKey,
@@ -81,6 +84,7 @@ export function useVirtualList({
     gap,
     paddingStart: padding?.start,
     paddingEnd: padding?.end,
+    scrollMargin,
     measureElement,
     getItemKey,
   });
@@ -120,9 +124,9 @@ export function useVirtualList({
       top: 0,
       left: 0,
       width: "100%",
-      transform: `translateY(${virtualRow.start}px)`,
+      transform: `translateY(${virtualRow.start - scrollMargin}px)`,
     }),
-    [],
+    [scrollMargin],
   );
 
   return {

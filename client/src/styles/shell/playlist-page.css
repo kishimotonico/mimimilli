@@ -17,7 +17,7 @@
   outline-offset: var(--focus-ring-offset-clipped);
 }
 .mll-plrow:hover,
-.mll-plrow:focus-within {
+.mll-plrow:focus-visible {
   background: var(--paper-2);
 }
 .mll-plrow.is-menu-open {
@@ -64,19 +64,13 @@
 .mll-plrow__play:hover {
   background: var(--paper-4);
 }
-.mll-plrow:hover .mll-plrow__n-mark,
-.mll-plrow:focus-within .mll-plrow__n-mark {
+.mll-plrow:not(.is-off):hover .mll-plrow__n-mark,
+.mll-plrow:not(.is-off):focus-visible .mll-plrow__n-mark {
   visibility: hidden;
 }
 .mll-plrow:hover .mll-plrow__play,
-.mll-plrow:focus-within .mll-plrow__play {
+.mll-plrow:focus-visible .mll-plrow__play {
   display: grid;
-}
-.mll-plrow.is-off .mll-plrow__play {
-  display: none;
-}
-.mll-plrow.is-off:hover .mll-plrow__n-mark {
-  visibility: visible;
 }
 .mll-plrow__cv {
   display: grid;
@@ -159,7 +153,7 @@
   background: var(--paper-4);
 }
 .mll-plrow:hover .mll-plrow__more,
-.mll-plrow:focus-within .mll-plrow__more,
+.mll-plrow:focus-visible .mll-plrow__more,
 .mll-plrow__more[data-state="open"] {
   opacity: 1;
 }

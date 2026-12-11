@@ -230,7 +230,7 @@ test("見出しの再生・次に再生・末尾に追加と、行のメニュ�
   assertNoErrors(tracker);
 });
 
-test("空のプレイリストでは再生とシャッフル再生が無効で、サイドバーの右クリックの再生も無効", async ({
+test("空のプレイリストでは再生とシャッフル再生が無効で、サイドバーの右クリックの再生は知らせるだけ", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
@@ -244,9 +244,9 @@ test("空のプレイリストでは再生とシャッフル再生が無効で�
   await expect(page.getByRole("button", { name: "シャッフル再生" })).toBeDisabled();
 
   await sidebarRow(page, "空").click({ button: "right" });
-  await expect(menu(page).getByRole("menuitem", { name: "再生", exact: true })).toBeDisabled();
-  await expect(menu(page).getByRole("menuitem", { name: "キューに追加" })).toBeDisabled();
-  await page.keyboard.press("Escape");
+  await menu(page).getByRole("menuitem", { name: "再生", exact: true }).click();
+  await expect(page.getByText("再生できる項目がありません")).toBeVisible();
+  await expect(page.locator(".mle-bar1")).toHaveCount(0);
   assertNoErrors(tracker);
 });
 
@@ -292,5 +292,100 @@ test("名前の ✎ でその場で名前を変えられる", async ({ page }) =
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "おやすみ" })).toBeVisible();
   await expect(sidebarRow(page, "おやすみ")).toBeVisible();
+  assertNoErrors(tracker);
+});
+
+test("見出しの … から名前を変更すると、入力欄が開いたままになり、確定できる", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await seedPlaylist(page);
+  await openPlaylistPage(page);
+  await page.getByRole("main").getByRole("button", { name: "その他", exact: true }).click();
+  await menu(page).getByRole("menuitem", { name: "名前を変更" }).click();
+  const input = page.getByRole("textbox", { name: "プレイリストの名前" });
+  await expect(input).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(input).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("ひとやすみ");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "ひとやすみ" })).toBeVisible();
+
+  // キーボードで開いても同じ
+  await page.getByRole("main").getByRole("button", { name: "その他", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(input).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Escape");
+  assertNoErrors(tracker);
+});
+
+test("キーボードで、Shift+↓ の連打は範囲を伸ばし、↑↓ は選択を移し、Enter で再生する", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  const seeded = await seedPlaylist(page);
+  await openPlaylistPage(page);
+  await row(page, 0).click();
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(page.locator("[data-playlist-list] .is-on")).toHaveCount(4);
+  await expect(row(page, 0)).toHaveClass(/is-on/);
+
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("[data-playlist-list] .is-on")).toHaveCount(1);
+  await expect(row(page, 2)).toHaveClass(/is-on/);
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(page.locator("[data-playlist-list] .is-on")).toHaveCount(4);
+
+  await row(page, 1).click();
+  await page.keyboard.press("Enter");
+  await barEntry(page).click();
+  expect(await nowTitle(page)).toBe(seeded.trackTitle);
+  assertNoErrors(tracker);
+});
+
+test("マウスで押した行・鳴らした行は、マウスを外すと番号と鳴っている印に戻る", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await seedPlaylist(page);
+  await openPlaylistPage(page);
+  await row(page, 1).dblclick();
+  await expect(row(page, 1)).toHaveAttribute("data-now", "");
+  await page.mouse.move(5, 5);
+  await expect(row(page, 1).locator(".mll-plrow__play")).toBeHidden();
+  await expect(row(page, 1).locator(".mll-pleq")).toBeVisible();
+
+  await row(page, 2).click();
+  await page.mouse.move(5, 5);
+  await expect(row(page, 2).locator(".mll-plrow__n-mark")).toBeVisible();
+  await expect(row(page, 2).locator(".mll-plrow__n-mark")).toHaveText("3");
+  assertNoErrors(tracker);
+});
+
+test("長い一覧は見出しと一緒にスクロールし、仮想化したまま End・Home で行が見える位置へ移る", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  const res = await page.request.post("/api/playlists", {
+    data: {
+      name: "長い",
+      items: Array.from({ length: 80 }, () => ({ kind: "work", workId: WHOLE })),
+    },
+  });
+  expect(res.status()).toBe(201);
+  await openPlaylistPage(page, "長い");
+  await expect(page.getByText("80 項目")).toBeVisible();
+  expect(await rows(page).count()).toBeLessThan(80);
+
+  const heading = page.getByRole("heading", { name: "長い" });
+  await row(page, 0).click();
+  await page.keyboard.press("End");
+  await expect(rows(page).last()).toContainText("80");
+  await expect(rows(page).last()).toBeInViewport();
+  await expect(heading).not.toBeInViewport();
+  await page.keyboard.press("Home");
+  await expect(row(page, 0)).toBeInViewport();
   assertNoErrors(tracker);
 });

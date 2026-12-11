@@ -3,6 +3,7 @@ import type { Playlist } from "@mimimilli/shared";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import SplitButton from "../../../shared/ui/SplitButton";
+import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
 import { EnqueueMenuItems } from "../../../shared/ui/menu/EnqueueMenuItems";
 import {
   MenuPopup,
@@ -70,14 +71,14 @@ export default function PlaylistHeaderActions({
           />
         </MotionMenuTrigger>
         <MenuPopup aria-label="プレイリストの操作">
-          <Menu.Item
+          <MenuLayerItem
             value="rename"
             valueText="名前を変更"
             onSelect={onRename}
             className={menuItemClass()}
           >
             <span className={MENU_LABEL_CLASS}>名前を変更</span>
-          </Menu.Item>
+          </MenuLayerItem>
           {!playlist.hidden && (
             <>
               <Menu.Item

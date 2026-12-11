@@ -60,9 +60,9 @@ export default function PlaylistView() {
         : `${itemCount} 項目 · ${formatDuration(duration)}`;
   const canPlay = items !== null && playableItems(items).length > 0;
 
-  return (
-    <div className="flex h-full min-h-0 w-full flex-col">
-      <header className="mx-auto flex w-full max-w-[880px] shrink-0 flex-col gap-1.5 px-10 pt-8 pb-4">
+  const header = (
+    <>
+      <header className="flex flex-col gap-1.5 pt-8 pb-4">
         {playlist.hidden && (
           <div className="mb-1 flex items-center gap-2">
             <span className="inline-flex h-[22px] items-center gap-[5px] rounded-full bg-paper-3 pr-[9px] pl-[7px] font-sans text-[11px] font-medium text-ink-1">
@@ -96,23 +96,32 @@ export default function PlaylistView() {
           onRename={() => setRenamingId(playlist.id)}
         />
       </header>
-      <div className="mx-auto w-full max-w-[880px] shrink-0 px-10">
-        <div className="h-px bg-line" />
+      <div className="h-px bg-line" />
+    </>
+  );
+
+  if (items !== null && items.length > 0) {
+    return <PlaylistItemList items={items} playback={playback} header={header} />;
+  }
+
+  return (
+    <div className="h-full min-h-0 w-full overflow-y-auto">
+      <div className="mx-auto w-full max-w-[880px] px-10">
+        {header}
+        {items !== null && items.length === 0 && (
+          <div className="flex flex-col items-center gap-2.5 py-[72px] text-center text-ink-3">
+            <I.playlist size={22} />
+            <p className="m-0 text-[11px] leading-[1.6] text-ink-2">
+              メニューの「プレイリストに追加」か、サイドバーへのドラッグで足せます
+            </p>
+          </div>
+        )}
+        {detailQuery.isError && (
+          <div className="pt-4">
+            <CollectionStatus variant="list" kind="error" onRetry={detailQuery.refetch} />
+          </div>
+        )}
       </div>
-      {items !== null && items.length > 0 && <PlaylistItemList items={items} playback={playback} />}
-      {items !== null && items.length === 0 && (
-        <div className="flex flex-col items-center gap-2.5 py-[72px] text-center text-ink-3">
-          <I.playlist size={22} />
-          <p className="m-0 text-[11px] leading-[1.6] text-ink-2">
-            メニューの「プレイリストに追加」か、サイドバーへのドラッグで足せます
-          </p>
-        </div>
-      )}
-      {detailQuery.isError && (
-        <div className="mx-auto w-full max-w-[880px] px-10 pt-4">
-          <CollectionStatus variant="list" kind="error" onRetry={detailQuery.refetch} />
-        </div>
-      )}
     </div>
   );
 }

@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import type { PlaylistItemView } from "@mimimilli/shared";
 import {
   EMPTY_WORK_SELECTION,
   extendToWork,
   intersectWorkSelection,
-  moveWorkCursor,
   selectAllWorks,
   selectOnlyWork,
   toggleWork,
@@ -32,6 +31,8 @@ import PlaylistItemRow, { type SelectModifiers } from "./PlaylistItemRow";
 
 const ROW_HEIGHT = 42;
 const ROW_GAP = 1;
+const LIST_PADDING_TOP = 6;
+const LIST_PADDING_BOTTOM = 80;
 
 const indexSelector = (index: number) => `[data-index="${index}"][data-item-id]`;
 
@@ -48,10 +49,12 @@ function useNowPlaying(): NowPlayingRef | null {
 interface PlaylistItemListProps {
   items: readonly PlaylistItemView[];
   playback: PlaylistPlayback;
+  /** 一覧の上に置く見出し。一覧と一緒にスクロールする */
+  header: ReactNode;
 }
 
 /** 項目の1本の縦の一覧。仮想化し、行を押すと選択、ダブルクリック・Enter・▶ でその行から再生する */
-export default function PlaylistItemList({ items, playback }: PlaylistItemListProps) {
+export default function PlaylistItemList({ items, playback, header }: PlaylistItemListProps) {
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const now = useNowPlaying();
   const isPlaying = useAtomValue(playerCoreAtom).isPlaying;
@@ -66,6 +69,8 @@ export default function PlaylistItemList({ items, playback }: PlaylistItemListPr
     setSelection((current) => intersectWorkSelection(current, new Set(order)));
   }, [order]);
 
+  const [scrollMargin, setScrollMargin] = useState(0);
+  const columnRef = useRef<HTMLDivElement>(null);
   const getItemKey = useCallback((index: number) => latest.current.order[index] ?? index, []);
   const { scrollRef, virtualizer, virtualItems, wrapperStyle, getItemStyle } = useVirtualList({
     count: items.length,
@@ -73,7 +78,27 @@ export default function PlaylistItemList({ items, playback }: PlaylistItemListPr
     gap: ROW_GAP,
     getItemKey,
     overscan: 8,
+    padding: { start: LIST_PADDING_TOP, end: LIST_PADDING_BOTTOM },
+    scrollMargin,
   });
+
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const column = columnRef.current;
+    if (!scroller || !column) return;
+    const measure = () =>
+      setScrollMargin(
+        Math.round(
+          column.getBoundingClientRect().top -
+            scroller.getBoundingClientRect().top +
+            scroller.scrollTop,
+        ),
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
+    return () => observer.disconnect();
+  }, [scrollRef]);
 
   const contextMenu = useMotionMenu({ positioning: { placement: "bottom-start", gutter: 2 } });
 
@@ -86,10 +111,7 @@ export default function PlaylistItemList({ items, playback }: PlaylistItemListPr
   }, []);
 
   const [focusId, setFocusId] = useState<string | null>(null);
-  const onFocusItem = useCallback((id: string) => {
-    setFocusId(id);
-    setSelection((current) => moveWorkCursor(current, id));
-  }, []);
+  const onFocusItem = useCallback((id: string) => setFocusId(id), []);
 
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>, index: number) => {
@@ -144,55 +166,59 @@ export default function PlaylistItemList({ items, playback }: PlaylistItemListPr
       : (items[virtualItems[0]?.index ?? 0]?.id ?? null);
 
   return (
-    <MotionContextMenu
-      handle={contextMenu}
-      resolveTarget={(event) => {
-        const row = event.target instanceof Element ? event.target.closest("[data-item-id]") : null;
-        const id = row?.getAttribute("data-item-id") ?? null;
-        if (id === null) return false;
-        if (!latest.current.selection.ids.has(id)) setSelection(selectOnlyWork(id));
-        setContextId(id);
-        return true;
-      }}
-      returnFocusTo={() =>
-        scrollRef.current?.querySelector<HTMLElement>(
-          `[data-item-id="${CSS.escape(contextId ?? "")}"]`,
-        ) ?? null
-      }
-      menu={<MenuPopup aria-label="項目">{contextItem && menuItemsOf(contextItem)}</MenuPopup>}
-    >
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto" data-playlist-list="">
-        <div className="mx-auto w-full max-w-[880px] px-10 pt-1.5 pb-20">
-          <div style={wrapperStyle}>
-            {virtualItems.map((virtualItem) => {
-              const item = items[virtualItem.index];
-              if (!item) return null;
-              return (
-                <div
-                  key={virtualItem.key}
-                  style={{ ...getItemStyle(virtualItem), height: ROW_HEIGHT }}
-                >
-                  <PlaylistItemRow
-                    item={item}
-                    index={virtualItem.index}
-                    tabIndex={item.id === rowFocusKey ? 0 : -1}
-                    selected={selection.ids.has(item.id)}
-                    cursor={selection.ids.size > 1 && selection.cursorId === item.id}
-                    now={isNowPlayingItem(item, now)}
-                    playing={isPlaying}
-                    menuOpen={contextMenu.open && contextId === item.id}
-                    onSelect={onSelect}
-                    onPlay={(from) => void playback.playItems(items, from.id)}
-                    onFocusItem={onFocusItem}
-                    onKeyDown={onKeyDown}
-                    menuItems={menuItemsOf(item)}
-                  />
-                </div>
-              );
-            })}
+    <div ref={scrollRef} className="h-full min-h-0 w-full overflow-y-auto" data-playlist-list="">
+      <div className="mx-auto w-full max-w-[880px] px-10">
+        {header}
+        <MotionContextMenu
+          handle={contextMenu}
+          resolveTarget={(event) => {
+            const row =
+              event.target instanceof Element ? event.target.closest("[data-item-id]") : null;
+            const id = row?.getAttribute("data-item-id") ?? null;
+            if (id === null) return false;
+            if (!latest.current.selection.ids.has(id)) setSelection(selectOnlyWork(id));
+            setContextId(id);
+            return true;
+          }}
+          returnFocusTo={() =>
+            scrollRef.current?.querySelector<HTMLElement>(
+              `[data-item-id="${CSS.escape(contextId ?? "")}"]`,
+            ) ?? null
+          }
+          menu={<MenuPopup aria-label="項目">{contextItem && menuItemsOf(contextItem)}</MenuPopup>}
+        >
+          <div ref={columnRef}>
+            <div style={wrapperStyle}>
+              {virtualItems.map((virtualItem) => {
+                const item = items[virtualItem.index];
+                if (!item) return null;
+                return (
+                  <div
+                    key={virtualItem.key}
+                    style={{ ...getItemStyle(virtualItem), height: ROW_HEIGHT }}
+                  >
+                    <PlaylistItemRow
+                      item={item}
+                      index={virtualItem.index}
+                      tabIndex={item.id === rowFocusKey ? 0 : -1}
+                      selected={selection.ids.has(item.id)}
+                      cursor={selection.ids.size > 1 && selection.cursorId === item.id}
+                      now={isNowPlayingItem(item, now)}
+                      playing={isPlaying}
+                      menuOpen={contextMenu.open && contextId === item.id}
+                      onSelect={onSelect}
+                      onPlay={(from) => void playback.playItems(items, from.id)}
+                      onFocusItem={onFocusItem}
+                      onKeyDown={onKeyDown}
+                      menuItems={menuItemsOf(item)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </MotionContextMenu>
       </div>
-    </MotionContextMenu>
+    </div>
   );
 }
