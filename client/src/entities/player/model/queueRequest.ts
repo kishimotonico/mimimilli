@@ -93,6 +93,9 @@ export interface ExpansionPlan {
  */
 export function planExpansion(request: QueueRequest): ExpansionPlan {
   const start = startOf(request);
+  if (start && request.items[start.itemIndex] === undefined) {
+    throw new Error("始める項目が範囲外です");
+  }
   if (start?.kind === "work" && request.items[start.itemIndex]?.kind !== "work") {
     throw new Error("作品の始め方は作品の項目にだけ指定できます");
   }

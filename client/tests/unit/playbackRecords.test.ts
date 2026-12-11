@@ -46,13 +46,12 @@ describe("writeRecord", () => {
     mockApi({ "POST /api/works/:id/resume": () => apiNoContent() });
     const { queryClient, detail, isStale } = seeded();
 
-    (
-      await writeRecord(
-        queryClient,
-        { type: "resume", workId: "work-1", resume, reason: "interval" },
-        signal,
-      )
-    )();
+    const apply = await writeRecord(
+      queryClient,
+      { type: "resume", workId: "work-1", resume, reason: "interval" },
+      signal,
+    );
+    await apply();
 
     expect(detail()?.resume).toBeNull();
     expect(isStale()).toBe(true);

@@ -789,6 +789,68 @@ describe("記録係", () => {
     );
   });
 
+  it("pagehide で1件の送信が投げても、残りの書き込みを送り、投げた分を報告する", () => {
+    const reportError = vi.fn();
+    const writeOnPageHide = vi.fn((write: RecordWrite) => {
+      if (write.workId === "work-1") throw new Error("x");
+    });
+    const recorder = createPlaybackRecorder({
+      ...options,
+      reportError,
+      write: () => new Promise<void>(() => {}),
+      writeOnPageHide,
+    });
+    recorder.record({ type: "finished", track: trackOf(1) });
+    recorder.record({ type: "finished", track: trackOf(2) });
+    recorder.flushOnPageHide(() => {});
+
+    expect(writeOnPageHide).toHaveBeenCalledTimes(2);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it("送信が時間内に終わらなければ、時間切れとして報告する", async () => {
+    vi.useFakeTimers();
+    const reportError = vi.fn();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      maxAttempts: 1,
+      reportError,
+      write: () => new Promise<void>(() => {}),
+      writeOnPageHide: vi.fn(),
+    });
+    recorder.record({ type: "finished", track: trackOf(1) });
+    await vi.advanceTimersByTimeAsync(options.sendTimeoutMs);
+
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportError.mock.calls[0]![0]).toMatchObject({
+      message: expect.stringContaining("時間内"),
+    });
+  });
+
+  it("キャッシュへの反映は待ち、失敗したら報告して次の書き込みへ進む", async () => {
+    const reportError = vi.fn();
+    const order: string[] = [];
+    const recorder = createPlaybackRecorder({
+      ...options,
+      reportError,
+      write: (write) => {
+        order.push(`write:${write.workId}`);
+        return Promise.resolve(async () => {
+          await Promise.resolve();
+          order.push(`apply:${write.workId}`);
+          if (write.workId === "work-1") throw new Error("apply");
+        });
+      },
+      writeOnPageHide: vi.fn(),
+    });
+    recorder.record({ type: "finished", track: trackOf(1) });
+    recorder.record({ type: "finished", track: trackOf(2) });
+    await recorder.drain();
+
+    expect(order).toEqual(["write:work-1", "write:work-2", "apply:work-1", "apply:work-2"]);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
   it("reset は送信中の書き込みを止め、そのあとに届いた成功をキャッシュへ書かない", async () => {
     const responses = new Map<string, ReturnType<typeof deferred<() => void>>>();
     const signals = new Map<string, AbortSignal>();

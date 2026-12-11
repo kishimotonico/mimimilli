@@ -123,4 +123,11 @@ describe("項目の列から組む", () => {
     const built = build({ items, place: { kind: "replace", start: startAt(0) } });
     expect(built.cursorId).toBe(built.entries[0]!.id);
   });
+
+  it("始める項目の番号が範囲外なら投げる", () => {
+    const items: QueueRequest["items"] = [
+      { kind: "track", workId: "work-3", trackId: trackId(3, 1) },
+    ];
+    expect(() => planExpansion({ items, place: { kind: "replace", start: startAt(1) } })).toThrow();
+  });
 });

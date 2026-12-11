@@ -11,12 +11,15 @@ export const RECORD_MAX_ATTEMPTS = 5;
 /** drain が待つ上限。超えたら残りを持ったまま解決する */
 export const RECORD_DRAIN_TIMEOUT_MS = 3_000;
 
+/** 書き込みが成功したあとのキャッシュへの反映。待たれ、失敗は報告される */
+export type Apply = () => void | Promise<unknown>;
+
 export interface PlaybackRecorderDeps {
   /**
    * 1件を server へ書く。signal が中断されたら送信をやめる。成功のあとのキャッシュへの反映を返すと、
    * 記録係はその書き込みをまだ持っているときだけ呼ぶ
    */
-  write: (write: RecordWrite, signal: AbortSignal) => Promise<(() => void) | void>;
+  write: (write: RecordWrite, signal: AbortSignal) => Promise<Apply | void>;
   /** ページを閉じる間際の書き込み。待てないので、送ることだけをする */
   writeOnPageHide: (write: RecordWrite) => void;
   /** 再試行の上限に達して捨てた書き込みを知らせる */
@@ -102,14 +105,13 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
     if (!closing && !queue.running) void run(write.workId, queue);
   }
 
-  async function send(write: RecordWrite, queue: WorkQueue): Promise<(() => void) | void> {
+  async function send(write: RecordWrite, queue: WorkQueue): Promise<Apply | void> {
     const controller = new AbortController();
     queue.inFlight = controller;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stopped = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        controller.abort();
-        reject(new Error("記録の送信が時間内に終わりませんでした"));
+        controller.abort(new Error("記録の送信が時間内に終わりませんでした"));
       }, sendTimeoutMs);
       controller.signal.addEventListener("abort", () => reject(controller.signal.reason), {
         once: true,
@@ -137,7 +139,7 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
       const head = queue.items[0]!;
       head.sending = true;
       head.attempts += 1;
-      let outcome: { ok: true; apply: (() => void) | void } | { ok: false; error: unknown };
+      let outcome: { ok: true; apply: Apply | void } | { ok: false; error: unknown };
       try {
         outcome = { ok: true, apply: await send(head.write, queue) };
       } catch (error) {
@@ -148,7 +150,7 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
       if (outcome.ok) {
         queue.items.shift();
         try {
-          outcome.apply?.();
+          await outcome.apply?.();
         } catch (error) {
           report(error);
         }
@@ -189,7 +191,11 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
         const lastCompleted = items.map((item) => item.write.type).lastIndexOf("completed");
         items.forEach((item, index) => {
           if (item.write.type === "resume" && index < lastCompleted) return;
-          deps.writeOnPageHide(item.write);
+          try {
+            deps.writeOnPageHide(item.write);
+          } catch (error) {
+            report(error);
+          }
         });
       }
       notifyIfIdle();

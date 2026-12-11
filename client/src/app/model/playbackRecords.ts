@@ -16,6 +16,7 @@ import {
   updateCachesAfterResumeSave,
 } from "../../entities/work/model/workCacheUpdates";
 import type { DescribeEntry } from "../../entities/player/model/playbackMediaSession";
+import type { Apply } from "../../entities/player/model/playbackRecorder";
 import type { RecordWrite } from "../../entities/player/model/recordPolicy";
 
 const ARTWORK_WIDTH = 512;
@@ -25,7 +26,7 @@ export function writeRecord(
   queryClient: QueryClient,
   write: RecordWrite,
   signal: AbortSignal,
-): Promise<() => void> {
+): Promise<Apply> {
   switch (write.type) {
     case "lastPlayed":
       return updateLastPlayed(write.workId, signal).then(
@@ -36,8 +37,7 @@ export function writeRecord(
       return saveResumePosition(write.workId, write.resume, signal).then(() => () => {
         // 5秒ごとの保存で詳細を差し替えると、再生中に作品ページ全体が描き直される
         if (write.reason === "interval") {
-          void markWorkDetailStaleAfterResumeSave(queryClient, write.workId);
-          return;
+          return markWorkDetailStaleAfterResumeSave(queryClient, write.workId);
         }
         updateCachesAfterResumeSave(queryClient, write.workId, write.resume);
       });
