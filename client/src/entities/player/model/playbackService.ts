@@ -17,8 +17,8 @@ import { initialPlaybackState, loadedOf, type PlaybackState } from "./playbackSt
 import { trackRowTarget, type EntryId, type Queue, type RepeatMode } from "./queue";
 import {
   buildEntries,
-  expansionRequests,
   NothingEnqueuedError,
+  planExpansion,
   type BuiltEntries,
   type EnqueueResult,
   type QueueRequest,
@@ -325,10 +325,10 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     request: QueueRequest,
     owners: readonly Set<AbortController>[],
   ): Promise<BuiltEntries> {
-    const requests = expansionRequests(request);
+    const plan = planExpansion(request);
     const chunks: WorkExpansionRequest["works"][] = [];
-    for (let at = 0; at < requests.length; at += WORK_EXPANSION_MAX_WORKS) {
-      chunks.push(requests.slice(at, at + WORK_EXPANSION_MAX_WORKS));
+    for (let at = 0; at < plan.targets.length; at += WORK_EXPANSION_MAX_WORKS) {
+      chunks.push(plan.targets.slice(at, at + WORK_EXPANSION_MAX_WORKS));
     }
     const results = await Promise.allSettled(chunks.map((chunk) => expandChunk(chunk, owners)));
     const failure = results.find((result) => result.status === "rejected");
@@ -336,7 +336,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     const expansions = results.flatMap((result, index) =>
       result.status === "fulfilled" ? result.value : chunks[index]!.map(() => null),
     );
-    return buildEntries(request, expansions, deps.newId);
+    return buildEntries(request, plan, expansions, deps.newId);
   }
 
   function apply(request: QueueRequest, built: BuiltEntries): EnqueueResult {
@@ -362,9 +362,10 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
   function rowInCurrentGroup(request: QueueRequest): EntryId | null {
     const { items, place } = request;
     const [item] = items;
-    if (place.kind !== "replace" || place.start.from.kind !== "track") return null;
-    if (items.length !== 1 || item?.kind !== "work") return null;
-    return trackRowTarget(state.queue, item.workId, place.start.from.trackId);
+    if (place.kind !== "replace" || place.start.kind !== "work") return null;
+    const { from } = place.start;
+    if (from.kind !== "track" || items.length !== 1 || item?.kind !== "work") return null;
+    return trackRowTarget(state.queue, item.workId, from.trackId);
   }
 
   function enqueue(request: QueueRequest): Promise<EnqueueResult> {

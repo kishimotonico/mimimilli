@@ -6,14 +6,17 @@ import { useToast } from "../../../shared/ui/useToast";
 import type { InsertAt } from "./playbackIO";
 import { usePlaybackService } from "./PlaybackServiceProvider";
 import type { WorkStart } from "./queue";
-import { NothingEnqueuedError, startAt, type QueueRequest } from "./queueRequest";
+import {
+  NothingEnqueuedError,
+  skippedMessage,
+  startWorkAt,
+  type QueueRequest,
+} from "./queueRequest";
 
 export interface PlayableWork {
   id: string;
   status: Work["status"];
 }
-
-const skippedMessage = (skipped: number) => `${skipped}件の作品を入れられませんでした`;
 
 /** 画面からキューへ入れる入口。どれも service.enqueue を通し、失敗したらトーストで知らせる */
 export function usePlayWork() {
@@ -47,7 +50,7 @@ export function usePlayWork() {
       if (work.status !== "ok") return;
       await enqueue({
         items: [{ kind: "work", workId: work.id }],
-        place: { kind: "replace", start: startAt(0, from) },
+        place: { kind: "replace", start: startWorkAt(0, from) },
       });
     },
     [enqueue],

@@ -67,6 +67,18 @@ test("toWorkExpansion: 選んだ構成のトラックに番号を振り、題・
       tracks: [{ id: "t1", title: "title-t1", number: 1, durationSec: 10 }],
     },
   );
+  const picked = toWorkExpansion(work(DEFAULT_ID), {
+    kind: "tracks",
+    trackIds: ["t3", "o1", "missing", "t3"],
+  });
+  assert.equal(picked.variantId, null);
+  assert.deepEqual(
+    picked.tracks.map((track) => [track.id, track.number]),
+    [
+      ["t3", 3],
+      ["o1", 1],
+    ],
+  );
   const missing = toWorkExpansion(work(DEFAULT_ID), { kind: "id", variantId: "missing" });
   assert.equal(missing.variantId, null);
   assert.deepEqual(missing.tracks, []);

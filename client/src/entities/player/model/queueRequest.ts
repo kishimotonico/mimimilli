@@ -1,5 +1,5 @@
 import type {
-  VariantChoice,
+  ExpansionChoice,
   WorkExpansion,
   WorkExpansionRequest,
   WorkspacePath,
@@ -28,11 +28,10 @@ export type QueueItem =
   | { kind: "track"; workId: string; trackId: string }
   | ({ kind: "file" } & PlaybackFile);
 
-/** items[itemIndex] から始める。from は作品の項目にだけ効く */
-export interface QueueStart {
-  itemIndex: number;
-  from: WorkStart;
-}
+/** 置き換えで始める項目。item はその項目の頭から、work は作品の項目を from で始める */
+export type QueueStart =
+  | { kind: "item"; itemIndex: number }
+  | { kind: "work"; itemIndex: number; from: WorkStart };
 
 export type QueuePlacement =
   | { kind: "replace"; start: QueueStart }
@@ -45,8 +44,12 @@ export interface QueueRequest {
 
 const HEAD: WorkStart = { kind: "head" };
 
-export function startAt(itemIndex: number, from: WorkStart = HEAD): QueueStart {
-  return { itemIndex, from };
+export function startAt(itemIndex: number): QueueStart {
+  return { kind: "item", itemIndex };
+}
+
+export function startWorkAt(itemIndex: number, from: WorkStart): QueueStart {
+  return { kind: "work", itemIndex, from };
 }
 
 /** ファイルの列でキューを置き換え、index のファイルから鳴らす */
@@ -63,43 +66,59 @@ function startOf(request: QueueRequest): QueueStart | null {
 
 function startFor(request: QueueRequest, itemIndex: number): WorkStart {
   const start = startOf(request);
-  return start?.itemIndex === itemIndex ? start.from : HEAD;
+  return start?.kind === "work" && start.itemIndex === itemIndex ? start.from : HEAD;
+}
+
+function variantChoiceOf(
+  item: Extract<QueueItem, { kind: "work" }>,
+  from: WorkStart,
+): ExpansionChoice {
+  if (item.variantId !== undefined) return { kind: "id", variantId: item.variantId };
+  if (from.kind === "resume") return { kind: "resume" };
+  if (from.kind === "track") return { kind: "containing", trackId: from.trackId };
+  return { kind: "default" };
 }
 
 type ExpansionTarget = WorkExpansionRequest["works"][number];
 
-function targetOf(request: QueueRequest, itemIndex: number): ExpansionTarget | null {
-  const item = request.items[itemIndex]!;
-  switch (item.kind) {
-    case "file":
-      return null;
-    case "track":
-      return { workId: item.workId, variant: { kind: "containing", trackId: item.trackId } };
-    case "work": {
-      const from = startFor(request, itemIndex);
-      const variant: VariantChoice =
-        item.variantId !== undefined
-          ? { kind: "id", variantId: item.variantId }
-          : from.kind === "resume"
-            ? { kind: "resume" }
-            : from.kind === "track"
-              ? { kind: "containing", trackId: from.trackId }
-              : { kind: "default" };
-      return { workId: item.workId, variant };
-    }
-  }
+/** server へ頼む展開と、項目ごとに使う展開の位置（ファイルは null） */
+export interface ExpansionPlan {
+  targets: ExpansionTarget[];
+  targetOfItem: (number | null)[];
 }
 
-const keyOf = (target: ExpansionTarget) => JSON.stringify([target.workId, target.variant]);
-
-/** 展開を server に頼む作品と構成の選び方。同じ組は1つにまとめ、ファイルは頼まない */
-export function expansionRequests(request: QueueRequest): ExpansionTarget[] {
-  const targets = new Map<string, ExpansionTarget>();
-  request.items.forEach((_, index) => {
-    const target = targetOf(request, index);
-    if (target && !targets.has(keyOf(target))) targets.set(keyOf(target), target);
+/**
+ * 展開の頼み方を決める。作品の項目は同じ作品と構成の選び方の組を1つにまとめ、トラックの項目は
+ * 作品ごとに1つ（トラック ID の集合）にまとめる。始める項目を作品として始める指定が作品でない項目を指していれば投げる
+ */
+export function planExpansion(request: QueueRequest): ExpansionPlan {
+  const start = startOf(request);
+  if (start?.kind === "work" && request.items[start.itemIndex]?.kind !== "work") {
+    throw new Error("作品の始め方は作品の項目にだけ指定できます");
+  }
+  const targets: ExpansionTarget[] = [];
+  const byKey = new Map<string, number>();
+  const trackIdsOf = new Map<string, string[]>();
+  const targetOfItem = request.items.map((item, itemIndex) => {
+    if (item.kind === "file") return null;
+    const choice: ExpansionChoice =
+      item.kind === "track"
+        ? { kind: "tracks", trackIds: [] }
+        : variantChoiceOf(item, startFor(request, itemIndex));
+    const key = JSON.stringify([item.workId, choice.kind === "tracks" ? "tracks" : choice]);
+    let index = byKey.get(key);
+    if (index === undefined) {
+      index = targets.push({ workId: item.workId, variant: choice }) - 1;
+      byKey.set(key, index);
+      if (choice.kind === "tracks") trackIdsOf.set(key, choice.trackIds);
+    }
+    if (item.kind === "track") {
+      const trackIds = trackIdsOf.get(key)!;
+      if (!trackIds.includes(item.trackId)) trackIds.push(item.trackId);
+    }
+    return index;
   });
-  return [...targets.values()];
+  return { targets, targetOfItem };
 }
 
 /** enqueue の結果。skipped は入れられなかった項目の数 */
@@ -107,10 +126,14 @@ export interface EnqueueResult {
   skipped: number;
 }
 
+export function skippedMessage(skipped: number): string {
+  return `${skipped}件はキューに入れられませんでした`;
+}
+
 /** 頼んだ項目を1つも入れられなかった */
 export class NothingEnqueuedError extends Error {
   constructor(readonly skipped: number) {
-    super(`${skipped}件の作品を入れられませんでした`);
+    super(skippedMessage(skipped));
     this.name = "NothingEnqueuedError";
   }
 }
@@ -131,20 +154,18 @@ interface ItemEntries {
 }
 
 /**
- * 展開の結果（expansionRequests と同じ順。null は取得に失敗した作品）から、項目の順に列を組む。
+ * 展開の結果（plan.targets と同じ順。null は取得に失敗した作品）から、項目の順に列を組む。
  * 入れられない項目は飛ばして数える。始める項目を飛ばしたときは、そのあとで最初に入った項目から始める
  */
 export function buildEntries(
   request: QueueRequest,
+  plan: ExpansionPlan,
   expansions: readonly (WorkExpansion | null)[],
   newId: () => EntryId,
 ): BuiltEntries {
-  const byKey = new Map(
-    expansionRequests(request).map((target, index) => [keyOf(target), expansions[index] ?? null]),
-  );
   const expansionFor = (itemIndex: number) => {
-    const target = targetOf(request, itemIndex);
-    const expansion = target ? byKey.get(keyOf(target)) : null;
+    const target = plan.targetOfItem[itemIndex];
+    const expansion = target === null || target === undefined ? null : expansions[target];
     return expansion?.found && expansion.status === "ok" ? expansion : null;
   };
   const entriesOf = (item: QueueItem, itemIndex: number): ItemEntries | null => {
@@ -158,11 +179,11 @@ export function buildEntries(
       const entry = singleTrackEntry(expansion, item.trackId, newId);
       return entry ? { entries: [entry], cursorId: entry.id, positionSec: 0 } : null;
     }
-    const plan = planWholeWork(expansion, startFor(request, itemIndex), {
+    const built = planWholeWork(expansion, startFor(request, itemIndex), {
       groupId: newId(),
       newId,
     });
-    return plan.entries.length > 0 ? plan : null;
+    return built.entries.length > 0 ? built : null;
   };
 
   const startIndex = startOf(request)?.itemIndex ?? 0;

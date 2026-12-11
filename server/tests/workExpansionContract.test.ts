@@ -59,6 +59,13 @@ contract("構成は指定の ID かトラックを含むもので選び、無け
   const none = await expand({ kind: "id", variantId: MISSING });
   assert.equal(none.variantId, null);
   assert.deepEqual(none.tracks, []);
+  const picked = await expand({ kind: "tracks", trackIds: [trackId, MISSING, trackId] });
+  assert.equal(picked.variantId, null);
+  assert.deepEqual(picked.tracks, [base.tracks[0]]);
+  const empty = await harness.send("POST", "/api/works/expansion", {
+    works: [{ workId: a, variant: { kind: "tracks", trackIds: [] } }],
+  });
+  assert.equal(empty.status, 400);
 });
 
 contract("空の列と、上限を超える数は 400", async (harness) => {

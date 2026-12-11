@@ -4,7 +4,7 @@ import { toWorkExpansion, type Work, type WorkExpansion } from "@mimimilli/share
 import type { InsertAt } from "../../src/entities/player/model/playbackIO";
 import { loadedOf } from "../../src/entities/player/model/playbackState";
 import type { WorkStart } from "../../src/entities/player/model/queue";
-import { startAt, type QueueRequest } from "../../src/entities/player/model/queueRequest";
+import { startWorkAt, type QueueRequest } from "../../src/entities/player/model/queueRequest";
 import type {
   AudioEngine,
   AudioEngineCallbacks,
@@ -132,7 +132,7 @@ export function untilLoaded(service: PlaybackService): Promise<void> {
 export function replaceRequest(workId: string, from: WorkStart = { kind: "head" }): QueueRequest {
   return {
     items: [{ kind: "work", workId }],
-    place: { kind: "replace", start: startAt(0, from) },
+    place: { kind: "replace", start: startWorkAt(0, from) },
   };
 }
 

@@ -15,9 +15,17 @@ export const variantChoiceSchema = z.discriminatedUnion("kind", [
 ]);
 export type VariantChoice = z.infer<typeof variantChoiceSchema>;
 
+/** 展開の頼み方。構成を1つ選ぶか、構成を問わず指定のトラックだけを返させる（トラック ID は作品の中で一意） */
+export const expansionChoiceSchema = z.discriminatedUnion("kind", [
+  variantChoiceSchema,
+  z.strictObject({ kind: z.literal("tracks"), trackIds: z.array(z.string().min(1)).min(1) }),
+]);
+export type ExpansionChoice = z.infer<typeof expansionChoiceSchema>;
+
+/** works の数（作品ごとの頼み方の数）は上限まで。tracks のトラックの数は上限に数えない */
 export const workExpansionRequestSchema = z.strictObject({
   works: z
-    .array(z.strictObject({ workId: z.string().min(1), variant: variantChoiceSchema }))
+    .array(z.strictObject({ workId: z.string().min(1), variant: expansionChoiceSchema }))
     .min(1)
     .max(WORK_EXPANSION_MAX_WORKS),
 });
@@ -40,7 +48,10 @@ export const foundWorkExpansionSchema = z.object({
   coverVersion: z.string().nullable(),
   status: workStatusSchema,
   resume: resumeSchema.nullable(),
-  /** 選んだ構成。見つからなければ null で、tracks は空 */
+  /**
+   * 選んだ構成。見つからなければ null で、tracks は空。tracks で頼んだときは構成を選ばないので null で、
+   * tracks は見つかったトラックだけを頼んだ順に持つ（number はそれぞれの構成の中の番号）
+   */
   variantId: z.string().nullable(),
   tracks: z.array(expansionTrackSchema),
 });
@@ -88,21 +99,41 @@ export function chooseVariant(
   }
 }
 
-export function toWorkExpansion(work: ExpansionSource, choice: VariantChoice): FoundWorkExpansion {
-  const variant = chooseVariant(work, choice);
-  return {
+type SourceTrack = ExpansionSource["variants"][number]["tracks"][number];
+
+function expansionTrack(track: SourceTrack, index: number): ExpansionTrack {
+  return { id: track.id, title: track.title, number: index + 1, durationSec: track.durationSec };
+}
+
+function requestedTracks(work: ExpansionSource, trackIds: readonly string[]): ExpansionTrack[] {
+  const found = new Map<string, ExpansionTrack>();
+  for (const variant of work.variants) {
+    variant.tracks.forEach((track, index) => {
+      if (!found.has(track.id)) found.set(track.id, expansionTrack(track, index));
+    });
+  }
+  return [...new Set(trackIds)].flatMap((id) => found.get(id) ?? []);
+}
+
+export function toWorkExpansion(
+  work: ExpansionSource,
+  choice: ExpansionChoice,
+): FoundWorkExpansion {
+  const base = {
     workId: work.id,
-    found: true,
+    found: true as const,
     title: work.title,
     coverVersion: work.cover?.version ?? null,
     status: work.status,
     resume: work.resume,
+  };
+  if (choice.kind === "tracks") {
+    return { ...base, variantId: null, tracks: requestedTracks(work, choice.trackIds) };
+  }
+  const variant = chooseVariant(work, choice);
+  return {
+    ...base,
     variantId: variant?.id ?? null,
-    tracks: (variant?.tracks ?? []).map((track, index) => ({
-      id: track.id,
-      title: track.title,
-      number: index + 1,
-      durationSec: track.durationSec,
-    })),
+    tracks: (variant?.tracks ?? []).map(expansionTrack),
   };
 }

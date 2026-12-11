@@ -61,13 +61,13 @@ describe("usePlayWork", () => {
 
     await actions.enqueueWorks(items, "end");
     expect(toastRequests().map((toast) => toast.message)).toEqual([
-      "2件の作品を入れられませんでした",
+      "2件はキューに入れられませんでした",
     ]);
     toaster.dismiss();
 
     await actions.enqueueWorks(items.slice(1), "end");
     expect(toastRequests().map((toast) => toast.message)).toEqual([
-      "2件の作品を入れられませんでした",
+      "2件はキューに入れられませんでした",
     ]);
   });
 });
