@@ -56,11 +56,11 @@ playlist_items
   index (work_id)
 ```
 
-- 並びは `position` の連番。動かしたらトランザクションの中で振り直す。SQLite が同じプロセスにあり、千行を振り直しても軽い
+- 項目の並びは `position` の 0 からの連番。動かす・足す・外す・登録解除で消えたら、トランザクションの中で振り直して詰める。SQLite が同じプロセスにあり、千行を振り直しても軽い
 - プレイリストの並びも `position` 1本で持つ。ピン留めの塊は「`pinned` が先、同じなら `position`」で並べて作り、塊ごとの順の列は持たない。ピン留めを付け外ししても、非表示にして戻しても `position` は変えないので、元の位置へ戻る
 - 塊の中で並べ替えたら、その塊の行が占めていた `position` の枠に新しい順を当てはめ、ほかの行（もう一方の塊と非表示のもの）の枠は動かさない。client はこうして組んだ全件の ID の列を `PUT /playlists/order` へ送る
 - ピン留めと非表示は同時に持たない。非表示にするとピン留めは外れ、表示に戻してもピン留めには戻らない。使わなくなったものを退けたあとなので、戻したときはふつうの行でよい
-- `last_added_at` は項目を足したときに書く。作るときに項目を入れた場合（キューから保存・新しいプレイリスト…）も書く。外したとき、足したのを取り消したときは戻さない。「プレイリストに追加」の子のメニューの並びにだけ使い、同じ日時なら `position` の順
+- `last_added_at` は項目が1件でも入ったときに書く。作るときに項目が入った場合（キューから保存・新しいプレイリスト…）は作った時刻で、1件も入らなければ null。外したとき、外したのを戻したときは変えない。「プレイリストに追加」の子のメニューの並びにだけ使い、同じ日時なら `position` の順
 - 表には参照だけを置き、題・長さなどの表示の控えは持たない。表示は読むときに catalog から引く
 - 作品が missing になった、root を変えた、トラックが無くなった（mimimilli.json の手直しなど）ときは、項目を残して灰色で出す。戻れば自然に復活する
 - 作品を登録解除したら、その作品を指す項目を、`work_states` を消すのと同じトランザクションで消す。登録し直すと ID が変わって項目は二度と復活せず、catalog の行も無いので灰色の行に出せる名前もない。項目もユーザーデータなので、登録解除の確認の「ユーザーデータも消えます」に含まれる。確認の本文には、対象がプレイリストに入っているときだけ「プレイリストからも外れます」を足す
@@ -68,20 +68,33 @@ playlist_items
 
 ### API
 
-| メソッドとパス                     | 中身                                                                                                                                                                             |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /playlists`                   | 一覧（id・name・position・pinned・hidden・last_added_at）。非表示のものも含む。サイドバー・子のメニュー・パレット用で、起動時に先読みする                                        |
-| `POST /playlists`                  | 作る。`{ name, items?: ItemRef[], id?, position?, pinned?, hidden?, lastAddedAt? }`。`items` は「キューから保存」「新しいプレイリスト…」と削除の取り消しで、ほかは取り消しで使う |
-| `PATCH /playlists/:id`             | `{ name?, pinned?, hidden? }`。`hidden: true` はピン留めも外す。非表示のものへの `pinned: true` は断る                                                                           |
-| `DELETE /playlists/:id`            | 消す。消したもの（名前・位置・ピン留め・非表示・最後に足した日時・項目の参照の列）を返し、トーストの「元に戻す」が `POST` へ送り直す（スマートフォルダーと同じ流儀）             |
-| `PUT /playlists/order`             | プレイリストの並び。非表示のものも含む全件の ID の列で置き換える（スマートフォルダーと同じ）                                                                                     |
-| `GET /playlists/:id`               | 中身。項目の列と、表示に要る事実                                                                                                                                                 |
-| `POST /playlists/:id/items`        | 足す。`{ items: ItemRef[], before: itemId \| null }`。足した項目の ID と、入れられなかった数を返す                                                                               |
-| `POST /playlists/:id/items/move`   | 動かす。`{ itemIds, before: itemId \| null }`                                                                                                                                    |
-| `POST /playlists/:id/items/remove` | 外す。`{ itemIds }`。外した項目（参照と、次にあった項目の ID）を返し、「元に戻す」に使う                                                                                         |
+型は `shared/src/playlist.ts` に置く。
 
+```ts
+type Playlist = { id; name; position; pinned; hidden; createdAt; lastAddedAt: string | null };
+type PlaylistItem = { id; ref: ItemRef; addedAt };
+type PlaylistSnapshot = Playlist & { items: PlaylistItem[] };
+type RemovedPlaylistItem = { id; ref: ItemRef; addedAt; before: itemId | null };
+```
+
+| メソッドとパス                      | 中身                                                                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /playlists`                    | `Playlist[]`。非表示のものも含め、`position` の順。サイドバー・子のメニュー・パレット用で、起動時に先読みする                                                      |
+| `POST /playlists`                   | 作る。`{ name, items?: ItemRef[] }`（5000件まで）。201 で `{ playlist, skippedCount }`                                                                             |
+| `POST /playlists/restore`           | 削除の取り消し。`DELETE` の応答をそのまま受け、日時と項目 ID ごと戻す。`position` が埋まっていれば、そこから後ろへ送る。ID が既にあれば 409                        |
+| `PUT /playlists/order`              | `{ ids }`。非表示のものも含む全件の ID の列で置き換える（スマートフォルダーと同じ）                                                                                |
+| `GET /playlists/:id`                | 中身。項目の列と、表示に要る事実                                                                                                                                   |
+| `PATCH /playlists/:id`              | `{ name?, pinned?, hidden? }`。`hidden: true` はピン留めも外す。非表示のものへの `pinned: true` は 409、同じ本文で `pinned` と `hidden` が両方 true なら 400       |
+| `DELETE /playlists/:id`             | 消す。200 で `PlaylistSnapshot` を返し、トーストの「元に戻す」が `POST /playlists/restore` へ送り直す。ほかのプレイリストの `position` は詰めない                  |
+| `POST /playlists/:id/items`         | 足す。`{ items: ItemRef[]（1〜5000件）, before: itemId \| null }`。`{ itemIds, skippedCount }` を返す。1件でも入れば `lastAddedAt` が進む。`before` が無ければ 409 |
+| `POST /playlists/:id/items/restore` | 外した項目を戻す。`{ removed: RemovedPlaylistItem[] }`。204。`lastAddedAt` は変えない                                                                              |
+| `POST /playlists/:id/items/move`    | 動かす。`{ itemIds, before: itemId \| null }`。204。無い項目 ID は飛ばす。`before` が動かす項目に含まれていれば 400、無ければ 409                                  |
+| `POST /playlists/:id/items/remove`  | 外す。`{ itemIds }`。`{ removed: RemovedPlaylistItem[] }` を返し、「元に戻す」に使う。無い ID は飛ばす                                                             |
+
+- `:id` のプレイリストが無ければ 404
 - 項目の並べ替えは、全件の ID の列ではなく「この項目たちを、この項目の前へ」にする。ユーザーはタブを複数開いて使うので、別のタブで足した項目を古い一覧で上書きして消さないため。足す・外すも項目 ID を相手にするので、版の突き合わせは要らず、後から書いたほうが勝つ
-- 足すときは、catalog に無い作品・トラックを server が弾いて数を返す。同じものを重ねて足すのは止めない
+- 作る・足すときは、catalog に無い作品・トラックを server が弾いて `skippedCount` で返す。同じものを重ねて足すのは止めない
+- 取り消しは足す口を通さず、2つの restore で戻す。catalog を確かめず、日時と項目 ID ごと戻すので、灰色の項目も元どおり戻る。戻す口に件数の上限は持たない
 - `GET /playlists/:id` は、項目ごとに作品の事実（題・カバーの版・状態）と、作品まるごとならトラック数と合計の長さ、トラックなら題・番号・長さを返す。たどれないものは null にし、missing・トラック無し・作品無しを区別できるようにする。中身は展開と同じ規則で、server の中で `toWorkExpansion` を使って組む
 - 作品 ID の集合から variants・tracks・probe をまとめて引く読み方を作り、`GET /playlists/:id` と展開（`POST /works/expansion`）の両方がそれを使う。プレイリストで数百作品を一度に展開するので、作品の数だけ詳細を組み立てる読み方をやめる
 - ページ分けはしない。画面の行は client で仮想化する
@@ -188,6 +201,7 @@ playlist_items
 - 項目に variant や題の控えを持つ: 同じ事実が2か所になり、食い違ったときの決まりが要る
 - 登録解除した作品の項目を灰色で残す（doc-18 の当初の合意）: 登録し直しても ID が変わって復活せず、名前も出せない行が残るだけになる。名前を出すには題の控えが要る
 - 項目の並びを全件の ID の列で置き換える: 複数のタブで、別のタブで足した項目が消える
+- 戻すときも catalog で絞る: 灰色の項目が戻らない
 - 並びに小数や文字列の順序キーを使う: 詰まったときの振り直しという別の決まりを持ち込む
 - キューの項目にプレイリストの出どころを持つ、キューのパネルにプレイリストの名前を出す: キューがプレイリストに依存し、並べ替えや割り込みのあとの見せ方の決まりが増える
 - キューにシャッフルの状態を持つ: 状態機械に「次はどれか」の決まりがもう1つ入る。列を混ぜて入れれば要らない
