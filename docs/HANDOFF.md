@@ -164,12 +164,12 @@ smokeテストの注意:
 - `atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。位置だけの更新では差し替えない）と、そこからの派生（`playingWorkIdAtom`・`playingTrackIdAtom` ほか）
   - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
-- `PlaybackServiceProvider.tsx`: React からサービスを取る `usePlaybackService()`
+- `PlaybackServiceProvider.tsx`: React から画面向けの操作 `PlaybackControls`（`playbackService.ts`）を取る `usePlaybackService()`。状態の購読・復元・作品の変更・flush・記録の聞き手の登録・破棄を足した `PlaybackService` 全体は、組み立て（`app/model/appPlayback.ts`）と、聞き手・写しの関数だけが持つ
 - `usePlayWork.ts`: 作品を鳴らし始める画面の入口（`playWork` / `resumeWork` / `playTrack` / `enqueueWorks` / `enqueueTrack`）。どれも `enqueue` の要求を組むだけで、鳴らせない作品の再生は頼まない。入れられなかった作品があれば「N件の作品を入れられませんでした」、展開が通信で失敗したら再生か追加かで分けたトーストを出す（root 再設定中のエラーは除く）
 - `playerPlaybackPrefs.ts`: 音量・再生速度・左右の入れ替えを、サービスの設定の購読口から localStorage に保存する
 - `audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended/ready（メタデータ読み込みと初回シーク後）コールバック。終端由来の pause は通知せず ended に一本化する
 - `features/player/model/usePlaybackToasts.ts`: 読み込めずに飛ばしたトラックと、再生できない項目を飛ばしたことのトースト。`<PlayerRuntime />` がショートカットと一緒に持つ
-- キューのパネル: model は `features/player/model/queuePanel.ts`（開閉・Q・フォーカス）・`queueList.ts`（見出しのまとまり）・`queueEntryView.ts`（行の表示と灰色の理由。番号・長さは label から（長さが無ければ準備の結果で補う）、題は詳細キャッシュがあれば差し替える）・`useCachedTitles.ts`（作品のクエリだけを購読し、作品ごとの題を引く）・`useQueuePanelDismiss.ts`（外側クリックと Esc）、見た目は `features/player/ui/queue/`（見た目は design-system.md）
+- キューのパネル: model は `features/player/model/queuePanel.ts`（開閉・Q・フォーカス）・`queueList.ts`（見出しのまとまり）・`queueEntryView.ts`（行の表示と灰色の理由。番号・長さは label から（長さが無ければ準備の結果で補う）、題は詳細キャッシュがあれば差し替える）・`useCachedTitles.ts`（作品のクエリだけを購読し、作品ごとの題を引く）・`useQueuePanelDismiss.ts`（外側クリックと、dismissable layer に載せた Esc。押しても閉じない場所は `data-queue-keep-open` の名乗りで判定）、見た目は `features/player/ui/queue/`（見た目は design-system.md）
 - `features/player/model/playerPresentationAtoms.ts`: プレイヤーの表示状態（localStorage 永続）。`playerUiModeAtom`（bar⇄popup）
 - 集中モードの間は `AppShell` が TopBar/AddressBar/サイドバー/本文と、バー・ポップアップ（`PlayerDock`）を inert 化し、フォーカスを集中モードの面へ移す。閉じたら開いたボタンへ戻す（Esc は集中モードだけを閉じる）
 - `ui/PlayerDock.tsx`: バー⇄ポップアップの外枠・切替。集中モードの間も描画したまま

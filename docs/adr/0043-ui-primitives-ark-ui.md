@@ -49,6 +49,7 @@ UIプリミティブの土台に Ark UI（`@ark-ui/react` 5.40.1。中身は Zag
 - ポップアップ系の層（メニュー、ポップオーバー、ダイアログ、コンボボックス、セレクト）の Esc は、Ark UI の dismissable layer に一本化する。自前の document の Esc リスナーで層を閉じない
 - ツールチップは層に数えない。Ark UI のツールチップは dismissable layer のスタックに入らず、表示中の Esc を document の capture 段で `stopPropagation` する（zag の tooltip machine の `trackEscapeKey`）。window の bubble 段で Esc を受ける処理（集中モード、一覧の選択解除）や React のハンドラに Esc が届かなくなるので、`closeOnEscape: false` にして Esc を消費させない。`closeOnEscape` は `TooltipHost` の1か所でだけ渡す。表示中のツールチップは、`TooltipHost` が window の capture 段で Esc を受けて閉じるだけで、伝播も既定動作も止めない
 - 層の中で Esc を自分で処理する部品（コンボボックスのリスト閉、インライン編集の取り消し）は、Esc を window の capture 段で受け、自分の入力欄からのときだけ `preventDefault` と `stopPropagation` をして、上の層（ダイアログなど）へ渡さない。window の capture は Ark UI の document の capture より先に走る。層の側に Esc の持ち主の印と判定は持たせない
+- Ark UI の部品ではない面でも Esc で閉じる層（キューのパネル）は、`@zag-js/dismissable` の `trackDismissableElement` で同じスタックに入る（Ark UI と同じ版に固定する）。自前の document リスナーで順を決めない。外側の操作の判定は面ごとに持ち、スタックの pointer・focus の外側判定は `preventDefault` で使わない
 - 層以外で Esc を受ける処理（一覧の選択解除、集中モードなど）は `defaultPrevented` を見て、層が閉じた Esc には反応しない。試作では、メニューを閉じた Esc で一覧の選択解除は走らなかった
 - Ark UI は Esc を capture 段で先に受ける。自作の Esc 処理を持つ部品と Ark UI の層を入れ子にすると一段にならないので、入れ子になる部品は同じ統合ブランチでまとめて置き換える（「置き換えの順番」を参照）。自作のポップオーバーの中に Ark UI のメニューを置くと、回避なしの状態では、フォーカスがメニューの中にあるとき1回の Esc で両方閉じた
 - 自作の Esc 処理を Ark UI の層の中に残すときは、その処理が `defaultPrevented` を見て、ライブラリが処理した Esc に反応しないようにする

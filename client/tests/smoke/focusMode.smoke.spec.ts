@@ -243,6 +243,38 @@ test("速度メニューを開いた Esc はメニューだけを閉じ、次の
   assertNoErrors(tracker);
 });
 
+test("Esc は前面から順に、キューのメニュー → キューのパネル → 集中モードの順で閉じる", async ({
+  page,
+}) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await playFirstWork(page);
+  await openFocusFromBar(page);
+
+  const viewport = page.viewportSize()!;
+  await page.mouse.move(viewport.width / 2, viewport.height / 2);
+  await page.locator(".mle-focus__minicontrols [data-queue-entry]").click();
+  const panel = page.locator("[data-queue-panel]:not([inert])");
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveCSS("transform", "none");
+  await panel.locator(".mle-queue__head").getByRole("button", { name: "その他の操作" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await expect(focusMode(page)).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(focusMode(page)).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(focusMode(page)).toHaveCount(0);
+
+  assertNoErrors(tracker);
+});
+
 test("ダイアログがあるあいだの Esc はダイアログだけを閉じ、Space で再生も切り替わらない", async ({
   page,
 }) => {
