@@ -1,6 +1,7 @@
 import type {
   ItemRef,
   Playlist,
+  PlaylistContents,
   PlaylistCreateResult,
   PlaylistDetail,
   PlaylistItemsAddResult,
@@ -19,7 +20,8 @@ import type { ItemPlacementError } from "../core/playlistOrder.ts";
 export interface PlaylistAdapter {
   /** position の昇順。非表示のものも含む */
   listPlaylists(): Promise<Playlist[]>;
-  getPlaylist(id: string): Promise<PlaylistDetail | null>;
+  /** 項目ごとに作品・トラックの事実を付けて返す。作品は1回のまとめ読みで引く */
+  getPlaylist(id: string): Promise<PlaylistContents | null>;
   /** ID を採番して末尾に作る。入った項目があれば lastAddedAt は now */
   createPlaylist(
     name: string,

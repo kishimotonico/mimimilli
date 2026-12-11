@@ -2,9 +2,12 @@ import { inArray } from "drizzle-orm";
 import type { ItemRef } from "@mimimilli/shared";
 import type { PlaylistAdapter } from "../../adapter/playlist.ts";
 import { keepFoundRefs } from "../../core/playlistOrder.ts";
+import { toPlaylistContents } from "../../core/playlistContents.ts";
 import { tracks, works } from "./catalogSchema.ts";
 import type { Db } from "./db.ts";
 import type { PlaylistRepository } from "./playlistRepository.ts";
+import type { WorkQueryRepository } from "./workQueryRepository.ts";
+import { readWorksFromCatalog } from "./workRefresh.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 
 /** 参照ごとに、catalog に作品の行（トラックの参照はその作品のトラックの行）があるか。status は問わない */
@@ -42,15 +45,21 @@ function itemRefsInCatalog(db: Db, refs: readonly ItemRef[]): boolean[] {
 
 export function createPlaylistMethods(deps: {
   db: Db;
+  query: WorkQueryRepository;
   playlists: PlaylistRepository;
+  requireRoot: () => string;
 }): PlaylistAdapter {
-  const { db, playlists } = deps;
+  const { db, query, playlists, requireRoot } = deps;
   return {
     async listPlaylists() {
       return playlists.list();
     },
     async getPlaylist(id) {
-      return playlists.get(id);
+      const detail = playlists.get(id);
+      if (!detail) return null;
+      return toPlaylistContents(detail, (workIds) =>
+        readWorksFromCatalog(query, workIds, requireRoot(), "playlist"),
+      );
     },
     async createPlaylist(name, refs, now) {
       const found = keepFoundRefs(refs, itemRefsInCatalog(db, refs));

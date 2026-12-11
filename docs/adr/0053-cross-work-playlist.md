@@ -74,6 +74,7 @@ playlist_items
 type Playlist = { id; name; position; pinned; hidden; createdAt; lastAddedAt: string | null };
 type PlaylistItem = { id; ref: ItemRef; addedAt };
 type PlaylistSnapshot = Playlist & { items: PlaylistItem[] };
+type PlaylistContents = Playlist & { items: PlaylistItemView[] }; // GET /playlists/:id。PlaylistItem に state・work・trackCount・durationSec・track が付く
 type RemovedPlaylistItem = { id; ref: ItemRef; addedAt; before: itemId | null };
 ```
 
@@ -95,8 +96,12 @@ type RemovedPlaylistItem = { id; ref: ItemRef; addedAt; before: itemId | null };
 - 項目の並べ替えは、全件の ID の列ではなく「この項目たちを、この項目の前へ」にする。ユーザーはタブを複数開いて使うので、別のタブで足した項目を古い一覧で上書きして消さないため。足す・外すも項目 ID を相手にするので、版の突き合わせは要らず、後から書いたほうが勝つ
 - 作る・足すときは、catalog に無い作品・トラックを server が弾いて `skippedCount` で返す。同じものを重ねて足すのは止めない
 - 取り消しは足す口を通さず、2つの restore で戻す。catalog を確かめず、日時と項目 ID ごと戻すので、灰色の項目も元どおり戻る。戻す口に件数の上限は持たない
-- `GET /playlists/:id` は、項目ごとに作品の事実（題・カバーの版・状態）と、作品まるごとならトラック数と合計の長さ、トラックなら題・番号・長さを返す。たどれないものは null にし、missing・トラック無し・作品無しを区別できるようにする。中身は展開と同じ規則で、server の中で `toWorkExpansion` を使って組む
-- 作品 ID の集合から variants・tracks・probe をまとめて引く読み方を作り、`GET /playlists/:id` と展開（`POST /works/expansion`）の両方がそれを使う。プレイリストで数百作品を一度に展開するので、作品の数だけ詳細を組み立てる読み方をやめる
+- `GET /playlists/:id` は `PlaylistContents`（`Playlist` と、項目ごとに事実を付けた `items`）を返す。項目は `{ id, ref, addedAt, state, work, trackCount, durationSec, track }`
+  - `state` は1つの値で、たどれない理由を表す: `ok`、`work_missing`（作品のファイルが見つかりません）、`work_error`（作品のメタデータを読み込めません）、`track_missing`（作品にそのトラックがありません）、`unknown_work`（catalog に作品が無い。「不明な作品」）。優先は作品の側から。キューのパネルの理由と同じ文言を client が当てる
+  - `work` は題・サークル名・カバーの版で、`unknown_work` のときだけ null。たどれない行も、分かる限りの事実は返す
+  - 作品まるごとの項目は、既定の構成の `trackCount` と合計の `durationSec`（全トラックの長さが分かるときだけ。分からなければ null）。トラックの項目は `track`（題と構成の中の番号。見つからなければ null）とそのトラックの `durationSec`
+  - 中身は展開と同じ規則で、server の中で `toWorkExpansion` を使って組む。保存値が読めない作品は `unknown_work` にする
+- 作品 ID の集合から variants・tracks・probe をまとめて引く読み方（`WorkReader`）を1つ置き、`GET /playlists/:id` と展開（`POST /works/expansion`）の両方がそれを使う。問い合わせは作品の数によらず、作品900件ごとに詳細・タグ・構成・probe の各1回。プレイリストで数百作品を一度に展開するので、作品の数だけ詳細を組み立てる読み方をやめる
 - ページ分けはしない。画面の行は client で仮想化する
 - フィクスチャアダプタにも同じ振る舞いを持たせる
 

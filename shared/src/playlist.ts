@@ -36,7 +36,51 @@ export const playlistItemSchema = z.object({
 });
 export type PlaylistItem = z.infer<typeof playlistItemSchema>;
 
+/** GET /playlists/:id の項目の状態。たどれないものは理由を1つの値で返し、灰色の行にする */
+export const playlistItemStateSchema = z.enum([
+  "ok",
+  /** 作品のファイルが見つかりません */
+  "work_missing",
+  /** 作品のメタデータを読み込めません */
+  "work_error",
+  /** 作品にそのトラックがありません */
+  "track_missing",
+  /** catalog に作品がありません（不明な作品） */
+  "unknown_work",
+]);
+export type PlaylistItemState = z.infer<typeof playlistItemStateSchema>;
+
+/**
+ * GET /playlists/:id の項目。表示と再生に要る事実を読むときに catalog から引く。
+ * - work: 作品の題・サークル・カバーの版。unknown_work のときだけ null
+ * - 作品まるごとの項目: trackCount と durationSec は既定の構成のもの（長さは全トラックが分かるときだけ。分からなければ null）。track は null
+ * - トラックの項目: track にトラックの題と構成の中の番号（そのトラックが見つからなければ null）。durationSec はそのトラックの長さ。trackCount は null
+ */
+export const playlistItemViewSchema = z.object({
+  id: playlistItemIdSchema,
+  ref: itemRefSchema,
+  addedAt: storedDateTimeSchema,
+  state: playlistItemStateSchema,
+  work: z
+    .object({
+      title: z.string(),
+      circleName: z.string().nullable(),
+      coverVersion: z.string().nullable(),
+    })
+    .nullable(),
+  trackCount: z.number().int().nonnegative().nullable(),
+  durationSec: z.number().finite().positive().nullable(),
+  track: z.object({ title: z.string(), number: z.number().int().positive() }).nullable(),
+});
+export type PlaylistItemView = z.infer<typeof playlistItemViewSchema>;
+
 /** GET /playlists/:id。項目は並びの順 */
+export const playlistContentsSchema = playlistSchema.extend({
+  items: z.array(playlistItemViewSchema),
+});
+export type PlaylistContents = z.infer<typeof playlistContentsSchema>;
+
+/** 保存している行と項目の参照。作る・戻すの応答 */
 export const playlistDetailSchema = playlistSchema.extend({
   items: z.array(playlistItemSchema),
 });

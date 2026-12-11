@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type {
   ItemRef,
   Playlist,
+  PlaylistContents,
   PlaylistCreateResult,
   PlaylistDetail,
   PlaylistItemsAddResult,
@@ -44,10 +45,19 @@ async function list(harness: ContractHarness): Promise<Playlist[]> {
   return body;
 }
 
-async function detail(harness: ContractHarness, id: string): Promise<PlaylistDetail> {
-  const { status, body } = await harness.json<PlaylistDetail>(`/api/playlists/${id}`);
+async function detail(harness: ContractHarness, id: string): Promise<PlaylistContents> {
+  const { status, body } = await harness.json<PlaylistContents>(`/api/playlists/${id}`);
   assert.equal(status, 200);
   return body;
+}
+
+/** 事実を外した、保存している行と項目の参照 */
+async function stored(harness: ContractHarness, id: string): Promise<PlaylistDetail> {
+  const { items, ...row } = await detail(harness, id);
+  return {
+    ...row,
+    items: items.map(({ id: itemId, ref, addedAt }) => ({ id: itemId, ref, addedAt })),
+  };
 }
 
 async function add(
@@ -101,7 +111,7 @@ contract(
       [workRef(harness, "a"), track, workRef(harness, "a")],
     );
     assert.equal(new Set(filled.playlist.items.map((item) => item.id)).size, 3);
-    assert.deepEqual(await detail(harness, filled.playlist.id), filled.playlist);
+    assert.deepEqual(await stored(harness, filled.playlist.id), filled.playlist);
 
     const skippedAll = await create(harness, "全部弾く", [{ kind: "work", workId: MISSING_ID }]);
     assert.equal(skippedAll.skippedCount, 1);
@@ -153,7 +163,7 @@ contract(
     assert.equal(restored.status, 201);
     const { items: _items, ...row } = snapshot;
     assert.deepEqual(restored.body, { ...row, items: snapshot.items });
-    assert.deepEqual(await detail(harness, target.playlist.id), restored.body);
+    assert.deepEqual(await stored(harness, target.playlist.id), restored.body);
     assert.deepEqual(
       (await list(harness)).map((playlist) => [playlist.id, playlist.position]),
       [
@@ -528,4 +538,69 @@ withMissing("missing の作品は足せて項目が残り、missing の一括登
     (await detail(harness, playlist.id)).items.map((item) => item.ref),
     [workRef(harness, "a")],
   );
+});
+
+const withFacts = defineContract({
+  works: [
+    { key: "a", title: "あ", cover: true, tags: ["サークル/ほげ"] },
+    { key: "m", title: "え", missing: true },
+  ],
+});
+
+withFacts("GET は項目ごとに作品・トラックの事実と1つの状態を返す", async (harness) => {
+  const track = await trackRef(harness, "a");
+  assert.equal(track.kind, "track");
+  const { body: work } = await harness.json<Work>(`/api/works/${harness.workId("a")}`);
+  const trackFacts = work.variants[0]!.tracks[0]!;
+  const refs: ItemRef[] = [
+    workRef(harness, "a"),
+    track,
+    { kind: "track", workId: harness.workId("a"), trackId: MISSING_ID },
+    workRef(harness, "m"),
+    { kind: "track", workId: harness.workId("m"), trackId: MISSING_ID },
+    { kind: "work", workId: MISSING_ID },
+  ];
+  const created = await create(harness, "事実", refs.slice(0, 2));
+  const snapshot = {
+    ...created.playlist,
+    items: refs.map((ref) => ({
+      id: crypto.randomUUID(),
+      ref,
+      addedAt: created.playlist.createdAt,
+    })),
+  };
+  const deleted = await harness.send("DELETE", `/api/playlists/${created.playlist.id}`);
+  assert.equal(deleted.status, 200);
+  assert.equal((await harness.send("POST", "/api/playlists/restore", snapshot)).status, 201);
+
+  const { items } = await detail(harness, created.playlist.id);
+  assert.deepEqual(
+    items.map((item) => item.state),
+    ["ok", "ok", "track_missing", "work_missing", "work_missing", "unknown_work"],
+  );
+  const facts = { title: "あ", circleName: "ほげ", coverVersion: work.cover?.version ?? null };
+  assert.equal(typeof facts.coverVersion, "string");
+  assert.deepEqual(items[0]!.work, facts);
+  assert.equal(items[0]!.trackCount, work.variants[0]!.tracks.length);
+  assert.equal(items[0]!.durationSec, work.totalDurationSec);
+  assert.equal(items[0]!.track, null);
+  assert.deepEqual(items[1]!.work, facts);
+  assert.deepEqual(items[1]!.track, { title: trackFacts.title, number: 1 });
+  assert.equal(items[1]!.durationSec, trackFacts.durationSec);
+  assert.equal(items[1]!.trackCount, null);
+  assert.equal(items[2]!.work?.title, "あ");
+  assert.equal(items[2]!.track, null);
+  assert.equal(items[3]!.work?.title, "え");
+  assert.equal(items[3]!.work?.coverVersion, null);
+  assert.equal(items[4]!.work?.title, "え");
+  assert.deepEqual(items[5], {
+    id: items[5]!.id,
+    ref: refs[5],
+    addedAt: created.playlist.createdAt,
+    state: "unknown_work",
+    work: null,
+    trackCount: null,
+    durationSec: null,
+    track: null,
+  });
 });

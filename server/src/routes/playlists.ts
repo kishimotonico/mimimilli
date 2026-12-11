@@ -3,7 +3,7 @@
 //   POST   /playlists                     作成（項目は catalog で確かめる）
 //   POST   /playlists/restore             削除の取り消し（DELETE の応答をそのまま戻す）
 //   PUT    /playlists/order               全件の順序を置き換える
-//   GET    /playlists/:id                 保存している事実と項目の列
+//   GET    /playlists/:id                 項目の列と、項目ごとの作品・トラックの事実
 //   PATCH  /playlists/:id                 名前・ピン留め・非表示
 //   DELETE /playlists/:id                 削除。消したものを返す
 //   POST   /playlists/:id/items           足す（before の前へ。catalog で確かめる）

@@ -1,18 +1,26 @@
 import {
   toWorkExpansion,
   type ExpansionSource,
+  type Work,
   type WorkExpansion,
   type WorkExpansionRequest,
 } from "@mimimilli/shared";
 
-/** 同じ作品は1回だけ読む */
+/** 展開とプレイリストの表示に要る、作品の読み出し結果 */
+export type ReadableWork = ExpansionSource & Pick<Work, "tags">;
+
+/**
+ * 作品 ID の集合から、読めた作品をまとめて引く。読めなかった ID（catalog に無い・保存値が読めない）は結果に入れない。
+ * 問い合わせの数は作品の数に比例させない
+ */
+export type WorkReader = (workIds: readonly string[]) => ReadonlyMap<string, ReadableWork>;
+
 export function expandRequestedWorks(
   requests: WorkExpansionRequest["works"],
-  readWork: (workId: string) => ExpansionSource | null,
+  readWorks: WorkReader,
 ): WorkExpansion[] {
-  const works = new Map<string, ExpansionSource | null>();
+  const works = readWorks([...new Set(requests.map((request) => request.workId))]);
   return requests.map(({ workId, variant }) => {
-    if (!works.has(workId)) works.set(workId, readWork(workId));
     const work = works.get(workId);
     return work ? toWorkExpansion(work, variant) : { workId, found: false };
   });

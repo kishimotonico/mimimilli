@@ -128,7 +128,12 @@ export function createRealAdapter(
   });
   const tagPrefixMethods = createTagPrefixMethods({ query, user });
   const smartFolderMethods = createSmartFolderMethods({ user });
-  const playlistMethods = createPlaylistMethods({ db, playlists: user.playlists });
+  const playlistMethods = createPlaylistMethods({
+    db,
+    query,
+    playlists: user.playlists,
+    requireRoot,
+  });
 
   return {
     ...settingsScanMethods,

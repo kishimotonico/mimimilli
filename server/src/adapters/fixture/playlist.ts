@@ -10,7 +10,8 @@ import {
   removeItems,
   restoreItems,
 } from "../../core/playlistOrder.ts";
-import { buildFullWorkFromState } from "./playback.ts";
+import { toPlaylistContents } from "../../core/playlistContents.ts";
+import { buildFullWorkFromState, readFixtureWorks } from "./playback.ts";
 import type { FixtureState } from "./state.ts";
 
 /** real と同じく、catalog にある作品（データ不整合で一覧から除いたものも含む）とそのトラックを見る。status は問わない */
@@ -77,7 +78,7 @@ export function createPlaylistMethods(state: FixtureState): PlaylistAdapter {
 
     async getPlaylist(id) {
       const row = find(id);
-      return row ? detail(row) : null;
+      return row ? toPlaylistContents(detail(row), readFixtureWorks(state)) : null;
     },
 
     async createPlaylist(name, refs, now) {

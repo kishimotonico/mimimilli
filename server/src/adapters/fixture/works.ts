@@ -57,7 +57,12 @@ import {
   queryWorksByCondition,
 } from "../../core/conditionQuery.ts";
 import { toWorksPage } from "../../core/worksQuery.ts";
-import { buildFullWorkFromState, checkWorkPlacement, fixtureRelativePath } from "./playback.ts";
+import {
+  buildFullWorkFromState,
+  checkWorkPlacement,
+  fixtureRelativePath,
+  readFixtureWorks,
+} from "./playback.ts";
 import { normalizeFsPath } from "./fsResolve.ts";
 import { metaPathOfTarget } from "./identityConflictPaths.ts";
 import {
@@ -262,10 +267,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
     },
 
     async expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
-      return expandRequestedWorks(requests, (workId) => {
-        const work = state.works.find((candidate) => candidate.id === workId);
-        return work ? buildFullWorkFromState(state, work) : null;
-      });
+      return expandRequestedWorks(requests, readFixtureWorks(state));
     },
 
     async prepareWorkPlayback(id: string): Promise<Work | null> {

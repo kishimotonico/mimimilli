@@ -72,6 +72,7 @@ import {
   parseStoredWorkRow,
   PersistentDataError,
   type RawVariantRow,
+  type SummaryLoadSkip,
   toWorkListItem,
   toWorkSummary,
   type WorkDetailParts,
@@ -121,10 +122,24 @@ export class WorkQueryRepository {
   }
 
   private variantsForWork(workId: string): RawVariantRow[] {
+    return this.variantsForWorks([workId]).get(workId) ?? [];
+  }
+
+  /** 作品ごとの構成とトラック。問い合わせは作品900件につき1回 */
+  private variantsForWorks(workIds: readonly string[]): Map<string, RawVariantRow[]> {
+    const byWork = new Map<string, RawVariantRow[]>();
+    for (const ids of chunk([...workIds], SQLITE_IN_CHUNK_SIZE)) {
+      for (const [workId, variants] of this.variantRowsOf(ids)) byWork.set(workId, variants);
+    }
+    return byWork;
+  }
+
+  private variantRowsOf(workIds: string[]): Map<string, RawVariantRow[]> {
     const rows = this.db.sqlite
       .query(
         `
           SELECT
+            variants.work_id AS workId,
             variants.id AS variantId,
             variants.name AS variantName,
             variants.position AS variantPosition,
@@ -138,12 +153,13 @@ export class WorkQueryRepository {
           LEFT JOIN main.tracks AS tracks
             ON tracks.work_id = variants.work_id
            AND tracks.variant_id = variants.id
-          WHERE variants.work_id = ?
-          ORDER BY variants.position ASC, variants.id COLLATE BINARY ASC,
+          WHERE variants.work_id IN (${inClausePlaceholders(workIds.length)})
+          ORDER BY variants.work_id ASC, variants.position ASC, variants.id COLLATE BINARY ASC,
                    tracks.position ASC, tracks.id COLLATE BINARY ASC
         `,
       )
-      .all(workId) as Array<{
+      .all(...workIds) as Array<{
+      workId: string;
       variantId: string;
       variantName: string;
       variantPosition: number;
@@ -154,9 +170,11 @@ export class WorkQueryRepository {
       trackEnd: number | null;
       trackPosition: number | null;
     }>;
-    const variantsById = new Map<string, RawVariantRow>();
+    const byWork = new Map<string, RawVariantRow[]>();
+    const variantsByKey = new Map<string, RawVariantRow>();
     for (const row of rows) {
-      let variant = variantsById.get(row.variantId);
+      const key = `${row.workId}\n${row.variantId}`;
+      let variant = variantsByKey.get(key);
       if (!variant) {
         variant = {
           id: row.variantId,
@@ -164,7 +182,10 @@ export class WorkQueryRepository {
           position: row.variantPosition,
           tracks: [],
         };
-        variantsById.set(row.variantId, variant);
+        variantsByKey.set(key, variant);
+        const list = byWork.get(row.workId);
+        if (list) list.push(variant);
+        else byWork.set(row.workId, [variant]);
       }
       if (
         row.trackId !== null &&
@@ -182,7 +203,7 @@ export class WorkQueryRepository {
         });
       }
     }
-    return [...variantsById.values()];
+    return byWork;
   }
 
   fetchWorkDetail(id: string): WorkDetailParts | null {
@@ -192,6 +213,38 @@ export class WorkQueryRepository {
       row: parseStoredWorkDetailRow(raw, this.tagMap([id]).get(id) ?? []),
       rawVariants: this.variantsForWork(id),
     };
+  }
+
+  /**
+   * 作品の詳細をまとめて引く。問い合わせは作品900件につき行・タグ・構成で3回。
+   * catalog に無い ID は結果に入れず、保存値が読めない作品は skipped へ回す
+   */
+  fetchWorkDetails(ids: readonly string[]): {
+    details: Map<string, WorkDetailParts>;
+    skipped: SummaryLoadSkip[];
+  } {
+    const details = new Map<string, WorkDetailParts>();
+    const skipped: SummaryLoadSkip[] = [];
+    for (const idChunk of chunk([...new Set(ids)], SQLITE_IN_CHUNK_SIZE)) {
+      const rows = this.db.sqlite
+        .query(`${WORK_DETAIL_SELECT} WHERE works.id IN (${inClausePlaceholders(idChunk.length)})`)
+        .all(...idChunk);
+      const tags = this.tagMap(idChunk);
+      const variants = this.variantsForWorks(idChunk);
+      for (const raw of rows) {
+        const id = workRowIdOf(raw);
+        try {
+          details.set(id, {
+            row: parseStoredWorkDetailRow(raw, tags.get(id) ?? []),
+            rawVariants: variants.get(id) ?? [],
+          });
+        } catch (error) {
+          if (!(error instanceof PersistentDataError)) throw error;
+          skipped.push({ workId: id, reason: error.message });
+        }
+      }
+    }
+    return { details, skipped };
   }
 
   /** エクスポート用。全作品の要約を作る。診断・タグ prefix 候補・スキャン完了は専用の軽いクエリを使う */
