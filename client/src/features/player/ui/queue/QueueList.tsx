@@ -214,7 +214,7 @@ function QueueHeading({
       onKeyDown={(event) => onKeyDown(event, index)}
       onClick={(event) => {
         if (isFromPortaledLayer(event) || (event.target as Element).closest("button")) return;
-        onToggle(heading.key);
+        onToggle(heading.collapseKey);
       }}
     >
       <span className="mle-queue__tri" aria-hidden>
@@ -418,7 +418,7 @@ export default function QueueList({
   })();
 
   const activate = (item: QueueListItem) => {
-    if (item.kind === "heading") onToggleHeading(item.key);
+    if (item.kind === "heading") onToggleHeading(item.collapseKey);
     else if (!views.get(item.entry.id)?.unplayable) playback.jumpTo(item.entry.id);
   };
 

@@ -8,7 +8,8 @@
   position: fixed;
   inset: 0;
   z-index: 34;
-  overflow: hidden;
+  /* hidden だとスクロール要求（クリック前の scrollIntoView・focus）で中身がずれ、開いたばかりのメニューが閉じる */
+  overflow: clip;
   cursor: pointer;
 }
 .mle-focus:focus {

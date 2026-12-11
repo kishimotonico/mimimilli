@@ -256,7 +256,6 @@ test("Esc は前面から順に、キューのメニュー → キューのパ�
   await page.locator(".mle-focus__minicontrols [data-queue-entry]").click();
   const panel = page.locator("[data-queue-panel]:not([inert])");
   await expect(panel).toBeVisible();
-  await expect(panel).toHaveCSS("transform", "none");
   await panel.locator(".mle-queue__head").getByRole("button", { name: "その他の操作" }).click();
   await expect(page.getByRole("menu")).toBeVisible();
 

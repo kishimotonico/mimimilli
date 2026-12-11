@@ -44,6 +44,7 @@ export function useQueuePanelDismiss(
     if (!active || !panel) return;
     let pressedOutside = false;
     const untrack = trackDismissableElement(panel, {
+      type: "drawer",
       onDismiss: () => closeRef.current(),
       onEscapeKeyDown: (event) => {
         if (event.defaultPrevented || event.repeat || hasDialogLayer()) event.preventDefault();

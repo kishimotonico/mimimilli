@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "jotai";
-import { usePlaybackService } from "../../entities/player/model/PlaybackServiceProvider";
+import { usePlaybackLifecycle } from "../../entities/player/model/PlaybackServiceProvider";
 import { activeModalAtom } from "../../shared/model/activeModalAtom";
 import { navigateAtom } from "../../entities/navigation/model/appRouteStore";
 import { createInitialAppRoute } from "../../entities/navigation/model/appRoute";
@@ -18,7 +18,7 @@ import {
 export function useRootReconfigurationController(): RootReconfigurationController {
   const queryClient = useQueryClient();
   const store = useStore();
-  const playback = usePlaybackService();
+  const playback = usePlaybackLifecycle();
 
   return useMemo(
     () =>

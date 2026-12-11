@@ -17,7 +17,7 @@ export const queuePanelAtom = atom<QueuePanelState>({
 
 export const queuePanelOpenAtom = atom((get) => get(queuePanelAtom).open);
 
-/** 閉じた見出しの鍵（HeadingRun.key）。タブの中でだけ覚える。キューから消えたまとまりの鍵は bindPlayerAtoms が外す */
+/** 閉じた見出しの鍵（HeadingRun.collapseKey）。タブの中でだけ覚える。キューから消えたまとまりの鍵は bindPlayerAtoms が外す */
 export const queueCollapsedAtom = atom<ReadonlySet<string>>(new Set<string>());
 
 /** 押してもパネルを閉じない場所が名乗る印（プレイヤーのバー・ポップアップ・集中モードのミニ操作） */

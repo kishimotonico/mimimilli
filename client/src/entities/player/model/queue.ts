@@ -146,8 +146,13 @@ export function moveEntries(
 }
 
 export interface HeadingRun {
-  /** 見出しの開閉を覚える鍵。作品まるごとは groupId、単独のトラックは workId、ファイルはフォルダー */
-  key: string;
+  /** 一覧の識別子。先頭の項目 ID */
+  id: EntryId;
+  /**
+   * 見出しの開閉を覚える鍵。まとまりに作品まるごとの項目があれば、その最初の項目の groupId
+   * （割り込みで分かれた同じ groupId の見出しは一緒に畳む）。無ければ先頭の項目 ID
+   */
+  collapseKey: string;
   /** file の連続は null */
   workId: string | null;
   /** file の連続のフォルダー（root 直下は ""）。作品のトラックは null */
@@ -160,22 +165,30 @@ export function folderOf(path: WorkspacePath): string {
   return slash < 0 ? "" : path.slice(0, slash);
 }
 
-function headingKeyOf(entry: QueueEntry): string {
-  if (entry.kind === "file") return `folder:${folderOf(entry.path)}`;
-  return entry.whole ? `whole:${entry.whole.groupId}` : `work:${entry.workId}`;
+function collapseKeyOf(members: readonly QueueEntry[]): string {
+  for (const entry of members) {
+    if (entry.kind === "track" && entry.whole) return `whole:${entry.whole.groupId}`;
+  }
+  return `entry:${members[0]!.id}`;
 }
 
 /** 一覧の見出しの単位。同じ作品のトラック（または同じフォルダーのファイル）が続くところを1つにまとめる */
 export function headingRuns(entries: readonly QueueEntry[]): HeadingRun[] {
-  const runs: HeadingRun[] = [];
+  const groups: { workId: string | null; folder: string | null; members: QueueEntry[] }[] = [];
   for (const entry of entries) {
     const workId = entry.kind === "track" ? entry.workId : null;
     const folder = entry.kind === "file" ? folderOf(entry.path) : null;
-    const last = runs[runs.length - 1];
-    if (last && last.workId === workId && last.folder === folder) last.entryIds.push(entry.id);
-    else runs.push({ key: headingKeyOf(entry), workId, folder, entryIds: [entry.id] });
+    const last = groups[groups.length - 1];
+    if (last && last.workId === workId && last.folder === folder) last.members.push(entry);
+    else groups.push({ workId, folder, members: [entry] });
   }
-  return runs;
+  return groups.map(({ workId, folder, members }) => ({
+    id: members[0]!.id,
+    collapseKey: collapseKeyOf(members),
+    workId,
+    folder,
+    entryIds: members.map((entry) => entry.id),
+  }));
 }
 
 /** キューにあるまとまりの鍵だけを残す */
@@ -184,7 +197,7 @@ export function pruneHeadingKeys(
   entries: readonly QueueEntry[],
 ): ReadonlySet<string> {
   if (keys.size === 0) return keys;
-  const live = new Set(headingRuns(entries).map((run) => run.key));
+  const live = new Set(headingRuns(entries).map((run) => run.collapseKey));
   const kept = new Set([...keys].filter((key) => live.has(key)));
   return kept.size === keys.size ? keys : kept;
 }

@@ -109,20 +109,31 @@ describe("並べ替え", () => {
       { ...fileEntry("c"), path: workspacePath("other/c") },
     ];
     expect(headingRuns(interrupted)).toEqual([
-      { key: "whole:g1", workId: "work-1", folder: null, entryIds: ["w1t0"] },
-      { key: "work:work-2", workId: "work-2", folder: null, entryIds: ["s2t0"] },
-      { key: "whole:g1", workId: "work-1", folder: null, entryIds: ["w1t1", "w1t2"] },
-      { key: "folder:dir", workId: null, folder: "dir", entryIds: ["f-a", "f-b"] },
-      { key: "folder:other", workId: null, folder: "other", entryIds: ["f-c"] },
+      { id: "w1t0", collapseKey: "whole:g1", workId: "work-1", folder: null, entryIds: ["w1t0"] },
+      { id: "s2t0", collapseKey: "entry:s2t0", workId: "work-2", folder: null, entryIds: ["s2t0"] },
+      {
+        id: "w1t1",
+        collapseKey: "whole:g1",
+        workId: "work-1",
+        folder: null,
+        entryIds: ["w1t1", "w1t2"],
+      },
+      {
+        id: "f-a",
+        collapseKey: "entry:f-a",
+        workId: null,
+        folder: "dir",
+        entryIds: ["f-a", "f-b"],
+      },
+      { id: "f-c", collapseKey: "entry:f-c", workId: null, folder: "other", entryIds: ["f-c"] },
     ]);
   });
 
-  it("見出しの鍵は、先頭の項目を外しても変わらず、消えたまとまりの鍵は外れる", () => {
+  it("消えたまとまりの鍵は外れる", () => {
     const entries = wholeEntries(1, 3);
     const [first] = headingRuns(entries);
-    expect(headingRuns(entries.slice(1))[0]!.key).toBe(first!.key);
-    const keys = new Set([first!.key, "whole:gone"]);
-    expect(pruneHeadingKeys(keys, entries)).toEqual(new Set([first!.key]));
+    const keys = new Set([first!.collapseKey, "whole:gone"]);
+    expect(pruneHeadingKeys(keys, entries)).toEqual(new Set([first!.collapseKey]));
     expect(pruneHeadingKeys(keys, [])).toEqual(new Set());
   });
 });

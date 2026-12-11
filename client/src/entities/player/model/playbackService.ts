@@ -75,8 +75,6 @@ export interface PlaybackControls {
   togglePlay: () => void;
   /** キューを空にする。取得待ちの追加は捨てる */
   stop: () => void;
-  /** root の再設定用。stop に加え、「前のキューに戻す」の控えも捨てる */
-  reset: () => void;
   next: () => void;
   previous: () => void;
   seek: (positionSec: number) => void;
@@ -90,12 +88,18 @@ export interface PlaybackControls {
   clearAb: () => void;
   retry: () => void;
   dismissError: () => void;
+}
+
+/** root の再設定の配線（app 層）だけが使う操作 */
+export interface PlaybackLifecycle {
+  /** stop に加え、「前のキューに戻す」の控えも捨てる */
+  reset: () => void;
   /** 今の位置を続きからとして書き、それまでの記録が届くのを待つ */
   flushRecords: () => Promise<void>;
 }
 
 /** 組み立て（app/model/appPlayback.ts）が持つ全体。状態の購読・復元・記録の聞き手の登録・破棄は画面へ渡さない */
-export interface PlaybackService extends PlaybackControls {
+export interface PlaybackService extends PlaybackControls, PlaybackLifecycle {
   getState: () => PlaybackState;
   subscribe: (listener: PlaybackStateListener) => () => void;
   getSettings: () => PlaybackSettings;

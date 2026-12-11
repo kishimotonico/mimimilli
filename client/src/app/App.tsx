@@ -7,7 +7,7 @@ import { useState, useCallback, useEffect } from "react";
 import { MotionConfig } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
-import { usePlaybackService } from "../entities/player/model/PlaybackServiceProvider";
+import { usePlaybackLifecycle } from "../entities/player/model/PlaybackServiceProvider";
 import PlayerRuntime from "../features/player/ui/PlayerRuntime";
 import ReconfigurationReadyEffect from "./ReconfigurationReadyEffect";
 import ReconfigurationEntryEffect from "./ReconfigurationEntryEffect";
@@ -41,7 +41,7 @@ import { openPathInFilesAtom } from "../entities/file-system/model/navigationAto
 import { openWorkPageAtom } from "../entities/work/model/navigationActions";
 
 export default function App() {
-  const playback = usePlaybackService();
+  const playback = usePlaybackLifecycle();
   const queryClient = useQueryClient();
   const openPathInFiles = useSetAtom(openPathInFilesAtom);
   const openWorkPage = useSetAtom(openWorkPageAtom);

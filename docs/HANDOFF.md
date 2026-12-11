@@ -164,7 +164,7 @@ smokeテストの注意:
 - `atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。位置だけの更新では差し替えない）と、そこからの派生（`playingWorkIdAtom`・`playingTrackIdAtom` ほか）
   - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
-- `PlaybackServiceProvider.tsx`: React から画面向けの操作 `PlaybackControls`（`playbackService.ts`）を取る `usePlaybackService()`。状態の購読・復元・作品の変更・flush・記録の聞き手の登録・破棄を足した `PlaybackService` 全体は、組み立て（`app/model/appPlayback.ts`）と、聞き手・写しの関数だけが持つ
+- `PlaybackServiceProvider.tsx`: React から画面向けの操作 `PlaybackControls`（`playbackService.ts`）を取る `usePlaybackService()`（`reset`・`flushRecords` は root 再設定の配線だけが使う `usePlaybackLifecycle()`）。状態の購読・復元・作品の変更・flush・記録の聞き手の登録・破棄を足した `PlaybackService` 全体は、組み立て（`app/model/appPlayback.ts`）と、聞き手・写しの関数だけが持つ
 - `usePlayWork.ts`: 作品を鳴らし始める画面の入口（`playWork` / `resumeWork` / `playTrack` / `enqueueWorks` / `enqueueTrack`）。どれも `enqueue` の要求を組むだけで、鳴らせない作品の再生は頼まない。入れられなかった作品があれば「N件の作品を入れられませんでした」、展開が通信で失敗したら再生か追加かで分けたトーストを出す（root 再設定中のエラーは除く）
 - `playerPlaybackPrefs.ts`: 音量・再生速度・左右の入れ替えを、サービスの設定の購読口から localStorage に保存する
 - `audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended/ready（メタデータ読み込みと初回シーク後）コールバック。終端由来の pause は通知せず ended に一本化する

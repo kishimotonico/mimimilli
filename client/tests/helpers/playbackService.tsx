@@ -13,7 +13,6 @@ import { DEFAULT_PLAYBACK_SETTINGS } from "../../src/entities/player/model/playb
 import { PlaybackServiceProvider } from "../../src/entities/player/model/PlaybackServiceProvider";
 import {
   createPlaybackService,
-  type PlaybackControls,
   type PlaybackService,
   type PlaybackServiceDeps,
 } from "../../src/entities/player/model/playbackService";
@@ -167,7 +166,7 @@ export function TestPlaybackProvider({
   service,
   children,
 }: {
-  service?: PlaybackControls;
+  service?: PlaybackService;
   children?: ReactNode;
 }) {
   const [fallback] = useState(() => createTestPlaybackService().service);
