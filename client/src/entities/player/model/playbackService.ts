@@ -18,7 +18,9 @@ import { trackRowTarget, type EntryId, type Queue, type RepeatMode } from "./que
 import {
   buildEntries,
   expansionRequests,
+  NothingEnqueuedError,
   type BuiltEntries,
+  type EnqueueResult,
   type QueueRequest,
 } from "./queueRequest";
 
@@ -60,10 +62,11 @@ export interface PlaybackService {
   /**
    * キューへ入れる唯一の入口。作品は展開の API でまとめて展開し、頼んだ順に入れる（取得の速さに関わらない）。
    * 置き換えは、取得待ちの追加を捨ててから鳴らす。1作品の置き換えでトラックから始めるとき、今のまとまりに
-   * そのトラックがあればそこへ移る。準備は状態機械が行う。展開に失敗したら reject する
+   * そのトラックがあればそこへ移る。準備は状態機械が行う。入れられない作品は飛ばして数を返す。
+   * 1つも入らなければ reject し、置き換えでも今のキューを保つ
    */
-  enqueue: (request: QueueRequest) => Promise<void>;
-  /** 取得待ちの置き換えは捨てる */
+  enqueue: (request: QueueRequest) => Promise<EnqueueResult>;
+  /** 取得待ちの置き換えは捨て、その取得も止める */
   jumpTo: (entryId: EntryId) => void;
   move: (entryIds: readonly EntryId[], beforeId: EntryId | null) => void;
   /** キューの中の項目を「次に再生」の位置へ動かす */
@@ -262,19 +265,33 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
   /** 置き換えを頼むたび・移動したときに進める。取得待ちの置き換えはこれが変わったら捨てる */
   let replaceEpoch = 0;
   const pendingFetches = new Set<AbortController>();
+  const replaceFetches = new Set<AbortController>();
+
+  function abortAll(controllers: Set<AbortController>) {
+    for (const controller of controllers) controller.abort();
+    controllers.clear();
+  }
+
+  /** 取得待ちの置き換えを捨て、その取得も止める */
+  function cancelPendingReplace() {
+    replaceEpoch += 1;
+    abortAll(replaceFetches);
+  }
 
   /** 取得待ちの追加と置き換えを捨て、裏の取得も止める */
   function discardPending() {
     queueEpoch += 1;
-    replaceEpoch += 1;
+    cancelPendingReplace();
     enqueueChain = Promise.resolve();
-    for (const controller of pendingFetches) controller.abort();
-    pendingFetches.clear();
+    abortAll(pendingFetches);
   }
 
-  async function expandChunk(works: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
+  async function expandChunk(
+    works: WorkExpansionRequest["works"],
+    owners: readonly Set<AbortController>[],
+  ): Promise<WorkExpansion[]> {
     const controller = new AbortController();
-    pendingFetches.add(controller);
+    for (const owner of owners) owner.add(controller);
     const timer = setTimeout(
       () => controller.abort(new Error("作品の展開がタイムアウトしました")),
       deps.expansionTimeoutMs ?? EXPANSION_TIMEOUT_MS,
@@ -290,36 +307,46 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       ]);
     } finally {
       clearTimeout(timer);
-      pendingFetches.delete(controller);
+      for (const owner of owners) owner.delete(controller);
     }
   }
 
-  async function expand(request: QueueRequest): Promise<BuiltEntries> {
+  /** 上限ごとに分けて同時に頼む。失敗した分の作品は null にし、全部失敗したら reject する */
+  async function expand(
+    request: QueueRequest,
+    owners: readonly Set<AbortController>[],
+  ): Promise<BuiltEntries> {
     const requests = expansionRequests(request);
     const chunks: WorkExpansionRequest["works"][] = [];
     for (let at = 0; at < requests.length; at += WORK_EXPANSION_MAX_WORKS) {
       chunks.push(requests.slice(at, at + WORK_EXPANSION_MAX_WORKS));
     }
-    const expansions = (await Promise.all(chunks.map(expandChunk))).flat();
+    const results = await Promise.allSettled(chunks.map((chunk) => expandChunk(chunk, owners)));
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure && results.every((result) => result.status === "rejected")) throw failure.reason;
+    const expansions = results.flatMap((result, index) =>
+      result.status === "fulfilled" ? result.value : chunks[index]!.map(() => null),
+    );
     return buildEntries(request, expansions, deps.newId);
   }
 
-  function apply(request: QueueRequest, built: BuiltEntries) {
+  function apply(request: QueueRequest, built: BuiltEntries): EnqueueResult {
     const { place } = request;
+    if (built.entries.length === 0) {
+      if (built.skipped > 0) throw new NothingEnqueuedError(built.skipped);
+      return { skipped: 0 };
+    }
     if (place.kind === "insert") {
       dispatch({ type: "insert", entries: built.entries, at: place.at });
-      return;
+    } else if (built.cursorId !== null) {
+      dispatch({
+        type: "replace",
+        entries: built.entries,
+        cursorId: built.cursorId,
+        positionSec: built.positionSec,
+      });
     }
-    if (built.cursorId === null) {
-      if (built.missing) throw new Error("作品が見つかりません");
-      return;
-    }
-    dispatch({
-      type: "replace",
-      entries: built.entries,
-      cursorId: built.cursorId,
-      positionSec: built.positionSec,
-    });
+    return { skipped: built.skipped };
   }
 
   /** 1作品をトラックから始める置き換えで、今のまとまりにそのトラックがあればその項目 */
@@ -330,31 +357,36 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     return trackRowTarget(state.queue, items.works[0]!.workId, place.start.trackId);
   }
 
-  function enqueue(request: QueueRequest): Promise<void> {
-    if (destroyed) return Promise.resolve();
+  function enqueue(request: QueueRequest): Promise<EnqueueResult> {
+    const discarded: EnqueueResult = { skipped: 0 };
+    if (destroyed) return Promise.resolve(discarded);
     const replacing = request.place.kind === "replace";
     const row = rowInCurrentGroup(request);
     if (row !== null) {
-      replaceEpoch += 1;
+      cancelPendingReplace();
       dispatch({ type: "jump", entryId: row });
-      return Promise.resolve();
+      return Promise.resolve(discarded);
     }
     if (replacing) discardPending();
     const epochs = { queue: queueEpoch, replace: replaceEpoch };
     const isCurrent = () =>
       !destroyed && epochs.queue === queueEpoch && (!replacing || epochs.replace === replaceEpoch);
-    const settled = expand(request).then(
+    const owners = replacing ? [pendingFetches, replaceFetches] : [pendingFetches];
+    const settled = expand(request, owners).then(
       (built) => ({ ok: true as const, built }),
       (error: unknown) => ({ ok: false as const, error }),
     );
     const run = enqueueChain
       .then(() => settled)
       .then((result) => {
-        if (!isCurrent()) return;
+        if (!isCurrent()) return discarded;
         if (!result.ok) throw result.error;
-        apply(request, result.built);
+        return apply(request, result.built);
       });
-    enqueueChain = run.catch(() => {});
+    enqueueChain = run.then(
+      () => {},
+      () => {},
+    );
     return run;
   }
 
@@ -373,7 +405,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     workChanged: (workId) => dispatch({ type: "workChanged", workId }),
     enqueue,
     jumpTo(entryId) {
-      replaceEpoch += 1;
+      cancelPendingReplace();
       dispatch({ type: "jump", entryId });
     },
     move: (entryIds, beforeId) => dispatch({ type: "move", entryIds, beforeId }),

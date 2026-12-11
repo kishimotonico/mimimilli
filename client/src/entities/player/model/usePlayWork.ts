@@ -5,12 +5,14 @@ import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
 import type { InsertAt } from "./playbackIO";
 import { usePlaybackService } from "./PlaybackServiceProvider";
-import type { QueueRequest } from "./queueRequest";
+import { NothingEnqueuedError, type QueueRequest } from "./queueRequest";
 
 export interface PlayableWork {
   id: string;
   status: Work["status"];
 }
+
+const skippedMessage = (skipped: number) => `${skipped}件の作品を入れられませんでした`;
 
 /** 画面からキューへ入れる入口。どれも service.enqueue を通し、失敗したらトーストで知らせる */
 export function usePlayWork() {
@@ -19,14 +21,23 @@ export function usePlayWork() {
 
   const enqueue = useCallback(
     (request: QueueRequest) =>
-      service.enqueue(request).catch((error: unknown) => {
-        if (isRootReconfiguringError(error)) return;
-        const fallback =
-          request.place.kind === "replace"
-            ? "作品の再生に失敗しました"
-            : "キューへの追加に失敗しました";
-        toast.error(apiErrorMessage(error, fallback));
-      }),
+      service.enqueue(request).then(
+        ({ skipped }) => {
+          if (skipped > 0) toast.error(skippedMessage(skipped));
+        },
+        (error: unknown) => {
+          if (isRootReconfiguringError(error)) return;
+          if (error instanceof NothingEnqueuedError) {
+            toast.error(skippedMessage(error.skipped));
+            return;
+          }
+          const fallback =
+            request.place.kind === "replace"
+              ? "作品の再生に失敗しました"
+              : "キューへの追加に失敗しました";
+          toast.error(apiErrorMessage(error, fallback));
+        },
+      ),
     [service, toast],
   );
 
@@ -63,10 +74,9 @@ export function usePlayWork() {
   );
   const enqueueWorks = useCallback(
     async (works: readonly PlayableWork[], at: InsertAt) => {
-      const playable = works.filter((work) => work.status === "ok");
-      if (playable.length === 0) return;
+      if (works.length === 0) return;
       await enqueue({
-        items: { kind: "works", works: playable.map((work) => ({ workId: work.id })) },
+        items: { kind: "works", works: works.map((work) => ({ workId: work.id })) },
         place: { kind: "insert", at },
       });
     },

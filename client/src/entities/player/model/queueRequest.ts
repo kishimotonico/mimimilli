@@ -77,31 +77,46 @@ export function expansionRequests(request: QueueRequest): WorkExpansionRequest["
   }
 }
 
+/** enqueue の結果。skipped は入れられなかった作品の数 */
+export interface EnqueueResult {
+  skipped: number;
+}
+
+/** 頼んだ作品を1つも入れられなかった */
+export class NothingEnqueuedError extends Error {
+  constructor(readonly skipped: number) {
+    super(`${skipped}件の作品を入れられませんでした`);
+    this.name = "NothingEnqueuedError";
+  }
+}
+
 export interface BuiltEntries {
   entries: QueueEntry[];
   /** 置き換えで始める項目 */
   cursorId: EntryId | null;
   positionSec: number;
-  /** 登録されていない作品があった */
-  missing: boolean;
+  /** 入れられなかった作品の数（取得の失敗・登録なし・鳴らせない・構成やトラックが無い） */
+  skipped: number;
 }
 
-/** 展開の結果（expansionRequests と同じ順）から項目を組む。再生できない作品は入れない */
+/**
+ * 展開の結果（expansionRequests と同じ順。null は取得に失敗した作品）から項目を組む。
+ * 入れられない作品は飛ばして数える
+ */
 export function buildEntries(
   request: QueueRequest,
-  expansions: readonly WorkExpansion[],
+  expansions: readonly (WorkExpansion | null)[],
   newId: () => EntryId,
 ): BuiltEntries {
   const { items } = request;
   const start = startOf(request);
-  const missing = expansions.some((expansion) => !expansion.found);
-  const playable = (expansion: WorkExpansion | undefined) =>
+  const playable = (expansion: WorkExpansion | null | undefined) =>
     expansion?.found && expansion.status === "ok" ? expansion : null;
   switch (items.kind) {
     case "files": {
       const entries = fileEntries(items.files, newId);
       const index = start.kind === "file" ? start.index : 0;
-      return { entries, cursorId: entries[index]?.id ?? null, positionSec: 0, missing };
+      return { entries, cursorId: entries[index]?.id ?? null, positionSec: 0, skipped: 0 };
     }
     case "track": {
       const expansion = playable(expansions[0]);
@@ -110,27 +125,30 @@ export function buildEntries(
         entries: entry ? [entry] : [],
         cursorId: entry?.id ?? null,
         positionSec: 0,
-        missing,
+        skipped: entry ? 0 : 1,
       };
     }
     case "works": {
       const entries: QueueEntry[] = [];
       let cursorId: EntryId | null = null;
       let positionSec = 0;
+      let skipped = 0;
       expansions.forEach((candidate, index) => {
         const expansion = playable(candidate);
-        if (!expansion) return;
-        const plan = planWholeWork(expansion, index === 0 ? start : HEAD, {
-          groupId: newId(),
-          newId,
-        });
+        const plan = expansion
+          ? planWholeWork(expansion, index === 0 ? start : HEAD, { groupId: newId(), newId })
+          : null;
+        if (!plan || plan.entries.length === 0) {
+          skipped += 1;
+          return;
+        }
         if (index === 0 && plan.cursorId !== null) {
           cursorId = plan.cursorId;
           positionSec = plan.positionSec;
         }
         entries.push(...plan.entries);
       });
-      return { entries, cursorId: cursorId ?? entries[0]?.id ?? null, positionSec, missing };
+      return { entries, cursorId: cursorId ?? entries[0]?.id ?? null, positionSec, skipped };
     }
   }
 }

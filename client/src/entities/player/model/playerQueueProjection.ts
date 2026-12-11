@@ -11,6 +11,8 @@ export interface PlayerQueueState {
   cursorId: EntryId | null;
   /** 準備の結果から再生できないと分かった行と、その理由 */
   unplayable: ReadonlyMap<EntryId, UnplayableReason>;
+  /** 控えに長さが無く、準備の結果から長さが分かった行 */
+  preparedDurations: ReadonlyMap<EntryId, number>;
   canRestorePrevious: boolean;
 }
 
@@ -18,6 +20,7 @@ export const PLAYER_QUEUE_INITIAL: PlayerQueueState = {
   entries: [],
   cursorId: null,
   unplayable: new Map(),
+  preparedDurations: new Map(),
   canRestorePrevious: false,
 };
 
@@ -32,16 +35,23 @@ export function unplayableReason(
   return preparation?.status === "unavailable" ? preparation.cause : "missingTrack";
 }
 
-function unplayableOf(
-  entries: readonly QueueEntry[],
-  preparations: Preparations,
-): ReadonlyMap<EntryId, UnplayableReason> {
+function rowFactsOf(entries: readonly QueueEntry[], preparations: Preparations) {
   const unplayable = new Map<EntryId, UnplayableReason>();
+  const preparedDurations = new Map<EntryId, number>();
   for (const entry of entries) {
-    const reason = unplayableReason(entry, preparations);
-    if (reason !== null) unplayable.set(entry.id, reason);
+    if (entry.kind !== "track") continue;
+    const resolution = resolveEntry(entry, preparations);
+    if (resolution.kind === "unplayable") {
+      unplayable.set(entry.id, unplayableReason(entry, preparations) ?? "missingTrack");
+    } else if (
+      resolution.kind === "ready" &&
+      entry.label.durationSec === null &&
+      resolution.track.media.durationSec !== null
+    ) {
+      preparedDurations.set(entry.id, resolution.track.media.durationSec);
+    }
   }
-  return unplayable;
+  return { unplayable, preparedDurations };
 }
 
 export type PlayerQueueProjection = (
@@ -49,39 +59,44 @@ export type PlayerQueueProjection = (
   previous: PlayerQueueState,
 ) => PlayerQueueState;
 
-function sameReasons(
-  a: ReadonlyMap<EntryId, UnplayableReason>,
-  b: ReadonlyMap<EntryId, UnplayableReason>,
-): boolean {
+function sameMap<V>(a: ReadonlyMap<EntryId, V>, b: ReadonlyMap<EntryId, V>): boolean {
   if (a.size !== b.size) return false;
-  for (const [id, reason] of a) if (b.get(id) !== reason) return false;
+  for (const [id, value] of a) if (b.get(id) !== value) return false;
   return true;
 }
 
 /**
  * 写し手を作る。前回と同じ意味なら previous をそのまま返す。
- * 再生できない行は、列か準備の結果が変わったときだけ数え直し、中身が同じなら前の Map を使う
+ * 行ごとの事実は、列か準備の結果が変わったときだけ数え直し、中身が同じなら前の Map を使う
  */
 export function createPlayerQueueProjection(): PlayerQueueProjection {
   let last: {
     entries: readonly QueueEntry[];
     preparations: Preparations;
     unplayable: ReadonlyMap<EntryId, UnplayableReason>;
+    preparedDurations: ReadonlyMap<EntryId, number>;
   } | null = null;
   return (state, previous) => {
     const { entries } = state.queue;
     const preparations = state.preparations.works;
     if (last?.entries !== entries || last.preparations !== preparations) {
-      const computed = unplayableOf(entries, preparations);
-      const unplayable = sameReasons(computed, previous.unplayable)
-        ? previous.unplayable
-        : computed;
-      last = { entries, preparations, unplayable };
+      const computed = rowFactsOf(entries, preparations);
+      last = {
+        entries,
+        preparations,
+        unplayable: sameMap(computed.unplayable, previous.unplayable)
+          ? previous.unplayable
+          : computed.unplayable,
+        preparedDurations: sameMap(computed.preparedDurations, previous.preparedDurations)
+          ? previous.preparedDurations
+          : computed.preparedDurations,
+      };
     }
     const next: PlayerQueueState = {
       entries,
       cursorId: state.queue.cursorId,
       unplayable: last.unplayable,
+      preparedDurations: last.preparedDurations,
       canRestorePrevious: state.previousQueue !== null,
     };
     const keys = Object.keys(next) as (keyof PlayerQueueState)[];

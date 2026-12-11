@@ -10,11 +10,14 @@ export interface QueueEntryView {
   unplayable: UnplayableReason | null;
 }
 
-/** 番号・長さは項目の控えから。題は詳細キャッシュにあればそちらへ差し替える */
+/**
+ * 番号・長さは項目の控えから。長さが控えに無ければ準備の結果で補う。
+ * 題は詳細キャッシュにあればそちらへ差し替える
+ */
 export function queueEntryView(
   entry: QueueEntry,
   cached: CachedTitles | null,
-  unplayable: UnplayableReason | null,
+  row: { unplayable: UnplayableReason | null; preparedDurationSec: number | null },
 ): QueueEntryView {
   if (entry.kind === "file") {
     return { title: entry.label.title, number: null, durationSec: null, unplayable: null };
@@ -22,8 +25,8 @@ export function queueEntryView(
   return {
     title: cached?.tracks.get(entry.trackId) ?? entry.label.title,
     number: entry.label.number,
-    durationSec: entry.label.durationSec,
-    unplayable,
+    durationSec: entry.label.durationSec ?? row.preparedDurationSec,
+    unplayable: row.unplayable,
   };
 }
 

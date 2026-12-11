@@ -79,9 +79,10 @@ export function describeEntry(queryClient: QueryClient): DescribeEntry {
       title: now.trackTitle,
       artist: now.circleName ?? "",
       album: now.workTitle,
-      artwork: now.work?.cover
-        ? [{ src: getCoverImageUrl(now.work.id, now.work.cover.version, ARTWORK_WIDTH) }]
-        : [],
+      artwork:
+        now.coverVersion === null || now.workId === null
+          ? []
+          : [{ src: getCoverImageUrl(now.workId, now.coverVersion, ARTWORK_WIDTH) }],
     };
   };
 }

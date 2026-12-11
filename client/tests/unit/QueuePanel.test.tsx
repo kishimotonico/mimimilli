@@ -19,6 +19,7 @@ describe("キューの一覧", () => {
       entries: wholeEntries(1, 3),
       cursorId: "w1t0",
       unplayable: new Map(),
+      preparedDurations: new Map(),
       canRestorePrevious: false,
     });
     store.set(queuePanelAtom, { open: true, focusCurrent: false, session: 1 });

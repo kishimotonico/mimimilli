@@ -10,6 +10,8 @@ export interface PlayingTrack {
   title: string;
   /** 項目の控え。ファイルは「ファイル」 */
   workTitle: string;
+  /** 項目の控えのカバーの版。ファイルは null */
+  coverVersion: string | null;
   /** 作品のトラックは作品フォルダーからの相対パス、ファイルはワークスペースのパス。読み込む前は null */
   file: string | null;
   canNext: boolean;

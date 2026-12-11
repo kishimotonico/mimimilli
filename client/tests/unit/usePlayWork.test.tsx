@@ -6,6 +6,7 @@ import { ApiRequestError } from "../../src/shared/api/http";
 import { toaster } from "../../src/shared/ui/toaster";
 import { buildWorkListItem } from "../helpers/builders";
 import { createTestPlaybackService, TestPlaybackProvider } from "../helpers/playbackService";
+import { queueWork } from "../helpers/playQueueFixtures";
 import { toastRequests } from "../helpers/toasts";
 
 function setup() {
@@ -45,12 +46,28 @@ describe("usePlayWork", () => {
     expect(toastRequests()).toEqual([]);
   });
 
-  it("鳴らせない作品は展開を頼まない", async () => {
+  it("鳴らせない作品の再生は展開を頼まない", async () => {
     const { playback, actions } = setup();
 
     await actions.resumeWork(buildWorkListItem({ id: "w1", status: "missing" }));
-    await actions.enqueueWorks([buildWorkListItem({ id: "w1", status: "missing" })], "end");
 
     expect(playback.expandWorks).not.toHaveBeenCalled();
+  });
+
+  it("入れられなかった作品があれば、その数をトーストで知らせる", async () => {
+    const { playback, actions } = setup();
+    playback.serve([queueWork(1, 1)]);
+    const items = ["work-1", "work-8", "work-9"].map((id) => buildWorkListItem({ id }));
+
+    await actions.enqueueWorks(items, "end");
+    expect(toastRequests().map((toast) => toast.message)).toEqual([
+      "2件の作品を入れられませんでした",
+    ]);
+    toaster.dismiss();
+
+    await actions.enqueueWorks(items.slice(1), "end");
+    expect(toastRequests().map((toast) => toast.message)).toEqual([
+      "2件の作品を入れられませんでした",
+    ]);
   });
 });

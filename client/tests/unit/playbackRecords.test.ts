@@ -131,6 +131,9 @@ describe("describeEntry", () => {
       album: "作品1",
       artwork: [],
     });
+    expect(describe(playingTrack("work-1", 1, { coverVersion: "3" })).artwork?.[0]?.src).toContain(
+      "/media/cover/work-1?v=3&w=512",
+    );
     expect(
       describe(
         playingTrack("work-1", 1, {

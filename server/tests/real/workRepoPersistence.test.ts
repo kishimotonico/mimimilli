@@ -6,7 +6,9 @@ import { openDb } from "../../src/adapters/real/db.ts";
 import { variants, works, tags } from "../../src/adapters/real/catalogSchema.ts";
 import { refreshIntegrity } from "../../src/adapters/real/catalogIntegrity.ts";
 import { PersistentDataError } from "../../src/adapters/real/workRowMapping.ts";
+import { expandWorksFromCatalog } from "../../src/adapters/real/workRefresh.ts";
 import {
+  TEST_LIBRARY_ROOT,
   upsertTestWork,
   makeWork,
   resolvedDuration,
@@ -125,6 +127,29 @@ test("root の配下にない作品の行は、getWork が不正データとし�
     () => getTestWork(db, work.id, "/another-root"),
     /works レコード "work-outside-root".*physical_path/,
   );
+});
+
+test("展開は保存値が読めない作品だけを登録なしで返し、ほかの作品は展開する", (t) => {
+  const scope = makeTestScope();
+  t.after(scope.cleanup);
+  const db = scope.own(openDb({ kind: "memory" }));
+  const { query, catalog, user } = createWorkRepos(db);
+  const good = sampleWork("work-expand-good");
+  const bad = sampleWork("work-expand-bad");
+  upsertTestWork(catalog, user, good);
+  upsertTestWork(catalog, user, bad);
+  db.catalog.delete(variants).where(eq(variants.workId, bad.id)).run();
+
+  const expansions = expandWorksFromCatalog(
+    query,
+    [
+      { workId: bad.id, variant: { kind: "default" } },
+      { workId: good.id, variant: { kind: "default" } },
+    ],
+    TEST_LIBRARY_ROOT,
+  );
+  assert.deepEqual(expansions[0], { workId: bad.id, found: false });
+  assert.equal(expansions[1]!.found, true);
 });
 
 test("VariantとTrackのIDはWorkごとに同じ値を使える", async (t) => {

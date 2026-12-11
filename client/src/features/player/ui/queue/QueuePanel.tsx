@@ -49,7 +49,7 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
   const playback = usePlaybackService();
   const { close } = useQueuePanelControls();
   const [collapsed, setCollapsed] = useAtom(queueCollapsedAtom);
-  const { entries, cursorId, unplayable } = queue;
+  const { entries, cursorId, unplayable, preparedDurations } = queue;
 
   const workIds = useMemo(
     () => [...new Set(entries.flatMap((entry) => (entry.kind === "track" ? [entry.workId] : [])))],
@@ -60,10 +60,16 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
     const map = new Map<EntryId, QueueEntryView>();
     for (const entry of entries) {
       const cached = entry.kind === "track" ? (titles.get(entry.workId) ?? null) : null;
-      map.set(entry.id, queueEntryView(entry, cached, unplayable.get(entry.id) ?? null));
+      map.set(
+        entry.id,
+        queueEntryView(entry, cached, {
+          unplayable: unplayable.get(entry.id) ?? null,
+          preparedDurationSec: preparedDurations.get(entry.id) ?? null,
+        }),
+      );
     }
     return map;
-  }, [entries, titles, unplayable]);
+  }, [entries, titles, unplayable, preparedDurations]);
   const items = useMemo(
     () => buildQueueList(entries, cursorId, collapsed),
     [entries, cursorId, collapsed],

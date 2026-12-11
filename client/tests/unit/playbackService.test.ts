@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WORK_EXPANSION_MAX_WORKS, type WorkExpansion } from "@mimimilli/shared";
+import { WORK_EXPANSION_MAX_WORKS, type Work, type WorkExpansion } from "@mimimilli/shared";
 import { ApiRequestError } from "../../src/shared/api/http";
 import type { PlaybackEvent } from "../../src/entities/player/model/playbackIO";
 import type { PlaybackState } from "../../src/entities/player/model/playbackState";
 import { createPlaybackRecorder } from "../../src/entities/player/model/playbackRecorder";
 import { currentEntry } from "../../src/entities/player/model/queue";
-import { playFilesRequest } from "../../src/entities/player/model/queueRequest";
+import {
+  NothingEnqueuedError,
+  playFilesRequest,
+} from "../../src/entities/player/model/queueRequest";
 import type { RecordWrite } from "../../src/entities/player/model/recordPolicy";
 import {
   createTestPlaybackService,
@@ -158,11 +161,35 @@ describe("再生サービス: 入口", () => {
     expect(() => playback.engine()).toThrow();
   });
 
-  it("登録されていない作品だけの置き換えは失敗を返す", async () => {
+  it.each([
+    ["登録されていない", () => [] as Work[]],
+    ["鳴らせない", () => [{ ...queueWork(9, 1), status: "missing" as const }]],
+  ])("%s作品の置き換えは、今のキューを保って失敗を返す", async (_label, served) => {
     const playback = createTestPlaybackService();
-    await expect(playback.service.enqueue(replaceRequest("work-9"))).rejects.toThrow(
-      "作品が見つかりません",
-    );
+    await startPlayback(playback, [queueWork(1, 1)]);
+    playback.serve(served());
+    const before = playback.service.getState().queue;
+
+    const result = playback.service.enqueue(replaceRequest("work-9"));
+
+    await expect(result).rejects.toBeInstanceOf(NothingEnqueuedError);
+    await expect(result).rejects.toMatchObject({ skipped: 1 });
+    expect(playback.service.getState().queue).toBe(before);
+  });
+
+  it("作品ページが古く、押したトラックが作品に無い置き換えも失敗を返す", async () => {
+    const playback = createTestPlaybackService();
+    playback.serve([queueWork(1, 2)]);
+
+    await expect(
+      playback.service.enqueue(
+        replaceRequest("work-1", {
+          kind: "track",
+          trackId: "00000000-0000-4000-8000-000000000000",
+        }),
+      ),
+    ).rejects.toBeInstanceOf(NothingEnqueuedError);
+    expect(playback.service.getState().queue.entries).toEqual([]);
   });
 
   it("同じまとまりを鳴らしている間のトラック行は、展開せずにそこへ移る", async () => {
@@ -212,8 +239,9 @@ describe("再生サービス: キューへ追加", () => {
     await startPlayback(playback, [queueWork(1, 1)]);
     playback.serve([queueWork(2, 2), queueWork(3, 1)]);
 
-    await playback.service.enqueue(insertRequest(["work-2", "work-9", "work-3"]));
+    const result = await playback.service.enqueue(insertRequest(["work-2", "work-3"]));
 
+    expect(result).toEqual({ skipped: 0 });
     expect(playback.expandWorks).toHaveBeenCalledTimes(2);
     expect(ids(playback)).toEqual([trackId(1, 0), trackId(2, 0), trackId(2, 1), trackId(3, 0)]);
     const added = playback.service.getState().queue.entries[1];
@@ -304,6 +332,62 @@ describe("再生サービス: キューへ追加", () => {
     slow.resolve();
     await Promise.all([first, second, third]);
     expect(ids(playback)).toEqual([trackId(1, 0), trackId(2, 0), trackId(3, 0), trackId(4, 0)]);
+  });
+
+  it("取れなかった作品は飛ばして残りを入れ、飛ばした数を返す。1つも入らなければ失敗を返す", async () => {
+    const playback = createTestPlaybackService();
+    await startPlayback(playback, [queueWork(1, 1)]);
+    playback.serve([queueWork(2, 1), { ...queueWork(3, 1), status: "error" }]);
+
+    const result = await playback.service.enqueue(insertRequest(["work-9", "work-2", "work-3"]));
+
+    expect(result).toEqual({ skipped: 2 });
+    expect(ids(playback)).toEqual([trackId(1, 0), trackId(2, 0)]);
+    await expect(
+      playback.service.enqueue(insertRequest(["work-9", "work-3"])),
+    ).rejects.toMatchObject({ skipped: 2 });
+    await expect(
+      playback.service.enqueue({
+        items: { kind: "track", workId: "work-2", trackId: trackId(9, 0) },
+        place: { kind: "insert", at: "end" },
+      }),
+    ).rejects.toMatchObject({ skipped: 1 });
+    expect(ids(playback)).toEqual([trackId(1, 0), trackId(2, 0)]);
+  });
+
+  it("分けて頼んだうち1つが失敗しても、届いた分を入れ、失敗した分を飛ばした数に入れる", async () => {
+    const playback = createTestPlaybackService();
+    const works = Array.from({ length: WORK_EXPANSION_MAX_WORKS + 1 }, (_, i) =>
+      queueWork(i + 1, 1),
+    );
+    playback.serve(works);
+    const library = new Map(works.map((work) => [work.id, work]));
+    playback.expandWorks.mockImplementation(async (chunk) => {
+      if (chunk.length === 1) throw new Error("boom");
+      return expansionsFrom(library, chunk);
+    });
+
+    const result = await playback.service.enqueue(insertRequest(works.map((work) => work.id)));
+
+    expect(result).toEqual({ skipped: 1 });
+    expect(playback.service.getState().queue.entries).toHaveLength(WORK_EXPANSION_MAX_WORKS);
+  });
+
+  it("移動すると、取得待ちの置き換えを捨てて取得も止める", async () => {
+    const playback = createTestPlaybackService();
+    await startPlayback(playback, [queueWork(1, 2)]);
+    const slow = deferred<void>();
+    gateExpansions(playback, { "work-2": slow.promise });
+    const pending = playback.service.enqueue(replaceRequest("work-2"));
+    await settle();
+    const signal = playback.expandWorks.mock.calls.at(-1)![1];
+
+    playback.service.jumpTo(playback.service.getState().queue.entries[1]!.id);
+    slow.resolve();
+    await pending;
+
+    expect(signal.aborted).toBe(true);
+    expect(ids(playback)).toEqual([trackId(1, 0), trackId(1, 1)]);
   });
 
   it("展開に失敗したら何も入れずに失敗を返す", async () => {

@@ -73,6 +73,7 @@ function playingTrackOf(index: 0 | 1) {
     trackId: track.id,
     title: track.title,
     workTitle: work.title,
+    coverVersion: null,
     file: track.file,
     canNext: true,
   };

@@ -32,6 +32,7 @@ export function playingTrackOf(state: PlaybackState): PlayingTrack | null {
         trackId: null,
         title: entry.label.title,
         workTitle: "ファイル",
+        coverVersion: null,
         file: entry.path,
         canNext,
       }
@@ -40,6 +41,7 @@ export function playingTrackOf(state: PlaybackState): PlayingTrack | null {
         trackId: entry.trackId,
         title: track?.title ?? entry.label.title,
         workTitle: entry.label.workTitle,
+        coverVersion: entry.label.coverVersion,
         file: track?.media.file ?? null,
         canNext,
       };
@@ -58,6 +60,7 @@ function samePlayingTrack(a: PlayingTrack | null, b: PlayingTrack | null): boole
     a.trackId === b.trackId &&
     a.title === b.title &&
     a.workTitle === b.workTitle &&
+    a.coverVersion === b.coverVersion &&
     a.file === b.file &&
     a.canNext === b.canNext
   );

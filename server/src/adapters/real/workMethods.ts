@@ -49,7 +49,6 @@ import {
 } from "../../errors.ts";
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
-import { expandRequestedWorks } from "../../core/workExpansion.ts";
 import { identityConflictMetaPath, identityConflictPathOf, resolveWithin } from "./paths.ts";
 import { Scanner } from "./scanner.ts";
 import { logDataIntegritySkips, toDataIntegrityWarning } from "./dataIntegrity.ts";
@@ -58,7 +57,7 @@ import { createEventLoopYielder } from "../../lib/eventLoopYield.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
-import { getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
+import { expandWorksFromCatalog, getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
 import { naturalCompare } from "./naturalCompare.ts";
 import { isPerFileFsError } from "../../lib/fsError.ts";
 import {
@@ -309,8 +308,7 @@ export function createWorkMethods(deps: {
     },
 
     async expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
-      const root = requireRoot();
-      return expandRequestedWorks(requests, (workId) => getWorkFromCatalog(query, workId, root));
+      return expandWorksFromCatalog(query, requests, requireRoot());
     },
 
     async prepareWorkPlayback(id: string): Promise<Work | null> {

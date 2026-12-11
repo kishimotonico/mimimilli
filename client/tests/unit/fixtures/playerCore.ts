@@ -22,6 +22,7 @@ export function playingTrack(
     trackId: `track-${n}`,
     title: `Track ${n}`,
     workTitle: workId,
+    coverVersion: null,
     file: `audio/track-${n}.wav`,
     canNext: true,
     ...overrides,

@@ -33,7 +33,10 @@ export function useCachedTitles(workIds: readonly string[]): ReadonlyMap<string,
   } | null>(null);
 
   const subscribe = useCallback(
-    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
+    (onChange: () => void) =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.query.queryKey[0] === WORK_QUERY_KEYS.detail(null)[0]) onChange();
+      }),
     [queryClient],
   );
   const getSnapshot = useCallback(() => {

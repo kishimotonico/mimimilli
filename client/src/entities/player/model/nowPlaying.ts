@@ -18,6 +18,8 @@ export interface NowPlaying {
   workTitle: string;
   trackTitle: string;
   circleName: string | null;
+  /** カバーの版。詳細キャッシュに無い間は項目の控え */
+  coverVersion: string | null;
   /** 詳細キャッシュに作品があるときだけ */
   work: Work | null;
   canNext: boolean;
@@ -37,6 +39,7 @@ export function selectNowPlaying(
       workTitle: playing.workTitle,
       trackTitle: playing.title,
       circleName: null,
+      coverVersion: null,
       work: null,
       canNext: playing.canNext,
     };
@@ -53,6 +56,7 @@ export function selectNowPlaying(
     workTitle: cached?.title ?? playing.workTitle,
     trackTitle: cachedTrack?.title ?? playing.title,
     circleName: cached ? getCircleName(cached) : null,
+    coverVersion: cached ? (cached.cover?.version ?? null) : playing.coverVersion,
     work: cached,
     canNext: playing.canNext,
   };

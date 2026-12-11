@@ -32,6 +32,7 @@ describe("projectPlayerCore", () => {
       trackId: trackId(1, 0),
       title: "w1-t0",
       workTitle: "作品1",
+      coverVersion: null,
       file: null,
       canNext: true,
     });

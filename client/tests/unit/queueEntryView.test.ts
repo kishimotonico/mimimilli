@@ -4,7 +4,12 @@ import {
   remainingSummary,
   type QueueEntryView,
 } from "../../src/features/player/model/queueEntryView";
-import { unplayableReason } from "../../src/entities/player/model/playerQueueProjection";
+import {
+  createPlayerQueueProjection,
+  PLAYER_QUEUE_INITIAL,
+  unplayableReason,
+} from "../../src/entities/player/model/playerQueueProjection";
+import { initialPlaybackState } from "../../src/entities/player/model/playbackState";
 import type { Preparations } from "../../src/entities/player/model/preparationLedger";
 import { fileEntry, queueWork, singleEntry, trackId } from "../helpers/playQueueFixtures";
 
@@ -15,18 +20,41 @@ describe("キューの行の表示", () => {
     const entry = singleEntry(1, 1);
     const cached = { work: "新しい作品", tracks: new Map([[trackId(1, 1), "新-w1-t1"]]) };
 
-    expect(queueEntryView(entry, cached, null)).toEqual({
+    const row = { unplayable: null, preparedDurationSec: 99 };
+
+    expect(queueEntryView(entry, cached, row)).toEqual({
       title: "新-w1-t1",
       number: 2,
       durationSec: 10,
       unplayable: null,
     });
-    expect(queueEntryView(entry, null, null)).toEqual({
+    expect(queueEntryView(entry, null, row)).toEqual({
       title: "w1-t1",
       number: 2,
       durationSec: 10,
       unplayable: null,
     });
+  });
+
+  it("控えに長さが無ければ、準備の結果から写した長さで補う", () => {
+    const unknown = {
+      ...singleEntry(1, 1),
+      label: { ...singleEntry(1, 1).label, durationSec: null },
+    };
+    const known = singleEntry(1, 2);
+    const projected = createPlayerQueueProjection()(
+      {
+        ...initialPlaybackState(),
+        queue: { entries: [unknown, known], cursorId: unknown.id, repeat: "off" },
+        preparations: { works: { [work.id]: { status: "ready", work } }, nextRequestId: 2 },
+      },
+      PLAYER_QUEUE_INITIAL,
+    );
+
+    expect([...projected.preparedDurations]).toEqual([[unknown.id, 10]]);
+    expect(
+      queueEntryView(unknown, null, { unplayable: null, preparedDurationSec: 10 }).durationSec,
+    ).toBe(10);
   });
 
   it("再生できない理由を、作品が無いときとトラックが無いときで分ける", () => {
