@@ -13,7 +13,11 @@ export const POSITION_WRITE_INTERVAL_MS = 5000;
 const index = z.number().int().min(0);
 
 /** 保存の形は作品の事実・まとまりの事実・行の3つ。行は作品とまとまりを番号で指す */
-const storedWorkSchema = z.object({ workTitle: z.string(), coverVersion: z.string().nullable() });
+const storedWorkSchema = z.object({
+  workId: z.string(),
+  workTitle: z.string(),
+  coverVersion: z.string().nullable(),
+});
 const storedGroupSchema = z.object({
   groupId: z.string(),
   startedFrom: z.enum(["head", "resume", "track"]),
@@ -22,7 +26,6 @@ const storedRowSchema = z.discriminatedUnion("kind", [
   z.object({
     id: z.string(),
     kind: z.literal("track"),
-    workId: z.string(),
     trackId: z.string(),
     work: index,
     group: index.nullable(),
@@ -75,8 +78,8 @@ export function encodeQueueList(
     const work = internIndex(
       works,
       workIndex,
-      JSON.stringify([label.workTitle, label.coverVersion]),
-      { workTitle: label.workTitle, coverVersion: label.coverVersion },
+      JSON.stringify([entry.workId, label.workTitle, label.coverVersion]),
+      { workId: entry.workId, workTitle: label.workTitle, coverVersion: label.coverVersion },
     );
     const group =
       whole === null
@@ -88,7 +91,6 @@ export function encodeQueueList(
     return {
       id: entry.id,
       kind: "track",
-      workId: entry.workId,
       trackId: entry.trackId,
       work,
       group,
@@ -115,7 +117,7 @@ export function decodeQueueList(stored: StoredList): QueueEntry[] | null {
     entries.push({
       id: row.id,
       kind: "track",
-      workId: row.workId,
+      workId: work.workId,
       trackId: row.trackId,
       whole:
         group === null
@@ -176,17 +178,28 @@ export function clearPlayQueue(storage: PlayQueueStorage = sessionStorage): void
   storage.removeItem(PLAY_QUEUE_POSITION_KEY);
 }
 
-/** 書けなかったら（容量超過など）列と位置の両方を消し、食い違ったまま残さない */
-function writeOrClear(storage: PlayQueueStorage, key: string, value: unknown): void {
-  try {
-    storage.setItem(key, JSON.stringify(value));
-  } catch {
-    clearPlayQueue(storage);
+let quotaReported = false;
+
+function reportWriteFailure(error: unknown): void {
+  const quota = error instanceof DOMException && error.name === "QuotaExceededError";
+  if (quota) {
+    if (quotaReported) return;
+    quotaReported = true;
   }
+  globalThis.reportError(error);
 }
 
+/** 列の書き込みに失敗したら（容量超過など）、古い列と新しい位置が食い違わないよう両キーを消す */
 export function savePlayQueueList(queue: Queue, storage: PlayQueueStorage = sessionStorage): void {
-  writeOrClear(storage, PLAY_QUEUE_LIST_KEY, encodeQueueList(queue.entries, queue.repeat));
+  try {
+    storage.setItem(
+      PLAY_QUEUE_LIST_KEY,
+      JSON.stringify(encodeQueueList(queue.entries, queue.repeat)),
+    );
+  } catch (error) {
+    clearPlayQueue(storage);
+    reportWriteFailure(error);
+  }
 }
 
 export function savePlayQueuePosition(
@@ -199,7 +212,15 @@ export function savePlayQueuePosition(
     storage.removeItem(PLAY_QUEUE_POSITION_KEY);
     return;
   }
-  writeOrClear(storage, PLAY_QUEUE_POSITION_KEY, { cursorId, positionSec, savedAt: now });
+  try {
+    storage.setItem(
+      PLAY_QUEUE_POSITION_KEY,
+      JSON.stringify({ cursorId, positionSec, savedAt: now }),
+    );
+  } catch (error) {
+    storage.removeItem(PLAY_QUEUE_POSITION_KEY);
+    reportWriteFailure(error);
+  }
 }
 
 /**

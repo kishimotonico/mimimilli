@@ -136,9 +136,10 @@ describe("保存の形", () => {
 
   it("同じ作品・同じまとまりの事実は1つにまとまり、行は番号で指す", () => {
     const stored = encodeQueueList(mixed(), "off");
-    expect(stored.works.map((work) => work.workTitle)).toEqual(["作品1", "作品2", "作品3"]);
+    expect(stored.works.map((work) => work.workId)).toEqual(["work-1", "work-2", "work-3"]);
     expect(stored.groups.map((group) => group.groupId)).toEqual(["g1", "g2", "g3"]);
     expect(JSON.stringify(stored.rows)).not.toContain("作品1");
+    expect(JSON.stringify(stored.rows)).not.toContain("work-1");
     expect(stored.rows.filter((row) => row.kind === "track" && row.work === 0)).toHaveLength(5);
   });
 
@@ -152,25 +153,72 @@ describe("保存の形", () => {
     expect(decodeQueueList(encodeQueueList(entries, "off"))).toEqual(entries);
   });
 
-  it("書き込みに失敗したら、列と位置の両方のキーを消す", () => {
-    const failing = (failKey: string) => {
+  it("全項目を埋めた行（カバーの版あり・長さ null）が往復で等しい", () => {
+    const entries: QueueEntry[] = [
+      {
+        id: "a",
+        kind: "track",
+        workId: "work-9",
+        trackId: "t-9",
+        whole: { groupId: "g9", final: true, startedFrom: "resume" },
+        label: {
+          title: "題",
+          workTitle: "作品9",
+          number: 3,
+          durationSec: null,
+          coverVersion: "cv",
+        },
+      },
+      {
+        id: "b",
+        kind: "track",
+        workId: "work-9",
+        trackId: "t-10",
+        whole: null,
+        label: {
+          title: "別",
+          workTitle: "作品9",
+          number: 4,
+          durationSec: 12.5,
+          coverVersion: "cv",
+        },
+      },
+    ];
+    expect(decodeQueueList(JSON.parse(JSON.stringify(encodeQueueList(entries, "off"))))).toEqual(
+      entries,
+    );
+  });
+
+  it("列の書き込みに失敗したら両キーを消し、位置の失敗では位置のキーだけを消す。知らせは容量超過なら1回", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failing = (failKey: string, error: unknown) => {
       const storage = memoryStorage();
       savePlayQueueList({ entries: wholeEntries(1, 1), cursorId: "w1t0", repeat: "off" }, storage);
       savePlayQueuePosition("w1t0", 1, 1, storage);
       const setItem = storage.setItem;
       storage.setItem = (key, value) => {
-        if (key === failKey) throw new DOMException("full", "QuotaExceededError");
+        if (key === failKey) throw error;
         setItem(key, value);
       };
       return storage;
     };
-    const listFails = failing(PLAY_QUEUE_LIST_KEY);
+    const quota = () => new DOMException("full", "QuotaExceededError");
+    const listFails = failing(PLAY_QUEUE_LIST_KEY, quota());
     savePlayQueueList({ entries: wholeEntries(1, 2), cursorId: "w1t0", repeat: "off" }, listFails);
     expect(listFails.data.size).toBe(0);
 
-    const positionFails = failing(PLAY_QUEUE_POSITION_KEY);
+    const positionFails = failing(PLAY_QUEUE_POSITION_KEY, quota());
     savePlayQueuePosition("w1t0", 2, 2, positionFails);
-    expect(positionFails.data.size).toBe(0);
+    expect([...positionFails.data.keys()]).toEqual([PLAY_QUEUE_LIST_KEY]);
+    expect(reportError).toHaveBeenCalledTimes(1);
+
+    const broken = new TypeError("broken");
+    const other = failing(PLAY_QUEUE_POSITION_KEY, broken);
+    savePlayQueuePosition("w1t0", 3, 3, other);
+    expect(reportError).toHaveBeenLastCalledWith(broken);
+    expect(reportError).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 });
 
