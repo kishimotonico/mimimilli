@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  transition,
-  type PlaybackCommand,
-  type PlaybackEvent,
-  type PlaybackInput,
-} from "../../src/entities/player/model/playbackMachine";
+import type {
+  PlaybackCommand,
+  PlaybackEvent,
+  PlaybackInput,
+} from "../../src/entities/player/model/playbackIO";
+import { transition } from "../../src/entities/player/model/playbackMachine";
 import {
   durationOf,
   errorOf,

@@ -7,7 +7,7 @@ import {
   toRelativeSec,
 } from "./entryResolution";
 import { candidatesFrom, decideMove, upcoming, type MoveDecision } from "./moveDecision";
-import type { EngineInput, TransportInput } from "./playbackMachine";
+import type { EngineInput, TransportInput } from "./playbackIO";
 import {
   applyMove,
   checkpoint,
@@ -21,12 +21,12 @@ import {
   type Effects,
   type MoveOptions,
 } from "./playbackMove";
-import { isAbRepeatEstablished } from "./playerCoreState";
 import {
   MAX_CONSECUTIVE_FAILURES,
   NO_AB,
   PREVIOUS_RESTART_THRESHOLD_SEC,
   durationOf,
+  isAbRepeatEstablished,
   isActive,
   isLoadedPhase,
   loadedOf,

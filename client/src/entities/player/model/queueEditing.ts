@@ -1,6 +1,6 @@
 import { resolveEntry } from "./entryResolution";
 import { candidatesFrom } from "./moveDecision";
-import type { QueueEditInput } from "./playbackMachine";
+import type { QueueEditInput } from "./playbackIO";
 import {
   checkpoint,
   moveTo,

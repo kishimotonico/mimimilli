@@ -1,5 +1,5 @@
 import type { Resume } from "@mimimilli/shared";
-import type { CheckpointReason, PlaybackEvent } from "./playbackMachine";
+import type { CheckpointReason, PlaybackEvent } from "./playbackIO";
 
 export type RecordWrite =
   | { type: "lastPlayed"; workId: string }

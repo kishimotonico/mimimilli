@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
 import { ApiRequestError } from "../../src/shared/api/http";
-import type { PlaybackEvent } from "../../src/entities/player/model/playbackMachine";
+import type { PlaybackEvent } from "../../src/entities/player/model/playbackIO";
 import type { PlaybackState } from "../../src/entities/player/model/playbackState";
 import { createPlaybackRecorder } from "../../src/entities/player/model/playbackRecorder";
 import { currentEntry } from "../../src/entities/player/model/queue";

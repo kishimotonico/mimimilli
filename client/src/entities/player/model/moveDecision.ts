@@ -45,6 +45,16 @@ export function decideMove(
   return { target: { kind: "none" }, skipped: [...candidates] };
 }
 
+/** 先回りで準備する作品。次に鳴らす項目が準備前ならその作品。通信エラーだった作品は頼み直さない */
+export function prefetchTarget(
+  upcoming: readonly QueueEntry[],
+  preparations: Preparations,
+): string | null {
+  const { target } = decideMove(upcoming, preparations, 0);
+  if (target.kind !== "await" || target.prepareWorkId === null) return null;
+  return preparations[target.prepareWorkId]?.status === "failed" ? null : target.prepareWorkId;
+}
+
 /** 現在の項目より後ろ。キューのリピートなら先頭へ回る */
 export function upcoming(queue: Queue): QueueEntry[] {
   return queue.cursorId === null

@@ -1,5 +1,5 @@
 import { ApiRequestError } from "../../../shared/api/http";
-import type { PlaybackEvent } from "./playbackMachine";
+import type { PlaybackEvent } from "./playbackIO";
 import { recordWrites, type RecordWrite } from "./recordPolicy";
 
 /** 1件の送信を待つ上限 */

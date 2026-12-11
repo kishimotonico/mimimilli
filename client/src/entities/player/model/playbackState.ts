@@ -1,9 +1,20 @@
 import type { AudioEngineError } from "../../../shared/model/audioEngineError";
 import { mediaDurationSec, resolveEntry, type LoadedTrack } from "./entryResolution";
-import type { AbRepeatRange } from "./playerCoreState";
 import { decideMove, upcoming } from "./moveDecision";
 import { EMPTY_LEDGER, type PreparationLedger } from "./preparationLedger";
 import { emptyQueue, findEntry, type EntryId, type Queue, type QueueEntry } from "./queue";
+
+export interface AbRepeatRange {
+  a: number | null;
+  b: number | null;
+}
+
+/** AB区間が実際に成立している（ループ発動条件）かを判定する。 */
+export function isAbRepeatEstablished(
+  abRepeat: AbRepeatRange,
+): abRepeat is { a: number; b: number } {
+  return abRepeat.a !== null && abRepeat.b !== null && abRepeat.a < abRepeat.b;
+}
 
 /** engine に読み込んだトラックと、engine から知らされた事実 */
 export interface Loaded {
@@ -124,7 +135,20 @@ export function isActive(phase: PlaybackPhase): boolean {
 }
 
 export function isLoadedPhase(phase: PlaybackPhase): phase is LoadedPhase {
-  return "loaded" in phase;
+  switch (phase.kind) {
+    case "loading":
+    case "playing":
+    case "paused":
+    case "ended":
+    case "engineFailed":
+      return true;
+    case "empty":
+    case "parked":
+    case "awaiting":
+    case "exhausted":
+    case "preparationFailed":
+      return false;
+  }
 }
 
 export function loadedOf(phase: PlaybackPhase): Loaded | null {
@@ -132,7 +156,7 @@ export function loadedOf(phase: PlaybackPhase): Loaded | null {
 }
 
 export function awaitingOf(phase: PlaybackPhase): Awaiting | null {
-  return "awaiting" in phase ? phase.awaiting : null;
+  return phase.kind === "awaiting" || phase.kind === "preparationFailed" ? phase.awaiting : null;
 }
 
 /** 今のトラックの長さ。読み込む前は準備済みの作品の記載から引く。未知は null */

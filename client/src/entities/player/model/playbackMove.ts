@@ -1,6 +1,6 @@
 import { reusesAsset, toAudioSec, type LoadedTrack } from "./entryResolution";
 import { candidatesFrom, decideMove, type MoveDecision } from "./moveDecision";
-import type { CheckpointReason, PlaybackCommand, PlaybackEvent } from "./playbackMachine";
+import type { CheckpointReason, PlaybackCommand, PlaybackEvent } from "./playbackIO";
 import {
   EMPTY_PHASE,
   NO_AB,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PlaybackEvent } from "../../src/entities/player/model/playbackMachine";
+import type { PlaybackEvent } from "../../src/entities/player/model/playbackIO";
 import { durationOf, statusOf } from "../../src/entities/player/model/playbackState";
 import {
   PLAY_QUEUE_LIST_KEY,

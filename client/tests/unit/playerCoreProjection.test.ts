@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { transition, type PlaybackInput } from "../../src/entities/player/model/playbackMachine";
+import type { PlaybackInput } from "../../src/entities/player/model/playbackIO";
+import { transition } from "../../src/entities/player/model/playbackMachine";
 import { DEFAULT_PLAYBACK_SETTINGS } from "../../src/entities/player/model/playbackSettings";
 import {
   initialPlaybackState,

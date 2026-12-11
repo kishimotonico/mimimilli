@@ -1,5 +1,4 @@
 import type { Work } from "@mimimilli/shared";
-import { resolveEntry } from "./entryResolution";
 import type { QueueEntry } from "./queue";
 
 /** 再生準備の結果のうち、鳴らすのに使う作品の事実 */
@@ -133,22 +132,6 @@ export function prunePreparations(
     Object.entries(ledger.works).filter(([workId]) => workIds.has(workId)),
   );
   return { ...ledger, works };
-}
-
-/** 先回りで準備する作品。次に鳴らす項目が準備前ならその作品。通信エラーだった作品は頼み直さない */
-export function prefetchTarget(
-  ledger: PreparationLedger,
-  upcoming: readonly QueueEntry[],
-): string | null {
-  for (const entry of upcoming) {
-    const resolution = resolveEntry(entry, ledger.works);
-    if (resolution.kind === "unplayable") continue;
-    if (resolution.kind !== "unprepared" || resolution.failed || entry.kind !== "track") {
-      return null;
-    }
-    return entry.workId;
-  }
-  return null;
 }
 
 export function isPreparing(ledger: PreparationLedger, workId: string): boolean {

@@ -1,19 +1,7 @@
-import type { PlaybackError, PlaybackStatus } from "./playbackState";
+import type { AbRepeatRange, PlaybackError, PlaybackStatus } from "./playbackState";
 import type { RepeatMode } from "./queue";
 
 export type { PlaybackStatus } from "./playbackState";
-
-export interface AbRepeatRange {
-  a: number | null;
-  b: number | null;
-}
-
-/** AB区間が実際に成立している（ループ発動条件）かを判定する。 */
-export function isAbRepeatEstablished(
-  abRepeat: AbRepeatRange,
-): abRepeat is { a: number; b: number } {
-  return abRepeat.a !== null && abRepeat.b !== null && abRepeat.a < abRepeat.b;
-}
 
 /** いま再生中の項目。作品のトラックなら workId・trackId を持つ。詳細キャッシュには依らない */
 export interface PlayingTrack {

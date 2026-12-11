@@ -1,13 +1,8 @@
 import type { Work, WorkspacePath } from "@mimimilli/shared";
 import type { AudioEngine, AudioEngineCallbacks } from "./audioEngine";
 import type { LoadedTrack } from "./entryResolution";
-import {
-  transition,
-  type EngineCommand,
-  type PlaybackCommand,
-  type PlaybackEvent,
-  type PlaybackInput,
-} from "./playbackMachine";
+import type { EngineCommand, PlaybackCommand, PlaybackEvent, PlaybackInput } from "./playbackIO";
+import { transition } from "./playbackMachine";
 import {
   createPlaybackSettingsStore,
   type PlaybackSettings,
