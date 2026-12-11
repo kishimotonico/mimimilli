@@ -1,15 +1,40 @@
-import type { Playlist, PlaylistDetail, PlaylistItem } from "@mimimilli/shared";
+import type { ItemRef, Playlist, PlaylistDetail, PlaylistItem } from "@mimimilli/shared";
 import type { PlaylistAdapter } from "../../adapter/playlist.ts";
 import {
   insertItems,
+  keepFoundRefs,
   moveItems,
   playlistFlags,
   playlistInsertion,
   playlistReorder,
   removeItems,
+  restoreItems,
 } from "../../core/playlistOrder.ts";
 import { buildFullWorkFromState } from "./playback.ts";
 import type { FixtureState } from "./state.ts";
+
+/** real と同じく、catalog にある作品（データ不整合で一覧から除いたものも含む）とそのトラックを見る。status は問わない */
+function itemRefsInCatalog(state: FixtureState, refs: readonly ItemRef[]): boolean[] {
+  const skipped = new Set(state.dataIntegrityWarning?.skippedWorkIds ?? []);
+  const trackIds = new Map<string, Set<string>>();
+  const tracksOf = (workId: string): Set<string> | null => {
+    const cached = trackIds.get(workId);
+    if (cached) return cached;
+    const record = state.works.find((work) => work.id === workId);
+    if (!record) return skipped.has(workId) ? new Set() : null;
+    const ids = new Set(
+      buildFullWorkFromState(state, record).variants.flatMap((variant) =>
+        variant.tracks.map((track) => track.id),
+      ),
+    );
+    trackIds.set(workId, ids);
+    return ids;
+  };
+  return refs.map((ref) => {
+    const tracks = tracksOf(ref.workId);
+    return tracks !== null && (ref.kind === "work" || tracks.has(ref.trackId));
+  });
+}
 
 export function createPlaylistMethods(state: FixtureState): PlaylistAdapter {
   const find = (id: string) => state.playlists.find((row) => row.id === id);
@@ -27,6 +52,23 @@ export function createPlaylistMethods(state: FixtureState): PlaylistAdapter {
       order.map((itemId) => byId.get(itemId)!),
     );
   };
+  const anyItemExists = (ids: readonly string[]) => {
+    const wanted = new Set(ids);
+    return [...state.playlistItems.values()].some((items) =>
+      items.some((item) => wanted.has(item.id)),
+    );
+  };
+  const insertRow = (row: Omit<Playlist, "position"> & { position: number | undefined }) => {
+    const { at, shift } = playlistInsertion(
+      state.playlists.map((existing) => existing.position),
+      row.position,
+    );
+    if (shift)
+      for (const existing of state.playlists) if (existing.position >= at) existing.position += 1;
+    const created = { ...row, position: at };
+    state.playlists.push(created);
+    return created;
+  };
 
   return {
     async listPlaylists() {
@@ -38,28 +80,34 @@ export function createPlaylistMethods(state: FixtureState): PlaylistAdapter {
       return row ? detail(row) : null;
     },
 
-    async createPlaylist(input) {
-      if (find(input.id)) return null;
-      const { at, shift } = playlistInsertion(
-        state.playlists.map((row) => row.position),
-        input.position,
-      );
-      if (shift) for (const row of state.playlists) if (row.position >= at) row.position += 1;
-      const row: Playlist = {
-        id: input.id,
-        name: input.name,
-        position: at,
-        pinned: input.pinned,
-        hidden: input.hidden,
-        createdAt: input.createdAt,
-        lastAddedAt: input.lastAddedAt,
-      };
-      state.playlists.push(row);
+    async createPlaylist(name, refs, now) {
+      const found = keepFoundRefs(refs, itemRefsInCatalog(state, refs));
+      const row = insertRow({
+        id: crypto.randomUUID(),
+        name,
+        position: undefined,
+        pinned: false,
+        hidden: false,
+        createdAt: now,
+        lastAddedAt: found.refs.length > 0 ? now : null,
+      });
       state.playlistItems.set(
-        input.id,
-        input.items.map((ref) => ({ id: crypto.randomUUID(), ref, addedAt: input.createdAt })),
+        row.id,
+        found.refs.map((ref) => ({ id: crypto.randomUUID(), ref, addedAt: now })),
       );
-      return detail(row);
+      return { playlist: detail(row), skippedCount: found.skippedCount };
+    },
+
+    async restorePlaylist(snapshot) {
+      if (find(snapshot.id)) return { error: "playlist_exists" };
+      if (anyItemExists(snapshot.items.map((item) => item.id))) return { error: "item_exists" };
+      const { items, ...fields } = snapshot;
+      const row = insertRow(fields);
+      state.playlistItems.set(
+        row.id,
+        items.map((item) => ({ ...item })),
+      );
+      return { ok: detail(row) };
     },
 
     async updatePlaylist(id, patch) {
@@ -87,22 +135,15 @@ export function createPlaylistMethods(state: FixtureState): PlaylistAdapter {
       const items = itemsOf(id);
       state.playlists = state.playlists.filter((candidate) => candidate.id !== id);
       state.playlistItems.delete(id);
-      return {
-        id: row.id,
-        name: row.name,
-        position: row.position,
-        pinned: row.pinned,
-        hidden: row.hidden,
-        lastAddedAt: row.lastAddedAt,
-        items: items.map((item) => item.ref),
-      };
+      return { ...row, items: items.map((item) => ({ ...item })) };
     },
 
     async addPlaylistItems(id, refs, before, now) {
       const row = find(id);
       if (!row) return { error: "playlist_not_found" };
+      const found = keepFoundRefs(refs, itemRefsInCatalog(state, refs));
       const items = itemsOf(id);
-      const added = refs.map((ref) => ({ id: crypto.randomUUID(), ref, addedAt: now }));
+      const added = found.refs.map((ref) => ({ id: crypto.randomUUID(), ref, addedAt: now }));
       const placed = insertItems(
         items.map((item) => item.id),
         added.map((item) => item.id),
@@ -111,7 +152,25 @@ export function createPlaylistMethods(state: FixtureState): PlaylistAdapter {
       if ("error" in placed) return placed;
       setItems(id, placed.order, [...items, ...added]);
       if (added.length > 0) row.lastAddedAt = now;
-      return { ok: { itemIds: added.map((item) => item.id) } };
+      return {
+        ok: { itemIds: added.map((item) => item.id), skippedCount: found.skippedCount },
+      };
+    },
+
+    async restorePlaylistItems(id, removed) {
+      if (!find(id)) return { error: "playlist_not_found" };
+      const items = itemsOf(id);
+      const placed = restoreItems(
+        items.map((item) => item.id),
+        removed,
+      );
+      if ("error" in placed) return placed;
+      if (anyItemExists(removed.map((item) => item.id))) return { error: "item_exists" };
+      setItems(id, placed.order, [
+        ...items,
+        ...removed.map(({ id: itemId, ref, addedAt }) => ({ id: itemId, ref, addedAt })),
+      ]);
+      return { ok: null };
     },
 
     async movePlaylistItems(id, itemIds, before) {
@@ -137,32 +196,8 @@ export function createPlaylistMethods(state: FixtureState): PlaylistAdapter {
       setItems(id, order, items);
       const byId = new Map(items.map((item) => [item.id, item]));
       return {
-        removed: removed.map((item) => ({ ...item, ref: byId.get(item.id)!.ref })),
+        removed: removed.map(({ id: itemId, before }) => ({ ...byId.get(itemId)!, before })),
       };
-    },
-
-    async itemRefsInCatalog(refs) {
-      const trackIds = new Map<string, Set<string> | null>();
-      const tracksOf = (workId: string): Set<string> | null => {
-        if (!trackIds.has(workId)) {
-          const record = state.works.find((work) => work.id === workId);
-          trackIds.set(
-            workId,
-            record
-              ? new Set(
-                  buildFullWorkFromState(state, record).variants.flatMap((variant) =>
-                    variant.tracks.map((track) => track.id),
-                  ),
-                )
-              : null,
-          );
-        }
-        return trackIds.get(workId)!;
-      };
-      return refs.map((ref) => {
-        const tracks = tracksOf(ref.workId);
-        return tracks !== null && (ref.kind === "work" || tracks.has(ref.trackId));
-      });
     },
   };
 }

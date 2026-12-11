@@ -1,24 +1,25 @@
 // /playlists 以下（ADR-0053「API」）。
-//   GET    /playlists                    一覧（position の順。非表示のものも含む）
-//   POST   /playlists                    作成（削除の取り消しも DELETE の応答を送り直してここを通る）
-//   PUT    /playlists/order              全件の順序を置き換える
-//   GET    /playlists/:id                保存している事実と項目の列
-//   PATCH  /playlists/:id                名前・ピン留め・非表示
-//   DELETE /playlists/:id                削除。消したものを返す
-//   POST   /playlists/:id/items          足す（before の前へ）
-//   POST   /playlists/:id/items/move     動かす（before の前へ）
-//   POST   /playlists/:id/items/remove   外す
+//   GET    /playlists                     一覧（position の順。非表示のものも含む）
+//   POST   /playlists                     作成（項目は catalog で確かめる）
+//   POST   /playlists/restore             削除の取り消し（DELETE の応答をそのまま戻す）
+//   PUT    /playlists/order               全件の順序を置き換える
+//   GET    /playlists/:id                 保存している事実と項目の列
+//   PATCH  /playlists/:id                 名前・ピン留め・非表示
+//   DELETE /playlists/:id                 削除。消したものを返す
+//   POST   /playlists/:id/items           足す（before の前へ。catalog で確かめる）
+//   POST   /playlists/:id/items/restore   外したものを戻す
+//   POST   /playlists/:id/items/move      動かす（before の前へ）
+//   POST   /playlists/:id/items/remove    外す
 import { Hono } from "hono";
 import {
   playlistCreateSchema,
   playlistItemsAddSchema,
   playlistItemsMoveSchema,
   playlistItemsRemoveSchema,
+  playlistItemsRestoreSchema,
   playlistOrderSchema,
   playlistPatchSchema,
-  type ItemRef,
-  type PlaylistCreateResult,
-  type PlaylistItemsAddResult,
+  playlistSnapshotSchema,
 } from "@mimimilli/shared";
 import type { DataAdapter } from "../adapter/index.ts";
 import type { PlaylistItemsEdit } from "../adapter/playlist.ts";
@@ -29,16 +30,7 @@ function notFoundPlaylist(id: string): never {
   notFound(`プレイリストが見つかりません: ${id}`);
 }
 
-/** catalog にある参照だけを残し、弾いた数を返す */
-async function inCatalog(
-  adapter: DataAdapter,
-  refs: readonly ItemRef[],
-): Promise<{ refs: ItemRef[]; skippedCount: number }> {
-  if (refs.length === 0) return { refs: [], skippedCount: 0 };
-  const found = await adapter.itemRefsInCatalog(refs);
-  const kept = refs.filter((_, i) => found[i]);
-  return { refs: kept, skippedCount: refs.length - kept.length };
-}
+const ITEM_EXISTS = "同じ ID の項目がすでにあります";
 
 function unwrap<T>(id: string, result: PlaylistItemsEdit<T>): T {
   if ("ok" in result) return result.ok;
@@ -47,8 +39,8 @@ function unwrap<T>(id: string, result: PlaylistItemsEdit<T>): T {
       notFoundPlaylist(id);
     case "before_not_found":
       conflict("前に置く項目がプレイリストにありません");
-    case "item_not_found":
-      conflict("動かす項目がプレイリストにありません");
+    case "item_exists":
+      conflict(ITEM_EXISTS);
     case "before_is_moving":
       invalidRequest("動かす項目の前へは動かせません");
   }
@@ -61,21 +53,21 @@ export function playlistsRoute(adapter: DataAdapter): Hono {
 
   app.post("/playlists", async (c) => {
     const body = await readJsonBody(c, playlistCreateSchema, "作成内容が不正です");
-    const { refs, skippedCount } = await inCatalog(adapter, body.items ?? []);
-    const id = body.id ?? crypto.randomUUID();
-    const now = new Date().toISOString();
-    const playlist = await adapter.createPlaylist({
-      id,
-      name: body.name,
-      items: refs,
-      position: body.position,
-      pinned: body.pinned ?? false,
-      hidden: body.hidden ?? false,
-      createdAt: now,
-      lastAddedAt: body.lastAddedAt !== undefined ? body.lastAddedAt : refs.length > 0 ? now : null,
-    });
-    if (!playlist) conflict(`すでにあります: ${id}`);
-    return c.json({ playlist, skippedCount } satisfies PlaylistCreateResult, 201);
+    const result = await adapter.createPlaylist(
+      body.name,
+      body.items ?? [],
+      new Date().toISOString(),
+    );
+    return c.json(result, 201);
+  });
+
+  app.post("/playlists/restore", async (c) => {
+    const snapshot = await readJsonBody(c, playlistSnapshotSchema, "戻す内容が不正です");
+    const result = await adapter.restorePlaylist(snapshot);
+    if ("error" in result) {
+      conflict(result.error === "playlist_exists" ? `すでにあります: ${snapshot.id}` : ITEM_EXISTS);
+    }
+    return c.json(result.ok, 201);
   });
 
   app.put("/playlists/order", async (c) => {
@@ -111,12 +103,20 @@ export function playlistsRoute(adapter: DataAdapter): Hono {
   app.post("/playlists/:id/items", async (c) => {
     const id = c.req.param("id");
     const body = await readJsonBody(c, playlistItemsAddSchema, "足す内容が不正です");
-    const { refs, skippedCount } = await inCatalog(adapter, body.items);
-    const { itemIds } = unwrap(
+    const result = await adapter.addPlaylistItems(
       id,
-      await adapter.addPlaylistItems(id, refs, body.before, new Date().toISOString()),
+      body.items,
+      body.before,
+      new Date().toISOString(),
     );
-    return c.json({ itemIds, skippedCount } satisfies PlaylistItemsAddResult);
+    return c.json(unwrap(id, result));
+  });
+
+  app.post("/playlists/:id/items/restore", async (c) => {
+    const id = c.req.param("id");
+    const body = await readJsonBody(c, playlistItemsRestoreSchema, "戻す内容が不正です");
+    unwrap(id, await adapter.restorePlaylistItems(id, body.removed));
+    return c.body(null, 204);
   });
 
   app.post("/playlists/:id/items/move", async (c) => {

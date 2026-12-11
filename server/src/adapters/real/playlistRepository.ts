@@ -2,17 +2,14 @@ import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type {
   ItemRef,
   Playlist,
-  PlaylistDeleted,
   PlaylistDetail,
   PlaylistItem,
   PlaylistItemsRemoveResult,
   PlaylistPatch,
+  PlaylistSnapshot,
+  RemovedPlaylistItem,
 } from "@mimimilli/shared";
-import type {
-  PlaylistInsert,
-  PlaylistItemsEdit,
-  PlaylistUpdateResult,
-} from "../../adapter/playlist.ts";
+import type { PlaylistItemsEdit, PlaylistUpdateResult } from "../../adapter/playlist.ts";
 import {
   insertItems,
   moveItems,
@@ -20,6 +17,7 @@ import {
   playlistInsertion,
   playlistReorder,
   removeItems,
+  restoreItems,
 } from "../../core/playlistOrder.ts";
 import type { Db } from "./db.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
@@ -58,42 +56,39 @@ export class PlaylistRepository {
     return row ? { ...row, items: this.itemRows(id).map(itemOf) } : null;
   }
 
-  create(input: PlaylistInsert): PlaylistDetail | null {
+  /** 新しい ID で末尾に作る。refs は catalog で確かめ済み */
+  create(name: string, refs: readonly ItemRef[], now: string): PlaylistDetail {
     return this.db.userTransaction(() => {
-      if (this.row(input.id)) return null;
-      const { at, shift } = playlistInsertion(
-        this.db.user
-          .select({ position: playlists.position })
-          .from(playlists)
-          .all()
-          .map((row) => row.position),
-        input.position,
-      );
-      if (shift) {
-        this.db.user
-          .update(playlists)
-          .set({ position: sql`${playlists.position} + 1` })
-          .where(gte(playlists.position, at))
-          .run();
-      }
-      this.db.user
-        .insert(playlists)
-        .values({
-          id: input.id,
-          name: input.name,
-          position: at,
-          pinned: input.pinned,
-          hidden: input.hidden,
-          createdAt: input.createdAt,
-          lastAddedAt: input.lastAddedAt,
-        })
-        .run();
+      const id = crypto.randomUUID();
+      this.insertRow({
+        id,
+        name,
+        position: undefined,
+        pinned: false,
+        hidden: false,
+        createdAt: now,
+        lastAddedAt: refs.length > 0 ? now : null,
+      });
       this.insertItemRows(
-        input.id,
-        input.items.map((ref) => ({ id: crypto.randomUUID(), ref })),
-        input.createdAt,
+        id,
+        refs.map((ref) => ({ id: crypto.randomUUID(), ref, addedAt: now })),
       );
-      return this.get(input.id);
+      return this.get(id)!;
+    });
+  }
+
+  restore(
+    snapshot: PlaylistSnapshot,
+  ): { ok: PlaylistDetail } | { error: "playlist_exists" | "item_exists" } {
+    return this.db.userTransaction(() => {
+      if (this.row(snapshot.id)) return { error: "playlist_exists" };
+      if (this.anyItemExists(snapshot.items.map((item) => item.id))) {
+        return { error: "item_exists" };
+      }
+      const { items, ...row } = snapshot;
+      this.insertRow(row);
+      this.insertItemRows(snapshot.id, items);
+      return { ok: this.get(snapshot.id)! };
     });
   }
 
@@ -126,24 +121,17 @@ export class PlaylistRepository {
     });
   }
 
-  delete(id: string): PlaylistDeleted | null {
+  delete(id: string): PlaylistSnapshot | null {
     return this.db.userTransaction(() => {
       const row = this.row(id);
       if (!row) return null;
-      const items = this.itemRows(id).map(refOf);
+      const items = this.itemRows(id).map(itemOf);
       this.db.user.delete(playlists).where(eq(playlists.id, id)).run();
-      return {
-        id: row.id,
-        name: row.name,
-        position: row.position,
-        pinned: row.pinned,
-        hidden: row.hidden,
-        lastAddedAt: row.lastAddedAt,
-        items,
-      };
+      return { ...row, items };
     });
   }
 
+  /** refs は catalog で確かめ済み */
   addItems(
     id: string,
     refs: readonly ItemRef[],
@@ -152,19 +140,34 @@ export class PlaylistRepository {
   ): PlaylistItemsEdit<{ itemIds: string[] }> {
     return this.db.userTransaction(() => {
       if (!this.row(id)) return { error: "playlist_not_found" };
-      const added = refs.map((ref) => ({ id: crypto.randomUUID(), ref }));
+      const added = refs.map((ref) => ({ id: crypto.randomUUID(), ref, addedAt: now }));
       const placed = insertItems(
         this.itemRows(id).map((row) => row.id),
         added.map((item) => item.id),
         before,
       );
       if ("error" in placed) return placed;
-      this.insertItemRows(id, added, now);
+      this.insertItemRows(id, added);
       this.writeItemPositions(placed.order);
       if (added.length > 0) {
         this.db.user.update(playlists).set({ lastAddedAt: now }).where(eq(playlists.id, id)).run();
       }
       return { ok: { itemIds: added.map((item) => item.id) } };
+    });
+  }
+
+  restoreItems(id: string, removed: readonly RemovedPlaylistItem[]): PlaylistItemsEdit<null> {
+    return this.db.userTransaction(() => {
+      if (!this.row(id)) return { error: "playlist_not_found" };
+      const placed = restoreItems(
+        this.itemRows(id).map((row) => row.id),
+        removed,
+      );
+      if ("error" in placed) return placed;
+      if (this.anyItemExists(removed.map((item) => item.id))) return { error: "item_exists" };
+      this.insertItemRows(id, removed);
+      this.writeItemPositions(placed.order);
+      return { ok: null };
     });
   }
 
@@ -203,7 +206,10 @@ export class PlaylistRepository {
       this.writeItemPositions(order);
       const byId = new Map(rows.map((row) => [row.id, row]));
       return {
-        removed: removed.map((item) => ({ ...item, ref: refOf(byId.get(item.id)!) })),
+        removed: removed.map(({ id: itemId, before }) => ({
+          ...itemOf(byId.get(itemId)!),
+          before,
+        })),
       };
     });
   }
@@ -224,6 +230,40 @@ export class PlaylistRepository {
     return this.db.user.select().from(playlists).where(eq(playlists.id, id)).get();
   }
 
+  /** position を省くと末尾。渡した位置が埋まっていれば、その位置以降を後ろへ送る */
+  private insertRow(row: Omit<Playlist, "position"> & { position: number | undefined }): void {
+    const { at, shift } = playlistInsertion(
+      this.db.user
+        .select({ position: playlists.position })
+        .from(playlists)
+        .all()
+        .map((existing) => existing.position),
+      row.position,
+    );
+    if (shift) {
+      this.db.user
+        .update(playlists)
+        .set({ position: sql`${playlists.position} + 1` })
+        .where(gte(playlists.position, at))
+        .run();
+    }
+    this.db.user
+      .insert(playlists)
+      .values({ ...row, position: at })
+      .run();
+  }
+
+  private anyItemExists(ids: readonly string[]): boolean {
+    return chunk([...ids], SQLITE_IN_CHUNK_SIZE).some(
+      (part) =>
+        this.db.user
+          .select({ id: playlistItems.id })
+          .from(playlistItems)
+          .where(inArray(playlistItems.id, part))
+          .get() !== undefined,
+    );
+  }
+
   private itemRows(id: string): ItemRow[] {
     return this.db.user
       .select()
@@ -233,12 +273,12 @@ export class PlaylistRepository {
       .all();
   }
 
+  /** 位置は渡した順の通し番号で仮に置く。並びは呼び出し側が writeItemPositions で決める */
   private insertItemRows(
     playlistId: string,
-    items: ReadonlyArray<{ id: string; ref: ItemRef }>,
-    addedAt: string,
+    items: ReadonlyArray<{ id: string; ref: ItemRef; addedAt: string }>,
   ): void {
-    for (const [position, { id, ref }] of items.entries()) {
+    for (const [position, { id, ref, addedAt }] of items.entries()) {
       this.db.user
         .insert(playlistItems)
         .values({

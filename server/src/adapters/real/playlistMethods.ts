@@ -1,11 +1,13 @@
 import { inArray } from "drizzle-orm";
 import type { ItemRef } from "@mimimilli/shared";
 import type { PlaylistAdapter } from "../../adapter/playlist.ts";
+import { keepFoundRefs } from "../../core/playlistOrder.ts";
 import { tracks, works } from "./catalogSchema.ts";
 import type { Db } from "./db.ts";
 import type { PlaylistRepository } from "./playlistRepository.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 
+/** 参照ごとに、catalog に作品の行（トラックの参照はその作品のトラックの行）があるか。status は問わない */
 function itemRefsInCatalog(db: Db, refs: readonly ItemRef[]): boolean[] {
   const workIds = [...new Set(refs.map((ref) => ref.workId))];
   const knownWorks = new Set<string>();
@@ -50,8 +52,15 @@ export function createPlaylistMethods(deps: {
     async getPlaylist(id) {
       return playlists.get(id);
     },
-    async createPlaylist(input) {
-      return playlists.create(input);
+    async createPlaylist(name, refs, now) {
+      const found = keepFoundRefs(refs, itemRefsInCatalog(db, refs));
+      return {
+        playlist: playlists.create(name, found.refs, now),
+        skippedCount: found.skippedCount,
+      };
+    },
+    async restorePlaylist(snapshot) {
+      return playlists.restore(snapshot);
     },
     async updatePlaylist(id, patch) {
       return playlists.update(id, patch);
@@ -63,16 +72,20 @@ export function createPlaylistMethods(deps: {
       return playlists.delete(id);
     },
     async addPlaylistItems(id, refs, before, now) {
-      return playlists.addItems(id, refs, before, now);
+      const found = keepFoundRefs(refs, itemRefsInCatalog(db, refs));
+      const result = playlists.addItems(id, found.refs, before, now);
+      return "ok" in result
+        ? { ok: { itemIds: result.ok.itemIds, skippedCount: found.skippedCount } }
+        : result;
+    },
+    async restorePlaylistItems(id, removed) {
+      return playlists.restoreItems(id, removed);
     },
     async movePlaylistItems(id, itemIds, before) {
       return playlists.moveItems(id, itemIds, before);
     },
     async removePlaylistItems(id, itemIds) {
       return playlists.removeItems(id, itemIds);
-    },
-    async itemRefsInCatalog(refs) {
-      return itemRefsInCatalog(db, refs);
     },
   };
 }
