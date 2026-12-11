@@ -748,23 +748,53 @@ describe("記録係", () => {
     expect(drained).toBe(true);
   });
 
-  it("pagehide では、未送信の書き込みを全部 keepalive で送る", async () => {
+  it("pagehide では、閉じる間際の続きからを送り始めずに積み、送信中を止めて、全部を keepalive で送る", async () => {
     const writeOnPageHide = vi.fn();
-    const recorder = createPlaybackRecorder({
-      ...options,
-      write: () => new Promise<void>(() => {}),
-      writeOnPageHide,
+    const signals: AbortSignal[] = [];
+    const write = vi.fn((_write: RecordWrite, signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<void>(() => {});
     });
+    const recorder = createPlaybackRecorder({ ...options, write, writeOnPageHide });
     recorder.record({ type: "entered", track: trackOf(1) });
     recorder.record({ type: "finished", track: trackOf(2) });
-    recorder.record(checkpoint(3, 1, "pagehide"));
-    recorder.flushOnPageHide();
+    recorder.flushOnPageHide(() => recorder.record(checkpoint(3, 1, "pagehide")));
 
     expect(writeOnPageHide.mock.calls.map(([write]) => `${write.workId}:${write.type}`)).toEqual([
       "work-1:lastPlayed",
       "work-1:resume",
       "work-2:completed",
     ]);
+    expect(write.mock.calls.map(([write]) => write.type)).toEqual(["lastPlayed", "completed"]);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+  });
+
+  it("reset は送信中の書き込みを止め、そのあとに届いた成功をキャッシュへ書かない", async () => {
+    const responses = new Map<string, ReturnType<typeof deferred<() => void>>>();
+    const signals = new Map<string, AbortSignal>();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      write: (write, signal) => {
+        const response = deferred<() => void>();
+        responses.set(write.workId, response);
+        signals.set(write.workId, signal);
+        return response.promise;
+      },
+      writeOnPageHide: vi.fn(),
+    });
+    const before = vi.fn();
+    const after = vi.fn();
+    recorder.record({ type: "finished", track: trackOf(1) });
+    recorder.reset();
+    expect(signals.get("work-1")?.aborted).toBe(true);
+    recorder.record({ type: "finished", track: trackOf(2) });
+
+    responses.get("work-1")!.resolve(before);
+    responses.get("work-2")!.resolve(after);
+    await recorder.drain();
+
+    expect(before).not.toHaveBeenCalled();
+    expect(after).toHaveBeenCalledTimes(1);
   });
 
   it("続きからの出来事が出ない pagehide でも、再試行待ちの聴了を keepalive で送る", async () => {
@@ -776,7 +806,7 @@ describe("記録係", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(write).toHaveBeenCalledTimes(1);
 
-    recorder.flushOnPageHide();
+    recorder.flushOnPageHide(() => {});
     expect(writeOnPageHide).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ type: "completed" }),
     );
@@ -799,14 +829,13 @@ describe("記録係", () => {
     });
     recorder.record(checkpoint(1));
     recorder.record({ type: "finished", track: trackOf(1) });
-    recorder.record(checkpoint(2, 1, "pagehide"));
     recorder.record({ type: "entered", track: trackOf(1) });
     recorder.record({ type: "entered", track: trackOf(1) });
-    recorder.flushOnPageHide();
+    recorder.flushOnPageHide(() => recorder.record(checkpoint(2, 1, "pagehide")));
     expect(writeOnPageHide.mock.calls.map(([write]) => write.type)).toEqual([
       "completed",
-      "resume",
       "lastPlayed",
+      "resume",
     ]);
   });
 

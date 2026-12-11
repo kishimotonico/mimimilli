@@ -20,28 +20,31 @@ import type { RecordWrite } from "../../entities/player/model/recordPolicy";
 
 const ARTWORK_WIDTH = 512;
 
-/** 記録を1件 server へ書き、成功したらキャッシュへ反映する */
+/** 記録を1件 server へ書き、成功したらキャッシュへの反映を返す */
 export function writeRecord(
   queryClient: QueryClient,
   write: RecordWrite,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<() => void> {
   switch (write.type) {
     case "lastPlayed":
-      return updateLastPlayed(write.workId, signal).then((lastPlayedAt) =>
-        updateCachesAfterLastPlayed(queryClient, write.workId, lastPlayedAt),
+      return updateLastPlayed(write.workId, signal).then(
+        (lastPlayedAt) => () =>
+          updateCachesAfterLastPlayed(queryClient, write.workId, lastPlayedAt),
       );
     case "resume":
-      return saveResumePosition(write.workId, write.resume, signal).then(() => {
+      return saveResumePosition(write.workId, write.resume, signal).then(() => () => {
         // 5秒ごとの保存で詳細を差し替えると、再生中に作品ページ全体が描き直される
         if (write.reason === "interval") {
-          return markWorkDetailStaleAfterResumeSave(queryClient, write.workId);
+          void markWorkDetailStaleAfterResumeSave(queryClient, write.workId);
+          return;
         }
         updateCachesAfterResumeSave(queryClient, write.workId, write.resume);
       });
     case "completed":
-      return recordCompletion(write.workId, signal).then((lastCompletedAt) =>
-        updateCachesAfterCompletion(queryClient, write.workId, lastCompletedAt),
+      return recordCompletion(write.workId, signal).then(
+        (lastCompletedAt) => () =>
+          updateCachesAfterCompletion(queryClient, write.workId, lastCompletedAt),
       );
   }
 }

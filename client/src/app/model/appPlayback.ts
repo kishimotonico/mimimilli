@@ -116,10 +116,7 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
       }
     },
   });
-  const onPageHide = () => {
-    service.flush("pagehide");
-    recorder.flushOnPageHide();
-  };
+  const onPageHide = () => recorder.flushOnPageHide(() => service.flush("pagehide"));
   const mediaSession = supportedMediaSession();
   const unbinds = [
     service.subscribeEvents((event) => recorder.record(event)),

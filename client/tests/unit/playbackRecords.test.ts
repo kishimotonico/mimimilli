@@ -26,15 +26,17 @@ function seeded() {
 describe("writeRecord", () => {
   const signal = new AbortController().signal;
 
-  it("止めたときの続きからは、保存できたら詳細の resume を差し替える", async () => {
+  it("止めたときの続きからは、保存できたら、返した反映で詳細の resume を差し替える", async () => {
     mockApi({ "POST /api/works/:id/resume": () => apiNoContent() });
     const { queryClient, detail, isStale } = seeded();
 
-    await writeRecord(
+    const apply = await writeRecord(
       queryClient,
       { type: "resume", workId: "work-1", resume, reason: "pause" },
       signal,
     );
+    expect(detail()?.resume).toBeNull();
+    apply();
 
     expect(detail()?.resume).toEqual(resume);
     expect(isStale()).toBe(false);
@@ -44,11 +46,13 @@ describe("writeRecord", () => {
     mockApi({ "POST /api/works/:id/resume": () => apiNoContent() });
     const { queryClient, detail, isStale } = seeded();
 
-    await writeRecord(
-      queryClient,
-      { type: "resume", workId: "work-1", resume, reason: "interval" },
-      signal,
-    );
+    (
+      await writeRecord(
+        queryClient,
+        { type: "resume", workId: "work-1", resume, reason: "interval" },
+        signal,
+      )
+    )();
 
     expect(detail()?.resume).toBeNull();
     expect(isStale()).toBe(true);
@@ -75,7 +79,7 @@ describe("writeRecord", () => {
     mockApi({ "POST /api/works/:id/last-played": { lastPlayedAt } });
     const { queryClient, detail } = seeded();
 
-    await writeRecord(queryClient, { type: "lastPlayed", workId: "work-1" }, signal);
+    (await writeRecord(queryClient, { type: "lastPlayed", workId: "work-1" }, signal))();
 
     expect(detail()?.lastPlayedAt).toBe(lastPlayedAt);
   });
