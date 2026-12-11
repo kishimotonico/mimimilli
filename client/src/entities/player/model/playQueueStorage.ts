@@ -7,43 +7,131 @@ import type { Queue, QueueEntry } from "./queue";
 export const PLAY_QUEUE_LIST_KEY = "mimimilli:playQueueList";
 export const PLAY_QUEUE_POSITION_KEY = "mimimilli:playQueuePosition";
 
-const LIST_VERSION = 2;
+const LIST_VERSION = 3;
 export const POSITION_WRITE_INTERVAL_MS = 5000;
 
-const entrySchema = z.discriminatedUnion("kind", [
+const index = z.number().int().min(0);
+
+/** 保存の形は作品の事実・まとまりの事実・行の3つ。行は作品とまとまりを番号で指す */
+const storedWorkSchema = z.object({ workTitle: z.string(), coverVersion: z.string().nullable() });
+const storedGroupSchema = z.object({
+  groupId: z.string(),
+  startedFrom: z.enum(["head", "resume", "track"]),
+});
+const storedRowSchema = z.discriminatedUnion("kind", [
   z.object({
     id: z.string(),
     kind: z.literal("track"),
     workId: z.string(),
     trackId: z.string(),
-    whole: z
-      .object({
-        groupId: z.string(),
-        final: z.boolean(),
-        startedFrom: z.enum(["head", "resume", "track"]),
-      })
-      .nullable(),
-    label: z.object({
-      title: z.string(),
-      workTitle: z.string(),
-      number: z.number().int().positive(),
-      durationSec: z.number().finite().positive().nullable(),
-      coverVersion: z.string().nullable(),
-    }),
+    work: index,
+    group: index.nullable(),
+    final: z.boolean(),
+    title: z.string(),
+    number: z.number().int().positive(),
+    durationSec: z.number().finite().positive().nullable(),
   }),
   z.object({
     id: z.string(),
     kind: z.literal("file"),
     path: workspacePathSchema,
-    label: z.object({ title: z.string() }),
+    title: z.string(),
   }),
-]) satisfies z.ZodType<QueueEntry>;
+]);
 
 const listSchema = z.object({
   version: z.literal(LIST_VERSION),
-  entries: z.array(entrySchema),
+  works: z.array(storedWorkSchema),
+  groups: z.array(storedGroupSchema),
+  rows: z.array(storedRowSchema),
   repeat: z.enum(["off", "track", "queue"]),
 });
+
+type StoredList = z.infer<typeof listSchema>;
+
+function internIndex<T>(pool: T[], lookup: Map<string, number>, key: string, value: T): number {
+  let found = lookup.get(key);
+  if (found === undefined) {
+    found = pool.length;
+    pool.push(value);
+    lookup.set(key, found);
+  }
+  return found;
+}
+
+export function encodeQueueList(
+  entries: readonly QueueEntry[],
+  repeat: Queue["repeat"],
+): StoredList {
+  const works: StoredList["works"] = [];
+  const groups: StoredList["groups"] = [];
+  const workIndex = new Map<string, number>();
+  const groupIndex = new Map<string, number>();
+  const rows = entries.map((entry): StoredList["rows"][number] => {
+    if (entry.kind === "file") {
+      return { id: entry.id, kind: "file", path: entry.path, title: entry.label.title };
+    }
+    const { label, whole } = entry;
+    const work = internIndex(
+      works,
+      workIndex,
+      JSON.stringify([label.workTitle, label.coverVersion]),
+      { workTitle: label.workTitle, coverVersion: label.coverVersion },
+    );
+    const group =
+      whole === null
+        ? null
+        : internIndex(groups, groupIndex, JSON.stringify([whole.groupId, whole.startedFrom]), {
+            groupId: whole.groupId,
+            startedFrom: whole.startedFrom,
+          });
+    return {
+      id: entry.id,
+      kind: "track",
+      workId: entry.workId,
+      trackId: entry.trackId,
+      work,
+      group,
+      final: whole?.final ?? false,
+      title: label.title,
+      number: label.number,
+      durationSec: label.durationSec,
+    };
+  });
+  return { version: LIST_VERSION, works, groups, rows, repeat };
+}
+
+/** 行が指す作品・まとまりが無ければ null */
+export function decodeQueueList(stored: StoredList): QueueEntry[] | null {
+  const entries: QueueEntry[] = [];
+  for (const row of stored.rows) {
+    if (row.kind === "file") {
+      entries.push({ id: row.id, kind: "file", path: row.path, label: { title: row.title } });
+      continue;
+    }
+    const work = stored.works[row.work];
+    const group = row.group === null ? null : stored.groups[row.group];
+    if (work === undefined || group === undefined) return null;
+    entries.push({
+      id: row.id,
+      kind: "track",
+      workId: row.workId,
+      trackId: row.trackId,
+      whole:
+        group === null
+          ? null
+          : { groupId: group.groupId, final: row.final, startedFrom: group.startedFrom },
+      label: {
+        title: row.title,
+        workTitle: work.workTitle,
+        number: row.number,
+        durationSec: row.durationSec,
+        coverVersion: work.coverVersion,
+      },
+    });
+  }
+  return entries;
+}
 
 const positionSchema = z.object({
   cursorId: z.string(),
@@ -72,13 +160,13 @@ function readJson(storage: PlayQueueStorage, key: string): unknown {
 export function loadPlayQueue(storage: PlayQueueStorage = sessionStorage): RestoredQueue | null {
   const list = listSchema.safeParse(readJson(storage, PLAY_QUEUE_LIST_KEY));
   const position = positionSchema.safeParse(readJson(storage, PLAY_QUEUE_POSITION_KEY));
-  if (!list.success || !position.success || list.data.entries.length === 0) {
+  const entries = list.success ? decodeQueueList(list.data) : null;
+  if (!list.success || entries === null || !position.success || entries.length === 0) {
     clearPlayQueue(storage);
     return null;
   }
-  const { entries, repeat } = list.data;
   return {
-    queue: { entries, cursorId: position.data.cursorId, repeat },
+    queue: { entries, cursorId: position.data.cursorId, repeat: list.data.repeat },
     positionSec: position.data.positionSec,
   };
 }
@@ -88,11 +176,17 @@ export function clearPlayQueue(storage: PlayQueueStorage = sessionStorage): void
   storage.removeItem(PLAY_QUEUE_POSITION_KEY);
 }
 
+/** 書けなかったら（容量超過など）列と位置の両方を消し、食い違ったまま残さない */
+function writeOrClear(storage: PlayQueueStorage, key: string, value: unknown): void {
+  try {
+    storage.setItem(key, JSON.stringify(value));
+  } catch {
+    clearPlayQueue(storage);
+  }
+}
+
 export function savePlayQueueList(queue: Queue, storage: PlayQueueStorage = sessionStorage): void {
-  storage.setItem(
-    PLAY_QUEUE_LIST_KEY,
-    JSON.stringify({ version: LIST_VERSION, entries: queue.entries, repeat: queue.repeat }),
-  );
+  writeOrClear(storage, PLAY_QUEUE_LIST_KEY, encodeQueueList(queue.entries, queue.repeat));
 }
 
 export function savePlayQueuePosition(
@@ -105,7 +199,7 @@ export function savePlayQueuePosition(
     storage.removeItem(PLAY_QUEUE_POSITION_KEY);
     return;
   }
-  storage.setItem(PLAY_QUEUE_POSITION_KEY, JSON.stringify({ cursorId, positionSec, savedAt: now }));
+  writeOrClear(storage, PLAY_QUEUE_POSITION_KEY, { cursorId, positionSec, savedAt: now });
 }
 
 /**
