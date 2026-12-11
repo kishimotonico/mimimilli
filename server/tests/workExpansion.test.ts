@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  chooseVariant,
-  expandWholeWork,
-  toWorkExpansion,
-  type ExpansionSource,
-} from "@mimimilli/shared";
+import { chooseVariant, toWorkExpansion, type ExpansionSource } from "@mimimilli/shared";
 
 const DEFAULT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -75,23 +70,4 @@ test("toWorkExpansion: 選んだ構成のトラックに番号を振り、題・
   const missing = toWorkExpansion(work(DEFAULT_ID), { kind: "id", variantId: "missing" });
   assert.equal(missing.variantId, null);
   assert.deepEqual(missing.tracks, []);
-});
-
-test("expandWholeWork: 全行に同じ印を付けて最後だけ final にし、控えに番号・長さ・カバーの版を持たせる", () => {
-  const expansion = toWorkExpansion(work(DEFAULT_ID), { kind: "default" });
-  const items = expandWholeWork(expansion, { groupId: "g1", startedFrom: "head" });
-  assert.deepEqual(
-    items.map((item) => [item.trackId, item.whole.final]),
-    [
-      ["t1", false],
-      ["t2", false],
-      ["t3", true],
-    ],
-  );
-  assert.deepEqual(items[1], {
-    workId: "w1",
-    trackId: "t2",
-    whole: { groupId: "g1", final: false, startedFrom: "head" },
-    label: { title: "title-t2", workTitle: "作品", number: 2, durationSec: 10, coverVersion: "v1" },
-  });
 });

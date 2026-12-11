@@ -1,14 +1,38 @@
-import {
-  expandWholeWork,
-  trackLabel,
-  type FoundWorkExpansion,
-  type TrackLabel,
-  type WholeMark,
-  type WorkspacePath,
-} from "@mimimilli/shared";
+import type { ExpansionTrack, FoundWorkExpansion, WorkspacePath } from "@mimimilli/shared";
 
 export type EntryId = string;
 export type RepeatMode = "off" | "track" | "queue";
+
+/** どう始めたまとまりか。track は先頭以外のトラックから始めた */
+export type WholeStart = "head" | "resume" | "track";
+
+/** 作品まるごとで入った項目の印。入れた時点で決まり、あとから変えない */
+export interface WholeMark {
+  /** 作品まるごとで1回入れるたびに振る */
+  groupId: string;
+  /** 展開した時点で、その構成の最後のトラックだったか */
+  final: boolean;
+  startedFrom: WholeStart;
+}
+
+/** キューの一覧を詳細なしで描くための控え */
+export interface TrackLabel {
+  title: string;
+  workTitle: string;
+  number: number;
+  durationSec: number | null;
+  coverVersion: string | null;
+}
+
+function trackLabel(expansion: FoundWorkExpansion, track: ExpansionTrack): TrackLabel {
+  return {
+    title: track.title,
+    workTitle: expansion.title,
+    number: track.number,
+    durationSec: track.durationSec,
+    coverVersion: expansion.coverVersion,
+  };
+}
 
 export interface TrackQueueEntry {
   id: EntryId;
@@ -278,12 +302,8 @@ export function singleTrackEntry(
   };
 }
 
-/** どこから始めるか。works の始め方は先頭の作品に効く */
-export type QueueStart =
-  | { kind: "head" }
-  | { kind: "resume" }
-  | { kind: "track"; trackId: string }
-  | { kind: "file"; index: number };
+/** 作品まるごとをどこから始めるか */
+export type WorkStart = { kind: "head" } | { kind: "resume" } | { kind: "track"; trackId: string };
 
 export interface WholeWorkPlan {
   entries: TrackQueueEntry[];
@@ -296,7 +316,7 @@ export interface WholeWorkPlan {
 /** 作品まるごとの項目の列と、始め方に当たる項目。続きからは、展開した構成に続きからの行があるときだけ効く */
 export function planWholeWork(
   expansion: FoundWorkExpansion,
-  start: QueueStart,
+  start: WorkStart,
   options: { groupId: string; newId: () => EntryId },
 ): WholeWorkPlan {
   const { resume } = expansion;
@@ -308,8 +328,16 @@ export function planWholeWork(
     start.kind === "track" ? expansion.tracks.findIndex((track) => track.id === start.trackId) : -1;
   const startIndex = Math.max(resumeIndex, trackIndex, 0);
   const startedFrom = resumeIndex >= 0 ? "resume" : trackIndex > 0 ? "track" : "head";
-  const entries = expandWholeWork(expansion, { groupId: options.groupId, startedFrom }).map(
-    (item): TrackQueueEntry => ({ id: options.newId(), kind: "track", ...item }),
+  const lastIndex = expansion.tracks.length - 1;
+  const entries = expansion.tracks.map(
+    (track, index): TrackQueueEntry => ({
+      id: options.newId(),
+      kind: "track",
+      workId: expansion.workId,
+      trackId: track.id,
+      whole: { groupId: options.groupId, final: index === lastIndex, startedFrom },
+      label: trackLabel(expansion, track),
+    }),
   );
   return {
     entries,

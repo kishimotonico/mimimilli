@@ -361,9 +361,10 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
   /** 1作品をトラックから始める置き換えで、今のまとまりにそのトラックがあればその項目 */
   function rowInCurrentGroup(request: QueueRequest): EntryId | null {
     const { items, place } = request;
-    if (place.kind !== "replace" || place.start.kind !== "track") return null;
-    if (items.kind !== "works" || items.works.length !== 1) return null;
-    return trackRowTarget(state.queue, items.works[0]!.workId, place.start.trackId);
+    const [item] = items;
+    if (place.kind !== "replace" || place.start.from.kind !== "track") return null;
+    if (items.length !== 1 || item?.kind !== "work") return null;
+    return trackRowTarget(state.queue, item.workId, place.start.from.trackId);
   }
 
   function enqueue(request: QueueRequest): Promise<EnqueueResult> {

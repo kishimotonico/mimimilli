@@ -3,8 +3,8 @@ import { vi } from "vitest";
 import { toWorkExpansion, type Work, type WorkExpansion } from "@mimimilli/shared";
 import type { InsertAt } from "../../src/entities/player/model/playbackIO";
 import { loadedOf } from "../../src/entities/player/model/playbackState";
-import type { QueueStart } from "../../src/entities/player/model/queue";
-import type { QueueRequest } from "../../src/entities/player/model/queueRequest";
+import type { WorkStart } from "../../src/entities/player/model/queue";
+import { startAt, type QueueRequest } from "../../src/entities/player/model/queueRequest";
 import type {
   AudioEngine,
   AudioEngineCallbacks,
@@ -129,18 +129,18 @@ export function untilLoaded(service: PlaybackService): Promise<void> {
   });
 }
 
-export function replaceRequest(workId: string, start: QueueStart = { kind: "head" }) {
+export function replaceRequest(workId: string, from: WorkStart = { kind: "head" }): QueueRequest {
   return {
-    items: { kind: "works", works: [{ workId }] },
-    place: { kind: "replace", start },
-  } satisfies QueueRequest;
+    items: [{ kind: "work", workId }],
+    place: { kind: "replace", start: startAt(0, from) },
+  };
 }
 
-export function insertRequest(workIds: readonly string[], at: InsertAt = "end") {
+export function insertRequest(workIds: readonly string[], at: InsertAt = "end"): QueueRequest {
   return {
-    items: { kind: "works", works: workIds.map((workId) => ({ workId })) },
+    items: workIds.map((workId) => ({ kind: "work", workId })),
     place: { kind: "insert", at },
-  } satisfies QueueRequest;
+  };
 }
 
 /** works を serve し、1つ目の作品をまるごと頭から鳴らして engine を読み込み済みにする */

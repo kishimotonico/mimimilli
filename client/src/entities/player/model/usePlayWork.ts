@@ -5,7 +5,8 @@ import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
 import type { InsertAt } from "./playbackIO";
 import { usePlaybackService } from "./PlaybackServiceProvider";
-import { NothingEnqueuedError, type QueueRequest } from "./queueRequest";
+import type { WorkStart } from "./queue";
+import { NothingEnqueuedError, startAt, type QueueRequest } from "./queueRequest";
 
 export interface PlayableWork {
   id: string;
@@ -41,42 +42,34 @@ export function usePlayWork() {
     [service, toast],
   );
 
-  const playWork = useCallback(
-    async (work: PlayableWork) => {
+  const playWorkFrom = useCallback(
+    async (work: PlayableWork, from: WorkStart) => {
       if (work.status !== "ok") return;
       await enqueue({
-        items: { kind: "works", works: [{ workId: work.id }] },
-        place: { kind: "replace", start: { kind: "head" } },
+        items: [{ kind: "work", workId: work.id }],
+        place: { kind: "replace", start: startAt(0, from) },
       });
     },
     [enqueue],
   );
+  const playWork = useCallback(
+    (work: PlayableWork) => playWorkFrom(work, { kind: "head" }),
+    [playWorkFrom],
+  );
   const resumeWork = useCallback(
-    async (work: PlayableWork) => {
-      if (work.status !== "ok") return;
-      await enqueue({
-        items: { kind: "works", works: [{ workId: work.id }] },
-        place: { kind: "replace", start: { kind: "resume" } },
-      });
-    },
-    [enqueue],
+    (work: PlayableWork) => playWorkFrom(work, { kind: "resume" }),
+    [playWorkFrom],
   );
   /** 作品ページのトラック行。今のまとまりにあればそこへ移り、無ければ作品まるごとで置き換える */
   const playTrack = useCallback(
-    async (work: PlayableWork, trackId: string) => {
-      if (work.status !== "ok") return;
-      await enqueue({
-        items: { kind: "works", works: [{ workId: work.id }] },
-        place: { kind: "replace", start: { kind: "track", trackId } },
-      });
-    },
-    [enqueue],
+    (work: PlayableWork, trackId: string) => playWorkFrom(work, { kind: "track", trackId }),
+    [playWorkFrom],
   );
   const enqueueWorks = useCallback(
     async (works: readonly PlayableWork[], at: InsertAt) => {
       if (works.length === 0) return;
       await enqueue({
-        items: { kind: "works", works: works.map((work) => ({ workId: work.id })) },
+        items: works.map((work) => ({ kind: "work", workId: work.id })),
         place: { kind: "insert", at },
       });
     },
@@ -84,7 +77,7 @@ export function usePlayWork() {
   );
   const enqueueTrack = useCallback(
     (workId: string, trackId: string, at: InsertAt) =>
-      enqueue({ items: { kind: "track", workId, trackId }, place: { kind: "insert", at } }),
+      enqueue({ items: [{ kind: "track", workId, trackId }], place: { kind: "insert", at } }),
     [enqueue],
   );
 

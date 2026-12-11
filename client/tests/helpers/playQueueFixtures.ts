@@ -1,11 +1,10 @@
-import {
-  workspacePath,
-  type ResolvedTrack,
-  type TrackLabel,
-  type WholeStart,
-  type Work,
-} from "@mimimilli/shared";
-import type { FileQueueEntry, TrackQueueEntry } from "../../src/entities/player/model/queue";
+import { workspacePath, type ResolvedTrack, type Work } from "@mimimilli/shared";
+import type {
+  FileQueueEntry,
+  TrackLabel,
+  TrackQueueEntry,
+  WholeStart,
+} from "../../src/entities/player/model/queue";
 import { buildWork, testUuid } from "./builders";
 
 /** n 番目の作品。トラックは区間を持たない別々のファイル（segments を渡すと同じファイルの区間） */

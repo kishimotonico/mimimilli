@@ -9,6 +9,7 @@ import { scanRecordQueryOptions } from "../../src/entities/scan/queryOptions";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FilePreview from "../../src/features/files/ui/FilePreview";
+import type { QueueRequest } from "../../src/entities/player/model/queueRequest";
 import {
   filesSelectedPathAtom,
   toSelectedRelPath,
@@ -35,10 +36,10 @@ vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
 
 /** enqueue へ渡したファイルの列と、始めるファイルの位置 */
 function playedFiles() {
-  const [request] = enqueue.mock.calls[0] ?? [];
+  const request = enqueue.mock.calls[0]?.[0] as QueueRequest | undefined;
   return {
-    files: request?.items.kind === "files" ? request.items.files : [],
-    index: request?.place.kind === "replace" ? request.place.start.index : null,
+    files: request?.items.filter((item) => item.kind === "file") ?? [],
+    index: request?.place.kind === "replace" ? request.place.start.itemIndex : null,
   };
 }
 

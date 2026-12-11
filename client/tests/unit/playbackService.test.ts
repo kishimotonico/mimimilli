@@ -323,7 +323,7 @@ describe("再生サービス: キューへ追加", () => {
     const first = playback.service.enqueue(insertRequest(["work-2"], "next"));
     const second = playback.service.enqueue(insertRequest(["work-3"], "next"));
     const third = playback.service.enqueue({
-      items: { kind: "track", workId: "work-4", trackId: trackId(4, 0) },
+      items: [{ kind: "track", workId: "work-4", trackId: trackId(4, 0) }],
       place: { kind: "insert", at: "next" },
     });
     await settle();
@@ -348,7 +348,7 @@ describe("再生サービス: キューへ追加", () => {
     ).rejects.toMatchObject({ skipped: 2 });
     await expect(
       playback.service.enqueue({
-        items: { kind: "track", workId: "work-2", trackId: trackId(9, 0) },
+        items: [{ kind: "track", workId: "work-2", trackId: trackId(9, 0) }],
         place: { kind: "insert", at: "end" },
       }),
     ).rejects.toMatchObject({ skipped: 1 });
@@ -571,7 +571,7 @@ describe("再生サービス: 記録", () => {
     const { service } = playback;
     playback.serve([queueWork(1, 1)]);
     await service.enqueue({
-      items: { kind: "track", workId: "work-1", trackId: trackId(1, 0) },
+      items: [{ kind: "track", workId: "work-1", trackId: trackId(1, 0) }],
       place: { kind: "insert", at: "end" },
     });
     service.play();
