@@ -14,7 +14,6 @@ import {
   loadTrack,
   moveTo,
   prepare,
-  resumeAwaiting,
   returnFromAwaiting,
   startFromCursor,
   withPhase,
@@ -34,7 +33,7 @@ import {
   type LoadedPhase,
   type PlaybackState,
 } from "./playbackState";
-import { isPreparing, reducePreparations, type PreparationInput } from "./preparationLedger";
+import { isPreparing } from "./preparationLedger";
 import { entriesBefore, findEntry, type QueueEntry } from "./queue";
 
 /** 読み込んだ相のまま、engine の事実だけを差し替える */
@@ -339,28 +338,4 @@ export function reduceEngine(state: PlaybackState, input: EngineInput, fx: Effec
     case "audioFailed":
       return reduceFailure(state, fx, input.error);
   }
-}
-
-/** 準備の結果を台帳へ写し、待っていた項目へ移る */
-export function reducePreparation(
-  state: PlaybackState,
-  input: PreparationInput,
-  fx: Effects,
-): PlaybackState {
-  const preparations = reducePreparations(state.preparations, input);
-  if (preparations === state.preparations) return state;
-  const settled = { ...state, preparations };
-  if (input.type === "workChanged") return settled;
-  if (input.type === "workPrepared") return resumeAwaiting(settled, fx, input.work.id);
-  if (input.reason === "unavailable") return resumeAwaiting(settled, fx, input.workId);
-  const { phase } = state;
-  const entry = findEntry(state.queue, state.queue.cursorId);
-  if (phase.kind !== "awaiting" || entry?.kind !== "track" || entry.workId !== input.workId) {
-    return settled;
-  }
-  return withPhase(settled, {
-    kind: "preparationFailed",
-    awaiting: phase.awaiting,
-    message: input.message,
-  });
 }

@@ -45,6 +45,7 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
     playTrack: vi.fn(),
     enqueueWorks,
     enqueueTrack: vi.fn(),
+    playFiles: vi.fn(),
   }),
 }));
 vi.mock("../../src/shared/ui/useToast", () => ({

@@ -75,7 +75,6 @@ export function reduceQueueEdit(
         queue: { entries: input.entries, cursorId: input.cursorId, repeat: state.queue.repeat },
         preparations: resetPreparations(state.preparations),
         previousQueue: saved(state) ?? state.previousQueue,
-        nextInsertAnchor: null,
         consecutiveFailures: 0,
         positionSec: input.positionSec,
       };
@@ -99,7 +98,6 @@ export function reduceQueueEdit(
           ...state,
           previousQueue: saved(state),
           preparations: resetPreparations(state.preparations),
-          nextInsertAnchor: null,
         },
         fx,
         previous.queue,
@@ -124,7 +122,7 @@ export function reduceQueueEdit(
     }
     case "move": {
       const queue = moveEntries(state.queue, input.entryIds, input.beforeId);
-      return queue === state.queue ? state : { ...state, queue, nextInsertAnchor: null };
+      return queue === state.queue ? state : { ...state, queue };
     }
     case "moveNext": {
       const moved = moveToNext(state.queue, input.entryIds, state.nextInsertAnchor);

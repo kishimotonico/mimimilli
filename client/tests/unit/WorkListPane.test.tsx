@@ -19,6 +19,7 @@ vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
     playTrack: vi.fn(),
     enqueueWorks: vi.fn(),
     enqueueTrack: vi.fn(),
+    playFiles: vi.fn(),
   }),
 }));
 

@@ -145,9 +145,9 @@ smokeテストの注意:
 
 - `playbackIO.ts`: 芯の入出力の型。入力（キューの編集・移動と再生・engine の知らせ・準備の知らせ）、commands（engine への指示 load・play・pause・seek と準備の依頼 `prepareWork`）、events（聞き手向けの出来事 entered・checkpoint・finished・trackFailed・unplayableSkipped・queueChanged）
 - `playbackMachine.ts`: 芯の入口。`transition(state, input) → { state, commands, events }` の純関数。入力の種類ごとに下の reducer へ振り分け、最後に準備の台帳の整理・先回りの準備・`queueChanged` をまとめて行う
-- `playbackState.ts`: 状態の型。キュー・現在位置（トラック相対の秒）・再生の相・準備の台帳・連続失敗の数・「次に再生」の位置・前のキュー。再生の相は判別共用体 `PlaybackPhase`（empty / parked（読み込まずに待機）/ awaiting（準備待ち。鳴らすか鳴らさないか）/ loading / playing / paused / ended（終端で止まった）/ exhausted（鳴らせる項目が無い）/ engineFailed / preparationFailed）で、engine に載っているトラック（`Loaded`）は読み込んだ相だけが持つ。表示の status とエラーは `statusOf`・`errorOf` で相から導く
+- `playbackState.ts`: 状態の型。キュー・現在位置（トラック相対の秒）・再生の相・準備の台帳・連続失敗の数・「次に再生」の位置・前のキュー。再生の相は判別共用体 `PlaybackPhase`（empty / parked（読み込まずに待機）/ awaiting（準備待ち。鳴らすか鳴らさないか）/ loading / playing / paused / ended（終端で止まった。再生は頭から鳴らす。シークで位置を動かすと paused へ移り、戻した位置から鳴らす）/ exhausted（鳴らせる項目が無い）/ engineFailed / preparationFailed）で、engine に載っているトラック（`Loaded`）は読み込んだ相だけが持つ。表示の status とエラーは `statusOf`・`errorOf` で相から導く
 - `moveDecision.ts`: 移り先を決める純関数 `decideMove`（候補の列と準備の結果から、読み込む／準備を待つ／無い と、飛ばした項目を返す）。`playbackMove.ts` がそれを適用し（`applyMove`）、読み込み・待機・準備の依頼を状態と命令にする
-- `queueEditing.ts`（置き換え・復元・挿入・並べ替え・外す・停止・リピート）と `playbackTransport.ts`（移動・再生・シーク・A-B・再試行と、engine・準備の知らせ）: 入力ごとの reducer。前へは3秒を境に頭へ戻るか前の項目へ移る
+- `queueEditing.ts`（置き換え・復元・挿入・並べ替え・外す・停止・リピート）と `playbackTransport.ts`（移動・再生・シーク・A-B・再試行と、engine の知らせ）と `playbackPreparation.ts`（準備の知らせ）: 入力ごとの reducer。前へは3秒を境に頭へ戻るか前の項目へ移る。「次に再生」の位置は、現在の項目が変わるか、置き換え・復元・並べ替えをしたとき `transition` が忘れる
 - `preparationLedger.ts`: 作品ごとの準備の結果（準備中・済み・再生できない・通信エラー）と依頼の番号の台帳。結果と `workChanged`（詳細キャッシュの作品が変わったら準備を捨てる）を受ける reducer と、キューに無い作品の整理を持つ。先回りで準備する作品は `moveDecision.ts` の `prefetchTarget` が移り先の決め方で選ぶ
 - `playbackSettings.ts`: 音量・再生速度・左右の入れ替え。状態機械の外に置き、サービスが engine へ当てて `subscribeSettings` で保存・表示へ知らせる
 - `queue.ts`: キューの項目（作品のトラック・Files のファイル）と、置き換え・挿入（直後・末尾・指定の項目の前）・並べ替えの純関数。項目の型（作品まるごとの印 `WholeMark`、表示の控え `TrackLabel`）もここに置く。`label` は表示の控え（題・作品名・番号・長さ・カバーの版）。展開した作品からの計画（`planWholeWork`。頭から・続きから・指定トラックから。`startedFrom` を印に付ける）、単独のトラック（`singleTrackEntry`）、Files の項目（`fileEntries`）、作品ページのトラック行の行き先（`trackRowTarget`。同じまとまりにあればそこへ移るだけ）。リピートはキューの `repeat`（off / track / queue）
@@ -164,8 +164,8 @@ smokeテストの注意:
 - `atoms.ts`（他 feature からも読むため entity 層に置く）:
   - `playerCoreAtom`（低頻度 state。位置だけの更新では差し替えない）と、そこからの派生（`playingWorkIdAtom`・`playingTrackIdAtom` ほか）
   - `playerCurrentTimeAtom` / `playerDurationAtom`（**高頻度**。`usePlaybackProgress` を介して **バー・ポップアップ・集中モードのシークの leaf（`BarSeekStrip` / `PopupSeek` / `FocusSeek`）と、再生オプションの `CurrentTime` だけが subscribe**する。親コンポーネント（BarContent / PopupContent / FocusMode）や App.tsx は subscribe しないので再生中に上位が再レンダリングされない — この分離は**維持必須**）
-- `PlaybackServiceProvider.tsx`: React から画面向けの操作 `PlaybackControls`（`playbackService.ts`）を取る `usePlaybackService()`（`reset`・`flushRecords` は root 再設定の配線だけが使う `usePlaybackLifecycle()`）。状態の購読・復元・作品の変更・flush・記録の聞き手の登録・破棄を足した `PlaybackService` 全体は、組み立て（`app/model/appPlayback.ts`）と、聞き手・写しの関数だけが持つ
-- `usePlayWork.ts`: 作品を鳴らし始める画面の入口（`playWork` / `resumeWork` / `playTrack` / `enqueueWorks` / `enqueueTrack`）。どれも `enqueue` の要求を組むだけで、鳴らせない作品の再生は頼まない。入れられなかった項目があれば「N件はキューに入れられませんでした」、展開が通信で失敗したら再生か追加かで分けたトーストを出す（root 再設定中のエラーは除く）
+- `PlaybackServiceProvider.tsx`: React から画面向けの操作 `PlaybackControls`（`playbackService.ts`）を取る `usePlaybackService()`（`reset`・`flushRecords` は root 再設定の配線だけが使う `usePlaybackLifecycle()`。app 層以外からの import は lint が止める）。状態の購読・復元・作品の変更・flush・記録の聞き手の登録・破棄を足した `PlaybackService` 全体は、組み立て（`app/model/appPlayback.ts`）と、聞き手・写しの関数だけが持つ
+- `usePlayWork.ts`: 作品を鳴らし始める画面の入口（`playWork` / `resumeWork` / `playTrack` / `enqueueWorks` / `enqueueTrack` / Files の `playFiles`）。どれも `enqueue` の要求を組むだけで、鳴らせない作品の再生は頼まない。入れられなかった項目があれば「N件はキューに入れられませんでした」、展開が通信で失敗したら再生か追加かで分けたトーストを出す（root 再設定中のエラーは除く）
 - `playerPlaybackPrefs.ts`: 音量・再生速度・左右の入れ替えを、サービスの設定の購読口から localStorage に保存する
 - `audioEngine.ts`: 低レベル。`new Audio()`（DOM外）。load/play/pause/seek/setVolume/setPlaybackRate/setChannelSwap、timeupdate/durationchange/ended/ready（メタデータ読み込みと初回シーク後）コールバック。終端由来の pause は通知せず ended に一本化する
 - `features/player/model/usePlaybackToasts.ts`: 読み込めずに飛ばしたトラックと、再生できない項目を飛ばしたことのトースト。`<PlayerRuntime />` がショートカットと一緒に持つ

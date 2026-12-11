@@ -2,7 +2,8 @@ import { prefetchTarget, upcoming } from "./moveDecision";
 import type { PlaybackCommand, PlaybackEvent, PlaybackInput } from "./playbackIO";
 import { prepare, type Effects } from "./playbackMove";
 import { awaitingOf, loadedOf, type PlaybackState } from "./playbackState";
-import { reduceEngine, reducePreparation, reduceTransport } from "./playbackTransport";
+import { reducePreparation } from "./playbackPreparation";
+import { reduceEngine, reduceTransport } from "./playbackTransport";
 import { prunePreparations } from "./preparationLedger";
 import { reduceQueueEdit } from "./queueEditing";
 
@@ -79,13 +80,29 @@ function prefetchUpcoming(state: PlaybackState, fx: Effects): PlaybackState {
   return workId === null ? state : prepare(state, fx, workId);
 }
 
+/** 「次に再生」の挿入位置を忘れる入力。現在の項目が変わった場合も忘れる */
+const REORDERING_INPUTS: ReadonlySet<PlaybackInput["type"]> = new Set([
+  "replace",
+  "restore",
+  "restorePrevious",
+  "move",
+]);
+
+function forgetsNextInsertAnchor(
+  before: PlaybackState,
+  after: PlaybackState,
+  input: PlaybackInput,
+): boolean {
+  if (after.nextInsertAnchor === null) return false;
+  if (before.queue.cursorId !== null && after.queue.cursorId !== before.queue.cursorId) return true;
+  return REORDERING_INPUTS.has(input.type) && after.queue !== before.queue;
+}
+
 export function transition(state: PlaybackState, input: PlaybackInput): PlaybackTransition {
   const fx: Effects = { commands: [], events: [] };
   let next = reduce(state, input, fx);
+  if (forgetsNextInsertAnchor(state, next, input)) next = { ...next, nextInsertAnchor: null };
   if (changesQueueContext(state, next)) {
-    if (state.queue.cursorId !== null && next.queue.cursorId !== state.queue.cursorId) {
-      next = { ...next, nextInsertAnchor: null };
-    }
     const preparations = prunePreparations(next.preparations, next.queue.entries);
     if (preparations !== next.preparations) next = { ...next, preparations };
     next = prefetchUpcoming(next, fx);
