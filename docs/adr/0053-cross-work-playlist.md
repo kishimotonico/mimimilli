@@ -87,7 +87,7 @@ type RemovedPlaylistItem = { id; ref: ItemRef; addedAt; before: itemId | null };
 | `PATCH /playlists/:id`              | `{ name?, pinned?, hidden? }`。`hidden: true` はピン留めも外す。非表示のものへの `pinned: true` は 409、同じ本文で `pinned` と `hidden` が両方 true なら 400       |
 | `DELETE /playlists/:id`             | 消す。200 で `PlaylistSnapshot` を返し、トーストの「元に戻す」が `POST /playlists/restore` へ送り直す。ほかのプレイリストの `position` は詰めない                  |
 | `POST /playlists/:id/items`         | 足す。`{ items: ItemRef[]（1〜5000件）, before: itemId \| null }`。`{ itemIds, skippedCount }` を返す。1件でも入れば `lastAddedAt` が進む。`before` が無ければ 409 |
-| `POST /playlists/:id/items/restore` | 外した項目を戻す。`{ removed: RemovedPlaylistItem[] }`。204。`lastAddedAt` は変えない                                                                              |
+| `POST /playlists/:id/items/restore` | 外した項目を戻す。`{ removed: RemovedPlaylistItem[] }`。204。`before` がもう無い項目は末尾へ（送った順に）戻す。項目 ID が既にあれば 409。`lastAddedAt` は変えない |
 | `POST /playlists/:id/items/move`    | 動かす。`{ itemIds, before: itemId \| null }`。204。無い項目 ID は飛ばす。`before` が動かす項目に含まれていれば 400、無ければ 409                                  |
 | `POST /playlists/:id/items/remove`  | 外す。`{ itemIds }`。`{ removed: RemovedPlaylistItem[] }` を返し、「元に戻す」に使う。無い ID は飛ばす                                                             |
 
