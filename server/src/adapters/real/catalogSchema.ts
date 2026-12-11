@@ -7,6 +7,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
@@ -92,7 +93,7 @@ export const tracks = sqliteTable(
       foreignColumns: [variants.workId, variants.id],
     }).onDelete("cascade"),
     index("idx_tracks_variant_position").on(table.workId, table.variantId, table.position),
-    index("idx_tracks_work").on(table.workId),
+    uniqueIndex("uq_tracks_work_id").on(table.workId, table.id),
   ],
 );
 
