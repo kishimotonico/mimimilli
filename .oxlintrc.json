@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["unicorn", "typescript", "oxc", "react", "jsx-a11y"],
+  "plugins": [
+    "unicorn",
+    "typescript",
+    "oxc",
+    "react",
+    "jsx-a11y"
+  ],
   "ignorePatterns": [
     "**/node_modules/**",
     "**/dist/**",
@@ -11,7 +17,9 @@
   ],
   "overrides": [
     {
-      "files": ["**/client/src/shared/**"],
+      "files": [
+        "**/client/src/shared/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -62,17 +70,30 @@
                 "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -80,7 +101,9 @@
       }
     },
     {
-      "files": ["**/client/src/shared/ui/tooltip/**"],
+      "files": [
+        "**/client/src/shared/ui/tooltip/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -131,8 +154,17 @@
                 "message": "shared から entities/widgets/features/app への import は禁止"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -140,7 +172,9 @@
       }
     },
     {
-      "files": ["**/client/src/entities/**"],
+      "files": [
+        "**/client/src/entities/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -180,17 +214,30 @@
                 "message": "entities から widgets/features/app への import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -198,7 +245,9 @@
       }
     },
     {
-      "files": ["**/client/src/widgets/work-detail/**"],
+      "files": [
+        "**/client/src/widgets/work-detail/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -238,17 +287,30 @@
                 "message": "widgets/work-detail から widgets/work-list への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -256,7 +318,9 @@
       }
     },
     {
-      "files": ["**/client/src/widgets/work-list/**"],
+      "files": [
+        "**/client/src/widgets/work-list/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -296,17 +360,30 @@
                 "message": "widgets/work-list から widgets/work-detail への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -314,7 +391,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/dlsite/**"],
+      "files": [
+        "**/client/src/features/dlsite/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -431,17 +510,30 @@
                 "message": "features/dlsite から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -449,7 +541,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/files/**"],
+      "files": [
+        "**/client/src/features/files/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -566,17 +660,30 @@
                 "message": "features/files から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -584,7 +691,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/library/**"],
+      "files": [
+        "**/client/src/features/library/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -701,17 +810,30 @@
                 "message": "features/library から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -719,7 +841,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/navigation/**"],
+      "files": [
+        "**/client/src/features/navigation/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -836,17 +960,30 @@
                 "message": "features/navigation から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -854,7 +991,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/palette/**"],
+      "files": [
+        "**/client/src/features/palette/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -971,17 +1110,30 @@
                 "message": "features/palette から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -989,7 +1141,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/player/**"],
+      "files": [
+        "**/client/src/features/player/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1106,17 +1260,30 @@
                 "message": "features/player から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1124,7 +1291,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/scan/**"],
+      "files": [
+        "**/client/src/features/scan/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1241,17 +1410,30 @@
                 "message": "features/scan から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1259,7 +1441,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/settings/**"],
+      "files": [
+        "**/client/src/features/settings/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1376,17 +1560,30 @@
                 "message": "features/settings から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1394,7 +1591,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/setup/**"],
+      "files": [
+        "**/client/src/features/setup/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1511,17 +1710,30 @@
                 "message": "features/setup から features/work-page への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1529,7 +1741,9 @@
       }
     },
     {
-      "files": ["**/client/src/features/work-page/**"],
+      "files": [
+        "**/client/src/features/work-page/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1646,17 +1860,30 @@
                 "message": "features/work-page から features/setup への sibling import は禁止"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": [
+                  "**/PlaybackServiceProvider"
+                ],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1664,7 +1891,9 @@
       }
     },
     {
-      "files": ["**/server/src/routes/**"],
+      "files": [
+        "**/server/src/routes/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1682,7 +1911,9 @@
                 "message": "routes から adapters への直接 import は禁止"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
@@ -1691,7 +1922,9 @@
       }
     },
     {
-      "files": ["**/server/src/adapters/**"],
+      "files": [
+        "**/server/src/adapters/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1709,7 +1942,9 @@
                 "message": "adapters から routes への import は禁止"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
@@ -1718,7 +1953,9 @@
       }
     },
     {
-      "files": ["**/server/src/core/**"],
+      "files": [
+        "**/server/src/core/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1747,7 +1984,9 @@
                 "message": "core から adapters への import は禁止"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
@@ -1756,7 +1995,9 @@
       }
     },
     {
-      "files": ["**/server/src/adapters/fixture/**"],
+      "files": [
+        "**/server/src/adapters/fixture/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1779,7 +2020,9 @@
                 "message": "adapters/fixture から adapters/real への import は禁止"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
@@ -1788,7 +2031,9 @@
       }
     },
     {
-      "files": ["**/server/src/adapters/real/**"],
+      "files": [
+        "**/server/src/adapters/real/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1811,7 +2056,9 @@
                 "message": "adapters/real から adapters/fixture への import は禁止"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
@@ -1820,7 +2067,9 @@
       }
     },
     {
-      "files": ["**/App.tsx"],
+      "files": [
+        "**/App.tsx"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1828,7 +2077,10 @@
             "paths": [
               {
                 "name": "jotai",
-                "importNames": ["useAtom", "useAtomValue"],
+                "importNames": [
+                  "useAtom",
+                  "useAtomValue"
+                ],
                 "message": "App.tsx は Jotai の read API を import しない"
               }
             ],
@@ -1842,16 +2094,22 @@
                 "message": "App.tsx は features/*・widgets/* の model 配下を import しない（型モジュールのみ許可）"
               },
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "importNamePattern": "^(Tooltip|useTooltip)",
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@mimimilli/shared/testing"],
+                "group": [
+                  "@mimimilli/shared/testing"
+                ],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
               }
             ]
@@ -1860,24 +2118,32 @@
       }
     },
     {
-      "files": ["**/FilePreview.tsx"],
+      "files": [
+        "**/FilePreview.tsx"
+      ],
       "rules": {
         "jsx-a11y/media-has-caption": "off"
       }
     },
     {
-      "files": ["**/tests/**"],
+      "files": [
+        "**/tests/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": ["@ark-ui/react/tooltip"],
+                "group": [
+                  "@ark-ui/react/tooltip"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
               },
               {
-                "group": ["@ark-ui/react"],
+                "group": [
+                  "@ark-ui/react"
+                ],
                 "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
                 "importNamePattern": "^(Tooltip|useTooltip)"
               }
@@ -1893,16 +2159,22 @@
       {
         "patterns": [
           {
-            "group": ["@ark-ui/react/tooltip"],
+            "group": [
+              "@ark-ui/react/tooltip"
+            ],
             "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
           },
           {
-            "group": ["@ark-ui/react"],
+            "group": [
+              "@ark-ui/react"
+            ],
             "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
             "importNamePattern": "^(Tooltip|useTooltip)"
           },
           {
-            "group": ["@mimimilli/shared/testing"],
+            "group": [
+              "@mimimilli/shared/testing"
+            ],
             "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
           }
         ]

@@ -206,6 +206,25 @@ test("oxlint が各レイヤー規則の意図的な違反を検知する", asyn
   );
 });
 
+test("usePlaybackLifecycle は app 層の外で import できない", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "lifecycle-import-"));
+  try {
+    const source =
+      'import { usePlaybackLifecycle } from "../../entities/player/model/PlaybackServiceProvider";\nexport const x = usePlaybackLifecycle;\n';
+    const files = ["client/src/features/player/__probe_f__.tsx", "client/src/app/__probe_a__.tsx"];
+    for (const file of files) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), source, "utf8");
+    }
+    const result = runOxlint([root]);
+    const output = `${result.stdout}\n${result.stderr}`;
+    assert.match(output, reportedPathPattern(files[0]), files[0]);
+    assert.doesNotMatch(output, /__probe_a__/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("Ark UI の Tooltip は shared/ui/tooltip の外で import できない", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "tooltip-import-"));
   try {
