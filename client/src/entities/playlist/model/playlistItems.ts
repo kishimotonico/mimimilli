@@ -8,6 +8,7 @@ const REASON: Record<Exclude<PlaylistItemState, "ok">, string> = {
   work_missing: "作品のファイルが見つかりません",
   work_error: "作品のメタデータを読み込めません",
   track_missing: "作品にこのトラックがありません",
+  no_tracks: "再生できるトラックがありません",
   unknown_work: "作品が見つかりません",
 };
 

@@ -45,6 +45,8 @@ export const playlistItemStateSchema = z.enum([
   "work_error",
   /** 作品にそのトラックがありません */
   "track_missing",
+  /** 作品の既定の構成にトラックがありません（作品まるごとの項目） */
+  "no_tracks",
   /** catalog に作品がありません（不明な作品）。保存値が読めない作品もここへ寄せる */
   "unknown_work",
 ]);

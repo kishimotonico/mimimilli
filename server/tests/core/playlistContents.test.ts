@@ -93,8 +93,42 @@ test("作品の長さは全トラックが分かるときだけ。分からな�
   assert.deepEqual([items[1]!.trackCount, items[1]!.durationSec], [2, null]);
 });
 
-test("トラックが0件の作品は trackCount 0・長さ null", () => {
-  const { items } = contents([{ kind: "work", workId: "empty" }], [work("empty", [])]);
-  assert.equal(items[0]!.state, "ok");
+test("トラックが0件の作品まるごとの項目は no_tracks で、trackCount 0・長さ null", () => {
+  const { items } = contents(
+    [
+      { kind: "work", workId: "empty" },
+      { kind: "work", workId: "emptyMissing" },
+    ],
+    [work("empty", []), work("emptyMissing", [], { status: "missing" })],
+  );
+  assert.equal(items[0]!.state, "no_tracks");
   assert.deepEqual([items[0]!.trackCount, items[0]!.durationSec], [0, null]);
+  assert.equal(items[1]!.state, "work_missing");
+});
+
+test("同じ作品の行は展開を共有し、結果は行ごとに正しく配られる", () => {
+  const tracks = [track("a", 10), track("b", 20), track("c", 30)];
+  const { items } = contents(
+    [
+      { kind: "work", workId: "w" },
+      { kind: "track", workId: "w", trackId: "c" },
+      { kind: "track", workId: "w", trackId: "a" },
+      { kind: "track", workId: "w", trackId: "c" },
+      { kind: "work", workId: "w" },
+      { kind: "track", workId: "w", trackId: "nope" },
+    ],
+    [work("w", tracks)],
+  );
+  assert.deepEqual(
+    items.map((item) => [item.state, item.track?.title ?? null, item.durationSec]),
+    [
+      ["ok", null, 60],
+      ["ok", "title-c", 30],
+      ["ok", "title-a", 10],
+      ["ok", "title-c", 30],
+      ["ok", null, 60],
+      ["track_missing", null, null],
+    ],
+  );
+  assert.equal(items[1]!.track?.number, 3);
 });
