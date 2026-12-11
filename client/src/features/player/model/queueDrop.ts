@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import {
-  dragItemRefs,
-  isRefDrag,
-  type RefDrag,
-} from "../../../entities/playlist/model/dragRefs";
+import { dragItemRefs, isRefDrag, type RefDrag } from "../../../entities/playlist/model/dragRefs";
 import type { InsertAt } from "../../../entities/player/model/playbackIO";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import { useToast } from "../../../shared/ui/useToast";

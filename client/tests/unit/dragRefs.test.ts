@@ -13,8 +13,9 @@ describe("refDragOf", () => {
       trackId: "t",
     });
     expect(
-      refDragOf(playlistItemDragData({ playlistId: "p", itemIds: ["i"], addRefs: [], grabbedId: "i" }))
-        ?.kind,
+      refDragOf(
+        playlistItemDragData({ playlistId: "p", itemIds: ["i"], addRefs: [], grabbedId: "i" }),
+      )?.kind,
     ).toBe("playlist-items");
     expect(refDragOf({ type: "play-queue-item", key: "k" })).toBeNull();
   });
