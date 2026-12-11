@@ -132,3 +132,37 @@ test("選択の外を掴むとその1件だけをお気に入りにし、ドロ�
   await expect(outside).not.toHaveClass(/is-on/);
   assertNoErrors(tracker);
 });
+
+async function expectCoverDropAdds(page: Page, cover: Locator) {
+  const img = cover.locator("img").first();
+  await expect(img).toBeVisible();
+  await expect
+    .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+    .toBe(true);
+  const id = (await cover.evaluate((el) =>
+    el.closest("[data-work-id]")!.getAttribute("data-work-id"),
+  ))!;
+  const target = sidebarRow(page, TAG_FOLDER);
+  await startDrag(page, img, target);
+  await expect(target).toHaveClass(/is-work-over/);
+  await page.mouse.up();
+  await expect(toastItems(page).filter({ hasText: `「${TAG}」を付けました` })).toBeVisible();
+  expect((await workOf(page, id)).tags).toContain(TAG);
+}
+
+test("グリッド: カバー画像の上から掴んでもドロップできる", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await createTagFolder(page);
+  await openApp(page);
+  await page.getByRole("button", { name: "グリッド" }).click();
+  await expectCoverDropAdds(page, page.locator(".mll-grid-tile__cover").first());
+  assertNoErrors(tracker);
+});
+
+test("リスト: カバー画像の上から掴んでもドロップできる", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await createTagFolder(page);
+  await openApp(page);
+  await expectCoverDropAdds(page, page.locator(".mll-wrow__cv").first());
+  assertNoErrors(tracker);
+});
