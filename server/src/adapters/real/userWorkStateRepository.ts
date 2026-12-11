@@ -29,6 +29,7 @@ import {
   type PlayRecordState,
 } from "../../core/playRecordRules.ts";
 import type { Db } from "./db.ts";
+import { PlaylistRepository } from "./playlistRepository.ts";
 import { chunk, SQLITE_IN_CHUNK_SIZE } from "./workQuerySql.ts";
 import {
   appSettings,
@@ -40,9 +41,11 @@ import {
 
 export class UserWorkStateRepository {
   private readonly db: Db;
+  readonly playlists: PlaylistRepository;
 
   constructor(db: Db) {
     this.db = db;
+    this.playlists = new PlaylistRepository(db);
   }
 
   upsertWorkUserState(work: WorkRecord): void {
@@ -90,13 +93,17 @@ export class UserWorkStateRepository {
     });
   }
 
+  /** 登録解除で、作品の状態とプレイリストの項目を同じトランザクションで消す。項目を消したプレイリストは位置を詰める */
   deleteWorkUserState(id: string): boolean {
-    const r = this.db.user
-      .delete(workStates)
-      .where(eq(workStates.workId, id))
-      .returning({ id: workStates.workId })
-      .get();
-    return r !== undefined;
+    return this.db.userTransaction(() => {
+      this.playlists.removeWorkItems(id);
+      const r = this.db.user
+        .delete(workStates)
+        .where(eq(workStates.workId, id))
+        .returning({ id: workStates.workId })
+        .get();
+      return r !== undefined;
+    });
   }
 
   /** 今の記録を読み、規則で畳んだ結果を同じトランザクションで書く。行が無ければ null */

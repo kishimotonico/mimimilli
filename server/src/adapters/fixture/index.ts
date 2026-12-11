@@ -4,6 +4,7 @@ import type { DataAdapter } from "../../adapter/index.ts";
 import { createCoverMediaMethods } from "./coverMedia.ts";
 import { createDlsiteMethods } from "./dlsiteMethods.ts";
 import { createFsMethods } from "./fsMethods.ts";
+import { createPlaylistMethods } from "./playlist.ts";
 import { createSettingsScanMethods } from "./settingsScan.ts";
 import { createSmartFolderMethods } from "./smartFolder.ts";
 import { createInitialState, resetState, type FixtureAdapterOptions } from "./state.ts";
@@ -19,6 +20,7 @@ export function createFixtureAdapter(options: FixtureAdapterOptions = {}): DataA
     ...createWorkMethods(state),
     ...createTagPrefixMethods(state),
     ...createSmartFolderMethods(state),
+    ...createPlaylistMethods(state),
     ...createFsMethods(state),
     ...createCoverMediaMethods(state),
     ...createDlsiteMethods(state, { fetchDelayMs: options.dlsiteFetchDelayMs }),
