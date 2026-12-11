@@ -1,5 +1,5 @@
 // プレイリストの項目の変更の口（外す・動かす・外したものを戻す）。
-// 画面へ先に反映し、失敗したらトーストを出して取り直す。外したときだけ「元に戻す」を出す。
+// 画面へ先に反映し、送信中の編集がすべて終わったら取り直す。外したときだけ「元に戻す」を出す。
 
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { PLAYLIST_QUERY_KEYS } from "../../../entities/playlist/queryKeys";
 import { invalidateFresh } from "../../../shared/api/invalidateFresh";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
+import { createRefreshGate } from "./refreshGate";
 
 export interface RemoveOptions {
   /** 「再生できない項目を外す」から外したとき */
@@ -45,61 +46,64 @@ export function usePlaylistItemsEditor(playlistId: string): PlaylistItemsEditor 
 
   return useMemo<PlaylistItemsEditor>(() => {
     const key = PLAYLIST_QUERY_KEYS.detail(playlistId);
-    const refresh = () => invalidateFresh(queryClient, { queryKey: key });
-    const edit = (change: (items: PlaylistItemView[]) => PlaylistItemView[]) =>
+    const gate = createRefreshGate(() => invalidateFresh(queryClient, { queryKey: key }));
+    const edit = async (change: (items: PlaylistItemView[]) => PlaylistItemView[]) => {
+      // 取得中なら取り消す。取得前の値へは戻さず、楽観の変更の土台を今の値のままにする
+      await queryClient.cancelQueries({ queryKey: key, exact: true }, { revert: false });
       queryClient.setQueryData<PlaylistContents>(key, (prev) =>
         prev === undefined ? prev : { ...prev, items: change(prev.items) },
       );
-    const fail = async (error: unknown, message: string) => {
-      toast.error(apiErrorMessage(error, message));
-      await refresh();
     };
 
     return {
       remove: async (items, options = {}) => {
         if (items.length === 0) return;
         const ids = new Set(items.map((item) => item.id));
-        await queryClient.cancelQueries({ queryKey: key, exact: true });
-        edit((current) => current.filter((item) => !ids.has(item.id)));
-        let removed;
-        try {
-          ({ removed } = await removePlaylistItems(playlistId, [...ids]));
-        } catch (error) {
-          await fail(error, "プレイリストから外せませんでした");
-          return;
-        }
-        if (removed.length === 0) return;
-        let undone = false;
-        toast.show({
-          message: removalMessage(items, options.unplayable),
-          variant: "success",
-          actionLabel: "元に戻す",
-          onAction: () => {
-            if (undone) return;
-            undone = true;
-            void (async () => {
-              try {
-                await restorePlaylistItems(playlistId, { removed });
-              } catch (error) {
-                await fail(error, "元に戻せませんでした");
-                return;
-              }
-              await refresh();
-              options.onRestored?.(removed.map((item) => item.id));
-            })();
-          },
-          dismissOnUnmount: false,
+        await gate.run(async () => {
+          await edit((current) => current.filter((item) => !ids.has(item.id)));
+          let removed;
+          try {
+            ({ removed } = await removePlaylistItems(playlistId, [...ids]));
+          } catch (error) {
+            toast.error(apiErrorMessage(error, "プレイリストから外せませんでした"));
+            return;
+          }
+          if (removed.length === 0) return;
+          let undone = false;
+          toast.show({
+            message: removalMessage(items, options.unplayable),
+            variant: "success",
+            actionLabel: "元に戻す",
+            onAction: () => {
+              if (undone) return;
+              undone = true;
+              void (async () => {
+                const restored = await gate.run(async () => {
+                  try {
+                    await restorePlaylistItems(playlistId, { removed });
+                    return true;
+                  } catch (error) {
+                    toast.error(apiErrorMessage(error, "元に戻せませんでした"));
+                    return false;
+                  }
+                });
+                if (restored) options.onRestored?.(removed.map((item) => item.id));
+              })();
+            },
+            dismissOnUnmount: false,
+          });
         });
       },
       move: async (ids, before) => {
         const moving = new Set(ids);
-        await queryClient.cancelQueries({ queryKey: key, exact: true });
-        edit((current) => moveItems(current, moving, before));
-        try {
-          await movePlaylistItems(playlistId, { itemIds: [...ids], before });
-        } catch (error) {
-          await fail(error, "並べ替えを保存できませんでした");
-        }
+        await gate.run(async () => {
+          await edit((current) => moveItems(current, moving, before));
+          try {
+            await movePlaylistItems(playlistId, { itemIds: [...ids], before });
+          } catch (error) {
+            toast.error(apiErrorMessage(error, "並べ替えを保存できませんでした"));
+          }
+        });
       },
     };
   }, [queryClient, toast, playlistId]);

@@ -95,6 +95,8 @@ test("複数選択して右クリックから外し、元に戻すと元の位�
   await expect(rows(page)).toHaveCount(6);
   expect(await serverIds(page, id)).toEqual(ids);
   await expect(selectedRows(page)).toHaveCount(2);
+  await expect(page.locator(`[data-item-id="${ids[1]}"]`)).toHaveClass(/is-on/);
+  await expect(page.locator(`[data-item-id="${ids[3]}"]`)).toHaveClass(/is-on/);
   assertNoErrors(tracker);
 });
 
@@ -164,6 +166,75 @@ test("見出しの … から再生できない項目を件数つきで外し、
   await toast(page).click();
   await expect(rows(page)).toHaveCount(6);
   expect(await serverIds(page, id)).toEqual(ids);
+  await expect(selectedRows(page)).toHaveCount(2);
+  await expect(page.locator(`[data-item-id="${ids[2]}"]`)).toHaveClass(/is-on/);
+  await expect(page.locator(`[data-item-id="${ids[5]}"]`)).toHaveClass(/is-on/);
+  assertNoErrors(tracker);
+});
+
+test("全部外して空の表示になっても、元に戻すと戻した項目が選ばれる", async ({ page }) => {
+  const tracker = trackErrors(page);
+  const { id, ids } = await seed(page);
+  await openPlaylistPage(page);
+
+  await row(page, 0).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.getByText("メニューの「プレイリストに追加」")).toBeVisible();
+
+  await toast(page).click();
+  await expect(rows(page)).toHaveCount(6);
+  expect(await serverIds(page, id)).toEqual(ids);
+  await expect(selectedRows(page)).toHaveCount(6);
+  assertNoErrors(tracker);
+});
+
+test("フォーカスのある行が選択の外なら、Delete はその行だけを外す", async ({ page }) => {
+  const tracker = trackErrors(page);
+  const { id, ids } = await seed(page);
+  await openPlaylistPage(page);
+
+  await row(page, 0).click();
+  await row(page, 1).click({ modifiers: ["ControlOrMeta"] });
+  await row(page, 3).click({ modifiers: ["ControlOrMeta"] });
+  await row(page, 3).click({ modifiers: ["ControlOrMeta"] });
+  await expect(row(page, 3)).not.toHaveClass(/is-on/);
+  await expect(row(page, 3)).toBeFocused();
+  await page.keyboard.press("Delete");
+  await expect.poll(() => serverIds(page, id)).toEqual([ids[0], ids[1], ids[2], ids[4], ids[5]]);
+  assertNoErrors(tracker);
+});
+
+test("見出しの … から外したものを元に戻すと、戻した項目が選ばれる", async ({ page }) => {
+  const tracker = trackErrors(page);
+  const { ids } = await seed(page);
+  await openPlaylistPage(page);
+
+  await page.getByRole("main").getByRole("button", { name: "その他", exact: true }).click();
+  await menu(page)
+    .getByRole("menuitem", { name: /再生できない項目を外す/ })
+    .click();
+  await expect(rows(page)).toHaveCount(4);
+  await toast(page).click();
+  await expect(rows(page)).toHaveCount(6);
+  await expect(selectedRows(page)).toHaveCount(2);
+  await expect(page.locator(`[data-item-id="${ids[2]}"]`)).toHaveClass(/is-on/);
+  assertNoErrors(tracker);
+});
+
+test("同じ作品のトラックを2行運んでも、プレビューでエラーが出ない", async ({ page }) => {
+  const tracker = trackErrors(page);
+  const { id, ids } = await seed(page);
+  await openPlaylistPage(page);
+
+  await row(page, 1).click();
+  await row(page, 4).click({ modifiers: ["ControlOrMeta"] });
+  const target = (await row(page, 0).boundingBox())!;
+  await dragRowTo(page, row(page, 4), target.x + 300, target.y + 4);
+  await page.mouse.up();
+  const expected = [ids[1], ids[4], ids[0], ids[2], ids[3], ids[5]];
+  await expect.poll(() => serverIds(page, id)).toEqual(expected);
   assertNoErrors(tracker);
 });
 

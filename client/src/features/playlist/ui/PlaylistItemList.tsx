@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, SetStateAction } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import type { PlaylistItemView } from "@mimimilli/shared";
 import {
@@ -55,6 +55,10 @@ interface PlaylistItemListProps {
   items: readonly PlaylistItemView[];
   playback: PlaylistPlayback;
   editor: PlaylistItemsEditor;
+  selection: WorkSelection;
+  setSelection: (next: SetStateAction<WorkSelection>) => void;
+  /** 元に戻したあとに、戻った項目を選ぶ */
+  onRestored: (itemIds: string[]) => void;
   /** 一覧の上に置く見出し。一覧と一緒にスクロールする */
   header: ReactNode;
 }
@@ -65,12 +69,14 @@ export default function PlaylistItemList({
   items,
   playback,
   editor,
+  selection,
+  setSelection,
+  onRestored,
   header,
 }: PlaylistItemListProps) {
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const now = useNowPlaying();
   const isPlaying = useAtomValue(playerCoreAtom).isPlaying;
-  const [selection, setSelection] = useState<WorkSelection>(EMPTY_WORK_SELECTION);
   const [contextId, setContextId] = useState<string | null>(null);
   const order = useMemo(() => items.map((item) => item.id), [items]);
   const latest = useRef({ items, order, selection });
@@ -144,16 +150,9 @@ export default function PlaylistItemList({
       const next = nextItemAfterRemoval(latest.current.order, ids);
       pendingFocus.current = next;
       setSelection(next === null ? EMPTY_WORK_SELECTION : selectOnlyWork(next));
-      void editor.remove(targets, {
-        onRestored: (restored) =>
-          setSelection({
-            ids: new Set(restored),
-            anchorId: restored[0] ?? null,
-            cursorId: restored[restored.length - 1] ?? null,
-          }),
-      });
+      void editor.remove(targets, { onRestored });
     },
-    [editor],
+    [editor, onRestored, setSelection],
   );
 
   const dragIdsFor = useCallback((grabbedId: string) => {

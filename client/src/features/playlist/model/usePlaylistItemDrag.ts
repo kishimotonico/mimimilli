@@ -89,8 +89,15 @@ export function usePlaylistItemDrag({
         const itemIds = ids(itemId);
         const wanted = new Set(itemIds);
         const list = scrollRef.current;
+        const seen = new Set<string>();
         const covers = current
-          .filter((item) => wanted.has(item.id) && item.work !== null)
+          .filter((item) => {
+            if (!wanted.has(item.id) || item.work === null || seen.has(item.ref.workId)) {
+              return false;
+            }
+            seen.add(item.ref.workId);
+            return true;
+          })
           .slice(0, PREVIEW_COVERS)
           .map((item) => ({
             work: {

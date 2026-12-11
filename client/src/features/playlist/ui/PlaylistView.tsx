@@ -17,6 +17,7 @@ import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { I } from "../../../shared/ui/Icon";
 import { usePlaylistEditor } from "../model/usePlaylistEditor";
 import { usePlaylistItemsEditor } from "../model/usePlaylistItemsEditor";
+import { usePlaylistSelection } from "../model/usePlaylistSelection";
 import { usePlaylistPlayback } from "../model/usePlaylistPlayback";
 import PlaylistHeaderActions from "./PlaylistHeaderActions";
 import PlaylistItemList from "./PlaylistItemList";
@@ -29,6 +30,10 @@ export default function PlaylistView() {
   const editor = usePlaylistEditor();
   const playback = usePlaylistPlayback();
   const itemsEditor = usePlaylistItemsEditor(playlistId ?? "");
+  const { selection, setSelection, selectRestored } = usePlaylistSelection(playlistId);
+  const onRestored = (itemIds: string[]) => {
+    if (playlistId !== null) selectRestored(playlistId, itemIds);
+  };
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const listQuery = useQuery(playlistsQueryOptions);
   const playlist = listQuery.data?.find((row) => row.id === playlistId) ?? null;
@@ -102,7 +107,9 @@ export default function PlaylistView() {
           onEnqueue={(at) => items && void playback.enqueueItems(items, at)}
           onRename={() => setRenamingId(playlist.id)}
           unplayableCount={unplayable.length}
-          onRemoveUnplayable={() => void itemsEditor.remove(unplayable, { unplayable: true })}
+          onRemoveUnplayable={() =>
+            void itemsEditor.remove(unplayable, { unplayable: true, onRestored })
+          }
         />
       </header>
       <div className="h-px bg-line" />
@@ -116,6 +123,9 @@ export default function PlaylistView() {
         items={items}
         playback={playback}
         editor={itemsEditor}
+        selection={selection}
+        setSelection={setSelection}
+        onRestored={onRestored}
         header={header}
       />
     );
