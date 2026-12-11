@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type { InsertAt } from "../../../entities/player/model/playbackIO";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
-import { trackDragOf } from "../../../widgets/work-detail/model/trackDrag";
-import { workDragIds } from "../../../widgets/work-list/model/workDrag";
+import { trackDragOf } from "../../../entities/work/model/trackDrag";
+import { workDragIds } from "../../../entities/work/model/workDrag";
 
 /** キューへ足せるドラッグ。作品（表示順）か、作品ページのトラック1行 */
 export type QueueDrag =
@@ -42,12 +42,8 @@ export function useEnqueueDrop(): (drag: QueueDrag, at: InsertAt) => void {
   const { enqueueWorks, enqueueTrack } = usePlayWork();
   return useCallback(
     (drag, at) => {
-      if (drag.kind === "works") {
-        void enqueueWorks(
-          drag.ids.map((id) => ({ id })),
-          at,
-        );
-      } else void enqueueTrack(drag.workId, drag.trackId, at);
+      if (drag.kind === "works") void enqueueWorks(drag.ids, at);
+      else void enqueueTrack(drag.workId, drag.trackId, at);
     },
     [enqueueWorks, enqueueTrack],
   );

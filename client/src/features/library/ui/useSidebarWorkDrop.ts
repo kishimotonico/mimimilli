@@ -3,8 +3,8 @@ import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
 import { useLatest } from "../../../shared/lib/useLatest";
-import { trackDragOf } from "../../../widgets/work-detail/model/trackDrag";
-import { workDragIds } from "../../../widgets/work-list/model/workDrag";
+import { trackDragOf } from "../../../entities/work/model/trackDrag";
+import { workDragIds } from "../../../entities/work/model/workDrag";
 import type { WorkDropAction } from "../model/workDrop";
 
 /** 行のドロップ先が getData で渡すもの */
@@ -42,6 +42,7 @@ export function useSidebarWorkDrop({
     const scrollEl = scrollRef.current;
     if (!enabled || !scrollEl) return;
     type Source = { source: { data: Record<string | symbol, unknown> } };
+    const isWorkDrag = ({ source }: Source) => workDragIds(source.data) !== null;
     const isSeen = ({ source }: Source) =>
       workDragIds(source.data) !== null || trackDragOf(source.data) !== null;
     const cleanup = combine(
@@ -59,7 +60,7 @@ export function useSidebarWorkDrop({
           if (ids && action) latest.current.onDrop(action, ids);
         },
       }),
-      autoScrollForElements({ element: scrollEl, canScroll: isSeen }),
+      autoScrollForElements({ element: scrollEl, canScroll: isWorkDrag }),
     );
     return () => {
       cleanup();

@@ -4,7 +4,7 @@ import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
 import { setWorkDragPreview } from "../../../entities/work/ui/WorkDragPreview";
-import { trackDragData } from "../model/trackDrag";
+import { trackDragData } from "../../../entities/work/model/trackDrag";
 
 type DragWork = Pick<WorkListItem, "id" | "title" | "cover">;
 

@@ -161,13 +161,7 @@ describe("作品リストの複数選択", () => {
     await user.hover(await screen.findByRole("menuitem", { name: "キューに追加" }));
     await user.click(await screen.findByRole("menuitem", { name: "次に再生" }));
 
-    expect(enqueueWorks).toHaveBeenCalledExactlyOnceWith(
-      [
-        { id: "w2", status: "ok" },
-        { id: "w5", status: "ok" },
-      ],
-      "next",
-    );
+    expect(enqueueWorks).toHaveBeenCalledExactlyOnceWith(["w2", "w5"], "next");
   });
 
   it("2件以上から1件に減るときの ?work= は履歴を積まず置き換える。普通のクリックは今のまま", async () => {

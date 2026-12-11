@@ -39,7 +39,7 @@ export function useWorkPlayback(
     resume: () => void resumeWork(work),
     playFromStart: () => void playWork(work),
     playTrack: (trackId: string) => void playTrack(work, trackId),
-    enqueueWork: (at: "next" | "end") => void enqueueWorks([work], at),
+    enqueueWork: (at: "next" | "end") => void enqueueWorks([work.id], at),
     enqueueTrack: (trackId: string, at: "next" | "end") => void enqueueTrack(work.id, trackId, at),
   };
 }

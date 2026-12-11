@@ -115,44 +115,96 @@ test("作品を開いたパネルの行の間・見出しの上へ落とすと�
   const first = otherWorks(page).nth(0);
   const second = otherWorks(page).nth(1);
   const firstTitles = await trackTitles(page, await workIdOf(first));
+  const third = otherWorks(page).nth(2);
   const secondTitles = await trackTitles(page, await workIdOf(second));
+  const thirdTitles = await trackTitles(page, await workIdOf(third));
 
   await dragOnto(page, first, queueRow(page, titles[1]!), "top");
   await expect(queueRow(page, titles[1]!)).toHaveClass(/is-drop-before/);
   await page.mouse.up();
   await expect.poll(() => rowTitles(page)).toEqual([titles[0], ...firstTitles, ...titles.slice(1)]);
 
-  await dragOnto(page, second, queuePanel(page).locator("[data-queue-heading]").first(), "top");
+  // まとまりの間のすき間は、末尾ではなく下の見出しの前
+  const heading = queuePanel(page).locator("[data-queue-heading]");
+  await expect(heading).toHaveCount(3);
+  const gapBox = (await heading.nth(1).boundingBox())!;
+  await dragTo(page, second, gapBox.x + gapBox.width / 2, gapBox.y - 3);
+  await expect(queuePanel(page).locator(".mle-queue__gap-line.is-before")).toBeVisible();
+  await expect(queuePanel(page).locator(".mle-queue__drop-end.is-drop-end")).toHaveCount(0);
   await page.mouse.up();
   await expect
     .poll(() => rowTitles(page))
-    .toEqual([...secondTitles, titles[0], ...firstTitles, ...titles.slice(1)]);
+    .toEqual([titles[0], ...secondTitles, ...firstTitles, ...titles.slice(1)]);
+
+  await dragOnto(page, third, heading.first(), "top");
+  await page.mouse.up();
+  await expect
+    .poll(() => rowTitles(page))
+    .toEqual([...thirdTitles, titles[0], ...secondTitles, ...firstTitles, ...titles.slice(1)]);
   assertNoErrors(tracker);
 });
 
-test("トラック行をキューボタンの上で留めるとパネルが開き、一覧の余白へ落とすと末尾に入る", async ({
+/** 別の作品のトラック行を掴み、キューボタンの上でパネルが開くまで留める */
+async function holdTrackOverButton(page: Page) {
+  const titles = await startPlaying(page);
+  const other = otherWorks(page).nth(0);
+  const otherTitles = await trackTitles(page, await workIdOf(other));
+  await other.click();
+  const trackRow = page.locator(`.mle-prv [data-track-id]`).nth(1);
+  await expect(trackRow).toBeVisible();
+  await dragOnto(page, trackRow, barEntry(page));
+  await expect(queuePanel(page)).toBeVisible({ timeout: 5000 });
+  // 開く動きが終わって位置が動かなくなるまで待つ
+  let previous = "";
+  await expect
+    .poll(async () => {
+      const current = JSON.stringify(await queuePanel(page).boundingBox());
+      const settled = current === previous;
+      previous = current;
+      return settled;
+    })
+    .toBe(true);
+  return { titles, trackTitle: otherTitles[1]! };
+}
+
+test("トラック行をキューボタンの上で留めてパネルが開いたら、行の間へ落とすとその位置に入る", async ({
   page,
 }) => {
   const tracker = trackErrors(page);
   await openApp(page);
-  const titles = await startPlaying(page);
+  const { titles, trackTitle } = await holdTrackOverButton(page);
 
+  const { x, box } = await centerOf(queueRow(page, titles[1]!));
+  await page.mouse.move(x, box.y + 3, { steps: 6 });
+  await page.mouse.move(x + 2, box.y + 3, { steps: 2 });
+  await expect(queueRow(page, titles[1]!)).toHaveClass(/is-drop-before/);
+  await page.mouse.up();
+  await expect.poll(() => rowTitles(page)).toEqual([titles[0], trackTitle, ...titles.slice(1)]);
+  assertNoErrors(tracker);
+});
+
+test("キューボタンの上に乗ってすぐ離れたら、パネルは開かない", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  await startPlaying(page);
   const other = otherWorks(page).nth(0);
-  const otherId = await workIdOf(other);
-  const otherTitles = await trackTitles(page, otherId);
   await other.click();
   const trackRow = page.locator(`.mle-prv [data-track-id]`).nth(1);
   await expect(trackRow).toBeVisible();
-  const trackTitle = otherTitles[1]!;
-  await expect(page.locator(".mll-sidebar [data-sidebar-row]").first()).not.toHaveClass(
-    /is-work-dim/,
-  );
 
   await dragOnto(page, trackRow, barEntry(page));
-  await expect(page.locator(".mll-sidebar [data-sidebar-row]").first()).toHaveClass(/is-work-dim/);
-  await expect(page.locator(".mll-sidebar .is-work-drop")).toHaveCount(0);
+  await page.mouse.move(40, 300, { steps: 2 });
+  await expect(barEntry(page)).not.toHaveClass(/is-queue-over/);
+  await page.waitForTimeout(1200);
   await expect(queuePanel(page)).toHaveCount(0);
-  await expect(queuePanel(page)).toBeVisible({ timeout: 3000 });
+  await page.mouse.up();
+  assertNoErrors(tracker);
+});
+
+test("トラック行をキューボタンの上で留めて、一覧の余白へ落とすと末尾に入る", async ({ page }) => {
+  const tracker = trackErrors(page);
+  await openApp(page);
+  const { titles, trackTitle } = await holdTrackOverButton(page);
 
   const list = queuePanel(page).locator("[data-queue-list]");
   const box = (await list.boundingBox())!;

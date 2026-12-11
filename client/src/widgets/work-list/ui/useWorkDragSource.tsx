@@ -4,7 +4,8 @@ import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type { WorkListItem } from "@mimimilli/shared";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
-import { inListOrder, workDragData, workDragIds } from "../model/workDrag";
+import { workDragData, workDragIds } from "../../../entities/work/model/workDrag";
+import { inListOrder } from "../model/inListOrder";
 import { targetWorkIds } from "../../../entities/library/workSelection";
 import { workSelectionAtom } from "../../../entities/library/model/workSelectionAtoms";
 import {
@@ -28,15 +29,23 @@ function loadedCoverSrc(list: Element | null, workId: string): string | null {
 }
 
 /** 作品一覧で1度呼ぶ。モバイル幅ではドラッグを出さないので null（ADR-0045） */
-export function useWorkDragSource(works: readonly WorkListItem[]): WorkDragSource | null {
+export function useWorkDragSource(
+  works: readonly WorkListItem[],
+  /** 一覧全体の表示順の作品ID。読み込み前は無く、読み込み済みの順で代える */
+  rankIds: readonly string[] | undefined,
+): WorkDragSource | null {
   const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
   const store = useStore();
   const worksRef = useLatest(works);
+  const rankRef = useLatest(rankIds);
   return useMemo(() => {
     if (isMobile) return null;
     return {
       idsFor: (workId) =>
-        inListOrder(targetWorkIds(store.get(workSelectionAtom).ids, workId), worksRef.current),
+        inListOrder(
+          targetWorkIds(store.get(workSelectionAtom).ids, workId),
+          rankRef.current ?? worksRef.current.map((work) => work.id),
+        ),
       previewWorks: (ids) => {
         const wanted = new Set(ids);
         const picked: WorkListItem[] = [];
@@ -48,7 +57,7 @@ export function useWorkDragSource(works: readonly WorkListItem[]): WorkDragSourc
         return picked;
       },
     };
-  }, [isMobile, store, worksRef]);
+  }, [isMobile, store, worksRef, rankRef]);
 }
 
 /** 行・タイルをドラッグ元にする。仮想化で外れたら effect の後始末で登録も外れる */

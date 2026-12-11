@@ -49,7 +49,7 @@ export default function WorkListPane({
       onUnregister: unregister.start,
     });
   const cursorId = selection.cursorId;
-  const dragSource = useWorkDragSource(works);
+  const dragSource = useWorkDragSource(works, workIds.data?.ids);
   const { playWork } = usePlayWork();
   const onPlay = useCallback((work: WorkListItem) => void playWork(work), [playWork]);
   const playingWorkId = useAtomValue(playingWorkIdAtom);
