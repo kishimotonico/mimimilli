@@ -1,0 +1,110 @@
+import { Menu } from "@ark-ui/react/menu";
+import type { Playlist } from "@mimimilli/shared";
+import { I } from "../../../shared/ui/Icon";
+import IconButton from "../../../shared/ui/IconButton";
+import SplitButton from "../../../shared/ui/SplitButton";
+import { EnqueueMenuItems } from "../../../shared/ui/menu/EnqueueMenuItems";
+import {
+  MenuPopup,
+  MotionMenuRoot,
+  MotionMenuTrigger,
+  useMotionMenu,
+} from "../../../shared/ui/menu/MotionMenu";
+import {
+  MENU_LABEL_CLASS,
+  MENU_SEPARATOR_CLASS,
+  menuItemClass,
+} from "../../../shared/ui/menu/menuStyles";
+import type { EnqueueAt } from "../model/usePlaylistPlayback";
+import type { PlaylistEditor } from "../model/usePlaylistEditor";
+
+interface PlaylistHeaderActionsProps {
+  playlist: Playlist;
+  editor: PlaylistEditor;
+  /** 再生できる項目があるか。無ければ再生とシャッフル再生は無効 */
+  canPlay: boolean;
+  onPlay: () => void;
+  onEnqueue: (at: EnqueueAt) => void;
+  onRename: () => void;
+}
+
+/** 見出しの操作。「再生」のスプリットボタン・シャッフル再生・… */
+export default function PlaylistHeaderActions({
+  playlist,
+  editor,
+  canPlay,
+  onPlay,
+  onEnqueue,
+  onRename,
+}: PlaylistHeaderActionsProps) {
+  const menu = useMotionMenu({ positioning: { placement: "bottom-end" } });
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <SplitButton
+        size="sm"
+        placement="belowEnd"
+        disabled={!canPlay}
+        onClick={onPlay}
+        menu={<EnqueueMenuItems onEnqueue={onEnqueue} />}
+        menuLabel="再生メニュー"
+      >
+        <I.play size={11} />
+        再生
+      </SplitButton>
+      <button
+        type="button"
+        disabled
+        className="flex h-[26px] cursor-not-allowed items-center gap-1.5 rounded-full border border-line bg-paper-1 pr-3 pl-2.5 font-sans text-[11px] font-medium text-ink-4"
+      >
+        <I.shuffle size={14} />
+        シャッフル再生
+      </button>
+      <MotionMenuRoot handle={menu}>
+        <MotionMenuTrigger>
+          <IconButton icon={I.more} label="その他" size="sm" active={menu.open} />
+        </MotionMenuTrigger>
+        <MenuPopup aria-label="プレイリストの操作">
+          <Menu.Item
+            value="rename"
+            valueText="名前を変更"
+            onSelect={onRename}
+            className={menuItemClass()}
+          >
+            <span className={MENU_LABEL_CLASS}>名前を変更</span>
+          </Menu.Item>
+          {!playlist.hidden && (
+            <>
+              <Menu.Item
+                value="pin"
+                valueText="ピン留め"
+                onSelect={() => void editor.setPinned(playlist, !playlist.pinned)}
+                className={menuItemClass()}
+              >
+                <span className={MENU_LABEL_CLASS}>
+                  {playlist.pinned ? "ピン留めを外す" : "ピン留め"}
+                </span>
+              </Menu.Item>
+              <Menu.Item
+                value="hide"
+                valueText="非表示にする"
+                onSelect={() => void editor.setHidden(playlist, true)}
+                className={menuItemClass()}
+              >
+                <span className={MENU_LABEL_CLASS}>非表示にする</span>
+              </Menu.Item>
+            </>
+          )}
+          <Menu.Separator className={MENU_SEPARATOR_CLASS} />
+          <Menu.Item
+            value="remove"
+            valueText="削除"
+            onSelect={() => void editor.remove(playlist)}
+            className={menuItemClass({ danger: true })}
+          >
+            <span className={MENU_LABEL_CLASS}>削除</span>
+          </Menu.Item>
+        </MenuPopup>
+      </MotionMenuRoot>
+    </div>
+  );
+}

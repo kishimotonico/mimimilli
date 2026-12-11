@@ -1,21 +1,29 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
 import { leaveMissingPlaylistAtom } from "../../../entities/navigation/model/appRouteStore";
 import { playlistPageIdAtom } from "../../../entities/playlist/model/navigationActions";
+import { playableItems, totalDurationSec } from "../../../entities/playlist/model/playlistItems";
 import {
   playlistDetailQueryOptions,
   playlistsQueryOptions,
 } from "../../../entities/playlist/queryOptions";
+import { formatDuration } from "../../../shared/lib/format";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { I } from "../../../shared/ui/Icon";
 import { usePlaylistEditor } from "../model/usePlaylistEditor";
+import { usePlaylistPlayback } from "../model/usePlaylistPlayback";
+import PlaylistHeaderActions from "./PlaylistHeaderActions";
+import PlaylistItemList from "./PlaylistItemList";
+import PlaylistTitle from "./PlaylistTitle";
 
-/** プレイリストの画面（/playlist/:id）。見出しと空の状態まで。項目の一覧・再生は後続のタスクで足す */
+/** プレイリストの画面（/playlist/:id）。見出しと、項目の1本の縦の一覧 */
 export default function PlaylistView() {
   const playlistId = useAtomValue(playlistPageIdAtom);
   const leaveMissingPlaylist = useSetAtom(leaveMissingPlaylistAtom);
   const editor = usePlaylistEditor();
+  const playback = usePlaylistPlayback();
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const listQuery = useQuery(playlistsQueryOptions);
   const playlist = listQuery.data?.find((row) => row.id === playlistId) ?? null;
   const detailQuery = useQuery({
@@ -41,11 +49,20 @@ export default function PlaylistView() {
     );
   }
 
-  const itemCount = detailQuery.data?.items.length ?? null;
+  const items = detailQuery.data?.items ?? null;
+  const itemCount = items?.length ?? null;
+  const duration = items ? totalDurationSec(items) : null;
+  const meta =
+    itemCount === null
+      ? ""
+      : duration === null
+        ? `${itemCount} 項目`
+        : `${itemCount} 項目 · ${formatDuration(duration)}`;
+  const canPlay = items !== null && playableItems(items).length > 0;
 
   return (
-    <div className="mx-auto w-full max-w-[880px] px-10 pt-8 pb-20">
-      <header className="flex flex-col gap-1.5 pb-4">
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <header className="mx-auto flex w-full max-w-[880px] shrink-0 flex-col gap-1.5 px-10 pt-8 pb-4">
         {playlist.hidden && (
           <div className="mb-1 flex items-center gap-2">
             <span className="inline-flex h-[22px] items-center gap-[5px] rounded-full bg-paper-3 pr-[9px] pl-[7px] font-sans text-[11px] font-medium text-ink-1">
@@ -61,20 +78,39 @@ export default function PlaylistView() {
             </button>
           </div>
         )}
-        <div className="flex min-w-0 items-center gap-1.5">
-          <h1 className="m-0 truncate text-[24px] leading-[1.3] font-semibold tracking-[0.005em]">
-            {playlist.name}
-          </h1>
-          {playlist.pinned && <I.pin size={14} className="shrink-0 text-ink-3" />}
-        </div>
-        <div className="font-mono text-mono text-ink-2">{itemCount ?? 0} 項目</div>
+        <PlaylistTitle
+          name={playlist.name}
+          pinned={playlist.pinned}
+          renaming={renamingId === playlist.id}
+          onStartRename={() => setRenamingId(playlist.id)}
+          onCommit={(name) => void editor.rename(playlist, name)}
+          onEndRename={() => setRenamingId(null)}
+        />
+        <div className="font-mono text-mono text-ink-2">{meta}</div>
+        <PlaylistHeaderActions
+          playlist={playlist}
+          editor={editor}
+          canPlay={canPlay}
+          onPlay={() => items && void playback.playItems(items)}
+          onEnqueue={(at) => items && void playback.enqueueItems(items, at)}
+          onRename={() => setRenamingId(playlist.id)}
+        />
       </header>
-      {itemCount === 0 && (
+      <div className="mx-auto w-full max-w-[880px] shrink-0 px-10">
+        <div className="h-px bg-line" />
+      </div>
+      {items !== null && items.length > 0 && <PlaylistItemList items={items} playback={playback} />}
+      {items !== null && items.length === 0 && (
         <div className="flex flex-col items-center gap-2.5 py-[72px] text-center text-ink-3">
           <I.playlist size={22} />
           <p className="m-0 text-[11px] leading-[1.6] text-ink-2">
             メニューの「プレイリストに追加」か、サイドバーへのドラッグで足せます
           </p>
+        </div>
+      )}
+      {detailQuery.isError && (
+        <div className="mx-auto w-full max-w-[880px] px-10 pt-4">
+          <CollectionStatus variant="list" kind="error" onRetry={detailQuery.refetch} />
         </div>
       )}
     </div>

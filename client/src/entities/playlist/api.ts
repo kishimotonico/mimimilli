@@ -3,6 +3,7 @@
 import { deleteParsed, getParsed, patchParsed, postParsed, putParsed } from "../../shared/api/http";
 import {
   playlistCreateResultSchema,
+  playlistContentsSchema,
   playlistDetailSchema,
   playlistListSchema,
   playlistSchema,
@@ -10,6 +11,7 @@ import {
   type Playlist,
   type PlaylistCreate,
   type PlaylistCreateResult,
+  type PlaylistContents,
   type PlaylistDetail,
   type PlaylistOrder,
   type PlaylistPatch,
@@ -26,8 +28,8 @@ export function listPlaylists(options?: { signal?: AbortSignal }): Promise<Playl
 export function getPlaylist(
   id: string,
   options?: { signal?: AbortSignal },
-): Promise<PlaylistDetail> {
-  return getParsed(playlistDetailSchema, playlistPath(id), options);
+): Promise<PlaylistContents> {
+  return getParsed(playlistContentsSchema, playlistPath(id), options);
 }
 
 export function createPlaylist(data: PlaylistCreate): Promise<PlaylistCreateResult> {

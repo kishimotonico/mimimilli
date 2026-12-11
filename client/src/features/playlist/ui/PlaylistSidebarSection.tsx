@@ -27,7 +27,9 @@ import SidebarRowContextMenu from "../../../shared/ui/sidebar/SidebarRowContextM
 import SidebarSection from "../../../shared/ui/sidebar/SidebarSection";
 import { useSidebarReorder } from "../../../shared/ui/sidebar/useSidebarReorder";
 import { usePlaylistEditor } from "../model/usePlaylistEditor";
+import { usePlaylistPlayback } from "../model/usePlaylistPlayback";
 import HiddenPlaylistsPopover from "./HiddenPlaylistsPopover";
+import PlaylistRowPlayItems from "./PlaylistRowPlayItems";
 import PlaylistRowItem from "./PlaylistRowItem";
 
 export const PLAYLIST_DRAG_TYPE = "playlist";
@@ -36,6 +38,7 @@ export const PLAYLIST_DRAG_TYPE = "playlist";
 export default function PlaylistSidebarSection() {
   const query = useQuery(playlistsQueryOptions);
   const editor = usePlaylistEditor();
+  const playback = usePlaylistPlayback();
   const openPlaylist = useSetAtom(openPlaylistAtom);
   const currentId = useAtomValue(playlistPageIdAtom);
   const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
@@ -159,6 +162,8 @@ export default function PlaylistSidebarSection() {
         if (!playlist) return null;
         return (
           <>
+            <PlaylistRowPlayItems playlist={playlist} playback={playback} />
+            <Menu.Separator className={MENU_SEPARATOR_CLASS} />
             <Menu.Item
               value="pin"
               valueText="ピン留め"

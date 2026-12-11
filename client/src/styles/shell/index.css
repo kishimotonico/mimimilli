@@ -39,6 +39,7 @@
 @import "./work-status-warnings.css" layer(components);
 @import "./work-edit-notice.css" layer(components);
 @import "./work-track-list.css" layer(components);
+@import "./playlist-page.css" layer(components);
 @import "./section-label.css" layer(components);
 @import "./icon-button.css" layer(components);
 @import "./barwave.css" layer(components);
