@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
+import { renderWithProviders } from "../helpers/render";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { WorkListItem } from "@mimimilli/shared";
 import WorkListPane from "../../src/widgets/work-list/ui/WorkListPane";
@@ -17,8 +18,7 @@ vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
     playWork: vi.fn(),
     resumeWork: vi.fn(),
     playTrack: vi.fn(),
-    enqueueWorks: vi.fn(),
-    enqueueTrack: vi.fn(),
+    enqueueRefs: vi.fn(),
     playFiles: vi.fn(),
   }),
 }));
@@ -62,7 +62,7 @@ function buildProps(overrides: WorkListPaneTestOverrides): WorkResultsProps {
 function renderWorkListPane(overrides: WorkListPaneTestOverrides = {}) {
   const store = createStore();
 
-  return render(
+  return renderWithProviders(
     <JotaiProvider store={store}>
       <WorkListPane {...buildProps(overrides)} />
     </JotaiProvider>,
@@ -120,7 +120,7 @@ describe("WorkListPane virtual scrolling", () => {
   it("resets scroll position when worksQueryKey changes", async () => {
     const scrollToSpy = vi.spyOn(Element.prototype, "scrollTo").mockImplementation(() => {});
     const store = createStore();
-    const { rerender } = render(
+    const { rerender } = renderWithProviders(
       <JotaiProvider store={store}>
         <WorkListPane {...buildProps({ worksQueryKey: "key-1" })} />
       </JotaiProvider>,
@@ -167,7 +167,7 @@ describe("WorkListPane スクロールのきっかけ", () => {
   function renderWith(overrides: WorkListPaneTestOverrides) {
     const store = createStore();
     seedLibraryRoute(store, { selectedWorkId: overrides.selectedWorkId ?? null });
-    const result = render(
+    const result = renderWithProviders(
       <JotaiProvider store={store}>
         <WorkListPane {...buildProps(overrides)} />
       </JotaiProvider>,

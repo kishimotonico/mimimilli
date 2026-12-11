@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import type { Work } from "@mimimilli/shared";
+import { useFetchInPlaylists } from "../../../entities/playlist/model/useFetchInPlaylists";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useToast } from "../../../shared/ui/useToast";
@@ -23,7 +24,9 @@ export function useWorkUnregisterConfirm({
   prepareUnregister,
 }: UseWorkUnregisterConfirmOptions): { request: () => void; dialog: ReactNode } {
   const [isOpen, setIsOpen] = useState(false);
+  const [inPlaylists, setInPlaylists] = useState(false);
   const toast = useToast();
+  const fetchInPlaylists = useFetchInPlaylists();
 
   const unregister = async (afterUnregister: () => void) => {
     const title = work.title;
@@ -44,13 +47,18 @@ export function useWorkUnregisterConfirm({
   };
 
   return {
-    request: () => setIsOpen(true),
+    request: () => {
+      void fetchInPlaylists({ workIds: [work.id] }).then((found) => {
+        setInPlaylists(found);
+        setIsOpen(true);
+      });
+    },
     dialog: (
       <AnimatePresence>
         {isOpen && (
           <ConfirmDialog
             title="登録解除"
-            message={`「${work.title}」をライブラリから外します。タグや再生履歴（mimimilli.json）は消え、音声などのファイルは残ります。`}
+            message={`「${work.title}」をライブラリから外します。タグや再生履歴（mimimilli.json）は消え、${inPlaylists ? "プレイリストからも外れます。" : ""}音声などのファイルは残ります。`}
             confirmLabel="解除する"
             onConfirm={() => {
               const afterUnregister = prepareUnregister(work.id);

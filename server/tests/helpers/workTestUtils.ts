@@ -84,7 +84,7 @@ export function saveTestResume(
 ): boolean {
   const track = catalog.resolveResumeTrackDuration(id, body.variantId, body.trackId);
   validateResumeRequest(track, body.offsetSec);
-  return user.saveResume(id, body);
+  return user.saveResume(id, body) !== null;
 }
 
 /** root は作品を置いたルート。makeWork の既定（/library 配下）と同じ値を既定にする */

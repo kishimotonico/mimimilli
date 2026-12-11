@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { workspacePath } from "@mimimilli/shared";
 import type { PlaybackEvent } from "../../src/entities/player/model/playbackIO";
 import { durationOf, statusOf } from "../../src/entities/player/model/playbackState";
+import type { QueueEntry } from "../../src/entities/player/model/queue";
 import {
+  decodeQueueList,
+  encodeQueueList,
   PLAY_QUEUE_LIST_KEY,
   PLAY_QUEUE_POSITION_KEY,
   loadPlayQueue,
@@ -28,6 +32,10 @@ function memoryStorage(initial: Record<string, string> = {}) {
     },
   };
   return storage;
+}
+
+function stored(entries: QueueEntry[]) {
+  return encodeQueueList(entries, "off");
 }
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -58,24 +66,30 @@ describe("loadPlayQueue", () => {
     ["壊れた JSON", "{not json", JSON.stringify({ cursorId: "w1t0", positionSec: 1, savedAt: 1 })],
     [
       "古い版の列",
-      JSON.stringify({ version: 1, entries: wholeEntries(1, 1), repeat: "off" }),
+      JSON.stringify({ version: 2, entries: wholeEntries(1, 1), repeat: "off" }),
       JSON.stringify({ cursorId: "w1t0", positionSec: 1, savedAt: 1 }),
     ],
     [
-      "項目の形が違う",
-      JSON.stringify({ version: 2, entries: [{ id: "x", kind: "track" }], repeat: "off" }),
+      "行の形が違う",
+      JSON.stringify({ ...stored(wholeEntries(1, 1)), rows: [{ id: "x", kind: "track" }] }),
+      JSON.stringify({ cursorId: "w1t0", positionSec: 1, savedAt: 1 }),
+    ],
+    [
+      "行が指す作品が無い",
+      JSON.stringify({ ...stored(wholeEntries(1, 1)), works: [] }),
+      JSON.stringify({ cursorId: "w1t0", positionSec: 1, savedAt: 1 }),
+    ],
+    [
+      "行が指すまとまりが無い",
+      JSON.stringify({ ...stored(wholeEntries(1, 1)), groups: [] }),
       JSON.stringify({ cursorId: "w1t0", positionSec: 1, savedAt: 1 }),
     ],
     [
       "位置の形が違う",
-      JSON.stringify({ version: 2, entries: wholeEntries(1, 1), repeat: "off" }),
+      JSON.stringify(stored(wholeEntries(1, 1))),
       JSON.stringify({ cursorId: "w1t0", positionSec: -1, savedAt: 1 }),
     ],
-    [
-      "位置が無い",
-      JSON.stringify({ version: 2, entries: wholeEntries(1, 1), repeat: "off" }),
-      "[]",
-    ],
+    ["位置が無い", JSON.stringify(stored(wholeEntries(1, 1))), "[]"],
   ])("%s は両キーを捨てて null", (_name, list, position) => {
     const storage = memoryStorage({
       [PLAY_QUEUE_LIST_KEY]: list,
@@ -102,6 +116,109 @@ describe("loadPlayQueue", () => {
     savePlayQueueList({ entries: [], cursorId: null, repeat: "off" }, storage);
     expect(loadPlayQueue(storage)).toBeNull();
     expect(storage.data.size).toBe(0);
+  });
+});
+
+describe("保存の形", () => {
+  const mixed = (): QueueEntry[] => [
+    ...wholeEntries(1, 3, "g1", "resume"),
+    singleEntry(2, 0),
+    ...wholeEntries(1, 2, "g2", "track"),
+    { id: "f1", kind: "file", path: workspacePath("音/a.wav"), label: { title: "a.wav" } },
+    ...wholeEntries(3, 1),
+  ];
+
+  it("ファイル・単独トラック・作品まるごとが混ざる列が、往復で等しい", () => {
+    const entries = mixed();
+    const stored = encodeQueueList(entries, "off");
+    expect(decodeQueueList(JSON.parse(JSON.stringify(stored)))).toEqual(entries);
+  });
+
+  it("同じ作品・同じまとまりの事実は1つにまとまり、行は番号で指す", () => {
+    const stored = encodeQueueList(mixed(), "off");
+    expect(stored.works.map((work) => work.workId)).toEqual(["work-1", "work-2", "work-3"]);
+    expect(stored.groups.map((group) => group.groupId)).toEqual(["g1", "g2", "g3"]);
+    expect(JSON.stringify(stored.rows)).not.toContain("作品1");
+    expect(JSON.stringify(stored.rows)).not.toContain("work-1");
+    expect(stored.rows.filter((row) => row.kind === "track" && row.work === 0)).toHaveLength(5);
+  });
+
+  it("同じ作品でも題やカバーの版が違う項目は、別の事実として往復で変わらない", () => {
+    const [a, b] = wholeEntries(1, 2);
+    const renamed: QueueEntry = {
+      ...b!,
+      label: { ...b!.label, workTitle: "改題", coverVersion: "v2" },
+    } as QueueEntry;
+    const entries = [a!, renamed];
+    expect(decodeQueueList(encodeQueueList(entries, "off"))).toEqual(entries);
+  });
+
+  it("全項目を埋めた行（カバーの版あり・長さ null）が往復で等しい", () => {
+    const entries: QueueEntry[] = [
+      {
+        id: "a",
+        kind: "track",
+        workId: "work-9",
+        trackId: "t-9",
+        whole: { groupId: "g9", final: true, startedFrom: "resume", isDefaultVariant: false },
+        label: {
+          title: "題",
+          workTitle: "作品9",
+          number: 3,
+          durationSec: null,
+          coverVersion: "cv",
+        },
+      },
+      {
+        id: "b",
+        kind: "track",
+        workId: "work-9",
+        trackId: "t-10",
+        whole: null,
+        label: {
+          title: "別",
+          workTitle: "作品9",
+          number: 4,
+          durationSec: 12.5,
+          coverVersion: "cv",
+        },
+      },
+    ];
+    expect(decodeQueueList(JSON.parse(JSON.stringify(encodeQueueList(entries, "off"))))).toEqual(
+      entries,
+    );
+  });
+
+  it("列の書き込みに失敗したら両キーを消し、位置の失敗では位置のキーだけを消す。知らせは容量超過なら1回", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failing = (failKey: string, error: unknown) => {
+      const storage = memoryStorage();
+      savePlayQueueList({ entries: wholeEntries(1, 1), cursorId: "w1t0", repeat: "off" }, storage);
+      savePlayQueuePosition("w1t0", 1, 1, storage);
+      const setItem = storage.setItem;
+      storage.setItem = (key, value) => {
+        if (key === failKey) throw error;
+        setItem(key, value);
+      };
+      return storage;
+    };
+    const quota = () => new DOMException("full", "QuotaExceededError");
+    const listFails = failing(PLAY_QUEUE_LIST_KEY, quota());
+    savePlayQueueList({ entries: wholeEntries(1, 2), cursorId: "w1t0", repeat: "off" }, listFails);
+    expect(listFails.data.size).toBe(0);
+
+    const positionFails = failing(PLAY_QUEUE_POSITION_KEY, quota());
+    savePlayQueuePosition("w1t0", 2, 2, positionFails);
+    expect([...positionFails.data.keys()]).toEqual([PLAY_QUEUE_LIST_KEY]);
+    expect(reportError).toHaveBeenCalledTimes(1);
+
+    const broken = new TypeError("broken");
+    const other = failing(PLAY_QUEUE_POSITION_KEY, broken);
+    savePlayQueuePosition("w1t0", 3, 3, other);
+    expect(reportError).toHaveBeenLastCalledWith(broken);
+    expect(reportError).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 });
 

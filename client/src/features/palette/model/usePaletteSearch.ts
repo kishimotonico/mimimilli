@@ -9,6 +9,7 @@ import {
 } from "@mimimilli/shared";
 import { getLibraryLookup, getLibraryWorks } from "../../../entities/library/api";
 import { LIBRARY_QUERY_KEYS } from "../../../entities/library/queryKeys";
+import { playlistsQueryOptions } from "../../../entities/playlist/queryOptions";
 import { withKeyword } from "../../../entities/library/model/queryEdits";
 import { useLibraryViewState } from "../../../entities/library/model/libraryNavigationHooks";
 import {
@@ -48,6 +49,8 @@ export function usePaletteSearch(text: string, composing: boolean): PaletteSearc
   const viewState = useLibraryViewState();
   const folders = viewState.foldersStatus === "ready" ? viewState.folders : null;
   const view = viewState.foldersStatus === "ready" ? viewState.view : null;
+
+  const playlists = useQuery(playlistsQueryOptions);
 
   const [settled, setSettled] = useState(text);
   const wasComposing = useRef(false);
@@ -136,6 +139,7 @@ export function usePaletteSearch(text: string, composing: boolean): PaletteSearc
       buildCandidates({
         terms: terms.length > 0 ? terms : EMPTY_TERMS,
         folders,
+        playlists: playlists.data ?? null,
         lookup: term !== null ? (lookup.data ?? null) : null,
         narrow,
         recent: terms.length === 0 ? (recent.data ?? []) : [],
@@ -145,6 +149,7 @@ export function usePaletteSearch(text: string, composing: boolean): PaletteSearc
     [
       terms,
       folders,
+      playlists.data,
       term,
       lookup.data,
       narrow.destination,

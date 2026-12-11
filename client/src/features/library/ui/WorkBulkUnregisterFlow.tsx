@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import type { WorkListItem } from "@mimimilli/shared";
+import { useFetchInPlaylists } from "../../../entities/playlist/model/useFetchInPlaylists";
 import ConfirmDialog from "../../../shared/ui/dialog/ConfirmDialog";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { viewSelectionScopeKey } from "../../../entities/library/model/folderWorksRequest";
@@ -41,6 +42,20 @@ export default function WorkBulkUnregisterFlow({
   const { moveCursorTo } = useWorkSelection();
   const afterUnregister = useUnregisterAftermath(view);
   const latest = useLatest({ view });
+  const fetchInPlaylists = useFetchInPlaylists();
+  // 引き終わってから確認を出す（文面を確定してから見せる）
+  const [inPlaylists, setInPlaylists] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchInPlaylists({ workIds: [...ids] }).then((found) => {
+      if (!cancelled) setInPlaylists(found);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // 確認は開いたときの ids で引く
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const title =
     ids.length === 1
@@ -67,11 +82,11 @@ export default function WorkBulkUnregisterFlow({
 
   return (
     <AnimatePresence onExitComplete={() => !running.current && onDone()}>
-      {open && (
+      {open && inPlaylists !== null && (
         <ConfirmDialog
           key="unregister"
           title={title}
-          message="再生履歴・お気に入り・タグなどのユーザーデータも消えます。ファイルは削除されず、再スキャンすると登録し直せますが、ユーザーデータは戻りません。"
+          message={`再生履歴・お気に入り・タグなどのユーザーデータも消え${inPlaylists ? "、プレイリストからも外れ" : ""}ます。ファイルは削除されず、再スキャンすると登録し直せますが、ユーザーデータは戻りません。`}
           confirmLabel="登録解除"
           onConfirm={() => void confirm()}
           onCancel={() => setOpen(false)}

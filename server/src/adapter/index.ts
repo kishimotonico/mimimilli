@@ -18,6 +18,7 @@ export type {
 export type { WorkAdapter } from "./work.ts";
 export type { TagPrefixAdapter } from "./tagPrefix.ts";
 export type { SmartFolderAdapter } from "./smartFolder.ts";
+export type { PlaylistAdapter } from "./playlist.ts";
 export type { FsAdapter } from "./fs.ts";
 export {
   createCoverValidators,
@@ -35,6 +36,7 @@ import type { FsAdapter } from "./fs.ts";
 import type { MediaAdapter } from "./media.ts";
 import type { RootReconfigurationAdapter } from "./rootReconfiguration.ts";
 import type { SettingsAdapter } from "./settings.ts";
+import type { PlaylistAdapter } from "./playlist.ts";
 import type { SmartFolderAdapter } from "./smartFolder.ts";
 import type { TagPrefixAdapter } from "./tagPrefix.ts";
 import type { WorkAdapter } from "./work.ts";
@@ -44,6 +46,7 @@ export type DataAdapter = SettingsAdapter &
   WorkAdapter &
   TagPrefixAdapter &
   SmartFolderAdapter &
+  PlaylistAdapter &
   FsAdapter &
   MediaAdapter &
   DlsiteAdapter & {

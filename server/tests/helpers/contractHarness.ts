@@ -3,7 +3,7 @@
 // 実ファイル＋scanで用意し、createApp を通した HTTP レスポンスだけを検証する。
 import { test } from "node:test";
 import { afterAll } from "bun:test";
-import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emptyMetaDlsiteState, META_FILE_NAME, type MetaFile } from "@mimimilli/shared";
 import type { DataAdapter } from "../../src/adapter/index.ts";
@@ -34,6 +34,8 @@ export interface ContractWork {
   cover?: boolean;
   /** 指定すると、DLsite の内容を適用済み（applied）の状態で持つ */
   dlsiteApplied?: { rjCode: string; appliedTags: string[] };
+  /** true なら行方不明（missing）。real は登録したあとフォルダーを消して scan し直す */
+  missing?: boolean;
 }
 
 const CONTRACT_COVER_FILE = "cover.jpg";
@@ -81,7 +83,7 @@ function fixtureSeedWork(work: ContractWork): FixtureSeedWork {
           { image: CONTRACT_COVER_FILE, dimensions: CONTRACT_COVER_DIMENSIONS },
         )
       : null,
-    status: "ok",
+    status: work.missing ? "missing" : "ok",
     physicalPath: `/library/${work.key}`,
     metaPath: `/library/${work.key}/${META_FILE_NAME}`,
     totalDurationSec: 1,
@@ -209,6 +211,11 @@ async function build(kind: AdapterKind, library: ContractLibrary): Promise<Built
     );
     await configureRoot(adapter, root);
     await runScan(adapter);
+    const missing = library.works.filter((work) => work.missing);
+    if (missing.length > 0) {
+      for (const work of missing) rmSync(join(root, work.key), { recursive: true });
+      await runScan(adapter);
+    }
     const app = createApp(adapter, { timeZone: "UTC", ...library.app });
     return {
       harness: wrap(kind, adapter, app),

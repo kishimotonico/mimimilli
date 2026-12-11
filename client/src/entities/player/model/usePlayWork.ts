@@ -1,19 +1,9 @@
 import { useCallback, useMemo } from "react";
-import type { Work } from "@mimimilli/shared";
-import { isRootReconfiguringError } from "../../settings/apiErrorHelpers";
-import { apiErrorMessage } from "../../../shared/lib/apiError";
-import { useToast } from "../../../shared/ui/useToast";
+import type { ItemRef, Work } from "@mimimilli/shared";
 import type { InsertAt } from "./playbackIO";
-import { usePlaybackService } from "./PlaybackServiceProvider";
 import type { WorkStart } from "./queue";
-import {
-  NothingEnqueuedError,
-  playFilesRequest,
-  skippedMessage,
-  type PlaybackFile,
-  startWorkAt,
-  type QueueRequest,
-} from "./queueRequest";
+import { playFilesRequest, type PlaybackFile, startWorkAt } from "./queueRequest";
+import { useEnqueueRequest } from "./useEnqueueRequest";
 
 export interface PlayableWork {
   id: string;
@@ -22,30 +12,7 @@ export interface PlayableWork {
 
 /** 画面からキューへ入れる入口。どれも service.enqueue を通し、失敗したらトーストで知らせる */
 export function usePlayWork() {
-  const service = usePlaybackService();
-  const toast = useToast();
-
-  const enqueue = useCallback(
-    (request: QueueRequest) =>
-      service.enqueue(request).then(
-        ({ skipped }) => {
-          if (skipped > 0) toast.error(skippedMessage(skipped));
-        },
-        (error: unknown) => {
-          if (isRootReconfiguringError(error)) return;
-          if (error instanceof NothingEnqueuedError) {
-            toast.error(skippedMessage(error.skipped));
-            return;
-          }
-          const fallback =
-            request.place.kind === "replace"
-              ? "作品の再生に失敗しました"
-              : "キューへの追加に失敗しました";
-          toast.error(apiErrorMessage(error, fallback));
-        },
-      ),
-    [service, toast],
-  );
+  const enqueue = useEnqueueRequest();
 
   const playWorkFrom = useCallback(
     async (work: PlayableWork, from: WorkStart) => {
@@ -70,19 +37,12 @@ export function usePlayWork() {
     (work: PlayableWork, trackId: string) => playWorkFrom(work, { kind: "track", trackId }),
     [playWorkFrom],
   );
-  const enqueueWorks = useCallback(
-    async (workIds: readonly string[], at: InsertAt) => {
-      if (workIds.length === 0) return;
-      await enqueue({
-        items: workIds.map((workId) => ({ kind: "work", workId })),
-        place: { kind: "insert", at },
-      });
+  /** 作品まるごと・トラックの参照の列を at へ足す。再生は始めない */
+  const enqueueRefs = useCallback(
+    async (refs: readonly ItemRef[], at: InsertAt) => {
+      if (refs.length === 0) return;
+      await enqueue({ items: refs, place: { kind: "insert", at } });
     },
-    [enqueue],
-  );
-  const enqueueTrack = useCallback(
-    (workId: string, trackId: string, at: InsertAt) =>
-      enqueue({ items: [{ kind: "track", workId, trackId }], place: { kind: "insert", at } }),
     [enqueue],
   );
 
@@ -98,10 +58,9 @@ export function usePlayWork() {
       playWork,
       resumeWork,
       playTrack,
-      enqueueWorks,
-      enqueueTrack,
+      enqueueRefs,
       playFiles,
     }),
-    [playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack, playFiles],
+    [playWork, resumeWork, playTrack, enqueueRefs, playFiles],
   );
 }

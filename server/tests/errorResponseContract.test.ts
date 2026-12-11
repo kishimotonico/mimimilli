@@ -1,6 +1,7 @@
 // ドメインエラーの HTTP 応答（ステータスと code）が fixture と real で同じであることを縛る。
 import assert from "node:assert/strict";
 import { defineContract } from "./helpers/contractHarness.ts";
+import { nextRecordedAt } from "./helpers/recordedAt.ts";
 
 const contract = defineContract({ works: [{ key: "target" }] });
 
@@ -61,6 +62,7 @@ contract("作品に属さない再開位置は 400 invalid_request", async (harn
     variantId: crypto.randomUUID(),
     trackId: crypto.randomUUID(),
     offsetSec: 1,
+    at: nextRecordedAt(),
   });
 
   assert.equal(res.status, 400);

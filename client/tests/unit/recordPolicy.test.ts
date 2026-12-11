@@ -14,6 +14,7 @@ import {
   wholeEntries,
 } from "../helpers/playQueueFixtures";
 
+const AT = "2026-12-01T00:00:00.000Z";
 const works = { "work-1": { status: "ready" as const, work: queueWork(1, 3) } };
 
 function track(entry: QueueEntry): LoadedTrack {
@@ -35,12 +36,12 @@ describe("recordWrites", () => {
     [
       "まるごとの項目に入った",
       { type: "entered", track: middle },
-      [{ type: "lastPlayed", workId: "work-1" }],
+      [{ type: "lastPlayed", workId: "work-1", at: AT }],
     ],
     [
       "単独の項目に入った",
       { type: "entered", track: single },
-      [{ type: "lastPlayed", workId: "work-1" }],
+      [{ type: "lastPlayed", workId: "work-1", at: AT }],
     ],
     ["ファイルに入った", { type: "entered", track: file }, []],
     [
@@ -50,6 +51,7 @@ describe("recordWrites", () => {
         {
           type: "resume",
           workId: "work-1",
+          at: AT,
           resume: { variantId: variantId(1), trackId: trackId(1, 1), offsetSec: 7 },
           reason: "interval",
         },
@@ -60,12 +62,12 @@ describe("recordWrites", () => {
     [
       "先頭から始めたまとまりの final を聴き終えた",
       { type: "finished", track: final },
-      [{ type: "completed", workId: "work-1" }],
+      [{ type: "completed", workId: "work-1", at: AT }],
     ],
     [
       "続きからで始めたまとまりの final を聴き終えた",
       { type: "finished", track: resumedFinal },
-      [{ type: "completed", workId: "work-1" }],
+      [{ type: "completed", workId: "work-1", at: AT }],
     ],
     [
       "トラック行の途中から始めたまとまりの final を聴き終えた",
@@ -78,7 +80,7 @@ describe("recordWrites", () => {
     ["読み込めなかった", { type: "trackFailed", track: final, skipped: true }, []],
     ["キューが変わった", { type: "queueChanged", listChanged: true }, []],
   ])("%s", (_label, event, expected) => {
-    expect(recordWrites(event)).toEqual(expected);
+    expect(recordWrites(event, AT)).toEqual(expected);
   });
 
   function writesOf(...inputs: PlaybackInput[]) {
@@ -89,7 +91,7 @@ describe("recordWrites", () => {
       state = result.state;
       events.push(...result.events);
     }
-    return events.flatMap(recordWrites).map((write) => write.type);
+    return events.flatMap((event) => recordWrites(event, AT)).map((write) => write.type);
   }
 
   const start: PlaybackInput[] = [

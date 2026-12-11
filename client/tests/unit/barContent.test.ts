@@ -1,10 +1,12 @@
 import { createElement } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { describe, expect, it, vi } from "vitest";
 import { PLAYER_CORE_INITIAL, type PlayerCoreState } from "../../src/entities/player/model/atoms";
 import BarContent from "../../src/features/player/ui/BarContent";
+import { createTestQueryClient } from "../helpers/render";
 import { nowPlayingOf, playingTrack } from "./fixtures/playerCore";
 
 vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
@@ -12,8 +14,7 @@ vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
     playWork: vi.fn(),
     resumeWork: vi.fn(),
     playTrack: vi.fn(),
-    enqueueWorks: vi.fn(),
-    enqueueTrack: vi.fn(),
+    enqueueRefs: vi.fn(),
     playFiles: vi.fn(),
   }),
 }));
@@ -45,9 +46,13 @@ function renderBar(trackIndex: number) {
 
   render(
     createElement(
-      JotaiProvider,
-      { store: createStore() },
-      createElement(BarContent, { state, now, ...handlers }),
+      QueryClientProvider,
+      { client: createTestQueryClient() },
+      createElement(
+        JotaiProvider,
+        { store: createStore() },
+        createElement(BarContent, { state, now, ...handlers }),
+      ),
     ),
   );
 

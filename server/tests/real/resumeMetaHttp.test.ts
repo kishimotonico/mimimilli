@@ -11,6 +11,7 @@ import { makeSampleLibrary } from "../helpers/sampleLibrary.ts";
 import { nts } from "../helpers/tag.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 import { runScan } from "../helpers/scanLibrary.ts";
+import { nextRecordedAt } from "../helpers/recordedAt.ts";
 
 const EXISTING_VARIANT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const EXISTING_TRACK_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -51,19 +52,21 @@ function jsonRequest(
   );
 }
 
-test("POST /api/works/:id/resume は正当な resume で 204 を返し GET で永続化を確認する", async () => {
+test("POST /api/works/:id/resume は正当な resume で残った続きからを返し GET で永続化を確認する", async () => {
   const { app, existingWorkId } = await setup();
   const resume = {
     variantId: EXISTING_VARIANT_ID,
     trackId: EXISTING_TRACK_ID,
     offsetSec: 0.5,
   };
+  const at = nextRecordedAt();
 
   const post = await jsonRequest(app, `/api/works/${existingWorkId}/resume`, {
     method: "POST",
-    body: resume,
+    body: { ...resume, at },
   });
-  assert.equal(post.status, 204);
+  assert.equal(post.status, 200);
+  assert.deepEqual(await post.json(), { resume, resumeRecordedAt: at });
 
   await pollUntil(async () => {
     const res = await app.request(`/api/works/${existingWorkId}`);
@@ -82,7 +85,12 @@ test("POST /api/works/:id/resume は不正ボディを 400 invalid_request で�
 
   const schemaInvalid = await jsonRequest(app, `/api/works/${existingWorkId}/resume`, {
     method: "POST",
-    body: { variantId: "not-a-uuid", trackId: EXISTING_TRACK_ID, offsetSec: 0 },
+    body: {
+      variantId: "not-a-uuid",
+      trackId: EXISTING_TRACK_ID,
+      offsetSec: 0,
+      at: nextRecordedAt(),
+    },
   });
   assert.equal(schemaInvalid.status, 400);
   assert.equal((await schemaInvalid.json()).error.code, "invalid_request");
@@ -93,6 +101,7 @@ test("POST /api/works/:id/resume は不正ボディを 400 invalid_request で�
       variantId: crypto.randomUUID(),
       trackId: EXISTING_TRACK_ID,
       offsetSec: 0,
+      at: nextRecordedAt(),
     },
   });
   assert.equal(domainInvalid.status, 400);
@@ -109,6 +118,7 @@ test("POST /api/works/:id/resume は存在しない作品を 404 で返す", asy
       variantId: EXISTING_VARIANT_ID,
       trackId: EXISTING_TRACK_ID,
       offsetSec: 0,
+      at: nextRecordedAt(),
     },
   });
   assert.equal(res.status, 404);
@@ -155,10 +165,23 @@ test("トラックIDが変わって指す先のない再開位置でも、履歴
   };
   const url = `/api/works/${existingWorkId}`;
   assert.equal(
-    (await jsonRequest(app, `${url}/resume`, { method: "POST", body: resume })).status,
-    204,
+    (
+      await jsonRequest(app, `${url}/resume`, {
+        method: "POST",
+        body: { ...resume, at: nextRecordedAt() },
+      })
+    ).status,
+    200,
   );
-  assert.equal((await jsonRequest(app, `${url}/last-played`, { method: "POST" })).status, 200);
+  assert.equal(
+    (
+      await jsonRequest(app, `${url}/last-played`, {
+        method: "POST",
+        body: { at: nextRecordedAt() },
+      })
+    ).status,
+    200,
+  );
 
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
   raw.variants[0].tracks[0].id = crypto.randomUUID();

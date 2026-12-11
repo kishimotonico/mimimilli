@@ -19,6 +19,12 @@ import { buildQueueList } from "../../model/queueList";
 import { queueCollapsedAtom, queuePanelAtom, useQueuePanelControls } from "../../model/queuePanel";
 import { useCachedTitles } from "../../model/useCachedTitles";
 import { useQueuePanelDismiss } from "../../model/useQueuePanelDismiss";
+import NewPlaylistDialog from "../../../../entities/playlist/ui/NewPlaylistDialog";
+import { useAddToPlaylist } from "../../../../entities/playlist/model/useAddToPlaylist";
+import {
+  queueToPlaylistItems,
+  type QueueSnapshotItems,
+} from "../../../../entities/player/model/queueToPlaylist";
 import { QueueHeadMenu } from "./QueueMenus";
 import QueueList from "./QueueList";
 
@@ -50,6 +56,8 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
   const { close } = useQueuePanelControls();
   const [collapsed, setCollapsed] = useAtom(queueCollapsedAtom);
   const { entries, cursorId, unplayable, preparedDurations } = queue;
+  const { createAndAdd } = useAddToPlaylist();
+  const [saving, setSaving] = useState<QueueSnapshotItems | null>(null);
 
   const workIds = useMemo(
     () => [...new Set(entries.flatMap((entry) => (entry.kind === "track" ? [entry.workId] : [])))],
@@ -104,6 +112,8 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
         )}
         <span className="mle-queue__spacer" />
         <QueueHeadMenu
+          canSave={entries.some((entry) => entry.kind === "track")}
+          onSave={() => setSaving(queueToPlaylistItems(entries))}
           canRestore={queue.canRestorePrevious}
           afterCount={after.length}
           unplayableCount={unplayableCount}
@@ -122,6 +132,16 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
           </button>
         </WithTooltip>
       </div>
+      <AnimatePresence>
+        {saving && (
+          <NewPlaylistDialog
+            key="save-queue"
+            refs={saving.refs}
+            createAndAdd={(name, refs) => createAndAdd(name, refs, saving.skippedFiles)}
+            onClose={() => setSaving(null)}
+          />
+        )}
+      </AnimatePresence>
       {entries.length === 0 ? (
         <div className="mle-queue__empty">
           <I.queue size={22} />空

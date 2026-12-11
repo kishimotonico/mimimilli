@@ -10,7 +10,9 @@ import {
 import { Menu } from "@ark-ui/react/menu";
 import { AnimatePresence } from "motion/react";
 import { useSetAtom } from "jotai";
-import type { WorkListItem } from "@mimimilli/shared";
+import type { ItemRef, WorkListItem } from "@mimimilli/shared";
+import { AddToPlaylistSubMenu } from "../../../entities/playlist/ui/AddToPlaylistSubMenu";
+import { usePlaylistAddFlow } from "../../../entities/playlist/ui/usePlaylistAddFlow";
 import { openWorkInFilesAtom } from "../../../entities/file-system/model/navigationAtoms";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
@@ -46,6 +48,8 @@ type MenuTarget =
   | { kind: "work"; ids: readonly string[]; clickedId: string }
   | { kind: "background" };
 
+const NO_IDS: readonly string[] = [];
+
 interface WorkContextMenuProps {
   works: readonly WorkListItem[];
   workIds: WorkIdsSource;
@@ -75,7 +79,7 @@ function DesktopWorkContextMenu({
   const selectionApi = useWorkSelection();
   const latest = useLatest({ selectionApi });
   const bulk = useWorkBulkActions();
-  const { playWork, enqueueWorks } = usePlayWork();
+  const { playWork, enqueueRefs } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const [target, setTarget] = useState<MenuTarget>({ kind: "background" });
@@ -100,7 +104,7 @@ function DesktopWorkContextMenu({
     () => new Set(workIds.data?.bookmarkedIds),
     [workIds.data?.bookmarkedIds],
   );
-  const targetIds = target.kind === "work" ? target.ids : [];
+  const targetIds = target.kind === "work" ? target.ids : NO_IDS;
   const singleWork =
     targetIds.length === 1 ? (works.find((work) => work.id === targetIds[0]) ?? null) : null;
 
@@ -116,10 +120,17 @@ function DesktopWorkContextMenu({
 
   const statusOf = new Map(works.map((work) => [work.id, work.status]));
   const noneEnqueueable = targetIds.every((id) => (statusOf.get(id) ?? "ok") !== "ok");
-  const enqueueTargets = (at: "next" | "end") => {
-    const rank = workIds.data?.ids ?? works.map((work) => work.id);
-    void enqueueWorks(inListOrder(targetIds, rank), at);
-  };
+  const rankedIds = workIds.data?.ids;
+  const targetRefs = useMemo<ItemRef[]>(
+    () =>
+      inListOrder(targetIds, rankedIds ?? works.map((work) => work.id)).map((workId) => ({
+        kind: "work" as const,
+        workId,
+      })),
+    [targetIds, rankedIds, works],
+  );
+  const playlistFlow = usePlaylistAddFlow();
+  const enqueueTargets = (at: "next" | "end") => void enqueueRefs(targetRefs, at);
 
   const allBookmarked: boolean | null =
     targetIds.length === 1
@@ -152,6 +163,11 @@ function DesktopWorkContextMenu({
                 <MotionSubMenu label="キューに追加" disabled={noneEnqueueable}>
                   <EnqueueMenuItems onEnqueue={enqueueTargets} />
                 </MotionSubMenu>
+                <AddToPlaylistSubMenu
+                  refs={targetRefs}
+                  onAdd={playlistFlow.add}
+                  onNewPlaylist={playlistFlow.requestNew}
+                />
                 <Menu.Item
                   value="bookmark"
                   valueText="お気に入り"
@@ -219,6 +235,7 @@ function DesktopWorkContextMenu({
       >
         {children}
       </MotionContextMenu>
+      {playlistFlow.dialog}
       <AnimatePresence>
         {tagIds && (
           <WorkBulkTagDialog

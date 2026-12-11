@@ -26,6 +26,7 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { nextRecordedAt } from "../helpers/recordedAt.ts";
 import { worksPost } from "../helpers/libraryApi.ts";
 
 const skipOnWindows =
@@ -101,6 +102,8 @@ async function setupRegisteredWork() {
 
   const lastPlayedRes = await app.request(`/api/works/${work.id}/last-played`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ at: nextRecordedAt() }),
   });
   assert.equal(lastPlayedRes.status, 200);
 

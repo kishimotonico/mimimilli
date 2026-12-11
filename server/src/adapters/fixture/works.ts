@@ -41,6 +41,12 @@ import { lookupFromWorks, lookupKeys, matchUnder } from "../../core/libraryLooku
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { fileRegisterNaming, folderRegisterNaming } from "../../core/workRegisterPreview.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
+import {
+  applyCompletion,
+  applyLastPlayed,
+  applyResume,
+  type PlayRecordState,
+} from "../../core/playRecordRules.ts";
 import { expandRequestedWorks } from "../../core/workExpansion.ts";
 import { assertRegistrationAllowed } from "../../core/workRegistrationGuard.ts";
 import {
@@ -51,7 +57,12 @@ import {
   queryWorksByCondition,
 } from "../../core/conditionQuery.ts";
 import { toWorksPage } from "../../core/worksQuery.ts";
-import { buildFullWorkFromState, checkWorkPlacement, fixtureRelativePath } from "./playback.ts";
+import {
+  buildFullWorkFromState,
+  checkWorkPlacement,
+  fixtureRelativePath,
+  readFixtureWorks,
+} from "./playback.ts";
 import { normalizeFsPath } from "./fsResolve.ts";
 import { metaPathOfTarget } from "./identityConflictPaths.ts";
 import {
@@ -193,6 +204,27 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
     return { changedIds, failedIds, pendingIds: [] };
   }
 
+  function applyPlayRecord(
+    id: string,
+    apply: (record: PlayRecordState) => PlayRecordState,
+  ): PlayRecordState | null {
+    const work = state.works.find((w) => w.id === id);
+    if (!work) return null;
+    const next = apply({
+      lastPlayedAt: work.lastPlayedAt,
+      lastCompletedAt: work.lastCompletedAt,
+      resume: state.resumes.get(id) ?? null,
+      resumeRecordedAt: state.resumeRecordedAt.get(id) ?? null,
+    });
+    work.lastPlayedAt = next.lastPlayedAt;
+    work.lastCompletedAt = next.lastCompletedAt;
+    if (next.resume) state.resumes.set(id, next.resume);
+    else state.resumes.delete(id);
+    if (next.resumeRecordedAt !== null) state.resumeRecordedAt.set(id, next.resumeRecordedAt);
+    else state.resumeRecordedAt.delete(id);
+    return next;
+  }
+
   return {
     async queryWorks(query, ctx) {
       return toWorksPage(
@@ -235,10 +267,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
     },
 
     async expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
-      return expandRequestedWorks(requests, (workId) => {
-        const work = state.works.find((candidate) => candidate.id === workId);
-        return work ? buildFullWorkFromState(state, work) : null;
-      });
+      return expandRequestedWorks(requests, readFixtureWorks(state));
     },
 
     async prepareWorkPlayback(id: string): Promise<Work | null> {
@@ -421,6 +450,10 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return state.works.filter((w) => w.status === "missing").length;
     },
 
+    async listMissingWorkIds(): Promise<string[]> {
+      return state.works.filter((w) => w.status === "missing").map((w) => w.id);
+    },
+
     async unregisterMissingWorks(): Promise<UnregisterMissingWorksResult> {
       const missingIds = new Set(
         state.works.filter((w) => w.status === "missing").map((w) => w.id),
@@ -516,30 +549,23 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return queryWorkIdsByCondition(composeWorks(state), query, ctx);
     },
 
-    async saveResume(id: string, body: import("@mimimilli/shared").ResumeBody): Promise<boolean> {
+    async saveResume(id: string, body: import("@mimimilli/shared").ResumeBody) {
       const work = state.works.find((w) => w.id === id);
-      if (!work) return false;
+      if (!work) return null;
       const fullWork = buildFullWorkFromState(state, work);
       const variant = fullWork.variants.find((candidate) => candidate.id === body.variantId);
       const track = variant?.tracks.find((candidate) => candidate.id === body.trackId);
       validateResumeRequest(track ? { durationSec: track.durationSec } : null, body.offsetSec);
-      state.resumes.set(id, body);
-      return true;
+      const { at, ...resume } = body;
+      return applyPlayRecord(id, (record) => applyResume(record, resume, at));
     },
 
-    async touchLastPlayed(id: string): Promise<string | null> {
-      const work = state.works.find((w) => w.id === id);
-      if (!work) return null;
-      work.lastPlayedAt = new Date().toISOString();
-      return work.lastPlayedAt;
+    async touchLastPlayed(id: string, at: string): Promise<string | null> {
+      return applyPlayRecord(id, (record) => applyLastPlayed(record, at))?.lastPlayedAt ?? null;
     },
 
-    async recordCompletion(id: string): Promise<string | null> {
-      const work = state.works.find((w) => w.id === id);
-      if (!work) return null;
-      work.lastCompletedAt = new Date().toISOString();
-      state.resumes.delete(id);
-      return work.lastCompletedAt;
+    async recordCompletion(id: string, at: string) {
+      return applyPlayRecord(id, (record) => applyCompletion(record, at));
     },
 
     async clearPlayHistory(id: string) {
@@ -551,6 +577,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         lastCompletedAt: work.lastCompletedAt,
       };
       state.resumes.delete(id);
+      state.resumeRecordedAt.delete(id);
       work.lastPlayedAt = null;
       work.lastCompletedAt = null;
       return previous;
@@ -571,6 +598,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       } else {
         state.resumes.delete(id);
       }
+      state.resumeRecordedAt.delete(id);
       work.lastPlayedAt = history.lastPlayedAt;
       work.lastCompletedAt = history.lastCompletedAt;
       return true;

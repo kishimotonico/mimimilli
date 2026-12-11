@@ -29,7 +29,7 @@ async function mapWithConcurrency<T>(
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
-function trackFilePaths(
+export function trackFilePaths(
   placement: WorkPlacement,
   variants: Array<{ tracks: Array<{ file: string }> }>,
 ): string[] {

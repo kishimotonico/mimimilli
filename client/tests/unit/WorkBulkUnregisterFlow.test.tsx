@@ -12,6 +12,7 @@ import type { WorkResultsProps } from "../../src/widgets/work-list/ui/workResult
 import { buildWorkListItem } from "../helpers/builders";
 import { buildNavActions, buildReadyState, buildWorksView } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
+import { mockApi } from "../helpers/api";
 import { createTestQueryClient } from "../helpers/render";
 
 const mocks = vi.hoisted(() => ({
@@ -65,9 +66,30 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-beforeEach(() => vi.clearAllMocks());
+let playlistCount = 0;
+beforeEach(() => {
+  vi.clearAllMocks();
+  playlistCount = 0;
+  mockApi({ "POST /api/playlists/containing": () => ({ playlistCount }) });
+});
 
 describe("WorkBulkUnregisterFlow", () => {
+  it("確認の本文は、作品がプレイリストに入っているときだけ「プレイリストからも外れます」を書く", async () => {
+    playlistCount = 2;
+    render(<WorkBulkUnregisterFlow ids={["a"]} view={view} works={works} onDone={vi.fn()} />, {
+      wrapper,
+    });
+    expect(await screen.findByText(/プレイリストからも外れます/)).toBeInTheDocument();
+  });
+
+  it("入っていなければ書かない", async () => {
+    render(<WorkBulkUnregisterFlow ids={["a"]} view={view} works={works} onDone={vi.fn()} />, {
+      wrapper,
+    });
+    expect(await screen.findByText(/ユーザーデータも消えます/)).toBeInTheDocument();
+    expect(screen.queryByText(/プレイリスト/)).not.toBeInTheDocument();
+  });
+
   it("一部が失敗したら、カーソルとフォーカスを失敗した作品の先頭（選択の並び順）へ寄せる", async () => {
     mocks.unregister.mockResolvedValueOnce({ failedIds: ["c", "a"] });
     const onDone = vi.fn();
@@ -75,7 +97,7 @@ describe("WorkBulkUnregisterFlow", () => {
       <WorkBulkUnregisterFlow ids={["a", "b", "c"]} view={view} works={works} onDone={onDone} />,
       { wrapper },
     );
-    await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
+    await userEvent.click(await screen.findByRole("button", { name: "登録解除" }));
 
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mocks.moveCursorTo).toHaveBeenCalledWith("a");
@@ -89,7 +111,7 @@ describe("WorkBulkUnregisterFlow", () => {
     render(<WorkBulkUnregisterFlow ids={["a"]} view={view} works={works} onDone={onDone} />, {
       wrapper,
     });
-    await userEvent.click(screen.getByRole("button", { name: "登録解除" }));
+    await userEvent.click(await screen.findByRole("button", { name: "登録解除" }));
 
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mocks.moveCursorTo).not.toHaveBeenCalled();
@@ -127,7 +149,7 @@ describe("LibraryResultsPane の登録解除", () => {
     const { rerender } = render(<LibraryResultsPane {...paneProps(false)} />, { wrapper });
 
     await user.click(screen.getByRole("button", { name: "list" }));
-    await user.click(screen.getByRole("button", { name: "登録解除" }));
+    await user.click(await screen.findByRole("button", { name: "登録解除" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "登録解除" })).toBeNull());
     rerender(<LibraryResultsPane {...paneProps(true)} />);
     await user.click(screen.getByRole("button", { name: "grid" }));

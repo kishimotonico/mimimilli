@@ -1,31 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
+import { dragItemRefs, isRefDrag, type RefDrag } from "../../../entities/playlist/model/dragRefs";
 import type { InsertAt } from "../../../entities/player/model/playbackIO";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
-import { trackDragOf } from "../../../entities/work/model/trackDrag";
-import { workDragIds } from "../../../entities/work/model/workDrag";
-
-/** キューへ足せるドラッグ。作品（表示順）か、作品ページのトラック1行 */
-export type QueueDrag =
-  | { kind: "works"; ids: readonly string[] }
-  | { kind: "track"; workId: string; trackId: string };
-
-export function queueDragOf(data: Record<string | symbol, unknown>): QueueDrag | null {
-  const ids = workDragIds(data);
-  if (ids) return { kind: "works", ids };
-  const track = trackDragOf(data);
-  return track ? { kind: "track", ...track } : null;
-}
-
-export const isQueueDrag = ({ source }: { source: { data: Record<string | symbol, unknown> } }) =>
-  queueDragOf(source.data) !== null;
+import { useToast } from "../../../shared/ui/useToast";
 
 /** キューへ足せるドラッグの最中か */
 export function useQueueDragging(): boolean {
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
     const cleanup = monitorForElements({
-      canMonitor: isQueueDrag,
+      canMonitor: isRefDrag,
       onDragStart: () => setDragging(true),
       onDrop: () => setDragging(false),
     });
@@ -38,13 +23,18 @@ export function useQueueDragging(): boolean {
 }
 
 /** 落としたものを at へ足す。再生は始めない。知らせはメニューの「キューに追加」と同じ */
-export function useEnqueueDrop(): (drag: QueueDrag, at: InsertAt) => void {
-  const { enqueueWorks, enqueueTrack } = usePlayWork();
+export function useEnqueueDrop(): (drag: RefDrag, at: InsertAt) => void {
+  const { enqueueRefs } = usePlayWork();
+  const toast = useToast();
   return useCallback(
     (drag, at) => {
-      if (drag.kind === "works") void enqueueWorks(drag.ids, at);
-      else void enqueueTrack(drag.workId, drag.trackId, at);
+      const refs = dragItemRefs(drag);
+      if (refs.length === 0) {
+        toast.error("再生できる項目がありません");
+        return;
+      }
+      void enqueueRefs(refs, at);
     },
-    [enqueueWorks, enqueueTrack],
+    [enqueueRefs, toast],
   );
 }

@@ -1,10 +1,9 @@
 import { act, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SidebarRow } from "../../src/features/library/model/sidebarRows";
-import SidebarEditRow, {
-  SMART_FOLDER_DRAG_TYPE,
-} from "../../src/features/library/ui/SidebarEditRow";
-import { useSidebarReorder } from "../../src/features/library/ui/useSidebarReorder";
+import { SMART_FOLDER_DRAG_TYPE } from "../../src/features/library/model/sidebarRows";
+import { reorderIds } from "../../src/shared/ui/sidebar/model/reorder";
+import SidebarEditRow from "../../src/shared/ui/sidebar/SidebarEditRow";
+import { useSidebarReorder } from "../../src/shared/ui/sidebar/useSidebarReorder";
 
 type MonitorConfig = {
   onDrop: (args: {
@@ -33,8 +32,6 @@ afterEach(() => {
   monitor.config = null;
 });
 
-const row = { id: "fav", name: "お気に入り", icon: "star" } as unknown as SidebarRow;
-
 function drop(sourceId: string, targetId: string) {
   monitor.config!.onDrop({
     source: { data: { type: SMART_FOLDER_DRAG_TYPE, id: sourceId } },
@@ -54,7 +51,9 @@ describe("並べ替えの保存中は次のドラッグを受け付けない", (
     const { result } = renderHook(() =>
       useSidebarReorder({
         enabled: true,
-        orderedIds: ["a", "b", "c"],
+        dragType: SMART_FOLDER_DRAG_TYPE,
+        computeOrder: (sourceId, targetId, operation) =>
+          reorderIds(["a", "b", "c"], sourceId, targetId, operation),
         reorder,
         onDragStart: vi.fn(),
       }),
@@ -71,14 +70,18 @@ describe("並べ替えの保存中は次のドラッグを受け付けない", (
 
   it("行は dragLocked の間だけドラッグ元にならない", () => {
     const props = {
-      row,
+      id: "fav",
+      name: "お気に入り",
+      icon: "star" as const,
+      dragType: SMART_FOLDER_DRAG_TYPE,
       canRemove: true,
+      renaming: null,
       draggableEnabled: true,
       onEdit: vi.fn(),
       onRemove: vi.fn(),
     };
     const view = render(<SidebarEditRow {...props} dragLocked={false} />);
-    const element = () => view.container.querySelector<HTMLElement>("[data-folder-id]")!;
+    const element = () => view.container.querySelector<HTMLElement>("[data-edit-row]")!;
     expect(element().getAttribute("draggable")).toBe("true");
 
     view.rerender(<SidebarEditRow {...props} dragLocked />);

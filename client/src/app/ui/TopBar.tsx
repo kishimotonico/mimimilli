@@ -41,7 +41,6 @@ export default function TopBar() {
     playerStatus === "error" ? "再生エラー" : playerStatus === "playing" ? "再生中" : "一時停止中";
 
   useCommandPaletteShortcut();
-  const canSearch = mode === "library" || mode === "workPage" || mode === "files";
 
   return (
     <header className="mll-bar">
@@ -78,12 +77,10 @@ export default function TopBar() {
 
       <div className="mll-bar__spacer" />
 
-      {canSearch && (
-        <ToolButton icon={I.search} onClick={() => setActiveModal({ kind: "palette" })}>
-          検索
-          <span className="kbd">{SHORTCUTS.openPalette.keys.join(" ")}</span>
-        </ToolButton>
-      )}
+      <ToolButton icon={I.search} onClick={() => setActiveModal({ kind: "palette" })}>
+        検索
+        <span className="kbd">{SHORTCUTS.openPalette.keys.join(" ")}</span>
+      </ToolButton>
 
       <ToolButton
         icon={I.folder}

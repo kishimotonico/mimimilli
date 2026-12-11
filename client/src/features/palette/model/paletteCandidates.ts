@@ -1,10 +1,11 @@
-// パレットの候補の組み立て（ADR-0049「Ctrl+K のパレット」）。並びは常に ビュー → タグ → 作品 → 一覧を絞る。
+// パレットの候補の組み立て（ADR-0049「Ctrl+K のパレット」）。並びは常に ビュー → プレイリスト → タグ → 作品 → 一覧を絞る。
 import {
   formatKeyword,
   japaneseSortKey,
   type KeywordTerm,
   type LibraryLookupResponse,
   type NormalizedTag,
+  type Playlist,
   type SmartFolder,
   type TagPath,
   type WorkListItem,
@@ -13,9 +14,11 @@ import {
 const VIEW_LIMIT_TYPED = 3;
 const VIEW_LIMIT_EMPTY = 5;
 const RECENT_LIMIT = 5;
+const PLAYLIST_LIMIT = 5;
 
 export type PaletteRow =
   | { kind: "view"; value: string; folderId: string; label: string }
+  | { kind: "playlist"; value: string; playlistId: string; name: string; hidden: boolean }
   | { kind: "tag"; value: string; tag: NormalizedTag; count: number }
   | { kind: "under"; value: string; path: TagPath; count: number }
   | { kind: "work"; value: string; workId: string; title: string; rjCode: string | null }
@@ -66,6 +69,33 @@ export function viewRows(
     }));
 }
 
+const playlistKind = (playlist: Playlist) => (playlist.hidden ? 2 : playlist.pinned ? 0 : 1);
+
+/** 名前を畳んだ先頭一致 → 部分一致。同じならピン留め → していないもの → 非表示、さらに position の順。非表示も引ける */
+export function playlistRows(playlists: readonly Playlist[], term: string): PaletteRow[] {
+  const key = japaneseSortKey(term);
+  if (key === "") return [];
+  return playlists
+    .flatMap((playlist) => {
+      const at = japaneseSortKey(playlist.name).indexOf(key);
+      return at < 0 ? [] : [{ playlist, rank: at === 0 ? 0 : 1 }];
+    })
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        playlistKind(a.playlist) - playlistKind(b.playlist) ||
+        a.playlist.position - b.playlist.position,
+    )
+    .slice(0, PLAYLIST_LIMIT)
+    .map(({ playlist }) => ({
+      kind: "playlist" as const,
+      value: `playlist:${playlist.id}`,
+      playlistId: playlist.id,
+      name: playlist.name,
+      hidden: playlist.hidden,
+    }));
+}
+
 function workRow(
   prefix: "work" | "recent",
   work: { id: string; title: string; rjCode: string | null },
@@ -90,6 +120,8 @@ export interface CandidateSources {
   terms: readonly KeywordTerm[];
   /** 一覧が読み込めていないとき null */
   folders: readonly SmartFolder[] | null;
+  /** 読み込めていないとき null（その間はプレイリストの見出しを出さない） */
+  playlists: readonly Playlist[] | null;
   lookup: LibraryLookupResponse | null;
   narrow: NarrowInfo;
   /** 最近再生した作品（再生日時の新しい順） */
@@ -99,6 +131,7 @@ export interface CandidateSources {
 export function buildCandidates({
   terms,
   folders,
+  playlists,
   lookup,
   narrow,
   recent,
@@ -121,6 +154,8 @@ export function buildCandidates({
   if (term !== null) {
     const views = viewGroup(folders, term, VIEW_LIMIT_TYPED);
     if (views.rows.length > 0 || views.note) groups.push(views);
+    const lists = playlists === null ? [] : playlistRows(playlists, term);
+    if (lists.length > 0) groups.push({ heading: "プレイリスト", rows: lists });
   }
   if (lookup) {
     const tagRows: PaletteRow[] = [];

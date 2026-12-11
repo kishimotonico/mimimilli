@@ -370,6 +370,7 @@ describe("NeedsAttentionTab", () => {
     const user = userEvent.setup();
     const api = mockApi({
       "DELETE /api/works/work-miss": apiNoContent(),
+      "POST /api/playlists/containing": { playlistCount: 0 },
       "GET /api/scan/candidates": { scanCompleted: true, candidates: [] },
       "GET /api/scan/diagnostics": buildScanDiagnostics(),
       "GET /api/scan/last": buildScanRecord(),

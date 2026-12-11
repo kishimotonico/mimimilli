@@ -23,7 +23,7 @@ export function useWorkPlayback(
   // ガードがかかっている（一致しなければ null）ため、非 null はそのまま「この作品がロード中」を意味する。
   const isLoaded = playingTrackId !== null;
   const { togglePlay } = usePlaybackService();
-  const { playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack } = usePlayWork();
+  const { playWork, resumeWork, playTrack, enqueueRefs } = usePlayWork();
 
   return {
     tracks,
@@ -39,8 +39,9 @@ export function useWorkPlayback(
     resume: () => void resumeWork(work),
     playFromStart: () => void playWork(work),
     playTrack: (trackId: string) => void playTrack(work, trackId),
-    enqueueWork: (at: "next" | "end") => void enqueueWorks([work.id], at),
-    enqueueTrack: (trackId: string, at: "next" | "end") => void enqueueTrack(work.id, trackId, at),
+    enqueueWork: (at: "next" | "end") => void enqueueRefs([{ kind: "work", workId: work.id }], at),
+    enqueueTrack: (trackId: string, at: "next" | "end") =>
+      void enqueueRefs([{ kind: "track", workId: work.id, trackId }], at),
   };
 }
 

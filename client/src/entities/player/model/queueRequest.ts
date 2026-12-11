@@ -1,4 +1,6 @@
 import type {
+  TrackItemRef,
+  WorkItemRef,
   ExpansionChoice,
   WorkExpansion,
   WorkExpansionRequest,
@@ -24,8 +26,8 @@ export interface PlaybackFile {
  * 始め方に合う構成）、track は単独のトラック
  */
 export type QueueItem =
-  | { kind: "work"; workId: string; variantId?: string }
-  | { kind: "track"; workId: string; trackId: string }
+  | (WorkItemRef & { variantId?: string })
+  | TrackItemRef
   | ({ kind: "file" } & PlaybackFile);
 
 /** 置き換えで始める項目。item はその項目の頭から、work は作品の項目を from で始める */

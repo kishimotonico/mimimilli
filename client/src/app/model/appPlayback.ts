@@ -5,13 +5,7 @@ import type { createStore } from "jotai";
 import type { Work } from "@mimimilli/shared";
 import { ApiRequestError } from "../../shared/api/http";
 import { apiErrorMessage } from "../../shared/lib/apiError";
-import {
-  expandWorks,
-  prepareWorkPlayback,
-  sendCompletionOnPageHide,
-  sendLastPlayedOnPageHide,
-  sendResumePositionOnPageHide,
-} from "../../entities/work/api";
+import { expandWorks, prepareWorkPlayback } from "../../entities/work/api";
 import { WORK_QUERY_KEYS } from "../../entities/work/queryKeys";
 import { updateCachesAfterPlaybackPrepared } from "../../entities/work/model/workCacheUpdates";
 import { createAudioEngine } from "../../entities/player/model/audioEngine";
@@ -36,7 +30,13 @@ import {
 } from "../../entities/player/model/playerPlaybackPrefs";
 import { appStore } from "./appStore";
 import { bindPlayerAtoms } from "./bindPlayerAtoms";
-import { describeEntry, watchWorkDescription, writeRecord } from "./playbackRecords";
+import {
+  createPageHideHandler,
+  createRecordWriter,
+  describeEntry,
+  sendRecordOnPageHide,
+  watchWorkDescription,
+} from "./playbackRecords";
 import { queryClient } from "./queryClient";
 
 type JotaiStore = ReturnType<typeof createStore>;
@@ -104,19 +104,10 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
   const restored = loadPlayQueue();
   if (restored) service.restore(restored.queue, restored.positionSec);
   const recorder = createPlaybackRecorder({
-    write: (write, signal) => writeRecord(queryClient, write, signal),
-    writeOnPageHide: (write) => {
-      switch (write.type) {
-        case "resume":
-          return sendResumePositionOnPageHide(write.workId, write.resume);
-        case "completed":
-          return sendCompletionOnPageHide(write.workId);
-        case "lastPlayed":
-          return sendLastPlayedOnPageHide(write.workId);
-      }
-    },
+    write: createRecordWriter(queryClient),
+    writeOnPageHide: sendRecordOnPageHide,
   });
-  const onPageHide = () => recorder.flushOnPageHide(() => service.flush("pagehide"));
+  const onPageHide = createPageHideHandler(service, recorder);
   const mediaSession = supportedMediaSession();
   const unbinds = [
     service.subscribeEvents((event) => recorder.record(event)),

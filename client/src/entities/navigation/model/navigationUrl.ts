@@ -20,7 +20,8 @@ export interface FilesUrlState {
 export type NavigationUrlState =
   | { mode: "library"; library: LibraryUrlState }
   | { mode: "files"; files: FilesUrlState }
-  | { mode: "workPage"; workId: string };
+  | { mode: "workPage"; workId: string }
+  | { mode: "playlist"; playlistId: string };
 
 export interface NavigationParseResult {
   state: NavigationUrlState;
@@ -132,6 +133,16 @@ export function parseNavigationUrl(input: string | URL): NavigationParseResult {
     return { state, canonicalUrl: serializeNavigationUrl(state), warnings };
   }
 
+  if (segments[0] === "playlist") {
+    const playlistId = segments[1];
+    if (segments.length !== 2 || !playlistId) {
+      warnings.push(`プレイリストの階層として不正な URL を拒否しました: ${url.pathname}`);
+      return defaultResult(warnings);
+    }
+    const state: NavigationUrlState = { mode: "playlist", playlistId };
+    return { state, canonicalUrl: serializeNavigationUrl(state), warnings };
+  }
+
   if (segments[0] === "files") {
     const selectedValues = getAllParams(params, "sel");
     if (selectedValues.length > 1) warnings.push("複数の sel query のうち先頭だけを使用しました");
@@ -159,6 +170,8 @@ export function serializeNavigationUrl(state: NavigationUrlState): string {
 
   if (state.mode === "workPage") {
     pathname = `/work/${encodeURIComponent(state.workId)}`;
+  } else if (state.mode === "playlist") {
+    pathname = `/playlist/${encodeURIComponent(state.playlistId)}`;
   } else if (state.mode === "library") {
     const { folderId, group, query, selectedWorkId } = state.library;
     pathname = `/library/${encodeURIComponent(folderId)}`;

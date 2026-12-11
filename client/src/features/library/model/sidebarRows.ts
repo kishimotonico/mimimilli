@@ -4,6 +4,8 @@ import { getSmartFolderIcon } from "../../../entities/library/smartFolderDefinit
 import type { IconName } from "../../../shared/ui/Icon";
 import { workDropActionOf, type WorkDropAction } from "./workDrop";
 
+export const SMART_FOLDER_DRAG_TYPE = "smart-folder";
+
 export interface SidebarRow {
   id: string;
   name: string;

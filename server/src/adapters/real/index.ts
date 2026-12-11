@@ -23,6 +23,7 @@ import { createSettingsScanMethods } from "./settingsScanMethods.ts";
 import { createWorkMethods } from "./workMethods.ts";
 import { createSmartFolderMethods, initializeSmartFolders } from "./smartFolderMethods.ts";
 import { createTagPrefixMethods, initializeTagPrefixes } from "./tagPrefixMethods.ts";
+import { createPlaylistMethods } from "./playlistMethods.ts";
 import { runFileScanInWorker, type FileScanRunner } from "./scanRunner.ts";
 
 export interface RealAdapterOptions {
@@ -127,12 +128,19 @@ export function createRealAdapter(
   });
   const tagPrefixMethods = createTagPrefixMethods({ query, user });
   const smartFolderMethods = createSmartFolderMethods({ user });
+  const playlistMethods = createPlaylistMethods({
+    db,
+    query,
+    playlists: user.playlists,
+    requireRoot,
+  });
 
   return {
     ...settingsScanMethods,
     ...workMethods,
     ...tagPrefixMethods,
     ...smartFolderMethods,
+    ...playlistMethods,
     ...coverMediaMethods,
     ...dlsiteMethods,
     async close(): Promise<void> {

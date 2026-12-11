@@ -18,6 +18,7 @@ import { createTestRealAdapter } from "./helpers/realAdapter.ts";
 import { writeWav } from "./helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "./helpers/testDirectory.ts";
 import { runScan } from "./helpers/scanLibrary.ts";
+import { nextRecordedAt } from "./helpers/recordedAt.ts";
 
 interface PlacementCase {
   stem: string;
@@ -539,6 +540,7 @@ for (const layout of ["folder", "file"] as const) {
         variantId: variant.id,
         trackId: variant.tracks[0]!.id,
         offsetSec: 0,
+        at: nextRecordedAt(),
       });
 
       const result = await harness.adapter.reassignIdentityConflict({

@@ -12,6 +12,7 @@ import { createTestRealAdapter } from "../helpers/realAdapter.ts";
 import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
+import { nextRecordedAt } from "../helpers/recordedAt.ts";
 
 test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外variant / probe失敗", async () => {
   const directory = makeTestDirectory("track-duration-combo");
@@ -111,29 +112,36 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
 
   // resume検証: durationSec既知のトラックは区間外offsetを拒否する
   assert.equal(
-    await adapter.saveResume(id, {
-      variantId: defaultVariant.id,
-      trackId: startOnly!.id,
-      offsetSec: 1,
-    }),
-    true,
+    (
+      await adapter.saveResume(id, {
+        variantId: defaultVariant.id,
+        trackId: startOnly!.id,
+        offsetSec: 1,
+        at: nextRecordedAt(),
+      })
+    )?.resume?.offsetSec,
+    1,
   );
   await assert.rejects(() =>
     adapter.saveResume(id, {
       variantId: defaultVariant.id,
       trackId: startOnly!.id,
       offsetSec: 3,
+      at: nextRecordedAt(),
     }),
   );
 
   // resume検証: durationSecが未知（probe失敗）のトラックは上限不明として検証をスキップする
   assert.equal(
-    await adapter.saveResume(id, {
-      variantId: defaultVariant.id,
-      trackId: probeFailed!.id,
-      offsetSec: 9999,
-    }),
-    true,
+    (
+      await adapter.saveResume(id, {
+        variantId: defaultVariant.id,
+        trackId: probeFailed!.id,
+        offsetSec: 9999,
+        at: nextRecordedAt(),
+      })
+    )?.resume?.offsetSec,
+    9999,
   );
 });
 

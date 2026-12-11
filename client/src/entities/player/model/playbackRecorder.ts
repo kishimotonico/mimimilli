@@ -24,6 +24,8 @@ export interface PlaybackRecorderDeps {
   writeOnPageHide: (write: RecordWrite) => void;
   /** 再試行の上限に達して捨てた書き込みを知らせる */
   reportError?: (error: unknown) => void;
+  /** 出来事の時刻に使う時計（ミリ秒） */
+  now?: () => number;
   sendTimeoutMs?: number;
   retryDelayMs?: number;
   maxAttempts?: number;
@@ -34,11 +36,8 @@ export interface PlaybackRecorder {
   record: (event: PlaybackEvent) => void;
   /** 未送信の書き込みがなくなるか、上限時間が過ぎると解決する。reject しない */
   drain: () => Promise<void>;
-  /**
-   * ページを閉じるときの入口。checkpoint（閉じる間際の続きからを出させる）の間に届いた書き込みは送り始めずに積み、
-   * 送信中のものを止めてから、持っている書き込みを全部 keepalive で送って手放す
-   */
-  flushOnPageHide: (checkpoint: () => void) => void;
+  /** ページを閉じるときに呼ぶ。送信中のものを止め、持っている書き込みを全部 keepalive で送って手放す */
+  flushOnPageHide: () => void;
   /** 送信中の書き込みを止め、未送信を捨てる。root の再設定で、前の root の記録を送り続けないために呼ぶ */
   reset: () => void;
 }
@@ -46,13 +45,7 @@ export interface PlaybackRecorder {
 interface Pending {
   write: RecordWrite;
   attempts: number;
-  sending: boolean;
-}
-
-interface WorkQueue {
-  items: Pending[];
-  running: boolean;
-  /** 送信中の書き込みを止める */
+  /** 送信中の書き込みを止める。送信中でなければ null */
   inFlight: AbortController | null;
 }
 
@@ -61,20 +54,15 @@ function isClientError(error: unknown): error is ApiRequestError {
   return error instanceof ApiRequestError && error.status >= 400 && error.status < 500;
 }
 
-function supersedesResume(item: Pending): boolean {
-  return item.write.type === "resume" || item.write.type === "completed";
-}
-
 function reportFailure(error: unknown) {
   if (typeof globalThis.reportError === "function") globalThis.reportError(error);
   else console.error(error);
 }
 
 /**
- * 出来事から決めた記録を、作品ごとに未送信の書き込みを持って server へ送る。
- * 同じ作品の中は順に送る（聴了は server で続きからを消すので、聴了のあとに古い続きからが届かないようにする）。
- * 作品の間は順序に意味が無いので、互いを待たない。
- * 続きからは作品ごとに最新の1件へ上書きし、聴了と最後に再生は間を空けて送り直し、上限の回数で報告して捨てる。
+ * 出来事から決めた記録に時刻を付けて server へ送る。server が時刻で新旧を決めるので、書き込みは互いを待たず、
+ * 二重に送っても順が入れ替わってもよい。送信中でない古い書き込みは、同じ作品・種類の新しいものが来たら捨てる。
+ * 失敗した書き込みは間を空けて送り直し、上限の回数で報告して捨てる。
  */
 export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackRecorder {
   const sendTimeoutMs = deps.sendTimeoutMs ?? RECORD_SEND_TIMEOUT_MS;
@@ -82,32 +70,37 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
   const maxAttempts = deps.maxAttempts ?? RECORD_MAX_ATTEMPTS;
   const drainTimeoutMs = deps.drainTimeoutMs ?? RECORD_DRAIN_TIMEOUT_MS;
   const report = deps.reportError ?? reportFailure;
-  const queues = new Map<string, WorkQueue>();
+  const now = deps.now ?? Date.now;
+  const pending = new Set<Pending>();
   const idleWaiters = new Set<() => void>();
-  /** flushOnPageHide の checkpoint の間。届いた書き込みは keepalive で送るので、ここでは送り始めない */
-  let closing = false;
+  let lastAt = 0;
+
+  /** 同じ端末の出来事の順を時刻に残すため、前の出来事より必ず後にする */
+  function nextAt(): string {
+    lastAt = Math.max(now(), lastAt + 1);
+    return new Date(lastAt).toISOString();
+  }
 
   function notifyIfIdle() {
-    if (queues.size > 0) return;
+    if (pending.size > 0) return;
     for (const wake of idleWaiters) wake();
   }
 
   function enqueue(write: RecordWrite) {
-    let queue = queues.get(write.workId);
-    if (!queue) {
-      queue = { items: [], running: false, inFlight: null };
-      queues.set(write.workId, queue);
+    for (const item of pending) {
+      const { workId, type } = item.write;
+      if (item.inFlight === null && workId === write.workId && type === write.type) {
+        pending.delete(item);
+      }
     }
-    // 送信中でない同じ種類の書き込みは、新しい方で置き換える。聴了は続きからも消す（server が聴了で消すため）
-    const supersededType = write.type === "completed" ? "resume" : write.type;
-    queue.items = queue.items.filter((item) => item.sending || item.write.type !== supersededType);
-    queue.items.push({ write, attempts: 0, sending: false });
-    if (!closing && !queue.running) void run(write.workId, queue);
+    const item: Pending = { write, attempts: 0, inFlight: null };
+    pending.add(item);
+    void run(item);
   }
 
-  async function send(write: RecordWrite, queue: WorkQueue): Promise<Apply | void> {
+  async function send(item: Pending): Promise<Apply | void> {
     const controller = new AbortController();
-    queue.inFlight = controller;
+    item.inFlight = controller;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stopped = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -118,85 +111,66 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
       });
     });
     try {
-      return await Promise.race([deps.write(write, controller.signal), stopped]);
+      return await Promise.race([deps.write(item.write, controller.signal), stopped]);
     } finally {
       clearTimeout(timer);
-      if (queue.inFlight === controller) queue.inFlight = null;
+      item.inFlight = null;
     }
   }
 
-  /** 持っている作品の列を手放し、送信中の書き込みを止める */
-  function release(): WorkQueue[] {
-    const all = [...queues.values()];
-    queues.clear();
-    for (const queue of all) queue.inFlight?.abort();
+  /** 持っている書き込みを手放し、送信中のものを止める */
+  function release(): Pending[] {
+    const all = [...pending];
+    pending.clear();
+    for (const item of all) item.inFlight?.abort();
     return all;
   }
 
-  async function run(workId: string, queue: WorkQueue) {
-    queue.running = true;
-    while (queues.get(workId) === queue && queue.items.length > 0) {
-      const head = queue.items[0]!;
-      head.sending = true;
-      head.attempts += 1;
+  async function run(item: Pending) {
+    while (pending.has(item)) {
+      item.attempts += 1;
       let outcome: { ok: true; apply: Apply | void } | { ok: false; error: unknown };
       try {
-        outcome = { ok: true, apply: await send(head.write, queue) };
+        outcome = { ok: true, apply: await send(item) };
       } catch (error) {
         outcome = { ok: false, error };
       }
-      head.sending = false;
-      if (queues.get(workId) !== queue || queue.items[0] !== head) continue;
+      if (!pending.has(item)) break;
       if (outcome.ok) {
-        queue.items.shift();
+        pending.delete(item);
         try {
           await outcome.apply?.();
         } catch (error) {
           report(error);
         }
-        continue;
+        break;
       }
-      const failure = outcome;
-      if (isClientError(failure.error)) {
-        queue.items.shift();
-        if (failure.error.status !== 404 && failure.error.status !== 409) report(failure.error);
-      } else if (head.write.type === "resume" && queue.items.slice(1).some(supersedesResume)) {
-        queue.items.shift();
-      } else if (head.attempts >= maxAttempts) {
-        queue.items.shift();
-        report(failure.error);
+      const { error } = outcome;
+      if (isClientError(error)) {
+        pending.delete(item);
+        if (error.status !== 404 && error.status !== 409) report(error);
+      } else if (item.attempts >= maxAttempts) {
+        pending.delete(item);
+        report(error);
       } else {
         await new Promise<void>((resolve) => setTimeout(resolve, retryDelayMs));
       }
     }
-    queue.running = false;
-    if (queues.get(workId) === queue && queue.items.length === 0) queues.delete(workId);
     notifyIfIdle();
   }
 
   return {
     record(event) {
-      for (const write of recordWrites(event)) enqueue(write);
+      const writes = recordWrites(event, nextAt());
+      for (const write of writes) enqueue(write);
     },
-    flushOnPageHide(checkpoint) {
-      closing = true;
-      try {
-        checkpoint();
-      } catch (error) {
-        report(error);
-      } finally {
-        closing = false;
-      }
-      for (const { items } of release()) {
-        const lastCompleted = items.map((item) => item.write.type).lastIndexOf("completed");
-        items.forEach((item, index) => {
-          if (item.write.type === "resume" && index < lastCompleted) return;
-          try {
-            deps.writeOnPageHide(item.write);
-          } catch (error) {
-            report(error);
-          }
-        });
+    flushOnPageHide() {
+      for (const { write } of release()) {
+        try {
+          deps.writeOnPageHide(write);
+        } catch (error) {
+          report(error);
+        }
       }
       notifyIfIdle();
     },
@@ -205,7 +179,7 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
       notifyIfIdle();
     },
     drain() {
-      if (queues.size === 0) return Promise.resolve();
+      if (pending.size === 0) return Promise.resolve();
       return new Promise<void>((resolve) => {
         const done = () => {
           clearTimeout(timer);

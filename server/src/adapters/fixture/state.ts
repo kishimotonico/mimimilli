@@ -9,13 +9,15 @@ import {
 } from "@mimimilli/shared";
 import type {
   DlsiteWorkInfo,
+  Playlist,
+  PlaylistItem,
   SmartFolder,
   DataIntegrityWarning,
   DlsiteCoverSkipReason,
   DlsiteProductSummary,
   InvalidMetaFile,
   MetaDlsiteState,
-  ResumeBody,
+  Resume,
   ScanCandidateFolder,
   UpdatedWork,
   IdentityConflict,
@@ -93,8 +95,14 @@ export interface FixtureState {
   tagPrefixes: TagPrefix[];
   /** 位置の昇順 */
   smartFolders: SmartFolder[];
+  /** 配列の順は意味を持たない。並びは position */
+  playlists: Playlist[];
+  /** プレイリストごとの項目。配列の順が並び */
+  playlistItems: Map<string, PlaylistItem[]>;
   /** 作品ごとのレジューム位置 */
-  resumes: Map<string, ResumeBody>;
+  resumes: Map<string, Resume>;
+  /** 作品ごとの、続きからを最後に決めた出来事の時刻（real の resume_recorded_at） */
+  resumeRecordedAt: Map<string, string>;
   playbackIds: Map<string, PlaybackIds>;
   variantSpecs: Map<string, SeedVariantSpec[]>;
   /** scan() が insertedWorkIds として返す、未取り込みの新規作品ID（シナリオ "new-work" 用） */
@@ -132,11 +140,17 @@ export function setDlsiteLinkage(
   state.dlsiteLinkages.set(workId, linkage);
 }
 
-/** works からidが一致するレコードを取り除き、dlsiteLinkagesの対応エントリも消す。 */
+/** 登録解除。works からidが一致するレコードを取り除き、dlsiteLinkagesの対応エントリとプレイリストの項目も消す。 */
 export function removeWorks(state: FixtureState, ids: ReadonlySet<string>): void {
   if (ids.size === 0) return;
   state.works = state.works.filter((work) => !ids.has(work.id));
   for (const id of ids) state.dlsiteLinkages.delete(id);
+  for (const [playlistId, items] of state.playlistItems) {
+    state.playlistItems.set(
+      playlistId,
+      items.filter((item) => !ids.has(item.ref.workId)),
+    );
+  }
 }
 
 /** 作品に紐づく状態（DLsite連携・バージョン定義・明示カバー列）を別idへ複製する。 */
@@ -346,7 +360,10 @@ export function createInitialState(options: FixtureAdapterOptions): FixtureState
       ...folder,
       position,
     })),
+    playlists: [],
+    playlistItems: new Map(),
     resumes: new Map(),
+    resumeRecordedAt: new Map(),
     playbackIds: new Map(),
     variantSpecs: new Map(Object.entries({ ...SEED_VARIANT_SPECS, ...options.variantSpecs })),
     scanInsertedWorkIds: scenario.scanInsertedWorkIds,

@@ -31,7 +31,7 @@ describe("usePlayWork", () => {
     expect(toastRequests().map((toast) => toast.message)).toEqual(["作品の再生に失敗しました"]);
     toaster.dismiss();
 
-    await actions.enqueueWorks(["w1"], "end");
+    await actions.enqueueRefs([{ kind: "work", workId: "w1" }], "end");
     expect(toastRequests().map((toast) => toast.message)).toEqual(["キューへの追加に失敗しました"]);
   });
 
@@ -57,15 +57,18 @@ describe("usePlayWork", () => {
   it("入れられなかった作品があれば、その数をトーストで知らせる", async () => {
     const { playback, actions } = setup();
     playback.serve([queueWork(1, 1)]);
-    const items = ["work-1", "work-8", "work-9"];
+    const items = ["work-1", "work-8", "work-9"].map((workId) => ({
+      kind: "work" as const,
+      workId,
+    }));
 
-    await actions.enqueueWorks(items, "end");
+    await actions.enqueueRefs(items, "end");
     expect(toastRequests().map((toast) => toast.message)).toEqual([
       "2件はキューに入れられませんでした",
     ]);
     toaster.dismiss();
 
-    await actions.enqueueWorks(items.slice(1), "end");
+    await actions.enqueueRefs(items.slice(1), "end");
     expect(toastRequests().map((toast) => toast.message)).toEqual([
       "2件はキューに入れられませんでした",
     ]);

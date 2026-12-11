@@ -7,6 +7,7 @@ import DialogLayer from "./DialogLayer";
 
 const SIZE_CLASS = {
   alert: "w-[360px] gap-2.5 p-[18px_18px_14px]",
+  360: "p-0 w-[min(360px,calc(100vw-32px))]",
   440: "p-0 w-[440px] max-w-[calc(100vw-32px)]",
   480: "p-0 w-[min(480px,calc(100vw-32px))]",
   520: "p-0 w-[min(520px,calc(100vw-32px))]",

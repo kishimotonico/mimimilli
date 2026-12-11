@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { WorkListItem } from "@mimimilli/shared";
@@ -11,7 +12,7 @@ export const WORK_DRAG_PREVIEW_LIMIT = 3;
 const TILTS = [-5, 0, 5];
 
 export interface WorkDragPreviewCover {
-  work: Pick<WorkListItem, "id" | "title" | "cover">;
+  work: Pick<WorkListItem, "id" | "title"> & { cover: ComponentProps<typeof CoverImg>["cover"] };
   /** 一覧に読み込み済みの画像。ブラウザはドラッグの開始時に描くので、読み込み済みのものを使い回す */
   loadedSrc: string | null;
 }

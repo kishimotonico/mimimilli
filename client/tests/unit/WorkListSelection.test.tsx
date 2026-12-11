@@ -1,7 +1,8 @@
 import { EMPTY_QUERY } from "@mimimilli/shared";
 import { queryOf } from "../helpers/queries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders } from "../helpers/render";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import userEvent from "@testing-library/user-event";
 import { CancelledError } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "
 const toastError = vi.hoisted(() => vi.fn());
 const onUnregister = vi.hoisted(() => vi.fn());
 const mobile = vi.hoisted(() => ({ value: false }));
-const enqueueWorks = vi.hoisted(() => vi.fn());
+const enqueueRefs = vi.hoisted(() => vi.fn());
 
 vi.mock("../../src/shared/ui/useMediaQuery", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -43,8 +44,7 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
     playWork: vi.fn(),
     resumeWork: vi.fn(),
     playTrack: vi.fn(),
-    enqueueWorks,
-    enqueueTrack: vi.fn(),
+    enqueueRefs,
     playFiles: vi.fn(),
   }),
 }));
@@ -98,7 +98,7 @@ async function renderList(workIds: WorkIdsSource = idleSource()) {
       <Harness workIds={source} view={view} />
     </JotaiProvider>
   );
-  const view = render(tree(workIds));
+  const view = renderWithProviders(tree(workIds));
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
     flushAllResizeObservers({ width: 300, height: 600 });
@@ -161,7 +161,13 @@ describe("作品リストの複数選択", () => {
     await user.hover(await screen.findByRole("menuitem", { name: "キューに追加" }));
     await user.click(await screen.findByRole("menuitem", { name: "次に再生" }));
 
-    expect(enqueueWorks).toHaveBeenCalledExactlyOnceWith(["w2", "w5"], "next");
+    expect(enqueueRefs).toHaveBeenCalledExactlyOnceWith(
+      [
+        { kind: "work", workId: "w2" },
+        { kind: "work", workId: "w5" },
+      ],
+      "next",
+    );
   });
 
   it("2件以上から1件に減るときの ?work= は履歴を積まず置き換える。普通のクリックは今のまま", async () => {
@@ -225,7 +231,7 @@ describe("作品リストの複数選択", () => {
 
 describe("FilterChipBand の選択件数", () => {
   function renderBand(count: number, onClear = vi.fn()) {
-    render(
+    renderWithProviders(
       <FilterChipBand
         tagPrefixes={[]}
         query={EMPTY_QUERY}

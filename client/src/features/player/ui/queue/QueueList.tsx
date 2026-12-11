@@ -43,7 +43,8 @@ import {
   type QueueRowItem,
 } from "../../model/queueList";
 import { UNPLAYABLE_TEXT, type QueueEntryView } from "../../model/queueEntryView";
-import { isQueueDrag, queueDragOf, useEnqueueDrop } from "../../model/queueDrop";
+import { isRefDrag, refDragOf } from "../../../../entities/playlist/model/dragRefs";
+import { useEnqueueDrop } from "../../model/queueDrop";
 import { QueueHeadingMenu, QueueRowMenu } from "./QueueMenus";
 
 const DRAG_TYPE = "play-queue-item";
@@ -109,7 +110,7 @@ function useQueueItemDrag(
       dropTargetForElements({
         element,
         canDrop: ({ source }) =>
-          isQueueDrag({ source }) || (source.data.type === DRAG_TYPE && source.data.key !== key),
+          isRefDrag({ source }) || (source.data.type === DRAG_TYPE && source.data.key !== key),
         getData: ({ input, element: target }) =>
           attachInstruction(
             { type: DRAG_TYPE, key },
@@ -423,13 +424,13 @@ export default function QueueList({
     const element = scrollRef.current;
     if (!element) return;
     const accepts = ({ source }: { source: { data: Record<string | symbol, unknown> } }) =>
-      source.data.type === DRAG_TYPE || isQueueDrag({ source });
+      source.data.type === DRAG_TYPE || isRefDrag({ source });
     const clearMark = () => setListMark(null);
     return combine(
       autoScrollForElements({ element, canScroll: accepts }),
       dropTargetForElements({
         element,
-        canDrop: isQueueDrag,
+        canDrop: isRefDrag,
         getData: ({ input }) => ({
           [LIST_DROP]: resolveListDrop(
             element,
@@ -456,7 +457,7 @@ export default function QueueList({
         onDrop: ({ source, location }) => {
           const target = location.current.dropTargets[0];
           if (!target) return;
-          const dragged = queueDragOf(source.data);
+          const dragged = refDragOf(source.data);
           if (dragged && LIST_DROP in target.data) {
             const drop = target.data[LIST_DROP] as ListDrop;
             const { items: current, entries: queued } = latest.current;

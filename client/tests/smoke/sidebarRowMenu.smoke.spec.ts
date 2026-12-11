@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { assertNoErrors, openApp, trackErrors } from "./support";
 
-const rail = (page: Page) => page.locator(".mll-sidebar");
+const rail = (page: Page) => page.locator('.mll-sidebar [data-sidebar-section="library"]');
 const row = (page: Page, name: RegExp) => rail(page).getByRole("button", { name });
 const menu = (page: Page) => page.getByRole("menu");
 
@@ -63,7 +63,7 @@ test("見出し・余白と編集の状態では、アプリのメニューが�
   await expect(menu(page)).toHaveCount(0);
 
   await rail(page).getByRole("button", { name: "編集", exact: true }).click();
-  await rail(page).locator(".mll-sbrow, [data-folder-id]").first().click({ button: "right" });
+  await rail(page).locator(".mll-sbrow, [data-edit-row]").first().click({ button: "right" });
   await expect(menu(page)).toHaveCount(0);
 
   assertNoErrors(tracker);

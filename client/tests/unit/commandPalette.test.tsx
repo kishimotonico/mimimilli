@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { LibraryLookupResponse, NormalizedTag, TagPath } from "@mimimilli/shared";
+import type { LibraryLookupResponse, NormalizedTag, Playlist, TagPath } from "@mimimilli/shared";
+import { buildPlaylist } from "../helpers/playlists";
 import AppModals from "../../src/app/ui/AppModals";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { libraryRouteAtom } from "../../src/entities/library/model/navigationAtoms";
@@ -52,6 +53,7 @@ interface Options {
   lookup?: (q: string) => LibraryLookupResponse | Promise<LibraryLookupResponse> | "fail";
   /** スマートフォルダー一覧が読み込めないまま（読み込み中）にする */
   foldersPending?: boolean;
+  playlists?: Playlist[];
 }
 
 function renderPalette({
@@ -59,10 +61,12 @@ function renderPalette({
   group = null,
   lookup = () => LOOKUP,
   foldersPending = false,
+  playlists = [],
 }: Options = {}) {
   const lookups: string[] = [];
   const api = mockApi({
     "GET /api/tag-prefixes": [],
+    "GET /api/playlists": playlists,
     ...(foldersPending ? { "GET /api/smart-folders": () => new Promise<never>(() => {}) } : {}),
     "GET /api/library/lookup": async (request) => {
       const q = request.url.searchParams.get("q")!;
@@ -249,6 +253,31 @@ describe("行の Enter・Ctrl+Enter", () => {
 
     await waitFor(() => expect(store.get(activeModalAtom)).toBeNull());
     expect(routeOf(store).folderId).toBe("error");
+  });
+
+  it("プレイリストは非表示のものも出し（右に「非表示」）、Enter でその画面を開く", async () => {
+    const hidden = buildPlaylist({
+      id: "00000000-0000-4000-8000-0000000000aa",
+      name: "寝落ち用",
+      hidden: true,
+    });
+    const { store } = renderPalette({
+      playlists: [
+        buildPlaylist({ id: "00000000-0000-4000-8000-0000000000bb", name: "寝る前" }),
+        hidden,
+      ],
+    });
+    const user = userEvent.setup();
+    await user.type(await input(), "寝");
+    await waitFor(() => expect(rowTexts()).toContain("#プレイリスト"));
+    expect(
+      rowTexts().slice(rowTexts().indexOf("#プレイリスト"), rowTexts().indexOf("#タグ")),
+    ).toEqual(["#プレイリスト", "寝る前", "寝落ち用非表示"]);
+
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    await waitFor(() => expect(store.get(activeModalAtom)).toBeNull());
+    expect(store.get(appRouteAtom)).toMatchObject({ mode: "playlist", playlistId: hidden.id });
   });
 
   it("パターン（cv/*）の行が先頭に付き、Enter で「すべて」＋そのパターンになる", async () => {

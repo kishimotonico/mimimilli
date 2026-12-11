@@ -462,7 +462,12 @@ test("詳細パネル: 再開ボタンが正しいアクセシブル名で表示
   };
   const variant = work.variants.find((candidate) => candidate.id === work.defaultVariantId)!;
   const resumeResponse = await page.request.post("/api/works/RJ501001/resume", {
-    data: { variantId: variant.id, trackId: variant.tracks[2]!.id, offsetSec: 201 },
+    data: {
+      variantId: variant.id,
+      trackId: variant.tracks[2]!.id,
+      offsetSec: 201,
+      at: new Date().toISOString(),
+    },
   });
   expect(resumeResponse.ok()).toBe(true);
 
@@ -540,7 +545,12 @@ test("作品ページ: …メニューから再生履歴を消し、元に戻せ
   };
   const variant = work.variants.find((candidate) => candidate.id === work.defaultVariantId)!;
   const resumeResponse = await page.request.post("/api/works/RJ501001/resume", {
-    data: { variantId: variant.id, trackId: variant.tracks[2]!.id, offsetSec: 201 },
+    data: {
+      variantId: variant.id,
+      trackId: variant.tracks[2]!.id,
+      offsetSec: 201,
+      at: new Date().toISOString(),
+    },
   });
   expect(resumeResponse.ok()).toBe(true);
 

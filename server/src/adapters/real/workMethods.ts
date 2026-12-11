@@ -461,6 +461,10 @@ export function createWorkMethods(deps: {
       return query.countWorksByStatus("missing");
     },
 
+    async listMissingWorkIds(): Promise<string[]> {
+      return query.listWorkIdsByStatus("missing");
+    },
+
     async unregisterMissingWorks(): Promise<UnregisterMissingWorksResult> {
       const { deletedIds, failedIds } = await unregisterEach(query.listWorkIdsByStatus("missing"), {
         onlyMissing: true,
@@ -540,21 +544,21 @@ export function createWorkMethods(deps: {
       return query.queryWorkIdsByCondition(idsQuery, requireRoot(), ctx);
     },
 
-    async saveResume(id: string, body: ResumeBody): Promise<boolean> {
-      if (!catalog.workExists(id)) return false;
+    async saveResume(id: string, body: ResumeBody) {
+      if (!catalog.workExists(id)) return null;
       const track = catalog.resolveResumeTrackDuration(id, body.variantId, body.trackId);
       validateResumeRequest(track, body.offsetSec);
       return user.saveResume(id, body);
     },
 
-    async touchLastPlayed(id: string): Promise<string | null> {
+    async touchLastPlayed(id: string, at: string): Promise<string | null> {
       if (!catalog.workExists(id)) return null;
-      return user.touchLastPlayed(id);
+      return user.touchLastPlayed(id, at);
     },
 
-    async recordCompletion(id: string): Promise<string | null> {
+    async recordCompletion(id: string, at: string) {
       if (!catalog.workExists(id)) return null;
-      return user.recordCompletion(id);
+      return user.recordCompletion(id, at);
     },
 
     async clearPlayHistory(id: string): Promise<PlayHistory | null> {

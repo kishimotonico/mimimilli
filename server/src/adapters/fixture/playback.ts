@@ -9,7 +9,7 @@ import {
 import type {
   ResolvedVariant,
   ResolvedTrack,
-  ResumeBody,
+  Resume,
   Work,
   WorkPlacement,
   WorkRecord,
@@ -19,6 +19,7 @@ import type {
 import { SEED_TRACK_NAMES, type FixtureCoverColumns, type SeedVariantSpec } from "./data.ts";
 import { fixtureCoverFromColumns } from "./coverDto.ts";
 import type { FixtureWorkRecord } from "./data.ts";
+import type { WorkReader } from "../../core/workExpansion.ts";
 import type { FixtureState, PlaybackIds } from "./state.ts";
 import { composeWork, coverColumnsOf, requireFixtureRoot } from "./state.ts";
 
@@ -71,6 +72,19 @@ export function buildFullWorkFromState(state: FixtureState, record: FixtureWorkR
   };
 }
 
+/** 作品 ID の集合から、あるものをまとめて引く（real の readWorksFromCatalog と同じ口） */
+export function readFixtureWorks(state: FixtureState): WorkReader {
+  return (workIds) => {
+    if (!state.rootFolder) return new Map();
+    const wanted = new Set(workIds);
+    return new Map(
+      state.works
+        .filter((record) => wanted.has(record.id))
+        .map((record) => [record.id, buildFullWorkFromState(state, record)]),
+    );
+  };
+}
+
 export function fixtureRelativePath(
   state: FixtureState,
   record: Pick<FixtureWorkRecord, "physicalPath">,
@@ -83,7 +97,7 @@ function buildFullWork(
   placement: WorkPlacement,
   specVariants: SeedVariantSpec[] | undefined,
   coverColumns: FixtureCoverColumns,
-  resumes: Map<string, ResumeBody>,
+  resumes: Map<string, Resume>,
   playbackIds: Map<string, PlaybackIds>,
 ): WorkRecord {
   const ids = ensurePlaybackIds(summary, specVariants, playbackIds);
