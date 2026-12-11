@@ -1,3 +1,4 @@
+import { ApiRequestError } from "../../../shared/api/http";
 import type { PlaybackEvent } from "./playbackMachine";
 import { recordWrites, type RecordWrite } from "./recordPolicy";
 
@@ -38,6 +39,11 @@ interface Pending {
 interface WorkQueue {
   items: Pending[];
   running: boolean;
+}
+
+/** 送り直しても通らない応答。作品が消えた 404 など */
+function isClientError(error: unknown): error is ApiRequestError {
+  return error instanceof ApiRequestError && error.status >= 400 && error.status < 500;
 }
 
 function reportFailure(error: unknown) {
@@ -120,6 +126,9 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
       if (queues.get(workId) !== queue || queue.items[0] !== head) continue;
       if (failure === null) {
         queue.items.shift();
+      } else if (isClientError(failure.error)) {
+        queue.items.shift();
+        if (failure.error.status !== 404) report(failure.error);
       } else if (head.attempts >= maxAttempts) {
         queue.items.shift();
         report(failure.error);

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
+import { ApiRequestError } from "../../src/shared/api/http";
 import type { PlaybackEvent, PlaybackState } from "../../src/entities/player/model/playbackMachine";
 import { createPlaybackRecorder } from "../../src/entities/player/model/playbackRecorder";
 import { currentEntry } from "../../src/entities/player/model/queue";
@@ -501,6 +502,29 @@ describe("記録係", () => {
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(sent.filter((entry) => entry.startsWith("work-1:")).at(-1)).toBe("work-1:completed");
     expect(sent).not.toContain("work-1:resume");
+  });
+
+  it("4xx は再試行せず捨てる。404 は報告しない", async () => {
+    vi.useFakeTimers();
+    const reportError = vi.fn();
+    const sent: number[] = [];
+    const statuses = [404, 400];
+    const recorder = createPlaybackRecorder({
+      ...options,
+      reportError,
+      write: () => {
+        const status = statuses[sent.length]!;
+        sent.push(status);
+        return Promise.reject(new ApiRequestError(status, "x", "x"));
+      },
+      writeOnPageHide: vi.fn(),
+    });
+    recorder.record({ type: "finished", track: trackOf(1) });
+    recorder.record({ type: "finished", track: trackOf(2) });
+    await vi.advanceTimersByTimeAsync(options.retryDelayMs * 5);
+
+    expect(sent).toEqual([404, 400]);
+    expect(reportError).toHaveBeenCalledTimes(1);
   });
 
   it("drain は上限時間で、残りを持ったまま解決する", async () => {
