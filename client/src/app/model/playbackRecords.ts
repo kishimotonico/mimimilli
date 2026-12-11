@@ -5,6 +5,9 @@ import {
   getCoverImageUrl,
   recordCompletion,
   saveResumePosition,
+  sendCompletionOnPageHide,
+  sendLastPlayedOnPageHide,
+  sendResumePositionOnPageHide,
   updateLastPlayed,
 } from "../../entities/work/api";
 import { selectNowPlaying } from "../../entities/player/model/nowPlaying";
@@ -68,6 +71,32 @@ export function createRecordWriter(
                   : { lastCompletedAt },
               ),
         );
+    }
+  };
+}
+
+/** 閉じる間際の書き込みを1件、keepalive で送る。本文の `at` は書き込みを決めた時刻のまま */
+export function sendRecordOnPageHide(write: RecordWrite): void {
+  switch (write.type) {
+    case "resume":
+      return sendResumePositionOnPageHide(write.workId, { ...write.resume, at: write.at });
+    case "completed":
+      return sendCompletionOnPageHide(write.workId, { at: write.at });
+    case "lastPlayed":
+      return sendLastPlayedOnPageHide(write.workId, { at: write.at });
+  }
+}
+
+/** pagehide の処理。再生サービスの flush が投げても、記録係が持っている書き込みは送る */
+export function createPageHideHandler(
+  service: { flush: (reason: "pagehide") => void },
+  recorder: { flushOnPageHide: () => void },
+): () => void {
+  return () => {
+    try {
+      service.flush("pagehide");
+    } finally {
+      recorder.flushOnPageHide();
     }
   };
 }
