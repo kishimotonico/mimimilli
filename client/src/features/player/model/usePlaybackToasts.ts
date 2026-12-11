@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { PlaybackService } from "../../../entities/player/model/playbackService";
+import type { PlaybackControls } from "../../../entities/player/model/playbackService";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { useToast } from "../../../shared/ui/useToast";
 
@@ -12,7 +12,7 @@ export function formatUnplayableSkippedToast(count: number): string {
 }
 
 /** 再生サービスの出来事のうち、知らせるものをトーストにする */
-export function usePlaybackToasts(service: PlaybackService) {
+export function usePlaybackToasts(service: PlaybackControls) {
   const failureToast = useLatest(useToast());
   const skippedToast = useLatest(useToast());
   // 飛ばした知らせは1つにまとめ、出ている間に飛ばした件数を足していく

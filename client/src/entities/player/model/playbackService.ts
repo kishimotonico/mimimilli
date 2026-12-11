@@ -50,15 +50,9 @@ export interface PlaybackServiceDeps {
 export type PlaybackStateListener = (state: PlaybackState, previous: PlaybackState) => void;
 export type PlaybackEventListener = (event: PlaybackEvent, state: PlaybackState) => void;
 
-export interface PlaybackService {
-  getState: () => PlaybackState;
-  subscribe: (listener: PlaybackStateListener) => () => void;
+/** 画面が受け取る口。状態は player の atom から読み、画面はここの操作と出来事だけを使う */
+export interface PlaybackControls {
   subscribeEvents: (listener: PlaybackEventListener) => () => void;
-  getSettings: () => PlaybackSettings;
-  /** 音量・速度・左右の入れ替えの変更を聞く。再生の状態とは別に流れる */
-  subscribeSettings: (listener: PlaybackSettingsListener) => () => void;
-  /** 作品のトラック・構成が変わった。その作品の準備の結果を捨てる */
-  workChanged: (workId: string) => void;
   /**
    * キューへ入れる唯一の入口。作品は展開の API でまとめて展開し、頼んだ順に入れる（取得の速さに関わらない）。
    * 置き換えは、取得待ちの追加を捨ててから鳴らす。1作品の置き換えでトラックから始めるとき、今のまとまりに
@@ -76,8 +70,6 @@ export interface PlaybackService {
   removeUnplayable: () => void;
   /** 置き換え・停止の直前のキューと入れ替え、一時停止で待つ。取得待ちの追加は捨てる */
   restorePrevious: () => void;
-  /** 起動時の復元用。保存したキューへ戻し、一時停止で待つ。記録は書かず、鳴っている再生の続きからも書かない */
-  restore: (queue: Queue, positionSec: number) => void;
   play: () => void;
   pause: () => void;
   togglePlay: () => void;
@@ -98,14 +90,27 @@ export interface PlaybackService {
   clearAb: () => void;
   retry: () => void;
   dismissError: () => void;
+  /** 今の位置を続きからとして書き、それまでの記録が届くのを待つ */
+  flushRecords: () => Promise<void>;
+}
+
+/** 組み立て（app/model/appPlayback.ts）が持つ全体。状態の購読・復元・記録の聞き手の登録・破棄は画面へ渡さない */
+export interface PlaybackService extends PlaybackControls {
+  getState: () => PlaybackState;
+  subscribe: (listener: PlaybackStateListener) => () => void;
+  getSettings: () => PlaybackSettings;
+  /** 音量・速度・左右の入れ替えの変更を聞く。再生の状態とは別に流れる */
+  subscribeSettings: (listener: PlaybackSettingsListener) => () => void;
+  /** 作品のトラック・構成が変わった。その作品の準備の結果を捨てる */
+  workChanged: (workId: string) => void;
+  /** 起動時の復元用。保存したキューへ戻し、一時停止で待つ。記録は書かず、鳴っている再生の続きからも書かない */
+  restore: (queue: Queue, positionSec: number) => void;
   /** engine の今の位置を取り込んでから、続きからを書く出来事を出す */
   flush: (reason: "flush" | "pagehide") => void;
   /** 聞き手が出来事から始めた書き込みを待てるようにする。戻り値で外す */
   registerDrain: (drain: () => Promise<void>) => () => void;
   /** reset のとき、聞き手が持つ未送信を捨てさせる。戻り値で外す */
   registerReset: (onReset: () => void) => () => void;
-  /** 今の位置を続きからとして書き、それまでの記録が届くのを待つ */
-  flushRecords: () => Promise<void>;
   /** 音を止め、聞き手と engine を手放す。あとから届いた入力は捨てる */
   destroy: () => void;
 }
