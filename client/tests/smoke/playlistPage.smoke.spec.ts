@@ -313,6 +313,10 @@ test("見出しの … から名前を変更すると、入力欄が開いたま
   // キーボードで開いても同じ
   await page.getByRole("main").getByRole("button", { name: "その他", exact: true }).focus();
   await page.keyboard.press("Enter");
+  await expect(menu(page).getByRole("menuitem", { name: "名前を変更" })).toHaveAttribute(
+    "data-highlighted",
+    "",
+  );
   await page.keyboard.press("Enter");
   await expect(input).toBeFocused();
   await page.waitForTimeout(300);
