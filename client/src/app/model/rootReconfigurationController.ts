@@ -51,7 +51,7 @@ export function removeReconfigurationAffectedQueries(queryClient: QueryClient): 
  *  observerが再開せずpendingのまま残るため、activeな分は自動で再取得されるresetを使う。 */
 export function resetReconfigurationAffectedQueries(queryClient: QueryClient): void {
   for (const queryKey of affectedQueryKeys()) {
-    // スマートフォルダーとプレイリストの一覧はサイドバーの前提なので、データを残したまま取り直す
+    // スマートフォルダーとプレイリスト（一覧・開いている中身・所属の判定）はサイドバーなどの前提なので、データを残したまま取り直す
     if (
       queryKey[0] === SMART_FOLDER_QUERY_KEYS.all()[0] ||
       queryKey[0] === PLAYLIST_QUERY_KEYS.all()[0]

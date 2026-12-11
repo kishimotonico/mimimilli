@@ -1,5 +1,5 @@
 // プレイリストの項目の変更の口（外す・動かす・外したものを戻す）。
-// 画面へ先に反映し、送信中の編集がすべて終わったら取り直す。外したときだけ「元に戻す」を出す。
+// 画面へ先に反映し、送信はプレイリストごとに操作の順へ直列化し、送信中の編集がすべて終わったら取り直す。外したときだけ「元に戻す」を出す。
 
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import { invalidateFresh } from "../../../shared/api/invalidateFresh";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
 import { createRefreshGate } from "./refreshGate";
+import { sendInOrder } from "./sendInOrder";
 
 export interface RemoveOptions {
   /** 「再生できない項目を外す」から外したとき */
@@ -60,10 +61,13 @@ export function usePlaylistItemsEditor(playlistId: string): PlaylistItemsEditor 
         if (items.length === 0) return;
         const ids = new Set(items.map((item) => item.id));
         await gate.run(async () => {
-          await edit((current) => current.filter((item) => !ids.has(item.id)));
+          const editing = edit((current) => current.filter((item) => !ids.has(item.id)));
           let removed;
           try {
-            ({ removed } = await removePlaylistItems(playlistId, [...ids]));
+            ({ removed } = await sendInOrder(playlistId, async () => {
+              await editing;
+              return removePlaylistItems(playlistId, [...ids]);
+            }));
           } catch (error) {
             toast.error(apiErrorMessage(error, "プレイリストから外せませんでした"));
             return;
@@ -80,7 +84,9 @@ export function usePlaylistItemsEditor(playlistId: string): PlaylistItemsEditor 
               void (async () => {
                 const restored = await gate.run(async () => {
                   try {
-                    await restorePlaylistItems(playlistId, { removed });
+                    await sendInOrder(playlistId, () =>
+                      restorePlaylistItems(playlistId, { removed }),
+                    );
                     return true;
                   } catch (error) {
                     toast.error(apiErrorMessage(error, "元に戻せませんでした"));
@@ -97,9 +103,12 @@ export function usePlaylistItemsEditor(playlistId: string): PlaylistItemsEditor 
       move: async (ids, before) => {
         const moving = new Set(ids);
         await gate.run(async () => {
-          await edit((current) => moveItems(current, moving, before));
+          const editing = edit((current) => moveItems(current, moving, before));
           try {
-            await movePlaylistItems(playlistId, { itemIds: [...ids], before });
+            await sendInOrder(playlistId, async () => {
+              await editing;
+              return movePlaylistItems(playlistId, { itemIds: [...ids], before });
+            });
           } catch (error) {
             toast.error(apiErrorMessage(error, "並べ替えを保存できませんでした"));
           }

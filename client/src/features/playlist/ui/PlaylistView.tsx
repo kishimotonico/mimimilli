@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Playlist } from "@mimimilli/shared";
+import { PLAYLIST_QUERY_KEYS } from "../../../entities/playlist/queryKeys";
+import { invalidateFresh } from "../../../shared/api/invalidateFresh";
 import { useAtomValue, useSetAtom } from "jotai";
 import { leaveMissingPlaylistAtom } from "../../../entities/navigation/model/appRouteStore";
 import { playlistPageIdAtom } from "../../../entities/playlist/model/navigationActions";
@@ -9,6 +12,7 @@ import {
   unplayableItems,
 } from "../../../entities/playlist/model/playlistItems";
 import {
+  isPlaylistNotFound,
   playlistDetailQueryOptions,
   playlistsQueryOptions,
 } from "../../../entities/playlist/queryOptions";
@@ -27,6 +31,7 @@ import PlaylistTitle from "./PlaylistTitle";
 export default function PlaylistView() {
   const playlistId = useAtomValue(playlistPageIdAtom);
   const leaveMissingPlaylist = useSetAtom(leaveMissingPlaylistAtom);
+  const queryClient = useQueryClient();
   const editor = usePlaylistEditor();
   const playback = usePlaylistPlayback();
   const itemsEditor = usePlaylistItemsEditor(playlistId ?? "");
@@ -41,6 +46,16 @@ export default function PlaylistView() {
     ...playlistDetailQueryOptions(playlist?.id ?? ""),
     enabled: playlist !== null,
   });
+
+  // 詳細が404なら別の画面で消えている。一覧から外して取り直し、下の退避へ渡す
+  const detailGone = isPlaylistNotFound(detailQuery.error);
+  useEffect(() => {
+    if (playlistId === null || !detailGone) return;
+    queryClient.setQueryData<Playlist[]>(PLAYLIST_QUERY_KEYS.list(), (prev) =>
+      prev?.filter((row) => row.id !== playlistId),
+    );
+    void invalidateFresh(queryClient, { queryKey: PLAYLIST_QUERY_KEYS.list() });
+  }, [playlistId, detailGone, queryClient]);
 
   // 一覧が読めたうえで無ければ、置き換えで保持しているライブラリへ戻る
   const missing = listQuery.isSuccess && playlist === null;

@@ -7,8 +7,9 @@ import type { ItemRef, Playlist } from "@mimimilli/shared";
 import { invalidateFresh } from "../../../shared/api/invalidateFresh";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
-import { addPlaylistItems, createPlaylist, deletePlaylist, removePlaylistItems } from "../api";
+import { addPlaylistItems, createPlaylist, removePlaylistItems } from "../api";
 import { PLAYLIST_QUERY_KEYS } from "../queryKeys";
+import { undoCreatedPlaylist } from "./undoCreate";
 
 export interface AddToPlaylist {
   /** 足す。失敗はトーストで知らせる */
@@ -81,7 +82,11 @@ export function useAddToPlaylist(): AddToPlaylist {
           const { playlist, skippedCount } = await createPlaylist({ name, items: [...refs] });
           showUndoable(
             createdMessage(playlist.name, playlist.items.length, skippedCount + notAdded),
-            () => deletePlaylist(playlist.id),
+            () =>
+              undoCreatedPlaylist(
+                playlist.id,
+                playlist.items.map((item) => item.id),
+              ),
           );
           await refresh();
           return true;
