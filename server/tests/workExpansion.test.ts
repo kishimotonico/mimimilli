@@ -64,8 +64,13 @@ test("toWorkExpansion: 選んだ構成のトラックに番号を振り、題・
       status: "ok",
       resume: null,
       variantId: DEFAULT_ID,
+      isDefaultVariant: true,
       tracks: [{ id: "t1", title: "title-t1", number: 1, durationSec: 10 }],
     },
+  );
+  assert.equal(
+    toWorkExpansion(work(DEFAULT_ID), { kind: "id", variantId: OTHER_ID }).isDefaultVariant,
+    false,
   );
   const picked = toWorkExpansion(work(DEFAULT_ID), {
     kind: "tracks",
