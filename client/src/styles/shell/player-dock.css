@@ -121,6 +121,18 @@
   background: var(--acc-soft);
   color: var(--acc);
 }
+/* 作品・トラックのドラッグ中のキューボタン。サイドバーのドロップ先と同じ流儀 */
+.mle-bar1__track-button.is-queue-drop,
+.mle-bar1__track-button.is-queue-drop:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--acc);
+  background: var(--acc-soft);
+  color: var(--ink-1);
+}
+.mle-bar1__track-button.is-queue-drop.is-queue-over,
+.mle-bar1__track-button.is-queue-drop.is-queue-over:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--acc) 24%, transparent);
+  color: var(--acc);
+}
 /* 音量ボタン。デフォルトは.mle-bar1__track-buttonと同じ単体ボタン表示で、
    クリックすると上へ開くポップオーバーにスライダーを出す（0まで下げればミュート相当）。 */
 .mle-bar1__vol {

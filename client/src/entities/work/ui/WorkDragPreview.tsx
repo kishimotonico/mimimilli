@@ -1,13 +1,17 @@
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import type { WorkListItem } from "@mimimilli/shared";
-import CoverImg from "../../../entities/work/ui/CoverImg";
-import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
+import { pointerOutsideOfPreview } from "@atlaskit/pragmatic-drag-and-drop/element/pointer-outside-of-preview";
+import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview";
+import CoverImg from "./CoverImg";
+import { selectFixedCoverThumbnailWidth } from "./coverThumbnailWidth";
 
 export const WORK_DRAG_PREVIEW_LIMIT = 3;
 
 const TILTS = [-5, 0, 5];
 
 export interface WorkDragPreviewCover {
-  work: WorkListItem;
+  work: Pick<WorkListItem, "id" | "title" | "cover">;
   /** 一覧に読み込み済みの画像。ブラウザはドラッグの開始時に描くので、読み込み済みのものを使い回す */
   loadedSrc: string | null;
 }
@@ -53,4 +57,23 @@ export default function WorkDragPreview({
       {count >= 2 && <span className="mll-work-drag-preview__badge">{count}件</span>}
     </div>
   );
+}
+
+/** onGenerateDragPreview から呼び、ポインターの右下に WorkDragPreview を出す */
+export function setWorkDragPreview(
+  nativeSetDragImage: ((image: Element, x: number, y: number) => void) | null,
+  covers: readonly WorkDragPreviewCover[],
+  count: number,
+) {
+  setCustomNativeDragPreview({
+    nativeSetDragImage,
+    getOffset: pointerOutsideOfPreview({ x: "12px", y: "8px" }),
+    render: ({ container }) => {
+      const root = createRoot(container);
+      flushSync(() => {
+        root.render(<WorkDragPreview covers={covers} count={count} />);
+      });
+      return () => root.unmount();
+    },
+  });
 }

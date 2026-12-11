@@ -3,6 +3,7 @@ import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
 import { useLatest } from "../../../shared/lib/useLatest";
+import { trackDragOf } from "../../../widgets/work-detail/model/trackDrag";
 import { workDragIds } from "../../../widgets/work-list/model/workDrag";
 import type { WorkDropAction } from "../model/workDrop";
 
@@ -23,42 +24,46 @@ interface SidebarWorkDropOptions {
   onDrop: (action: WorkDropAction, ids: readonly string[]) => void;
 }
 
-/** 作品のドラッグを見張り、サイドバーの行へ落ちたら onDrop を呼ぶ。
- *  返り値はドラッグ中かどうかで、行の強調と薄くする表示に使う */
+/** サイドバーが見ているドラッグ。work は行へ落とせる作品、other は落とせないもの（トラック行）で、行を薄くするだけ */
+export type SidebarDrag = "work" | "other";
+
+/** 作品・トラックのドラッグを見張り、作品がサイドバーの行へ落ちたら onDrop を呼ぶ。
+ *  返り値はドラッグ中の種類で、行の強調と薄くする表示に使う */
 export function useSidebarWorkDrop({
   enabled,
   scrollRef,
   onDragStart,
   onDrop,
-}: SidebarWorkDropOptions): boolean {
-  const [dragging, setDragging] = useState(false);
+}: SidebarWorkDropOptions): SidebarDrag | null {
+  const [dragging, setDragging] = useState<SidebarDrag | null>(null);
   const latest = useLatest({ onDragStart, onDrop });
 
   useEffect(() => {
     const scrollEl = scrollRef.current;
     if (!enabled || !scrollEl) return;
-    const isWorkDrag = ({ source }: { source: { data: Record<string | symbol, unknown> } }) =>
-      workDragIds(source.data) !== null;
+    type Source = { source: { data: Record<string | symbol, unknown> } };
+    const isSeen = ({ source }: Source) =>
+      workDragIds(source.data) !== null || trackDragOf(source.data) !== null;
     const cleanup = combine(
       monitorForElements({
-        canMonitor: isWorkDrag,
-        onDragStart: () => {
-          setDragging(true);
+        canMonitor: isSeen,
+        onDragStart: ({ source }) => {
+          setDragging(workDragIds(source.data) !== null ? "work" : "other");
           latest.current.onDragStart();
         },
         onDrop: ({ source, location }) => {
-          setDragging(false);
+          setDragging(null);
           const ids = workDragIds(source.data);
           const target = location.current.dropTargets[0];
           const action = target ? workDropOf(target.data) : null;
           if (ids && action) latest.current.onDrop(action, ids);
         },
       }),
-      autoScrollForElements({ element: scrollEl, canScroll: isWorkDrag }),
+      autoScrollForElements({ element: scrollEl, canScroll: isSeen }),
     );
     return () => {
       cleanup();
-      setDragging(false);
+      setDragging(null);
     };
   }, [enabled, scrollRef, latest]);
 

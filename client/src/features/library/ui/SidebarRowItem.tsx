@@ -6,7 +6,7 @@ import { useLatest } from "../../../shared/lib/useLatest";
 import { I } from "../../../shared/ui/Icon";
 import type { SidebarRow } from "../model/sidebarRows";
 import { workDragIds } from "../../../widgets/work-list/model/workDrag";
-import { workDropTargetData } from "./useSidebarWorkDrop";
+import { workDropTargetData, type SidebarDrag } from "./useSidebarWorkDrop";
 
 interface SidebarRowItemProps {
   row: SidebarRow;
@@ -16,7 +16,7 @@ interface SidebarRowItemProps {
   /** 作品のドロップを受けるか。モバイル幅では受けない（ADR-0045） */
   workDropEnabled: boolean;
   /** 作品をドラッグしている間 */
-  workDragging: boolean;
+  workDragging: SidebarDrag | null;
   onSelect: () => void;
   getTriggerHandlers: (key: string) => HoverGroupTriggerHandlers;
   openImmediately: (key: string) => void;
@@ -74,8 +74,9 @@ export default function SidebarRowItem({
       className={cn(
         "mll-sbrow",
         isActive && "is-on",
-        workDragging && (workDrop ? "is-work-drop" : "is-work-dim"),
-        workDragging && workOver && "is-work-over",
+        workDragging === "work" && workDrop && "is-work-drop",
+        (workDragging === "other" || (workDragging === "work" && !workDrop)) && "is-work-dim",
+        workDragging === "work" && workOver && "is-work-over",
       )}
       aria-current={isActive ? "true" : undefined}
       aria-expanded={row.hasQuickOverlay ? isOverlayOpen : undefined}

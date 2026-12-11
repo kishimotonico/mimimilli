@@ -28,6 +28,7 @@ import { openWorkPageAtom } from "../../../../entities/work/model/navigationActi
 import type { CachedTitles } from "../../model/useCachedTitles";
 import { cn } from "../../../../shared/lib/cn";
 import { focusVirtualItem } from "../../../../shared/lib/focusVirtualItem";
+import { useLatest } from "../../../../shared/lib/useLatest";
 import { formatTime } from "../../../../shared/lib/format";
 import { I } from "../../../../shared/ui/Icon";
 import { isFromPortaledLayer } from "../../../../shared/ui/layer/layerEvents";
@@ -42,9 +43,11 @@ import {
   type QueueRowItem,
 } from "../../model/queueList";
 import { UNPLAYABLE_TEXT, type QueueEntryView } from "../../model/queueEntryView";
+import { isQueueDrag, queueDragOf, useEnqueueDrop } from "../../model/queueDrop";
 import { QueueHeadingMenu, QueueRowMenu } from "./QueueMenus";
 
 const DRAG_TYPE = "play-queue-item";
+const LIST_END = "queueListEnd";
 const ROW_ESTIMATE = 34;
 
 const measureItem = (element: Element) => element.getBoundingClientRect().height;
@@ -76,7 +79,8 @@ function useQueueItemDrag(
       }),
       dropTargetForElements({
         element,
-        canDrop: ({ source }) => source.data.type === DRAG_TYPE && source.data.key !== key,
+        canDrop: ({ source }) =>
+          isQueueDrag({ source }) || (source.data.type === DRAG_TYPE && source.data.key !== key),
         getData: ({ input, element: target }) =>
           attachInstruction(
             { type: DRAG_TYPE, key },
@@ -381,32 +385,54 @@ export default function QueueList({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いたときに1回だけ
   }, []);
 
+  const enqueueDrop = useEnqueueDrop();
+  const [endOver, setEndOver] = useState(false);
+  const enqueueDropRef = useLatest(enqueueDrop);
+
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
+    const accepts = ({ source }: { source: { data: Record<string | symbol, unknown> } }) =>
+      source.data.type === DRAG_TYPE || isQueueDrag({ source });
     return combine(
-      autoScrollForElements({
+      autoScrollForElements({ element, canScroll: accepts }),
+      dropTargetForElements({
         element,
-        canScroll: ({ source }) => source.data.type === DRAG_TYPE,
+        canDrop: isQueueDrag,
+        getData: () => ({ [LIST_END]: true }),
+        onDrag: ({ location }) => setEndOver(location.current.dropTargets[0]?.element === element),
+        onDragLeave: () => setEndOver(false),
+        onDrop: () => setEndOver(false),
       }),
       monitorForElements({
-        canMonitor: ({ source }) => source.data.type === DRAG_TYPE,
+        canMonitor: accepts,
         onDrop: ({ source, location }) => {
           const target = location.current.dropTargets[0];
           if (!target) return;
+          const dragged = queueDragOf(source.data);
+          if (dragged && target.data[LIST_END]) {
+            enqueueDropRef.current(dragged, "end");
+            return;
+          }
           const operation = extractInstruction(target.data)?.operation;
           if (operation !== "reorder-before" && operation !== "reorder-after") return;
           const { items: current, entries: queued } = latest.current;
-          const moving = current.find((item) => item.key === source.data.key);
           const over = current.find((item) => item.key === target.data.key);
-          if (!moving || !over) return;
+          if (!over) return;
           const edge = operation === "reorder-before" ? "before" : "after";
+          const beforeId = dropBeforeId(queued, over, edge);
+          if (dragged) {
+            enqueueDropRef.current(dragged, beforeId === null ? "end" : { before: beforeId });
+            return;
+          }
+          const moving = current.find((item) => item.key === source.data.key);
+          if (!moving) return;
           const ids = moving.kind === "heading" ? moving.entryIds : [moving.entry.id];
-          playback.move(ids, dropBeforeId(queued, over, edge));
+          playback.move(ids, beforeId);
         },
       }),
     );
-  }, [scrollRef, playback]);
+  }, [scrollRef, playback, enqueueDropRef]);
 
   const rovingKey = (() => {
     const rendered = new Set(virtualItems.map((virtualItem) => items[virtualItem.index]?.key));
@@ -513,6 +539,7 @@ export default function QueueList({
           );
         })}
       </div>
+      <div className={cn("mle-queue__drop-end", endOver && "is-drop-end")} />
     </div>
   );
 }

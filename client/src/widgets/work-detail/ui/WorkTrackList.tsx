@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import type { ResolvedTrack } from "@mimimilli/shared";
+import type { ResolvedTrack, Work } from "@mimimilli/shared";
+import { useTrackDrag } from "./useTrackDrag";
 import { I } from "../../../shared/ui/Icon";
 import {
   MenuPopup,
@@ -46,6 +47,8 @@ function TrackMoreMenu({ onEnqueue }: { onEnqueue: (at: "next" | "end") => void 
 }
 
 interface WorkTrackListProps {
+  /** トラック行をドラッグするときのプレビューと、運ぶ作品 */
+  work: Pick<Work, "id" | "title" | "cover">;
   tracks: ResolvedTrack[];
   isPlayable: boolean;
   playingTrackId: string | null;
@@ -61,6 +64,7 @@ interface WorkTrackListProps {
 }
 
 export function WorkTrackList({
+  work,
   tracks,
   isPlayable,
   playingTrackId,
@@ -83,6 +87,8 @@ export function WorkTrackList({
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const contextMenu = useMotionMenu({ positioning: { placement: "bottom-start", gutter: 2 } });
   const [contextTrackId, setContextTrackId] = useState<string | null>(null);
+  const tracksRef = useRef<HTMLDivElement>(null);
+  useTrackDrag(tracksRef, work, isPlayable, tracks);
 
   if (tracks.length === 0) {
     return (
@@ -117,7 +123,7 @@ export function WorkTrackList({
           </MenuPopup>
         }
       >
-        <div className="mle-prv__tracks">
+        <div ref={tracksRef} className="mle-prv__tracks">
           {tracks.map((tr, i) => {
             const isNowPlaying = playingTrackId === tr.id;
             return (

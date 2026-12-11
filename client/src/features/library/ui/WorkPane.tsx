@@ -103,6 +103,7 @@ export function WorkPane({
       />
 
       <WorkTrackList
+        work={work}
         heading={
           <div className="mle-sect">
             <span>トラック</span>

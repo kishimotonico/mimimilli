@@ -7,6 +7,17 @@ import { PLAYER_CORE_INITIAL, type PlayerCoreState } from "../../src/entities/pl
 import BarContent from "../../src/features/player/ui/BarContent";
 import { nowPlayingOf, playingTrack } from "./fixtures/playerCore";
 
+vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
+  usePlayWork: () => ({
+    playWork: vi.fn(),
+    resumeWork: vi.fn(),
+    playTrack: vi.fn(),
+    enqueueWorks: vi.fn(),
+    enqueueTrack: vi.fn(),
+    playFiles: vi.fn(),
+  }),
+}));
+
 function renderBar(trackIndex: number) {
   const currentTrack = playingTrack("work-1", trackIndex + 1, {
     workTitle: "Work 1",
