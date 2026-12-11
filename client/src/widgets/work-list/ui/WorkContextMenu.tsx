@@ -79,7 +79,7 @@ function DesktopWorkContextMenu({
   const selectionApi = useWorkSelection();
   const latest = useLatest({ selectionApi });
   const bulk = useWorkBulkActions();
-  const { playWork, enqueueWorks } = usePlayWork();
+  const { playWork, enqueueRefs } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const [target, setTarget] = useState<MenuTarget>({ kind: "background" });
@@ -120,11 +120,6 @@ function DesktopWorkContextMenu({
 
   const statusOf = new Map(works.map((work) => [work.id, work.status]));
   const noneEnqueueable = targetIds.every((id) => (statusOf.get(id) ?? "ok") !== "ok");
-  const enqueueTargets = (at: "next" | "end") => {
-    const rank = workIds.data?.ids ?? works.map((work) => work.id);
-    void enqueueWorks(inListOrder(targetIds, rank), at);
-  };
-
   const rankedIds = workIds.data?.ids;
   const playlistRefs = useMemo<ItemRef[]>(
     () =>
@@ -135,6 +130,7 @@ function DesktopWorkContextMenu({
     [targetIds, rankedIds, works],
   );
   const playlistFlow = usePlaylistAddFlow();
+  const enqueueTargets = (at: "next" | "end") => void enqueueRefs(playlistRefs, at);
 
   const allBookmarked: boolean | null =
     targetIds.length === 1

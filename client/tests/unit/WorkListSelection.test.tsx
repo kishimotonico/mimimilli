@@ -28,7 +28,7 @@ import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "
 const toastError = vi.hoisted(() => vi.fn());
 const onUnregister = vi.hoisted(() => vi.fn());
 const mobile = vi.hoisted(() => ({ value: false }));
-const enqueueWorks = vi.hoisted(() => vi.fn());
+const enqueueRefs = vi.hoisted(() => vi.fn());
 
 vi.mock("../../src/shared/ui/useMediaQuery", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -44,8 +44,7 @@ vi.mock("../../src/entities/player/model/usePlayWork", () => ({
     playWork: vi.fn(),
     resumeWork: vi.fn(),
     playTrack: vi.fn(),
-    enqueueWorks,
-    enqueueTrack: vi.fn(),
+    enqueueRefs,
     playFiles: vi.fn(),
   }),
 }));
@@ -162,7 +161,13 @@ describe("作品リストの複数選択", () => {
     await user.hover(await screen.findByRole("menuitem", { name: "キューに追加" }));
     await user.click(await screen.findByRole("menuitem", { name: "次に再生" }));
 
-    expect(enqueueWorks).toHaveBeenCalledExactlyOnceWith(["w2", "w5"], "next");
+    expect(enqueueRefs).toHaveBeenCalledExactlyOnceWith(
+      [
+        { kind: "work", workId: "w2" },
+        { kind: "work", workId: "w5" },
+      ],
+      "next",
+    );
   });
 
   it("2件以上から1件に減るときの ?work= は履歴を積まず置き換える。普通のクリックは今のまま", async () => {

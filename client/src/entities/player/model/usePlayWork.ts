@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import type { Work } from "@mimimilli/shared";
+import type { ItemRef, Work } from "@mimimilli/shared";
 import type { InsertAt } from "./playbackIO";
 import type { WorkStart } from "./queue";
 import { playFilesRequest, type PlaybackFile, startWorkAt } from "./queueRequest";
@@ -37,19 +37,12 @@ export function usePlayWork() {
     (work: PlayableWork, trackId: string) => playWorkFrom(work, { kind: "track", trackId }),
     [playWorkFrom],
   );
-  const enqueueWorks = useCallback(
-    async (workIds: readonly string[], at: InsertAt) => {
-      if (workIds.length === 0) return;
-      await enqueue({
-        items: workIds.map((workId) => ({ kind: "work", workId })),
-        place: { kind: "insert", at },
-      });
+  /** 作品まるごと・トラックの参照の列を at へ足す。再生は始めない */
+  const enqueueRefs = useCallback(
+    async (refs: readonly ItemRef[], at: InsertAt) => {
+      if (refs.length === 0) return;
+      await enqueue({ items: refs, place: { kind: "insert", at } });
     },
-    [enqueue],
-  );
-  const enqueueTrack = useCallback(
-    (workId: string, trackId: string, at: InsertAt) =>
-      enqueue({ items: [{ kind: "track", workId, trackId }], place: { kind: "insert", at } }),
     [enqueue],
   );
 
@@ -65,10 +58,9 @@ export function usePlayWork() {
       playWork,
       resumeWork,
       playTrack,
-      enqueueWorks,
-      enqueueTrack,
+      enqueueRefs,
       playFiles,
     }),
-    [playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack, playFiles],
+    [playWork, resumeWork, playTrack, enqueueRefs, playFiles],
   );
 }

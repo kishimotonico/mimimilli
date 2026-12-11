@@ -43,7 +43,8 @@ import {
   type QueueRowItem,
 } from "../../model/queueList";
 import { UNPLAYABLE_TEXT, type QueueEntryView } from "../../model/queueEntryView";
-import { isQueueDrag, queueDragOf, useEnqueueDrop } from "../../model/queueDrop";
+import { refDragOf } from "../../../../entities/playlist/model/dragRefs";
+import { isQueueDrag, useEnqueueDrop } from "../../model/queueDrop";
 import { QueueHeadingMenu, QueueRowMenu } from "./QueueMenus";
 
 const DRAG_TYPE = "play-queue-item";
@@ -456,7 +457,7 @@ export default function QueueList({
         onDrop: ({ source, location }) => {
           const target = location.current.dropTargets[0];
           if (!target) return;
-          const dragged = queueDragOf(source.data);
+          const dragged = refDragOf(source.data);
           if (dragged && LIST_DROP in target.data) {
             const drop = target.data[LIST_DROP] as ListDrop;
             const { items: current, entries: queued } = latest.current;
