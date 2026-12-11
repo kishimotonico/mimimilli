@@ -3,7 +3,6 @@ import { createStore } from "jotai";
 import {
   parseCollapsedIds,
   setSidebarSectionCollapsedAtom,
-  sidebarCollapsedAtom,
 } from "../../src/shared/ui/sidebar/model/sidebarCollapsedAtom";
 
 const KEY = "mimimilli:sidebarCollapsed";
