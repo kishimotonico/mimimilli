@@ -96,6 +96,8 @@ test("右クリックでピン留め・名前の変更・非表示にでき、�
 
   await plRow(page, "う").click({ button: "right" });
   await expect(menu(page).getByRole("menuitem")).toHaveText([
+    "再生",
+    "キューに追加",
     "ピン留め",
     "名前を変更",
     "非表示にする",

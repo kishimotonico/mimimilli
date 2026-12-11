@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
+import { isComposingKey } from "../../../shared/ui/layer/keys";
 import { NO_AUTOFILL_PROPS } from "../../../shared/ui/noAutofill";
 import { useInlineEditKeyDown } from "../../../shared/ui/useInlineEditKeyDown";
 
@@ -62,7 +63,11 @@ export default function PlaylistTitle({
         defaultValue={name}
         aria-label="プレイリストの名前"
         {...NO_AUTOFILL_PROPS}
-        onKeyDown={onKeyDown}
+        onKeyDown={(event) => {
+          onKeyDown(event);
+          // 確定で ✎ へ戻すフォーカスが、同じ Enter のクリックを受けないようにする
+          if (event.key === "Enter" && !isComposingKey(event)) event.preventDefault();
+        }}
         onBlur={() => finish(true, false)}
       />
     );
