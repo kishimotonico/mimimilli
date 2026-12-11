@@ -325,6 +325,22 @@ describe("再生サービス: 入力の列", () => {
     expect(service.getState()).toBe(state);
   });
 
+  it("速度を変えたあとに読み込むトラックは、新しい速度で読み込む", () => {
+    const playback = createTestPlaybackService();
+    const { service } = playback;
+    service.playFiles(files, 0);
+    service.setPlaybackRate(1.5);
+
+    service.next();
+
+    const load = vi.mocked(playback.engine().load);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(load.mock.calls[1]).toEqual([
+      "dir/b.wav",
+      expect.objectContaining({ playbackRate: 1.5 }),
+    ]);
+  });
+
   it("鳴らしている間だけ、5秒ごとに続きからの出来事を出す", async () => {
     vi.useFakeTimers();
     const playback = createTestPlaybackService();

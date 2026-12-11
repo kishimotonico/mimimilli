@@ -122,6 +122,19 @@ describe("MediaSession", () => {
     });
   });
 
+  it("速度を変えると、位置をその速度で知らせ直す", async () => {
+    const { raw, service } = await setup();
+    raw.setPositionState.mockClear();
+
+    service.setPlaybackRate(2);
+
+    expect(raw.setPositionState).toHaveBeenCalledExactlyOnceWith({
+      duration: 10,
+      position: 0,
+      playbackRate: 2,
+    });
+  });
+
   it("止めると none に戻り、対応していない action があっても束縛できる", async () => {
     const { raw, service, handlers } = await setup(["seekto"]);
     expect(handlers.has("seekto")).toBe(false);
