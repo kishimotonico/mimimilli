@@ -2,7 +2,7 @@
 
 - ステータス: 承認
 - 日付: 2026-12-04
-- 関連: [ADR-0043](0043-ui-primitives-ark-ui.md)（Ark UI のメニュー、右クリックメニューの対象の確定と Esc・フォーカスの規則）、[ADR-0042](0042-pragmatic-drag-and-drop.md)（帰結で「範囲に入れない」とした作品のドラッグ・右クリックメニュー・複数選択を本ADRで引き継ぐ。外部ファイルのドロップは引き続き範囲外）、[ADR-0044](0044-work-page-single-view-inline-edit.md)（トーストの「元に戻す」、作品ページ）、[ADR-0040](0040-smart-folder-condition-tree.md)（条件の木）、[ADR-0041](0041-library-sidebar-shell-navigation.md)（サイドバーの行と＋メニュー）、[ADR-0025](0025-source-mutation-projection-read-separation.md)（正本の変更）、[ADR-0006](0006-mobile-ui-strategy.md)（モバイルに管理機能を持ち込まない）、[design-system.md](../design-system.md)（「作品の複数選択・右クリック・ドロップ」）、backlog TASK-547、doc-8、DRAFT-84、DRAFT-81、DRAFT-51、DRAFT-86
+- 関連: [ADR-0043](0043-ui-primitives-ark-ui.md)（Ark UI のメニュー、右クリックメニューの対象の確定と Esc・フォーカスの規則）、[ADR-0042](0042-pragmatic-drag-and-drop.md)（帰結で「範囲に入れない」とした作品のドラッグ・右クリックメニュー・複数選択を本ADRで引き継ぐ。外部ファイルのドロップは引き続き範囲外）、[ADR-0044](0044-work-page-single-view-inline-edit.md)（トーストの「元に戻す」、作品ページ）、[ADR-0040](0040-smart-folder-condition-tree.md)（条件の木）、[ADR-0041](0041-library-sidebar-shell-navigation.md)（サイドバーの行と＋メニュー）、[ADR-0053](0053-cross-work-playlist.md)（プレイリストの行へのドロップ）、[ADR-0025](0025-source-mutation-projection-read-separation.md)（正本の変更）、[ADR-0006](0006-mobile-ui-strategy.md)（モバイルに管理機能を持ち込まない）、[design-system.md](../design-system.md)（「作品の複数選択・右クリック・ドロップ」）、backlog TASK-547、doc-8、DRAFT-84、DRAFT-81、DRAFT-51、DRAFT-86
 
 ## 文脈
 
@@ -133,7 +133,7 @@
 ### 範囲外
 
 - 外部ファイル（エクスプローラーなど）のドロップ
-- プレイリストへのドロップ。プレイリストを作るとき（DRAFT-81）に足す
+- プレイリストへのドロップ。[ADR-0053](0053-cross-work-playlist.md) で、サイドバーのプレイリストの行を普段の行のドロップ先にし、作品とトラック行を受ける
 - ファイルモードの右クリックメニュー（DRAFT-51）
 - 一括の DLsite 情報の更新（DRAFT-86）
 - お気に入りをタグの一種にするか
@@ -181,4 +181,4 @@ IDだけのAPIが要らない。ただ、件数表示が「60 / 248 件を選択
 - 一括操作の「元に戻す」は直前の1操作だけ。メニューでもドロップでも、別の一括操作を続けると前の「元に戻す」は新しいトーストに置き換わる。ライブラリから離れると取り下げられ、処理中に離れたら成功の「元に戻す」は出ない
 - 一括の「元に戻す」は読み直さずに外すので、その間に他の画面で同じタグを付け直していても外れる
 - 右クリックメニューからの1件の操作と、作品ページ・右ペインの操作は、別のAPIを通る
-- 作品のドロップ先は普段の行、並べ替えのドロップ先は編集の状態の行で、置き場所が分かれる。プレイリストへのドロップ（DRAFT-81）も普段の行のドロップ先に種類を足す形で入る
+- 作品のドロップ先は普段の行、並べ替えのドロップ先は編集の状態の行で、置き場所が分かれる。プレイリストの行（ADR-0053）も普段の行のドロップ先で、スマートフォルダーの行と違ってトラック行も受ける
