@@ -235,8 +235,19 @@ export type IdentityConflictReassignResponse = z.infer<
   typeof identityConflictReassignResponseSchema
 >;
 
+/** 保存する日時。toISOString の形にそろえるので、文字列の順が時刻の順になる */
+export const storedDateTimeSchema = z.iso
+  .datetime()
+  .transform((value) => new Date(value).toISOString());
+
+/** 記録の時刻が server の今より先へ進んでいてよい幅 */
+export const RECORDED_AT_MAX_AHEAD_MS = 5 * 60_000;
+
 /** 再生の記録（続きから・聴了・最後に再生）が起きた時刻。client の時計で付ける。server はこの時刻で新旧を決めるので、何回・どの順で届いても結果が同じになる */
-export const recordedAtSchema = z.iso.datetime();
+export const recordedAtSchema = storedDateTimeSchema.refine(
+  (at) => Date.parse(at) <= Date.now() + RECORDED_AT_MAX_AHEAD_MS,
+  "記録の時刻が先へ進みすぎています",
+);
 
 /** POST /api/works/:id/resume（高頻度更新のため PATCH と分離） */
 export const resumeBodySchema = resumeSchema.extend({ at: recordedAtSchema });
@@ -249,13 +260,26 @@ export type PlayRecordBody = z.infer<typeof playRecordBodySchema>;
 /** 作品の再生履歴（再開位置・最後に再生した日時・最後に聴き終えた日時）。DELETE /api/works/:id/play-history が消す前の値を返し、PUT で書き戻す */
 export const playHistorySchema = z.object({
   resume: resumeSchema.nullable(),
-  lastPlayedAt: z.iso.datetime().nullable(),
-  lastCompletedAt: z.iso.datetime().nullable(),
+  lastPlayedAt: storedDateTimeSchema.nullable(),
+  lastCompletedAt: storedDateTimeSchema.nullable(),
 });
 export type PlayHistory = z.infer<typeof playHistorySchema>;
 
-/** POST /api/works/:id/completion の応答。届いた聴了のうち最も新しい日時 */
-export const completionResponseSchema = z.object({ lastCompletedAt: z.iso.datetime() });
+/** server に残った続きからと、それを決めた出来事の時刻 */
+export const resumeStateSchema = z.object({
+  resume: resumeSchema.nullable(),
+  resumeRecordedAt: z.iso.datetime().nullable(),
+});
+export type ResumeState = z.infer<typeof resumeStateSchema>;
+
+/** POST /api/works/:id/resume の応答。届いた書き込みを畳んだあとに残った続きから */
+export const resumeResponseSchema = resumeStateSchema;
+
+/** POST /api/works/:id/completion の応答。届いた聴了のうち最も新しい日時と、畳んだあとに残った続きから */
+export const completionResponseSchema = resumeStateSchema.extend({
+  lastCompletedAt: z.iso.datetime(),
+});
+export type CompletionResponse = z.infer<typeof completionResponseSchema>;
 
 /** POST /api/works/:id/last-played の応答。届いた最後に再生のうち最も新しい日時 */
 export const lastPlayedResponseSchema = z.object({ lastPlayedAt: z.iso.datetime() });

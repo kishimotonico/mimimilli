@@ -222,25 +222,22 @@ export async function updateCachesAfterPlayHistoryFailure(
   ]);
 }
 
-/** 再開位置の保存・聴了のリセットが成功した後。詳細の resume を保存した値へ差し替える。
+function sameResume(a: Resume | null, b: Resume | null): boolean {
+  return a === null || b === null
+    ? a === b
+    : a.variantId === b.variantId && a.trackId === b.trackId && a.offsetSec === b.offsetSec;
+}
+
+/** 再開位置の保存が成功した後。詳細の resume を server に残った値へ差し替える。
  *  一覧・グループ・件数は resume を持たないので触らない。同じ値なら書かず、再生中の再描画を避ける */
 export function updateCachesAfterResumeSave(
   queryClient: QueryClient,
   workId: string,
-  resume: Resume,
+  resume: Resume | null,
 ): void {
-  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) => {
-    if (!prev) return prev;
-    const current = prev.resume;
-    if (
-      current?.variantId === resume.variantId &&
-      current.trackId === resume.trackId &&
-      current.offsetSec === resume.offsetSec
-    ) {
-      return prev;
-    }
-    return { ...prev, resume };
-  });
+  queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
+    !prev || sameResume(prev.resume, resume) ? prev : { ...prev, resume },
+  );
 }
 
 /** 再生中の定期的な再開位置の保存が成功した後。詳細は差し替えず stale にするだけで、開いている作品ページを描き直さない（次の表示で取り直す） */
@@ -284,26 +281,28 @@ export async function updateCachesAfterLastPlayed(
   ]);
 }
 
-/** 聴了の記録が成功した後。詳細の lastCompletedAt をサーバーが決めた値へ差し替え、clearsResume なら resume を空にする。
- *  一覧は stale にするだけで、聴き終えた直後に開いている並びを動かさない（次の表示で取り直す）。グループと件数は聴了に依らないので触らない */
+/** 聴了の記録が成功した後。詳細の lastCompletedAt をサーバーが決めた値へ、resume を渡されたら server に残った値へ差し替える
+ *  （resume を省くと触らない）。一覧は stale にするだけで、聴き終えた直後に開いている並びを動かさない（次の表示で取り直す）。
+ *  グループと件数は聴了に依らないので触らない */
 export async function updateCachesAfterCompletion(
   queryClient: QueryClient,
   workId: string,
-  lastCompletedAt: string,
-  clearsResume: boolean,
+  completion: { lastCompletedAt: string; resume?: Resume | null },
 ): Promise<void> {
+  const { lastCompletedAt, resume } = completion;
   const key = WORK_QUERY_KEYS.detail(workId);
   const prev = queryClient.getQueryData<Work>(key);
   const completedLater =
     prev !== undefined && (prev.lastCompletedAt === null || lastCompletedAt > prev.lastCompletedAt);
-  const resumeCleared = prev !== undefined && clearsResume && prev.resume !== null;
-  if (prev && (completedLater || resumeCleared)) {
+  const resumeChanged =
+    prev !== undefined && resume !== undefined && !sameResume(prev.resume, resume);
+  if (prev && (completedLater || resumeChanged)) {
     const state = queryClient.getQueryState(key);
     const needsStale = state?.isInvalidated === true || state?.fetchStatus === "fetching";
     queryClient.setQueryData<Work>(key, {
       ...prev,
       ...(completedLater ? { lastCompletedAt } : {}),
-      ...(clearsResume ? { resume: null } : {}),
+      ...(resumeChanged ? { resume } : {}),
     });
     if (needsStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
   }

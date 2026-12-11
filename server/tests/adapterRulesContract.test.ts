@@ -135,14 +135,16 @@ async function assertResumeContract(adapter: DataAdapter, workId: string, label:
     },
   );
 
-  assert.equal(
-    await adapter.saveResume(workId, {
-      variantId: variant.id,
-      trackId: track.id,
-      offsetSec: 0.5,
-      at: nextRecordedAt(),
-    }),
-    true,
+  assert.deepEqual(
+    (
+      await adapter.saveResume(workId, {
+        variantId: variant.id,
+        trackId: track.id,
+        offsetSec: 0.5,
+        at: nextRecordedAt(),
+      })
+    )?.resume,
+    { variantId: variant.id, trackId: track.id, offsetSec: 0.5 },
     `${label}: 正当なresumeは保存できる`,
   );
 }

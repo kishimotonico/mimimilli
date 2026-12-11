@@ -1,6 +1,6 @@
 // 再生サービスの出来事を、server への記録・キャッシュと MediaSession の表示へつなぐ関数。
 import { hashKey, type QueryClient } from "@tanstack/react-query";
-import type { Work } from "@mimimilli/shared";
+import type { ResumeState, Work } from "@mimimilli/shared";
 import {
   getCoverImageUrl,
   recordCompletion,
@@ -23,17 +23,21 @@ const ARTWORK_WIDTH = 512;
 
 /**
  * 記録を1件 server へ書き、成功したらキャッシュへの反映を返す関数を作る。
- * 応答は届く順が入れ替わるので、詳細の続きからは server と同じ規則（決めた時刻が新しいほうを残し、
- * 聴了は同じかそれより前の続きからだけを消す）で反映する
+ * 詳細の続きからには server に残った値（応答）を入れる。応答は届く順が入れ替わるので、
+ * server がその続きからを決めた時刻が、すでに入れたものより古い応答は入れない
  */
 export function createRecordWriter(
   queryClient: QueryClient,
 ): (write: RecordWrite, signal: AbortSignal) => Promise<Apply> {
-  /** 作品ごとの、キャッシュの続きからを最後に決めた書き込みの時刻 */
-  const resumeDecidedAt = new Map<string, string>();
-  const decidedSince = (workId: string, at: string, inclusive: boolean) => {
-    const decided = resumeDecidedAt.get(workId);
-    return decided !== undefined && (decided > at || (inclusive && decided === at));
+  /** 作品ごとの、キャッシュへ入れた続きからを server が決めた時刻 */
+  const appliedResumeAt = new Map<string, string>();
+  /** 応答が入れたものより古くなければ控えて true */
+  const isLatest = (workId: string, { resumeRecordedAt }: ResumeState) => {
+    const applied = appliedResumeAt.get(workId);
+    if (resumeRecordedAt === null) return applied === undefined;
+    if (applied !== undefined && resumeRecordedAt < applied) return false;
+    appliedResumeAt.set(workId, resumeRecordedAt);
+    return true;
   };
 
   return (write, signal) => {
@@ -44,21 +48,26 @@ export function createRecordWriter(
           (lastPlayedAt) => () => updateCachesAfterLastPlayed(queryClient, workId, lastPlayedAt),
         );
       case "resume":
-        return saveResumePosition(workId, { ...write.resume, at }, signal).then(() => () => {
-          if (decidedSince(workId, at, true)) return;
-          resumeDecidedAt.set(workId, at);
+        return saveResumePosition(workId, { ...write.resume, at }, signal).then((saved) => () => {
+          if (!isLatest(workId, saved)) return;
           // 5秒ごとの保存で詳細を差し替えると、再生中に作品ページ全体が描き直される
           if (write.reason === "interval") {
             return markWorkDetailStaleAfterResumeSave(queryClient, workId);
           }
-          updateCachesAfterResumeSave(queryClient, workId, write.resume);
+          updateCachesAfterResumeSave(queryClient, workId, saved.resume);
         });
       case "completed":
-        return recordCompletion(workId, { at }, signal).then((lastCompletedAt) => () => {
-          const clearsResume = !decidedSince(workId, at, false);
-          if (clearsResume) resumeDecidedAt.set(workId, at);
-          return updateCachesAfterCompletion(queryClient, workId, lastCompletedAt, clearsResume);
-        });
+        return recordCompletion(workId, { at }, signal).then(
+          ({ lastCompletedAt, ...saved }) =>
+            () =>
+              updateCachesAfterCompletion(
+                queryClient,
+                workId,
+                isLatest(workId, saved)
+                  ? { lastCompletedAt, resume: saved.resume }
+                  : { lastCompletedAt },
+              ),
+        );
     }
   };
 }

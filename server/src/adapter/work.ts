@@ -27,6 +27,7 @@ import type {
   WorksPage,
   UnregisterMissingWorksResult,
 } from "@mimimilli/shared";
+import type { PlayRecordState } from "../core/playRecordRules.ts";
 import type {
   ConditionGroupQuery,
   ConditionWorkIdsQuery,
@@ -85,11 +86,12 @@ export interface WorkAdapter {
   /** 対象の作品のうち、タグごとに付いている作品数 */
   countWorkTags(ids: readonly string[]): Promise<Record<string, number>>;
   /** 再生の記録の3つは core/playRecordRules の規則で畳む。何回・どの順で届いても結果が同じ */
-  saveResume(id: string, body: ResumeBody): Promise<boolean>;
+  /** 続きからを記録し、畳んだあとに残った記録を返す。作品が無ければ null */
+  saveResume(id: string, body: ResumeBody): Promise<PlayRecordState | null>;
   /** 最後に再生を記録し、残った値を返す。作品が無ければ null */
   touchLastPlayed(id: string, at: string): Promise<string | null>;
-  /** 聴了を記録し、残った聴了の日時を返す。作品が無ければ null */
-  recordCompletion(id: string, at: string): Promise<string | null>;
+  /** 聴了を記録し、畳んだあとに残った記録を返す。作品が無ければ null */
+  recordCompletion(id: string, at: string): Promise<PlayRecordState | null>;
   /** 再開位置・lastPlayedAt・lastCompletedAt を消し、消す前の値を返す。存在しなければ null */
   clearPlayHistory(id: string): Promise<PlayHistory | null>;
   /** 再生履歴を指定の値へ書き戻す。存在しなければ false */

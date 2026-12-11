@@ -149,8 +149,11 @@ type WorkStart = { kind: "head" } | { kind: "resume" } | { kind: "track"; trackI
 - 3つの書き込み（`POST /works/:id/resume`・`/completion`・`/last-played`）は本文に `at` を持つ。server は `at` で新旧を決め、何回・どの順で届いても、届いた書き込みの集合だけで同じ結果にする。`work_states` は続きからを最後に決めた時刻 `resume_recorded_at` を持ち、null はどの時刻よりも古いとみなす。規則は `server/src/core/playRecordRules.ts` で、real と fixture の adapter が同じものを使う
   - 続きからは、`at` が `resume_recorded_at` より新しいときだけ書き、`resume_recorded_at` を `at` にする
   - 聴了は `last_completed_at` を新しいほうにする。`resume_recorded_at` が聴了の `at` と同じかそれより前なら続きからを消し、`resume_recorded_at` を聴了の `at` にする。聴了より後に決まった続きからは残る
-  - 最後に再生は新しいほうを残す。応答の日時は、残った値（届いた中で最も新しいもの）を返す
-- 再生履歴を消す・書き戻すと `resume_recorded_at` は null に戻る
+  - 最後に再生は新しいほうを残す
+- 応答は3つとも、畳んだあとに残った値を返す（最後に再生・聴了は届いた中で最も新しい日時、続きからと聴了は残った続きからと `resume_recorded_at`）。client は詳細のキャッシュにこの値を入れ、`resume_recorded_at` がすでに入れたものより古い応答は捨てる
+- 日時はどれも shared の `storedDateTimeSchema` で `toISOString` の形にそろえてから保存し、文字列の順で比べる。`PUT /works/:id/play-history` で書き戻す日時も同じ
+- `at` が server の今より5分を超えて先なら 400 にする。時計の巻き戻りや不正な値で、未来の時刻が続きからや最後に再生を固定しないため。client は 4xx を送り直さず報告して捨てる
+- 再生履歴を消す・書き戻すと `resume_recorded_at` は null に戻る。そのため、消去・書き戻しより前に起きた書き込みがそのあとに着くと、消した履歴が戻ったり書き戻した値を上書きしたりする。届く順に依らないことの例外として受け入れる
 - 項目を離れる直前の位置は、出来事が自分で運ぶ
 - ページを閉じるとき（`pagehide`）は、appPlayback が閉じる間際の続きからを出させてから、記録係が送信中のものも含めて持っている書き込みを全部 keepalive で送る。送信中のものは2回届きうるが、時刻が同じなので結果は変わらない
 - Files の項目と、sessionStorage からの復元では何も書かない

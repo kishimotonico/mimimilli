@@ -52,19 +52,21 @@ function jsonRequest(
   );
 }
 
-test("POST /api/works/:id/resume は正当な resume で 204 を返し GET で永続化を確認する", async () => {
+test("POST /api/works/:id/resume は正当な resume で残った続きからを返し GET で永続化を確認する", async () => {
   const { app, existingWorkId } = await setup();
   const resume = {
     variantId: EXISTING_VARIANT_ID,
     trackId: EXISTING_TRACK_ID,
     offsetSec: 0.5,
   };
+  const at = nextRecordedAt();
 
   const post = await jsonRequest(app, `/api/works/${existingWorkId}/resume`, {
     method: "POST",
-    body: { ...resume, at: nextRecordedAt() },
+    body: { ...resume, at },
   });
-  assert.equal(post.status, 204);
+  assert.equal(post.status, 200);
+  assert.deepEqual(await post.json(), { resume, resumeRecordedAt: at });
 
   await pollUntil(async () => {
     const res = await app.request(`/api/works/${existingWorkId}`);
@@ -169,7 +171,7 @@ test("トラックIDが変わって指す先のない再開位置でも、履歴
         body: { ...resume, at: nextRecordedAt() },
       })
     ).status,
-    204,
+    200,
   );
   assert.equal(
     (

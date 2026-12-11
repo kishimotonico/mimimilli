@@ -543,24 +543,23 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return queryWorkIdsByCondition(composeWorks(state), query, ctx);
     },
 
-    async saveResume(id: string, body: import("@mimimilli/shared").ResumeBody): Promise<boolean> {
+    async saveResume(id: string, body: import("@mimimilli/shared").ResumeBody) {
       const work = state.works.find((w) => w.id === id);
-      if (!work) return false;
+      if (!work) return null;
       const fullWork = buildFullWorkFromState(state, work);
       const variant = fullWork.variants.find((candidate) => candidate.id === body.variantId);
       const track = variant?.tracks.find((candidate) => candidate.id === body.trackId);
       validateResumeRequest(track ? { durationSec: track.durationSec } : null, body.offsetSec);
       const { at, ...resume } = body;
-      applyPlayRecord(id, (record) => applyResume(record, resume, at));
-      return true;
+      return applyPlayRecord(id, (record) => applyResume(record, resume, at));
     },
 
     async touchLastPlayed(id: string, at: string): Promise<string | null> {
       return applyPlayRecord(id, (record) => applyLastPlayed(record, at))?.lastPlayedAt ?? null;
     },
 
-    async recordCompletion(id: string, at: string): Promise<string | null> {
-      return applyPlayRecord(id, (record) => applyCompletion(record, at))?.lastCompletedAt ?? null;
+    async recordCompletion(id: string, at: string) {
+      return applyPlayRecord(id, (record) => applyCompletion(record, at));
     },
 
     async clearPlayHistory(id: string) {

@@ -1,6 +1,6 @@
 // 再生履歴の消去・書き戻しが real/fixture 両 adapter で同じ意味になることを HTTP 経由で縛る。
 import assert from "node:assert/strict";
-import { playHistorySchema } from "@mimimilli/shared";
+import { playHistorySchema, RECORDED_AT_MAX_AHEAD_MS } from "@mimimilli/shared";
 import { worksPost } from "./helpers/libraryApi.ts";
 import { defineContract, type ContractHarness } from "./helpers/contractHarness.ts";
 import { nextRecordedAt } from "./helpers/recordedAt.ts";
@@ -26,7 +26,7 @@ async function play(harness: ContractHarness, key: string) {
   assert.equal(
     (await harness.send("POST", `/api/works/${id}/resume`, { ...resume, at: nextRecordedAt() }))
       .status,
-    204,
+    200,
   );
   assert.equal(
     (await harness.send("POST", `/api/works/${id}/last-played`, { at: nextRecordedAt() })).status,
@@ -188,9 +188,11 @@ contract("聴了の日時は再生履歴の消去で消え、書き戻しで元�
   assert.equal((await harness.send("PUT", path, { resume: null, lastPlayedAt: null })).status, 400);
 });
 
-const T1 = "2030-01-01T00:00:01.000Z";
-const T2 = "2030-01-01T00:00:02.000Z";
-const T3 = "2030-01-01T00:00:03.000Z";
+const BASE = Math.floor((Date.now() - 60_000) / 1000) * 1000;
+const secondsAfterBase = (seconds: number) => new Date(BASE + seconds * 1000).toISOString();
+const T1 = secondsAfterBase(1);
+const T2 = secondsAfterBase(2);
+const T3 = secondsAfterBase(3);
 
 type RecordWrite =
   | { kind: "resume"; offsetSec: number; at: string }
@@ -213,7 +215,7 @@ async function arriveInOrder(harness: ContractHarness, writes: readonly RecordWr
           }
         : { at: write.at };
     const res = await harness.send("POST", `/api/works/${id}/${write.kind}`, body);
-    assert.ok(res.status === 200 || res.status === 204, `${write.kind}: ${res.status}`);
+    assert.equal(res.status, 200, write.kind);
   }
   const { resume, lastCompletedAt, lastPlayedAt } = await detail(harness, "played");
   return { offsetSec: resume?.offsetSec ?? null, lastCompletedAt, lastPlayedAt };
@@ -298,7 +300,7 @@ contract("聴了と最後に再生の応答は、届いた中で最も新しい�
   assert.equal((await complete(harness, "played", T3)).body.lastCompletedAt, T3);
   assert.equal((await complete(harness, "played", T1)).body.lastCompletedAt, T3);
   assert.equal(
-    (await complete(harness, "played", "2030-01-01T00:00:03Z")).body.lastCompletedAt,
+    (await complete(harness, "played", T3.replace(".000Z", "Z"))).body.lastCompletedAt,
     T3,
   );
   const lastPlayed = (at: string) => harness.send("POST", `/api/works/${id}/last-played`, { at });
@@ -311,4 +313,77 @@ contract("聴了と最後に再生の応答は、届いた中で最も新しい�
       400,
     );
   }
+});
+
+contract("続きからと聴了の応答は、畳んだあとに残った続きからを返す", async (harness) => {
+  const id = harness.workId("played");
+  await harness.send("DELETE", `/api/works/${id}/play-history`);
+  const variant = (await detail(harness, "played")).variants[0];
+  const resumeAt = (offsetSec: number, at: string) =>
+    harness.send("POST", `/api/works/${id}/resume`, {
+      variantId: variant.id,
+      trackId: variant.tracks[0].id,
+      offsetSec,
+      at,
+    });
+  const resumeOf = (offsetSec: number) => ({
+    variantId: variant.id,
+    trackId: variant.tracks[0].id,
+    offsetSec,
+  });
+
+  assert.deepEqual((await resumeAt(0.3, T3)).body, { resume: resumeOf(0.3), resumeRecordedAt: T3 });
+  assert.deepEqual((await resumeAt(0.1, T1)).body, { resume: resumeOf(0.3), resumeRecordedAt: T3 });
+  assert.deepEqual((await complete(harness, "played", T2)).body, {
+    lastCompletedAt: T2,
+    resume: resumeOf(0.3),
+    resumeRecordedAt: T3,
+  });
+  assert.deepEqual((await complete(harness, "played", T3)).body, {
+    lastCompletedAt: T3,
+    resume: null,
+    resumeRecordedAt: T3,
+  });
+  assert.equal((await resumeAt(0.1, "foo")).status, 400);
+});
+
+contract("今より5分を超えて先の時刻の記録は 400 で、5分以内は受け付ける", async (harness) => {
+  const id = harness.workId("played");
+  const variant = (await detail(harness, "played")).variants[0];
+  const send = (path: string, at: string) =>
+    harness.send(
+      "POST",
+      `/api/works/${id}/${path}`,
+      path === "resume"
+        ? { variantId: variant.id, trackId: variant.tracks[0].id, offsetSec: 0.1, at }
+        : { at },
+    );
+  const tooFar = new Date(Date.now() + RECORDED_AT_MAX_AHEAD_MS + 60_000).toISOString();
+  const near = new Date(Date.now() + 60_000).toISOString();
+  for (const path of ["resume", "completion", "last-played"]) {
+    const rejected = await send(path, tooFar);
+    assert.equal(rejected.status, 400, path);
+    assert.equal(rejected.body.error.code, "invalid_request", path);
+    assert.equal((await send(path, near)).status, 200, path);
+  }
+});
+
+contract("書き戻した日時も同じ形で保存し、そのあとの記録と時刻で比べられる", async (harness) => {
+  const id = harness.workId("played");
+  const path = `/api/works/${id}/play-history`;
+  const short = T1.replace(".000Z", "Z");
+  const put = await harness.send("PUT", path, {
+    resume: null,
+    lastPlayedAt: short,
+    lastCompletedAt: short,
+  });
+  assert.equal(put.status, 204);
+  const restored = await detail(harness, "played");
+  assert.equal(restored.lastPlayedAt, T1);
+  assert.equal(restored.lastCompletedAt, T1);
+
+  const later = new Date(BASE + 1500).toISOString();
+  const lastPlayed = await harness.send("POST", `/api/works/${id}/last-played`, { at: later });
+  assert.equal(lastPlayed.body.lastPlayedAt, later);
+  assert.equal((await complete(harness, "played", later)).body.lastCompletedAt, later);
 });

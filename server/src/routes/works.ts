@@ -12,6 +12,7 @@ import {
   playHistorySchema,
   playRecordBodySchema,
   resumeBodySchema,
+  resumeResponseSchema,
   tagSchema,
   workBookmarkPatchSchema,
   workCreateBodySchema,
@@ -213,9 +214,9 @@ export function worksRoute(adapter: DataAdapter): Hono {
 
   app.post("/works/:id/resume", async (c) => {
     const data = await readJsonBody(c, resumeBodySchema, "resume の内容が不正です");
-    const ok = await adapter.saveResume(c.req.param("id"), data);
-    if (!ok) notFound(`作品が見つかりません: ${c.req.param("id")}`);
-    return c.body(null, 204);
+    const record = await adapter.saveResume(c.req.param("id"), data);
+    if (!record) notFound(`作品が見つかりません: ${c.req.param("id")}`);
+    return c.json(resumeResponseSchema.parse(record));
   });
 
   app.post("/works/:id/last-played", async (c) => {
@@ -227,9 +228,9 @@ export function worksRoute(adapter: DataAdapter): Hono {
 
   app.post("/works/:id/completion", async (c) => {
     const { at } = await readJsonBody(c, playRecordBodySchema, "聴了の内容が不正です");
-    const lastCompletedAt = await adapter.recordCompletion(c.req.param("id"), at);
-    if (lastCompletedAt === null) notFound(`作品が見つかりません: ${c.req.param("id")}`);
-    return c.json(completionResponseSchema.parse({ lastCompletedAt }));
+    const record = await adapter.recordCompletion(c.req.param("id"), at);
+    if (!record) notFound(`作品が見つかりません: ${c.req.param("id")}`);
+    return c.json(completionResponseSchema.parse(record));
   });
 
   app.delete("/works/:id/play-history", async (c) => {

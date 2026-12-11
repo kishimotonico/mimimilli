@@ -242,7 +242,7 @@ describe("work api", () => {
     );
   });
 
-  it("saveResumePosition: 204以外の成功レスポンスは契約違反になる", async () => {
+  it("saveResumePosition: 残った続きからを含まない応答は契約違反になる", async () => {
     mockFetch.mockResolvedValue(makeResponse({ saved: true }));
     await expect(
       workApi.saveResumePosition("work-1", {
@@ -275,11 +275,16 @@ describe("work api", () => {
     ).rejects.toThrow(/POST \/works\/work-1\/last-played/);
   });
 
-  it("recordCompletion POSTs the event time to /api/works/:id/completion and returns the server's lastCompletedAt", async () => {
-    mockFetch.mockResolvedValue(makeResponse({ lastCompletedAt: "2026-12-06T10:00:00.000Z" }));
+  it("recordCompletion POSTs the event time to /api/works/:id/completion and returns what the server kept", async () => {
+    const kept = {
+      lastCompletedAt: "2026-12-06T10:00:00.000Z",
+      resume: null,
+      resumeRecordedAt: "2026-12-06T10:00:00.000Z",
+    };
+    mockFetch.mockResolvedValue(makeResponse(kept));
     await expect(
       workApi.recordCompletion("work-1", { at: "2026-12-06T09:00:00.000Z" }),
-    ).resolves.toBe("2026-12-06T10:00:00.000Z");
+    ).resolves.toEqual(kept);
     expect(mockFetch).toHaveBeenCalledWith(
       "/api/works/work-1/completion",
       expect.objectContaining({

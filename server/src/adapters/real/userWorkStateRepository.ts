@@ -136,8 +136,8 @@ export class UserWorkStateRepository {
     });
   }
 
-  saveResume(id: string, { at, ...resume }: ResumeBody): boolean {
-    return this.applyPlayRecord(id, (state) => applyResume(state, resume, at)) !== null;
+  saveResume(id: string, { at, ...resume }: ResumeBody): PlayRecordState | null {
+    return this.applyPlayRecord(id, (state) => applyResume(state, resume, at));
   }
 
   /** 最終再生日時を記録し、残った値を返す。行が無ければ null */
@@ -145,9 +145,9 @@ export class UserWorkStateRepository {
     return this.applyPlayRecord(id, (state) => applyLastPlayed(state, at))?.lastPlayedAt ?? null;
   }
 
-  /** 聴了を記録し、残った聴了の日時を返す。行が無ければ null */
-  recordCompletion(id: string, at: string): string | null {
-    return this.applyPlayRecord(id, (state) => applyCompletion(state, at))?.lastCompletedAt ?? null;
+  /** 聴了を記録し、畳んだあとに残った記録を返す。行が無ければ null */
+  recordCompletion(id: string, at: string): PlayRecordState | null {
+    return this.applyPlayRecord(id, (state) => applyCompletion(state, at));
   }
 
   /** 消す前の `lastPlayedAt` と `lastCompletedAt` を返す。行が無ければ null */

@@ -286,7 +286,10 @@ describe("聴了の必須更新", () => {
     };
     queryClient.setQueryData(KEYS.detail1, makeWork({ resume }));
 
-    await updateCachesAfterCompletion(queryClient, "w1", "2026-12-06T10:00:00.000Z", true);
+    await updateCachesAfterCompletion(queryClient, "w1", {
+      lastCompletedAt: "2026-12-06T10:00:00.000Z",
+      resume: null,
+    });
 
     const work = queryClient.getQueryData<Work>(KEYS.detail1);
     expect(work?.lastCompletedAt).toBe("2026-12-06T10:00:00.000Z");
@@ -296,7 +299,7 @@ describe("聴了の必須更新", () => {
     );
   });
 
-  it("聴了より後に決まった続きからは消さない", async () => {
+  it("resume を渡さなければ詳細の続きからに触らない", async () => {
     const queryClient = seededClient();
     const resume = {
       variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -305,7 +308,9 @@ describe("聴了の必須更新", () => {
     };
     queryClient.setQueryData(KEYS.detail1, makeWork({ resume }));
 
-    await updateCachesAfterCompletion(queryClient, "w1", "2026-12-06T10:00:00.000Z", false);
+    await updateCachesAfterCompletion(queryClient, "w1", {
+      lastCompletedAt: "2026-12-06T10:00:00.000Z",
+    });
 
     const work = queryClient.getQueryData<Work>(KEYS.detail1);
     expect(work?.lastCompletedAt).toBe("2026-12-06T10:00:00.000Z");
@@ -319,7 +324,9 @@ describe("聴了の必須更新", () => {
       makeWork({ lastCompletedAt: "2026-12-06T10:00:00.000Z" }),
     );
 
-    await updateCachesAfterCompletion(queryClient, "w1", "2026-12-06T09:00:00.000Z", false);
+    await updateCachesAfterCompletion(queryClient, "w1", {
+      lastCompletedAt: "2026-12-06T09:00:00.000Z",
+    });
 
     expect(queryClient.getQueryData<Work>(KEYS.detail1)?.lastCompletedAt).toBe(
       "2026-12-06T10:00:00.000Z",

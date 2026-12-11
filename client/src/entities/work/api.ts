@@ -16,7 +16,10 @@ import {
 import {
   workSchema,
   completionResponseSchema,
+  type CompletionResponse,
   lastPlayedResponseSchema,
+  resumeResponseSchema,
+  type ResumeState,
   dlsitePreviewSchema,
   missingWorksCountSchema,
   dlsiteApplyResponseSchema,
@@ -271,27 +274,28 @@ export async function updateLastPlayed(
   return lastPlayedAt;
 }
 
-/** 時刻 at に聴き終えたと記録し、server に残った聴了日時を返す。それより前に決まった続きからは消える */
+/** 時刻 at に聴き終えたと記録し、server に残った聴了日時と続きからを返す。それより前に決まった続きからは消える */
 export async function recordCompletion(
   workId: string,
   body: PlayRecordBody,
   signal?: AbortSignal,
-): Promise<string> {
-  const { lastCompletedAt } = await postParsed(
+): Promise<CompletionResponse> {
+  return postParsed(
     completionResponseSchema,
     `/works/${encodeURIComponent(workId)}/completion`,
     body,
     signal ? { signal } : undefined,
   );
-  return lastCompletedAt;
 }
 
+/** 時刻 at の続きからを記録し、server に残った続きからを返す */
 export async function saveResumePosition(
   workId: string,
   resume: ResumeBody,
   signal?: AbortSignal,
-): Promise<void> {
-  await postVoid(
+): Promise<ResumeState> {
+  return postParsed(
+    resumeResponseSchema,
     `/works/${encodeURIComponent(workId)}/resume`,
     resume,
     signal ? { signal } : undefined,
