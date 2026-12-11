@@ -4,16 +4,19 @@
 
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
+import type { NowPlaying } from "../../../entities/player/model/nowPlaying";
 import type { PlayerState } from "../model/usePlayerState";
 import BarSeekStrip from "./BarSeekStrip";
 import BarVolumePopover from "./BarVolumePopover";
 import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import PlaybackArtwork from "./PlaybackArtwork";
+import QueueToggleButton from "./queue/QueueToggleButton";
 import { I } from "../../../shared/ui/Icon";
 import { isFromPortaledLayer } from "../../../shared/ui/layer/layerEvents";
 
 interface BarContentProps {
   state: PlayerState;
+  now: NowPlaying | null;
   onTogglePlay: () => void;
   onNext: () => void;
   onPrev: () => void;
@@ -29,6 +32,7 @@ interface BarContentProps {
 
 export default function BarContent({
   state,
+  now,
   onTogglePlay,
   onNext,
   onPrev,
@@ -41,17 +45,7 @@ export default function BarContent({
   onRetryError,
   onDismissError,
 }: BarContentProps) {
-  const {
-    currentWork,
-    isFilePlayback,
-    isPlaying,
-    tracks,
-    currentTrackIndex,
-    playbackError,
-    volume,
-    abRepeat,
-  } = state;
-  const track = tracks[currentTrackIndex] ?? null;
+  const { isPlaying, playbackError, volume, abRepeat } = state;
   const playText = togglePlayText(isPlaying);
 
   return (
@@ -66,14 +60,12 @@ export default function BarContent({
         }}
       >
         <div className="mle-bar1__cover">
-          {(currentWork || isFilePlayback) && (
-            <PlaybackArtwork state={state} size={52} radius={6} />
-          )}
+          {now && <PlaybackArtwork now={now} size={52} radius={6} />}
         </div>
 
         <div className="mle-bar1__meta">
-          <span className="mle-bar1__track" title={track?.title ?? ""}>
-            {track?.title ?? "—"}
+          <span className="mle-bar1__track" title={now?.trackTitle ?? ""}>
+            {now?.trackTitle ?? "—"}
           </span>
           {playbackError ? (
             <PlaybackErrorNotice
@@ -82,19 +74,19 @@ export default function BarContent({
               onRetry={onRetryError}
               onDismiss={onDismissError}
             />
-          ) : isFilePlayback || !currentWork ? (
-            <span className="mle-bar1__work">{isFilePlayback ? "ファイル" : ""}</span>
+          ) : !now || now.kind === "file" ? (
+            <span className="mle-bar1__work">{now?.workTitle ?? ""}</span>
           ) : (
             <button
               type="button"
               className="mle-bar1__work mle-worklink"
-              title={currentWork.title}
+              title={now.workTitle}
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenWorkPage();
               }}
             >
-              {currentWork.title}
+              {now.workTitle}
             </button>
           )}
         </div>
@@ -104,7 +96,6 @@ export default function BarContent({
             <button
               className="mle-bar1__track-button"
               aria-label={PLAYER_CONTROL_TEXT.prev.text}
-              disabled={currentTrackIndex <= 0}
               data-player-control
               onClick={(e) => {
                 e.stopPropagation();
@@ -131,7 +122,7 @@ export default function BarContent({
             <button
               className="mle-bar1__track-button"
               aria-label={PLAYER_CONTROL_TEXT.next.text}
-              disabled={currentTrackIndex >= tracks.length - 1}
+              disabled={!now?.canNext}
               data-player-control
               onClick={(e) => {
                 e.stopPropagation();
@@ -142,6 +133,7 @@ export default function BarContent({
             </button>
           </WithTooltip>
           <BarVolumePopover volume={volume} onSetVolume={onSetVolume} />
+          <QueueToggleButton surface="bar" />
         </div>
 
         <WithTooltip content="ポップアップ">

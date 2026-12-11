@@ -33,7 +33,7 @@ function setup() {
   const calls: string[] = [];
   const deps = {
     queryClient,
-    stopPlayback: vi.fn(() => void calls.push("stopPlayback")),
+    resetPlayback: vi.fn(() => void calls.push("resetPlayback")),
     closeActiveModal: vi.fn(() => void calls.push("closeActiveModal")),
     scanJob: { reset: vi.fn(() => void calls.push("scanReset")) },
     navigateToDefaultRoute: vi.fn(() => void calls.push("navigate")),
@@ -56,7 +56,7 @@ describe("rootReconfigurationController", () => {
     controller.enter();
 
     expect(calls).toEqual([
-      "stopPlayback",
+      "resetPlayback",
       "closeActiveModal",
       "scanReset",
       "navigate",
@@ -94,7 +94,7 @@ describe("rootReconfigurationController", () => {
 
     controller.readyUiMounted();
 
-    expect(deps.stopPlayback).not.toHaveBeenCalled();
+    expect(deps.resetPlayback).not.toHaveBeenCalled();
     expect(api.requestsTo(CANDIDATES_ROUTE)).toHaveLength(0);
     expect(queryClient.getQueryState(WORK_QUERY_KEYS.detail("work-1"))?.isInvalidated).toBe(false);
   });
@@ -182,11 +182,11 @@ describe("rootReconfigurationController", () => {
       const { controller, deps } = setup();
 
       controller.observeStartupState(false);
-      expect(deps.stopPlayback).not.toHaveBeenCalled();
+      expect(deps.resetPlayback).not.toHaveBeenCalled();
       controller.observeStartupState(true);
       controller.observeStartupState(true);
 
-      expect(deps.stopPlayback).toHaveBeenCalledTimes(1);
+      expect(deps.resetPlayback).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -196,7 +196,7 @@ describe("rootReconfigurationController", () => {
 
       controller.observeSettings(idleSettings("/audio/library", null));
 
-      expect(deps.stopPlayback).not.toHaveBeenCalled();
+      expect(deps.resetPlayback).not.toHaveBeenCalled();
     });
 
     it("rootFolderが同じでもcompletedAtだけ変わっていれば突入し、離脱後処理はreadyUiMountedで行う", async () => {
@@ -208,7 +208,7 @@ describe("rootReconfigurationController", () => {
 
       expect(controller.getEntryCount()).toBe(1);
       controller.readyUiMounted();
-      expect(deps.stopPlayback).toHaveBeenCalledTimes(1);
+      expect(deps.resetPlayback).toHaveBeenCalledTimes(1);
       expect(deps.navigateToDefaultRoute).toHaveBeenCalledTimes(1);
       expect(deps.scanJob.reset).toHaveBeenCalledTimes(1);
       await vi.waitFor(() => expect(api.requestsTo(CANDIDATES_ROUTE)).toHaveLength(1));
@@ -226,7 +226,7 @@ describe("rootReconfigurationController", () => {
       controller.readyUiMounted();
 
       expect(controller.getEntryCount()).toBe(1);
-      expect(deps.stopPlayback).toHaveBeenCalledTimes(1);
+      expect(deps.resetPlayback).toHaveBeenCalledTimes(1);
       expect(deps.navigateToDefaultRoute).toHaveBeenCalledTimes(1);
       await vi.waitFor(() => expect(api.requestsTo(CANDIDATES_ROUTE)).toHaveLength(1));
     });
@@ -237,7 +237,7 @@ describe("rootReconfigurationController", () => {
 
       controller.observeSettings(idleSettings("/b", "2026-01-01T00:00:00.000Z"));
 
-      expect(deps.stopPlayback).toHaveBeenCalledTimes(1);
+      expect(deps.resetPlayback).toHaveBeenCalledTimes(1);
     });
 
     it("変化が無ければ発火しない", () => {
@@ -246,7 +246,7 @@ describe("rootReconfigurationController", () => {
 
       controller.observeSettings(idleSettings("/a", null));
 
-      expect(deps.stopPlayback).not.toHaveBeenCalled();
+      expect(deps.resetPlayback).not.toHaveBeenCalled();
     });
 
     it("reconfiguring中（status!==idle）はスキップし基準を更新しない", () => {
@@ -254,10 +254,10 @@ describe("rootReconfigurationController", () => {
       controller.observeSettings(idleSettings("/a", "2026-01-01T00:00:00.000Z"));
 
       controller.observeSettings(runningSettings("/a", "/a"));
-      expect(deps.stopPlayback).not.toHaveBeenCalled();
+      expect(deps.resetPlayback).not.toHaveBeenCalled();
 
       controller.observeSettings(idleSettings("/a", "2026-01-01T00:10:00.000Z"));
-      expect(deps.stopPlayback).toHaveBeenCalledTimes(1);
+      expect(deps.resetPlayback).toHaveBeenCalledTimes(1);
     });
 
     it("settings未取得はスキップする", () => {
@@ -265,7 +265,7 @@ describe("rootReconfigurationController", () => {
 
       controller.observeSettings(undefined);
 
-      expect(deps.stopPlayback).not.toHaveBeenCalled();
+      expect(deps.resetPlayback).not.toHaveBeenCalled();
     });
   });
 });

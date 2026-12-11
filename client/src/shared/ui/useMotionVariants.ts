@@ -68,6 +68,7 @@ const DUR = {
   layerScale: 0.12,
   colstackWidth: 0.24,
   previewSlide: 0.22,
+  drawerSlide: 0.18,
 } as const;
 
 const DOCK_WAIT_ENTER_DELAY_S = 0.18;
@@ -248,6 +249,16 @@ export function previewSlideVariant(reduced: boolean): MotionVariant {
   };
 }
 
+/** 右に重ねるドロワー（キューのパネル）が右から少し動いてフェードで出入りする。 */
+export function drawerSlideVariant(reduced: boolean): MotionVariant {
+  const t = timing(reduced, DUR.drawerSlide, EASE_OUT);
+  return {
+    initial: { x: 24, opacity: 0 },
+    animate: { x: 0, opacity: 1, transition: { x: t, opacity: t } },
+    exit: { x: 24, opacity: 0, transition: { x: t, opacity: t } },
+  };
+}
+
 /**
  * variant トークンの唯一の入口。`prefers-reduced-motion: reduce` のとき、返す全 variant の
  * duration/delay を 0 にする（値そのものは変えないため opacity 等のアニメーションは瞬時に完了する）。
@@ -269,5 +280,6 @@ export function useMotionVariants() {
     dialogScale: () => dialogScaleVariant(reduced),
     colstackWidth: (opts?: ColstackWidthOptions) => colstackWidthVariant(reduced, opts),
     previewSlide: () => previewSlideVariant(reduced),
+    drawerSlide: () => drawerSlideVariant(reduced),
   };
 }

@@ -72,17 +72,17 @@ test("初回スキャン: 登録済みmimimilli.jsonを投影し、候補を自�
   assert.equal(meta.coverImage, "cover.jpg");
   assert.match(meta.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.match(
-    meta.playlists[0].id,
+    meta.variants[0].id,
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   );
-  assert.equal(meta.defaultPlaylistId, meta.playlists[0].id);
-  assert.equal(meta.playlists[0].tracks.length, 2);
+  assert.equal(meta.defaultVariantId, meta.variants[0].id);
+  assert.equal(meta.variants[0].tracks.length, 2);
   assert.ok(
-    meta.playlists[0].tracks.every((track: { id: string }) =>
+    meta.variants[0].tracks.every((track: { id: string }) =>
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(track.id),
     ),
   );
-  assert.equal(meta.playlists[0].tracks[0].file, "mp3/01_intro.wav");
+  assert.equal(meta.variants[0].tracks[0].file, "mp3/01_intro.wav");
   assert.deepEqual(meta.dlsite, {
     rjCode: "RJ900001",
     status: "none",
@@ -178,7 +178,7 @@ test("UUID 重複: 後に検出された方が再採番されメタファイル�
   const lib = makeSampleLibrary();
   const root = join(lib.baseDir, "lib-dup");
   const id = "22222222-2222-4222-8222-222222222222";
-  const playlistId = "33333333-3333-4333-8333-333333333333";
+  const variantId = "33333333-3333-4333-8333-333333333333";
   const trackId = "44444444-4444-4444-8444-444444444444";
   for (const name of ["work-a", "work-b"]) {
     mkdirSync(join(root, name), { recursive: true });
@@ -189,14 +189,14 @@ test("UUID 重複: 後に検出された方が再採番されメタファイル�
         formatVersion: 1,
         id,
         title: name,
-        playlists: [
+        variants: [
           {
-            id: playlistId,
+            id: variantId,
             name: "default",
             tracks: [{ id: trackId, title: "t", file: "track.wav" }],
           },
         ],
-        defaultPlaylistId: playlistId,
+        defaultVariantId: variantId,
       }),
     );
   }
@@ -247,6 +247,8 @@ test("メタ不正: mimimilli.jsonのdlsite.statusに取得失敗の一時値（
       formatVersion: 1,
       id: "99999999-9999-4999-8999-999999999999",
       title: "旧DLsite状態が残った作品",
+      variants: [],
+      defaultVariantId: null,
       dlsite: { rjCode: "RJ123456", status: "error", appliedTags: [] },
     }),
   );
@@ -263,6 +265,31 @@ test("メタ不正: mimimilli.jsonのdlsite.statusに取得失敗の一時値（
     (await adapter.listScanDiagnostics()).invalidMetaFiles[0]?.message,
     'mimimilli.json 1行目: dlsite.status が使えない値（"error"）',
   );
+});
+
+test("メタ不正: variants と defaultVariantId が無い mimimilli.json は invalidMetaFiles に載りトラックが消えない", async () => {
+  const { adapter, root } = await setup();
+  const oldDir = join(root, "old-playlists-key");
+  mkdirSync(oldDir, { recursive: true });
+  writeWav(join(oldDir, "track.wav"), 1);
+  writeFileSync(
+    join(oldDir, "mimimilli.json"),
+    JSON.stringify({
+      formatVersion: 1,
+      id: "88888888-8888-4888-8888-888888888888",
+      title: "旧キーの作品",
+      playlists: [],
+      defaultPlaylistId: null,
+    }),
+  );
+
+  const result = await runScan(adapter);
+  const { invalidMetaFiles } = await adapter.listScanDiagnostics();
+  assert.equal(result.insertedWorkIds.length, 0);
+  assert.equal(invalidMetaFiles.length, 1);
+  assert.equal(invalidMetaFiles[0]?.path, "old-playlists-key/mimimilli.json");
+  assert.match(invalidMetaFiles[0]?.message ?? "", /variants/);
+  assert.equal(await adapter.getWork("88888888-8888-4888-8888-888888888888"), null);
 });
 
 test("大量ディレクトリの走査中、walking フェーズの進捗イベントが複数回発火する（同期walkの詰まり修正の検証）", async () => {
@@ -334,21 +361,21 @@ test("増分スキャン: 完全未変更の作品は2回目以降スキップ�
   assert.equal(second.errors, 0);
 });
 
-test("増分スキャン: スキップした作品もPlaylist/Trackとresumeを維持する", async () => {
+test("増分スキャン: スキップした作品もVariant/Trackとresumeを維持する", async () => {
   const { adapter, candidateWorkId } = await setup();
   const workId = candidateWorkId;
   const before = await adapter.getWork(workId);
   assert.ok(before);
-  const playlist = before!.playlists[0]!;
-  const track = playlist.tracks[0]!;
+  const variant = before!.variants[0]!;
+  const track = variant.tracks[0]!;
   assert.ok(
-    await adapter.saveResume(workId, { playlistId: playlist.id, trackId: track.id, offsetSec: 1 }),
+    await adapter.saveResume(workId, { variantId: variant.id, trackId: track.id, offsetSec: 1 }),
   );
 
   const second = await runScan(adapter);
   assert.equal(second.skipped, 1);
   assert.deepEqual((await adapter.getWork(workId))?.resume, {
-    playlistId: playlist.id,
+    variantId: variant.id,
     trackId: track.id,
     offsetSec: 1,
   });
@@ -376,7 +403,7 @@ test("増分スキャン: mimimilli.json bytesが変われば未知キーだけ�
   const root = join(directory.path, "lib");
   const workDir = join(root, "work");
   const workId = "12345678-1234-4234-8234-123456789012";
-  const playlistId = "22345678-1234-4234-8234-123456789012";
+  const variantId = "22345678-1234-4234-8234-123456789012";
   const trackId = "32345678-1234-4234-8234-123456789012";
   mkdirSync(workDir, { recursive: true });
   writeWav(join(workDir, "track.wav"), 1);
@@ -387,11 +414,11 @@ test("増分スキャン: mimimilli.json bytesが変われば未知キーだけ�
       formatVersion: 1,
       title: "unknown fields",
       urls: [{ label: "source", url: "https://example.com", ignored: "url" }],
-      playlists: [
+      variants: [
         {
-          id: playlistId,
+          id: variantId,
           name: "default",
-          ignored: "playlist",
+          ignored: "variant",
           tracks: [
             {
               id: trackId,
@@ -402,7 +429,7 @@ test("増分スキャン: mimimilli.json bytesが変われば未知キーだけ�
           ],
         },
       ],
-      defaultPlaylistId: playlistId,
+      defaultVariantId: variantId,
     }),
   );
   const db = directory.own(openDb({ kind: "memory" }));
@@ -667,7 +694,7 @@ test("error作品の再評価時はprobe cacheをバイパスし誤durationか�
   const root = join(directory.path, "lib");
   const workDir = join(root, "work");
   const workId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  const playlistId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const variantId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const trackId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
   mkdirSync(workDir, { recursive: true });
   const audioPath = join(workDir, "track.wav");
@@ -678,14 +705,14 @@ test("error作品の再評価時はprobe cacheをバイパスし誤durationか�
       formatVersion: 1,
       id: workId,
       title: "probe-cache-bypass",
-      playlists: [
+      variants: [
         {
-          id: playlistId,
+          id: variantId,
           name: "default",
           tracks: [{ id: trackId, title: "track", file: "track.wav", start: 5 }],
         },
       ],
-      defaultPlaylistId: playlistId,
+      defaultVariantId: variantId,
     }),
   );
 
@@ -730,14 +757,14 @@ test("増分スキャン: 2回目に検出したduplicate UUIDはidentity confli
     unknown
   >;
   source.title = "duplicate-work";
-  source.playlists = [
+  source.variants = [
     {
-      id: (source.playlists as Array<Record<string, unknown>>)[0]!.id,
+      id: (source.variants as Array<Record<string, unknown>>)[0]!.id,
       name: "default",
       tracks: [
         {
           id: (
-            (source.playlists as Array<Record<string, unknown>>)[0]!.tracks as Array<
+            (source.variants as Array<Record<string, unknown>>)[0]!.tracks as Array<
               Record<string, unknown>
             >
           )[0]!.id,
@@ -747,7 +774,7 @@ test("増分スキャン: 2回目に検出したduplicate UUIDはidentity confli
       ],
     },
   ];
-  source.defaultPlaylistId = (source.playlists as Array<Record<string, unknown>>)[0]!.id;
+  source.defaultVariantId = (source.variants as Array<Record<string, unknown>>)[0]!.id;
   writeFileSync(join(duplicateDir, "mimimilli.json"), JSON.stringify(source, null, 2));
 
   const second = await runScan(adapter);
@@ -763,14 +790,14 @@ function metaWithSingleTrack(id: string, title: string): unknown {
     formatVersion: 1,
     id,
     title,
-    playlists: [
+    variants: [
       {
         id: crypto.randomUUID(),
         name: "default",
         tracks: [{ id: crypto.randomUUID(), title: "track", file: "track.wav" }],
       },
     ],
-    defaultPlaylistId: null,
+    defaultVariantId: null,
   };
 }
 
@@ -866,11 +893,11 @@ test("変更済みの複数resume作品でもprobe cache SELECTは一括取得�
   await scanner.scan(root);
   for (const id of workIds) {
     const work = (await getTestWork(db, id, root))!;
-    const playlist = work.playlists[0]!;
-    const track = playlist.tracks[0]!;
+    const variant = work.variants[0]!;
+    const track = variant.tracks[0]!;
     assert.ok(
       saveTestResume(catalog, user, id, {
-        playlistId: playlist.id,
+        variantId: variant.id,
         trackId: track.id,
         offsetSec: 1,
       }),

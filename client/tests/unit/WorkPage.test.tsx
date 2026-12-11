@@ -7,26 +7,28 @@ import type { Work } from "@mimimilli/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { WorkPage } from "../../src/features/work-page/ui/WorkPage";
+import { currentEntry } from "../../src/entities/player/model/queue";
+import { mockApi } from "../helpers/api";
 import {
-  PlayerRuntimeProvider,
-  usePlayerRuntimeContext,
-} from "../../src/entities/player/model/PlayerRuntimeProvider";
-import type { PlayerController } from "../../src/entities/player/model/playerController";
-import { mockApi, type ApiMock } from "../helpers/api";
+  createTestPlaybackService,
+  replaceRequest,
+  TestPlaybackProvider,
+  untilLoaded,
+  type TestPlayback,
+} from "../helpers/playbackService";
 import { buildWork, buildWorkEditSnapshotOf, testUuid } from "../helpers/builders";
 import { TooltipHostWrapper } from "../helpers/tooltip";
 import { toastRequests } from "../helpers/toasts";
 import { createTestQueryClient } from "../helpers/render";
 
-const PREPARE = "POST /api/works/:id/playback-preparation";
-let api: ApiMock;
 let prepared: Work;
+let playback: TestPlayback;
 
 afterEach(() => {
   cleanup();
 });
 
-const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const variantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const trackId1 = testUuid(1);
 const trackId2 = testUuid(2);
 
@@ -36,10 +38,10 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     physicalPath: "/lib/w1",
     totalDurationSec: 200,
     addedAt: "2025-01-01T00:00:00.000Z",
-    defaultPlaylistId: playlistId,
-    playlists: [
+    defaultVariantId: variantId,
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           { id: trackId1, title: "1", file: "1.mp3", durationSec: 100, durationKind: "resolved" },
@@ -73,17 +75,11 @@ function makeDeleteMutationStub(
   } as unknown as React.ComponentProps<typeof WorkPage>["deleteMutation"];
 }
 
-let controller: PlayerController;
-
-function ControllerProbe() {
-  controller = usePlayerRuntimeContext().controller;
-  return null;
-}
-
 function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}) {
   prepared = props.work ?? makeWork();
-  api = mockApi({
-    [PREPARE]: () => prepared,
+  playback = createTestPlaybackService();
+  playback.serve([prepared]);
+  mockApi({
     "GET /api/works/:id/source": () => buildWorkEditSnapshotOf(prepared),
     "GET /api/tags": [],
     "GET /api/tag-prefixes": [],
@@ -92,7 +88,7 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}
   return render(
     <WorkPage
       work={makeWork()}
-      playingTrackIndex={null}
+      playingTrackId={null}
       isPlaybackActive={false}
       bookmarkMutation={makeBookmarkMutationStub()}
       deleteMutation={makeDeleteMutationStub()}
@@ -104,10 +100,9 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}
       wrapper: ({ children }) => (
         <QueryClientProvider client={queryClient}>
           <JotaiProvider store={createStore()}>
-            <PlayerRuntimeProvider>
-              <ControllerProbe />
+            <TestPlaybackProvider service={playback.service}>
               <TooltipHostWrapper>{children}</TooltipHostWrapper>
-            </PlayerRuntimeProvider>
+            </TestPlaybackProvider>
           </JotaiProvider>
         </QueryClientProvider>
       ),
@@ -117,23 +112,23 @@ function renderDetail(props: Partial<React.ComponentProps<typeof WorkPage>> = {}
 
 describe("WorkPage: 主ボタンへの再生状態の受け渡し", () => {
   it("ロード済みで再生中なら「一時停止」、一時停止中なら「再生を再開」になる", () => {
-    const view = renderDetail({ playingTrackIndex: 0, isPlaybackActive: true });
+    const view = renderDetail({ playingTrackId: trackId1, isPlaybackActive: true });
     expect(screen.getByRole("button", { name: "一時停止" })).toBeInTheDocument();
     view.unmount();
 
-    renderDetail({ playingTrackIndex: 0, isPlaybackActive: false });
+    renderDetail({ playingTrackId: trackId1, isPlaybackActive: false });
     expect(screen.getByRole("button", { name: "再生を再開" })).toBeInTheDocument();
   });
 });
 
 describe("WorkPage: 進捗バー", () => {
   it("履歴があるときだけカバーに進捗バーを表示する（role=progressbar）", () => {
-    const withResume = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 50 } });
-    renderDetail({ work: withResume, playingTrackIndex: null });
+    const withResume = makeWork({ resume: { variantId, trackId: trackId1, offsetSec: 50 } });
+    renderDetail({ work: withResume, playingTrackId: null });
     expect(screen.getByRole("progressbar", { name: "再開位置" })).toBeInTheDocument();
 
     cleanup();
-    renderDetail({ work: makeWork({ resume: null }), playingTrackIndex: null });
+    renderDetail({ work: makeWork({ resume: null }), playingTrackId: null });
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
@@ -141,8 +136,8 @@ describe("WorkPage: 進捗バー", () => {
     // offsetSec=1 / totalDurationSec相当=200 → 実割合は0.5%。表示上の最小幅保証
     // （resumeProgressBarWidth）はaria値に影響しないことをここで確認する。
     // 実際の最小幅ロジック自体はresumeProgress.test.tsで検証する。
-    const work = makeWork({ resume: { playlistId, trackId: trackId1, offsetSec: 1 } });
-    renderDetail({ work, playingTrackIndex: null });
+    const work = makeWork({ resume: { variantId, trackId: trackId1, offsetSec: 1 } });
+    renderDetail({ work, playingTrackId: null });
     const bar = screen.getByRole("progressbar", { name: "再開位置" });
     expect(bar.getAttribute("aria-valuenow")).toBe("1");
   });
@@ -256,53 +251,59 @@ describe("WorkPage: 登録解除", () => {
 });
 
 describe("WorkPage: 再生操作の配線", () => {
-  const startedItem = () => controller.getState().item;
+  const startedTrackId = () => {
+    const entry = currentEntry(playback.service.getState().queue);
+    return entry?.kind === "track" ? entry.trackId : null;
+  };
 
-  it("「最初から再生」は作品を準備して、先頭のトラックから再生を始める", async () => {
+  it("「最初から再生」は作品を準備して、作品まるごとを先頭のトラックから鳴らす", async () => {
     renderDetail({ work: makeWork({ resume: null }) });
     fireEvent.click(screen.getByRole("button", { name: "最初から再生" }));
 
-    await waitFor(() => expect(startedItem()).not.toBeNull());
-    expect(api.requestsTo(PREPARE)[0]?.params.id).toBe("w1");
-    expect(startedItem()).toMatchObject({ playlistId, trackIndex: 0 });
+    await waitFor(() => expect(startedTrackId()).toBe(trackId1));
+    expect(playback.prepareWork).toHaveBeenCalledWith("w1");
+    expect(playback.service.getState().queue.entries).toHaveLength(2);
   });
 
-  it("トラック一覧で選んだトラックから再生を始める", async () => {
+  it("トラック一覧で選んだトラックから作品まるごとを鳴らす", async () => {
     renderDetail();
     fireEvent.click(screen.getByRole("button", { name: "2を再生" }));
 
-    await waitFor(() => expect(startedItem()).not.toBeNull());
-    expect(startedItem()?.trackIndex).toBe(1);
+    await waitFor(() => expect(startedTrackId()).toBe(trackId2));
+    expect(playback.service.getState().queue.entries).toHaveLength(2);
   });
 
-  it("「続きから再生」は再開位置から再生を始める", async () => {
-    const work = makeWork({ resume: { playlistId, trackId: trackId2, offsetSec: 30 } });
+  it("同じ作品をまるごと鳴らしているあいだのトラック行は、キューの中で移るだけ", async () => {
+    renderDetail();
+    fireEvent.click(screen.getByRole("button", { name: "最初から再生" }));
+    await waitFor(() => expect(startedTrackId()).toBe(trackId1));
+    const entryIds = playback.service.getState().queue.entries.map((entry) => entry.id);
+
+    fireEvent.click(screen.getByRole("button", { name: "2を再生" }));
+
+    expect(startedTrackId()).toBe(trackId2);
+    expect(playback.service.getState().queue.entries.map((entry) => entry.id)).toEqual(entryIds);
+    expect(playback.prepareWork).toHaveBeenCalledTimes(1);
+  });
+
+  it("「続きから再生」は再開位置から鳴らす", async () => {
+    const work = makeWork({ resume: { variantId, trackId: trackId2, offsetSec: 30 } });
     renderDetail({ work });
     fireEvent.click(screen.getByRole("button", { name: "続きから再生" }));
 
-    await waitFor(() => expect(startedItem()).not.toBeNull());
-    expect(startedItem()?.trackIndex).toBe(1);
-    expect(controller.getState().positionSec).toBe(30);
+    await waitFor(() => expect(startedTrackId()).toBe(trackId2));
+    expect(playback.service.getState().positionSec).toBe(30);
   });
 
   it("ロード済みのときの主ボタンは再生の一時停止で、新規再生は始めない", async () => {
-    renderDetail({ playingTrackIndex: 0, isPlaybackActive: true });
-    controller.dispatch({
-      type: "startRequested",
-      item: {
-        source: { kind: "work", work: makeWork() },
-        playlistId,
-        tracks: makeWork().playlists[0]!.tracks,
-        trackIndex: 0,
-        completionScope: "work",
-      },
-    });
-    const commands: string[] = [];
-    controller.subscribeCommands((command) => commands.push(command.type));
+    renderDetail({ playingTrackId: trackId1, isPlaybackActive: true });
+    await playback.service.enqueue(replaceRequest(prepared.id));
+    await untilLoaded(playback.service);
+    playback.engine().callbacks.onPlay();
 
     fireEvent.click(screen.getByRole("button", { name: "一時停止" }));
 
-    expect(commands).toContain("pauseAudio");
-    expect(api.requestsTo(PREPARE)).toHaveLength(0);
+    expect(playback.engine().pause).toHaveBeenCalled();
+    expect(playback.prepareWork).toHaveBeenCalledTimes(1);
   });
 });

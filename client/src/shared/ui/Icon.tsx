@@ -34,6 +34,7 @@ import {
   LayoutGrid,
   Link2,
   List,
+  ListMusic,
   Maximize,
   Minimize,
   Music,
@@ -129,7 +130,18 @@ export const I = {
   pause: (p) => <Svg {...p} fill="currentColor" d="M6.5 4h3.5v16H6.5zM14 4h3.5v16H14z" />,
   prev: (p) => <Svg {...p} fill="currentColor" d="M6 4h2v16H6zM20 4L9 12l11 8z" />,
   next: (p) => <Svg {...p} fill="currentColor" d="M16 4h2v16h-2zM4 4l11 8 -11 8z" />,
-  loopOne: (p) => (
+  repeat: (p) => (
+    <Svg
+      {...p}
+      d={[
+        "M4 10V8a2 2 0 0 1 2 -2h12",
+        "M20 14v2a2 2 0 0 1 -2 2H6",
+        "M17 4l3 3 -3 3",
+        "M7 14l-3 3 3 3",
+      ]}
+    />
+  ),
+  repeatOne: (p) => (
     <Svg
       {...p}
       d={[
@@ -263,6 +275,8 @@ export const I = {
   minimize: lucideIcon(Minimize),
   sliders: lucideIcon(SlidersHorizontal),
   lock: lucideIcon(Lock),
+  queue: lucideIcon(ListMusic),
+  disclosure: (p) => <Svg {...p} fill="currentColor" d="M9 6l8 6-8 6z" />,
 } as const satisfies Record<string, IconFC>;
 
 export type IconName = keyof typeof I;

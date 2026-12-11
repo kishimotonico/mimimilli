@@ -6,7 +6,7 @@ import { WorkPanePatchScope } from "../../src/features/library/ui/WorkPanePatchS
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiResponse, mockApi } from "../helpers/api";
 import {
-  buildResolvedPlaylist,
+  buildResolvedVariant,
   buildSettings,
   buildWork,
   buildWorkEditSnapshotOf,
@@ -16,10 +16,17 @@ import { createTestQueryClient } from "../helpers/render";
 import { providersWrapper } from "../helpers/render";
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+  usePlayWork: () => ({
+    playWork: vi.fn(),
+    resumeWork: vi.fn(),
+    playTrack: vi.fn(),
+    enqueueWorks: vi.fn(),
+    enqueueTrack: vi.fn(),
+    playFiles: vi.fn(),
+  }),
 }));
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile: vi.fn(), togglePlay: vi.fn() }),
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({ enqueue: vi.fn(), togglePlay: vi.fn() }),
 }));
 
 vi.mock(import("../../src/widgets/work-detail/ui/WorkTrackList"), () => ({
@@ -32,14 +39,14 @@ vi.mock("../../src/widgets/work-detail/ui/WorkStatusWarnings", () => ({
 const baseView = buildWorksView({ selectedWorkId: "work-a" });
 
 function makeWork(id: string): Work {
-  const playlist = buildResolvedPlaylist(1, ["track"]);
+  const variant = buildResolvedVariant(1, ["track"]);
   return buildWork({
     id,
     title: `作品 ${id}`,
     physicalPath: `/lib/${id}`,
     totalDurationSec: 60,
-    defaultPlaylistId: playlist.id,
-    playlists: [playlist],
+    defaultVariantId: variant.id,
+    variants: [variant],
   });
 }
 
@@ -53,7 +60,7 @@ function renderScopedDetail(workId: string) {
       key={workId}
       work={makeWork(workId)}
       view={baseView}
-      playingTrackIndex={null}
+      playingTrackId={null}
       onTagClick={vi.fn()}
       onOpenWorkPage={vi.fn()}
     />,
@@ -97,7 +104,7 @@ describe("WorkPanePatchScope", () => {
         key="work-b"
         work={makeWork("work-b")}
         view={baseView}
-        playingTrackIndex={null}
+        playingTrackId={null}
         onTagClick={vi.fn()}
         onOpenWorkPage={vi.fn()}
       />,

@@ -19,14 +19,14 @@ function metaWithSingleTrack(id: string, title: string, dlsite = emptyDlsiteStat
     formatVersion: 1,
     id,
     title,
-    playlists: [
+    variants: [
       {
         id: crypto.randomUUID(),
         name: "default",
         tracks: [{ id: crypto.randomUUID(), title: "track", file: "track.wav" }],
       },
     ],
-    defaultPlaylistId: null,
+    defaultVariantId: null,
     dlsite,
   };
 }

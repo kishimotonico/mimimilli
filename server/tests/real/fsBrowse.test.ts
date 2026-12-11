@@ -24,8 +24,8 @@ function sampleWork(id: string, physicalPath: string): WorkRecord {
     title: id,
     physicalPath,
     totalDurationSec: 1,
-    defaultPlaylistId: null,
-    playlists: [],
+    defaultVariantId: null,
+    variants: [],
   });
 }
 
@@ -115,14 +115,14 @@ test("ID重複の対象になっているメタファイルだけが一覧に出
     formatVersion: 1,
     id: "33333333-3333-4333-8333-333333333333",
     title: "single",
-    playlists: [
+    variants: [
       {
         id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         name: "default",
         tracks: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "t", file: "single.wav" }],
       },
     ],
-    defaultPlaylistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    defaultVariantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   };
   const place = (dir: string) => {
     mkdirSync(join(lib.root, dir), { recursive: true });
@@ -165,7 +165,7 @@ test("ネストした作品ルートではファイルを最も深い作品へ�
         id: nestedId,
         title: "ネストした作品",
         tags: [],
-        playlists: [
+        variants: [
           {
             id: "33333333-3333-4333-8333-333333333333",
             name: "default",
@@ -178,7 +178,7 @@ test("ネストした作品ルートではファイルを最も深い作品へ�
             ],
           },
         ],
-        defaultPlaylistId: "33333333-3333-4333-8333-333333333333",
+        defaultVariantId: "33333333-3333-4333-8333-333333333333",
       }),
     );
   });

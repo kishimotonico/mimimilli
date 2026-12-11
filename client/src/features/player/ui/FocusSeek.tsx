@@ -2,6 +2,7 @@
 // currentTime/duration を自前で購読し、親（FocusMode）を再レンダリングさせない
 // （docs/HANDOFF.md の高頻度atom購読設計）。
 
+import { memo } from "react";
 import { usePlaybackProgress } from "../model/usePlaybackProgress";
 import { useSeekDrag } from "./useSeekDrag";
 import { useABHandleDrag } from "./useABHandleDrag";
@@ -72,7 +73,7 @@ function ABHandle({ point, pct, trackRef, duration, time, onSetABPointAt }: ABHa
   );
 }
 
-export default function FocusSeek({ onSeek, abRepeat, onSetABPointAt }: FocusSeekProps) {
+export default memo(function FocusSeek({ onSeek, abRepeat, onSetABPointAt }: FocusSeekProps) {
   const { currentTime, duration, pct } = usePlaybackProgress();
   const seek = useSeekDrag({ duration, currentTime, onSeek });
   const hasDuration = duration !== null && duration > 0;
@@ -149,4 +150,4 @@ export default function FocusSeek({ onSeek, abRepeat, onSetABPointAt }: FocusSee
       </div>
     </div>
   );
-}
+});

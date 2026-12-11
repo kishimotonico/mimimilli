@@ -1,44 +1,46 @@
-import type { Work } from "@mimimilli/shared";
+import { selectDefaultVariant, type Work } from "@mimimilli/shared";
+import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
-import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
 import { computeResumeProgressRatio } from "../../../entities/work/resumeProgress";
 import { formatTime } from "../../../shared/lib/format";
 
 /** 作品ページと右ペインが共有する、再生まわりの導出値と操作。 */
 export function useWorkPlayback(
   work: Work,
-  playingTrackIndex: number | null,
+  playingTrackId: string | null,
   isPlaybackActive: boolean | undefined,
 ) {
-  const playlist = work.playlists.find((p) => p.id === work.defaultPlaylistId) ?? work.playlists[0];
-  const tracks = playlist?.tracks ?? [];
-  const resumePlaylist = work.resume
-    ? work.playlists.find((candidate) => candidate.id === work.resume?.playlistId)
+  const variant = selectDefaultVariant(work.variants, work.defaultVariantId);
+  const tracks = variant?.tracks ?? [];
+  const resumeVariant = work.resume
+    ? work.variants.find((candidate) => candidate.id === work.resume?.variantId)
     : null;
   const resumeTrack = work.resume
-    ? (resumePlaylist?.tracks.find((candidate) => candidate.id === work.resume?.trackId) ?? null)
+    ? (resumeVariant?.tracks.find((candidate) => candidate.id === work.resume?.trackId) ?? null)
     : null;
   const hasResume = work.resume !== null && work.resume.offsetSec > 0 && resumeTrack !== null;
-  // playingTrackIndexは呼び出し側で「表示中の作品と再生中の作品が一致するときだけ値を渡す」
-  // ガードがかかっている（一致しなければnull）ため、非nullはそのまま「この作品がロード中」を意味する。
-  // isPlaybackActiveはそのガードが無いのでisLoadedと組み合わせて初めて「この作品が実際に再生中」になる。
-  const isLoaded = playingTrackIndex !== null;
-  const { togglePlay } = usePlayerActions();
-  const { playWork, resumeWork } = usePlayWork();
+  // playingTrackId は呼び出し側で「表示中の作品と再生中の作品が一致するときだけ値を渡す」
+  // ガードがかかっている（一致しなければ null）ため、非 null はそのまま「この作品がロード中」を意味する。
+  const isLoaded = playingTrackId !== null;
+  const { togglePlay } = usePlaybackService();
+  const { playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack } = usePlayWork();
 
   return {
     tracks,
     isPlayable: work.status === "ok",
     hasResume,
     resumeTime: formatTime(work.resume?.offsetSec ?? 0) ?? "0:00",
-    resumeTrackId: playlist?.id === work.resume?.playlistId ? (work.resume?.trackId ?? null) : null,
+    resumeTrackId: variant?.id === work.resume?.variantId ? (work.resume?.trackId ?? null) : null,
     resumeOffsetSec: work.resume?.offsetSec ?? 0,
     resumeProgressRatio: hasResume ? computeResumeProgressRatio(work) : null,
     isLoaded,
     isPlaying: isLoaded && Boolean(isPlaybackActive),
     togglePlay,
-    resume: () => resumeWork(work),
-    play: (trackIndex: number) => playWork(work, trackIndex),
+    resume: () => void resumeWork(work),
+    playFromStart: () => void playWork(work),
+    playTrack: (trackId: string) => void playTrack(work, trackId),
+    enqueueWork: (at: "next" | "end") => void enqueueWorks([work], at),
+    enqueueTrack: (trackId: string, at: "next" | "end") => void enqueueTrack(work.id, trackId, at),
   };
 }
 

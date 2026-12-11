@@ -1,5 +1,9 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { buildWorkListItem } from "../helpers/builders";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { buildWork } from "../helpers/builders";
+import { createTestQueryClient } from "../helpers/render";
+import { playingTrack as playingTrackFixture } from "./fixtures/playerCore";
+import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FocusMode from "../../src/features/player/ui/FocusMode";
@@ -9,48 +13,47 @@ import { seedRoute } from "../helpers/route";
 
 const playerActions = {
   togglePlay: vi.fn(),
-  nextTrack: vi.fn(),
-  prevTrack: vi.fn(),
+  next: vi.fn(),
+  previous: vi.fn(),
   seek: vi.fn(),
   seekRelative: vi.fn(),
   setVolume: vi.fn(),
-  setLoop: vi.fn(),
+  setRepeat: vi.fn(),
   setChannelSwap: vi.fn(),
-  setTrackIndex: vi.fn(),
-  setABPoint: vi.fn(),
-  setABPointAt: vi.fn(),
-  clearABRepeat: vi.fn(),
+  setAbPoint: vi.fn(),
+  clearAb: vi.fn(),
 };
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => playerActions,
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => playerActions,
 }));
+
+function playingTrack(n: number) {
+  return playingTrackFixture("work-1", n, { workTitle: "Work 1" });
+}
 
 function baseCoreState() {
   return {
     ...PLAYER_CORE_INITIAL,
-    currentTrackIndex: 0,
-    currentWork: buildWorkListItem({
-      id: "work-1",
-      title: "Work 1",
-      totalDurationSec: 120,
-      trackCount: 2,
-    }),
-    tracks: [
-      { id: "track-1", title: "Track 1", file: "audio/track-1.wav" },
-      { id: "track-2", title: "Track 2", file: "audio/track-2.wav" },
-    ],
+    currentTrack: playingTrack(1),
   };
 }
 
 function renderFocusMode() {
   const store = createStore();
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(
+    WORK_QUERY_KEYS.detail("work-1"),
+    buildWork({ id: "work-1", title: "Work 1" }),
+  );
   store.set(playerCoreAtom, baseCoreState());
   seedRoute(store, (route) => ({ ...route, layer: { kind: "focus" } }));
   const { container } = render(
-    <JotaiProvider store={store}>
-      <FocusMode />
-    </JotaiProvider>,
+    <QueryClientProvider client={queryClient}>
+      <JotaiProvider store={store}>
+        <FocusMode />
+      </JotaiProvider>
+    </QueryClientProvider>,
   );
   const miniControls = container.querySelector(".mle-focus__minicontrols");
   if (!(miniControls instanceof HTMLElement)) throw new Error("mini controls not found");
@@ -109,7 +112,7 @@ describe("集中モードのミニコントロールのidleフェード", () => 
     expect(toggle).toHaveClass("is-idle");
 
     act(() => {
-      store.set(playerCoreAtom, { ...baseCoreState(), currentTrackIndex: 1 });
+      store.set(playerCoreAtom, { ...baseCoreState(), currentTrack: playingTrack(2) });
     });
 
     // 出るボタン・タイトルはトラック切替で再表示されるが、ミニコントロールは対象外。

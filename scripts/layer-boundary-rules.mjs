@@ -50,6 +50,18 @@ export const TEST_ONLY_IMPORT_RESTRICTIONS = [
   { group: ["@mimimilli/shared/testing"], message: TEST_ONLY_IMPORT_MESSAGE },
 ];
 
+const APP_ONLY_IMPORT_MESSAGE =
+  "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す";
+
+/** app 層以外の client の層で守る */
+export const APP_ONLY_IMPORT_RESTRICTIONS = [
+  {
+    group: ["**/PlaybackServiceProvider"],
+    importNamePattern: "^usePlaybackLifecycle$",
+    message: APP_ONLY_IMPORT_MESSAGE,
+  },
+];
+
 const TOOLTIP_FOLDER_GLOB = "**/client/src/shared/ui/tooltip/**";
 
 export const SLICE_SIBLING_MESSAGE = (layer, from, to) =>
@@ -158,6 +170,7 @@ export function buildOxlintLayerOverrides(slices) {
           ...patterns,
           ...TOOLTIP_IMPORT_RESTRICTIONS,
           ...TEST_ONLY_IMPORT_RESTRICTIONS,
+          ...APP_ONLY_IMPORT_RESTRICTIONS,
         ]),
       },
     });
@@ -169,6 +182,7 @@ export function buildOxlintLayerOverrides(slices) {
           "no-restricted-imports": oxlintRestricted([
             ...patterns,
             ...TEST_ONLY_IMPORT_RESTRICTIONS,
+            ...APP_ONLY_IMPORT_RESTRICTIONS,
           ]),
         },
       });
@@ -192,6 +206,7 @@ export function buildOxlintLayerOverrides(slices) {
           })),
         ...TOOLTIP_IMPORT_RESTRICTIONS,
         ...TEST_ONLY_IMPORT_RESTRICTIONS,
+        ...APP_ONLY_IMPORT_RESTRICTIONS,
       ];
       overrides.push({
         files: [`**/client/src/${layer}/${from}/**`],

@@ -1,27 +1,36 @@
-// 右下ポップアップの中身。日常操作（音量・トラック移動・ループ・再生速度）を並べ、
+// 右下ポップアップの中身。日常操作（音量・トラック移動・リピート・再生速度）を並べ、
 // A-B リピートと左右の入れ替えは操作行の左端の「再生オプション」メニューにまとめる。
 
 import { useState } from "react";
+import type { NowPlaying } from "../../../entities/player/model/nowPlaying";
 import type { PlayerState } from "../model/usePlayerState";
 import PopupSeek from "./PopupSeek";
 import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import PlaybackArtwork from "./PlaybackArtwork";
 import PlaybackRatePicker from "./PlaybackRatePicker";
 import PlaybackOptionsMenu from "./PlaybackOptionsMenu";
+import QueueToggleButton from "./queue/QueueToggleButton";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";
 import IconButton from "../../../shared/ui/IconButton";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
-import { PLAYER_CONTROL_TEXT, togglePlayText } from "./playerControlText";
+import {
+  nextRepeatMode,
+  PLAYER_CONTROL_TEXT,
+  repeatText,
+  togglePlayText,
+} from "./playerControlText";
+import type { RepeatMode } from "../../../entities/player/model/queue";
 
 interface PopupContentProps {
   state: PlayerState;
+  now: NowPlaying | null;
   onTogglePlay: () => void;
   onSeek: (t: number) => void;
   onSeekRelative: (deltaSec: number) => void;
   onSetVolume: (v: number) => void;
-  onSetLoop: (l: boolean) => void;
+  onSetRepeat: (repeat: RepeatMode) => void;
   onSetChannelSwap: (enabled: boolean) => void;
   onSetABPoint: (point: "a" | "b") => void;
   onClearABRepeat: () => void;
@@ -37,11 +46,12 @@ interface PopupContentProps {
 
 export default function PopupContent({
   state,
+  now,
   onTogglePlay,
   onSeek,
   onSeekRelative,
   onSetVolume,
-  onSetLoop,
+  onSetRepeat,
   onSetChannelSwap,
   onSetABPoint,
   onClearABRepeat,
@@ -54,39 +64,26 @@ export default function PopupContent({
   onRetryError,
   onDismissError,
 }: PopupContentProps) {
-  const {
-    currentWork,
-    isFilePlayback,
-    isPlaying,
-    tracks,
-    currentTrackIndex,
-    volume,
-    loop,
-    playbackRate,
-    playbackError,
-    abRepeat,
-    channelSwap,
-  } = state;
-  const hasWorkPage = !isFilePlayback && currentWork !== null;
-  const track = tracks[currentTrackIndex] ?? null;
-  const isFirstTrack = currentTrackIndex <= 0;
-  const isLastTrack = currentTrackIndex >= tracks.length - 1;
+  const { isPlaying, volume, repeat, playbackRate, playbackError, abRepeat, channelSwap } = state;
+  const workPageTitle = now?.kind === "track" ? now.workTitle : null;
   // 速度メニューが開いている間はカバー右側の±10秒ボタンと縦位置が重なるため隠す
   const [rateMenuOpen, setRateMenuOpen] = useState(false);
 
   const { prev, next, seekBackward, seekForward } = PLAYER_CONTROL_TEXT;
-  const loopText = PLAYER_CONTROL_TEXT.loop;
+  const repeatLabel = repeatText(repeat);
+  const RepeatIcon = repeat === "track" ? I.repeatOne : I.repeat;
   const playText = togglePlayText(isPlaying);
 
   return (
     <>
       <div className="mle-popup__head">
-        {hasWorkPage ? (
+        {workPageTitle !== null ? (
           <IconButton size="sm" icon={I.arrowUR} label="作品ページ" onClick={onOpenWorkPage} />
         ) : (
           <div />
         )}
         <div className="mle-popup__head-actions">
+          <QueueToggleButton surface="popup" />
           <IconButton size="sm" icon={I.chevD} label="バー" onClick={onFold} />
           <IconButton
             size="sm"
@@ -100,9 +97,9 @@ export default function PopupContent({
 
       <div className="mle-popup__cover-wrap">
         <div className="mle-popup__cover">
-          {(currentWork || isFilePlayback) && (
+          {now && (
             <PlaybackArtwork
-              state={state}
+              now={now}
               size={308}
               radius={8}
               fit="fill"
@@ -144,8 +141,8 @@ export default function PopupContent({
       </div>
 
       <div className="mle-popup__meta">
-        <div className="mle-popup__track" title={track?.title ?? ""}>
-          {track?.title ?? "—"}
+        <div className="mle-popup__track" title={now?.trackTitle ?? ""}>
+          {now?.trackTitle ?? "—"}
         </div>
         {playbackError ? (
           <PlaybackErrorNotice
@@ -154,17 +151,17 @@ export default function PopupContent({
             onRetry={onRetryError}
             onDismiss={onDismissError}
           />
-        ) : hasWorkPage ? (
+        ) : workPageTitle !== null ? (
           <button
             type="button"
             className="mle-popup__work mle-worklink"
-            title={currentWork.title}
+            title={workPageTitle}
             onClick={onOpenWorkPage}
           >
-            {currentWork.title}
+            {workPageTitle}
           </button>
         ) : (
-          <div className="mle-popup__work">{isFilePlayback ? "ファイル" : ""}</div>
+          <div className="mle-popup__work">{now?.workTitle ?? ""}</div>
         )}
       </div>
 
@@ -182,7 +179,6 @@ export default function PopupContent({
           <button
             className="mle-popup__tbtn"
             aria-label={prev.text}
-            disabled={isFirstTrack}
             data-player-control
             onClick={onPrev}
           >
@@ -203,22 +199,21 @@ export default function PopupContent({
           <button
             className="mle-popup__tbtn"
             aria-label={next.text}
-            disabled={isLastTrack}
+            disabled={!now?.canNext}
             data-player-control
             onClick={onNext}
           >
             <I.next size={16} />
           </button>
         </WithTooltip>
-        <WithTooltip content={loopText.text}>
+        <WithTooltip content={repeatLabel.text}>
           <button
-            className={`mle-popup__tbtn ${loop ? "is-on" : ""}`}
-            aria-label={loopText.text}
-            aria-pressed={loop}
+            className={`mle-popup__tbtn ${repeat !== "off" ? "is-on" : ""}`}
+            aria-label={repeatLabel.text}
             data-player-control
-            onClick={() => onSetLoop(!loop)}
+            onClick={() => onSetRepeat(nextRepeatMode(repeat))}
           >
-            <I.loopOne size={15} />
+            <RepeatIcon size={15} />
           </button>
         </WithTooltip>
       </div>

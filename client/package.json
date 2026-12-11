@@ -23,6 +23,7 @@
     "@mimimilli/shared": "workspace:*",
     "@tanstack/react-query": "^5.100.14",
     "@tanstack/react-virtual": "^3.14.7",
+    "@zag-js/dismissable": "1.49.0",
     "clsx": "^2.1.1",
     "jotai": "^2.20.0",
     "lucide-react": "^1.26.0",

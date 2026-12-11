@@ -1,7 +1,7 @@
 import { EMPTY_QUERY } from "@mimimilli/shared";
 import { queryOf } from "../helpers/queries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import userEvent from "@testing-library/user-event";
 import { CancelledError } from "@tanstack/react-query";
@@ -27,6 +27,7 @@ import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "
 const toastError = vi.hoisted(() => vi.fn());
 const onUnregister = vi.hoisted(() => vi.fn());
 const mobile = vi.hoisted(() => ({ value: false }));
+const enqueueWorks = vi.hoisted(() => vi.fn());
 
 vi.mock("../../src/shared/ui/useMediaQuery", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -38,7 +39,14 @@ vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => 
 }));
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+  usePlayWork: () => ({
+    playWork: vi.fn(),
+    resumeWork: vi.fn(),
+    playTrack: vi.fn(),
+    enqueueWorks,
+    enqueueTrack: vi.fn(),
+    playFiles: vi.fn(),
+  }),
 }));
 vi.mock("../../src/shared/ui/useToast", () => ({
   useToast: () => ({ show: vi.fn(), error: toastError, dismiss: vi.fn() }),
@@ -136,6 +144,30 @@ describe("作品リストの複数選択", () => {
     expect(selectedWorkId()).toBe("w1");
     expect(selectedIds()).toEqual(["w1"]);
     expect(row(1)).not.toHaveClass("is-focused");
+  });
+
+  it("右クリックの「キューに追加」は、選んだ順ではなく一覧の並びで渡す", async () => {
+    await renderList({
+      data: { ids: allIds, bookmarkedIds: [] },
+      fetchAll: vi.fn(),
+    });
+    const user = userEvent.setup();
+
+    await user.click(row(5));
+    await user.keyboard("{Control>}");
+    await user.click(row(2));
+    await user.keyboard("{/Control}");
+    fireEvent.contextMenu(row(2));
+    await user.hover(await screen.findByRole("menuitem", { name: "キューに追加" }));
+    await user.click(await screen.findByRole("menuitem", { name: "次に再生" }));
+
+    expect(enqueueWorks).toHaveBeenCalledExactlyOnceWith(
+      [
+        { id: "w2", status: "ok" },
+        { id: "w5", status: "ok" },
+      ],
+      "next",
+    );
   });
 
   it("2件以上から1件に減るときの ?work= は履歴を積まず置き換える。普通のクリックは今のまま", async () => {

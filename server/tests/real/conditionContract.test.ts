@@ -142,16 +142,16 @@ function summary(index: number): WorkSummary {
 function fullWork(item: WorkSummary): WorkRecord {
   const { trackCount, ...rest } = item;
   const { coverKind, coverImage } = coverFieldsFromCover(item.cover);
-  const playlistId = crypto.randomUUID();
+  const variantId = crypto.randomUUID();
   return {
     ...rest,
     coverKind,
     coverImage,
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     createdAt: item.addedAt,
-    playlists: [
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: Array.from({ length: trackCount }, (_, index) => ({
           id: crypto.randomUUID(),

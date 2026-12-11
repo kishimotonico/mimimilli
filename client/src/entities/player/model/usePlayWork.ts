@@ -1,54 +1,100 @@
 import { useCallback, useMemo } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import type { Work, WorkListItem } from "@mimimilli/shared";
-import { prepareWorkPlayback } from "../../work/api";
-import { updateCachesAfterPlaybackPrepared } from "../../work/model/workCacheUpdates";
+import type { Work } from "@mimimilli/shared";
+import { isRootReconfiguringError } from "../../settings/apiErrorHelpers";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
 import { useToast } from "../../../shared/ui/useToast";
-import { usePlayerRuntimeContext } from "./PlayerRuntimeProvider";
-import { usePlayerActions } from "./usePlayerActions";
-import { requestWorkPlayback } from "./workPlaybackRequest";
+import type { InsertAt } from "./playbackIO";
+import { usePlaybackService } from "./PlaybackServiceProvider";
+import type { WorkStart } from "./queue";
+import {
+  NothingEnqueuedError,
+  playFilesRequest,
+  skippedMessage,
+  type PlaybackFile,
+  startWorkAt,
+  type QueueRequest,
+} from "./queueRequest";
 
-/** 作品の再生開始。準備・鮮度確認・失敗時のトーストは、通常再生も続きから再生も共通。 */
+export interface PlayableWork {
+  id: string;
+  status: Work["status"];
+}
+
+/** 画面からキューへ入れる入口。どれも service.enqueue を通し、失敗したらトーストで知らせる */
 export function usePlayWork() {
-  const { controller } = usePlayerRuntimeContext();
-  const player = usePlayerActions();
-  const queryClient = useQueryClient();
+  const service = usePlaybackService();
   const toast = useToast();
 
-  const request = useCallback(
-    (work: { id: string; status: Work["status"] }, start: (prepared: Work) => void) =>
-      requestWorkPlayback(
-        {
-          guard: controller.playRequests,
-          prepare: prepareWorkPlayback,
-          updateCaches: (prepared) => updateCachesAfterPlaybackPrepared(queryClient, prepared),
-          onError: (err) => toast.error(apiErrorMessage(err, "作品の再生に失敗しました")),
+  const enqueue = useCallback(
+    (request: QueueRequest) =>
+      service.enqueue(request).then(
+        ({ skipped }) => {
+          if (skipped > 0) toast.error(skippedMessage(skipped));
         },
-        work,
-        start,
+        (error: unknown) => {
+          if (isRootReconfiguringError(error)) return;
+          if (error instanceof NothingEnqueuedError) {
+            toast.error(skippedMessage(error.skipped));
+            return;
+          }
+          const fallback =
+            request.place.kind === "replace"
+              ? "作品の再生に失敗しました"
+              : "キューへの追加に失敗しました";
+          toast.error(apiErrorMessage(error, fallback));
+        },
       ),
-    [controller, queryClient, toast],
+    [service, toast],
   );
 
+  const playWorkFrom = useCallback(
+    async (work: PlayableWork, from: WorkStart) => {
+      if (work.status !== "ok") return;
+      await enqueue({
+        items: [{ kind: "work", workId: work.id }],
+        place: { kind: "replace", start: startWorkAt(0, from) },
+      });
+    },
+    [enqueue],
+  );
   const playWork = useCallback(
-    (work: WorkListItem | Work, trackIndex: number) =>
-      request(work, (prepared) => {
-        const playlist =
-          prepared.playlists.find((p) => p.id === prepared.defaultPlaylistId) ??
-          prepared.playlists[0];
-        const tracks = playlist?.tracks ?? [];
-        if (playlist && tracks.length > 0) {
-          player.play(work, tracks, Math.min(trackIndex, tracks.length - 1), playlist.id);
-        }
-      }),
-    [request, player],
+    (work: PlayableWork) => playWorkFrom(work, { kind: "head" }),
+    [playWorkFrom],
   );
-
   const resumeWork = useCallback(
-    (work: Work) => request(work, (prepared) => player.playWithResume(prepared)),
-    [request, player],
+    (work: PlayableWork) => playWorkFrom(work, { kind: "resume" }),
+    [playWorkFrom],
+  );
+  /** 作品ページのトラック行。今のまとまりにあればそこへ移り、無ければ作品まるごとで置き換える */
+  const playTrack = useCallback(
+    (work: PlayableWork, trackId: string) => playWorkFrom(work, { kind: "track", trackId }),
+    [playWorkFrom],
+  );
+  const enqueueWorks = useCallback(
+    async (works: readonly PlayableWork[], at: InsertAt) => {
+      if (works.length === 0) return;
+      await enqueue({
+        items: works.map((work) => ({ kind: "work", workId: work.id })),
+        place: { kind: "insert", at },
+      });
+    },
+    [enqueue],
+  );
+  const enqueueTrack = useCallback(
+    (workId: string, trackId: string, at: InsertAt) =>
+      enqueue({ items: [{ kind: "track", workId, trackId }], place: { kind: "insert", at } }),
+    [enqueue],
   );
 
-  return useMemo(() => ({ playWork, resumeWork }), [playWork, resumeWork]);
+  /** Files のファイル列でキューを置き換え、startIndex のファイルから鳴らす */
+  const playFiles = useCallback(
+    (files: readonly PlaybackFile[], startIndex: number) =>
+      enqueue(playFilesRequest(files, startIndex)),
+    [enqueue],
+  );
+
+  return useMemo(
+    () => ({ playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack, playFiles }),
+    [playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack, playFiles],
+  );
 }

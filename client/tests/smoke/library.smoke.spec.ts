@@ -438,7 +438,7 @@ test("作品ページから登録解除すると、ライブラリへ戻って�
   await page.locator(".mle-prv").getByRole("button", { name: "作品ページ", exact: true }).click();
   await expect(page).toHaveURL(/\/work\//);
 
-  await page.locator(".mle-wp").getByRole("button", { name: "その他" }).click();
+  await page.locator(".mle-wp").getByRole("button", { name: "その他", exact: true }).click();
   await page.getByRole("menu").getByRole("menuitem", { name: "登録解除" }).click();
   await page
     .getByRole("alertdialog", { name: "登録解除" })
@@ -457,12 +457,12 @@ test("詳細パネル: 再開ボタンが正しいアクセシブル名で表示
   await openApp(page);
 
   const work = (await (await page.request.get("/api/works/RJ501001")).json()) as {
-    defaultPlaylistId: string;
-    playlists: Array<{ id: string; tracks: Array<{ id: string }> }>;
+    defaultVariantId: string;
+    variants: Array<{ id: string; tracks: Array<{ id: string }> }>;
   };
-  const playlist = work.playlists.find((candidate) => candidate.id === work.defaultPlaylistId)!;
+  const variant = work.variants.find((candidate) => candidate.id === work.defaultVariantId)!;
   const resumeResponse = await page.request.post("/api/works/RJ501001/resume", {
-    data: { playlistId: playlist.id, trackId: playlist.tracks[2]!.id, offsetSec: 201 },
+    data: { variantId: variant.id, trackId: variant.tracks[2]!.id, offsetSec: 201 },
   });
   expect(resumeResponse.ok()).toBe(true);
 
@@ -535,12 +535,12 @@ test("作品ページ: …メニューから再生履歴を消し、元に戻せ
   await openApp(page);
 
   const work = (await (await page.request.get("/api/works/RJ501001")).json()) as {
-    defaultPlaylistId: string;
-    playlists: Array<{ id: string; tracks: Array<{ id: string }> }>;
+    defaultVariantId: string;
+    variants: Array<{ id: string; tracks: Array<{ id: string }> }>;
   };
-  const playlist = work.playlists.find((candidate) => candidate.id === work.defaultPlaylistId)!;
+  const variant = work.variants.find((candidate) => candidate.id === work.defaultVariantId)!;
   const resumeResponse = await page.request.post("/api/works/RJ501001/resume", {
-    data: { playlistId: playlist.id, trackId: playlist.tracks[2]!.id, offsetSec: 201 },
+    data: { variantId: variant.id, trackId: variant.tracks[2]!.id, offsetSec: 201 },
   });
   expect(resumeResponse.ok()).toBe(true);
 
@@ -550,7 +550,7 @@ test("作品ページ: …メニューから再生履歴を消し、元に戻せ
   await expect(page.getByRole("button", { name: "続きから再生" })).toBeVisible();
   await expect(page.getByText("再開 3:21", { exact: true })).toBeVisible();
 
-  await page.locator(".mle-wp").getByRole("button", { name: "その他" }).click();
+  await page.locator(".mle-wp").getByRole("button", { name: "その他", exact: true }).click();
   await page.getByRole("menuitem", { name: "再生履歴を消す" }).click();
 
   await expect(page.getByText("再生履歴を消しました")).toBeVisible();
@@ -561,7 +561,7 @@ test("作品ページ: …メニューから再生履歴を消し、元に戻せ
     page.locator(".mle-prv__info .mle-prv__fld", { hasText: "最後に再生" }),
   ).toContainText("—");
 
-  await page.locator(".mle-wp").getByRole("button", { name: "その他" }).click();
+  await page.locator(".mle-wp").getByRole("button", { name: "その他", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "再生履歴を消す" })).toBeDisabled();
   await page.keyboard.press("Escape");
 
@@ -599,7 +599,7 @@ test("作品ページ: 広い幅はトラックと情報が横並び、狭い幅
 
   await page.getByRole("button", { name: "ファイルで開く" }).hover();
   await expect(page.getByRole("tooltip")).toContainText("RJ501001");
-  await page.locator(".mle-wp").getByRole("button", { name: "その他" }).click();
+  await page.locator(".mle-wp").getByRole("button", { name: "その他", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["再生履歴を消す", "登録解除"]);
   await page.keyboard.press("Escape");
 

@@ -8,7 +8,7 @@ import {
   workSourcePatchSchema,
 } from "@mimimilli/shared";
 
-const PLAYLIST_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const VARIANT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TRACK_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 function validMeta() {
@@ -16,14 +16,14 @@ function validMeta() {
     formatVersion: 1 as const,
     id: "11111111-1111-4111-8111-111111111111",
     title: "作品",
-    playlists: [
+    variants: [
       {
-        id: PLAYLIST_ID,
+        id: VARIANT_ID,
         name: "default",
         tracks: [{ id: TRACK_ID, title: "本編", file: "track.wav", start: 1, end: 2 }],
       },
     ],
-    defaultPlaylistId: PLAYLIST_ID,
+    defaultVariantId: VARIANT_ID,
   };
 }
 
@@ -38,10 +38,10 @@ test("Track区間は有限値かつend > startである", () => {
   );
 });
 
-test("Playlist ID・Track IDとdefaultPlaylistIdの不変条件を検証する", () => {
+test("Variant ID・Track IDとdefaultVariantIdの不変条件を検証する", () => {
   const duplicate = validMeta();
-  duplicate.playlists.push({
-    id: PLAYLIST_ID,
+  duplicate.variants.push({
+    id: VARIANT_ID,
     name: "default",
     tracks: [{ id: TRACK_ID, title: "重複", file: "other.wav", start: 0, end: 1 }],
   });
@@ -49,14 +49,14 @@ test("Playlist ID・Track IDとdefaultPlaylistIdの不変条件を検証する",
   assert.equal(result.success, false);
   if (!result.success) {
     const paths = result.error.issues.map((issue) => issue.path.join("."));
-    assert.ok(paths.includes("playlists.1.id"));
-    assert.ok(paths.includes("playlists.1.tracks.0.id"));
+    assert.ok(paths.includes("variants.1.id"));
+    assert.ok(paths.includes("variants.1.tracks.0.id"));
   }
 
   assert.equal(
     metaFileSchema.safeParse({
       ...validMeta(),
-      defaultPlaylistId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      defaultVariantId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     }).success,
     false,
   );
@@ -139,9 +139,9 @@ test("metaFileSchema.dlsite.appliedTags は正規化されていないタグを�
   assert.equal(metaFileSchema.safeParse(withBadAppliedTags).success, false);
 });
 
-test("同名Playlistは異なるIDなら許容する", () => {
+test("同名Variantは異なるIDなら許容する", () => {
   const meta = validMeta();
-  meta.playlists.push({
+  meta.variants.push({
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     name: "default",
     tracks: [

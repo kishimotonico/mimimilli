@@ -73,6 +73,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -133,6 +138,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -191,6 +201,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -249,6 +264,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -307,6 +327,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -442,6 +467,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -577,6 +607,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -712,6 +747,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -847,6 +887,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -982,6 +1027,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1117,6 +1167,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1252,6 +1307,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1387,6 +1447,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1522,6 +1587,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }
@@ -1657,6 +1727,11 @@
               {
                 "group": ["@mimimilli/shared/testing"],
                 "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
+              },
+              {
+                "group": ["**/PlaybackServiceProvider"],
+                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
+                "importNamePattern": "^usePlaybackLifecycle$"
               }
             ]
           }

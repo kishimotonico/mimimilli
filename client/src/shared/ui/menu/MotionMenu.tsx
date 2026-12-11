@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   type HTMLAttributes,
@@ -20,7 +21,9 @@ import {
   findLayerTrigger,
   isInsideMenuContent,
   layerContainer,
+  MENU_CONTENT_SELECTOR,
   MENU_TRIGGER_SELECTOR,
+  openLayers,
   registerContextMenuReturnTarget,
 } from "../layer/layerDom";
 import { layerPositioning } from "../layer/layerPositioning";
@@ -30,7 +33,8 @@ import { useCloseOnAnchorScroll } from "../layer/useCloseOnAnchorScroll";
 import { useCloseOnParentExit } from "../layer/useCloseOnParentExit";
 import { usePresenceLifetime } from "../layer/usePresenceLifetime";
 import { useMotionVariants } from "../useMotionVariants";
-import { menuPanelClass } from "./menuStyles";
+import { I } from "../Icon";
+import { MENU_LABEL_CLASS, menuItemClass, menuPanelClass } from "./menuStyles";
 
 interface MotionMenuProps extends UseMenuProps {
   /** ラジオを持つメニューの現在値。キーボードで開いたとき、先頭ではなくこの項目をハイライトする */
@@ -324,6 +328,65 @@ export function MotionContextMenu({
       {cloneElement(children, merged)}
       <MotionMenuRoot handle={handle}>{popup}</MotionMenuRoot>
     </>
+  );
+}
+
+/**
+ * サブメニューの Esc。Ark UI は Esc でルートまで閉じるので、操作できるメニューが2つ以上開いているときは
+ * window の capture 段で受け、最前面のメニューへ ArrowLeft を送って1段だけ閉じる（ADR-0043）
+ */
+function useSubmenuEscape() {
+  useEffect(() => {
+    // インスタンスごとに別の関数を登録し、1つのアンマウントでほかが外れないようにする。
+    // stopImmediatePropagation で、同時にマウントされた別のインスタンスが2度処理しない
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || isComposingKey(event)) return;
+      const menus = openLayers().filter((el) => el.matches(MENU_CONTENT_SELECTOR));
+      const front = menus[menus.length - 1];
+      if (menus.length < 2 || !front) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      front.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+      );
+    };
+    window.addEventListener("keydown", onEscape, true);
+    return () => window.removeEventListener("keydown", onEscape, true);
+  }, []);
+}
+
+/** 親のメニューの中身（MenuPopup の children）に置く、右へ開くサブメニュー */
+export function MotionSubMenu({
+  label,
+  disabled = false,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  if (disabled) {
+    return (
+      <Menu.Item value={`sub-${label}`} valueText={label} disabled className={menuItemClass()}>
+        <span className={MENU_LABEL_CLASS}>{label}</span>
+        <I.chev size={13} className="shrink-0" />
+      </Menu.Item>
+    );
+  }
+  return <EnabledSubMenu label={label}>{children}</EnabledSubMenu>;
+}
+
+function EnabledSubMenu({ label, children }: { label: string; children: ReactNode }) {
+  useSubmenuEscape();
+  const menu = useMotionMenu({ positioning: { placement: "right-start", gutter: 2 } });
+  return (
+    <MotionMenuRoot handle={menu}>
+      <Menu.TriggerItem className={menuItemClass()}>
+        <span className={MENU_LABEL_CLASS}>{label}</span>
+        <I.chev size={13} className="shrink-0 text-ink-3" />
+      </Menu.TriggerItem>
+      <MenuPopup aria-label={label}>{children}</MenuPopup>
+    </MotionMenuRoot>
   );
 }
 

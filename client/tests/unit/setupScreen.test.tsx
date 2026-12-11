@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import App from "../../src/app/App";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
 import NavigationHistorySync from "../../src/features/navigation/ui/NavigationHistorySync";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { TestPlaybackProvider } from "../helpers/playbackService";
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiError, apiNoContent, mockApi, type ApiMock } from "../helpers/api";
 import { buildSettings } from "../helpers/builders";
@@ -29,7 +29,7 @@ function renderSetupApp() {
         JotaiProvider,
         null,
         createElement(
-          PlayerRuntimeProvider,
+          TestPlaybackProvider,
           null,
           createElement(NavigationHistorySync),
           createElement(ScanRuntime),

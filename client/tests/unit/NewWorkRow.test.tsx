@@ -20,6 +20,7 @@ const work: WorkListItem = {
   trackCount: 3,
   bookmarked: false,
   lastPlayedAt: null,
+  lastCompletedAt: null,
   circleName: null,
   relativePath: "a/b" as WorkspacePath,
   dlsite: { rjCode: null, status: "none" },

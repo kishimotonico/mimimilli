@@ -45,14 +45,14 @@ function writeWork(root: string, folder: string, id: string, title: string): voi
       formatVersion: 1,
       id,
       title,
-      playlists: [
+      variants: [
         {
           id: crypto.randomUUID(),
           name: "default",
           tracks: [{ id: crypto.randomUUID(), title: "t", file: "track.wav" }],
         },
       ],
-      defaultPlaylistId: null,
+      defaultVariantId: null,
     }),
   );
 }

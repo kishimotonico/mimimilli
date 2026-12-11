@@ -14,7 +14,8 @@ import { buildFolderAudioQueue } from "../model/filePlayback";
 import { EmptyPreview, FileLoadErrorPreview, MissingSelectionPreview } from "./FilePreviewStates";
 import { FilePreviewMediaSlot } from "./FilePreviewMedia";
 import FilePreviewWorkActions from "./FilePreviewWorkActions";
-import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
+import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
+import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import {
   classifyFile,
   isWorkFolder,
@@ -25,7 +26,8 @@ import {
 } from "../model/types";
 
 export default function FilePreview() {
-  const { playFile, togglePlay } = usePlayerActions();
+  const playback = usePlaybackService();
+  const { playFiles } = usePlayWork();
   const root = useRootFolder();
   const browse = useFilesBrowse(root);
   const matchPlaying = useFilesPlayingMatcher();
@@ -66,9 +68,8 @@ export default function FilePreview() {
   const isPlayingEntry = entry != null && matchPlaying(entry);
   const playEntry = (target: FsEntry, entries: readonly FsEntry[]) => {
     if (classifyFile(target) !== "audio") return;
-    const { tracks, trackIndex } = buildFolderAudioQueue(entries, target);
-    if (tracks.length === 0) return;
-    playFile(tracks, trackIndex);
+    const { files, startIndex } = buildFolderAudioQueue(entries, target);
+    void playFiles(files, startIndex);
   };
 
   // 再生中エントリを押し直すと先頭から掛け直されてしまうため、
@@ -79,7 +80,9 @@ export default function FilePreview() {
       <Button
         variant="primary"
         icon={isLoadedEntry ? (isPlaybackActive ? I.pause : I.play) : I.play}
-        onClick={() => (isLoadedEntry ? togglePlay() : playEntry(entry!, playbackSourceEntries))}
+        onClick={() =>
+          isLoadedEntry ? playback.togglePlay() : playEntry(entry!, playbackSourceEntries)
+        }
       >
         {isLoadedEntry ? (isPlaybackActive ? "一時停止" : "再開") : "このファイルを再生"}
       </Button>

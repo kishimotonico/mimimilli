@@ -2,12 +2,12 @@ import { useEffect, useCallback } from "react";
 import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { hasDialogLayer, LAYER_CONTENT_SELECTOR } from "../../../shared/ui/layer/layerDom";
+import { isTypingTarget } from "./shortcutTarget";
 
-/** ネイティブ操作を優先し、常に（全キー）グローバルショートカットの対象から外す要素。 */
-const SHORTCUT_EXEMPT_SELECTOR =
-  'input, textarea, [contenteditable], [role="menu"], [role="listbox"], button, a';
+/** 入力欄・リスト（isTypingTarget）に加えて、Space・矢印でネイティブに動く要素 */
+const NATIVE_ACTIVATION_SELECTOR = "button, a";
 
-/** 再生/一時停止・前後トラック・±10秒・ループ・速度・音量トリガーなど、常設プレイヤーの
+/** 再生/一時停止・前後トラック・±10秒・リピート・速度・音量トリガーなど、常設プレイヤーの
  *  操作ボタン。Space はここにフォーカスがあっても常にグローバルの再生/一時停止として扱う
  *  （Web標準のボタン活性化に任せると、ボタンごとに別々の意味でSpaceが反応してしまうため）。 */
 const PLAYER_CONTROL_SELECTOR = "[data-player-control]";
@@ -67,8 +67,7 @@ export function useGlobalShortcuts({
       if (isShortcutBlocked()) return;
       const target = e.target;
       if (!(target instanceof Element)) return;
-      if (target.closest(SHORTCUT_EXEMPT_SELECTOR) || target.closest(LAYER_CONTENT_SELECTOR))
-        return;
+      if (target.closest(NATIVE_ACTIVATION_SELECTOR) || isTypingTarget(target)) return;
       if (SLIDER_OWNED_KEYS.has(e.code) && target.closest(SLIDER_SELECTOR)) return;
 
       if (SHORTCUTS.togglePlay.matches(e)) {

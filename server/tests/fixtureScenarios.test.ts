@@ -469,8 +469,8 @@ test("fixture: 単一音声ファイルのregister-previewと登録ができる"
   const workRes = await app.request(`/api/works/${createdBody.snapshot.id}`);
   assert.equal(workRes.status, 200);
   const work = await workRes.json();
-  assert.equal(work.playlists[0].tracks.length, 1);
-  assert.equal(work.playlists[0].tracks[0].file, "d00001.mp3");
+  assert.equal(work.variants[0].tracks.length, 1);
+  assert.equal(work.variants[0].tracks[0].file, "d00001.mp3");
 
   const listing = await app.request("/api/fs?path=fanza");
   assert.equal(listing.status, 200);

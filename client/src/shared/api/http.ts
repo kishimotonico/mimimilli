@@ -176,8 +176,13 @@ async function requestParsed<T>(
   return (await readParsed(method, path, res, schema, false)) as T;
 }
 
-async function requestVoid(method: HttpMethod, path: string, body?: unknown): Promise<void> {
-  await expectNoContent(method, path, await send(method, path, { body }));
+async function requestVoid(
+  method: HttpMethod,
+  path: string,
+  body?: unknown,
+  options?: RequestOptions,
+): Promise<void> {
+  await expectNoContent(method, path, await send(method, path, { ...options, body }));
 }
 
 /** shared契約のスキーマでレスポンスを検証する GET。検証失敗は握りつぶさず ApiResponseSchemaError を投げる */
@@ -239,8 +244,8 @@ export function deleteParsed<T>(
 }
 
 /** レスポンスボディを持たない POST。成功時のステータスも204であることを検証する */
-export function postVoid(path: string, body?: unknown): Promise<void> {
-  return requestVoid("POST", path, body);
+export function postVoid(path: string, body?: unknown, options?: RequestOptions): Promise<void> {
+  return requestVoid("POST", path, body, options);
 }
 
 /** レスポンスボディを持たない PUT。成功時のステータスも204であることを検証する */

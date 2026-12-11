@@ -22,10 +22,11 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     tags: [],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
-    defaultPlaylistId: null,
+    defaultVariantId: null,
     createdAt: null,
-    playlists: [],
+    variants: [],
     resume: null,
     ...overrides,
   };

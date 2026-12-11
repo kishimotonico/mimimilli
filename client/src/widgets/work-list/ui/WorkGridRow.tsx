@@ -55,7 +55,7 @@ export default function WorkGridRow(props: WorkGridRowProps) {
     dragSource,
   } = props;
   const { playWork } = usePlayWork();
-  const onPlay = useCallback((work: WorkListItem) => void playWork(work, 0), [playWork]);
+  const onPlay = useCallback((work: WorkListItem) => void playWork(work), [playWork]);
 
   const tileProps = {
     safeTileSize,

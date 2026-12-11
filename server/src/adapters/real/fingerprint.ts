@@ -44,10 +44,10 @@ export function computeProjectionRevision(meta: MetaFile): string {
     id: meta.id,
     title: meta.title,
     tags: meta.tags,
-    playlists: meta.playlists.map((playlist) => ({
-      id: playlist.id,
-      name: playlist.name,
-      tracks: playlist.tracks.map((track) => ({
+    variants: meta.variants.map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      tracks: variant.tracks.map((track) => ({
         id: track.id,
         title: track.title,
         file: track.file,
@@ -55,7 +55,7 @@ export function computeProjectionRevision(meta: MetaFile): string {
         end: track.end,
       })),
     })),
-    defaultPlaylistId: meta.defaultPlaylistId,
+    defaultVariantId: meta.defaultVariantId,
     urls: meta.urls,
     coverImage: meta.coverImage,
     createdAt: meta.createdAt,
@@ -63,11 +63,11 @@ export function computeProjectionRevision(meta: MetaFile): string {
   });
 }
 
-/** 全Playlistの音声とcoverの相対パス・存在・size・mtime。 */
+/** 全Variantの音声とcoverの相対パス・存在・size・mtime。 */
 export function computeMediaRevision(metaPath: string, meta: MetaFile): string {
   const workDir = dirname(metaPath);
-  const entries = meta.playlists.flatMap((playlist) =>
-    playlist.tracks.map((track) => mediaEntry(workDir, track.file)),
+  const entries = meta.variants.flatMap((variant) =>
+    variant.tracks.map((track) => mediaEntry(workDir, track.file)),
   );
   if (meta.coverImage) entries.push(mediaEntry(workDir, meta.coverImage, true));
   return revision(entries);

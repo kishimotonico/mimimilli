@@ -308,8 +308,8 @@ function writeOrphanedMeta(folder: string, id: string, title: string): void {
     urls: [],
     tags: nts(["orphaned-tag"]),
     coverImage: null,
-    playlists: [],
-    defaultPlaylistId: null,
+    variants: [],
+    defaultVariantId: null,
     createdAt: new Date().toISOString(),
     dlsite: emptyMetaDlsiteState(),
   });
@@ -403,8 +403,8 @@ test("POST /works: 孤立メタ復元でDLsite URLの選択外は保持し、選
     ],
     tags: nts(["orphaned-tag"]),
     coverImage: null,
-    playlists: [],
-    defaultPlaylistId: null,
+    variants: [],
+    defaultVariantId: null,
     createdAt: new Date().toISOString(),
     dlsite: emptyMetaDlsiteState(),
     customTopLevel: "preserved",
@@ -446,8 +446,8 @@ test("POST /works: 孤立メタ復元でDLsite URLの選択外は保持し、選
     urls: meta.urls,
     tags: nts(["orphaned-tag"]),
     coverImage: null,
-    playlists: [],
-    defaultPlaylistId: null,
+    variants: [],
+    defaultVariantId: null,
     createdAt: new Date().toISOString(),
     dlsite: emptyMetaDlsiteState(),
   });
@@ -512,9 +512,9 @@ test("POST /works: 別パスのライブ作品と同一IDの孤立メタ復元�
   assert.equal(siblingRes.status, 201);
   const createdSibling = await siblingRes.json();
   const existingWork = await (await app.request(`/api/works/${createdSibling.snapshot.id}`)).json();
-  const playlistId = existingWork.playlists[0]?.id as string;
-  const trackId = existingWork.playlists[0]?.tracks[0]?.id as string;
-  assert.ok(playlistId);
+  const variantId = existingWork.variants[0]?.id as string;
+  const trackId = existingWork.variants[0]?.tracks[0]?.id as string;
+  assert.ok(variantId);
   assert.ok(trackId);
 
   const lastPlayedRes = await app.request(`/api/works/${existingWork.id}/last-played`, {
@@ -537,14 +537,14 @@ test("POST /works: 別パスのライブ作品と同一IDの孤立メタ復元�
         urls: [],
         tags: [],
         coverImage: null,
-        playlists: [
+        variants: [
           {
-            id: playlistId,
+            id: variantId,
             name: "default",
             tracks: [{ id: trackId, title: "t", file: "track.wav", start: 0 }],
           },
         ],
-        defaultPlaylistId: playlistId,
+        defaultVariantId: variantId,
         createdAt: new Date().toISOString(),
         dlsite: emptyMetaDlsiteState(),
       },
@@ -572,16 +572,16 @@ test("POST /works: 別パスのライブ作品と同一IDの孤立メタ復元�
   assert.equal(afterExisting.physicalPath, sibling);
   assert.equal(afterExisting.title, "既存作品");
   assert.equal(afterExisting.lastPlayedAt, beforeExisting.lastPlayedAt);
-  assert.equal(afterExisting.playlists[0]?.id, playlistId);
-  assert.equal(afterExisting.playlists[0]?.tracks[0]?.id, trackId);
+  assert.equal(afterExisting.variants[0]?.id, variantId);
+  assert.equal(afterExisting.variants[0]?.tracks[0]?.id, trackId);
 
   const orphanMeta = JSON.parse(readFileSync(join(orphanDir, META_FILE_NAME), "utf-8")) as {
     id: string;
-    playlists: Array<{ id: string; tracks: Array<{ id: string }> }>;
+    variants: Array<{ id: string; tracks: Array<{ id: string }> }>;
   };
   assert.equal(orphanMeta.id, existingWork.id);
-  assert.equal(orphanMeta.playlists[0]?.id, playlistId);
-  assert.equal(orphanMeta.playlists[0]?.tracks[0]?.id, trackId);
+  assert.equal(orphanMeta.variants[0]?.id, variantId);
+  assert.equal(orphanMeta.variants[0]?.tracks[0]?.id, trackId);
 });
 
 test("POST /works: missing の同一IDを別パスから復元すると再接続し履歴を保持する", async () => {
@@ -637,7 +637,7 @@ test("POST /works: 孤立メタ復元時もスキーマ外フィールドを保�
   mkdirSync(orphanDir, { recursive: true });
   writeWav(join(orphanDir, "track.wav"), 2);
   const orphanedId = "33333333-3333-4333-8333-333333333333";
-  const playlistId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+  const variantId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
   const trackId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
   writeFileSync(
     join(orphanDir, META_FILE_NAME),
@@ -649,11 +649,11 @@ test("POST /works: 孤立メタ復元時もスキーマ外フィールドを保�
         urls: [],
         tags: [],
         coverImage: null,
-        playlists: [
+        variants: [
           {
-            id: playlistId,
+            id: variantId,
             name: "default",
-            customPlaylistField: "playlist-extra",
+            customVariantField: "variant-extra",
             tracks: [
               {
                 id: trackId,
@@ -665,7 +665,7 @@ test("POST /works: 孤立メタ復元時もスキーマ外フィールドを保�
             ],
           },
         ],
-        defaultPlaylistId: playlistId,
+        defaultVariantId: variantId,
         createdAt: new Date().toISOString(),
         dlsite: emptyMetaDlsiteState(),
         customTopLevel: "top-extra",
@@ -691,18 +691,18 @@ test("POST /works: 孤立メタ復元時もスキーマ外フィールドを保�
   const restoredMeta = JSON.parse(readFileSync(join(orphanDir, META_FILE_NAME), "utf-8")) as {
     id: string;
     customTopLevel: string;
-    playlists: Array<{
+    variants: Array<{
       id: string;
-      customPlaylistField: string;
+      customVariantField: string;
       tracks: Array<{ id: string; customTrackField: string }>;
     }>;
   };
   assert.equal(restoredMeta.id, restored.id);
   assert.equal(restoredMeta.customTopLevel, "top-extra");
-  assert.equal(restoredMeta.playlists[0]?.customPlaylistField, "playlist-extra");
-  assert.equal(restoredMeta.playlists[0]?.tracks[0]?.customTrackField, "track-extra");
-  assert.equal(restoredMeta.playlists[0]?.id, playlistId);
-  assert.equal(restoredMeta.playlists[0]?.tracks[0]?.id, trackId);
+  assert.equal(restoredMeta.variants[0]?.customVariantField, "variant-extra");
+  assert.equal(restoredMeta.variants[0]?.tracks[0]?.customTrackField, "track-extra");
+  assert.equal(restoredMeta.variants[0]?.id, variantId);
+  assert.equal(restoredMeta.variants[0]?.tracks[0]?.id, trackId);
 });
 
 test("POST /works: 配下に子が2件ある親の登録は拒否し両方残る", async () => {
@@ -729,14 +729,14 @@ test("POST /works: 配下に子が2件ある親の登録は拒否し両方残る
   assert.equal(preview?.descendantWorkCount, 2);
 });
 
-test("POST /works: 孤立メタ復元時も defaultPlaylist キーを保持する", async () => {
+test("POST /works: 孤立メタ復元時も defaultVariant キーを保持する", async () => {
   const { app, root } = await setupLibraryWithChild();
 
-  const orphanDir = join(root, "RJ900015_orphan_default_playlist");
+  const orphanDir = join(root, "RJ900015_orphan_default_variant");
   mkdirSync(orphanDir, { recursive: true });
   writeWav(join(orphanDir, "track.wav"), 2);
   const orphanedId = "44444444-4444-4444-8444-444444444444";
-  const playlistId = "11111111-1111-4111-8111-111111111111";
+  const variantId = "11111111-1111-4111-8111-111111111111";
   const trackId = "22222222-2222-4222-8222-222222222222";
   writeFileSync(
     join(orphanDir, META_FILE_NAME),
@@ -748,15 +748,15 @@ test("POST /works: 孤立メタ復元時も defaultPlaylist キーを保持す�
         urls: [],
         tags: [],
         coverImage: null,
-        playlists: [
+        variants: [
           {
-            id: playlistId,
+            id: variantId,
             name: "default",
             tracks: [{ id: trackId, title: "t", file: "track.wav", start: 0 }],
           },
         ],
-        defaultPlaylist: "default",
-        defaultPlaylistId: playlistId,
+        defaultVariant: "default",
+        defaultVariantId: variantId,
         createdAt: new Date().toISOString(),
         dlsite: emptyMetaDlsiteState(),
       },
@@ -780,12 +780,12 @@ test("POST /works: 孤立メタ復元時も defaultPlaylist キーを保持す�
 
   const restoredMeta = JSON.parse(readFileSync(join(orphanDir, META_FILE_NAME), "utf-8")) as {
     id: string;
-    defaultPlaylist: string;
-    defaultPlaylistId: string;
+    defaultVariant: string;
+    defaultVariantId: string;
   };
   assert.equal(restoredMeta.id, restored.id);
-  assert.equal(restoredMeta.defaultPlaylist, "default");
-  assert.equal(restoredMeta.defaultPlaylistId, playlistId);
+  assert.equal(restoredMeta.defaultVariant, "default");
+  assert.equal(restoredMeta.defaultVariantId, variantId);
 });
 
 async function setupFileLibrary() {
@@ -831,9 +831,9 @@ test("POST /works: 未登録の音声ファイルを単一ファイル作品と�
   const workRes = await app.request(`/api/works/${body.snapshot.id}`);
   assert.equal(workRes.status, 200);
   const workBody = await workRes.json();
-  assert.equal(workBody.playlists.length, 1);
-  assert.equal(workBody.playlists[0].tracks.length, 1);
-  const track = workBody.playlists[0].tracks[0];
+  assert.equal(workBody.variants.length, 1);
+  assert.equal(workBody.variants[0].tracks.length, 1);
+  const track = workBody.variants[0].tracks[0];
   assert.equal(track.file, "d00001.wav");
   assert.equal(track.title, "d00001");
   assert.equal(track.start, undefined);
@@ -844,9 +844,9 @@ test("POST /works: 未登録の音声ファイルを単一ファイル作品と�
   const meta = JSON.parse(readFileSync(sidecar, "utf-8")) as MetaFile;
   assert.equal(meta.id, body.snapshot.id);
   assert.equal(meta.coverImage, null);
-  assert.equal(meta.playlists[0]?.tracks[0]?.file, "d00001.wav");
-  assert.equal(meta.playlists[0]?.tracks[0]?.start, undefined);
-  assert.equal(meta.playlists[0]?.tracks[0]?.end, undefined);
+  assert.equal(meta.variants[0]?.tracks[0]?.file, "d00001.wav");
+  assert.equal(meta.variants[0]?.tracks[0]?.start, undefined);
+  assert.equal(meta.variants[0]?.tracks[0]?.end, undefined);
 
   const listing = await app.request(`/api/fs?path=${encodeURIComponent("fanza")}`);
   assert.equal(listing.status, 200);

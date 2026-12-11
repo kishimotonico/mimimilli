@@ -17,6 +17,8 @@ import type {
   WorkCreateBody,
   WorkCreateResponse,
   WorkEditSnapshot,
+  WorkExpansion,
+  WorkExpansionRequest,
   WorkIdsResponse,
   WorkRegisterPreview,
   WorkSourceMutationResult,
@@ -60,6 +62,8 @@ export interface WorkAdapter {
   /** 指定IDのうち、いま存在する作品のstatus。存在しないIDは含まない */
   getWorkStatuses(ids: readonly string[]): Promise<Map<string, Work["status"]>>;
   getWork(id: string): Promise<Work | null>;
+  /** キューへ入れる展開に要る事実。catalog だけを読み、ファイルは確かめない。要求と同じ順で返す */
+  expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]>;
   /** 再生準備。対象作品を live probe し、総時間を catalog へ公開する。存在しなければ null */
   prepareWorkPlayback(id: string): Promise<Work | null>;
   getWorkEditSnapshot(id: string): Promise<WorkEditSnapshot | null>;
@@ -83,7 +87,9 @@ export interface WorkAdapter {
   saveResume(id: string, body: ResumeBody): Promise<boolean>;
   /** 最終再生日時を今にして、その値を返す。作品が無ければ null */
   touchLastPlayed(id: string): Promise<string | null>;
-  /** 再開位置と lastPlayedAt を消し、消す前の値を返す。存在しなければ null */
+  /** 聴了の日時を今にし、同じトランザクションで続きからを消して、その日時を返す。作品が無ければ null */
+  recordCompletion(id: string): Promise<string | null>;
+  /** 再開位置・lastPlayedAt・lastCompletedAt を消し、消す前の値を返す。存在しなければ null */
   clearPlayHistory(id: string): Promise<PlayHistory | null>;
   /** 再生履歴を指定の値へ書き戻す。存在しなければ false */
   restorePlayHistory(id: string, history: PlayHistory): Promise<boolean>;

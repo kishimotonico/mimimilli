@@ -48,6 +48,7 @@ function makeWorkSummary(overrides: Partial<WorkSummary> = {}): WorkSummary {
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
     ...overrides,
   };
@@ -64,6 +65,7 @@ function makeWorkListItem(overrides: Partial<WorkListItem> = {}): WorkListItem {
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     circleName: null,
     relativePath: workspacePath("work-1"),
     dlsite: { rjCode: null, status: "none" },
@@ -74,17 +76,17 @@ function makeWorkListItem(overrides: Partial<WorkListItem> = {}): WorkListItem {
 function makeWork(overrides: Partial<Work> = {}): Work {
   const { trackCount: _trackCount, ...summary } = makeWorkSummary();
   const { coverKind, coverImage } = coverFieldsFromCover(summary.cover);
-  const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const variantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   return {
     ...summary,
     relativePath: workspacePath("work-1"),
     coverKind,
     coverImage,
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     createdAt: null,
-    playlists: [
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           {
@@ -244,7 +246,7 @@ describe("work api", () => {
     mockFetch.mockResolvedValue(makeResponse({ saved: true }));
     await expect(
       workApi.saveResumePosition("work-1", {
-        playlistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
         offsetSec: 42.5,
       }),
@@ -264,6 +266,15 @@ describe("work api", () => {
     mockFetch.mockResolvedValue(makeResponse({ ok: true }));
     await expect(workApi.updateLastPlayed("work-1")).rejects.toThrow(
       /POST \/works\/work-1\/last-played/,
+    );
+  });
+
+  it("recordCompletion POSTs to /api/works/:id/completion and returns the server's lastCompletedAt", async () => {
+    mockFetch.mockResolvedValue(makeResponse({ lastCompletedAt: "2026-12-06T10:00:00.000Z" }));
+    await expect(workApi.recordCompletion("work-1")).resolves.toBe("2026-12-06T10:00:00.000Z");
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/works/work-1/completion",
+      expect.objectContaining({ method: "POST" }),
     );
   });
 

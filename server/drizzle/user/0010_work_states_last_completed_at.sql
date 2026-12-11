@@ -1,0 +1,1 @@
+ALTER TABLE `work_states` ADD `last_completed_at` text;

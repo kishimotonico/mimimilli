@@ -20,15 +20,15 @@ import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory, makeTestScope } from "../helpers/testDirectory.ts";
 
 function sampleWork(id: string): WorkRecord {
-  const playlistId = crypto.randomUUID();
+  const variantId = crypto.randomUUID();
   return makeWork({
     id,
     title: id,
     totalDurationSec: 90,
-    defaultPlaylistId: playlistId,
-    playlists: [
+    defaultVariantId: variantId,
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           {
@@ -60,29 +60,29 @@ test("レジュームは区間相対秒で保存され、並べ替え後もTrack
   const { catalog, user } = createWorkRepos(db);
   const work = sampleWork("resume-reorder");
   upsertTestWork(catalog, user, work);
-  const playlist = work.playlists[0]!;
-  const track = playlist.tracks[1]!;
+  const variant = work.variants[0]!;
+  const track = variant.tracks[1]!;
 
   assert.equal(
     saveTestResume(catalog, user, work.id, {
-      playlistId: playlist.id,
+      variantId: variant.id,
       trackId: track.id,
       offsetSec: 15,
     }),
     true,
   );
   assert.deepEqual((await getTestWork(db, work.id))?.resume, {
-    playlistId: playlist.id,
+    variantId: variant.id,
     trackId: track.id,
     offsetSec: 15,
   });
 
   upsertTestWork(catalog, user, {
     ...work,
-    playlists: [{ ...playlist, tracks: [playlist.tracks[1]!, playlist.tracks[0]!] }],
+    variants: [{ ...variant, tracks: [variant.tracks[1]!, variant.tracks[0]!] }],
   });
   assert.deepEqual((await getTestWork(db, work.id))?.resume, {
-    playlistId: playlist.id,
+    variantId: variant.id,
     trackId: track.id,
     offsetSec: 15,
   });
@@ -95,13 +95,13 @@ test("保存時に所属と区間を検証し、読出し時に解決不能な�
   const { catalog, user } = createWorkRepos(db);
   const work = sampleWork("resume-invalid");
   upsertTestWork(catalog, user, work);
-  const playlist = work.playlists[0]!;
-  const track = playlist.tracks[1]!;
+  const variant = work.variants[0]!;
+  const track = variant.tracks[1]!;
 
   assert.throws(
     () =>
       saveTestResume(catalog, user, work.id, {
-        playlistId: crypto.randomUUID(),
+        variantId: crypto.randomUUID(),
         trackId: track.id,
         offsetSec: 1,
       }),
@@ -110,7 +110,7 @@ test("保存時に所属と区間を検証し、読出し時に解決不能な�
   assert.throws(
     () =>
       saveTestResume(catalog, user, work.id, {
-        playlistId: playlist.id,
+        variantId: variant.id,
         trackId: track.id,
         offsetSec: 61,
       }),
@@ -121,7 +121,7 @@ test("保存時に所属と区間を検証し、読出し時に解決不能な�
   db.user
     .update(workStates)
     .set({
-      resumePlaylistId: playlist.id,
+      resumeVariantId: variant.id,
       resumeTrackId: unresolvedTrackId,
       resumeOffsetSec: 10,
     })
@@ -141,12 +141,12 @@ test("end省略Trackは音声ファイルを300秒から60秒へ差し替えた�
   const db = scope.own(openDb({ kind: "memory" }));
   const { catalog, user } = createWorkRepos(db);
   const base = sampleWork("resume-probed-duration");
-  const playlist = base.playlists[0]!;
-  const track = { ...playlist.tracks[0]!, start: 0, end: undefined };
+  const variant = base.variants[0]!;
+  const track = { ...variant.tracks[0]!, start: 0, end: undefined };
   const work = {
     ...base,
     physicalPath: directory.path,
-    playlists: [{ ...playlist, tracks: [track] }],
+    variants: [{ ...variant, tracks: [track] }],
   };
   upsertTestWork(catalog, user, work);
   const cachePath = join(work.physicalPath, track.file);
@@ -158,7 +158,7 @@ test("end省略Trackは音声ファイルを300秒から60秒へ差し替えた�
 
   assert.equal(
     saveTestResume(catalog, user, work.id, {
-      playlistId: playlist.id,
+      variantId: variant.id,
       trackId: track.id,
       offsetSec: 200,
     }),
@@ -175,7 +175,7 @@ test("end省略Trackは音声ファイルを300秒から60秒へ差し替えた�
   assert.throws(
     () =>
       saveTestResume(catalog, user, work.id, {
-        playlistId: playlist.id,
+        variantId: variant.id,
         trackId: track.id,
         offsetSec: 200,
       }),
@@ -190,23 +190,23 @@ test("end省略Trackのファイル差し替え後もgetWorkはprobe cacheを書
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
   const base = sampleWork("resume-get-no-write");
-  const playlist = base.playlists[0]!;
-  const track = { ...playlist.tracks[0]!, start: 0, end: undefined };
+  const variant = base.variants[0]!;
+  const track = { ...variant.tracks[0]!, start: 0, end: undefined };
   const work = {
     ...base,
     physicalPath: directory.path,
-    playlists: [{ ...playlist, tracks: [track] }],
+    variants: [{ ...variant, tracks: [track] }],
   };
   upsertTestWork(catalog, user, work);
   const cachePath = join(work.physicalPath, track.file);
   writeWav(cachePath, 300);
 
   const root = dirname(directory.path);
-  assert.equal((await getTestWork(db, work.id, root))?.playlists[0]?.tracks[0]?.durationSec, null);
+  assert.equal((await getTestWork(db, work.id, root))?.variants[0]?.tracks[0]?.durationSec, null);
   assert.equal(fetchProbeCache(db, [cachePath]).size, 0);
 
   const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id, root);
-  assert.equal(prepared?.playlists[0]?.tracks[0]?.durationSec, 300);
+  assert.equal(prepared?.variants[0]?.tracks[0]?.durationSec, 300);
   const cached = fetchProbeCache(db, [cachePath]).get(cachePath);
   assert.ok(cached);
   const cachedSize = cached.size;
@@ -214,7 +214,7 @@ test("end省略Trackのファイル差し替え後もgetWorkはprobe cacheを書
 
   writeWav(cachePath, 60);
   const afterGet = await getTestWork(db, work.id, root);
-  assert.equal(afterGet?.playlists[0]?.tracks[0]?.durationSec, 300);
+  assert.equal(afterGet?.variants[0]?.tracks[0]?.durationSec, 300);
   const afterCache = fetchProbeCache(db, [cachePath]).get(cachePath);
   assert.equal(afterCache?.size, cachedSize);
   assert.equal(afterCache?.mtimeMs, cachedMtime);
@@ -228,12 +228,12 @@ test("end省略Trackのファイル差し替え後、prepareWorkPlaybackはprobe
   const db = scope.own(openDb({ kind: "memory" }));
   const { query, catalog, user } = createWorkRepos(db);
   const base = sampleWork("resume-prepare-duration");
-  const playlist = base.playlists[0]!;
-  const track = { ...playlist.tracks[0]!, start: 0, end: undefined };
+  const variant = base.variants[0]!;
+  const track = { ...variant.tracks[0]!, start: 0, end: undefined };
   const work = {
     ...base,
     physicalPath: directory.path,
-    playlists: [{ ...playlist, tracks: [track] }],
+    variants: [{ ...variant, tracks: [track] }],
   };
   upsertTestWork(catalog, user, work);
   const cachePath = join(work.physicalPath, track.file);
@@ -243,7 +243,7 @@ test("end省略Trackのファイル差し替え後、prepareWorkPlaybackはprobe
 
   writeWav(cachePath, 60);
   const prepared = await getWorkWithLiveProbe(db, query, catalog, work.id, root);
-  assert.equal(prepared?.playlists[0]?.tracks[0]?.durationSec, 60);
+  assert.equal(prepared?.variants[0]?.tracks[0]?.durationSec, 60);
   assert.equal(fetchProbeCache(db, [cachePath]).get(cachePath)?.durationSec, 60);
-  assert.equal((await getTestWork(db, work.id, root))?.playlists[0]?.tracks[0]?.durationSec, 60);
+  assert.equal((await getTestWork(db, work.id, root))?.variants[0]?.tracks[0]?.durationSec, 60);
 });

@@ -73,6 +73,7 @@ test("POST /api/works/unregister-missing: fixtureアダプタでmissingのみを
     trackCount: 0,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
   };
   const works: WorkSummary[] = [

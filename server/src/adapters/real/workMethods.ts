@@ -19,6 +19,8 @@ import type {
   WorkCreateBody,
   WorkCreateResponse,
   WorkEditSnapshot,
+  WorkExpansion,
+  WorkExpansionRequest,
   WorkRegisterPreview,
   WorkSourceMutationResult,
   WorkSourcePatch,
@@ -55,7 +57,7 @@ import { createEventLoopYielder } from "../../lib/eventLoopYield.ts";
 import type { CatalogWorkRepository } from "./catalogWorkRepository.ts";
 import type { UserWorkStateRepository } from "./userWorkStateRepository.ts";
 import type { WorkQueryRepository } from "./workQueryRepository.ts";
-import { getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
+import { expandWorksFromCatalog, getWorkFromCatalog, getWorkWithLiveProbe } from "./workRefresh.ts";
 import { naturalCompare } from "./naturalCompare.ts";
 import { isPerFileFsError } from "../../lib/fsError.ts";
 import {
@@ -305,6 +307,10 @@ export function createWorkMethods(deps: {
       return getWorkFromCatalog(query, id, requireRoot());
     },
 
+    async expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
+      return expandWorksFromCatalog(query, requests, requireRoot());
+    },
+
     async prepareWorkPlayback(id: string): Promise<Work | null> {
       return getWorkWithLiveProbe(db, query, catalog, id, requireRoot());
     },
@@ -536,7 +542,7 @@ export function createWorkMethods(deps: {
 
     async saveResume(id: string, body: ResumeBody): Promise<boolean> {
       if (!catalog.workExists(id)) return false;
-      const track = catalog.resolveResumeTrackDuration(id, body.playlistId, body.trackId);
+      const track = catalog.resolveResumeTrackDuration(id, body.variantId, body.trackId);
       validateResumeRequest(track, body.offsetSec);
       return user.saveResume(id, body);
     },
@@ -546,11 +552,16 @@ export function createWorkMethods(deps: {
       return user.touchLastPlayed(id);
     },
 
+    async recordCompletion(id: string): Promise<string | null> {
+      if (!catalog.workExists(id)) return null;
+      return user.recordCompletion(id);
+    },
+
     async clearPlayHistory(id: string): Promise<PlayHistory | null> {
       if (!catalog.workExists(id)) return null;
       const resume = getWorkFromCatalog(query, id, requireRoot())?.resume ?? null;
       const cleared = user.clearPlayHistory(id);
-      return cleared ? { resume, lastPlayedAt: cleared.lastPlayedAt } : null;
+      return cleared ? { resume, ...cleared } : null;
     },
 
     async restorePlayHistory(id: string, history: PlayHistory): Promise<boolean> {
@@ -558,7 +569,7 @@ export function createWorkMethods(deps: {
       if (history.resume) {
         const track = catalog.resolveResumeTrackDuration(
           id,
-          history.resume.playlistId,
+          history.resume.variantId,
           history.resume.trackId,
         );
         validateResumeRequest(track, history.resume.offsetSec);

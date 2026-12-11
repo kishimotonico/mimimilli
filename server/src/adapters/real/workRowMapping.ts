@@ -8,7 +8,7 @@ import {
   normalizedTagArraySchema,
   relativeToRoot,
   resolveTrackDuration,
-  selectDefaultPlaylist,
+  selectDefaultVariant,
   sumTrackDurations,
   toTrackDurationFields,
   toWorkListItemDlsite,
@@ -19,7 +19,7 @@ import {
 } from "@mimimilli/shared";
 import type {
   ProbeDurationResult,
-  ResolvedPlaylist,
+  ResolvedVariant,
   Work,
   WorkListItem,
   WorkPlacement,
@@ -46,6 +46,7 @@ export interface ScanWorkState {
   addedAt: string;
   bookmarked: boolean;
   lastPlayedAt: string | null;
+  lastCompletedAt: string | null;
   resume: Work["resume"];
   cover: Pick<CoverColumns, "image" | "dimensions">;
 }
@@ -142,6 +143,7 @@ const userWorkRowShape = {
   addedAt: z.string(),
   bookmarked: z.number().transform((value) => value !== 0),
   lastPlayedAt: z.string().nullable(),
+  lastCompletedAt: z.string().nullable(),
 } satisfies Record<keyof typeof WORK_USER_COLUMNS, z.ZodType>;
 
 const storedWorkRowShape = {
@@ -151,9 +153,9 @@ const storedWorkRowShape = {
 
 const storedWorkDetailShape = {
   ...storedWorkRowShape,
-  defaultPlaylistId: z.string().nullable(),
+  defaultVariantId: z.string().nullable(),
   createdAt: z.string().nullable(),
-  resumePlaylistId: z.string().nullable(),
+  resumeVariantId: z.string().nullable(),
   resumeTrackId: z.string().nullable(),
   resumeOffsetSec: z.number().nullable(),
   resumeResolved: z.number().transform((value) => value !== 0),
@@ -255,19 +257,19 @@ function relativePathOfRow(
   }
 }
 
-export function defaultPlaylistOf<P extends { id: string; tracks: unknown[] }>(
-  row: { id: string; defaultPlaylistId: string | null },
-  playlists: P[],
+export function defaultVariantOf<P extends { id: string; tracks: unknown[] }>(
+  row: { id: string; defaultVariantId: string | null },
+  variants: P[],
 ): P | null {
-  const playlist = selectDefaultPlaylist(playlists, row.defaultPlaylistId);
-  if (row.defaultPlaylistId && !playlist) {
+  const variant = selectDefaultVariant(variants, row.defaultVariantId);
+  if (row.defaultVariantId && !variant) {
     throw new PersistentDataError(
       "works",
       row.id,
-      `defaultPlaylistId: playlists に "${row.defaultPlaylistId}" がありません`,
+      `defaultVariantId: variants に "${row.defaultVariantId}" がありません`,
     );
   }
-  return playlist;
+  return variant;
 }
 
 export function toWorkSummary(row: StoredWorkRow): WorkSummary {
@@ -286,6 +288,7 @@ export function toWorkSummary(row: StoredWorkRow): WorkSummary {
     trackCount: row.trackCount,
     bookmarked: row.bookmarked,
     lastPlayedAt: row.lastPlayedAt,
+    lastCompletedAt: row.lastCompletedAt,
     dlsite: row.dlsite,
   };
 }
@@ -301,13 +304,14 @@ export function toWorkListItem(row: StoredWorkRow, root: string): WorkListItem {
     trackCount: row.trackCount,
     bookmarked: row.bookmarked,
     lastPlayedAt: row.lastPlayedAt,
+    lastCompletedAt: row.lastCompletedAt,
     circleName: extractCircleName(row.tags),
     relativePath: relativePathOfRow(row, root),
     dlsite: toWorkListItemDlsite(row.dlsite),
   };
 }
 
-export interface RawPlaylistRow {
+export interface RawVariantRow {
   id: string;
   name: string;
   position: number;
@@ -323,14 +327,14 @@ export interface RawPlaylistRow {
 
 export interface WorkDetailParts {
   row: StoredWorkDetailRow;
-  rawPlaylists: RawPlaylistRow[];
+  rawVariants: RawVariantRow[];
 }
 
-export function rowsToPlaylists(rows: RawPlaylistRow[]): ResolvedPlaylist[] {
-  return rows.map((playlist) => ({
-    id: playlist.id,
-    name: playlist.name,
-    tracks: playlist.tracks.map((track) => ({
+export function rowsToVariants(rows: RawVariantRow[]): ResolvedVariant[] {
+  return rows.map((variant) => ({
+    id: variant.id,
+    name: variant.name,
+    tracks: variant.tracks.map((track) => ({
       id: track.id,
       title: track.title,
       file: track.file,
@@ -342,38 +346,38 @@ export function rowsToPlaylists(rows: RawPlaylistRow[]): ResolvedPlaylist[] {
   }));
 }
 
-export function sumDefaultPlaylistDuration(
-  row: Pick<StoredWorkDetailRow, "id" | "defaultPlaylistId">,
-  playlists: ResolvedPlaylist[],
+export function sumDefaultVariantDuration(
+  row: Pick<StoredWorkDetailRow, "id" | "defaultVariantId">,
+  variants: ResolvedVariant[],
 ): number | null {
-  const defaultPlaylist = defaultPlaylistOf(row, playlists);
-  const tracks = defaultPlaylist?.tracks ?? [];
+  const defaultVariant = defaultVariantOf(row, variants);
+  const tracks = defaultVariant?.tracks ?? [];
   return sumTrackDurations(tracks);
 }
 
 export function rowToWork(
   row: StoredWorkDetailRow,
-  rawPlaylists: RawPlaylistRow[],
+  rawVariants: RawVariantRow[],
   fileProbes: Map<string, ProbeDurationResult>,
   root: string,
   options?: { totalDurationFromCatalog?: boolean },
 ): Work {
   const { placement } = row;
-  const playlists: ResolvedPlaylist[] = rowsToPlaylists(rawPlaylists).map((playlist) => ({
-    id: playlist.id,
-    name: playlist.name,
-    tracks: playlist.tracks.map((track) => {
+  const variants: ResolvedVariant[] = rowsToVariants(rawVariants).map((variant) => ({
+    id: variant.id,
+    name: variant.name,
+    tracks: variant.tracks.map((track) => {
       const probe = fileProbes.get(join(placement.mediaRoot, track.file)) ?? {
         kind: "unprobed",
       };
       return { ...track, ...toTrackDurationFields(resolveTrackDuration(track, probe)) };
     }),
   }));
-  const resume = resolveResume(row, playlists);
-  defaultPlaylistOf(row, playlists);
+  const resume = resolveResume(row, variants);
+  defaultVariantOf(row, variants);
   const totalDurationSec = options?.totalDurationFromCatalog
     ? row.totalDurationSec
-    : sumDefaultPlaylistDuration(row, playlists);
+    : sumDefaultVariantDuration(row, variants);
   const { coverKind } = coverFieldsFromColumns(row.coverImage, row.coverWidth, row.coverHeight);
   return parseRecord(
     workSchema,
@@ -392,11 +396,12 @@ export function rowToWork(
       errorMessage: row.errorMessage,
       urls: row.urls,
       tags: row.tags,
-      defaultPlaylistId: row.defaultPlaylistId,
+      defaultVariantId: row.defaultVariantId,
       createdAt: row.createdAt,
-      playlists,
+      variants,
       bookmarked: row.bookmarked,
       lastPlayedAt: row.lastPlayedAt,
+      lastCompletedAt: row.lastCompletedAt,
       resume,
       dlsite: row.dlsite,
     },
@@ -408,17 +413,17 @@ export function rowToWork(
 export function resolveResume(
   row: Pick<
     StoredWorkDetailRow,
-    "resumePlaylistId" | "resumeTrackId" | "resumeOffsetSec" | "resumeResolved"
+    "resumeVariantId" | "resumeTrackId" | "resumeOffsetSec" | "resumeResolved"
   >,
-  playlists: ResolvedPlaylist[],
+  variants: ResolvedVariant[],
 ): Work["resume"] {
-  const { resumePlaylistId: playlistId, resumeTrackId: trackId, resumeOffsetSec: offsetSec } = row;
-  if (!row.resumeResolved || playlistId === null || trackId === null || offsetSec === null) {
+  const { resumeVariantId: variantId, resumeTrackId: trackId, resumeOffsetSec: offsetSec } = row;
+  if (!row.resumeResolved || variantId === null || trackId === null || offsetSec === null) {
     return null;
   }
-  const playlist = playlists.find((candidate) => candidate.id === playlistId);
-  const track = playlist?.tracks.find((candidate) => candidate.id === trackId);
+  const variant = variants.find((candidate) => candidate.id === variantId);
+  const track = variant?.tracks.find((candidate) => candidate.id === trackId);
   if (!track || offsetSec < 0) return null;
   if (track.durationSec !== null && offsetSec > track.durationSec) return null;
-  return { playlistId, trackId, offsetSec };
+  return { variantId, trackId, offsetSec };
 }

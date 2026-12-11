@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "jotai";
-import { usePlayerActions } from "../../entities/player/model/usePlayerActions";
+import { usePlaybackLifecycle } from "../../entities/player/model/PlaybackServiceProvider";
 import { activeModalAtom } from "../../shared/model/activeModalAtom";
 import { navigateAtom } from "../../entities/navigation/model/appRouteStore";
 import { createInitialAppRoute } from "../../entities/navigation/model/appRoute";
@@ -18,13 +18,13 @@ import {
 export function useRootReconfigurationController(): RootReconfigurationController {
   const queryClient = useQueryClient();
   const store = useStore();
-  const { stop } = usePlayerActions();
+  const playback = usePlaybackLifecycle();
 
   return useMemo(
     () =>
       createRootReconfigurationController({
         queryClient,
-        stopPlayback: stop,
+        resetPlayback: playback.reset,
         closeActiveModal: () => store.set(activeModalAtom, null),
         scanJob: store.get(scanJobStoreAtom),
         navigateToDefaultRoute: () =>
@@ -35,6 +35,6 @@ export function useRootReconfigurationController(): RootReconfigurationControlle
         },
         clearFilesPendingProjections: () => store.set(pendingProjectionsAtom, new Map()),
       }),
-    [queryClient, store, stop],
+    [queryClient, store, playback],
   );
 }

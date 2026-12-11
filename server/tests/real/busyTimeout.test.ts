@@ -27,15 +27,15 @@ function workerFailureError(phase: string, event: Event): Error {
 }
 
 function sampleWork(): WorkRecord {
-  const playlistId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const variantId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   return makeWork({
     id: WORK_ID,
     title: "busy_timeout検証",
     physicalPath: "/library/busy-timeout",
-    defaultPlaylistId: playlistId,
-    playlists: [
+    defaultVariantId: variantId,
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           {

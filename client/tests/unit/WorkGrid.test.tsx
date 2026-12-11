@@ -23,7 +23,14 @@ vi.mock(import("../../src/widgets/work-list/ui/WorkBulkActionsProvider"), () => 
 }));
 
 vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
-  usePlayWork: () => ({ playWork, resumeWork: vi.fn() }),
+  usePlayWork: () => ({
+    playWork,
+    resumeWork: vi.fn(),
+    playTrack: vi.fn(),
+    enqueueWorks: vi.fn(),
+    enqueueTrack: vi.fn(),
+    playFiles: vi.fn(),
+  }),
 }));
 
 function createWorks(count: number): WorkListItem[] {
@@ -172,7 +179,7 @@ describe("WorkGrid virtual scrolling", () => {
 
     await userEvent.keyboard("{Enter}");
 
-    expect(playWork).toHaveBeenCalledWith(expect.objectContaining({ id: "work-2" }), 0);
+    expect(playWork).toHaveBeenCalledWith(expect.objectContaining({ id: "work-2" }));
   });
 
   it("再生中の作品タイルに再生インジケーターを表示する", async () => {

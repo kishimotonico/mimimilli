@@ -7,8 +7,8 @@ import PlayerDock from "../../src/features/player/ui/PlayerDock";
 import { LibraryNavigationProvider } from "../../src/entities/library/ui/LibraryNavigationProvider";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";
 import { playerUiModeAtom } from "../../src/features/player/model/playerPresentationAtoms";
-import { buildWorkListItem } from "../helpers/builders";
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
+import { playingTrack, seedPlayingWork } from "./fixtures/playerCore";
 
 // PopupContent はモックしない: 退出中に開いていた再生速度メニューが
 // 閉じることを実物のコンポーネントで検証する。
@@ -20,15 +20,15 @@ vi.mock("../../src/features/player/ui/BarContent", () => ({
   ),
 }));
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({
     togglePlay: vi.fn(),
-    nextTrack: vi.fn(),
-    prevTrack: vi.fn(),
+    next: vi.fn(),
+    previous: vi.fn(),
     seek: vi.fn(),
     seekRelative: vi.fn(),
     setVolume: vi.fn(),
-    setLoop: vi.fn(),
+    setRepeat: vi.fn(),
     setPlaybackRate: vi.fn(),
   }),
 }));
@@ -37,13 +37,11 @@ function renderPlayerDock() {
   const store = createStore();
   store.set(playerCoreAtom, {
     ...PLAYER_CORE_INITIAL,
-    currentTrackIndex: 0,
-    currentWork: buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 }),
-    tracks: [{ id: "track-1", title: "Track 1", file: "audio/track-1.wav" }],
+    currentTrack: playingTrack("work-1", 1, { workTitle: "Work 1" }),
   });
   store.set(playerUiModeAtom, "popup");
   return render(
-    <QueryClientProvider client={createSmartFolderQueryClient()}>
+    <QueryClientProvider client={seedPlayingWork(createSmartFolderQueryClient())}>
       <JotaiProvider store={store}>
         <LibraryNavigationProvider>
           <PlayerDock />

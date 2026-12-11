@@ -9,6 +9,7 @@ import { scanRecordQueryOptions } from "../../src/entities/scan/queryOptions";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FilePreview from "../../src/features/files/ui/FilePreview";
+import type { QueueRequest } from "../../src/entities/player/model/queueRequest";
 import {
   filesSelectedPathAtom,
   toSelectedRelPath,
@@ -27,11 +28,20 @@ import {
 } from "../helpers/builders";
 import { createTestQueryClient } from "../helpers/render";
 
-const playFile = vi.fn();
+const enqueue = vi.fn();
 
-vi.mock("../../src/entities/player/model/usePlayerActions", () => ({
-  usePlayerActions: () => ({ playFile, togglePlay: vi.fn() }),
+vi.mock("../../src/entities/player/model/PlaybackServiceProvider", () => ({
+  usePlaybackService: () => ({ enqueue, togglePlay: vi.fn() }),
 }));
+
+/** enqueue へ渡したファイルの列と、始めるファイルの位置 */
+function playedFiles() {
+  const request = enqueue.mock.calls[0]?.[0] as QueueRequest | undefined;
+  return {
+    files: request?.items.filter((item) => item.kind === "file") ?? [],
+    index: request?.place.kind === "replace" ? request.place.start.itemIndex : null,
+  };
+}
 
 function audioFile(name: string): FsEntry {
   return buildFsEntry({ path: name });
@@ -46,7 +56,7 @@ function renderPreview(
   routeOverrides: ApiRoutes = {},
   extra: ReactNode = null,
 ) {
-  playFile.mockClear();
+  enqueue.mockClear();
   const settings = buildSettings({ rootFolder: "/lib" });
   api = mockApi({
     "GET /api/fs": buildFsListing(entries),
@@ -73,16 +83,15 @@ function renderPreview(
 afterEach(cleanup);
 
 describe("FilePreview 再生キュー", () => {
-  it("音声2件のフォルダーで2件目のファイルを選び「このファイルを再生」→ 2トラック・trackIndex=1で再生される", async () => {
+  it("音声2件のフォルダーで2件目のファイルを選び「このファイルを再生」→ 2件・2件目から再生される", async () => {
     const entries = [audioFile("audio1.wav"), audioFile("audio2.wav")];
     renderPreview("audio2.wav", entries);
 
     await userEvent.click(await screen.findByRole("button", { name: "このファイルを再生" }));
 
-    expect(playFile).toHaveBeenCalledTimes(1);
-    const [tracks, trackIndex] = playFile.mock.calls[0] ?? [];
-    expect(tracks).toHaveLength(2);
-    expect(trackIndex).toBe(1);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(playedFiles().files).toHaveLength(2);
+    expect(playedFiles().index).toBe(1);
   });
 
   it("フォルダー選択時の「先頭の音声を再生」→ 1件目から再生される", async () => {
@@ -91,10 +100,9 @@ describe("FilePreview 再生キュー", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "先頭の音声を再生" }));
 
-    expect(playFile).toHaveBeenCalledTimes(1);
-    const [tracks, trackIndex] = playFile.mock.calls[0] ?? [];
-    expect(tracks).toHaveLength(2);
-    expect(trackIndex).toBe(0);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(playedFiles().files).toHaveLength(2);
+    expect(playedFiles().index).toBe(0);
   });
 });
 

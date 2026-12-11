@@ -116,6 +116,11 @@
 .mle-bar1__track-button.is-muted {
   color: var(--ink-4);
 }
+.mle-bar1__track-button.is-on,
+.mle-bar1__track-button.is-on:hover:not(:disabled) {
+  background: var(--acc-soft);
+  color: var(--acc);
+}
 /* 音量ボタン。デフォルトは.mle-bar1__track-buttonと同じ単体ボタン表示で、
    クリックすると上へ開くポップオーバーにスライダーを出す（0まで下げればミュート相当）。 */
 .mle-bar1__vol {

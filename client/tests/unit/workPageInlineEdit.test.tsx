@@ -20,7 +20,7 @@ import { SOURCE_MUTATION_TRANSPORT_MESSAGE } from "../../src/entities/work/sourc
 import { SETTINGS_QUERY_KEYS } from "../../src/entities/settings/queryKeys";
 import { apiError, apiResponse, mockApi, type ApiMock, type ApiRoutes } from "../helpers/api";
 import {
-  buildResolvedPlaylist,
+  buildResolvedVariant,
   buildSettings,
   buildTagPrefix,
   buildWork,
@@ -28,7 +28,7 @@ import {
   buildWorkSourceMutationResult,
 } from "../helpers/builders";
 import { nts } from "../helpers/tag";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { TestPlaybackProvider } from "../helpers/playbackService";
 import { buildNavActions, buildReadyState } from "./fixtures/libraryNav";
 import { LibraryNavigationStub } from "./fixtures/LibraryNavigationStub";
 import { toastRequests } from "../helpers/toasts";
@@ -37,7 +37,7 @@ import { createTestQueryClient } from "../helpers/render";
 const official: UrlEntry = { label: "公式", url: "https://example.com/official" };
 
 function makeWork(): Work {
-  const playlist = buildResolvedPlaylist(1, ["track"]);
+  const variant = buildResolvedVariant(1, ["track"]);
   return buildWork({
     id: "w1",
     title: "元のタイトル",
@@ -45,8 +45,8 @@ function makeWork(): Work {
     tags: nts(["癒し", "cv/天音かなで"]),
     urls: [official],
     totalDurationSec: 60,
-    defaultPlaylistId: playlist.id,
-    playlists: [playlist],
+    defaultVariantId: variant.id,
+    variants: [variant],
   });
 }
 
@@ -101,12 +101,12 @@ function renderPage() {
     createElement(
       QueryClientProvider,
       { client: queryClient },
-      createElement(PlayerRuntimeProvider, null, children),
+      createElement(TestPlaybackProvider, null, children),
     );
   render(
     <WorkPage
       work={makeWork()}
-      playingTrackIndex={null}
+      playingTrackId={null}
       bookmarkMutation={
         {
           isPending: false,
@@ -323,11 +323,11 @@ describe("作品ページの切り替え", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <PlayerRuntimeProvider>
+          <TestPlaybackProvider>
             <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
               <WorkPageView />
             </LibraryNavigationStub>
-          </PlayerRuntimeProvider>
+          </TestPlaybackProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );
@@ -354,11 +354,11 @@ describe("作品ページの保存の完了", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <JotaiProvider store={store}>
-          <PlayerRuntimeProvider>
+          <TestPlaybackProvider>
             <LibraryNavigationStub state={buildReadyState()} actions={buildNavActions()}>
               <WorkPageView />
             </LibraryNavigationStub>
-          </PlayerRuntimeProvider>
+          </TestPlaybackProvider>
         </JotaiProvider>
       </QueryClientProvider>,
     );

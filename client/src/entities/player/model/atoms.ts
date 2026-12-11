@@ -1,22 +1,20 @@
-// player の Jotai atoms。
+// player の表示用 Jotai atoms。再生サービスの状態を app 層の写し（bindPlayerAtoms）が書く。
 //
-// 設計方針（issue参照）:
-//   - playerCoreAtom: position を除く core フィールド（isPlaying / currentWork / tracks 等）
-//     usePlayerRuntime の投影で意味的同一なら参照を維持するため timeupdate では更新されない
-//     → PlayerDock など state 全体が必要な leaf で subscribe する
+//   - playerCoreAtom: 位置を除く表示の状態。意味が同じなら参照を保つので、位置の更新では変わらない
 //   - 派生 atom: TopBar など一部の値だけ必要な購読者向け
-//   - playerCurrentTimeAtom / playerDurationAtom: timeupdate ごとに更新される高頻度 state
-//     → usePlaybackProgress hook 経由で BarSeekStrip / PopupSeek / FocusSeek と再生オプションの時刻の
-//       leaf のみが subscribe する（親の BarContent / PopupContent / FocusMode は購読しない）
-//
-// currentTime / duration は PlayerState の型には残さず、atom からのみ読む。
+//   - playerCurrentTimeAtom / playerDurationAtom: 位置の更新ごとに変わる。usePlaybackProgress 経由で
+//     シークと再生オプションの時刻の leaf だけが購読する
 
 import { atom } from "jotai";
 import { isPlayerActive, PLAYER_CORE_INITIAL, type PlayerCoreState } from "./playerCoreState";
+import { PLAYER_QUEUE_INITIAL, type PlayerQueueState } from "./playerQueueProjection";
 
 export { PLAYER_CORE_INITIAL, type PlayerCoreState } from "./playerCoreState";
 
 export const playerCoreAtom = atom<PlayerCoreState>(PLAYER_CORE_INITIAL);
+
+/** キューの一覧。列・現在位置・準備の結果が変わったときだけ変わる */
+export const playerQueueAtom = atom<PlayerQueueState>(PLAYER_QUEUE_INITIAL);
 
 export const playerIsActiveAtom = atom((get) => isPlayerActive(get(playerCoreAtom)));
 
@@ -24,36 +22,24 @@ export const playerIsPlayingOrLoadingAtom = atom((get) => get(playerCoreAtom).is
 
 export const playerStatusAtom = atom((get) => get(playerCoreAtom).status);
 
-export const playingWorkIdAtom = atom((get) => get(playerCoreAtom).currentWork?.id);
+export const playingWorkIdAtom = atom((get) => get(playerCoreAtom).currentTrack?.workId ?? null);
 
-export const playingTrackIndexAtom = atom((get) => get(playerCoreAtom).currentTrackIndex);
+export const playingTrackIdAtom = atom((get) => get(playerCoreAtom).currentTrack?.trackId ?? null);
 
-export const playingTrackTitleAtom = atom((get) => {
-  const state = get(playerCoreAtom);
-  if (state.currentTrackIndex < 0) return undefined;
-  return state.tracks[state.currentTrackIndex]?.title;
-});
+export const playingTrackTitleAtom = atom((get) => get(playerCoreAtom).currentTrack?.title);
 
 export const playingFsPathAtom = atom((get) => {
   const state = get(playerCoreAtom);
-  if (!state.isFilePlayback || state.currentTrackIndex < 0) return null;
-  return state.tracks[state.currentTrackIndex]?.file ?? null;
+  return state.isFilePlayback ? (state.currentTrack?.file ?? null) : null;
 });
 
 export const playingTrackRelPathAtom = atom((get) => {
   const state = get(playerCoreAtom);
-  if (state.isFilePlayback || state.currentTrackIndex < 0) return null;
-  return state.tracks[state.currentTrackIndex]?.file ?? null;
+  return state.isFilePlayback ? null : (state.currentTrack?.file ?? null);
 });
 
-/**
- * 高頻度更新の audio 再生時刻（秒）。
- * usePlaybackProgress 経由で再生位置の leaf（シーク3面・再生オプションの時刻）のみ subscribe すること。
- */
+/** トラック相対の再生位置（秒） */
 export const playerCurrentTimeAtom = atom(0);
 
-/**
- * 高頻度更新の audio 総時間（秒）。
- * usePlaybackProgress 経由で再生位置の leaf（シーク3面・再生オプションの時刻）のみ subscribe すること。
- */
-export const playerDurationAtom = atom<number | null>(0);
+/** 今のトラックの長さ（秒）。未知は null */
+export const playerDurationAtom = atom<number | null>(null);

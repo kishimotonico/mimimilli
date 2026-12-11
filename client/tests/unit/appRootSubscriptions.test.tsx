@@ -9,7 +9,7 @@ import App from "../../src/app/App";
 import DlsiteJobRuntime from "../../src/features/dlsite/ui/DlsiteJobRuntime";
 import ScanRuntime from "../../src/features/scan/ui/ScanRuntime";
 import NavigationHistorySync from "../../src/features/navigation/ui/NavigationHistorySync";
-import { PlayerRuntimeProvider } from "../../src/entities/player/model/PlayerRuntimeProvider";
+import { TestPlaybackProvider } from "../helpers/playbackService";
 import { PLAYER_CORE_INITIAL, playerCoreAtom } from "../../src/entities/player/model/atoms";
 import { dlsiteJobStoreAtom } from "../../src/entities/dlsite/model/dlsiteJobStore";
 import { scanJobStoreAtom } from "../../src/entities/scan/model/scanJobStore";
@@ -66,6 +66,19 @@ const tracks = [
   },
 ] as const;
 
+function playingTrackOf(index: 0 | 1) {
+  const track = tracks[index];
+  return {
+    workId: work.id,
+    trackId: track.id,
+    title: track.title,
+    workTitle: work.title,
+    coverVersion: null,
+    file: track.file,
+    canNext: true,
+  };
+}
+
 function seedQueryCache(queryClient: QueryClient) {
   queryClient.setQueryData(
     SETTINGS_QUERY_KEYS.all(),
@@ -101,7 +114,7 @@ function renderApp() {
         JotaiProvider,
         { store: jotaiStore },
         createElement(
-          PlayerRuntimeProvider,
+          TestPlaybackProvider,
           null,
           createElement(NavigationHistorySync),
           createElement(ScanRuntime),
@@ -129,10 +142,7 @@ function playingCoreState() {
   return {
     ...PLAYER_CORE_INITIAL,
     isPlaying: true,
-    currentTrackIndex: 0,
-    currentPlaylistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    currentWork: work,
-    tracks: [...tracks],
+    currentTrack: playingTrackOf(0),
   };
 }
 
@@ -213,7 +223,7 @@ describe("App root subscriptions", () => {
       const baseline = appShellCallCount;
 
       act(() => {
-        store.set(playerCoreAtom, { ...playingCoreState(), currentTrackIndex: 1 });
+        store.set(playerCoreAtom, { ...playingCoreState(), currentTrack: playingTrackOf(1) });
       });
 
       expect(appShellCallCount).toBe(baseline);

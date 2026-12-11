@@ -107,8 +107,8 @@ function buildWork(index: number, libRoot: string, rng: () => number): WorkRecor
   const rjNum = 100_000 + index;
   const title = `ベンチ作品 RJ${rjNum}`;
   const physicalPath = join(libRoot, "dlsite", `RJ${rjNum}_${title}`);
-  const defaultPlaylistId = childUuid(index, 0);
-  const bonusPlaylistId = childUuid(index, 1);
+  const defaultVariantId = childUuid(index, 0);
+  const bonusVariantId = childUuid(index, 1);
   const trackCount = intBetween(rng, 8, 12);
   const defaultTracks = Array.from({ length: trackCount }, (_, trackIndex) => {
     const durationSec = intBetween(rng, 60, 600);
@@ -150,11 +150,11 @@ function buildWork(index: number, libRoot: string, rng: () => number): WorkRecor
           ]
         : [],
     tags: buildTags(rng),
-    defaultPlaylistId,
-    playlists: [
-      { id: defaultPlaylistId, name: "default", tracks: defaultTracks },
+    defaultVariantId,
+    variants: [
+      { id: defaultVariantId, name: "default", tracks: defaultTracks },
       {
-        id: bonusPlaylistId,
+        id: bonusVariantId,
         name: "bonus",
         tracks: [
           {
@@ -168,6 +168,7 @@ function buildWork(index: number, libRoot: string, rng: () => number): WorkRecor
     ],
     bookmarked,
     lastPlayedAt: hasPlayed ? isoDaysAgo(rng, intBetween(rng, 0, 120)) : null,
+    lastCompletedAt: null,
     resume: null,
     dlsite: buildDlsite(rng, rjNum),
   };
@@ -210,7 +211,7 @@ async function main(): Promise<void> {
   if (!firstWork) throw new Error("作品が1件も生成されませんでした");
 
   user.setUserSetting(KEY_ROOT_FOLDER, libRoot);
-  const sampleAudioRelPath = firstWork.playlists[0]!.tracks[0]!.file;
+  const sampleAudioRelPath = firstWork.variants[0]!.tracks[0]!.file;
   const sampleWorkDir = firstWork.physicalPath;
   mkdirSync(join(sampleWorkDir, "mp3"), { recursive: true });
   writeWav(join(sampleWorkDir, sampleAudioRelPath), 1);

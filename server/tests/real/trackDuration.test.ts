@@ -1,6 +1,6 @@
 import { NO_DLSITE, runScan } from "../helpers/scanLibrary.ts";
 // トラックの解決済み durationSec（resolveTrackDurationSec）の契約検証。
-// end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外playlist /
+// end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外variant /
 // probe失敗 の組み合わせを実データでカバーする。
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { writeWav } from "../helpers/sampleLibrary.ts";
 import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
-test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外playlist / probe失敗", async () => {
+test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一ファイル複数区間 / デフォルト外variant / probe失敗", async () => {
   const directory = makeTestDirectory("track-duration-combo");
   const root = join(directory.path, "lib");
   const workDir = join(root, "RJ900010_区間テスト");
@@ -26,8 +26,8 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
   // missing.wav は実体を書かず、probe失敗（ファイル欠損）を模す
 
   const id = crypto.randomUUID();
-  const defaultPlaylistId = crypto.randomUUID();
-  const extraPlaylistId = crypto.randomUUID();
+  const defaultVariantId = crypto.randomUUID();
+  const extraVariantId = crypto.randomUUID();
   writeFileSync(
     join(workDir, "mimimilli.json"),
     JSON.stringify(
@@ -36,10 +36,10 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
         id,
         title: "区間テスト",
         tags: [],
-        defaultPlaylistId,
-        playlists: [
+        defaultVariantId,
+        variants: [
           {
-            id: defaultPlaylistId,
+            id: defaultVariantId,
             name: "default",
             tracks: [
               { id: crypto.randomUUID(), title: "end有start無", file: "shared.wav", end: 3 },
@@ -56,12 +56,12 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
             ],
           },
           {
-            id: extraPlaylistId,
+            id: extraVariantId,
             name: "デフォルト外",
             tracks: [
               {
                 id: crypto.randomUUID(),
-                title: "デフォルト外playlistのトラック",
+                title: "デフォルト外variantのトラック",
                 file: "whole.wav",
               },
             ],
@@ -80,9 +80,9 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
   const work = await adapter.getWork(id);
   assert.ok(work);
 
-  const defaultPlaylist = work.playlists.find((p) => p.id === defaultPlaylistId);
-  assert.ok(defaultPlaylist);
-  const [endOnly, endStart, startOnly, wholeFile, probeFailed] = defaultPlaylist.tracks;
+  const defaultVariant = work.variants.find((p) => p.id === defaultVariantId);
+  assert.ok(defaultVariant);
+  const [endOnly, endStart, startOnly, wholeFile, probeFailed] = defaultVariant.tracks;
 
   // end有 start無: end(3) - start(0)
   assert.equal(endOnly?.durationSec, 3);
@@ -96,23 +96,23 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
   assert.equal(probeFailed?.durationSec, null);
   assert.equal(probeFailed?.durationKind, "unprobed");
   const liveWork = await adapter.prepareWorkPlayback(id);
-  const liveFailed = liveWork?.playlists.find((p) => p.id === defaultPlaylistId)?.tracks[4];
+  const liveFailed = liveWork?.variants.find((p) => p.id === defaultVariantId)?.tracks[4];
   assert.equal(liveFailed?.durationSec, null);
   assert.equal(liveFailed?.durationKind, "missing");
 
-  // デフォルト外playlistも全playlistのprobe対象としてdurationSecが解決されている
-  const extraPlaylist = work.playlists.find((p) => p.id === extraPlaylistId);
-  assert.ok(extraPlaylist);
-  assert.equal(extraPlaylist.tracks[0]?.durationSec, 5);
+  // デフォルト外variantも全variantのprobe対象としてdurationSecが解決されている
+  const extraVariant = work.variants.find((p) => p.id === extraVariantId);
+  assert.ok(extraVariant);
+  assert.equal(extraVariant.tracks[0]?.durationSec, 5);
 
-  // totalDurationSec（デフォルトplaylist集計）は未解決トラックを1件でも含む場合はnull
+  // totalDurationSec（デフォルトvariant集計）は未解決トラックを1件でも含む場合はnull
   // （部分和を完全な総時間として保存しない）
   assert.equal(work.totalDurationSec, null);
 
   // resume検証: durationSec既知のトラックは区間外offsetを拒否する
   assert.equal(
     await adapter.saveResume(id, {
-      playlistId: defaultPlaylist.id,
+      variantId: defaultVariant.id,
       trackId: startOnly!.id,
       offsetSec: 1,
     }),
@@ -120,7 +120,7 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
   );
   await assert.rejects(() =>
     adapter.saveResume(id, {
-      playlistId: defaultPlaylist.id,
+      variantId: defaultVariant.id,
       trackId: startOnly!.id,
       offsetSec: 3,
     }),
@@ -129,7 +129,7 @@ test("durationSec: end-start / end有start無 / start有end無 / 両無 / 同一
   // resume検証: durationSecが未知（probe失敗）のトラックは上限不明として検証をスキップする
   assert.equal(
     await adapter.saveResume(id, {
-      playlistId: defaultPlaylist.id,
+      variantId: defaultVariant.id,
       trackId: probeFailed!.id,
       offsetSec: 9999,
     }),
@@ -147,7 +147,7 @@ test("startがファイル全体長以上のトラックは作品をerror状態�
   writeWav(join(workDir, "short.wav"), 5);
 
   const id = crypto.randomUUID();
-  const defaultPlaylistId = crypto.randomUUID();
+  const defaultVariantId = crypto.randomUUID();
   writeFileSync(
     join(workDir, "mimimilli.json"),
     JSON.stringify(
@@ -156,10 +156,10 @@ test("startがファイル全体長以上のトラックは作品をerror状態�
         id,
         title: "不正start",
         tags: [],
-        defaultPlaylistId,
-        playlists: [
+        defaultVariantId,
+        variants: [
           {
-            id: defaultPlaylistId,
+            id: defaultVariantId,
             name: "default",
             tracks: [
               { id: crypto.randomUUID(), title: "start=全体長", file: "short.wav", start: 5 },
@@ -184,7 +184,7 @@ test("startがファイル全体長以上のトラックは作品をerror状態�
   assert.equal(work.status, "error");
   assert.match(work.errorMessage ?? "", /開始位置がファイル長を超えています/);
 
-  const tracks = work.playlists.find((p) => p.id === defaultPlaylistId)?.tracks;
+  const tracks = work.variants.find((p) => p.id === defaultVariantId)?.tracks;
   assert.equal(tracks?.[0]?.durationSec, null);
   assert.equal(tracks?.[0]?.durationKind, "invalid-start");
   assert.equal(tracks?.[1]?.durationSec, null);
@@ -205,7 +205,7 @@ test("end指定トラックでもstartがファイル全体長を超えていれ
   writeWav(join(workDir, "short.wav"), 5);
 
   const id = crypto.randomUUID();
-  const defaultPlaylistId = crypto.randomUUID();
+  const defaultVariantId = crypto.randomUUID();
   writeFileSync(
     join(workDir, "mimimilli.json"),
     JSON.stringify(
@@ -214,10 +214,10 @@ test("end指定トラックでもstartがファイル全体長を超えていれ
         id,
         title: "end指定不正start",
         tags: [],
-        defaultPlaylistId,
-        playlists: [
+        defaultVariantId,
+        variants: [
           {
-            id: defaultPlaylistId,
+            id: defaultVariantId,
             name: "default",
             tracks: [
               {
@@ -247,7 +247,7 @@ test("end指定トラックでもstartがファイル全体長を超えていれ
   // end未指定の場合に限らず、start超過はprobeして検出する。
   assert.equal(work.status, "error");
   assert.match(work.errorMessage ?? "", /開始位置がファイル長を超えています/);
-  const track = work.playlists.find((p) => p.id === defaultPlaylistId)?.tracks[0];
+  const track = work.variants.find((p) => p.id === defaultVariantId)?.tracks[0];
   assert.equal(track?.durationSec, null);
   assert.equal(track?.durationKind, "invalid-start");
 });
@@ -263,7 +263,7 @@ test("endがファイル実測長をわずかに超えるだけの正常デー�
   writeWav(join(workDir, "whole.wav"), 5);
 
   const id = crypto.randomUUID();
-  const defaultPlaylistId = crypto.randomUUID();
+  const defaultVariantId = crypto.randomUUID();
   writeFileSync(
     join(workDir, "mimimilli.json"),
     JSON.stringify(
@@ -272,10 +272,10 @@ test("endがファイル実測長をわずかに超えるだけの正常デー�
         id,
         title: "end微小超過",
         tags: [],
-        defaultPlaylistId,
-        playlists: [
+        defaultVariantId,
+        variants: [
           {
-            id: defaultPlaylistId,
+            id: defaultVariantId,
             name: "default",
             tracks: [
               { id: crypto.randomUUID(), title: "end微小超過", file: "whole.wav", end: 5.04 },
@@ -298,7 +298,7 @@ test("endがファイル実測長をわずかに超えるだけの正常デー�
   assert.equal(work.status, "ok");
   assert.equal(work.errorMessage, null);
 
-  const track = work.playlists.find((p) => p.id === defaultPlaylistId)?.tracks[0];
+  const track = work.variants.find((p) => p.id === defaultVariantId)?.tracks[0];
   assert.equal(track?.durationSec, 5.04);
 });
 
@@ -311,7 +311,7 @@ test("rescan無しのファイル差し替え後、getWorkはcatalogの総時間
   writeWav(join(workDir, "whole.wav"), 5);
 
   const id = crypto.randomUUID();
-  const defaultPlaylistId = crypto.randomUUID();
+  const defaultVariantId = crypto.randomUUID();
   const trackId = crypto.randomUUID();
   writeFileSync(
     join(workDir, "mimimilli.json"),
@@ -321,10 +321,10 @@ test("rescan無しのファイル差し替え後、getWorkはcatalogの総時間
         id,
         title: "総時間同期",
         tags: [],
-        defaultPlaylistId,
-        playlists: [
+        defaultVariantId,
+        variants: [
           {
-            id: defaultPlaylistId,
+            id: defaultVariantId,
             name: "default",
             tracks: [{ id: trackId, title: "whole", file: "whole.wav" }],
           },
@@ -350,7 +350,7 @@ test("rescan無しのファイル差し替え後、getWorkはcatalogの総時間
 
   const afterWork = await adapter.getWork(id);
   assert.ok(afterWork);
-  const track = afterWork.playlists.find((p) => p.id === defaultPlaylistId)?.tracks[0];
+  const track = afterWork.variants.find((p) => p.id === defaultVariantId)?.tracks[0];
   assert.equal(track?.durationSec, 5);
   assert.equal(afterWork.totalDurationSec, 5);
 
@@ -367,7 +367,7 @@ test("rescan無しのファイル差し替え後、prepareWorkPlaybackは総時�
   writeWav(join(workDir, "whole.wav"), 5);
 
   const id = crypto.randomUUID();
-  const defaultPlaylistId = crypto.randomUUID();
+  const defaultVariantId = crypto.randomUUID();
   const trackId = crypto.randomUUID();
   writeFileSync(
     join(workDir, "mimimilli.json"),
@@ -377,10 +377,10 @@ test("rescan無しのファイル差し替え後、prepareWorkPlaybackは総時�
         id,
         title: "総時間再生準備",
         tags: [],
-        defaultPlaylistId,
-        playlists: [
+        defaultVariantId,
+        variants: [
           {
-            id: defaultPlaylistId,
+            id: defaultVariantId,
             name: "default",
             tracks: [{ id: trackId, title: "whole", file: "whole.wav" }],
           },
@@ -399,7 +399,7 @@ test("rescan無しのファイル差し替え後、prepareWorkPlaybackは総時�
 
   const prepared = await adapter.prepareWorkPlayback(id);
   assert.ok(prepared);
-  const track = prepared.playlists.find((p) => p.id === defaultPlaylistId)?.tracks[0];
+  const track = prepared.variants.find((p) => p.id === defaultVariantId)?.tracks[0];
   assert.equal(track?.durationSec, 8);
   assert.equal(prepared.totalDurationSec, 8);
 
@@ -408,10 +408,7 @@ test("rescan無しのファイル差し替え後、prepareWorkPlaybackは総時�
 
   const viewed = await adapter.getWork(id);
   assert.equal(viewed?.totalDurationSec, 8);
-  assert.equal(
-    viewed?.playlists.find((p) => p.id === defaultPlaylistId)?.tracks[0]?.durationSec,
-    8,
-  );
+  assert.equal(viewed?.variants.find((p) => p.id === defaultVariantId)?.tracks[0]?.durationSec, 8);
 });
 
 test("createWorkの応答取得は登録時の投影総時間を変えない", async () => {

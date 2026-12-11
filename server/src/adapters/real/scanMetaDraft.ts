@@ -15,7 +15,7 @@ export function createDraftMetaFile(
   },
 ): MetaFile {
   const tracks = fields.tracks ?? buildDefaultTracks(workDir);
-  const playlistId = tracks.length > 0 ? crypto.randomUUID() : null;
+  const variantId = tracks.length > 0 ? crypto.randomUUID() : null;
   return {
     formatVersion: 1,
     id: fields.id,
@@ -23,8 +23,8 @@ export function createDraftMetaFile(
     urls: fields.urls ?? [],
     tags: fields.tags ?? [],
     coverImage: fields.coverImage !== undefined ? fields.coverImage : findCoverImage(workDir),
-    playlists: playlistId ? [{ id: playlistId, name: "default", tracks }] : [],
-    defaultPlaylistId: playlistId,
+    variants: variantId ? [{ id: variantId, name: "default", tracks }] : [],
+    defaultVariantId: variantId,
     createdAt: new Date().toISOString(),
     dlsite: fields.dlsite ?? emptyMetaDlsiteState(),
   };

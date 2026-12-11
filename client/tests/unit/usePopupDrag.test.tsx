@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { createPortal } from "react-dom";
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { usePopupDrag } from "../../src/features/player/model/usePopupDrag";
+import { popupConstraints, usePopupDrag } from "../../src/features/player/model/usePopupDrag";
 
 const { start, animate } = vi.hoisted(() => ({ start: vi.fn(), animate: vi.fn() }));
 
@@ -53,6 +53,22 @@ describe("usePopupDrag", () => {
     expect(animate).not.toHaveBeenCalled();
     fireEvent.doubleClick(getByTestId("popup"));
     expect(animate).toHaveBeenCalled();
+  });
+
+  it("右を空けるときは、範囲の右端をその幅の左へ寄せ、狭い画面では左端で止める", () => {
+    const layout = {
+      viewportWidth: 1280,
+      viewportHeight: 800,
+      rightPx: 16,
+      bottomPx: 24,
+      width: 336,
+      height: 560,
+    };
+    expect(popupConstraints(layout, 0)).toEqual({ left: -928, top: -216, right: 16, bottom: 24 });
+    expect(popupConstraints(layout, 340).right).toBe(-340);
+    const narrow = popupConstraints({ ...layout, viewportWidth: 600 }, 340);
+    expect(narrow.right).toBe(-248);
+    expect(narrow.left).toBe(narrow.right);
   });
 
   it("スライダーの中の pointerdown・ダブルクリックでは、ドラッグも位置のリセットも起きない", () => {

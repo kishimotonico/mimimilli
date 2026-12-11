@@ -1,5 +1,5 @@
 // 作品関連: GET/PATCH/DELETE /works/:id, /works/:id/resume, /works/:id/last-played, /works/:id/play-history,
-//          POST /works/:id/playback-preparation,
+//          POST /works/:id/playback-preparation, POST /works/expansion,
 //          GET /tags, POST /export, POST /works, GET /works/register-preview,
 //          POST /works/bulk/{bookmark,tags/add,tags/remove,tag-counts,unregister}（ADR-0045）
 import { Hono } from "hono";
@@ -8,6 +8,7 @@ import {
   workBulkBookmarkBodySchema,
   workBulkIdsBodySchema,
   workBulkTagBodySchema,
+  completionResponseSchema,
   playHistorySchema,
   resumeBodySchema,
   tagSchema,
@@ -18,6 +19,8 @@ import {
   workProjectionBodySchema,
   lastPlayedResponseSchema,
   workCreateResponseSchema,
+  workExpansionRequestSchema,
+  workExpansionResponseSchema,
   workSourceMutationResultSchema,
   workSourcePatchSchema,
 } from "@mimimilli/shared";
@@ -83,6 +86,15 @@ export function worksRoute(adapter: DataAdapter): Hono {
     const reassigned = await adapter.reassignIdentityConflict(data);
     if (!reassigned) notFound("指定されたパスはidentity_conflict診断の対象ではありません");
     return c.json(workSourceMutationResultSchema.parse(reassigned), 201);
+  });
+
+  app.post("/works/expansion", async (c) => {
+    const { works } = await readJsonBody(
+      c,
+      workExpansionRequestSchema,
+      "展開する作品の指定が不正です",
+    );
+    return c.json(workExpansionResponseSchema.parse({ works: await adapter.expandWorks(works) }));
   });
 
   app.post("/works/bulk/bookmark", async (c) => {
@@ -209,6 +221,12 @@ export function worksRoute(adapter: DataAdapter): Hono {
     const lastPlayedAt = await adapter.touchLastPlayed(c.req.param("id"));
     if (lastPlayedAt === null) notFound(`作品が見つかりません: ${c.req.param("id")}`);
     return c.json(lastPlayedResponseSchema.parse({ lastPlayedAt }));
+  });
+
+  app.post("/works/:id/completion", async (c) => {
+    const lastCompletedAt = await adapter.recordCompletion(c.req.param("id"));
+    if (lastCompletedAt === null) notFound(`作品が見つかりません: ${c.req.param("id")}`);
+    return c.json(completionResponseSchema.parse({ lastCompletedAt }));
   });
 
   app.delete("/works/:id/play-history", async (c) => {

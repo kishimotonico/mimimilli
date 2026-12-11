@@ -8,23 +8,24 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
 import { closeLayerAtom, layerAtom } from "../../../entities/navigation/model/appRouteStore";
-import { selectActiveTrackView } from "../../../entities/player/model/playerCoreState";
-import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
+import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
 import { getCoverImageUrl } from "../../../entities/work/api";
 import { selectFixedCoverThumbnailWidth } from "../../../entities/work/ui/coverThumbnailWidth";
 import { SHORTCUTS } from "../../../shared/lib/shortcuts";
 import { cn } from "../../../shared/lib/cn";
-import { hasDialogLayer } from "../../../shared/ui/layer/layerDom";
+import { hasDialogLayer, isDismissClick } from "../../../shared/ui/layer/layerDom";
 import { useMotionVariants } from "../../../shared/ui/useMotionVariants";
 import InverseTooltips from "../../../shared/ui/tooltip/InverseTooltips";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";
 import { I } from "../../../shared/ui/Icon";
 import { FOCUS_IDLE_MS, useFocusIdle } from "../model/useFocusIdle";
 import { usePlayerState } from "../model/usePlayerState";
+import { useNowPlaying } from "../model/useNowPlaying";
 import PlaybackArtwork from "./PlaybackArtwork";
 import PlaybackErrorNotice from "./PlaybackErrorNotice";
 import FocusMiniControls from "./FocusMiniControls";
 import FocusSeek from "./FocusSeek";
+import { FocusQueueBoard } from "./queue/QueuePanel";
 
 /** ファイル再生・カバー欠損時のプレースホルダーの表示サイズ（正方形）。 */
 const COVER_PLACEHOLDER_SIZE = 480;
@@ -89,16 +90,10 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
   const { fade } = useMotionVariants();
   const surfaceRef = useRef<HTMLElement>(null);
   const state = usePlayerState();
-  const actions = usePlayerActions();
-  const {
-    currentWork,
-    isFilePlayback,
-    tracks,
-    currentTrackIndex,
-    isPlaying,
-    volume,
-    playbackRate,
-  } = state;
+  const playback = usePlaybackService();
+  const now = useNowPlaying();
+  const { isPlaying, volume, playbackRate } = state;
+  const trackKey = now ? `${now.workId ?? ""}\u0000${now.trackId ?? now.file ?? ""}` : null;
   // マウス移動・キー操作の監視は1箇所（このidle）に集約し、ミニコントロールへは
   // 表示用の値だけをpropsで渡す（window listener・timerの二重化を避ける）。
   const idle = useFocusIdle(isPresent);
@@ -109,22 +104,22 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
     setTrackJustChanged(true);
     const timer = setTimeout(() => setTrackJustChanged(false), FOCUS_IDLE_MS);
     return () => clearTimeout(timer);
-  }, [currentTrackIndex]);
+  }, [trackKey]);
   const titleIdle = idle && !trackJustChanged;
 
   useEffect(() => {
     surfaceRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const { workTitle, trackTitle } = selectActiveTrackView(state);
-  const ambientUrl =
-    !isFilePlayback && currentWork?.cover
-      ? getCoverImageUrl(
-          currentWork.id,
-          currentWork.cover.version,
-          selectFixedCoverThumbnailWidth(AMBIENT_DISPLAY_SIZE, window.devicePixelRatio),
-        )
-      : null;
+  const workTitle = now?.workTitle ?? "";
+  const trackTitle = now?.trackTitle ?? "—";
+  const ambientUrl = now?.work?.cover
+    ? getCoverImageUrl(
+        now.work.id,
+        now.work.cover.version,
+        selectFixedCoverThumbnailWidth(AMBIENT_DISPLAY_SIZE, window.devicePixelRatio),
+      )
+    : null;
 
   return (
     <motion.section
@@ -134,7 +129,9 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
       aria-label="集中モード"
       inert={!isPresent}
       data-idle={titleIdle || undefined}
-      onClick={actions.togglePlay}
+      onClick={(event) => {
+        if (!isDismissClick(event.nativeEvent)) playback.togglePlay();
+      }}
       {...fade()}
     >
       <InverseTooltips>
@@ -145,17 +142,19 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
         />
         <div className="mle-focus__scrim" aria-hidden />
         <div className="mle-focus__cover">
-          <PlaybackArtwork
-            state={state}
-            size={COVER_PLACEHOLDER_SIZE}
-            radius={0}
-            fit="fixed"
-            objectFit="contain"
-            requestWidth={selectFixedCoverThumbnailWidth(
-              Math.min(window.innerWidth, 1920),
-              window.devicePixelRatio,
-            )}
-          />
+          {now && (
+            <PlaybackArtwork
+              now={now}
+              size={COVER_PLACEHOLDER_SIZE}
+              radius={0}
+              fit="fixed"
+              objectFit="contain"
+              requestWidth={selectFixedCoverThumbnailWidth(
+                Math.min(window.innerWidth, 1920),
+                window.devicePixelRatio,
+              )}
+            />
+          )}
         </div>
 
         <FocusPlaybackBurst isPlaying={isPlaying} active={isPresent} />
@@ -190,13 +189,13 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
             className="mle-focus__error"
             iconSize={13}
             buttonClassName={ERROR_BUTTON}
-            onRetry={actions.retryPlayback}
-            onDismiss={actions.dismissError}
+            onRetry={playback.retry}
+            onDismiss={playback.dismissError}
           />
           <FocusSeek
-            onSeek={actions.seek}
+            onSeek={playback.seek}
             abRepeat={state.abRepeat}
-            onSetABPointAt={actions.setABPointAt}
+            onSetABPointAt={playback.setAbPoint}
           />
         </div>
 
@@ -205,14 +204,14 @@ function FocusSurface({ onExit }: { onExit: () => void }) {
           isPlaying={isPlaying}
           volume={volume}
           playbackRate={playbackRate}
-          isFirstTrack={currentTrackIndex <= 0}
-          isLastTrack={currentTrackIndex >= tracks.length - 1}
-          onTogglePlay={actions.togglePlay}
-          onNext={actions.nextTrack}
-          onPrev={actions.prevTrack}
-          onSetVolume={actions.setVolume}
-          onSetPlaybackRate={actions.setPlaybackRate}
+          isLastTrack={!now?.canNext}
+          onTogglePlay={playback.togglePlay}
+          onNext={playback.next}
+          onPrev={playback.previous}
+          onSetVolume={playback.setVolume}
+          onSetPlaybackRate={playback.setPlaybackRate}
         />
+        <FocusQueueBoard />
       </InverseTooltips>
     </motion.section>
   );

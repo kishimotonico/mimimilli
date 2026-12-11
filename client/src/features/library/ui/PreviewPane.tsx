@@ -14,7 +14,7 @@ interface PreviewPaneProps {
   isSelectedWorkLoading: boolean;
   isSelectedWorkError: boolean;
   onRetrySelectedWork?: () => void;
-  playingTrackIndex: number | null;
+  playingTrackId: string | null;
   isPlaybackActive?: boolean;
   onTagClick: (tag: NormalizedTag, opts: { ctrlKey: boolean; metaKey: boolean }) => void;
   view: ResolvedLibraryView;
@@ -29,7 +29,7 @@ export default function PreviewPane({
   isSelectedWorkLoading,
   isSelectedWorkError,
   onRetrySelectedWork,
-  playingTrackIndex,
+  playingTrackId,
   isPlaybackActive,
   onTagClick,
   view,
@@ -47,7 +47,7 @@ export default function PreviewPane({
             key={selectedWork.id}
             work={selectedWork}
             view={view}
-            playingTrackIndex={playingTrackIndex}
+            playingTrackId={playingTrackId}
             isPlaybackActive={isPlaybackActive}
             onTagClick={onTagClick}
             onOpenWorkPage={onOpenWorkPage}

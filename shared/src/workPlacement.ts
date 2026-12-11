@@ -7,7 +7,7 @@ import {
   sidecarMetaFileName,
   type MetaFile,
 } from "./meta.ts";
-import { selectDefaultPlaylist } from "./work.ts";
+import { selectDefaultVariant } from "./work.ts";
 
 export type WorkPlacement =
   | { kind: "folder"; metaPath: string; mediaRoot: string }
@@ -68,7 +68,7 @@ export function workPlacementNotAFileMessage(placement: WorkPlacement, audioFile
 /** メタの中身と配置の対応を検査して physicalPath を決める。ファイルシステムは見ない */
 export function resolveWorkPlacement(
   metaPath: string,
-  meta: Pick<MetaFile, "playlists" | "defaultPlaylistId">,
+  meta: Pick<MetaFile, "variants" | "defaultVariantId">,
 ): WorkPlacementResolution {
   const placement = workPlacementOf(metaPath);
   if (placement.kind === "folder") {
@@ -82,11 +82,9 @@ export function resolveWorkPlacement(
     message: `${WORK_PLACEMENT_MISMATCH_PREFIX}${metaName} ${detail}`,
   });
 
-  const tracks = selectDefaultPlaylist(meta.playlists, meta.defaultPlaylistId)?.tracks ?? [];
+  const tracks = selectDefaultVariant(meta.variants, meta.defaultVariantId)?.tracks ?? [];
   if (tracks.length !== 1) {
-    return mismatch(
-      `の既定プレイリストにはトラックが1つだけ必要です（${tracks.length}件あります）`,
-    );
+    return mismatch(`の既定バージョンにはトラックが1つだけ必要です（${tracks.length}件あります）`);
   }
   const audioFile = tracks[0]!.file;
   if (
@@ -98,11 +96,11 @@ export function resolveWorkPlacement(
       `のトラックが参照する ${audioFile} は、このメタファイルに対応する音声ファイルではありません`,
     );
   }
-  for (const playlist of meta.playlists) {
-    const other = playlist.tracks.find((track) => track.file !== audioFile);
+  for (const variant of meta.variants) {
+    const other = variant.tracks.find((track) => track.file !== audioFile);
     if (other) {
       return mismatch(
-        `のプレイリスト「${playlist.name}」が ${audioFile} 以外のファイル（${other.file}）を参照しています`,
+        `のバージョン「${variant.name}」が ${audioFile} 以外のファイル（${other.file}）を参照しています`,
       );
     }
   }

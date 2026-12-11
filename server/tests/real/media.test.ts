@@ -75,7 +75,7 @@ test("メディア解決: getWork・probe cache問い合わせを伴わない", 
   mkdirSync(workDir, { recursive: true });
 
   const workId = crypto.randomUUID();
-  const playlistId = crypto.randomUUID();
+  const variantId = crypto.randomUUID();
   const tracks = Array.from({ length: 30 }, (_, index) => {
     const file = `track-${String(index).padStart(2, "0")}.wav`;
     writeWav(join(workDir, file), 1);
@@ -89,8 +89,8 @@ test("メディア解決: getWork・probe cache問い合わせを伴わない", 
         id: workId,
         title: "多トラック作品",
         tags: [],
-        defaultPlaylistId: playlistId,
-        playlists: [{ id: playlistId, name: "default", tracks }],
+        defaultVariantId: variantId,
+        variants: [{ id: variantId, name: "default", tracks }],
       },
       null,
       2,

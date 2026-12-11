@@ -15,7 +15,7 @@ import { makeTestDirectory } from "../helpers/testDirectory.ts";
 import { configureRoot } from "../helpers/rootFolder.ts";
 
 const OWNER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const PLAYLIST_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const VARIANT_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const TRACK_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 function writeWork(workDir: string, id: string, title: string) {
@@ -28,14 +28,14 @@ function writeWork(workDir: string, id: string, title: string) {
         formatVersion: 1,
         id,
         title,
-        playlists: [
+        variants: [
           {
-            id: PLAYLIST_ID,
+            id: VARIANT_ID,
             name: "default",
             tracks: [{ id: TRACK_ID, title: "本編", file: "track.wav" }],
           },
         ],
-        defaultPlaylistId: PLAYLIST_ID,
+        defaultVariantId: VARIANT_ID,
         dlsite: emptyDlsiteState(),
       },
       null,

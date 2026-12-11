@@ -3,31 +3,21 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { describe, expect, it, vi } from "vitest";
-import type { Track } from "../../src/entities/work/model";
 import { PLAYER_CORE_INITIAL, type PlayerCoreState } from "../../src/entities/player/model/atoms";
 import BarContent from "../../src/features/player/ui/BarContent";
-import { buildWorkListItem } from "../helpers/builders";
+import { nowPlayingOf, playingTrack } from "./fixtures/playerCore";
 
-const tracks: Track[] = [
-  { id: "track-1", title: "Track 1", file: "audio/track-1.wav" },
-  { id: "track-2", title: "Track 2", file: "audio/track-2.wav" },
-];
-
-const work = buildWorkListItem({
-  id: "work-1",
-  title: "Work 1",
-  totalDurationSec: 120,
-  trackCount: tracks.length,
-});
-
-function renderBar(currentTrackIndex: number) {
+function renderBar(trackIndex: number) {
+  const currentTrack = playingTrack("work-1", trackIndex + 1, {
+    workTitle: "Work 1",
+    canNext: trackIndex < 1,
+  });
   const state: PlayerCoreState = {
     ...PLAYER_CORE_INITIAL,
-    currentWork: work,
-    tracks,
-    currentTrackIndex,
+    currentTrack,
     isPlaying: true,
   };
+  const now = nowPlayingOf(currentTrack);
   const handlers = {
     onTogglePlay: vi.fn(),
     onNext: vi.fn(),
@@ -46,7 +36,7 @@ function renderBar(currentTrackIndex: number) {
     createElement(
       JotaiProvider,
       { store: createStore() },
-      createElement(BarContent, { state, ...handlers }),
+      createElement(BarContent, { state, now, ...handlers }),
     ),
   );
 
@@ -54,18 +44,18 @@ function renderBar(currentTrackIndex: number) {
 }
 
 describe("BarContent", () => {
-  it("先頭トラックでは前を無効化し、次のトラックへ移動できる", () => {
+  it("先頭トラックでも前は押せ、次のトラックへ移動できる", () => {
     const { onNext, onPrev, onSwitchToPopup } = renderBar(0);
     const previousButton = screen.getByRole("button", { name: "前のトラック" });
     const nextButton = screen.getByRole("button", { name: "次のトラック" });
 
-    expect(previousButton).toBeDisabled();
+    expect(previousButton).toBeEnabled();
     expect(nextButton).toBeEnabled();
 
     fireEvent.click(previousButton);
     fireEvent.click(nextButton);
 
-    expect(onPrev).not.toHaveBeenCalled();
+    expect(onPrev).toHaveBeenCalledTimes(1);
     expect(onNext).toHaveBeenCalledTimes(1);
     expect(onSwitchToPopup).not.toHaveBeenCalled();
   });

@@ -12,7 +12,7 @@ import { validateResumeRequest } from "../../src/core/resumeValidation.ts";
 export const TEST_LIBRARY_ROOT = "/library";
 
 export function makeWork(overrides: Partial<WorkRecord> & Pick<WorkRecord, "id">): WorkRecord {
-  const playlistId = crypto.randomUUID();
+  const variantId = crypto.randomUUID();
   const trackId = crypto.randomUUID();
   const { id, ...rest } = overrides;
   return {
@@ -29,11 +29,11 @@ export function makeWork(overrides: Partial<WorkRecord> & Pick<WorkRecord, "id">
     errorMessage: null,
     urls: [],
     tags: [],
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     createdAt: null,
-    playlists: [
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           {
@@ -47,6 +47,7 @@ export function makeWork(overrides: Partial<WorkRecord> & Pick<WorkRecord, "id">
     ],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     resume: null,
     dlsite: emptyDlsiteState(),
     ...rest,
@@ -69,6 +70,7 @@ export function makeWorkSummary(overrides: Partial<WorkSummary> = {}): WorkSumma
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
     ...overrides,
   };
@@ -80,7 +82,7 @@ export function saveTestResume(
   id: string,
   body: ResumeBody,
 ): boolean {
-  const track = catalog.resolveResumeTrackDuration(id, body.playlistId, body.trackId);
+  const track = catalog.resolveResumeTrackDuration(id, body.variantId, body.trackId);
   validateResumeRequest(track, body.offsetSec);
   return user.saveResume(id, body);
 }

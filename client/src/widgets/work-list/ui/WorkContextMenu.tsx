@@ -14,8 +14,14 @@ import type { WorkListItem } from "@mimimilli/shared";
 import { openWorkInFilesAtom } from "../../../entities/file-system/model/navigationAtoms";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
+import { EnqueueMenuItems } from "../../../shared/ui/menu/EnqueueMenuItems";
 import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
-import { MenuPopup, MotionContextMenu, useMotionMenu } from "../../../shared/ui/menu/MotionMenu";
+import {
+  MenuPopup,
+  MotionContextMenu,
+  MotionSubMenu,
+  useMotionMenu,
+} from "../../../shared/ui/menu/MotionMenu";
 import {
   MENU_COUNT_CLASS,
   MENU_LABEL_CLASS,
@@ -68,7 +74,7 @@ function DesktopWorkContextMenu({
   const selectionApi = useWorkSelection();
   const latest = useLatest({ selectionApi });
   const bulk = useWorkBulkActions();
-  const { playWork } = usePlayWork();
+  const { playWork, enqueueWorks } = usePlayWork();
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const [target, setTarget] = useState<MenuTarget>({ kind: "background" });
@@ -107,6 +113,22 @@ function DesktopWorkContextMenu({
     if (open && targetGone) closeAndReturn();
   }, [open, targetGone, closeAndReturn]);
 
+  const statusOf = new Map(works.map((work) => [work.id, work.status]));
+  const noneEnqueueable = targetIds.every((id) => (statusOf.get(id) ?? "ok") !== "ok");
+  const enqueueTargets = (at: "next" | "end") => {
+    const chosen = new Set(targetIds);
+    const rank = workIds.data?.ids ?? works.map((work) => work.id);
+    const ranked = new Set(rank);
+    const ordered = [
+      ...rank.filter((id) => chosen.has(id)),
+      ...targetIds.filter((id) => !ranked.has(id)),
+    ];
+    void enqueueWorks(
+      ordered.map((id) => ({ id, status: statusOf.get(id) ?? "ok" })),
+      at,
+    );
+  };
+
   const allBookmarked: boolean | null =
     targetIds.length === 1
       ? (singleWork?.bookmarked ?? null)
@@ -129,12 +151,15 @@ function DesktopWorkContextMenu({
                     value="play"
                     valueText="再生"
                     disabled={singleWork.status !== "ok"}
-                    onSelect={() => void playWork(singleWork, 0)}
+                    onSelect={() => void playWork(singleWork)}
                     className={menuItemClass()}
                   >
                     <span className={MENU_LABEL_CLASS}>再生</span>
                   </Menu.Item>
                 )}
+                <MotionSubMenu label="キューに追加" disabled={noneEnqueueable}>
+                  <EnqueueMenuItems onEnqueue={enqueueTargets} />
+                </MotionSubMenu>
                 <Menu.Item
                   value="bookmark"
                   valueText="お気に入り"

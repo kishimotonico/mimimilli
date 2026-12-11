@@ -21,12 +21,12 @@ test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JO
   const before = await adapter.getWork(library.existingWorkId);
   assert.ok(before);
   const addedAt = before.addedAt;
-  const playlist = before.playlists[0]!;
-  const resumedTrack = playlist.tracks[1]!;
+  const variant = before.variants[0]!;
+  const resumedTrack = variant.tracks[1]!;
   assert.ok(await adapter.patchWorkBookmark(library.existingWorkId, { bookmarked: true }));
   assert.ok(
     await adapter.saveResume(library.existingWorkId, {
-      playlistId: playlist.id,
+      variantId: variant.id,
       trackId: resumedTrack.id,
       offsetSec: 12.5,
     }),
@@ -64,24 +64,24 @@ test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JO
     )
     .get(library.existingWorkId) as { id: string; bookmarked: number } | null;
   assert.deepEqual(joined, { id: library.existingWorkId, bookmarked: 1 });
-  const playlistRows = catalog
-    .query("SELECT id, work_id AS workId, position, name FROM playlists WHERE work_id = ?")
+  const variantRows = catalog
+    .query("SELECT id, work_id AS workId, position, name FROM variants WHERE work_id = ?")
     .all(library.existingWorkId) as Array<{
     id: string;
     workId: string;
     position: number;
     name: string;
   }>;
-  assert.equal(playlistRows.length, 1);
-  assert.equal(playlistRows[0]?.name, "default");
-  assert.match(playlistRows[0]!.id, /^[0-9a-f-]{36}$/);
+  assert.equal(variantRows.length, 1);
+  assert.equal(variantRows[0]?.name, "default");
+  assert.match(variantRows[0]!.id, /^[0-9a-f-]{36}$/);
   const trackRows = catalog
     .query(
-      "SELECT id, playlist_id AS playlistId, position FROM tracks WHERE work_id = ? ORDER BY position",
+      "SELECT id, variant_id AS variantId, position FROM tracks WHERE work_id = ? ORDER BY position",
     )
-    .all(library.existingWorkId) as Array<{ id: string; playlistId: string; position: number }>;
+    .all(library.existingWorkId) as Array<{ id: string; variantId: string; position: number }>;
   assert.equal(trackRows.length, 2);
-  assert.ok(trackRows.every((track) => track.playlistId === playlistRows[0]!.id));
+  assert.ok(trackRows.every((track) => track.variantId === variantRows[0]!.id));
   assert.equal(
     catalog
       .query("PRAGMA main.table_info(works)")
@@ -109,7 +109,7 @@ test("catalog削除後の再スキャンでもuser状態を保持し、ATTACH JO
   assert.equal(after.addedAt, addedAt);
   assert.equal(after.bookmarked, true);
   assert.deepEqual(after.resume, {
-    playlistId: playlist.id,
+    variantId: variant.id,
     trackId: resumedTrack.id,
     offsetSec: 12.5,
   });

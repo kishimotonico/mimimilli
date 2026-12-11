@@ -33,6 +33,7 @@ const WORKS: WorkSummary[] = [
     trackCount: 3,
     bookmarked: true,
     lastPlayedAt: "2025-01-01T00:00:00.000Z",
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
   },
   {
@@ -50,6 +51,7 @@ const WORKS: WorkSummary[] = [
     trackCount: 2,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
   },
   {
@@ -67,6 +69,7 @@ const WORKS: WorkSummary[] = [
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: "2024-06-01T00:00:00.000Z",
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
   },
 ];

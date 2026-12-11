@@ -16,8 +16,8 @@ const meta: MetaFile = {
   urls: [],
   tags: [],
   coverImage: null,
-  playlists: [],
-  defaultPlaylistId: null,
+  variants: [],
+  defaultVariantId: null,
   dlsite: emptyMetaDlsiteState(),
 };
 

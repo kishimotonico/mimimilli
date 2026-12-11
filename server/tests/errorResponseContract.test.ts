@@ -58,7 +58,7 @@ contract("作品に属さない再開位置は 400 invalid_request", async (harn
   const id = harness.workId("target");
 
   const res = await harness.send("POST", `/api/works/${id}/resume`, {
-    playlistId: crypto.randomUUID(),
+    variantId: crypto.randomUUID(),
     trackId: crypto.randomUUID(),
     offsetSec: 1,
   });

@@ -28,14 +28,14 @@ function writeWork(root: string, folder: string, id: string, title: string): str
       formatVersion: 1,
       id,
       title,
-      playlists: [
+      variants: [
         {
           id: crypto.randomUUID(),
           name: "default",
           tracks: [{ id: crypto.randomUUID(), title: "track", file: "track.wav" }],
         },
       ],
-      defaultPlaylistId: null,
+      defaultVariantId: null,
     }),
   );
   return dir;

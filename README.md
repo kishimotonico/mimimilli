@@ -144,7 +144,7 @@ pnpm test:smoke     # Playwright スモークテスト（roleベースの動作�
   "urls": [{ "label": "DLsite", "url": "https://..." }],
   "tags": ["バイノーラル", "cv/名前", "サークル/名前"],
   "coverImage": "cover.jpg",
-  "playlists": [
+  "variants": [
     {
       "id": "<uuid>",
       "name": "default",
@@ -154,12 +154,12 @@ pnpm test:smoke     # Playwright スモークテスト（roleベースの動作�
       ],
     },
   ],
-  "defaultPlaylistId": "<uuid>",
+  "defaultVariantId": "<uuid>",
   "createdAt": "2026-01-01T00:00:00.000Z",
 }
 ```
 
-各 `id`（作品・プレイリスト・トラック）は UUID v4 で、登録時に自動生成される。手書きする必要はない。スキーマの正典は `shared/src/meta.ts`（`metaFileSchema`）。
+各 `id`（作品・バージョン・トラック）は UUID v4 で、登録時に自動生成される。手書きする必要はない。スキーマの正典は `shared/src/meta.ts`（`metaFileSchema`）。
 
 ### キーボードショートカット
 
@@ -167,6 +167,7 @@ pnpm test:smoke     # Playwright スモークテスト（roleベースの動作�
 | --------- | ------------------------ |
 | `Space`   | 再生/一時停止            |
 | `←` / `→` | 10秒戻す / 10秒送る      |
+| `Q`       | 再生キューを開閉         |
 | `Escape`  | パネルやモーダルを閉じる |
 
 `Space` と `←` / `→` は、入力欄にフォーカスがある間は無効。

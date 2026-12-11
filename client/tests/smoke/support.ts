@@ -4,26 +4,32 @@ export const FIXED_NOW = "2026-05-29T00:00:00+09:00";
 
 /** smoke共通のアプリ起動処理。日時を固定し、アニメーションを止めて
  *  遷移待ちの揺らぎを減らす。 */
-export async function openApp(page: Page) {
-  await page.addInitScript((fixedNow) => {
-    localStorage.clear();
-    sessionStorage.clear();
-    const fixedTime = new Date(fixedNow as string).getTime();
-    const RealDate = Date;
-    class FixedDate extends RealDate {
-      constructor(...args: [] | [number | string | Date] | [number, number, ...number[]]) {
-        if (args.length === 0) {
-          super(fixedTime);
-        } else {
-          super(...(args as [number, number]));
+export async function openApp(page: Page, options: { clearStorageOnce?: boolean } = {}) {
+  await page.addInitScript(
+    ([fixedNow, clearOnce]) => {
+      if (!clearOnce || !sessionStorage.getItem("smoke:booted")) {
+        localStorage.clear();
+        sessionStorage.clear();
+        if (clearOnce) sessionStorage.setItem("smoke:booted", "1");
+      }
+      const fixedTime = new Date(fixedNow as string).getTime();
+      const RealDate = Date;
+      class FixedDate extends RealDate {
+        constructor(...args: [] | [number | string | Date] | [number, number, ...number[]]) {
+          if (args.length === 0) {
+            super(fixedTime);
+          } else {
+            super(...(args as [number, number]));
+          }
+        }
+        static now() {
+          return fixedTime;
         }
       }
-      static now() {
-        return fixedTime;
-      }
-    }
-    window.Date = FixedDate as DateConstructor;
-  }, FIXED_NOW);
+      window.Date = FixedDate as DateConstructor;
+    },
+    [FIXED_NOW, options.clearStorageOnce === true] as const,
+  );
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const bootTimeout = 20_000;

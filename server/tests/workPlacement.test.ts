@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveWorkPlacement, workPlacementOf, type MetaFile } from "@mimimilli/shared";
 
-type PlaylistsMeta = Pick<MetaFile, "playlists" | "defaultPlaylistId">;
+type VariantsMeta = Pick<MetaFile, "variants" | "defaultVariantId">;
 
 const DEFAULT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -16,17 +16,17 @@ function track(file: string, index = 0, range: { start?: number; end?: number } 
   };
 }
 
-function meta(files: string[], extra: PlaylistsMeta["playlists"] = []): PlaylistsMeta {
+function meta(files: string[], extra: VariantsMeta["variants"] = []): VariantsMeta {
   return {
-    playlists: [
+    variants: [
       { id: DEFAULT_ID, name: "default", tracks: files.map((file, i) => track(file, i)) },
       ...extra,
     ],
-    defaultPlaylistId: DEFAULT_ID,
+    defaultVariantId: DEFAULT_ID,
   };
 }
 
-function mismatchMessage(meta: PlaylistsMeta, metaPath = "/lib/d00001.mimimilli.json"): string {
+function mismatchMessage(meta: VariantsMeta, metaPath = "/lib/d00001.mimimilli.json"): string {
   const resolution = resolveWorkPlacement(metaPath, meta);
   assert.equal(resolution.ok, false);
   assert.equal(resolution.physicalPath, metaPath);
@@ -79,13 +79,13 @@ test("resolveWorkPlacement: 単一ファイル形式は音声ファイルをmeta
   assert.equal(windows.physicalPath, "C:\\lib\\d00001.mp3");
 });
 
-test("resolveWorkPlacement: 既定プレイリストのトラックが1つでなければ不整合", () => {
+test("resolveWorkPlacement: 既定バージョンのトラックが1つでなければ不整合", () => {
   assert.equal(
     mismatchMessage(meta(["d00001.mp3", "d00001.mp3"])),
-    "配置形式が不整合です: d00001.mimimilli.json の既定プレイリストにはトラックが1つだけ必要です（2件あります）",
+    "配置形式が不整合です: d00001.mimimilli.json の既定バージョンにはトラックが1つだけ必要です（2件あります）",
   );
   assert.match(mismatchMessage(meta([])), /（0件あります）$/);
-  assert.match(mismatchMessage({ playlists: [], defaultPlaylistId: null }), /（0件あります）$/);
+  assert.match(mismatchMessage({ variants: [], defaultVariantId: null }), /（0件あります）$/);
 });
 
 test("resolveWorkPlacement: トラックのfileがメタファイル名と完全に対応しなければ不整合", () => {
@@ -102,10 +102,10 @@ test("resolveWorkPlacement: トラックのfileがメタファイル名と完全
   }
 });
 
-test("resolveWorkPlacement: 既定以外のプレイリストが別のファイルを指せば不整合", () => {
+test("resolveWorkPlacement: 既定以外のバージョンが別のファイルを指せば不整合", () => {
   const extra = [{ id: OTHER_ID, name: "bonus", tracks: [track("bonus.mp3", 1)] }];
   assert.equal(
     mismatchMessage(meta(["d00001.mp3"], extra)),
-    "配置形式が不整合です: d00001.mimimilli.json のプレイリスト「bonus」が d00001.mp3 以外のファイル（bonus.mp3）を参照しています",
+    "配置形式が不整合です: d00001.mimimilli.json のバージョン「bonus」が d00001.mp3 以外のファイル（bonus.mp3）を参照しています",
   );
 });

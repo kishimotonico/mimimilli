@@ -15,6 +15,7 @@ import {
 } from "../../shared/api/http";
 import {
   workSchema,
+  completionResponseSchema,
   lastPlayedResponseSchema,
   dlsitePreviewSchema,
   missingWorksCountSchema,
@@ -54,6 +55,9 @@ import {
   type ResumeBody,
   type UnregisterMissingWorksResult,
   type WorkspacePath,
+  type WorkExpansion,
+  type WorkExpansionRequest,
+  workExpansionResponseSchema,
 } from "@mimimilli/shared";
 
 /** GET /works/:id は存在しない場合404を返す契約。呼び出し側はnull分岐でなくエラー（TanStack QueryのisError等）で扱う */
@@ -63,6 +67,14 @@ export async function getWork(id: string, options?: { signal?: AbortSignal }): P
 
 export async function prepareWorkPlayback(id: string): Promise<Work> {
   return postParsed(workSchema, `/works/${encodeURIComponent(id)}/playback-preparation`);
+}
+
+export async function expandWorks(
+  works: WorkExpansionRequest["works"],
+  options?: { signal?: AbortSignal },
+): Promise<WorkExpansion[]> {
+  const body: WorkExpansionRequest = { works };
+  return (await postParsed(workExpansionResponseSchema, "/works/expansion", body, options)).works;
 }
 
 export async function getWorkEditSnapshot(
@@ -244,16 +256,60 @@ export function getAudioUrl(workId: string, relativePath: string): string {
 }
 
 /** 最終再生日時を今にして、サーバーが決めた値を返す */
-export async function updateLastPlayed(workId: string): Promise<string> {
+export async function updateLastPlayed(workId: string, signal?: AbortSignal): Promise<string> {
   const { lastPlayedAt } = await postParsed(
     lastPlayedResponseSchema,
     `/works/${encodeURIComponent(workId)}/last-played`,
+    undefined,
+    signal ? { signal } : undefined,
   );
   return lastPlayedAt;
 }
 
-export async function saveResumePosition(workId: string, resume: ResumeBody): Promise<void> {
-  await postVoid(`/works/${encodeURIComponent(workId)}/resume`, resume);
+/** 聴了の日時を今にし、続きからを消す。サーバーが決めた聴了日時を返す */
+export async function recordCompletion(workId: string, signal?: AbortSignal): Promise<string> {
+  const { lastCompletedAt } = await postParsed(
+    completionResponseSchema,
+    `/works/${encodeURIComponent(workId)}/completion`,
+    undefined,
+    signal ? { signal } : undefined,
+  );
+  return lastCompletedAt;
+}
+
+export async function saveResumePosition(
+  workId: string,
+  resume: ResumeBody,
+  signal?: AbortSignal,
+): Promise<void> {
+  await postVoid(
+    `/works/${encodeURIComponent(workId)}/resume`,
+    resume,
+    signal ? { signal } : undefined,
+  );
+}
+
+/** ページを閉じる間際の POST。ページが消えても届くよう keepalive で送り、結果は待たない */
+function postOnPageHide(path: string, body?: unknown): void {
+  void fetch(`${API_BASE}/works/${path}`, {
+    method: "POST",
+    ...(body === undefined
+      ? {}
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+export function sendResumePositionOnPageHide(workId: string, resume: ResumeBody): void {
+  postOnPageHide(`${encodeURIComponent(workId)}/resume`, resume);
+}
+
+export function sendCompletionOnPageHide(workId: string): void {
+  postOnPageHide(`${encodeURIComponent(workId)}/completion`);
+}
+
+export function sendLastPlayedOnPageHide(workId: string): void {
+  postOnPageHide(`${encodeURIComponent(workId)}/last-played`);
 }
 
 /** 再開位置と最後に再生した日時を消し、消す前の値を返す */

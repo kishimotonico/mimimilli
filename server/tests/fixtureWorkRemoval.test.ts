@@ -24,6 +24,7 @@ function makeWork(id: string, overrides: Partial<WorkSummary> = {}): FixtureSeed
     trackCount: 0,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: {
       rjCode: `RJ${id}`,
       status: "applied",

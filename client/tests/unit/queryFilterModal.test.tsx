@@ -18,7 +18,14 @@ import { clearPendingOps, pendingWrites, seedLibraryRoute } from "../helpers/rou
 import { createSmartFolderQueryClient } from "../helpers/smartFolders";
 
 vi.mock(import("../../src/entities/player/model/usePlayWork"), () => ({
-  usePlayWork: () => ({ playWork: vi.fn(), resumeWork: vi.fn() }),
+  usePlayWork: () => ({
+    playWork: vi.fn(),
+    resumeWork: vi.fn(),
+    playTrack: vi.fn(),
+    enqueueWorks: vi.fn(),
+    enqueueTrack: vi.fn(),
+    playFiles: vi.fn(),
+  }),
 }));
 
 beforeEach(() => localStorage.clear());

@@ -107,12 +107,10 @@ export function updateCachesAfterSourceEditFailure(
   return invalidateWorkDetail(queryClient, workId);
 }
 
-export async function updateCachesAfterPlaybackPrepared(
-  queryClient: QueryClient,
-  work: Work,
-): Promise<void> {
+/** 再生の準備は作品の境目ごとに走るので、件数の取り直しは待たない */
+export function updateCachesAfterPlaybackPrepared(queryClient: QueryClient, work: Work): void {
   queryClient.setQueryData(WORK_QUERY_KEYS.detail(work.id), work);
-  await invalidateSmartFolderCounts(queryClient);
+  void invalidateSmartFolderCounts(queryClient);
 }
 
 /** excludedListKey は画面が apply で揃え済みの一覧。その key だけ無効化しない。
@@ -201,7 +199,14 @@ export async function updateCachesAfterPlayHistoryChange(
   history: PlayHistory,
 ): Promise<void> {
   queryClient.setQueryData<Work>(WORK_QUERY_KEYS.detail(workId), (prev) =>
-    prev ? { ...prev, resume: history.resume, lastPlayedAt: history.lastPlayedAt } : prev,
+    prev
+      ? {
+          ...prev,
+          resume: history.resume,
+          lastPlayedAt: history.lastPlayedAt,
+          lastCompletedAt: history.lastCompletedAt,
+        }
+      : prev,
   );
   await invalidateWorkStateViews(queryClient);
 }
@@ -228,7 +233,7 @@ export function updateCachesAfterResumeSave(
     if (!prev) return prev;
     const current = prev.resume;
     if (
-      current?.playlistId === resume.playlistId &&
+      current?.variantId === resume.variantId &&
       current.trackId === resume.trackId &&
       current.offsetSec === resume.offsetSec
     ) {
@@ -277,6 +282,24 @@ export async function updateCachesAfterLastPlayed(
     }),
     invalidateSmartFolderCounts(queryClient),
   ]);
+}
+
+/** 聴了の記録が成功した後。詳細の lastCompletedAt をサーバーが決めた値へ、resume を空へ差し替える。
+ *  一覧は stale にするだけで、聴き終えた直後に開いている並びを動かさない（次の表示で取り直す）。グループと件数は聴了に依らないので触らない */
+export async function updateCachesAfterCompletion(
+  queryClient: QueryClient,
+  workId: string,
+  lastCompletedAt: string,
+): Promise<void> {
+  const key = WORK_QUERY_KEYS.detail(workId);
+  const prev = queryClient.getQueryData<Work>(key);
+  if (prev && (prev.lastCompletedAt === null || lastCompletedAt > prev.lastCompletedAt)) {
+    const state = queryClient.getQueryState(key);
+    const needsStale = state?.isInvalidated === true || state?.fetchStatus === "fetching";
+    queryClient.setQueryData<Work>(key, { ...prev, lastCompletedAt, resume: null });
+    if (needsStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
+  }
+  await invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" });
 }
 
 async function invalidateWorkStateViews(queryClient: QueryClient): Promise<void> {

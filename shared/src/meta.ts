@@ -4,8 +4,8 @@ import { z } from "zod";
 import { emptyMetaDlsiteState, metaDlsiteStateSchema } from "./dlsite.ts";
 import {
   dedupeTags,
-  playlistSchema,
-  refinePlaylistCollection,
+  variantSchema,
+  refineVariantCollection,
   tagSchema,
   urlEntrySchema,
 } from "./work.ts";
@@ -23,13 +23,13 @@ export const metaFileSchema = z
       .default([])
       .transform((tags) => dedupeTags(tags)),
     coverImage: z.string().nullish().default(null),
-    playlists: z.array(playlistSchema).default([]),
-    defaultPlaylistId: z.uuid({ version: "v4" }).nullish().default(null),
+    variants: z.array(variantSchema),
+    defaultVariantId: z.uuid({ version: "v4" }).nullable(),
     createdAt: z.iso.datetime({ offset: true }).optional(),
     dlsite: metaDlsiteStateSchema.default(emptyMetaDlsiteState),
   })
   .superRefine((meta, ctx) => {
-    refinePlaylistCollection(meta.playlists, meta.defaultPlaylistId, ctx);
+    refineVariantCollection(meta.variants, meta.defaultVariantId, ctx);
   });
 export type MetaFile = z.infer<typeof metaFileSchema>;
 

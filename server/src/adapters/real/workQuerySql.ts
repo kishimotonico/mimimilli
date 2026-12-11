@@ -78,11 +78,11 @@ export function textSearchCondition(
 
 export const RESUME_RESOLVED_CASE = `
   CASE WHEN EXISTS (
-    SELECT 1 FROM main.playlists AS resume_playlists
+    SELECT 1 FROM main.variants AS resume_variants
     INNER JOIN main.tracks AS resume_tracks
-      ON resume_tracks.playlist_id = resume_playlists.id
-    WHERE resume_playlists.work_id = works.id
-      AND resume_playlists.id = work_states.resume_playlist_id
+      ON resume_tracks.variant_id = resume_variants.id
+    WHERE resume_variants.work_id = works.id
+      AND resume_variants.id = work_states.resume_variant_id
       AND resume_tracks.work_id = works.id
       AND resume_tracks.id = work_states.resume_track_id
       AND work_states.resume_offset_sec >= 0

@@ -25,6 +25,8 @@ import type {
   WorkBulkUnregisterResult,
   WorkCreateBody,
   WorkEditSnapshot,
+  WorkExpansion,
+  WorkExpansionRequest,
   WorkRegisterPreview,
   WorkCreateResponse,
   WorkSourceMutationResult,
@@ -39,6 +41,7 @@ import { lookupFromWorks, lookupKeys, matchUnder } from "../../core/libraryLooku
 import { removeIdentityConflictPath } from "../../core/identityConflicts.ts";
 import { fileRegisterNaming, folderRegisterNaming } from "../../core/workRegisterPreview.ts";
 import { validateResumeRequest } from "../../core/resumeValidation.ts";
+import { expandRequestedWorks } from "../../core/workExpansion.ts";
 import { assertRegistrationAllowed } from "../../core/workRegistrationGuard.ts";
 import {
   countWorksByConditions,
@@ -231,6 +234,13 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return work ? buildFullWorkFromState(state, work) : null;
     },
 
+    async expandWorks(requests: WorkExpansionRequest["works"]): Promise<WorkExpansion[]> {
+      return expandRequestedWorks(requests, (workId) => {
+        const work = state.works.find((candidate) => candidate.id === workId);
+        return work ? buildFullWorkFromState(state, work) : null;
+      });
+    },
+
     async prepareWorkPlayback(id: string): Promise<Work | null> {
       const work = state.works.find((w) => w.id === id);
       return work ? buildFullWorkFromState(state, work) : null;
@@ -272,6 +282,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         tags: plan.tags,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
       };
       const coverSkipped = applyFixtureCachedCover(state, work, plan.coverUrl);
       const registered = checkWorkPlacement(state, work);
@@ -327,6 +338,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         tags: [],
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
       };
       const reassigned = checkWorkPlacement(state, {
         ...template,
@@ -334,6 +346,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         ...placementOf(target),
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
       });
       if (owner) copyWorkState(state, diagnostic.workId, newId);
       state.sourceRevisions.set(newId, "fixture");
@@ -507,8 +520,8 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       const work = state.works.find((w) => w.id === id);
       if (!work) return false;
       const fullWork = buildFullWorkFromState(state, work);
-      const playlist = fullWork.playlists.find((candidate) => candidate.id === body.playlistId);
-      const track = playlist?.tracks.find((candidate) => candidate.id === body.trackId);
+      const variant = fullWork.variants.find((candidate) => candidate.id === body.variantId);
+      const track = variant?.tracks.find((candidate) => candidate.id === body.trackId);
       validateResumeRequest(track ? { durationSec: track.durationSec } : null, body.offsetSec);
       state.resumes.set(id, body);
       return true;
@@ -521,12 +534,25 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       return work.lastPlayedAt;
     },
 
+    async recordCompletion(id: string): Promise<string | null> {
+      const work = state.works.find((w) => w.id === id);
+      if (!work) return null;
+      work.lastCompletedAt = new Date().toISOString();
+      state.resumes.delete(id);
+      return work.lastCompletedAt;
+    },
+
     async clearPlayHistory(id: string) {
       const work = state.works.find((w) => w.id === id);
       if (!work) return null;
-      const previous = { resume: state.resumes.get(id) ?? null, lastPlayedAt: work.lastPlayedAt };
+      const previous = {
+        resume: state.resumes.get(id) ?? null,
+        lastPlayedAt: work.lastPlayedAt,
+        lastCompletedAt: work.lastCompletedAt,
+      };
       state.resumes.delete(id);
       work.lastPlayedAt = null;
+      work.lastCompletedAt = null;
       return previous;
     },
 
@@ -535,8 +561,8 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
       if (!work) return false;
       if (history.resume) {
         const fullWork = buildFullWorkFromState(state, work);
-        const playlist = fullWork.playlists.find((p) => p.id === history.resume?.playlistId);
-        const track = playlist?.tracks.find((t) => t.id === history.resume?.trackId);
+        const variant = fullWork.variants.find((p) => p.id === history.resume?.variantId);
+        const track = variant?.tracks.find((t) => t.id === history.resume?.trackId);
         validateResumeRequest(
           track ? { durationSec: track.durationSec } : null,
           history.resume.offsetSec,
@@ -546,6 +572,7 @@ export function createWorkMethods(state: FixtureState): WorkAdapter {
         state.resumes.delete(id);
       }
       work.lastPlayedAt = history.lastPlayedAt;
+      work.lastCompletedAt = history.lastCompletedAt;
       return true;
     },
 

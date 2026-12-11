@@ -47,7 +47,8 @@ export class UserWorkStateRepository {
         addedAt: work.addedAt,
         bookmarked: work.bookmarked,
         lastPlayedAt: work.lastPlayedAt,
-        resumePlaylistId: work.resume?.playlistId ?? null,
+        lastCompletedAt: work.lastCompletedAt,
+        resumeVariantId: work.resume?.variantId ?? null,
         resumeTrackId: work.resume?.trackId ?? null,
         resumeOffsetSec: work.resume?.offsetSec ?? null,
       })
@@ -96,7 +97,7 @@ export class UserWorkStateRepository {
     const r = this.db.user
       .update(workStates)
       .set({
-        resumePlaylistId: body.playlistId,
+        resumeVariantId: body.variantId,
         resumeTrackId: body.trackId,
         resumeOffsetSec: body.offsetSec,
       })
@@ -117,21 +118,38 @@ export class UserWorkStateRepository {
     return r?.lastPlayedAt ?? null;
   }
 
-  /** 消す前の `lastPlayedAt` を返す。行が無ければ null */
-  clearPlayHistory(id: string): { lastPlayedAt: PlayHistory["lastPlayedAt"] } | null {
+  /** 聴了の日時を今にし、同じトランザクションで続きからを消す。行が無ければ null */
+  recordCompletion(id: string): string | null {
+    const r = this.db.user
+      .update(workStates)
+      .set({
+        lastCompletedAt: new Date().toISOString(),
+        resumeVariantId: null,
+        resumeTrackId: null,
+        resumeOffsetSec: null,
+      })
+      .where(eq(workStates.workId, id))
+      .returning({ lastCompletedAt: workStates.lastCompletedAt })
+      .get();
+    return r?.lastCompletedAt ?? null;
+  }
+
+  /** 消す前の `lastPlayedAt` と `lastCompletedAt` を返す。行が無ければ null */
+  clearPlayHistory(id: string): Pick<PlayHistory, "lastPlayedAt" | "lastCompletedAt"> | null {
     return this.db.user.transaction((tx) => {
       const row = tx.select().from(workStates).where(eq(workStates.workId, id)).get();
       if (!row) return null;
       tx.update(workStates)
         .set({
           lastPlayedAt: null,
-          resumePlaylistId: null,
+          lastCompletedAt: null,
+          resumeVariantId: null,
           resumeTrackId: null,
           resumeOffsetSec: null,
         })
         .where(eq(workStates.workId, id))
         .run();
-      return { lastPlayedAt: row.lastPlayedAt };
+      return { lastPlayedAt: row.lastPlayedAt, lastCompletedAt: row.lastCompletedAt };
     });
   }
 
@@ -140,7 +158,8 @@ export class UserWorkStateRepository {
       .update(workStates)
       .set({
         lastPlayedAt: history.lastPlayedAt,
-        resumePlaylistId: history.resume?.playlistId ?? null,
+        lastCompletedAt: history.lastCompletedAt,
+        resumeVariantId: history.resume?.variantId ?? null,
         resumeTrackId: history.resume?.trackId ?? null,
         resumeOffsetSec: history.resume?.offsetSec ?? null,
       })

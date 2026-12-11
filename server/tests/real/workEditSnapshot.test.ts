@@ -110,7 +110,7 @@ test("location 不一致は GET source も PATCH も conflict", async () => {
   mkdirSync(workDir, { recursive: true });
   writeWav(join(workDir, "foo.wav"), 1);
   const workId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-  const playlistId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const variantId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
   const trackId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const metaPath = join(workDir, "foo.mimimilli.json");
   writeFileSync(
@@ -121,14 +121,14 @@ test("location 不一致は GET source も PATCH も conflict", async () => {
         id: workId,
         title: "単一ファイル",
         tags: [],
-        playlists: [
+        variants: [
           {
-            id: playlistId,
+            id: variantId,
             name: "default",
             tracks: [{ id: trackId, title: "foo", file: "foo.wav" }],
           },
         ],
-        defaultPlaylistId: playlistId,
+        defaultVariantId: variantId,
         urls: [],
         dlsite: emptyDlsiteState(),
       },
@@ -140,7 +140,7 @@ test("location 不一致は GET source も PATCH も conflict", async () => {
   await configureRoot(adapter, dir.path);
   await runScan(adapter);
   const raw = JSON.parse(readFileSync(metaPath, "utf-8"));
-  raw.playlists[0].tracks[0].file = "other.wav";
+  raw.variants[0].tracks[0].file = "other.wav";
   writeFileSync(metaPath, JSON.stringify(raw, null, 2));
   await assert.rejects(adapter.getWorkEditSnapshot(workId), (error: unknown) => {
     return (

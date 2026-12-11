@@ -5,17 +5,23 @@ import { type MotionVariant, useMotionVariants } from "../../../shared/ui/useMot
 import { playerIsActiveAtom } from "../../../entities/player/model/atoms";
 import { openFocusModeAtom } from "../../../entities/navigation/model/appRouteStore";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
-import { usePlayerActions } from "../../../entities/player/model/usePlayerActions";
+import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
+import type { RepeatMode } from "../../../entities/player/model/queue";
 import { usePlayerState, type PlayerState } from "../model/usePlayerState";
+import { useNowPlaying, useWarmNextWork } from "../model/useNowPlaying";
+import type { NowPlaying } from "../../../entities/player/model/nowPlaying";
 import { usePopupDrag } from "../model/usePopupDrag";
 import { playerUiModeAtom } from "../model/playerPresentationAtoms";
+import { queuePanelOpenAtom } from "../model/queuePanel";
 import BarContent from "./BarContent";
 import PopupContent from "./PopupContent";
+import { QueueDrawer } from "./queue/QueuePanel";
 
 interface DockBarProps {
   variant: MotionVariant;
   switching: boolean;
   state: PlayerState;
+  now: NowPlaying | null;
   onTogglePlay: () => void;
   onNext: () => void;
   onPrev: () => void;
@@ -34,6 +40,7 @@ function DockBar({ variant, switching, ...barProps }: DockBarProps) {
   return (
     <motion.div
       className="mle-bar1"
+      data-queue-keep-open=""
       data-ui-switching={switching || undefined}
       inert={!isPresent}
       {...variant}
@@ -47,11 +54,12 @@ interface DockPopupProps {
   variant: MotionVariant;
   switching: boolean;
   state: PlayerState;
+  now: NowPlaying | null;
   onTogglePlay: () => void;
   onSeek: (t: number) => void;
   onSeekRelative: (deltaSec: number) => void;
   onSetVolume: (v: number) => void;
-  onSetLoop: (l: boolean) => void;
+  onSetRepeat: (repeat: RepeatMode) => void;
   onSetChannelSwap: (enabled: boolean) => void;
   onSetABPoint: (point: "a" | "b") => void;
   onClearABRepeat: () => void;
@@ -67,11 +75,13 @@ interface DockPopupProps {
 
 function DockPopup({ variant, switching, ...popupProps }: DockPopupProps) {
   const isPresent = useIsPresent();
-  const drag = usePopupDrag();
+  const queueOpen = useAtomValue(queuePanelOpenAtom);
+  const drag = usePopupDrag(queueOpen);
   return (
     <motion.div
       ref={drag.popupRef}
       className="mle-popup"
+      data-queue-keep-open=""
       data-ui-switching={switching || undefined}
       inert={!isPresent}
       drag
@@ -93,7 +103,9 @@ function DockPopup({ variant, switching, ...popupProps }: DockPopupProps) {
 
 export default function PlayerDock() {
   const state = usePlayerState();
-  const actions = usePlayerActions();
+  const now = useNowPlaying();
+  useWarmNextWork();
+  const playback = usePlaybackService();
   const isPlaying = useAtomValue(playerIsActiveAtom);
   const openFocus = useSetAtom(openFocusModeAtom);
   const setOpenWorkPage = useSetAtom(openWorkPageAtom);
@@ -101,7 +113,7 @@ export default function PlayerDock() {
   const [switchingUiMode, setSwitchingUiMode] = useState(false);
   const { dockBarSlide, dockBarSwitch, dockPopupScale } = useMotionVariants();
 
-  const workId = state.isFilePlayback ? undefined : state.currentWork?.id;
+  const workId = now?.workId;
   const openWorkPage = useCallback(() => {
     if (workId) setOpenWorkPage(workId);
   }, [setOpenWorkPage, workId]);
@@ -131,17 +143,18 @@ export default function PlayerDock() {
             variant={barVariant}
             switching={switchingUiMode}
             state={state}
-            onTogglePlay={actions.togglePlay}
-            onNext={actions.nextTrack}
-            onPrev={actions.prevTrack}
-            onSeek={actions.seek}
+            now={now}
+            onTogglePlay={playback.togglePlay}
+            onNext={playback.next}
+            onPrev={playback.previous}
+            onSeek={playback.seek}
             onSwitchToPopup={() => switchUiMode("popup")}
             onOpenFocus={() => openFocus()}
             onOpenWorkPage={openWorkPage}
-            onSetVolume={actions.setVolume}
-            onStop={actions.stop}
-            onRetryError={actions.retryPlayback}
-            onDismissError={actions.dismissError}
+            onSetVolume={playback.setVolume}
+            onStop={playback.stop}
+            onRetryError={playback.retry}
+            onDismissError={playback.dismissError}
           />
         )}
       </AnimatePresence>
@@ -152,25 +165,27 @@ export default function PlayerDock() {
             variant={popupVariant}
             switching={switchingUiMode}
             state={state}
-            onTogglePlay={actions.togglePlay}
-            onSeek={actions.seek}
-            onSeekRelative={actions.seekRelative}
-            onSetVolume={actions.setVolume}
-            onSetLoop={actions.setLoop}
-            onSetChannelSwap={actions.setChannelSwap}
-            onSetABPoint={actions.setABPoint}
-            onClearABRepeat={actions.clearABRepeat}
-            onSetPlaybackRate={actions.setPlaybackRate}
-            onNext={actions.nextTrack}
-            onPrev={actions.prevTrack}
+            now={now}
+            onTogglePlay={playback.togglePlay}
+            onSeek={playback.seek}
+            onSeekRelative={playback.seekRelative}
+            onSetVolume={playback.setVolume}
+            onSetRepeat={playback.setRepeat}
+            onSetChannelSwap={playback.setChannelSwap}
+            onSetABPoint={playback.setAbPoint}
+            onClearABRepeat={playback.clearAb}
+            onSetPlaybackRate={playback.setPlaybackRate}
+            onNext={playback.next}
+            onPrev={playback.previous}
             onFold={() => switchUiMode("bar")}
             onOpenFocus={() => openFocus()}
             onOpenWorkPage={openWorkPage}
-            onRetryError={actions.retryPlayback}
-            onDismissError={actions.dismissError}
+            onRetryError={playback.retry}
+            onDismissError={playback.dismissError}
           />
         )}
       </AnimatePresence>
+      <QueueDrawer />
     </>
   );
 }

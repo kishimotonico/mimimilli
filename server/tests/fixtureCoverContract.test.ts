@@ -18,7 +18,7 @@ function coverContractSlice(work: Pick<Work, "cover" | "coverKind" | "coverImage
 }
 
 function minimalUnmeasuredWork(id: string): WorkRecord {
-  const playlistId = crypto.randomUUID();
+  const variantId = crypto.randomUUID();
   return {
     id,
     title: "計測失敗カバー検証",
@@ -35,12 +35,13 @@ function minimalUnmeasuredWork(id: string): WorkRecord {
     tags: [],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     createdAt: null,
-    playlists: [
+    variants: [
       {
-        id: playlistId,
+        id: variantId,
         name: "default",
         tracks: [
           {

@@ -12,13 +12,13 @@ import { I } from "../../../shared/ui/Icon";
 import Slider from "../../../shared/ui/Slider";
 import { cn } from "../../../shared/lib/cn";
 import PlaybackRatePicker from "./PlaybackRatePicker";
+import QueueToggleButton from "./queue/QueueToggleButton";
 
 interface FocusMiniControlsProps {
   idle: boolean;
   isPlaying: boolean;
   volume: number;
   playbackRate: number;
-  isFirstTrack: boolean;
   isLastTrack: boolean;
   onTogglePlay: () => void;
   onNext: () => void;
@@ -35,7 +35,6 @@ export default function FocusMiniControls({
   isPlaying,
   volume,
   playbackRate,
-  isFirstTrack,
   isLastTrack,
   onTogglePlay,
   onNext,
@@ -48,6 +47,7 @@ export default function FocusMiniControls({
   return (
     <div
       className={cn("mle-focus__minicontrols", idle && "is-idle")}
+      data-queue-keep-open=""
       aria-hidden={idle}
       inert={idle}
     >
@@ -56,7 +56,6 @@ export default function FocusMiniControls({
           <button
             type="button"
             aria-label={prev.text}
-            disabled={isFirstTrack}
             data-player-control
             onClick={(e) => {
               e.stopPropagation();
@@ -105,6 +104,7 @@ export default function FocusMiniControls({
           onSetPlaybackRate={onSetPlaybackRate}
           overlay
         />
+        <QueueToggleButton surface="focus" />
       </div>
 
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 集中モードの面全体のトグルクリックへの伝播を遮断するだけのラッパー */}

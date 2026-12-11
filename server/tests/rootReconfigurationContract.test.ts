@@ -43,14 +43,14 @@ function metaWithSingleTrack(id: string, title: string): unknown {
     formatVersion: 1,
     id,
     title,
-    playlists: [
+    variants: [
       {
         id: crypto.randomUUID(),
         name: "default",
         tracks: [{ id: crypto.randomUUID(), title: "track", file: "track.wav" }],
       },
     ],
-    defaultPlaylistId: null,
+    defaultVariantId: null,
   };
 }
 

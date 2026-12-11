@@ -2,6 +2,7 @@
 // 経過/総時間のテキストは表示しない（バーの縦幅を圧迫するため撤去。TASK参照:
 // 詳しい時間はポップアップ展開で確認する）。ホバー時のツールチップでシーク先の時間だけ出す。
 
+import { memo } from "react";
 import { usePlaybackProgress } from "../model/usePlaybackProgress";
 import { useSeekDrag } from "./useSeekDrag";
 import { formatTime } from "../../../shared/lib/format";
@@ -13,7 +14,7 @@ interface BarSeekStripProps {
   abRepeat: PlayerState["abRepeat"];
 }
 
-export default function BarSeekStrip({ onSeek, abRepeat }: BarSeekStripProps) {
+export default memo(function BarSeekStrip({ onSeek, abRepeat }: BarSeekStripProps) {
   const { currentTime, duration, pct } = usePlaybackProgress();
   const seek = useSeekDrag({ duration, currentTime, onSeek });
 
@@ -40,4 +41,4 @@ export default function BarSeekStrip({ onSeek, abRepeat }: BarSeekStripProps) {
       )}
     </div>
   );
-}
+});

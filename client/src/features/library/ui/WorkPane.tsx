@@ -24,7 +24,7 @@ import { WorkTrackList } from "../../../widgets/work-detail/ui/WorkTrackList";
 
 interface WorkPaneProps {
   work: Work;
-  playingTrackIndex: number | null;
+  playingTrackId: string | null;
   isPlaybackActive?: boolean;
   bookmarkMutation: BookmarkWorkMutation;
   deleteMutation: UnregisterWorkMutation;
@@ -42,7 +42,7 @@ interface WorkPaneProps {
 /** ライブラリ右ペインの作品プレビュー。見るだけで、編集の操作は作品ページにある。 */
 export function WorkPane({
   work,
-  playingTrackIndex,
+  playingTrackId,
   isPlaybackActive,
   bookmarkMutation,
   deleteMutation,
@@ -50,7 +50,7 @@ export function WorkPane({
   onOpenWorkPage,
   prepareUnregister,
 }: WorkPaneProps) {
-  const playback = useWorkPlayback(work, playingTrackIndex, isPlaybackActive);
+  const playback = useWorkPlayback(work, playingTrackId, isPlaybackActive);
   const openWorkInFiles = useSetAtom(openWorkInFilesAtom);
   const unregister = useWorkUnregisterConfirm({ work, deleteMutation, prepareUnregister });
   const statusLabel = getWorkStatusLabel(work.status);
@@ -111,12 +111,13 @@ export function WorkPane({
         }
         tracks={playback.tracks}
         isPlayable={playback.isPlayable}
-        playingTrackIndex={playingTrackIndex}
+        playingTrackId={playingTrackId}
         isPlaybackActive={isPlaybackActive}
         hasResume={playback.hasResume}
         resumeTrackId={playback.resumeTrackId}
         resumeOffsetSec={playback.resumeOffsetSec}
-        onPlay={playback.play}
+        onPlay={playback.playTrack}
+        onEnqueue={playback.enqueueTrack}
       />
       {unregister.dialog}
     </div>

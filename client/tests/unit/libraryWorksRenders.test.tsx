@@ -49,7 +49,14 @@ vi.mock("../../src/features/library/ui/WorkPanePatchScope", () => ({
 }));
 
 vi.mock("../../src/entities/player/model/usePlayWork", () => {
-  const actions = { playWork: vi.fn(), resumeWork: vi.fn() };
+  const actions = {
+    playWork: vi.fn(),
+    resumeWork: vi.fn(),
+    playTrack: vi.fn(),
+    enqueueWorks: vi.fn(),
+    enqueueTrack: vi.fn(),
+    playFiles: vi.fn(),
+  };
   return { usePlayWork: () => actions };
 });
 

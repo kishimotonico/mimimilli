@@ -18,8 +18,32 @@
   line-height: var(--lh-body);
   color: var(--ink-1);
 }
-.mle-prv__trk:hover {
+.mle-prv__trkrow {
+  position: relative;
+}
+:where(.mle-prv__trkrow:hover, .mle-prv__trkrow:has([data-state="open"])) > .mle-prv__trk {
   background: var(--paper-2);
+}
+.mle-prv__trkrow:is(.is-menu-open, :has([data-state="open"])) > .mle-prv__trk:not(.is-now) {
+  background: var(--paper-3);
+}
+.mle-prv__trkmore {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.mle-prv__trkrow:hover .mle-prv__trkmore,
+.mle-prv__trkrow:focus-within .mle-prv__trkmore,
+.mle-prv__trkmore[data-state="open"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .mle-prv__trkmore {
+    opacity: 1;
+  }
 }
 .mle-prv__trk .num {
   font-family: var(--font-mono);
@@ -72,7 +96,7 @@
   cursor: not-allowed;
   color: var(--ink-3);
 }
-.mle-prv__trk.is-disabled:hover {
+.mle-prv__trkrow:hover > .mle-prv__trk.is-disabled {
   background: transparent;
 }
 .mle-prv__trk.is-disabled .name {

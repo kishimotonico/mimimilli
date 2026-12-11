@@ -1,13 +1,13 @@
 // App: アプリ全体のオーケストレーション。
 // - 設定・スキャン・フォルダー変更を TanStack Query で管理
-// - 再生は最終 resume 保存のみ（開始は各画面が、root 再設定時の停止は rootReconfigurationController が呼ぶ。state は leaf で購読）
+// - 再生は root 再設定の前に記録を流しきることだけ（開始は各画面が、停止は rootReconfigurationController が呼ぶ）
 // - レイアウトは AppShell に委譲
 
 import { useState, useCallback, useEffect } from "react";
 import { MotionConfig } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
-import { usePlayerActions } from "../entities/player/model/usePlayerActions";
+import { usePlaybackLifecycle } from "../entities/player/model/PlaybackServiceProvider";
 import PlayerRuntime from "../features/player/ui/PlayerRuntime";
 import ReconfigurationReadyEffect from "./ReconfigurationReadyEffect";
 import ReconfigurationEntryEffect from "./ReconfigurationEntryEffect";
@@ -41,7 +41,7 @@ import { openPathInFilesAtom } from "../entities/file-system/model/navigationAto
 import { openWorkPageAtom } from "../entities/work/model/navigationActions";
 
 export default function App() {
-  const player = usePlayerActions();
+  const playback = usePlaybackLifecycle();
   const queryClient = useQueryClient();
   const openPathInFiles = useSetAtom(openPathInFilesAtom);
   const openWorkPage = useSetAtom(openWorkPageAtom);
@@ -86,14 +86,14 @@ export default function App() {
     async (path: string): Promise<void> => {
       await runStartRootReconfiguration(path, {
         startRootReconfiguration,
-        persistFinalResume: player.flushCurrentResume,
+        persistFinalResume: playback.flushRecords,
         performEntryReset: reconfigurationController.enter,
         applyRootReconfigurationState,
         invalidateSettings: () =>
           queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.all() }),
       });
     },
-    [applyRootReconfigurationState, reconfigurationController, player, queryClient],
+    [applyRootReconfigurationState, reconfigurationController, playback, queryClient],
   );
 
   const handleChangeFolder = useCallback(

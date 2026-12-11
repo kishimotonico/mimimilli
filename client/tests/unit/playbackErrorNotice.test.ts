@@ -2,13 +2,12 @@ import { createElement } from "react";
 import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { AudioEngineError } from "../../src/entities/player/model/audioEngine";
+import type { PlaybackError } from "../../src/entities/player/model/playbackState";
 import PlaybackErrorNotice from "../../src/features/player/ui/PlaybackErrorNotice";
 
-const playbackError: AudioEngineError = {
-  source: "play",
-  name: "NotAllowedError",
-  message: "play() failed",
+const playbackError: PlaybackError = {
+  kind: "engine",
+  error: { source: "play", name: "NotAllowedError", message: "play() failed" },
 };
 
 describe("PlaybackErrorNotice", () => {

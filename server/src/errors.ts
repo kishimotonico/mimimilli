@@ -26,7 +26,7 @@ export abstract class DomainError extends Error {
   }
 }
 
-/** Workは存在するが、resumeのPlaylist/Track所属またはoffsetが不正。 */
+/** Workは存在するが、resumeのVariant/Track所属またはoffsetが不正。 */
 export class InvalidResumeError extends DomainError {
   readonly code = "invalid_request";
 }

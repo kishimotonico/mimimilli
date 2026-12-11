@@ -34,6 +34,7 @@ import {
   updateCachesAfterDlsiteSyncFetch,
   updateCachesAfterIdentityReassign,
   markWorkDetailStaleAfterResumeSave,
+  updateCachesAfterCompletion,
   updateCachesAfterLastPlayed,
   updateCachesAfterLibraryScan,
   updateCachesAfterMissingUnregistration,
@@ -49,7 +50,7 @@ beforeEach(() => {
   mockApi({ "GET /api/scan/candidates": { scanCompleted: true, candidates: [] } });
 });
 
-const playlistId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const variantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 function makeWork(overrides: Partial<Work> = {}): Work {
   return {
@@ -69,10 +70,11 @@ function makeWork(overrides: Partial<Work> = {}): Work {
     tags: [],
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: emptyDlsiteState(),
-    defaultPlaylistId: playlistId,
+    defaultVariantId: variantId,
     createdAt: null,
-    playlists: [],
+    variants: [],
     resume: null,
     ...overrides,
   };
@@ -206,16 +208,16 @@ describe("再生開始時の投影反映", () => {
     const queryClient = seededClient();
     const prepared = makeWork({ title: "投影後" });
 
-    await updateCachesAfterPlaybackPrepared(queryClient, prepared);
+    updateCachesAfterPlaybackPrepared(queryClient, prepared);
 
     expect(queryClient.getQueryData(KEYS.detail1)).toEqual(prepared);
-    // 件数だけを取り直し、定義の一覧と開いている一覧の並びは動かさない（ADR-0040）
-    expect(invalidatedKeys(queryClient)).toEqual(["smartFolderCounts"]);
+    // 件数だけを取り直し（待たない）、定義の一覧と開いている一覧の並びは動かさない（ADR-0040）
+    await vi.waitFor(() => expect(invalidatedKeys(queryClient)).toEqual(["smartFolderCounts"]));
   });
 });
 
 describe("再開位置の保存の必須更新", () => {
-  const resume = { playlistId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 33 };
+  const resume = { variantId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 33 };
 
   it("詳細の resume だけを保存した値へ差し替え、何も無効化しない", () => {
     const queryClient = seededClient();
@@ -271,6 +273,41 @@ describe("最終再生の必須更新", () => {
       sorted(["list", "otherList", "smartWorks", "groupValues"]),
     );
     expect(refetched).toEqual([KEYS.smartFolderCounts]);
+  });
+});
+
+describe("聴了の必須更新", () => {
+  it("詳細の lastCompletedAt を応答値へ、resume を空へ差し替え、一覧は stale にするだけで、グループと件数は触らない", async () => {
+    const queryClient = seededClient();
+    const resume = {
+      variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      offsetSec: 33,
+    };
+    queryClient.setQueryData(KEYS.detail1, makeWork({ resume }));
+
+    await updateCachesAfterCompletion(queryClient, "w1", "2026-12-06T10:00:00.000Z");
+
+    const work = queryClient.getQueryData<Work>(KEYS.detail1);
+    expect(work?.lastCompletedAt).toBe("2026-12-06T10:00:00.000Z");
+    expect(work?.resume).toBeNull();
+    expect(sorted(invalidatedKeys(queryClient))).toEqual(
+      sorted(["list", "otherList", "smartWorks"]),
+    );
+  });
+
+  it("古い時刻の応答で、新しい lastCompletedAt を上書きしない", async () => {
+    const queryClient = seededClient();
+    queryClient.setQueryData(
+      KEYS.detail1,
+      makeWork({ lastCompletedAt: "2026-12-06T10:00:00.000Z" }),
+    );
+
+    await updateCachesAfterCompletion(queryClient, "w1", "2026-12-06T09:00:00.000Z");
+
+    expect(queryClient.getQueryData<Work>(KEYS.detail1)?.lastCompletedAt).toBe(
+      "2026-12-06T10:00:00.000Z",
+    );
   });
 });
 
@@ -333,7 +370,7 @@ describe("最終再生の応答の順序", () => {
 describe("bookmark の必須更新", () => {
   it("詳細の bookmarked だけを書き換え、resume は触らない", async () => {
     const queryClient = seededClient();
-    const resume = { playlistId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 12 };
+    const resume = { variantId, trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", offsetSec: 12 };
     queryClient.setQueryData(KEYS.detail1, makeWork({ resume }));
 
     await updateCachesAfterBookmark(queryClient, { workId: "w1", bookmarked: true });

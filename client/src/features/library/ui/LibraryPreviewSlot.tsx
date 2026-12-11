@@ -37,7 +37,7 @@ export default function LibraryPreviewSlot({ view, onTagClick }: LibraryPreviewS
           isSelectedWorkLoading={workDetailQuery.isPending}
           isSelectedWorkError={workDetailQuery.isError}
           onRetrySelectedWork={workDetailQuery.refetch}
-          playingTrackIndex={previewActions.playingTrackIndexForSelected}
+          playingTrackId={previewActions.playingTrackIdForSelected}
           isPlaybackActive={previewActions.isPlaybackActive}
           onTagClick={onTagClick}
           view={view}

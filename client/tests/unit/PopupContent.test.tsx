@@ -11,36 +11,22 @@ import {
 } from "../../src/entities/player/model/atoms";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import type { PlayerState } from "../../src/features/player/model/usePlayerState";
-import type { Track } from "../../src/entities/work/model";
-import { buildWorkListItem } from "../helpers/builders";
+import { nowPlayingOf, playingTrack } from "./fixtures/playerCore";
 
-const work = buildWorkListItem({ id: "work-1", title: "Work 1", totalDurationSec: 120 });
-
-const track: Track = {
-  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-  title: "Track 1",
-  file: "audio/track-1.wav",
-};
-
-const track2: Track = {
-  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  title: "Track 2",
-  file: "audio/track-2.wav",
-};
-
-const track3: Track = {
-  id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-  title: "Track 3",
-  file: "audio/track-3.wav",
-};
+const FILE_TRACK = playingTrack("work-1", 1, {
+  workId: null,
+  trackId: null,
+  workTitle: "ファイル",
+  canNext: false,
+});
+const WORK_TRACK = playingTrack("work-1", 1, { workTitle: "Work 1" });
 
 function buildState(overrides: Partial<PlayerState> = {}): PlayerState {
   return {
     ...PLAYER_CORE_INITIAL,
     isPlaying: false,
     isFilePlayback: true,
-    tracks: [track],
-    currentTrackIndex: 0,
+    currentTrack: FILE_TRACK,
     volume: 50,
     ...overrides,
   };
@@ -59,7 +45,7 @@ function renderPopup(
     onSeek: vi.fn(),
     onSeekRelative: vi.fn(),
     onSetVolume: vi.fn(),
-    onSetLoop: vi.fn(),
+    onSetRepeat: vi.fn(),
     onSetChannelSwap: vi.fn(),
     onSetABPoint: vi.fn(),
     onClearABRepeat: vi.fn(),
@@ -79,6 +65,7 @@ function renderPopup(
       { store },
       createElement(PopupContent, {
         state: buildState(overrides),
+        now: nowPlayingOf(FILE_TRACK),
         ...handlers,
         ...propOverrides,
       }),
@@ -100,23 +87,27 @@ describe("PopupContent", () => {
   });
 
   it("前後トラックボタンでonPrev/onNextを呼ぶ", () => {
-    const handlers = renderPopup({ tracks: [track, track2, track3], currentTrackIndex: 1 });
+    const handlers = renderPopup({}, { now: nowPlayingOf({ ...FILE_TRACK, canNext: true }) });
     fireEvent.click(screen.getByRole("button", { name: "前のトラック" }));
     fireEvent.click(screen.getByRole("button", { name: "次のトラック" }));
     expect(handlers.onPrev).toHaveBeenCalledTimes(1);
     expect(handlers.onNext).toHaveBeenCalledTimes(1);
   });
 
-  it("先頭/末尾トラックでは前後ボタンが無効になる", () => {
-    renderPopup({ tracks: [track, track2, track3], currentTrackIndex: 0 });
-    expect(screen.getByRole("button", { name: "前のトラック" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "次のトラック" })).not.toBeDisabled();
+  it("次の項目がなければ次へだけが無効になり、前へはいつも押せる", () => {
+    renderPopup();
+    expect(screen.getByRole("button", { name: "前のトラック" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "次のトラック" })).toBeDisabled();
   });
 
-  it("ループボタンでonSetLoopをトグルする", () => {
-    const handlers = renderPopup({ loop: false });
-    fireEvent.click(screen.getByRole("button", { name: "ループ" }));
-    expect(handlers.onSetLoop).toHaveBeenCalledWith(true);
+  it.each([
+    ["off", "リピート: オフ", "track"],
+    ["track", "リピート: 1トラック", "queue"],
+    ["queue", "リピート: キュー全体", "off"],
+  ] as const)("リピート %s のボタンは次の段へ進める", (repeat, label, next) => {
+    const handlers = renderPopup({ repeat });
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(handlers.onSetRepeat).toHaveBeenCalledWith(next);
   });
 
   it("±10秒ボタンでonSeekRelativeを呼ぶ", () => {
@@ -180,7 +171,7 @@ describe("PopupContent", () => {
   });
 
   it("作品の再生では ↗ と作品名で onOpenWorkPage を呼ぶ。ファイル再生ではどちらも無い", () => {
-    const handlers = renderPopup({ isFilePlayback: false, currentWork: work });
+    const handlers = renderPopup({}, { now: nowPlayingOf(WORK_TRACK) });
     fireEvent.click(screen.getByRole("button", { name: "作品ページ" }));
     fireEvent.click(screen.getByRole("button", { name: "Work 1" }));
     expect(handlers.onOpenWorkPage).toHaveBeenCalledTimes(2);

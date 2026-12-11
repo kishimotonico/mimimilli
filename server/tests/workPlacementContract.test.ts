@@ -21,7 +21,7 @@ import { runScan } from "./helpers/scanLibrary.ts";
 
 interface PlacementCase {
   stem: string;
-  playlists: Array<{ name: string; files: string[] }>;
+  variants: Array<{ name: string; files: string[] }>;
   expected: string;
 }
 
@@ -31,26 +31,26 @@ const PREFIX = "配置形式が不整合です: ";
 const META_CASES: PlacementCase[] = [
   {
     stem: "two-tracks",
-    playlists: [{ name: "default", files: ["two-tracks.wav", "two-tracks.wav"] }],
-    expected: `${PREFIX}two-tracks.mimimilli.json の既定プレイリストにはトラックが1つだけ必要です（2件あります）`,
+    variants: [{ name: "default", files: ["two-tracks.wav", "two-tracks.wav"] }],
+    expected: `${PREFIX}two-tracks.mimimilli.json の既定バージョンにはトラックが1つだけ必要です（2件あります）`,
   },
   {
     stem: "renamed",
-    playlists: [{ name: "default", files: ["other.wav"] }],
+    variants: [{ name: "default", files: ["other.wav"] }],
     expected: `${PREFIX}renamed.mimimilli.json のトラックが参照する other.wav は、このメタファイルに対応する音声ファイルではありません`,
   },
   {
     stem: "noext",
-    playlists: [{ name: "default", files: ["noext"] }],
+    variants: [{ name: "default", files: ["noext"] }],
     expected: `${PREFIX}noext.mimimilli.json のトラックが参照する noext は、このメタファイルに対応する音声ファイルではありません`,
   },
   {
     stem: "bonus",
-    playlists: [
+    variants: [
       { name: "default", files: ["bonus.wav"] },
       { name: "extra", files: ["extra.wav"] },
     ],
-    expected: `${PREFIX}bonus.mimimilli.json のプレイリスト「extra」が bonus.wav 以外のファイル（extra.wav）を参照しています`,
+    expected: `${PREFIX}bonus.mimimilli.json のバージョン「extra」が bonus.wav 以外のファイル（extra.wav）を参照しています`,
   },
 ];
 
@@ -59,11 +59,11 @@ function workIdOf(stem: string): string {
   return `00000000-0000-4000-8000-${hex}`;
 }
 
-function metaOf(stem: string, playlists: PlacementCase["playlists"]): MetaFile {
-  const built = playlists.map((playlist) => ({
+function metaOf(stem: string, variants: PlacementCase["variants"]): MetaFile {
+  const built = variants.map((variant) => ({
     id: crypto.randomUUID(),
-    name: playlist.name,
-    tracks: playlist.files.map((file) => ({ id: crypto.randomUUID(), title: file, file })),
+    name: variant.name,
+    tracks: variant.files.map((file) => ({ id: crypto.randomUUID(), title: file, file })),
   }));
   return {
     formatVersion: 1,
@@ -72,8 +72,8 @@ function metaOf(stem: string, playlists: PlacementCase["playlists"]): MetaFile {
     urls: [],
     tags: [],
     coverImage: null,
-    playlists: built,
-    defaultPlaylistId: built[0]?.id ?? null,
+    variants: built,
+    defaultVariantId: built[0]?.id ?? null,
     dlsite: emptyMetaDlsiteState(),
   };
 }
@@ -96,12 +96,12 @@ test("配置形式の不整合はscanでerrorになり、文言がreal/fixture�
   const directory = makeTestDirectory("work-placement-contract");
   const root = join(directory.path, "library");
   mkdirSync(root, { recursive: true });
-  for (const { stem, playlists } of META_CASES) {
-    for (const file of new Set(playlists.flatMap((playlist) => playlist.files))) {
+  for (const { stem, variants } of META_CASES) {
+    for (const file of new Set(variants.flatMap((variant) => variant.files))) {
       writeWav(join(root, file), 1);
     }
     writeWav(join(root, `${stem}.wav`), 1);
-    writeMetaFile(join(root, `${stem}.mimimilli.json`), metaOf(stem, playlists));
+    writeMetaFile(join(root, `${stem}.mimimilli.json`), metaOf(stem, variants));
   }
   mkdirSync(join(root, "directory.wav"));
   writeMetaFile(
@@ -150,16 +150,17 @@ test("配置形式の不整合はscanでerrorになり、文言がreal/fixture�
     trackCount: 1,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: { ...emptyMetaDlsiteState(), lastAttemptAt: null, error: null, errorKind: null },
   }));
   const adapter = createFixtureAdapter({
     works,
-    playlistSpecs: Object.fromEntries(
-      META_CASES.map(({ stem, playlists }) => [
+    variantSpecs: Object.fromEntries(
+      META_CASES.map(({ stem, variants }) => [
         workIdOf(stem),
-        playlists.map((playlist) => ({
-          name: playlist.name,
-          tracks: playlist.files.map((file) => ({ title: file, file, durationSec: 1 })),
+        variants.map((variant) => ({
+          name: variant.name,
+          tracks: variant.files.map((file) => ({ title: file, file, durationSec: 1 })),
         })),
       ]),
     ),
@@ -187,6 +188,7 @@ test("ルート直下の単一ファイル形式の作品は、scanで整合し�
         trackCount: 1,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
         dlsite: { ...emptyMetaDlsiteState(), lastAttemptAt: null, error: null, errorKind: null },
       },
     ],
@@ -195,7 +197,7 @@ test("ルート直下の単一ファイル形式の作品は、scanで整合し�
   const work = await adapter.getWork(workIdOf("single"));
   assert.equal(work?.status, "ok");
   assert.equal(work?.errorMessage, null);
-  assert.equal(work?.playlists[0]?.tracks[0]?.file, "single.wav");
+  assert.equal(work?.variants[0]?.tracks[0]?.file, "single.wav");
 });
 
 test("単一ファイル形式のメタが壊れると、既存の作品がerrorになる（real）", async () => {
@@ -265,7 +267,7 @@ test("音声拡張子で終わる名前のフォルダーはフォルダー作�
   const work = await adapter.getWork(meta.id);
   assert.equal(work?.status, "ok");
   assert.equal(work?.physicalPath, folder);
-  assert.equal(work?.playlists[0]?.tracks[0]?.durationKind, "resolved");
+  assert.equal(work?.variants[0]?.tracks[0]?.durationKind, "resolved");
 });
 
 async function registerSingleFileWork(
@@ -451,10 +453,11 @@ function fixtureReassignHarness(
         trackCount: 1,
         bookmarked: false,
         lastPlayedAt: null,
+        lastCompletedAt: null,
         dlsite: { ...emptyMetaDlsiteState(), lastAttemptAt: null, error: null, errorKind: null },
       },
     ],
-    playlistSpecs: {
+    variantSpecs: {
       [REASSIGN_OWNER_ID]: [
         {
           name: "default",
@@ -496,7 +499,7 @@ for (const layout of ["folder", "file"] as const) {
       assert.deepEqual((await harness.adapter.listScanDiagnostics()).identityConflicts, []);
       const work = await harness.adapter.getWork(result.snapshot.id);
       assert.equal(work?.physicalPath, harness.physicalPathOf("a"));
-      assert.equal(work?.playlists[0]?.tracks.length, 1);
+      assert.equal(work?.variants[0]?.tracks.length, 1);
       const owner = await harness.adapter.getWork(harness.ownerId);
       assert.equal(owner?.physicalPath, harness.physicalPathOf("b"));
       assert.equal(
@@ -517,7 +520,7 @@ for (const layout of ["folder", "file"] as const) {
       assert.deepEqual((await harness.adapter.listScanDiagnostics()).identityConflicts, []);
       const copy = await harness.adapter.getWork(result.snapshot.id);
       assert.equal(copy?.physicalPath, harness.physicalPathOf("b"));
-      assert.equal(copy?.playlists[0]?.tracks.length, 1);
+      assert.equal(copy?.variants[0]?.tracks.length, 1);
       const owner = await harness.adapter.getWork(harness.ownerId);
       assert.equal(owner?.physicalPath, harness.physicalPathOf("a"));
     });
@@ -530,11 +533,11 @@ for (const layout of ["folder", "file"] as const) {
       const harness =
         adapterKind === "real" ? await realReassignHarness(layout) : fixtureReassignHarness(layout);
       const before = await harness.adapter.getWork(harness.ownerId);
-      const playlist = before!.playlists[0]!;
+      const variant = before!.variants[0]!;
       await harness.adapter.patchWorkBookmark(harness.ownerId, { bookmarked: true });
       await harness.adapter.saveResume(harness.ownerId, {
-        playlistId: playlist.id,
-        trackId: playlist.tracks[0]!.id,
+        variantId: variant.id,
+        trackId: variant.tracks[0]!.id,
         offsetSec: 0,
       });
 

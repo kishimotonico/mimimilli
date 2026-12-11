@@ -46,6 +46,7 @@ function makeWork(): WorkSummary {
     trackCount: 0,
     bookmarked: false,
     lastPlayedAt: null,
+    lastCompletedAt: null,
     dlsite: {
       rjCode: RJ_CODE,
       status: "none",
@@ -127,7 +128,7 @@ async function setupRealWithCachedFailure() {
         formatVersion: 1,
         id: "11111111-1111-4111-8111-111111111111",
         title: "テスト作品",
-        playlists: [
+        variants: [
           {
             id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
             name: "default",
@@ -136,7 +137,7 @@ async function setupRealWithCachedFailure() {
             ],
           },
         ],
-        defaultPlaylistId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        defaultVariantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         dlsite: { rjCode: RJ_CODE, status: "none", appliedTags: [] },
       },
       null,

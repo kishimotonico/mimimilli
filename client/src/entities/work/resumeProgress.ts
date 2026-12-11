@@ -2,8 +2,8 @@ import type { Work } from "@mimimilli/shared";
 
 /**
  * レジューム位置の「作品全体に対する割合」（0〜1）を求める。カバー画像下端の
- * 進捗バー表示用。resumeが指すプレイリスト内で、resumeTrackより前のトラックの
- * durationSecを積み上げてoffsetSecを足し、プレイリスト合計時間で割る。
+ * 進捗バー表示用。resumeが指すバージョン内で、resumeTrackより前のトラックの
+ * durationSecを積み上げてoffsetSecを足し、バージョン合計時間で割る。
  *
  * durationSec未計測（null）のトラックが1つでもあれば、割合を正しく出せないため
  * nullを返す（雑に0扱いにしない）。resumeが無い・対象トラックが見つからない・
@@ -13,16 +13,16 @@ export function computeResumeProgressRatio(work: Work): number | null {
   const resume = work.resume;
   if (!resume) return null;
 
-  const playlist = work.playlists.find((candidate) => candidate.id === resume.playlistId);
-  if (!playlist) return null;
+  const variant = work.variants.find((candidate) => candidate.id === resume.variantId);
+  if (!variant) return null;
 
-  const trackIndex = playlist.tracks.findIndex((candidate) => candidate.id === resume.trackId);
+  const trackIndex = variant.tracks.findIndex((candidate) => candidate.id === resume.trackId);
   if (trackIndex < 0) return null;
 
   let elapsedSec = 0;
   let totalSec = 0;
-  for (let i = 0; i < playlist.tracks.length; i++) {
-    const duration = playlist.tracks[i]!.durationSec;
+  for (let i = 0; i < variant.tracks.length; i++) {
+    const duration = variant.tracks[i]!.durationSec;
     if (duration === null) return null;
     totalSec += duration;
     if (i < trackIndex) elapsedSec += duration;

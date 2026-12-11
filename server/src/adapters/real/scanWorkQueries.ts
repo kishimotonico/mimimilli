@@ -24,7 +24,8 @@ interface ScanWorkRow {
   addedAt: string;
   bookmarked: number;
   lastPlayedAt: string | null;
-  resumePlaylistId: string | null;
+  lastCompletedAt: string | null;
+  resumeVariantId: string | null;
   resumeTrackId: string | null;
   resumeOffsetSec: number | null;
 }
@@ -56,6 +57,7 @@ function toScanWorkState(row: ScanWorkRow): ScanWorkState {
     addedAt: row.addedAt,
     bookmarked: row.bookmarked !== 0,
     lastPlayedAt: row.lastPlayedAt,
+    lastCompletedAt: row.lastCompletedAt,
     cover: {
       image: row.coverImage,
       dimensions:
@@ -64,9 +66,9 @@ function toScanWorkState(row: ScanWorkRow): ScanWorkState {
           : null,
     },
     resume:
-      row.resumePlaylistId !== null && row.resumeTrackId !== null && row.resumeOffsetSec !== null
+      row.resumeVariantId !== null && row.resumeTrackId !== null && row.resumeOffsetSec !== null
         ? {
-            playlistId: row.resumePlaylistId,
+            variantId: row.resumeVariantId,
             trackId: row.resumeTrackId,
             offsetSec: row.resumeOffsetSec,
           }

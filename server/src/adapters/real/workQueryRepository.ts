@@ -71,7 +71,7 @@ import {
   parseStoredWorkDetailRow,
   parseStoredWorkRow,
   PersistentDataError,
-  type RawPlaylistRow,
+  type RawVariantRow,
   toWorkListItem,
   toWorkSummary,
   type WorkDetailParts,
@@ -120,33 +120,33 @@ export class WorkQueryRepository {
     return tagNamesByWork(this.db, workIds);
   }
 
-  private playlistsForWork(workId: string): RawPlaylistRow[] {
+  private variantsForWork(workId: string): RawVariantRow[] {
     const rows = this.db.sqlite
       .query(
         `
           SELECT
-            playlists.id AS playlistId,
-            playlists.name AS playlistName,
-            playlists.position AS playlistPosition,
+            variants.id AS variantId,
+            variants.name AS variantName,
+            variants.position AS variantPosition,
             tracks.id AS trackId,
             tracks.title AS trackTitle,
             tracks.file AS trackFile,
             tracks.start AS trackStart,
             tracks.end AS trackEnd,
             tracks.position AS trackPosition
-          FROM main.playlists AS playlists
+          FROM main.variants AS variants
           LEFT JOIN main.tracks AS tracks
-            ON tracks.work_id = playlists.work_id
-           AND tracks.playlist_id = playlists.id
-          WHERE playlists.work_id = ?
-          ORDER BY playlists.position ASC, playlists.id COLLATE BINARY ASC,
+            ON tracks.work_id = variants.work_id
+           AND tracks.variant_id = variants.id
+          WHERE variants.work_id = ?
+          ORDER BY variants.position ASC, variants.id COLLATE BINARY ASC,
                    tracks.position ASC, tracks.id COLLATE BINARY ASC
         `,
       )
       .all(workId) as Array<{
-      playlistId: string;
-      playlistName: string;
-      playlistPosition: number;
+      variantId: string;
+      variantName: string;
+      variantPosition: number;
       trackId: string | null;
       trackTitle: string | null;
       trackFile: string | null;
@@ -154,17 +154,17 @@ export class WorkQueryRepository {
       trackEnd: number | null;
       trackPosition: number | null;
     }>;
-    const playlistsById = new Map<string, RawPlaylistRow>();
+    const variantsById = new Map<string, RawVariantRow>();
     for (const row of rows) {
-      let playlist = playlistsById.get(row.playlistId);
-      if (!playlist) {
-        playlist = {
-          id: row.playlistId,
-          name: row.playlistName,
-          position: row.playlistPosition,
+      let variant = variantsById.get(row.variantId);
+      if (!variant) {
+        variant = {
+          id: row.variantId,
+          name: row.variantName,
+          position: row.variantPosition,
           tracks: [],
         };
-        playlistsById.set(row.playlistId, playlist);
+        variantsById.set(row.variantId, variant);
       }
       if (
         row.trackId !== null &&
@@ -172,7 +172,7 @@ export class WorkQueryRepository {
         row.trackFile !== null &&
         row.trackPosition !== null
       ) {
-        playlist.tracks.push({
+        variant.tracks.push({
           id: row.trackId,
           title: row.trackTitle,
           file: row.trackFile,
@@ -182,7 +182,7 @@ export class WorkQueryRepository {
         });
       }
     }
-    return [...playlistsById.values()];
+    return [...variantsById.values()];
   }
 
   fetchWorkDetail(id: string): WorkDetailParts | null {
@@ -190,7 +190,7 @@ export class WorkQueryRepository {
     if (raw === undefined) return null;
     return {
       row: parseStoredWorkDetailRow(raw, this.tagMap([id]).get(id) ?? []),
-      rawPlaylists: this.playlistsForWork(id),
+      rawVariants: this.variantsForWork(id),
     };
   }
 
