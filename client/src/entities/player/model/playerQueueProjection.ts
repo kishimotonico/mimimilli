@@ -11,7 +11,7 @@ export interface PlayerQueueState {
   cursorId: EntryId | null;
   /** 準備の結果から再生できないと分かった行と、その理由 */
   unplayable: ReadonlyMap<EntryId, UnplayableReason>;
-  /** 控えに長さが無く、準備の結果から長さが分かった行 */
+  /** 準備の結果から長さが分かった行。一覧は控えの長さよりこちらを使う */
   preparedDurations: ReadonlyMap<EntryId, number>;
   canRestorePrevious: boolean;
 }
@@ -43,11 +43,7 @@ function rowFactsOf(entries: readonly QueueEntry[], preparations: Preparations) 
     const resolution = resolveEntry(entry, preparations);
     if (resolution.kind === "unplayable") {
       unplayable.set(entry.id, unplayableReason(entry, preparations) ?? "missingTrack");
-    } else if (
-      resolution.kind === "ready" &&
-      entry.label.durationSec === null &&
-      resolution.track.media.durationSec !== null
-    ) {
+    } else if (resolution.kind === "ready" && resolution.track.media.durationSec !== null) {
       preparedDurations.set(entry.id, resolution.track.media.durationSec);
     }
   }

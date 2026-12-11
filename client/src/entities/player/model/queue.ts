@@ -41,7 +41,7 @@ export interface TrackQueueEntry {
   trackId: string;
   /** null は単独で入ったトラック */
   whole: WholeMark | null;
-  /** 入れた時点の事実。一覧はこれで描き、題だけは詳細キャッシュがあればそちらを使う */
+  /** 入れた時点の事実。一覧は準備の結果・詳細キャッシュに無いものをこれで描く */
   label: TrackLabel;
 }
 

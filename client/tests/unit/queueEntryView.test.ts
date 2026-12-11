@@ -16,19 +16,17 @@ import { fileEntry, queueWork, singleEntry, trackId } from "../helpers/playQueue
 const work = queueWork(1, 3);
 
 describe("キューの行の表示", () => {
-  it("番号・長さは控えから、題は詳細キャッシュにあればそちらを使う", () => {
+  it("番号は控えから、題は詳細キャッシュにあればそちら、長さは準備の結果があればそちらを使う", () => {
     const entry = singleEntry(1, 1);
     const cached = { work: "新しい作品", tracks: new Map([[trackId(1, 1), "新-w1-t1"]]) };
 
-    const row = { unplayable: null, preparedDurationSec: 99 };
-
-    expect(queueEntryView(entry, cached, row)).toEqual({
+    expect(queueEntryView(entry, cached, { unplayable: null, preparedDurationSec: 99 })).toEqual({
       title: "新-w1-t1",
       number: 2,
-      durationSec: 10,
+      durationSec: 99,
       unplayable: null,
     });
-    expect(queueEntryView(entry, null, row)).toEqual({
+    expect(queueEntryView(entry, null, { unplayable: null, preparedDurationSec: null })).toEqual({
       title: "w1-t1",
       number: 2,
       durationSec: 10,
@@ -36,25 +34,25 @@ describe("キューの行の表示", () => {
     });
   });
 
-  it("控えに長さが無ければ、準備の結果から写した長さで補う", () => {
+  it("準備の結果から長さを写すのは、控えに長さがある行も含む", () => {
     const unknown = {
       ...singleEntry(1, 1),
       label: { ...singleEntry(1, 1).label, durationSec: null },
     };
-    const known = singleEntry(1, 2);
+    const stale = { ...singleEntry(1, 2), label: { ...singleEntry(1, 2).label, durationSec: 3 } };
     const projected = createPlayerQueueProjection()(
       {
         ...initialPlaybackState(),
-        queue: { entries: [unknown, known], cursorId: unknown.id, repeat: "off" },
+        queue: { entries: [unknown, stale], cursorId: unknown.id, repeat: "off" },
         preparations: { works: { [work.id]: { status: "ready", work } }, nextRequestId: 2 },
       },
       PLAYER_QUEUE_INITIAL,
     );
 
-    expect([...projected.preparedDurations]).toEqual([[unknown.id, 10]]);
-    expect(
-      queueEntryView(unknown, null, { unplayable: null, preparedDurationSec: 10 }).durationSec,
-    ).toBe(10);
+    expect([...projected.preparedDurations]).toEqual([
+      [unknown.id, 10],
+      [stale.id, 10],
+    ]);
   });
 
   it("再生できない理由を、作品が無いときとトラックが無いときで分ける", () => {

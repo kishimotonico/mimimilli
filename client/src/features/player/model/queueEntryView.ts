@@ -11,8 +11,8 @@ export interface QueueEntryView {
 }
 
 /**
- * 番号・長さは項目の控えから。長さが控えに無ければ準備の結果で補う。
- * 題は詳細キャッシュにあればそちらへ差し替える
+ * 番号は項目の控えから。長さは準備の結果があればそれ、無ければ控え。
+ * 題は詳細キャッシュにあればそちら、無ければ控え
  */
 export function queueEntryView(
   entry: QueueEntry,
@@ -25,7 +25,7 @@ export function queueEntryView(
   return {
     title: cached?.tracks.get(entry.trackId) ?? entry.label.title,
     number: entry.label.number,
-    durationSec: entry.label.durationSec ?? row.preparedDurationSec,
+    durationSec: row.preparedDurationSec ?? entry.label.durationSec,
     unplayable: row.unplayable,
   };
 }
