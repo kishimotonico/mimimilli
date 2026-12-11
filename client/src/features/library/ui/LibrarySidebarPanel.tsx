@@ -1,6 +1,7 @@
-import { Fragment, useId, useRef, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
+import { Menu } from "@ark-ui/react/menu";
 import {
   ALL_SMART_FOLDER_ID,
   type NormalizedTag,
@@ -15,19 +16,27 @@ import Button from "../../../shared/ui/Button";
 import { I } from "../../../shared/ui/Icon";
 import IconButton from "../../../shared/ui/IconButton";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
-import SidebarScroll from "../../../shared/ui/sidebar/SidebarScroll";
+import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
+import {
+  MENU_LABEL_CLASS,
+  MENU_SEPARATOR_CLASS,
+  menuItemClass,
+} from "../../../shared/ui/menu/menuStyles";
+import { useSidebarScrollRef } from "../../../shared/ui/sidebar/SidebarScroll";
+import { reorderIds } from "../../../widgets/sidebar/model/reorder";
+import SidebarEditRow from "../../../widgets/sidebar/ui/SidebarEditRow";
+import SidebarRowContextMenu from "../../../widgets/sidebar/ui/SidebarRowContextMenu";
+import SidebarSection from "../../../widgets/sidebar/ui/SidebarSection";
+import { useSidebarReorder } from "../../../widgets/sidebar/ui/useSidebarReorder";
 import { smartFolderDialogAtom } from "../model/atoms";
 import { buildFilterTag } from "../model/libraryPresentation";
-import { buildSidebarRows } from "../model/sidebarRows";
+import { buildSidebarRows, SMART_FOLDER_DRAG_TYPE } from "../model/sidebarRows";
 import type { WorkDropAction } from "../model/workDrop";
 import { missingTemplates } from "../model/smartFolderEditing";
-import { useSidebarReorder } from "./useSidebarReorder";
 import { useSidebarWorkDrop } from "./useSidebarWorkDrop";
 import { useSmartFolderEditor } from "../model/useSmartFolderEditor";
 import GroupValuePopover from "./GroupValuePopover";
 import SidebarAddMenu from "./SidebarAddMenu";
-import SidebarEditRow from "./SidebarEditRow";
-import SidebarRowContextMenu from "./SidebarRowContextMenu";
 import SidebarRowItem from "./SidebarRowItem";
 
 export type SidebarFolders =
@@ -86,7 +95,7 @@ export default function LibrarySidebarPanel({
   const { data: counts } = useQuery(smartFolderCountsQueryOptions);
   const rows = buildSidebarRows(readyFolders, counts);
 
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useSidebarScrollRef();
   const workDropEnabled = !editing && !isMobile;
   const workDragging = useSidebarWorkDrop({
     enabled: workDropEnabled,
@@ -97,7 +106,14 @@ export default function LibrarySidebarPanel({
 
   const { saving: reordering } = useSidebarReorder({
     enabled: editing,
-    orderedIds: readyFolders.map((folder) => folder.id),
+    dragType: SMART_FOLDER_DRAG_TYPE,
+    computeOrder: (sourceId, targetId, operation) =>
+      reorderIds(
+        readyFolders.map((folder) => folder.id),
+        sourceId,
+        targetId,
+        operation,
+      ),
     reorder: editor.reorder,
     onDragStart: closeOverlay,
   });
@@ -109,42 +125,75 @@ export default function LibrarySidebarPanel({
 
   return (
     <SidebarRowContextMenu
-      folders={readyFolders}
-      activeFolderId={activeFolderId}
+      rowIds={readyFolders.map((folder) => folder.id)}
+      activeId={activeFolderId}
       enabled={!editing && !isMobile}
       onBeforeOpen={closeOverlay}
-      onDuplicate={(folder) => setDialog({ kind: "duplicate", folder })}
-      onEdit={(folder) => setDialog({ kind: "edit", folder })}
-      onRemove={(folder) => void editor.remove(folder)}
-    >
-      <SidebarScroll ref={scrollRef}>
-        <div className="mll-sidebar__hd">
-          <span>ライブラリ</span>
-          {editing ? (
-            <button type="button" className="mll-sidebar__done" onClick={() => setEditing(false)}>
-              完了
-            </button>
-          ) : (
-            folders.status === "ready" && (
+      label={(id) => `「${readyFolders.find((folder) => folder.id === id)?.name ?? ""}」`}
+      items={(id) => {
+        const folder = readyFolders.find((candidate) => candidate.id === id);
+        if (!folder) return null;
+        return (
+          <>
+            <MenuLayerItem
+              value="duplicate"
+              valueText="複製"
+              onSelect={() => setDialog({ kind: "duplicate", folder })}
+              className={menuItemClass()}
+            >
+              <span className={MENU_LABEL_CLASS}>複製…</span>
+            </MenuLayerItem>
+            <MenuLayerItem
+              value="edit"
+              valueText="編集"
+              onSelect={() => setDialog({ kind: "edit", folder })}
+              className={menuItemClass()}
+            >
+              <span className={MENU_LABEL_CLASS}>編集…</span>
+            </MenuLayerItem>
+            {folder.id !== ALL_SMART_FOLDER_ID && (
               <>
-                <SidebarAddMenu
-                  canSaveSearch={filtered}
-                  templates={missingTemplates(readyFolders)}
-                  onSaveSearch={onSaveSearch}
-                  onAddGroup={() => setDialog({ kind: "group" })}
-                  onAddTemplate={(templateId) => void editor.addFromTemplate(templateId)}
-                />
-                <IconButton
-                  icon={I.edit}
-                  label="編集"
-                  size="xs"
-                  tone="muted"
-                  onClick={startEditing}
-                />
+                <Menu.Separator className={MENU_SEPARATOR_CLASS} />
+                <Menu.Item
+                  value="remove"
+                  valueText="削除"
+                  onSelect={() => void editor.remove(folder)}
+                  className={menuItemClass({ danger: true })}
+                >
+                  <span className={MENU_LABEL_CLASS}>削除</span>
+                </Menu.Item>
               </>
-            )
-          )}
-        </div>
+            )}
+          </>
+        );
+      }}
+    >
+      <SidebarSection
+        sectionId="library"
+        title="ライブラリ"
+        editing={editing}
+        onDone={() => setEditing(false)}
+        actions={
+          folders.status === "ready" && (
+            <>
+              <SidebarAddMenu
+                canSaveSearch={filtered}
+                templates={missingTemplates(readyFolders)}
+                onSaveSearch={onSaveSearch}
+                onAddGroup={() => setDialog({ kind: "group" })}
+                onAddTemplate={(templateId) => void editor.addFromTemplate(templateId)}
+              />
+              <IconButton
+                icon={I.edit}
+                label="編集"
+                size="xs"
+                tone="muted"
+                onClick={startEditing}
+              />
+            </>
+          )
+        }
+      >
         {rows.map((row, index) => {
           const folder = readyFolders[index]!;
           const grouping = folderGrouping(folder);
@@ -156,10 +205,14 @@ export default function LibrarySidebarPanel({
             <Fragment key={row.id}>
               {editing ? (
                 <SidebarEditRow
-                  row={row}
+                  id={row.id}
+                  name={row.name}
+                  icon={row.icon}
+                  dragType={SMART_FOLDER_DRAG_TYPE}
                   canRemove={folder.id !== ALL_SMART_FOLDER_ID}
                   draggableEnabled={!isMobile}
                   dragLocked={reordering}
+                  renaming={null}
                   onEdit={() => setDialog({ kind: "edit", folder })}
                   onRemove={() => void editor.remove(folder)}
                 />
@@ -220,7 +273,7 @@ export default function LibrarySidebarPanel({
             </Button>
           </div>
         )}
-      </SidebarScroll>
+      </SidebarSection>
     </SidebarRowContextMenu>
   );
 }

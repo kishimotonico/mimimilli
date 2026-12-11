@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 import { assertNoErrors, failSmartFolderCreate, openApp, toastItems, trackErrors } from "./support";
 
 const rail = (page: Page) => page.locator(".mll-sidebar");
-const folderRow = (page: Page, id: string) => rail(page).locator(`[data-folder-id="${id}"]`);
+const folderRow = (page: Page, id: string) => rail(page).locator(`[data-edit-row="${id}"]`);
 const rowNames = (page: Page) => rail(page).locator(".mll-sbrow .nm").allTextContents();
 const startEditing = (page: Page) =>
   rail(page).getByRole("button", { name: "編集", exact: true }).click();

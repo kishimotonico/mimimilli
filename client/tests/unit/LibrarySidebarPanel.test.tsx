@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { SmartFolderCounts } from "@mimimilli/shared";
 import { clearResizeObservers, flushAllResizeObservers, mockElementSize } from "./setup";
+import SidebarScroll from "../../src/shared/ui/sidebar/SidebarScroll";
 import LibrarySidebarPanel from "../../src/features/library/ui/LibrarySidebarPanel";
 import { groupsQueryOf, mockApi } from "../helpers/api";
 import { buildGroupValueItem, buildTagPrefix } from "../helpers/builders";
@@ -45,19 +46,21 @@ function renderSidebar(
   return render(
     <QueryClientProvider client={queryClient}>
       <div className="mle-app">
-        <LibrarySidebarPanel
-          folders={{ status: "ready", folders: defaultSmartFolders() }}
-          activeFolderId="all"
-          activeGroup={null}
-          tagPrefixes={PREFIXES}
-          onOpenFolder={vi.fn()}
-          filtered={false}
-          onSaveSearch={vi.fn()}
-          onOpenGroupValue={vi.fn()}
-          onAddTag={vi.fn()}
-          onDropWorks={vi.fn()}
-          {...panelProps}
-        />
+        <SidebarScroll>
+          <LibrarySidebarPanel
+            folders={{ status: "ready", folders: defaultSmartFolders() }}
+            activeFolderId="all"
+            activeGroup={null}
+            tagPrefixes={PREFIXES}
+            onOpenFolder={vi.fn()}
+            filtered={false}
+            onSaveSearch={vi.fn()}
+            onOpenGroupValue={vi.fn()}
+            onAddTag={vi.fn()}
+            onDropWorks={vi.fn()}
+            {...panelProps}
+          />
+        </SidebarScroll>
       </div>
     </QueryClientProvider>,
   );
@@ -70,7 +73,7 @@ describe("LibrarySidebarPanel", () => {
     const names = screen
       .getAllByRole("button")
       .map((button) => button.textContent ?? "")
-      .filter((text) => text !== "");
+      .filter((text) => text !== "" && text !== "ライブラリ");
     expect(names.slice(0, 6)).toEqual([
       "すべて",
       "ランダム",

@@ -15,7 +15,9 @@ export function useCommandPaletteShortcut(): void {
   const setActiveModal = useSetAtom(activeModalAtom);
 
   useEffect(() => {
-    if (mode !== "library" && mode !== "workPage" && mode !== "files") return;
+    if (mode !== "library" && mode !== "workPage" && mode !== "files" && mode !== "playlist") {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!SHORTCUTS.openPalette.matches(event) || event.isComposing) return;
       if (hasDialogLayer()) return;

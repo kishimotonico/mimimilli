@@ -41,7 +41,8 @@ export default function TopBar() {
     playerStatus === "error" ? "再生エラー" : playerStatus === "playing" ? "再生中" : "一時停止中";
 
   useCommandPaletteShortcut();
-  const canSearch = mode === "library" || mode === "workPage" || mode === "files";
+  const canSearch =
+    mode === "library" || mode === "workPage" || mode === "files" || mode === "playlist";
 
   return (
     <header className="mll-bar">

@@ -18,14 +18,64 @@
   padding: 8px 6px;
   overflow-y: auto;
 }
+.mll-sidebar__sec + .mll-sidebar__sec {
+  margin-top: 10px;
+}
+.mll-sidebar__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
 .mll-sidebar__hd {
-  padding: 8px 6px 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 6px 0 2px;
   font-family: var(--font-sans);
   font-size: var(--fs-label);
   line-height: 1.4;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--ink-2);
+}
+.mll-sidebar__title {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  min-width: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mll-sidebar__title:hover {
+  background: var(--paper-2);
+  color: var(--ink-0);
+}
+.mll-sidebar__title .tri {
+  color: var(--ink-3);
+  transition: rotate 0.12s;
+}
+.mll-sidebar__title .tri.is-open {
+  rotate: 90deg;
+}
+.mll-sidebar__title:hover .tri {
+  color: var(--ink-1);
+}
+.mll-sidebar__acts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.mll-sidebar__div {
+  height: 1px;
+  margin: 4px 8px;
+  border: 0;
+  background: var(--line-soft);
 }
 .mll-sbrow {
   display: flex;
@@ -156,15 +206,6 @@
 }
 
 /* 見出しの ＋・編集と、編集の状態（ADR-0041・ADR-0042） */
-.mll-sidebar__hd {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.mll-sidebar__hd > span {
-  flex: 1;
-}
 .mll-sidebar__done {
   padding: 2px 6px;
   border-radius: 4px;
@@ -229,6 +270,54 @@
 .mll-sbrow button.act:hover {
   background: var(--paper-3);
   color: var(--ink-0);
+}
+
+/* 名前の入力の行（プレイリストの作成・名前の変更） */
+.mll-sbrow.is-input {
+  padding-right: 4px;
+}
+.mll-sbrow.is-input:hover {
+  background: none;
+}
+.mll-sbrow .rn {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--acc);
+  border-radius: 4px;
+  background: var(--paper-1);
+  font-family: var(--font-jp);
+  font-size: var(--fs-body);
+  color: var(--ink-0);
+  outline: none;
+}
+.mll-sbrow .rn::placeholder {
+  color: var(--ink-3);
+}
+
+/* プレイリストの行 */
+.mll-sbrow .pin,
+.mll-sbrow.is-on .pin svg {
+  color: var(--ink-3);
+}
+.mll-sbrow.is-menu-on {
+  background: var(--paper-3);
+}
+.mll-sbrow.is-hidden-row {
+  color: var(--ink-2);
+}
+.mll-sbrow.is-hidden-row svg {
+  color: var(--ink-3);
+}
+.mll-sbrow.is-hidden-row.is-on,
+.mll-sbrow.is-hidden-row.is-open {
+  background: var(--paper-4);
+  color: var(--ink-0);
+}
+.mll-sbrow.is-hidden-row.is-on svg {
+  color: var(--acc);
 }
 
 /* 編集のダイアログ */

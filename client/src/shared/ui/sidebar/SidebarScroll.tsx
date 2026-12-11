@@ -1,12 +1,34 @@
-import type { ComponentProps } from "react";
+import { createContext, useContext, useRef, type ComponentProps, type RefObject } from "react";
 import { cn } from "../../lib/cn";
 
-/** サイドバーのスクロール領域。節が自分の中身をこれで包む。右クリックメニューやドラッグの自動スクロールが
- *  この要素を対象にするので、受け取った props（ref・イベントハンドラー・className）はそのまま div に渡す */
-export default function SidebarScroll({ className, children, ...props }: ComponentProps<"div">) {
+const SidebarScrollContext = createContext<RefObject<HTMLDivElement | null> | null>(null);
+
+/** サイドバーのスクロール要素。ドラッグの自動スクロールが対象にする */
+export function useSidebarScrollRef(): RefObject<HTMLDivElement | null> {
+  const ref = useContext(SidebarScrollContext);
+  if (!ref) throw new Error("SidebarScroll の中で使う");
+  return ref;
+}
+
+/** サイドバーのスクロール領域。節をまとめて1本で包む */
+export default function SidebarScroll({
+  className,
+  children,
+  ref,
+  ...props
+}: ComponentProps<"div">) {
+  const ownRef = useRef<HTMLDivElement | null>(null);
   return (
-    <div {...props} className={cn("mll-sidebar__scroll", className)}>
-      {children}
+    <div
+      {...props}
+      ref={(el) => {
+        ownRef.current = el;
+        if (typeof ref === "function") ref(el);
+        else if (ref) ref.current = el;
+      }}
+      className={cn("mll-sidebar__scroll", className)}
+    >
+      <SidebarScrollContext.Provider value={ownRef}>{children}</SidebarScrollContext.Provider>
     </div>
   );
 }

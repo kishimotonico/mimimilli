@@ -59,7 +59,7 @@ export default function LibrarySidebarSection() {
   return (
     <LibrarySidebarPanel
       folders={folders}
-      activeFolderId={activeFolderId}
+      activeFolderId={mode === "playlist" ? null : activeFolderId}
       activeGroup={ready?.activeGroup ?? null}
       tagPrefixes={tagPrefixes}
       filtered={ready?.filtered ?? false}

@@ -69,6 +69,20 @@ export function leaveMissingWorkPage(
 
 export const leaveMissingWorkPageAtom = appRouteStore.action(leaveMissingWorkPage);
 
+/** 補正: 開いているプレイリストが無い（削除済み・404）とき、保持しているライブラリへ置き換えで戻る。層は変えない */
+export function leaveMissingPlaylist(
+  route: AppRoute,
+  playlistId: string,
+): RouteTransition<AppRoute> | null {
+  if (route.mode !== "playlist" || route.playlistId !== playlistId) return null;
+  return {
+    route: { mode: "library", library: route.library, files: route.files, layer: route.layer },
+    replace: true,
+  };
+}
+
+export const leaveMissingPlaylistAtom = appRouteStore.action(leaveMissingPlaylist);
+
 export const appModeAtom = atom<AppMode>((get) => get(appRouteAtom).mode);
 
 export function switchAppMode(

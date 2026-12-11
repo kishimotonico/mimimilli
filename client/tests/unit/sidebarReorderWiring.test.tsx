@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LibrarySidebarPanel from "../../src/features/library/ui/LibrarySidebarPanel";
-import { SMART_FOLDER_DRAG_TYPE } from "../../src/features/library/ui/SidebarEditRow";
+import { SMART_FOLDER_DRAG_TYPE } from "../../src/features/library/model/sidebarRows";
+import SidebarScroll from "../../src/shared/ui/sidebar/SidebarScroll";
 import { mockApi } from "../helpers/api";
 import { defaultSmartFolders } from "../helpers/smartFolders";
 import { createTestQueryClient } from "../helpers/render";
@@ -56,23 +57,25 @@ describe("サイドバーの並べ替えの保存中のロック", () => {
     const view = render(
       <QueryClientProvider client={queryClient}>
         <div className="mle-app">
-          <LibrarySidebarPanel
-            folders={{ status: "ready", folders }}
-            activeFolderId="all"
-            activeGroup={null}
-            tagPrefixes={[]}
-            filtered={false}
-            onSaveSearch={vi.fn()}
-            onOpenFolder={vi.fn()}
-            onOpenGroupValue={vi.fn()}
-            onAddTag={vi.fn()}
-            onDropWorks={vi.fn()}
-          />
+          <SidebarScroll>
+            <LibrarySidebarPanel
+              folders={{ status: "ready", folders }}
+              activeFolderId="all"
+              activeGroup={null}
+              tagPrefixes={[]}
+              filtered={false}
+              onSaveSearch={vi.fn()}
+              onOpenFolder={vi.fn()}
+              onOpenGroupValue={vi.fn()}
+              onAddTag={vi.fn()}
+              onDropWorks={vi.fn()}
+            />
+          </SidebarScroll>
         </div>
       </QueryClientProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "編集" }));
-    const rows = () => [...view.container.querySelectorAll<HTMLElement>("[data-folder-id]")];
+    const rows = () => [...view.container.querySelectorAll<HTMLElement>("[data-edit-row]")];
     await waitFor(() => expect(rows()[0]!.getAttribute("draggable")).toBe("true"));
 
     act(() =>

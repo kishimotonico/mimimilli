@@ -24,6 +24,9 @@ import {
   FileType,
   Filter,
   Disc3,
+  EyeOff,
+  ListOrdered,
+  Pin,
   Folder,
   FolderOpen,
   Grid3x3,
@@ -276,6 +279,9 @@ export const I = {
   sliders: lucideIcon(SlidersHorizontal),
   lock: lucideIcon(Lock),
   queue: lucideIcon(ListMusic),
+  playlist: lucideIcon(ListOrdered),
+  pin: lucideIcon(Pin),
+  eyeOff: lucideIcon(EyeOff),
   disclosure: (p) => <Svg {...p} fill="currentColor" d="M9 6l8 6-8 6z" />,
 } as const satisfies Record<string, IconFC>;
 
