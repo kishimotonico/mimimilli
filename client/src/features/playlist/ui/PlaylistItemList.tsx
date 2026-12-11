@@ -85,7 +85,7 @@ export default function PlaylistItemList({
   // 外された項目は選択から外す
   useEffect(() => {
     setSelection((current) => intersectWorkSelection(current, new Set(order)));
-  }, [order]);
+  }, [order, setSelection]);
 
   const [scrollMargin, setScrollMargin] = useState(0);
   const columnRef = useRef<HTMLDivElement>(null);
@@ -120,13 +120,16 @@ export default function PlaylistItemList({
 
   const contextMenu = useMotionMenu({ positioning: { placement: "bottom-start", gutter: 2 } });
 
-  const onSelect = useCallback((id: string, { ctrlKey, metaKey, shiftKey }: SelectModifiers) => {
-    setSelection((current) => {
-      if (shiftKey) return extendToWork(current, latest.current.order, id);
-      if (ctrlKey || metaKey) return toggleWork(current, id);
-      return selectOnlyWork(id);
-    });
-  }, []);
+  const onSelect = useCallback(
+    (id: string, { ctrlKey, metaKey, shiftKey }: SelectModifiers) => {
+      setSelection((current) => {
+        if (shiftKey) return extendToWork(current, latest.current.order, id);
+        if (ctrlKey || metaKey) return toggleWork(current, id);
+        return selectOnlyWork(id);
+      });
+    },
+    [setSelection],
+  );
 
   const [focusId, setFocusId] = useState<string | null>(null);
   const onFocusItem = useCallback((id: string) => setFocusId(id), []);
@@ -165,7 +168,7 @@ export default function PlaylistItemList({
       if (!latest.current.selection.ids.has(grabbedId)) setSelection(selectOnlyWork(grabbedId));
       void editor.move(ids, before);
     },
-    [editor],
+    [editor, setSelection],
   );
   const drag = usePlaylistItemDrag({
     scrollRef,
@@ -216,7 +219,7 @@ export default function PlaylistItemList({
       );
       focusVirtualItem(container, virtualizer, next, indexSelector(next));
     },
-    [playback, scrollRef, virtualizer, removeItems],
+    [playback, scrollRef, virtualizer, removeItems, setSelection],
   );
 
   const targetsOf = (item: PlaylistItemView): readonly PlaylistItemView[] =>
