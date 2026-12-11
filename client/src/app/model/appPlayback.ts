@@ -36,7 +36,7 @@ import {
 } from "../../entities/player/model/playerPlaybackPrefs";
 import { appStore } from "./appStore";
 import { bindPlayerAtoms } from "./bindPlayerAtoms";
-import { describeEntry, watchWorkDescription, writeRecord } from "./playbackRecords";
+import { createRecordWriter, describeEntry, watchWorkDescription } from "./playbackRecords";
 import { queryClient } from "./queryClient";
 
 type JotaiStore = ReturnType<typeof createStore>;
@@ -104,19 +104,25 @@ export function assembleAppPlayback(queryClient: QueryClient, store: JotaiStore)
   const restored = loadPlayQueue();
   if (restored) service.restore(restored.queue, restored.positionSec);
   const recorder = createPlaybackRecorder({
-    write: (write, signal) => writeRecord(queryClient, write, signal),
+    write: createRecordWriter(queryClient),
     writeOnPageHide: (write) => {
       switch (write.type) {
         case "resume":
-          return sendResumePositionOnPageHide(write.workId, write.resume);
+          return sendResumePositionOnPageHide(write.workId, { ...write.resume, at: write.at });
         case "completed":
-          return sendCompletionOnPageHide(write.workId);
+          return sendCompletionOnPageHide(write.workId, { at: write.at });
         case "lastPlayed":
-          return sendLastPlayedOnPageHide(write.workId);
+          return sendLastPlayedOnPageHide(write.workId, { at: write.at });
       }
     },
   });
-  const onPageHide = () => recorder.flushOnPageHide(() => service.flush("pagehide"));
+  const onPageHide = () => {
+    try {
+      service.flush("pagehide");
+    } finally {
+      recorder.flushOnPageHide();
+    }
+  };
   const mediaSession = supportedMediaSession();
   const unbinds = [
     service.subscribeEvents((event) => recorder.record(event)),

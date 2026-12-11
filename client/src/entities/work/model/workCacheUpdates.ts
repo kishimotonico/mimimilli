@@ -284,19 +284,27 @@ export async function updateCachesAfterLastPlayed(
   ]);
 }
 
-/** 聴了の記録が成功した後。詳細の lastCompletedAt をサーバーが決めた値へ、resume を空へ差し替える。
+/** 聴了の記録が成功した後。詳細の lastCompletedAt をサーバーが決めた値へ差し替え、clearsResume なら resume を空にする。
  *  一覧は stale にするだけで、聴き終えた直後に開いている並びを動かさない（次の表示で取り直す）。グループと件数は聴了に依らないので触らない */
 export async function updateCachesAfterCompletion(
   queryClient: QueryClient,
   workId: string,
   lastCompletedAt: string,
+  clearsResume: boolean,
 ): Promise<void> {
   const key = WORK_QUERY_KEYS.detail(workId);
   const prev = queryClient.getQueryData<Work>(key);
-  if (prev && (prev.lastCompletedAt === null || lastCompletedAt > prev.lastCompletedAt)) {
+  const completedLater =
+    prev !== undefined && (prev.lastCompletedAt === null || lastCompletedAt > prev.lastCompletedAt);
+  const resumeCleared = prev !== undefined && clearsResume && prev.resume !== null;
+  if (prev && (completedLater || resumeCleared)) {
     const state = queryClient.getQueryState(key);
     const needsStale = state?.isInvalidated === true || state?.fetchStatus === "fetching";
-    queryClient.setQueryData<Work>(key, { ...prev, lastCompletedAt, resume: null });
+    queryClient.setQueryData<Work>(key, {
+      ...prev,
+      ...(completedLater ? { lastCompletedAt } : {}),
+      ...(clearsResume ? { resume: null } : {}),
+    });
     if (needsStale) await markWorkDetailStaleAfterResumeSave(queryClient, workId);
   }
   await invalidateFresh(queryClient, { predicate: isWorkListQuery, refetchType: "none" });

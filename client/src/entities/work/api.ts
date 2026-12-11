@@ -52,6 +52,7 @@ import {
   type DlsiteStateUpdateBody,
   type PlayHistory,
   playHistorySchema,
+  type PlayRecordBody,
   type ResumeBody,
   type UnregisterMissingWorksResult,
   type WorkspacePath,
@@ -255,23 +256,31 @@ export function getAudioUrl(workId: string, relativePath: string): string {
   return `${API_BASE}/media/audio/${encodeURIComponent(workId)}/${encoded}`;
 }
 
-/** 最終再生日時を今にして、サーバーが決めた値を返す */
-export async function updateLastPlayed(workId: string, signal?: AbortSignal): Promise<string> {
+/** 時刻 at に再生したと記録し、server に残った最終再生日時を返す */
+export async function updateLastPlayed(
+  workId: string,
+  body: PlayRecordBody,
+  signal?: AbortSignal,
+): Promise<string> {
   const { lastPlayedAt } = await postParsed(
     lastPlayedResponseSchema,
     `/works/${encodeURIComponent(workId)}/last-played`,
-    undefined,
+    body,
     signal ? { signal } : undefined,
   );
   return lastPlayedAt;
 }
 
-/** 聴了の日時を今にし、続きからを消す。サーバーが決めた聴了日時を返す */
-export async function recordCompletion(workId: string, signal?: AbortSignal): Promise<string> {
+/** 時刻 at に聴き終えたと記録し、server に残った聴了日時を返す。それより前に決まった続きからは消える */
+export async function recordCompletion(
+  workId: string,
+  body: PlayRecordBody,
+  signal?: AbortSignal,
+): Promise<string> {
   const { lastCompletedAt } = await postParsed(
     completionResponseSchema,
     `/works/${encodeURIComponent(workId)}/completion`,
-    undefined,
+    body,
     signal ? { signal } : undefined,
   );
   return lastCompletedAt;
@@ -304,12 +313,12 @@ export function sendResumePositionOnPageHide(workId: string, resume: ResumeBody)
   postOnPageHide(`${encodeURIComponent(workId)}/resume`, resume);
 }
 
-export function sendCompletionOnPageHide(workId: string): void {
-  postOnPageHide(`${encodeURIComponent(workId)}/completion`);
+export function sendCompletionOnPageHide(workId: string, body: PlayRecordBody): void {
+  postOnPageHide(`${encodeURIComponent(workId)}/completion`, body);
 }
 
-export function sendLastPlayedOnPageHide(workId: string): void {
-  postOnPageHide(`${encodeURIComponent(workId)}/last-played`);
+export function sendLastPlayedOnPageHide(workId: string, body: PlayRecordBody): void {
+  postOnPageHide(`${encodeURIComponent(workId)}/last-played`, body);
 }
 
 /** 再開位置と最後に再生した日時を消し、消す前の値を返す */

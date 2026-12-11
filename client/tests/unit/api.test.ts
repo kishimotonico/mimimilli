@@ -249,32 +249,43 @@ describe("work api", () => {
         variantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         trackId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
         offsetSec: 42.5,
+        at: "2026-12-06T09:00:00.000Z",
       }),
     ).rejects.toThrow(/POST \/works\/work-1\/resume/);
   });
 
-  it("updateLastPlayed POSTs to /api/works/:id/last-played and returns the server's lastPlayedAt", async () => {
+  it("updateLastPlayed POSTs the event time to /api/works/:id/last-played and returns the server's lastPlayedAt", async () => {
     mockFetch.mockResolvedValue(makeResponse({ lastPlayedAt: "2026-12-06T10:00:00.000Z" }));
-    await expect(workApi.updateLastPlayed("work-1")).resolves.toBe("2026-12-06T10:00:00.000Z");
+    await expect(
+      workApi.updateLastPlayed("work-1", { at: "2026-12-06T09:00:00.000Z" }),
+    ).resolves.toBe("2026-12-06T10:00:00.000Z");
     expect(mockFetch).toHaveBeenCalledWith(
       "/api/works/work-1/last-played",
-      expect.objectContaining({ method: "POST" }),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ at: "2026-12-06T09:00:00.000Z" }),
+      }),
     );
   });
 
   it("updateLastPlayed: 日時を含まない応答は契約違反になる", async () => {
     mockFetch.mockResolvedValue(makeResponse({ ok: true }));
-    await expect(workApi.updateLastPlayed("work-1")).rejects.toThrow(
-      /POST \/works\/work-1\/last-played/,
-    );
+    await expect(
+      workApi.updateLastPlayed("work-1", { at: "2026-12-06T09:00:00.000Z" }),
+    ).rejects.toThrow(/POST \/works\/work-1\/last-played/);
   });
 
-  it("recordCompletion POSTs to /api/works/:id/completion and returns the server's lastCompletedAt", async () => {
+  it("recordCompletion POSTs the event time to /api/works/:id/completion and returns the server's lastCompletedAt", async () => {
     mockFetch.mockResolvedValue(makeResponse({ lastCompletedAt: "2026-12-06T10:00:00.000Z" }));
-    await expect(workApi.recordCompletion("work-1")).resolves.toBe("2026-12-06T10:00:00.000Z");
+    await expect(
+      workApi.recordCompletion("work-1", { at: "2026-12-06T09:00:00.000Z" }),
+    ).resolves.toBe("2026-12-06T10:00:00.000Z");
     expect(mockFetch).toHaveBeenCalledWith(
       "/api/works/work-1/completion",
-      expect.objectContaining({ method: "POST" }),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ at: "2026-12-06T09:00:00.000Z" }),
+      }),
     );
   });
 

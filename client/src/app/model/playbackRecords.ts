@@ -21,32 +21,46 @@ import type { RecordWrite } from "../../entities/player/model/recordPolicy";
 
 const ARTWORK_WIDTH = 512;
 
-/** 記録を1件 server へ書き、成功したらキャッシュへの反映を返す */
-export function writeRecord(
+/**
+ * 記録を1件 server へ書き、成功したらキャッシュへの反映を返す関数を作る。
+ * 応答は届く順が入れ替わるので、詳細の続きからは server と同じ規則（決めた時刻が新しいほうを残し、
+ * 聴了は同じかそれより前の続きからだけを消す）で反映する
+ */
+export function createRecordWriter(
   queryClient: QueryClient,
-  write: RecordWrite,
-  signal: AbortSignal,
-): Promise<Apply> {
-  switch (write.type) {
-    case "lastPlayed":
-      return updateLastPlayed(write.workId, signal).then(
-        (lastPlayedAt) => () =>
-          updateCachesAfterLastPlayed(queryClient, write.workId, lastPlayedAt),
-      );
-    case "resume":
-      return saveResumePosition(write.workId, write.resume, signal).then(() => () => {
-        // 5秒ごとの保存で詳細を差し替えると、再生中に作品ページ全体が描き直される
-        if (write.reason === "interval") {
-          return markWorkDetailStaleAfterResumeSave(queryClient, write.workId);
-        }
-        updateCachesAfterResumeSave(queryClient, write.workId, write.resume);
-      });
-    case "completed":
-      return recordCompletion(write.workId, signal).then(
-        (lastCompletedAt) => () =>
-          updateCachesAfterCompletion(queryClient, write.workId, lastCompletedAt),
-      );
-  }
+): (write: RecordWrite, signal: AbortSignal) => Promise<Apply> {
+  /** 作品ごとの、キャッシュの続きからを最後に決めた書き込みの時刻 */
+  const resumeDecidedAt = new Map<string, string>();
+  const decidedSince = (workId: string, at: string, inclusive: boolean) => {
+    const decided = resumeDecidedAt.get(workId);
+    return decided !== undefined && (decided > at || (inclusive && decided === at));
+  };
+
+  return (write, signal) => {
+    const { workId, at } = write;
+    switch (write.type) {
+      case "lastPlayed":
+        return updateLastPlayed(workId, { at }, signal).then(
+          (lastPlayedAt) => () => updateCachesAfterLastPlayed(queryClient, workId, lastPlayedAt),
+        );
+      case "resume":
+        return saveResumePosition(workId, { ...write.resume, at }, signal).then(() => () => {
+          if (decidedSince(workId, at, true)) return;
+          resumeDecidedAt.set(workId, at);
+          // 5秒ごとの保存で詳細を差し替えると、再生中に作品ページ全体が描き直される
+          if (write.reason === "interval") {
+            return markWorkDetailStaleAfterResumeSave(queryClient, workId);
+          }
+          updateCachesAfterResumeSave(queryClient, workId, write.resume);
+        });
+      case "completed":
+        return recordCompletion(workId, { at }, signal).then((lastCompletedAt) => () => {
+          const clearsResume = !decidedSince(workId, at, false);
+          if (clearsResume) resumeDecidedAt.set(workId, at);
+          return updateCachesAfterCompletion(queryClient, workId, lastCompletedAt, clearsResume);
+        });
+    }
+  };
 }
 
 /** 今の作品の詳細が届いた・書き換わったときに refresh を呼ぶ。戻り値で外す */

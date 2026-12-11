@@ -47,7 +47,7 @@ test("作品ページの「続きから再生」は保存したトラックと�
   await openApp(page);
   const { variantId, tracks } = await fixtureTracks(page);
   const saved = await page.request.post(`/api/works/${WORK_ID}/resume`, {
-    data: { variantId, trackId: tracks[2]!.id, offsetSec: 201 },
+    data: { variantId, trackId: tracks[2]!.id, offsetSec: 201, at: new Date().toISOString() },
   });
   expect(saved.ok()).toBe(true);
 
@@ -88,7 +88,7 @@ test("再読み込みすると同じ項目・同じ秒で一時停止の状態�
   await openApp(page, { clearStorageOnce: true });
   const { variantId, tracks } = await fixtureTracks(page);
   const saved = await page.request.post(`/api/works/${WORK_ID}/resume`, {
-    data: { variantId, trackId: tracks[2]!.id, offsetSec: 201 },
+    data: { variantId, trackId: tracks[2]!.id, offsetSec: 201, at: new Date().toISOString() },
   });
   expect(saved.ok()).toBe(true);
   await page.getByText(WORK_TITLE, { exact: false }).click();

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
 import {
+  createRecordWriter,
   describeEntry,
   watchWorkDescription,
-  writeRecord,
 } from "../../src/app/model/playbackRecords";
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { apiError, apiNoContent, mockApi } from "../helpers/api";
@@ -23,18 +23,27 @@ function seeded() {
   return { queryClient, detail, isStale };
 }
 
-describe("writeRecord", () => {
+describe("createRecordWriter", () => {
   const signal = new AbortController().signal;
+  const T1 = "2026-12-01T00:00:01.000Z";
+  const T2 = "2026-12-01T00:00:02.000Z";
+  const T3 = "2026-12-01T00:00:03.000Z";
+  const resumeAt = (at: string, offsetSec = 42) =>
+    ({
+      type: "resume",
+      workId: "work-1",
+      at,
+      resume: { ...resume, offsetSec },
+      reason: "pause",
+    }) as const;
+  const completedAt = (at: string) => ({ type: "completed", workId: "work-1", at }) as const;
 
-  it("止めたときの続きからは、保存できたら、返した反映で詳細の resume を差し替える", async () => {
-    mockApi({ "POST /api/works/:id/resume": () => apiNoContent() });
+  it("止めたときの続きからは、時刻を付けて保存し、返した反映で詳細の resume を差し替える", async () => {
+    const api = mockApi({ "POST /api/works/:id/resume": () => apiNoContent() });
     const { queryClient, detail, isStale } = seeded();
 
-    const apply = await writeRecord(
-      queryClient,
-      { type: "resume", workId: "work-1", resume, reason: "pause" },
-      signal,
-    );
+    const apply = await createRecordWriter(queryClient)(resumeAt(T1), signal);
+    expect(api.requestsTo("POST /api/works/:id/resume")[0]?.body).toEqual({ ...resume, at: T1 });
     expect(detail()?.resume).toBeNull();
     apply();
 
@@ -46,9 +55,8 @@ describe("writeRecord", () => {
     mockApi({ "POST /api/works/:id/resume": () => apiNoContent() });
     const { queryClient, detail, isStale } = seeded();
 
-    const apply = await writeRecord(
-      queryClient,
-      { type: "resume", workId: "work-1", resume, reason: "interval" },
+    const apply = await createRecordWriter(queryClient)(
+      { ...resumeAt(T1), reason: "interval" },
       signal,
     );
     await apply();
@@ -61,13 +69,7 @@ describe("writeRecord", () => {
     mockApi({ "POST /api/works/:id/resume": () => apiError(500, "internal") });
     const { queryClient, detail, isStale } = seeded();
 
-    await expect(
-      writeRecord(
-        queryClient,
-        { type: "resume", workId: "work-1", resume, reason: "pause" },
-        signal,
-      ),
-    ).rejects.toThrow();
+    await expect(createRecordWriter(queryClient)(resumeAt(T1), signal)).rejects.toThrow();
 
     expect(detail()?.resume).toBeNull();
     expect(isStale()).toBe(false);
@@ -78,9 +80,43 @@ describe("writeRecord", () => {
     mockApi({ "POST /api/works/:id/last-played": { lastPlayedAt } });
     const { queryClient, detail } = seeded();
 
-    (await writeRecord(queryClient, { type: "lastPlayed", workId: "work-1" }, signal))();
+    (
+      await createRecordWriter(queryClient)(
+        { type: "lastPlayed", workId: "work-1", at: lastPlayedAt },
+        signal,
+      )
+    )();
 
     expect(detail()?.lastPlayedAt).toBe(lastPlayedAt);
+  });
+
+  it("応答が逆順に届いても、詳細の続きからは server と同じ結果になる", async () => {
+    mockApi({
+      "POST /api/works/:id/resume": () => apiNoContent(),
+      "POST /api/works/:id/completion": { lastCompletedAt: T2 },
+    });
+    const before = seeded();
+    const writeBefore = createRecordWriter(before.queryClient);
+    const [beforeCompletion, staleResume] = await Promise.all([
+      writeBefore(completedAt(T2), signal),
+      writeBefore(resumeAt(T1), signal),
+    ]);
+    await beforeCompletion();
+    await staleResume();
+    expect(before.detail()).toMatchObject({ resume: null, lastCompletedAt: T2 });
+
+    const after = seeded();
+    const writeAfter = createRecordWriter(after.queryClient);
+    const [afterCompletion, newerResume] = await Promise.all([
+      writeAfter(completedAt(T2), signal),
+      writeAfter(resumeAt(T3, 7), signal),
+    ]);
+    await newerResume();
+    await afterCompletion();
+    expect(after.detail()).toMatchObject({
+      resume: { ...resume, offsetSec: 7 },
+      lastCompletedAt: T2,
+    });
   });
 });
 

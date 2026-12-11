@@ -632,25 +632,54 @@ describe("記録係", () => {
   const offsets = (writes: RecordWrite[]) =>
     writes.map((write) => (write.type === "resume" ? write.resume.offsetSec : write.type));
 
-  it("続きからは作品ごとに最新の1件だけを送り、古い未送信は捨てる", async () => {
+  it("書き込みに出来事の時刻を付ける。時刻は出来事の順に必ず進み、時計が止まっていても重ならない", async () => {
     const sent: RecordWrite[] = [];
-    const first = deferred<void>();
     const recorder = createPlaybackRecorder({
       ...options,
+      now: () => Date.parse("2026-12-01T00:00:00.000Z"),
       write: (write) => {
         sent.push(write);
-        return sent.length === 1 ? first.promise : Promise.resolve();
+        return Promise.resolve();
       },
       writeOnPageHide: vi.fn(),
     });
     recorder.record(checkpoint(1));
-    recorder.record(checkpoint(2));
-    recorder.record(checkpoint(3));
-    recorder.record(checkpoint(4));
-    first.resolve();
+    recorder.record({ type: "finished", track: trackOf(1) });
+    recorder.record({ type: "entered", track: trackOf(1) });
     await recorder.drain();
 
-    expect(offsets(sent)).toEqual([1, 4]);
+    expect(sent.map((write) => `${write.type}@${write.at}`)).toEqual([
+      "resume@2026-12-01T00:00:00.000Z",
+      "completed@2026-12-01T00:00:00.001Z",
+      "lastPlayed@2026-12-01T00:00:00.002Z",
+    ]);
+  });
+
+  it("再試行を待つ書き込みは、同じ作品・種類の新しい書き込みが来たら送り直さない", async () => {
+    vi.useFakeTimers();
+    const sent: RecordWrite[] = [];
+    const reportError = vi.fn();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      reportError,
+      write: (write) => {
+        sent.push(write);
+        return sent.length === 1 ? Promise.reject(new Error("x")) : Promise.resolve();
+      },
+      writeOnPageHide: vi.fn(),
+    });
+    recorder.record(checkpoint(1));
+    await vi.advanceTimersByTimeAsync(0);
+    recorder.record(checkpoint(2));
+    recorder.record(checkpoint(2, 2));
+    await vi.advanceTimersByTimeAsync(options.retryDelayMs * 5);
+
+    expect(sent.map((write) => `${write.workId}:${offsets([write])[0]}`)).toEqual([
+      "work-1:1",
+      "work-1:2",
+      "work-2:2",
+    ]);
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("聴了と最後に再生は、失敗しても残って再試行で届き、上限で報告して捨てる", async () => {
@@ -680,7 +709,7 @@ describe("記録係", () => {
     expect(reportError).toHaveBeenCalledTimes(1);
   });
 
-  it("同じ作品では聴了のあとに古い続きからを送らず、返らない1件で他の作品や後続が止まらない", async () => {
+  it("返らない1件があっても、同じ作品の後続も他の作品も待たずに送る", async () => {
     vi.useFakeTimers();
     const sent: string[] = [];
     const reportError = vi.fn();
@@ -699,14 +728,18 @@ describe("記録係", () => {
     recorder.record({ type: "finished", track: trackOf(1) });
     recorder.record(checkpoint(5, 2));
     await vi.advanceTimersByTimeAsync(0);
-    expect(sent).toEqual(["work-1:lastPlayed", "work-2:resume"]);
+    expect(sent).toEqual([
+      "work-1:lastPlayed",
+      "work-1:resume",
+      "work-1:completed",
+      "work-2:resume",
+    ]);
 
     await vi.advanceTimersByTimeAsync(
       (options.sendTimeoutMs + options.retryDelayMs) * options.maxAttempts,
     );
     expect(reportError).toHaveBeenCalledTimes(1);
-    expect(sent.filter((entry) => entry.startsWith("work-1:")).at(-1)).toBe("work-1:completed");
-    expect(sent).not.toContain("work-1:resume");
+    expect(sent.filter((entry) => entry === "work-1:lastPlayed")).toHaveLength(options.maxAttempts);
   });
 
   it("4xx は再試行せず捨てる。404 は報告しない", async () => {
@@ -748,7 +781,7 @@ describe("記録係", () => {
     expect(drained).toBe(true);
   });
 
-  it("pagehide では、閉じる間際の続きからを送り始めずに積み、送信中を止めて、全部を keepalive で送る", async () => {
+  it("pagehide では、送信中の書き込みも止めて、持っている全部を同じ時刻のまま keepalive で送る", async () => {
     const writeOnPageHide = vi.fn();
     const signals: AbortSignal[] = [];
     const write = vi.fn((_write: RecordWrite, signal: AbortSignal) => {
@@ -758,35 +791,20 @@ describe("記録係", () => {
     const recorder = createPlaybackRecorder({ ...options, write, writeOnPageHide });
     recorder.record({ type: "entered", track: trackOf(1) });
     recorder.record({ type: "finished", track: trackOf(2) });
-    recorder.flushOnPageHide(() => recorder.record(checkpoint(3, 1, "pagehide")));
+    recorder.record(checkpoint(3, 1, "pagehide"));
+    recorder.flushOnPageHide();
 
+    expect(writeOnPageHide.mock.calls.map(([write]) => write)).toEqual(
+      write.mock.calls.map(([write]) => write),
+    );
     expect(writeOnPageHide.mock.calls.map(([write]) => `${write.workId}:${write.type}`)).toEqual([
       "work-1:lastPlayed",
-      "work-1:resume",
       "work-2:completed",
+      "work-1:resume",
     ]);
-    expect(write.mock.calls.map(([write]) => write.type)).toEqual(["lastPlayed", "completed"]);
+    expect(signals).toHaveLength(3);
     expect(signals.every((signal) => signal.aborted)).toBe(true);
-  });
-
-  it("pagehide で閉じる間際の続きからを出す関数が投げても、報告して持っている書き込みを送る", () => {
-    const writeOnPageHide = vi.fn();
-    const reportError = vi.fn();
-    const recorder = createPlaybackRecorder({
-      ...options,
-      reportError,
-      write: () => new Promise<void>(() => {}),
-      writeOnPageHide,
-    });
-    recorder.record({ type: "finished", track: trackOf(1) });
-    recorder.flushOnPageHide(() => {
-      throw new Error("x");
-    });
-
-    expect(reportError).toHaveBeenCalledTimes(1);
-    expect(writeOnPageHide).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ type: "completed" }),
-    );
+    await expect(recorder.drain()).resolves.toBeUndefined();
   });
 
   it("pagehide で1件の送信が投げても、残りの書き込みを送り、投げた分を報告する", () => {
@@ -802,7 +820,7 @@ describe("記録係", () => {
     });
     recorder.record({ type: "finished", track: trackOf(1) });
     recorder.record({ type: "finished", track: trackOf(2) });
-    recorder.flushOnPageHide(() => {});
+    recorder.flushOnPageHide();
 
     expect(writeOnPageHide).toHaveBeenCalledTimes(2);
     expect(reportError).toHaveBeenCalledTimes(1);
@@ -879,7 +897,7 @@ describe("記録係", () => {
     expect(after).toHaveBeenCalledTimes(1);
   });
 
-  it("続きからの出来事が出ない pagehide でも、再試行待ちの聴了を keepalive で送る", async () => {
+  it("pagehide では、再試行待ちの聴了も keepalive で送り、そのあと送り直さない", async () => {
     vi.useFakeTimers();
     const writeOnPageHide = vi.fn();
     const write = vi.fn(() => Promise.reject(new Error("x")));
@@ -888,60 +906,12 @@ describe("記録係", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(write).toHaveBeenCalledTimes(1);
 
-    recorder.flushOnPageHide(() => {});
+    recorder.flushOnPageHide();
     expect(writeOnPageHide).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ type: "completed" }),
     );
     await vi.advanceTimersByTimeAsync(options.retryDelayMs * 5);
     expect(write).toHaveBeenCalledTimes(1);
-  });
-
-  it("送信中の続きからの後ろに聴了があると、失敗しても送り直さず、pagehide でも聴了の前の続きからは送らない", async () => {
-    vi.useFakeTimers();
-    const first = deferred<void>();
-    const sent: string[] = [];
-    const writeOnPageHide = vi.fn();
-    const recorder = createPlaybackRecorder({
-      ...options,
-      write: (write) => {
-        sent.push(write.type);
-        return sent.length === 1 ? first.promise : Promise.resolve();
-      },
-      writeOnPageHide,
-    });
-    recorder.record(checkpoint(1));
-    recorder.record({ type: "finished", track: trackOf(1) });
-    recorder.record({ type: "entered", track: trackOf(1) });
-    recorder.record({ type: "entered", track: trackOf(1) });
-    recorder.flushOnPageHide(() => recorder.record(checkpoint(2, 1, "pagehide")));
-    expect(writeOnPageHide.mock.calls.map(([write]) => write.type)).toEqual([
-      "completed",
-      "lastPlayed",
-      "resume",
-    ]);
-  });
-
-  it("送信中の続きからが失敗したとき、後ろに聴了があれば送り直さない", async () => {
-    vi.useFakeTimers();
-    const first = deferred<void>();
-    const sent: string[] = [];
-    const reportError = vi.fn();
-    const recorder = createPlaybackRecorder({
-      ...options,
-      reportError,
-      write: (write) => {
-        sent.push(write.type);
-        return sent.length === 1 ? first.promise : Promise.resolve();
-      },
-      writeOnPageHide: vi.fn(),
-    });
-    recorder.record(checkpoint(1));
-    recorder.record({ type: "finished", track: trackOf(1) });
-    await vi.advanceTimersByTimeAsync(options.sendTimeoutMs);
-    await vi.advanceTimersByTimeAsync(options.retryDelayMs * 5);
-
-    expect(sent).toEqual(["resume", "completed"]);
-    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("drain は空になったら上限より前に解決する", async () => {
