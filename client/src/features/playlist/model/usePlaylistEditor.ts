@@ -49,7 +49,7 @@ export function usePlaylistEditor(): PlaylistEditor {
   const openPlaylist = useSetAtom(openPlaylistAtom);
 
   return useMemo<PlaylistEditor>(() => {
-    const key = PLAYLIST_QUERY_KEYS.all();
+    const key = PLAYLIST_QUERY_KEYS.list();
     const refresh = () => invalidateFresh(queryClient, { queryKey: key });
 
     const upsert = (row: Playlist) =>

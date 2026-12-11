@@ -10,6 +10,7 @@ import {
 import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
+import { PLAYLIST_QUERY_KEYS } from "../../src/entities/playlist/queryKeys";
 import { TAG_QUERY_KEYS } from "../../src/entities/tag/queryKeys";
 import { SCAN_QUERY_KEYS } from "../../src/entities/scan/queryKeys";
 import { FILE_SYSTEM_QUERY_KEYS } from "../../src/entities/file-system/queryKeys";
@@ -20,6 +21,8 @@ const AFFECTED_KEYS = [
   WORK_QUERY_KEYS.detail("work-1"),
   LIBRARY_QUERY_KEYS.allGroups(),
   SMART_FOLDER_QUERY_KEYS.all(),
+  PLAYLIST_QUERY_KEYS.list(),
+  PLAYLIST_QUERY_KEYS.detail("playlist-1"),
   LIBRARY_QUERY_KEYS.works({ name: "folder-1" }),
   TAG_QUERY_KEYS.all(),
   TAG_QUERY_KEYS.prefixes(),

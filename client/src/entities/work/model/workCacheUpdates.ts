@@ -16,6 +16,7 @@ import { WORK_QUERY_KEYS } from "../queryKeys";
 import { LIBRARY_QUERY_KEYS } from "../../library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../smart-folder/queryKeys";
 import { TAG_QUERY_KEYS } from "../../tag/queryKeys";
+import { PLAYLIST_QUERY_KEYS } from "../../playlist/queryKeys";
 import { FILE_SYSTEM_QUERY_KEYS } from "../../file-system/queryKeys";
 import { SCAN_QUERY_KEYS } from "../../scan/queryKeys";
 import {
@@ -30,6 +31,7 @@ async function invalidateLibraryViews(queryClient: QueryClient): Promise<void> {
     invalidateFresh(queryClient, { queryKey: LIBRARY_QUERY_KEYS.allGroups() }),
     invalidateFresh(queryClient, { queryKey: TAG_QUERY_KEYS.all() }),
     invalidateFresh(queryClient, { queryKey: LIBRARY_QUERY_KEYS.allWorks() }),
+    invalidateFresh(queryClient, { queryKey: PLAYLIST_QUERY_KEYS.all() }),
     invalidateSmartFolderCounts(queryClient),
   ]);
 }

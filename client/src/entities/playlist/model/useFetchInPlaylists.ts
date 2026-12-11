@@ -14,7 +14,7 @@ export function useFetchInPlaylists(): (target: PlaylistContaining) => Promise<b
     async (target) => {
       try {
         const count = await queryClient.fetchQuery({
-          queryKey: [...PLAYLIST_QUERY_KEYS.all(), "containing", target] as const,
+          queryKey: PLAYLIST_QUERY_KEYS.containing(target),
           queryFn: ({ signal }) => countPlaylistsContaining(target, { signal }),
           staleTime: 0,
           gcTime: 0,

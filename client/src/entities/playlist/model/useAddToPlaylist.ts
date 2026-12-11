@@ -40,8 +40,6 @@ export function useAddToPlaylist(): AddToPlaylist {
 
   return useMemo<AddToPlaylist>(() => {
     const refresh = () => invalidateFresh(queryClient, { queryKey: PLAYLIST_QUERY_KEYS.all() });
-    const invalidateDetail = (id: string) =>
-      queryClient.invalidateQueries({ queryKey: PLAYLIST_QUERY_KEYS.detail(id) });
 
     const showUndoable = (message: string, undo: () => Promise<unknown>) => {
       let undone = false;
@@ -71,14 +69,12 @@ export function useAddToPlaylist(): AddToPlaylist {
           } else {
             showUndoable(addedMessage(playlist.name, itemIds.length, skippedCount), async () => {
               await removePlaylistItems(playlist.id, itemIds);
-              await invalidateDetail(playlist.id);
             });
           }
         } catch (error) {
           toast.error(apiErrorMessage(error, `「${playlist.name}」に追加できませんでした`));
         }
         await refresh();
-        void invalidateDetail(playlist.id);
       },
       createAndAdd: async (name, refs, notAdded = 0) => {
         try {

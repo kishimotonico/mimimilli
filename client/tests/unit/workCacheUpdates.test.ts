@@ -22,6 +22,7 @@ import { WORK_QUERY_KEYS } from "../../src/entities/work/queryKeys";
 import { LIBRARY_QUERY_KEYS } from "../../src/entities/library/queryKeys";
 import { SMART_FOLDER_QUERY_KEYS } from "../../src/entities/smart-folder/queryKeys";
 import { TAG_QUERY_KEYS } from "../../src/entities/tag/queryKeys";
+import { PLAYLIST_QUERY_KEYS } from "../../src/entities/playlist/queryKeys";
 import { FILE_SYSTEM_QUERY_KEYS } from "../../src/entities/file-system/queryKeys";
 import { SCAN_QUERY_KEYS } from "../../src/entities/scan/queryKeys";
 import {
@@ -112,6 +113,8 @@ const KEYS = {
   tags: TAG_QUERY_KEYS.all(),
   smartWorks: LIBRARY_QUERY_KEYS.works({ name: "sf-1" }),
   smartFolders: SMART_FOLDER_QUERY_KEYS.all(),
+  playlists: PLAYLIST_QUERY_KEYS.list(),
+  playlistDetail: PLAYLIST_QUERY_KEYS.detail("p1"),
   smartFolderCounts: SMART_FOLDER_QUERY_KEYS.counts(),
   fs: FILE_SYSTEM_QUERY_KEYS.directory("dlsite"),
   fsText: FILE_SYSTEM_QUERY_KEYS.text("dlsite/readme.txt"),
@@ -135,6 +138,8 @@ function seededClient(): QueryClient {
   queryClient.setQueryData(KEYS.tags, []);
   queryClient.setQueryData(KEYS.smartWorks, structuredClone(emptyPages));
   queryClient.setQueryData(KEYS.smartFolders, []);
+  queryClient.setQueryData(KEYS.playlists, []);
+  queryClient.setQueryData(KEYS.playlistDetail, { items: [] });
   queryClient.setQueryData(KEYS.smartFolderCounts, {});
   queryClient.setQueryData(KEYS.fs, { entries: [] });
   queryClient.setQueryData(KEYS.fsText, "text");
@@ -164,6 +169,8 @@ const LIBRARY_VIEWS: KeyName[] = [
   "tags",
   "smartWorks",
   "smartFolderCounts",
+  "playlists",
+  "playlistDetail",
 ];
 const REGISTRATION_VIEWS: KeyName[] = [...LIBRARY_VIEWS, "fs", "diagnostics", "scanRecord"];
 
