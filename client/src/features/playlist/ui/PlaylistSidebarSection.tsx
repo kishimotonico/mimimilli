@@ -20,12 +20,12 @@ import {
   menuItemClass,
 } from "../../../shared/ui/menu/menuStyles";
 import { MOBILE_MEDIA_QUERY, useMediaQuery } from "../../../shared/ui/useMediaQuery";
-import { reorderIds } from "../../../widgets/sidebar/model/reorder";
-import SidebarEditRow from "../../../widgets/sidebar/ui/SidebarEditRow";
-import SidebarNameInput from "../../../widgets/sidebar/ui/SidebarNameInput";
-import SidebarRowContextMenu from "../../../widgets/sidebar/ui/SidebarRowContextMenu";
-import SidebarSection from "../../../widgets/sidebar/ui/SidebarSection";
-import { useSidebarReorder } from "../../../widgets/sidebar/ui/useSidebarReorder";
+import { reorderIds } from "../../../shared/ui/sidebar/model/reorder";
+import SidebarEditRow from "../../../shared/ui/sidebar/SidebarEditRow";
+import SidebarNameInput from "../../../shared/ui/sidebar/SidebarNameInput";
+import SidebarRowContextMenu from "../../../shared/ui/sidebar/SidebarRowContextMenu";
+import SidebarSection from "../../../shared/ui/sidebar/SidebarSection";
+import { useSidebarReorder } from "../../../shared/ui/sidebar/useSidebarReorder";
 import { usePlaylistEditor } from "../model/usePlaylistEditor";
 import HiddenPlaylistsPopover from "./HiddenPlaylistsPopover";
 import PlaylistRowItem from "./PlaylistRowItem";
@@ -107,6 +107,7 @@ export default function PlaylistSidebarSection() {
           }
           canRemove
           editLabel="名前を変更"
+          editAriaLabel={`「${playlist.name}」の名前を変更`}
           draggableEnabled={!isMobile}
           dragLocked={reordering}
           renaming={renamingId === playlist.id ? renaming(playlist) : null}

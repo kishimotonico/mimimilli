@@ -15,7 +15,9 @@ import {
 import { openPlaylistAtom } from "../../../entities/playlist/model/navigationActions";
 import { PLAYLIST_QUERY_KEYS } from "../../../entities/playlist/queryKeys";
 import { invalidateFresh } from "../../../shared/api/invalidateFresh";
+import { ApiRequestError } from "../../../shared/api/http";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
+import { REORDER_STALE_MESSAGE } from "../../../shared/ui/sidebar/model/reorder";
 import { useToast } from "../../../shared/ui/useToast";
 
 export interface PlaylistEditor {
@@ -59,11 +61,17 @@ export function usePlaylistEditor(): PlaylistEditor {
         return next.sort((a, b) => a.position - b.position);
       });
 
-    const attempt = async <T>(failure: string, request: () => Promise<T>): Promise<T | null> => {
+    const attempt = async <T>(
+      failure: string,
+      request: () => Promise<T>,
+      staleMessage?: string,
+    ): Promise<T | null> => {
       try {
         return await request();
       } catch (error) {
-        toast.error(apiErrorMessage(error, failure));
+        const stale =
+          staleMessage !== undefined && error instanceof ApiRequestError && error.status === 400;
+        toast.error(stale ? staleMessage : apiErrorMessage(error, failure));
         await refresh();
         return null;
       }
@@ -133,7 +141,11 @@ export function usePlaylistEditor(): PlaylistEditor {
             }),
           );
         }
-        const rows = await attempt("並び順を保存できませんでした", () => reorderPlaylists(ids));
+        const rows = await attempt(
+          "並び順を保存できませんでした",
+          () => reorderPlaylists(ids),
+          REORDER_STALE_MESSAGE,
+        );
         if (rows !== null) queryClient.setQueryData(key, rows);
       },
     };

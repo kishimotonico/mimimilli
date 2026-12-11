@@ -8,7 +8,7 @@ import {
   groupByOptions,
   missingTemplates,
 } from "../../src/features/library/model/smartFolderEditing";
-import { reorderIds } from "../../src/widgets/sidebar/model/reorder";
+import { reorderIds } from "../../src/shared/ui/sidebar/model/reorder";
 import {
   buildSmartFolder,
   defaultSmartFolders,

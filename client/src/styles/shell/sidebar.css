@@ -302,7 +302,7 @@
 .mll-sbrow.is-on .pin svg {
   color: var(--ink-3);
 }
-.mll-sbrow.is-menu-on {
+.mll-sbrow[data-menu-open] {
   background: var(--paper-3);
 }
 .mll-sbrow.is-hidden-row {

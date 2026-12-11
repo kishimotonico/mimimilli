@@ -1,9 +1,9 @@
 import { act, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SMART_FOLDER_DRAG_TYPE } from "../../src/features/library/model/sidebarRows";
-import { reorderIds } from "../../src/widgets/sidebar/model/reorder";
-import SidebarEditRow from "../../src/widgets/sidebar/ui/SidebarEditRow";
-import { useSidebarReorder } from "../../src/widgets/sidebar/ui/useSidebarReorder";
+import { reorderIds } from "../../src/shared/ui/sidebar/model/reorder";
+import SidebarEditRow from "../../src/shared/ui/sidebar/SidebarEditRow";
+import { useSidebarReorder } from "../../src/shared/ui/sidebar/useSidebarReorder";
 
 type MonitorConfig = {
   onDrop: (args: {

@@ -1,11 +1,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
-import { cn } from "../../../shared/lib/cn";
-import {
-  setSidebarSectionCollapsedAtom,
-  sidebarCollapsedAtom,
-} from "../../../shared/model/sidebarCollapsedAtom";
-import { I } from "../../../shared/ui/Icon";
+import { cn } from "../../lib/cn";
+import { I } from "../Icon";
+import { setSidebarSectionCollapsedAtom, sidebarCollapsedAtom } from "./model/sidebarCollapsedAtom";
 
 interface SidebarSectionProps extends Omit<ComponentProps<"section">, "title"> {
   /** 畳んだかどうかを端末に覚えるときのキー */

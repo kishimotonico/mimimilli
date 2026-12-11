@@ -28,6 +28,7 @@ import { SMART_FOLDER_QUERY_KEYS } from "../../../entities/smart-folder/queryKey
 import { ApiRequestError } from "../../../shared/api/http";
 import { invalidateFresh } from "../../../shared/api/invalidateFresh";
 import { apiErrorMessage } from "../../../shared/lib/apiError";
+import { REORDER_STALE_MESSAGE } from "../../../shared/ui/sidebar/model/reorder";
 import { useToast } from "../../../shared/ui/useToast";
 import { groupByKey } from "../../../entities/smart-folder/groupByKey";
 import { applyOrder } from "./smartFolderEditing";
@@ -89,11 +90,21 @@ export function useSmartFolderEditor(): SmartFolderEditor {
       scope: Refresh,
       request: () => Promise<T>,
       onSuccess?: (result: T) => void,
+      staleMessage?: string,
     ): Promise<T | null> => {
       let result: T;
       try {
         result = await request();
       } catch (error) {
+        if (
+          staleMessage !== undefined &&
+          error instanceof ApiRequestError &&
+          error.status === 400
+        ) {
+          toast.error(staleMessage);
+          await refreshFolders();
+          return null;
+        }
         // 404・409 の文言は ID を含み、何を操作したかが伝わらない。それ以外（検証エラー・再設定中など）はサーバーの文言を出す
         const conflicted =
           error instanceof ApiRequestError &&
@@ -150,6 +161,7 @@ export function useSmartFolderEditor(): SmartFolderEditor {
           "none",
           () => reorderSmartFolders(ids),
           (rows) => queryClient.setQueryData(key, rows),
+          REORDER_STALE_MESSAGE,
         );
       },
       create: (data) =>

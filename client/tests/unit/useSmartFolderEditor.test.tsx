@@ -541,7 +541,10 @@ describe("並べ替え", () => {
 
     await editor.reorder(reversed);
 
-    expect(toasts()[0]).toMatchObject({ message: "過不足があります", variant: "error" });
+    expect(toasts()[0]).toMatchObject({
+      message: "並べ替えられませんでした。最新の並びに戻しました",
+      variant: "error",
+    });
     expect(invalidated).toEqual([SMART_FOLDER_QUERY_KEYS.all()]);
   });
 });

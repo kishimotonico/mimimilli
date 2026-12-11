@@ -22,12 +22,12 @@ import {
   MENU_SEPARATOR_CLASS,
   menuItemClass,
 } from "../../../shared/ui/menu/menuStyles";
+import { reorderIds } from "../../../shared/ui/sidebar/model/reorder";
+import SidebarEditRow from "../../../shared/ui/sidebar/SidebarEditRow";
+import SidebarRowContextMenu from "../../../shared/ui/sidebar/SidebarRowContextMenu";
 import { useSidebarScrollRef } from "../../../shared/ui/sidebar/SidebarScroll";
-import { reorderIds } from "../../../widgets/sidebar/model/reorder";
-import SidebarEditRow from "../../../widgets/sidebar/ui/SidebarEditRow";
-import SidebarRowContextMenu from "../../../widgets/sidebar/ui/SidebarRowContextMenu";
-import SidebarSection from "../../../widgets/sidebar/ui/SidebarSection";
-import { useSidebarReorder } from "../../../widgets/sidebar/ui/useSidebarReorder";
+import SidebarSection from "../../../shared/ui/sidebar/SidebarSection";
+import { useSidebarReorder } from "../../../shared/ui/sidebar/useSidebarReorder";
 import { smartFolderDialogAtom } from "../model/atoms";
 import { buildFilterTag } from "../model/libraryPresentation";
 import { buildSidebarRows, SMART_FOLDER_DRAG_TYPE } from "../model/sidebarRows";

@@ -7,8 +7,8 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { useLatest } from "../../../shared/lib/useLatest";
-import { MenuPopup, MotionContextMenu, useMotionMenu } from "../../../shared/ui/menu/MotionMenu";
+import { useLatest } from "../../lib/useLatest";
+import { MenuPopup, MotionContextMenu, useMotionMenu } from "../menu/MotionMenu";
 
 const ROW_ATTR = "data-sidebar-row";
 
@@ -51,6 +51,14 @@ export default function SidebarRowContextMenu({
   useEffect(() => {
     if (open && target === null) closeAndReturn();
   }, [open, target, closeAndReturn]);
+
+  // 開いている間、右クリックした行に地を付ける（`data-menu-open`）
+  useEffect(() => {
+    if (!open || target === null) return;
+    const row = rowOf(target);
+    row?.setAttribute("data-menu-open", "");
+    return () => row?.removeAttribute("data-menu-open");
+  }, [open, target]);
 
   const resolveTarget = (event: ReactMouseEvent) => {
     const { enabled, rowIds, activeId, onBeforeOpen } = latest.current;

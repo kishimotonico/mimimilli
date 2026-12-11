@@ -213,80 +213,6 @@
       }
     },
     {
-      "files": ["**/client/src/widgets/sidebar/**"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "group": [
-                  "**/features/**",
-                  "../features/**",
-                  "../../features/**",
-                  "../../../features/**",
-                  "../../../../features/**",
-                  "../../../../../features/**"
-                ],
-                "message": "widgets から features/app への import は禁止"
-              },
-              {
-                "group": [
-                  "**/app/**",
-                  "../app/**",
-                  "../../app/**",
-                  "../../../app/**",
-                  "../../../../app/**",
-                  "../../../../../app/**"
-                ],
-                "message": "widgets から features/app への import は禁止"
-              },
-              {
-                "group": [
-                  "**/widgets/work-detail/**",
-                  "../work-detail/**",
-                  "../../work-detail/**",
-                  "../../../work-detail/**",
-                  "../../../../work-detail/**",
-                  "../../../../../work-detail/**"
-                ],
-                "message": "widgets/sidebar から widgets/work-detail への sibling import は禁止"
-              },
-              {
-                "group": [
-                  "**/widgets/work-list/**",
-                  "../work-list/**",
-                  "../../work-list/**",
-                  "../../../work-list/**",
-                  "../../../../work-list/**",
-                  "../../../../../work-list/**"
-                ],
-                "message": "widgets/sidebar から widgets/work-list への sibling import は禁止"
-              },
-              {
-                "group": ["@ark-ui/react/tooltip"],
-                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す"
-              },
-              {
-                "group": ["@ark-ui/react"],
-                "message": "Ark UI の Tooltip は shared/ui/tooltip の中だけで使う。WithTooltip か IconButton を通す",
-                "importNamePattern": "^(Tooltip|useTooltip)"
-              },
-              {
-                "group": ["@mimimilli/shared/testing"],
-                "message": "@mimimilli/shared/testing はテスト専用。client/src と server/src から import しない"
-              },
-              {
-                "group": ["**/PlaybackServiceProvider"],
-                "message": "usePlaybackLifecycle は root 再設定の配線（app 層）だけが使う。画面は usePlaybackService を通す",
-                "importNamePattern": "^usePlaybackLifecycle$"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
       "files": ["**/client/src/widgets/work-detail/**"],
       "rules": {
         "no-restricted-imports": [
@@ -314,17 +240,6 @@
                   "../../../../../app/**"
                 ],
                 "message": "widgets から features/app への import は禁止"
-              },
-              {
-                "group": [
-                  "**/widgets/sidebar/**",
-                  "../sidebar/**",
-                  "../../sidebar/**",
-                  "../../../sidebar/**",
-                  "../../../../sidebar/**",
-                  "../../../../../sidebar/**"
-                ],
-                "message": "widgets/work-detail から widgets/sidebar への sibling import は禁止"
               },
               {
                 "group": [
@@ -388,17 +303,6 @@
                   "../../../../../app/**"
                 ],
                 "message": "widgets から features/app への import は禁止"
-              },
-              {
-                "group": [
-                  "**/widgets/sidebar/**",
-                  "../sidebar/**",
-                  "../../sidebar/**",
-                  "../../../sidebar/**",
-                  "../../../../sidebar/**",
-                  "../../../../../sidebar/**"
-                ],
-                "message": "widgets/work-list から widgets/sidebar への sibling import は禁止"
               },
               {
                 "group": [

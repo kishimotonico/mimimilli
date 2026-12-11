@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { extractInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/list-item";
-import type { ReorderOperation } from "../model/reorder";
+import type { ReorderOperation } from "./model/reorder";
 
 interface SidebarReorderOptions {
   enabled: boolean;

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useInlineEditKeyDown } from "../../../shared/ui/useInlineEditKeyDown";
+import { useInlineEditKeyDown } from "../useInlineEditKeyDown";
 
 interface SidebarNameInputProps {
   initial?: string;

@@ -1,3 +1,6 @@
+/** 古い一覧で全件の並べ替えを送り、サーバーが ID の過不足で断ったとき（400）のトースト */
+export const REORDER_STALE_MESSAGE = "並べ替えられませんでした。最新の並びに戻しました";
+
 export type ReorderOperation = "reorder-before" | "reorder-after";
 
 /** source を target の前後へ動かした ID 列。動かせないときは null */

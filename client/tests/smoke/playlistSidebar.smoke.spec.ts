@@ -123,9 +123,9 @@ test("右クリックでピン留め・名前の変更・非表示にでき、�
   // 非表示にするとピン留めも外れ、トーストは出ない
   await plRow(page, "う").click({ button: "right" });
   await menu(page).getByRole("menuitem", { name: "非表示にする" }).click();
-  await expect(toastItems(page)).toHaveCount(0);
   await expect.poll(() => plNames(page)).toEqual(["あ", "いろは", "非表示"]);
   await expect(plSection(page).locator("hr")).toHaveCount(0);
+  await expect(toastItems(page)).toHaveCount(0);
 
   // 非表示の一覧
   const hiddenRow = plSection(page).getByRole("button", { name: /^非表示/ });
@@ -134,7 +134,7 @@ test("右クリックでピン留め・名前の変更・非表示にでき、�
   await expect(pop).toBeVisible();
   await pop.getByRole("button", { name: "う", exact: true }).click();
   await expect(page).toHaveURL(/\/playlist\//);
-  await expect(page.getByText("非表示", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".mle-body").getByText("非表示", { exact: true })).toBeVisible();
   await expect(hiddenRow).toHaveAttribute("aria-current", "true");
 
   // 画面の「表示する」でサイドバーへ戻る。ピン留めには戻らない
@@ -182,7 +182,7 @@ test("編集の状態で並べ替え・名前の変更・削除でき、削除�
   await expect.poll(() => plNames(page)).toEqual(["え", "あ", "い"]);
 
   // 名前の変更
-  await editRow("い").getByRole("button", { name: "「い」を名前を変更" }).click();
+  await editRow("い").getByRole("button", { name: "「い」の名前を変更" }).click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("いぬ");
   await page.keyboard.press("Enter");
