@@ -97,6 +97,7 @@ smokeテストの注意:
 | `dlsite.ts`              | DLsite の取得・適用・取得ジョブ（SSE）（[dlsite.md](dlsite.md)）                                                                                                                  |
 | `tagPrefixes.ts`         | prefix 定義の一覧・追加・変更・削除・並び替え・候補                                                                                                                               |
 | `smartFolders.ts`        | スマートフォルダーの作成（既定から追加・削除の取り消しを含む）・部分更新・削除・並び替え、作品一覧、件数、グループの値一覧（[ADR-0040](adr/0040-smart-folder-condition-tree.md)） |
+| `playlists.ts`           | プレイリストの作成（削除の取り消しを含む）・名前とピン留めと非表示の変更・削除・並び替え、項目の追加・移動・取り外し（[ADR-0053](adr/0053-cross-work-playlist.md)）               |
 | `fs.ts`                  | 物理 FS ブラウズ（Files モード）                                                                                                                                                  |
 | `media.ts`               | カバー画像・音声・ワークスペースファイルの配信                                                                                                                                    |
 
@@ -106,6 +107,7 @@ smokeテストの注意:
 - スマートフォルダーの定義（`GET /smart-folders`）に件数は含めない。件数は `GET /smart-folders/counts`（`Record<id, number>`）で別に取り、作品の状態が変わったときはこちらだけを取り直す。値一覧と「＋タグ」の候補は `POST /library/groups`（本文は `{ query, group?, groupBy, groupSort }`、`groupBy` は `{ kind: "prefix", prefix }`・`{ kind: "tag" }`・`{ kind: "addedYear" }`。応答は `{ items, paths }`）
 - 作品の変更系（`PATCH /works/:id`、タグの追加・削除など）は応答に `{ snapshot, projection }` を返す。`PATCH` は `sourceRevision` を要求する
 - `POST /scan` は 202 で `{ job }` を即返し（`Location: /api/scan/:id`）、実行中の二重 POST は 409（`active` 付き）。`GET /scan/active` は該当なしのとき 204。進捗は `GET /scan/:id/events` の SSE（[ADR-0030](adr/0030-job-progress-sse-current-state.md)）。`GET /scan/last` は常に200で直近のスキャンの記録（完了時刻・更新済み。未スキャンは完了時刻が null の空）を返し、新規作品・更新済みの作品本体は `POST /library/works` の `scanRecord: "new" | "updated"`（更新済みは `scanChange` で変化の種類を絞れる。`query` は空）から取る。要対応は `GET /scan/diagnostics` の `{ identityConflicts, invalidMetaFiles, unreadablePaths, dataIntegrityWorks, missingWorks }` を保存済みのデータから返す（ID重複は `registeredTitle`・`registeredPath`、データ不整合は `{ workId, title: string | null }`）。未登録候補は `GET /scan/candidates` の `{ scanCompleted, candidates }`（`scanCompleted` が false は起動後まだ候補のスキャンが完了していない状態で、候補は空）から取る
+- プレイリストの項目は `ItemRef`（`shared/src/itemRef.ts`）と項目 ID だけを持つ。項目の移動・足す位置は全件の列ではなく `{ itemIds, before }`（この項目の前へ、null は末尾）で送り、別のタブで足した項目を消さない。足すときは catalog に無い参照を弾いて `skippedCount` で返す。作品の登録解除はその作品の項目を `work_states` と同じトランザクションで消す
 - `POST /works/:id/resume` は高頻度のため `PATCH /works/:id` と分離している
 - 音声は Range(206) 対応。カバーは `?w=128|256|512` でサムネイル（real は webp 化 + ディスクキャッシュ、fixture の SVG は原寸）
 
