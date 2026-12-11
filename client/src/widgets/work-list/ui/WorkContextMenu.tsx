@@ -16,6 +16,7 @@ import { openWorkPageAtom } from "../../../entities/work/model/navigationActions
 import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import { EnqueueMenuItems } from "../../../shared/ui/menu/EnqueueMenuItems";
 import { MenuLayerItem } from "../../../shared/ui/menu/MenuLayerItem";
+import { inListOrder } from "../model/inListOrder";
 import {
   MenuPopup,
   MotionContextMenu,
@@ -116,17 +117,8 @@ function DesktopWorkContextMenu({
   const statusOf = new Map(works.map((work) => [work.id, work.status]));
   const noneEnqueueable = targetIds.every((id) => (statusOf.get(id) ?? "ok") !== "ok");
   const enqueueTargets = (at: "next" | "end") => {
-    const chosen = new Set(targetIds);
     const rank = workIds.data?.ids ?? works.map((work) => work.id);
-    const ranked = new Set(rank);
-    const ordered = [
-      ...rank.filter((id) => chosen.has(id)),
-      ...targetIds.filter((id) => !ranked.has(id)),
-    ];
-    void enqueueWorks(
-      ordered.map((id) => ({ id, status: statusOf.get(id) ?? "ok" })),
-      at,
-    );
+    void enqueueWorks(inListOrder(targetIds, rank), at);
   };
 
   const allBookmarked: boolean | null =

@@ -114,6 +114,7 @@ export function WorkPage({
 
         <div className="mle-wp__lower">
           <WorkTrackList
+            work={work}
             heading={<WorkTrackBand work={work} playback={playback} scrollRoot={scrollRoot} />}
             tracks={playback.tracks}
             isPlayable={playback.isPlayable}

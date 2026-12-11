@@ -325,6 +325,35 @@
 .mle-queue__heading.is-drop-after::after {
   bottom: -1px;
 }
+.mle-queue__drop-end {
+  position: relative;
+  height: 0;
+}
+.mle-queue__drop-end.is-drop-end::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--acc);
+}
+.mle-queue__gap-line {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  z-index: 2;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--acc);
+}
+.mle-queue__gap-line.is-before {
+  top: 0;
+}
+.mle-queue__gap-line.is-after {
+  bottom: 0;
+}
 .mle-queue__row:focus-visible,
 .mle-queue__heading:focus-visible {
   outline: 2px solid var(--acc);

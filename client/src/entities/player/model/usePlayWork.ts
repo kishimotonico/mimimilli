@@ -71,10 +71,10 @@ export function usePlayWork() {
     [playWorkFrom],
   );
   const enqueueWorks = useCallback(
-    async (works: readonly PlayableWork[], at: InsertAt) => {
-      if (works.length === 0) return;
+    async (workIds: readonly string[], at: InsertAt) => {
+      if (workIds.length === 0) return;
       await enqueue({
-        items: works.map((work) => ({ kind: "work", workId: work.id })),
+        items: workIds.map((workId) => ({ kind: "work", workId })),
         place: { kind: "insert", at },
       });
     },
@@ -94,7 +94,14 @@ export function usePlayWork() {
   );
 
   return useMemo(
-    () => ({ playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack, playFiles }),
+    () => ({
+      playWork,
+      resumeWork,
+      playTrack,
+      enqueueWorks,
+      enqueueTrack,
+      playFiles,
+    }),
     [playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack, playFiles],
   );
 }

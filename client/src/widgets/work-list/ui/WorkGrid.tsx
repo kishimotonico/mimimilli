@@ -50,7 +50,7 @@ export default function WorkGrid({
       onUnregister: unregister.start,
     });
   const cursorId = selection.cursorId;
-  const dragSource = useWorkDragSource(works);
+  const dragSource = useWorkDragSource(works, workIds.data?.ids);
   const playingWorkId = useAtomValue(playingWorkIdAtom) ?? null;
   const isPlaybackActive = useAtomValue(playerIsPlayingOrLoadingAtom);
   const [tileSize, setTileSize] = useAtom(workTileSizeAtom);

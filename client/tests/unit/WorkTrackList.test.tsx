@@ -23,6 +23,7 @@ function renderList(overrides: Partial<React.ComponentProps<typeof WorkTrackList
   const onEnqueue = vi.fn();
   render(
     <WorkTrackList
+      work={{ id: "w1", title: "作品", cover: null }}
       tracks={makeTracks(3)}
       isPlayable
       playingTrackId={null}
