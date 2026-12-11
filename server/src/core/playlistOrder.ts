@@ -55,7 +55,7 @@ export function insertItems(
 }
 
 /**
- * 外した項目を before の前（null は末尾）へ戻した並び。before は今ある項目を指し、同じ before の項目は渡した順に並ぶ。
+ * 外した項目を before の前（null か、もう無い項目なら末尾）へ戻した並び。同じ置き場所の項目は渡した順に並ぶ。
  * 戻す項目 ID がほかの項目と重なる判定は呼び出し側が持つ（項目 ID はプレイリストをまたいで一意）
  */
 export function restoreItems(
@@ -66,10 +66,10 @@ export function restoreItems(
   const groups = new Map<string | null, string[]>();
   for (const { id, before } of restoring) {
     if (present.has(id)) return { error: "item_exists" };
-    if (before !== null && !present.has(before)) return { error: "before_not_found" };
-    const group = groups.get(before);
+    const at = before !== null && present.has(before) ? before : null;
+    const group = groups.get(at);
     if (group) group.push(id);
-    else groups.set(before, [id]);
+    else groups.set(at, [id]);
   }
   return {
     order: [...order.flatMap((id) => [...(groups.get(id) ?? []), id]), ...(groups.get(null) ?? [])],

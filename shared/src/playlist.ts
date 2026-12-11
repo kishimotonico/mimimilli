@@ -168,7 +168,7 @@ export type PlaylistItemsRemoveResult = z.infer<typeof playlistItemsRemoveResult
 
 /**
  * POST /playlists/:id/items/restore。外した項目を、項目 ID・日時を保って1回で戻す。catalog で確かめず、lastAddedAt も進めない。
- * 前から順に before の前（null は末尾）へ入れるので、同じ before の項目は送った順に並ぶ
+ * before の前（null か、もう無い項目なら末尾）へ入れ、同じ置き場所の項目は送った順に並ぶ。項目 ID が既にあれば 409
  */
 export const playlistItemsRestoreSchema = z.strictObject({
   removed: z

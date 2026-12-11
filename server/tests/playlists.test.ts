@@ -437,12 +437,40 @@ contract(
     };
     assert.equal((await restore([gray])).status, 204);
     assert.deepEqual(await itemIds(harness, playlist.id), [gray.id, a, b, c, d]);
-    assert.equal(
-      (await restore([{ ...gray, id: crypto.randomUUID(), before: "no-such-item" }])).status,
-      409,
-    );
   },
 );
+
+contract("戻す先の項目が後から外されていたら、末尾へ送った順に戻す", async (harness) => {
+  const { playlist } = await create(harness, "後から外す");
+  const [a, b, c, d] = await add(harness, playlist.id, [
+    workRef(harness, "a"),
+    workRef(harness, "b"),
+    workRef(harness, "c"),
+    workRef(harness, "a"),
+  ]);
+  const remove = async (ids: string[]) => {
+    const res = await harness.send<PlaylistItemsRemoveResult>(
+      "POST",
+      `/api/playlists/${playlist.id}/items/remove`,
+      { itemIds: ids },
+    );
+    assert.equal(res.status, 200);
+    return res.body.removed;
+  };
+
+  const first = await remove([a!, b!]);
+  assert.deepEqual(
+    first.map((item) => item.before),
+    [c, c],
+  );
+  await remove([c!]);
+
+  const res = await harness.send("POST", `/api/playlists/${playlist.id}/items/restore`, {
+    removed: first,
+  });
+  assert.equal(res.status, 204);
+  assert.deepEqual(await itemIds(harness, playlist.id), [d, a, b]);
+});
 
 contract("作品の登録解除で、その作品を指す項目がどのプレイリストからも消える", async (harness) => {
   const track = await trackRef(harness, "a");
