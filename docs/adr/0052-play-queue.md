@@ -36,6 +36,7 @@ interface WholeMark {
   groupId: GroupId;
   final: boolean; // 展開した時点で、その variant の最後のトラックだったか
   startedFrom: "head" | "resume" | "track"; // まとまりをどこから始めたか
+  isDefaultVariant: boolean; // 展開した構成が、その作品の既定の構成だったか
 }
 
 interface TrackLabel {
@@ -67,7 +68,7 @@ interface Queue {
 - 現在位置は項目 ID で持つ。聴き終えた項目も列に残り、「前へ」で戻れる。同じトラックを2回入れられる
 - 項目は variant の ID を持たない。トラック ID は作品の中で一意（ADR-0017）なので、作品の事実から引ける。作品の中での一意は、メタファイルの検査に加えて catalog の一意インデックス `(work_id, id)` でも保証する
 - 入れた時点で決まるのは顔ぶれと順番だけ。ファイル・区間・長さは鳴らす直前に作品の事実から引く
-- 構成の選び方と展開の結果の形は shared の純関数（`chooseVariant`・`toWorkExpansion`）と展開の API の schema にし、client と server が同じ規則を使う。既定の構成は `selectDefaultVariant`（ADR-0051）で選ぶ。展開の結果を印つきの項目にするのは client（`WholeMark`・`TrackLabel` もキューの項目の型として client に置く）。作品まるごとの項目は、展開した時点の構成に従う
+- 構成の選び方と展開の結果の形は shared の純関数（`chooseVariant`・`toWorkExpansion`）と展開の API の schema にし、client と server が同じ規則を使う。既定の構成は `selectDefaultVariant`（ADR-0051）で選ぶ。展開の応答は選んだ構成が既定かを `isDefaultVariant` で返し（`tracks` で頼んだとき・構成が見つからないときは false）、client はそれを `WholeMark` へ写す。展開の結果を印つきの項目にするのは client（`WholeMark`・`TrackLabel` もキューの項目の型として client に置く）。作品まるごとの項目は、展開した時点の構成に従う
 - `startedFrom` は聴了を付けるかどうかに使う（記録の節）。トラック行の1曲目から始めたときは `head` とする
 - `label` は入れた時点の表示の控え。キューの一覧は、準備の結果と詳細キャッシュに無いものをここから描き、作品の詳細を取りに行かない
 - Files の再生も同じ列の file 項目にする
@@ -188,7 +189,7 @@ type WorkStart = { kind: "head" } | { kind: "resume" } | { kind: "track"; trackI
 
 ### 永続化
 
-- キューは sessionStorage にタブごとに持つ。リロードと、閉じたタブの復元では戻り、タブを閉じきると消える。保存の形は作品（`workId`・題・カバーの版）・まとまり（`groupId`・`startedFrom`）・行の3つに分け、同じ事実を行ごとに重ねない（メモリの `QueueEntry` は変えない）。列の書き込みに失敗したら列と位置の両方のキーを、位置の書き込みに失敗したら位置のキーだけを消し、`reportError` で知らせる
+- キューは sessionStorage にタブごとに持つ。リロードと、閉じたタブの復元では戻り、タブを閉じきると消える。保存の形は作品（`workId`・題・カバーの版）・まとまり（`groupId`・`startedFrom`・`isDefaultVariant`）・行の3つに分け、同じ事実を行ごとに重ねない（メモリの `QueueEntry` は変えない）。列の書き込みに失敗したら列と位置の両方のキーを、位置の書き込みに失敗したら位置のキーだけを消し、`reportError` で知らせる
 - キーは2つに分ける。列とリピート、現在位置と秒と保存した日時。5秒ごとに列全体を書き直さないため
 - 読むときは zod で検査し、版か形が合わなければ捨てる。移行はしない。復元したら一時停止で待ち、勝手に鳴らさない。たどれなくなった項目は灰色で残る
 - 保存した日時は、古いキューを復元しない線を後から引けるように持つ。今は線を引かない
