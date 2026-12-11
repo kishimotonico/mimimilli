@@ -117,6 +117,8 @@ export interface PlaybackService {
   flush: (reason: "flush" | "pagehide") => void;
   /** 聞き手が出来事から始めた書き込みを待てるようにする。戻り値で外す */
   registerDrain: (drain: () => Promise<void>) => () => void;
+  /** reset のとき、聞き手が持つ未送信を捨てさせる。戻り値で外す */
+  registerReset: (onReset: () => void) => () => void;
   /** 今の位置を続きからとして書き、それまでの記録が届くのを待つ */
   flushRecords: () => Promise<void>;
   /** 音を止め、聞き手と engine を手放す。あとから届いた入力は捨てる */
@@ -133,6 +135,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
   const stateListeners = new Set<PlaybackStateListener>();
   const eventListeners = new Set<PlaybackEventListener>();
   const drains = new Set<() => Promise<void>>();
+  const resetListeners = new Set<() => void>();
   const inbox: PlaybackInput[] = [];
   let draining = false;
   let destroyed = false;
@@ -412,6 +415,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       syncPosition();
       dispatch({ type: "stop" });
       dispatch({ type: "forgetPrevious" });
+      for (const onReset of resetListeners) onReset();
     },
     next: () => dispatch({ type: "next" }),
     previous() {
@@ -439,6 +443,10 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       drains.add(drain);
       return () => drains.delete(drain);
     },
+    registerReset(onReset) {
+      resetListeners.add(onReset);
+      return () => resetListeners.delete(onReset);
+    },
     async flushRecords() {
       flush("flush");
       await Promise.all([...drains].map((drain) => drain()));
@@ -456,6 +464,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       stateListeners.clear();
       eventListeners.clear();
       drains.clear();
+      resetListeners.clear();
     },
   };
 }

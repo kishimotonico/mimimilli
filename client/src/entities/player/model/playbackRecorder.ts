@@ -28,6 +28,10 @@ export interface PlaybackRecorder {
   record: (event: PlaybackEvent) => void;
   /** 未送信の書き込みがなくなるか、上限時間が過ぎると解決する。reject しない */
   drain: () => Promise<void>;
+  /** 未送信の書き込みを全部 keepalive で送り、持っているものを手放す。続きからの出来事が出たかどうかによらない */
+  flushOnPageHide: () => void;
+  /** 未送信の書き込みを捨てる。root の再設定で、前の root の記録を送り続けないために呼ぶ */
+  reset: () => void;
 }
 
 interface Pending {
@@ -44,6 +48,10 @@ interface WorkQueue {
 /** 送り直しても通らない応答。作品が消えた 404 など */
 function isClientError(error: unknown): error is ApiRequestError {
   return error instanceof ApiRequestError && error.status >= 400 && error.status < 500;
+}
+
+function supersedesResume(item: Pending): boolean {
+  return item.write.type === "resume" || item.write.type === "completed";
 }
 
 function reportFailure(error: unknown) {
@@ -71,27 +79,17 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
     for (const wake of idleWaiters) wake();
   }
 
-  function enqueue(write: RecordWrite) {
+  function enqueue(write: RecordWrite, start: boolean) {
     let queue = queues.get(write.workId);
     if (!queue) {
       queue = { items: [], running: false };
       queues.set(write.workId, queue);
     }
-    const { items } = queue;
-    if (write.type === "completed") {
-      // 聴了は server が続きからを消すので、まだ送っていない続きからは要らない
-      queue.items = items.filter((item) => item.sending || item.write.type !== "resume");
-    } else if (write.type === "lastPlayed") {
-      if (items.some((item) => !item.sending && item.write.type === "lastPlayed")) return;
-    }
-    const last = queue.items[queue.items.length - 1];
-    const pending: Pending = { write, attempts: 0, sending: false };
-    if (write.type === "resume" && last && !last.sending && last.write.type === "resume") {
-      queue.items[queue.items.length - 1] = pending;
-    } else {
-      queue.items.push(pending);
-    }
-    if (!queue.running) void run(write.workId, queue);
+    // 送信中でない同じ種類の書き込みは、新しい方で置き換える。聴了は続きからも消す（server が聴了で消すため）
+    const supersededType = write.type === "completed" ? "resume" : write.type;
+    queue.items = queue.items.filter((item) => item.sending || item.write.type !== supersededType);
+    queue.items.push({ write, attempts: 0, sending: false });
+    if (start && !queue.running) void run(write.workId, queue);
   }
 
   async function send(write: RecordWrite): Promise<void> {
@@ -128,7 +126,9 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
         queue.items.shift();
       } else if (isClientError(failure.error)) {
         queue.items.shift();
-        if (failure.error.status !== 404) report(failure.error);
+        if (failure.error.status !== 404 && failure.error.status !== 409) report(failure.error);
+      } else if (head.write.type === "resume" && queue.items.slice(1).some(supersedesResume)) {
+        queue.items.shift();
       } else if (head.attempts >= maxAttempts) {
         queue.items.shift();
         report(failure.error);
@@ -141,22 +141,27 @@ export function createPlaybackRecorder(deps: PlaybackRecorderDeps): PlaybackReco
     notifyIfIdle();
   }
 
-  function sendAllOnPageHide() {
-    const all = [...queues.values()];
-    queues.clear();
-    for (const queue of all) {
-      for (const item of queue.items) deps.writeOnPageHide(item.write);
-    }
-    notifyIfIdle();
-  }
-
   return {
     record(event) {
-      const writes = recordWrites(event);
-      for (const write of writes) enqueue(write);
-      if (writes.some((write) => write.type === "resume" && write.reason === "pagehide")) {
-        sendAllOnPageHide();
+      for (const write of recordWrites(event)) {
+        enqueue(write, !(write.type === "resume" && write.reason === "pagehide"));
       }
+    },
+    flushOnPageHide() {
+      const all = [...queues.values()];
+      queues.clear();
+      for (const { items } of all) {
+        const lastCompleted = items.map((item) => item.write.type).lastIndexOf("completed");
+        items.forEach((item, index) => {
+          if (item.write.type === "resume" && index < lastCompleted) return;
+          deps.writeOnPageHide(item.write);
+        });
+      }
+      notifyIfIdle();
+    },
+    reset() {
+      queues.clear();
+      notifyIfIdle();
     },
     drain() {
       if (queues.size === 0) return Promise.resolve();

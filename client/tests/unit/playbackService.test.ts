@@ -553,11 +553,94 @@ describe("記録係", () => {
     recorder.record({ type: "entered", track: trackOf(1) });
     recorder.record({ type: "finished", track: trackOf(2) });
     recorder.record(checkpoint(3, 1, "pagehide"));
+    recorder.flushOnPageHide();
 
     expect(writeOnPageHide.mock.calls.map(([write]) => `${write.workId}:${write.type}`)).toEqual([
       "work-1:lastPlayed",
       "work-1:resume",
       "work-2:completed",
     ]);
+  });
+
+  it("続きからの出来事が出ない pagehide でも、再試行待ちの聴了を keepalive で送る", async () => {
+    vi.useFakeTimers();
+    const writeOnPageHide = vi.fn();
+    const write = vi.fn(() => Promise.reject(new Error("x")));
+    const recorder = createPlaybackRecorder({ ...options, write, writeOnPageHide });
+    recorder.record({ type: "finished", track: trackOf(1) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(write).toHaveBeenCalledTimes(1);
+
+    recorder.flushOnPageHide();
+    expect(writeOnPageHide).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "completed" }),
+    );
+    await vi.advanceTimersByTimeAsync(options.retryDelayMs * 5);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it("送信中の続きからの後ろに聴了があると、失敗しても送り直さず、pagehide でも聴了の前の続きからは送らない", async () => {
+    vi.useFakeTimers();
+    const first = deferred<void>();
+    const sent: string[] = [];
+    const writeOnPageHide = vi.fn();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      write: (write) => {
+        sent.push(write.type);
+        return sent.length === 1 ? first.promise : Promise.resolve();
+      },
+      writeOnPageHide,
+    });
+    recorder.record(checkpoint(1));
+    recorder.record({ type: "finished", track: trackOf(1) });
+    recorder.record(checkpoint(2, 1, "pagehide"));
+    recorder.record({ type: "entered", track: trackOf(1) });
+    recorder.record({ type: "entered", track: trackOf(1) });
+    recorder.flushOnPageHide();
+    expect(writeOnPageHide.mock.calls.map(([write]) => write.type)).toEqual([
+      "completed",
+      "resume",
+      "lastPlayed",
+    ]);
+  });
+
+  it("送信中の続きからが失敗したとき、後ろに聴了があれば送り直さない", async () => {
+    vi.useFakeTimers();
+    const first = deferred<void>();
+    const sent: string[] = [];
+    const reportError = vi.fn();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      reportError,
+      write: (write) => {
+        sent.push(write.type);
+        return sent.length === 1 ? first.promise : Promise.resolve();
+      },
+      writeOnPageHide: vi.fn(),
+    });
+    recorder.record(checkpoint(1));
+    recorder.record({ type: "finished", track: trackOf(1) });
+    await vi.advanceTimersByTimeAsync(options.sendTimeoutMs);
+    await vi.advanceTimersByTimeAsync(options.retryDelayMs * 5);
+
+    expect(sent).toEqual(["resume", "completed"]);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("drain は空になったら上限より前に解決する", async () => {
+    vi.useFakeTimers();
+    const recorder = createPlaybackRecorder({
+      ...options,
+      write: () => Promise.resolve(),
+      writeOnPageHide: vi.fn(),
+    });
+    recorder.record({ type: "finished", track: trackOf(1) });
+    let drained = false;
+    void recorder.drain().then(() => {
+      drained = true;
+    });
+    await vi.advanceTimersByTimeAsync(options.drainTimeoutMs - 1);
+    expect(drained).toBe(true);
   });
 });
