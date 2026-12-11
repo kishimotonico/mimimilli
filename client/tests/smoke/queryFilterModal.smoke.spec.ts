@@ -33,6 +33,15 @@ for (const width of [400, 1100]) {
     await page.goto("/library/all?added=7d&len=10~30&fav=1");
     await page.getByRole("button", { name: "条件", exact: true }).click();
     await page.waitForSelector(".mll-qf");
+    // 開く演出（scale 0.96→1）の途中だと、幅が 139.5 などの小数で測れてしまう
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const transform = getComputedStyle(document.querySelector("[role=dialog]")!).transform;
+          return transform === "none" || transform === "matrix(1, 0, 0, 1, 0, 0)";
+        }),
+      )
+      .toBe(true);
 
     const boxes = await page.evaluate(() =>
       [".mll-qf__vb", ".mll-qf__len", ".mll-toggle"].flatMap((selector) =>
