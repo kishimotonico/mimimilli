@@ -17,11 +17,11 @@ export default function PlaylistView() {
   const leaveMissingPlaylist = useSetAtom(leaveMissingPlaylistAtom);
   const editor = usePlaylistEditor();
   const listQuery = useQuery(playlistsQueryOptions);
-  const detailQuery = useQuery({
-    ...playlistDetailQueryOptions(playlistId ?? ""),
-    enabled: playlistId !== null,
-  });
   const playlist = listQuery.data?.find((row) => row.id === playlistId) ?? null;
+  const detailQuery = useQuery({
+    ...playlistDetailQueryOptions(playlist?.id ?? ""),
+    enabled: playlist !== null,
+  });
 
   // 一覧が読めたうえで無ければ、置き換えで保持しているライブラリへ戻る
   const missing = listQuery.isSuccess && playlist === null;
