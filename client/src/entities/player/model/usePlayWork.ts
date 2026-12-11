@@ -8,7 +8,9 @@ import { usePlaybackService } from "./PlaybackServiceProvider";
 import type { WorkStart } from "./queue";
 import {
   NothingEnqueuedError,
+  playFilesRequest,
   skippedMessage,
+  type PlaybackFile,
   startWorkAt,
   type QueueRequest,
 } from "./queueRequest";
@@ -84,8 +86,15 @@ export function usePlayWork() {
     [enqueue],
   );
 
+  /** Files のファイル列でキューを置き換え、startIndex のファイルから鳴らす */
+  const playFiles = useCallback(
+    (files: readonly PlaybackFile[], startIndex: number) =>
+      enqueue(playFilesRequest(files, startIndex)),
+    [enqueue],
+  );
+
   return useMemo(
-    () => ({ playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack }),
-    [playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack],
+    () => ({ playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack, playFiles }),
+    [playWork, resumeWork, playTrack, enqueueWorks, enqueueTrack, playFiles],
   );
 }

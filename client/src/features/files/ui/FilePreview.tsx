@@ -15,7 +15,7 @@ import { EmptyPreview, FileLoadErrorPreview, MissingSelectionPreview } from "./F
 import { FilePreviewMediaSlot } from "./FilePreviewMedia";
 import FilePreviewWorkActions from "./FilePreviewWorkActions";
 import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
-import { playFilesRequest } from "../../../entities/player/model/queueRequest";
+import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import {
   classifyFile,
   isWorkFolder,
@@ -27,6 +27,7 @@ import {
 
 export default function FilePreview() {
   const playback = usePlaybackService();
+  const { playFiles } = usePlayWork();
   const root = useRootFolder();
   const browse = useFilesBrowse(root);
   const matchPlaying = useFilesPlayingMatcher();
@@ -68,7 +69,7 @@ export default function FilePreview() {
   const playEntry = (target: FsEntry, entries: readonly FsEntry[]) => {
     if (classifyFile(target) !== "audio") return;
     const { files, startIndex } = buildFolderAudioQueue(entries, target);
-    void playback.enqueue(playFilesRequest(files, startIndex));
+    void playFiles(files, startIndex);
   };
 
   // 再生中エントリを押し直すと先頭から掛け直されてしまうため、

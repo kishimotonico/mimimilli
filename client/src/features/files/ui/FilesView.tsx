@@ -15,8 +15,7 @@ import { navigationDirectionAtom } from "../../../entities/navigation/model/appR
 import { buildFolderAudioQueue } from "../model/filePlayback";
 import { classifyFile, rootLabel, type FsEntry } from "../model/types";
 import { filesPreviewOpenAtom } from "../model/previewLayoutAtoms";
-import { usePlaybackService } from "../../../entities/player/model/PlaybackServiceProvider";
-import { playFilesRequest } from "../../../entities/player/model/queueRequest";
+import { usePlayWork } from "../../../entities/player/model/usePlayWork";
 import { playerIsPlayingOrLoadingAtom } from "../../../entities/player/model/atoms";
 import { useMotionVariants } from "../../../shared/ui/useMotionVariants";
 import FileColumn from "./FileColumn";
@@ -50,7 +49,7 @@ function ColstackBackButton({ parentName, depth, onGoUp }: ColstackBackButtonPro
 }
 
 export default function FilesView() {
-  const playback = usePlaybackService();
+  const { playFiles } = usePlayWork();
   const rootFolder = useRootFolder();
   const browse = useFilesBrowse(rootFolder);
   const { nav } = browse;
@@ -68,9 +67,9 @@ export default function FilesView() {
     (entry: FsEntry, folderEntries: readonly FsEntry[]) => {
       if (classifyFile(entry) !== "audio") return;
       const { files, startIndex } = buildFolderAudioQueue(folderEntries, entry);
-      void playback.enqueue(playFilesRequest(files, startIndex));
+      void playFiles(files, startIndex);
     },
-    [playback],
+    [playFiles],
   );
 
   // プレビューが閉じている間に別のエントリを選ぶ／フォルダーへ潜ったときは、
