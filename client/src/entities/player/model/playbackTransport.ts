@@ -46,9 +46,9 @@ function withLoaded(
   return withPhase(state, { ...phase, loaded: { ...phase.loaded, ...patch } });
 }
 
-/** 終端で止まっている印を外す。位置を動かしたら、再生で頭へ戻さない */
+/** 終端で止まっていたら一時停止へ移す。位置を動かしたら、再生で頭へ戻さない */
 function leaveEnd(phase: LoadedPhase): LoadedPhase {
-  return phase.kind === "ended" && phase.atEnd ? { ...phase, atEnd: false } : phase;
+  return phase.kind === "ended" ? { kind: "paused", loaded: phase.loaded } : phase;
 }
 
 function loadedPhaseOf(state: PlaybackState): LoadedPhase | null {
@@ -70,7 +70,7 @@ function step(
 
 function finishTrack(state: PlaybackState, fx: Effects, virtualEnd: boolean): PlaybackState {
   const phase = loadedPhaseOf(state);
-  if (!phase || (phase.kind === "ended" && phase.atEnd)) return state;
+  if (!phase || phase.kind === "ended") return state;
   const { loaded } = phase;
   if (state.queue.repeat === "track") {
     fx.commands.push({ type: "seek", audioSec: mediaStart(loaded.track.media) }, { type: "play" });
@@ -84,7 +84,7 @@ function finishTrack(state: PlaybackState, fx: Effects, virtualEnd: boolean): Pl
   if (virtualEnd && !continuesAsset && target.kind !== "await") fx.commands.push({ type: "pause" });
   return (
     applyMove(state, fx, decision, { autoplay: true, direction: "forward" }) ??
-    withPhase(state, { kind: "ended", loaded, atEnd: true })
+    withPhase(state, { kind: "ended", loaded })
   );
 }
 
@@ -310,7 +310,7 @@ export function reduceEngine(state: PlaybackState, input: EngineInput, fx: Effec
         ...withPhase(state, { kind: "playing", loaded: phase.loaded }),
         consecutiveFailures: 0,
       };
-      if (!(phase.kind === "ended" && phase.atEnd)) return playing;
+      if (phase.kind !== "ended") return playing;
       fx.commands.push({ type: "seek", audioSec: mediaStart(phase.loaded.track.media) });
       return { ...playing, positionSec: 0 };
     }

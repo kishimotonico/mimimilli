@@ -45,8 +45,8 @@ export type PlaybackPhase =
   | { kind: "loading"; loaded: Loaded }
   | { kind: "playing"; loaded: Loaded }
   | { kind: "paused"; loaded: Loaded }
-  /** トラックの終わりで止まり、次に鳴らせる項目が無い。atEnd の間は、再生すると頭から鳴らす */
-  | { kind: "ended"; loaded: Loaded; atEnd: boolean }
+  /** トラックの終わりで止まり、次に鳴らせる項目が無い。再生すると頭から鳴らす。位置を動かすと paused になる */
+  | { kind: "ended"; loaded: Loaded }
   /** 鳴らせる項目が無く、何も読み込まずに止まった */
   | { kind: "exhausted" }
   | { kind: "engineFailed"; loaded: Loaded; error: AudioEngineError }

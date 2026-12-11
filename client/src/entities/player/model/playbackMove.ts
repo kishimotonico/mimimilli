@@ -27,7 +27,7 @@ export function withPhase(state: PlaybackState, phase: PlaybackPhase): PlaybackS
 export function checkpoint(state: PlaybackState, fx: Effects, reason: CheckpointReason): void {
   const loaded = loadedOf(state.phase);
   if (!loaded || !loaded.engineReady) return;
-  if (state.phase.kind === "ended" && state.phase.atEnd) return;
+  if (state.phase.kind === "ended") return;
   fx.events.push({
     type: "checkpoint",
     reason,

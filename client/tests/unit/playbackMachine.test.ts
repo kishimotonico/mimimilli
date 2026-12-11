@@ -176,6 +176,42 @@ describe("送り", () => {
     }
   });
 
+  describe("終端で止まったあと", () => {
+    const ended = () =>
+      run(playing(wholeEntries(1, 3), "w1t2"), { type: "audioEnded" }).state;
+
+    it("シークで戻すと一時停止になり、再生は戻した位置から同じトラックを鳴らす", () => {
+      const seeked = run(ended(), { type: "seek", positionSec: 4 });
+      expect(statusIn(seeked.state)).toBe("paused");
+      const added = run(seeked.state, {
+        type: "insert",
+        entries: [fileEntry("extra")],
+        at: "end",
+      });
+      const played = run(added.state, { type: "play" });
+      expect(played.commands).toEqual([{ type: "play" }]);
+      expect(played.state.queue.cursorId).toBe("w1t2");
+      expect(played.state.positionSec).toBe(4);
+      expect(run(played.state, { type: "audioPlaying" }).commands).toEqual([]);
+    });
+
+    it("終端のままの再生は、後ろに足した項目へ移り、無ければ頭から鳴らす", () => {
+      const withNext = run(ended(), {
+        type: "insert",
+        entries: [fileEntry("extra")],
+        at: "end",
+      });
+      const moved = run(withNext.state, { type: "play" });
+      expect(moved.state.queue.cursorId).not.toBe("w1t2");
+
+      const played = run(ended(), { type: "play" });
+      expect(played.commands).toEqual([{ type: "play" }]);
+      expect(run(played.state, { type: "audioPlaying" }).commands).toEqual([
+        { type: "seek", audioSec: 0 },
+      ]);
+    });
+  });
+
   it.each([
     [5, "seek", "w1t1"],
     [3, "load", "w1t0"],
