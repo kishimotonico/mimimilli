@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { assertNoErrors, openApp, trackErrors } from "./support";
 
-const rail = (page: Page) => page.locator(".mll-sidebar");
+const rail = (page: Page) => page.locator('.mll-sidebar [data-sidebar-section="library"]');
 const row = (page: Page, name: RegExp) => rail(page).getByRole("button", { name });
 const menu = (page: Page) => page.getByRole("menu");
 
