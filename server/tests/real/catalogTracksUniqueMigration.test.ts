@@ -48,7 +48,7 @@ test("catalog migration 0019: 既存の正しい tracks は残り、作品内の
 
   executeSqliteMigrations(sqlite, CATALOG_DIR);
 
-  assert.equal(sqlite.query("SELECT count(*) AS n FROM tracks").get()?.["n"], 3);
+  assert.deepEqual(sqlite.query("SELECT count(*) AS n FROM tracks").get(), { n: 3 });
   assert.throws(
     () =>
       sqlite.exec(
