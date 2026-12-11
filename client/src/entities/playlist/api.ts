@@ -1,8 +1,17 @@
 // playlist entity の API（ADR-0053「API」）。
 
-import { deleteParsed, getParsed, patchParsed, postParsed, putParsed } from "../../shared/api/http";
+import {
+  deleteParsed,
+  getParsed,
+  patchParsed,
+  postParsed,
+  postVoid,
+  putParsed,
+} from "../../shared/api/http";
 import {
   playlistContainingResultSchema,
+  type PlaylistItemsMove,
+  type PlaylistItemsRestore,
   playlistCreateResultSchema,
   playlistContentsSchema,
   playlistDetailSchema,
@@ -95,4 +104,14 @@ export async function countPlaylistsContaining(
     options,
   );
   return playlistCount;
+}
+
+/** itemIds を、今の並びの順を保ったまま before の前（null は末尾）へ動かす */
+export function movePlaylistItems(id: string, body: PlaylistItemsMove): Promise<void> {
+  return postVoid(`${playlistPath(id)}/items/move`, body);
+}
+
+/** 外した項目（removePlaylistItems の応答の removed）を元の位置へ戻す */
+export function restorePlaylistItems(id: string, body: PlaylistItemsRestore): Promise<void> {
+  return postVoid(`${playlistPath(id)}/items/restore`, body);
 }

@@ -213,6 +213,7 @@ test("見出しの再生・次に再生・末尾に追加と、行のメニュ�
     "ここから再生",
     "キューに追加",
     "作品ページを開く",
+    "プレイリストから外す",
   ]);
   await menu(page).getByRole("menuitem", { name: "キューに追加" }).hover();
   await page.getByRole("menuitem", { name: "次に再生" }).click();

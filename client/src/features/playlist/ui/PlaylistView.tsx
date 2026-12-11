@@ -3,7 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
 import { leaveMissingPlaylistAtom } from "../../../entities/navigation/model/appRouteStore";
 import { playlistPageIdAtom } from "../../../entities/playlist/model/navigationActions";
-import { playableItems, totalDurationSec } from "../../../entities/playlist/model/playlistItems";
+import {
+  playableItems,
+  totalDurationSec,
+  unplayableItems,
+} from "../../../entities/playlist/model/playlistItems";
 import {
   playlistDetailQueryOptions,
   playlistsQueryOptions,
@@ -12,6 +16,7 @@ import { formatDuration } from "../../../shared/lib/format";
 import CollectionStatus from "../../../shared/ui/CollectionStatus";
 import { I } from "../../../shared/ui/Icon";
 import { usePlaylistEditor } from "../model/usePlaylistEditor";
+import { usePlaylistItemsEditor } from "../model/usePlaylistItemsEditor";
 import { usePlaylistPlayback } from "../model/usePlaylistPlayback";
 import PlaylistHeaderActions from "./PlaylistHeaderActions";
 import PlaylistItemList from "./PlaylistItemList";
@@ -23,6 +28,7 @@ export default function PlaylistView() {
   const leaveMissingPlaylist = useSetAtom(leaveMissingPlaylistAtom);
   const editor = usePlaylistEditor();
   const playback = usePlaylistPlayback();
+  const itemsEditor = usePlaylistItemsEditor(playlistId ?? "");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const listQuery = useQuery(playlistsQueryOptions);
   const playlist = listQuery.data?.find((row) => row.id === playlistId) ?? null;
@@ -59,6 +65,7 @@ export default function PlaylistView() {
         ? `${itemCount} 項目`
         : `${itemCount} 項目 · ${formatDuration(duration)}`;
   const canPlay = items !== null && playableItems(items).length > 0;
+  const unplayable = items ? unplayableItems(items) : [];
 
   const header = (
     <>
@@ -94,6 +101,8 @@ export default function PlaylistView() {
           onPlay={() => items && void playback.playItems(items)}
           onEnqueue={(at) => items && void playback.enqueueItems(items, at)}
           onRename={() => setRenamingId(playlist.id)}
+          unplayableCount={unplayable.length}
+          onRemoveUnplayable={() => void itemsEditor.remove(unplayable, { unplayable: true })}
         />
       </header>
       <div className="h-px bg-line" />
@@ -101,7 +110,15 @@ export default function PlaylistView() {
   );
 
   if (items !== null && items.length > 0) {
-    return <PlaylistItemList items={items} playback={playback} header={header} />;
+    return (
+      <PlaylistItemList
+        playlistId={playlist.id}
+        items={items}
+        playback={playback}
+        editor={itemsEditor}
+        header={header}
+      />
+    );
   }
 
   return (

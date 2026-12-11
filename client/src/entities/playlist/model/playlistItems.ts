@@ -64,3 +64,68 @@ export function isNowPlayingItem(
   if (now === null || item.state !== "ok" || item.ref.workId !== now.workId) return false;
   return item.ref.kind === "work" ? now.whole : item.ref.trackId === now.trackId;
 }
+
+/** 行の題。作品をたどれない項目は「不明な作品」 */
+export function itemTitle(item: PlaylistItemView): string {
+  if (item.work === null) return UNKNOWN_WORK_TITLE;
+  if (item.ref.kind === "track" && item.track !== null && item.state === "ok") {
+    return item.track.title;
+  }
+  return item.work.title;
+}
+
+/** 再生できない（灰色の）項目 */
+export const unplayableItems = (items: readonly PlaylistItemView[]): PlaylistItemView[] =>
+  items.filter((item) => !isPlayableItem(item));
+
+/**
+ * ids の項目を、今の並びの順を保ったまま before の前（null は末尾）へ動かした列。
+ * before が無い・動かす項目の中にあるときは並びを変えない
+ */
+export function moveItems<T extends { id: string }>(
+  items: readonly T[],
+  ids: ReadonlySet<string>,
+  before: string | null,
+): T[] {
+  const moved = items.filter((item) => ids.has(item.id));
+  const rest = items.filter((item) => !ids.has(item.id));
+  const at = before === null ? rest.length : rest.findIndex((item) => item.id === before);
+  if (at < 0) return [...items];
+  return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
+}
+
+export interface ItemMovePlan {
+  /** items/move へ送る before。末尾は null */
+  before: string | null;
+  next: PlaylistItemView[];
+}
+
+/**
+ * 行の間の位置 slot（0 から items.length。slot の項目の前）へ ids を落とす計画。
+ * 並びが変わらないときは null
+ */
+export function planItemMove(
+  items: readonly PlaylistItemView[],
+  ids: ReadonlySet<string>,
+  slot: number,
+): ItemMovePlan | null {
+  const before = items.slice(slot).find((item) => !ids.has(item.id))?.id ?? null;
+  const next = moveItems(items, ids, before);
+  return next.every((item, index) => item.id === items[index]?.id) ? null : { before, next };
+}
+
+/** 項目を外したあとに選ぶ行。外した最後の行より後ろの残った行、無ければ手前の残った行、無ければ null */
+export function nextItemAfterRemoval(
+  order: readonly string[],
+  removedIds: ReadonlySet<string>,
+): string | null {
+  let last = -1;
+  order.forEach((id, index) => {
+    if (removedIds.has(id)) last = index;
+  });
+  if (last < 0) return null;
+  const after = order.slice(last + 1).find((id) => !removedIds.has(id));
+  if (after !== undefined) return after;
+  const before = order.slice(0, last).filter((id) => !removedIds.has(id));
+  return before[before.length - 1] ?? null;
+}

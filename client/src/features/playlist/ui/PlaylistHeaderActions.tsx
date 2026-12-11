@@ -12,6 +12,7 @@ import {
   useMotionMenu,
 } from "../../../shared/ui/menu/MotionMenu";
 import {
+  MENU_COUNT_CLASS,
   MENU_LABEL_CLASS,
   MENU_SEPARATOR_CLASS,
   menuItemClass,
@@ -27,6 +28,9 @@ interface PlaylistHeaderActionsProps {
   onPlay: () => void;
   onEnqueue: (at: EnqueueAt) => void;
   onRename: () => void;
+  /** 再生できない項目の数。0 なら「再生できない項目を外す」は無効 */
+  unplayableCount: number;
+  onRemoveUnplayable: () => void;
 }
 
 /** 見出しの操作。「再生」のスプリットボタン・シャッフル再生・… */
@@ -37,6 +41,8 @@ export default function PlaylistHeaderActions({
   onPlay,
   onEnqueue,
   onRename,
+  unplayableCount,
+  onRemoveUnplayable,
 }: PlaylistHeaderActionsProps) {
   const menu = useMotionMenu({ positioning: { placement: "bottom-end" } });
   return (
@@ -101,6 +107,16 @@ export default function PlaylistHeaderActions({
               </Menu.Item>
             </>
           )}
+          <Menu.Item
+            value="remove-unplayable"
+            valueText="再生できない項目を外す"
+            disabled={unplayableCount === 0}
+            onSelect={onRemoveUnplayable}
+            className={menuItemClass()}
+          >
+            <span className={MENU_LABEL_CLASS}>再生できない項目を外す</span>
+            <span className={MENU_COUNT_CLASS}>{unplayableCount}件</span>
+          </Menu.Item>
           <Menu.Separator className={MENU_SEPARATOR_CLASS} />
           <Menu.Item
             value="remove"

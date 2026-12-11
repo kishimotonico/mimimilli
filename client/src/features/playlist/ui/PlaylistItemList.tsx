@@ -16,6 +16,10 @@ import {
   isNowPlayingItem,
   type NowPlayingRef,
 } from "../../../entities/playlist/model/playlistItems";
+import { nextItemAfterRemoval } from "../../../entities/playlist/model/playlistItems";
+import { cn } from "../../../shared/lib/cn";
+import type { PlaylistItemsEditor } from "../model/usePlaylistItemsEditor";
+import { usePlaylistItemDrag } from "../model/usePlaylistItemDrag";
 import { openWorkPageAtom } from "../../../entities/work/model/navigationActions";
 import { focusVirtualItem } from "../../../shared/lib/focusVirtualItem";
 import {
@@ -47,14 +51,22 @@ function useNowPlaying(): NowPlayingRef | null {
 }
 
 interface PlaylistItemListProps {
+  playlistId: string;
   items: readonly PlaylistItemView[];
   playback: PlaylistPlayback;
+  editor: PlaylistItemsEditor;
   /** 一覧の上に置く見出し。一覧と一緒にスクロールする */
   header: ReactNode;
 }
 
 /** 項目の1本の縦の一覧。仮想化し、行を押すと選択、ダブルクリック・Enter・▶ でその行から再生する */
-export default function PlaylistItemList({ items, playback, header }: PlaylistItemListProps) {
+export default function PlaylistItemList({
+  playlistId,
+  items,
+  playback,
+  editor,
+  header,
+}: PlaylistItemListProps) {
   const openWorkPage = useSetAtom(openWorkPageAtom);
   const now = useNowPlaying();
   const isPlaying = useAtomValue(playerCoreAtom).isPlaying;
@@ -113,6 +125,57 @@ export default function PlaylistItemList({ items, playback, header }: PlaylistIt
   const [focusId, setFocusId] = useState<string | null>(null);
   const onFocusItem = useCallback((id: string) => setFocusId(id), []);
 
+  // 外した・動かした直後に、次の一覧が描かれてからフォーカスを移す行
+  const pendingFocus = useRef<string | null>(null);
+  useEffect(() => {
+    const id = pendingFocus.current;
+    const container = scrollRef.current;
+    if (id === null || !container) return;
+    const index = order.indexOf(id);
+    if (index < 0) return;
+    pendingFocus.current = null;
+    setFocusId(id);
+    focusVirtualItem(container, virtualizer, index, indexSelector(index));
+  }, [order, scrollRef, virtualizer]);
+
+  const removeItems = useCallback(
+    (targets: readonly PlaylistItemView[]) => {
+      const ids = new Set(targets.map((item) => item.id));
+      const next = nextItemAfterRemoval(latest.current.order, ids);
+      pendingFocus.current = next;
+      setSelection(next === null ? EMPTY_WORK_SELECTION : selectOnlyWork(next));
+      void editor.remove(targets, {
+        onRestored: (restored) =>
+          setSelection({
+            ids: new Set(restored),
+            anchorId: restored[0] ?? null,
+            cursorId: restored[restored.length - 1] ?? null,
+          }),
+      });
+    },
+    [editor],
+  );
+
+  const dragIdsFor = useCallback((grabbedId: string) => {
+    const { order: ids, selection: selected } = latest.current;
+    return selected.ids.has(grabbedId) ? ids.filter((id) => selected.ids.has(id)) : [grabbedId];
+  }, []);
+  const onMove = useCallback(
+    (ids: readonly string[], before: string | null, grabbedId: string) => {
+      pendingFocus.current = grabbedId;
+      if (!latest.current.selection.ids.has(grabbedId)) setSelection(selectOnlyWork(grabbedId));
+      void editor.move(ids, before);
+    },
+    [editor],
+  );
+  const drag = usePlaylistItemDrag({
+    scrollRef,
+    playlistId,
+    items,
+    idsFor: dragIdsFor,
+    onMove,
+  });
+
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>, index: number) => {
       if (event.target !== event.currentTarget || event.altKey) return;
@@ -122,6 +185,19 @@ export default function PlaylistItemList({ items, playback, header }: PlaylistIt
         event.preventDefault();
         const focused = current[index]?.id ?? null;
         setSelection((previous) => selectAllWorks(previous, ids, focused));
+        return;
+      }
+      if (event.key === "Delete") {
+        event.preventDefault();
+        const focused = current[index];
+        const { selection: selected } = latest.current;
+        const targets =
+          focused && selected.ids.has(focused.id)
+            ? current.filter((item) => selected.ids.has(item.id))
+            : focused
+              ? [focused]
+              : [];
+        removeItems(targets);
         return;
       }
       if (event.key === "Enter") {
@@ -141,7 +217,7 @@ export default function PlaylistItemList({ items, playback, header }: PlaylistIt
       );
       focusVirtualItem(container, virtualizer, next, indexSelector(next));
     },
-    [playback, scrollRef, virtualizer],
+    [playback, scrollRef, virtualizer, removeItems],
   );
 
   const targetsOf = (item: PlaylistItemView): readonly PlaylistItemView[] =>
@@ -156,6 +232,7 @@ export default function PlaylistItemList({ items, playback, header }: PlaylistIt
       onPlayFrom={(from) => void playback.playItems(items, from.id)}
       onEnqueue={(targets, at) => void playback.enqueueItems(targets, at)}
       onOpenWorkPage={openWorkPage}
+      onRemove={removeItems}
     />
   );
 
@@ -195,9 +272,18 @@ export default function PlaylistItemList({ items, playback, header }: PlaylistIt
                 return (
                   <div
                     key={virtualItem.key}
+                    className={cn(
+                      "mll-plslot",
+                      drag.dropSlot === virtualItem.index && "is-drop-before",
+                      drag.dropSlot === items.length &&
+                        virtualItem.index === items.length - 1 &&
+                        "is-drop-after",
+                    )}
                     style={{ ...getItemStyle(virtualItem), height: ROW_HEIGHT }}
                   >
                     <PlaylistItemRow
+                      drag={drag.source}
+                      dragging={drag.draggingIds?.has(item.id) ?? false}
                       item={item}
                       index={virtualItem.index}
                       tabIndex={item.id === rowFocusKey ? 0 : -1}

@@ -3,6 +3,9 @@ import type { PlaylistItemView } from "@mimimilli/shared";
 import {
   isNowPlayingItem,
   itemReason,
+  moveItems,
+  nextItemAfterRemoval,
+  planItemMove,
   playableItems,
   toQueueItems,
   totalDurationSec,
@@ -57,5 +60,32 @@ describe("playlistItems", () => {
     expect(isNowPlayingItem(track, { ...trackNow, trackId: "t9" })).toBe(false);
     expect(isNowPlayingItem(item({ id: "c", state: "work_missing" }), wholeNow)).toBe(false);
     expect(isNowPlayingItem(whole, null)).toBe(false);
+  });
+});
+
+describe("項目の並べ替えと取り外し", () => {
+  const items = ["a", "b", "c", "d", "e"].map((id) => item({ id }));
+  const idsOf = (list: readonly { id: string }[]) => list.map((entry) => entry.id).join("");
+
+  it("動かす項目は今の並びの順を保って before の前へ入る。before が無ければ並びは変わらない", () => {
+    expect(idsOf(moveItems(items, new Set(["e", "c"]), "a"))).toBe("ceabd");
+    expect(idsOf(moveItems(items, new Set(["a", "c"]), null))).toBe("bdeac");
+    expect(idsOf(moveItems(items, new Set(["a"]), "zzz"))).toBe("abcde");
+  });
+
+  it("落とす位置から before を決め、動かす項目自身は飛ばし、並びが変わらないなら null", () => {
+    const plan = planItemMove(items, new Set(["b", "d"]), 3);
+    expect(plan?.before).toBe("e");
+    expect(idsOf(plan?.next ?? [])).toBe("acbde");
+    expect(planItemMove(items, new Set(["b"]), 1)).toBeNull();
+    expect(planItemMove(items, new Set(["b"]), 2)).toBeNull();
+    expect(planItemMove(items, new Set(["a", "b"]), 5)?.before).toBeNull();
+  });
+
+  it("外したあとの選択は、外した最後の行より後ろの残った行、無ければ手前の行", () => {
+    const order = ["a", "b", "c", "d", "e"];
+    expect(nextItemAfterRemoval(order, new Set(["b", "c"]))).toBe("d");
+    expect(nextItemAfterRemoval(order, new Set(["d", "e"]))).toBe("c");
+    expect(nextItemAfterRemoval(order, new Set(order))).toBeNull();
   });
 });

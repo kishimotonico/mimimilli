@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
@@ -25,7 +27,19 @@ export interface SelectModifiers {
   shiftKey: boolean;
 }
 
+/** 行をドラッグ元にするための、一覧が渡す決め方 */
+export interface PlaylistRowDrag {
+  data: (itemId: string) => Record<string, unknown>;
+  setPreview: (
+    itemId: string,
+    nativeSetDragImage: ((image: Element, x: number, y: number) => void) | null,
+  ) => void;
+}
+
 interface PlaylistItemRowProps {
+  drag: PlaylistRowDrag;
+  /** 運ばれている最中の行 */
+  dragging: boolean;
   item: PlaylistItemView;
   /** 一覧の中の位置（0 から）。番号は 1 から */
   index: number;
@@ -103,6 +117,8 @@ function rowText(item: PlaylistItemView): { title: string; sub: ReactNode; durat
 
 /** プレイリストの項目の行。押すと選択、ダブルクリック・Enter・番号の位置の ▶ でそこから再生する */
 export default function PlaylistItemRow({
+  drag,
+  dragging,
   item,
   index,
   tabIndex,
@@ -120,6 +136,18 @@ export default function PlaylistItemRow({
   const off = item.state !== "ok";
   const { title, sub, duration } = rowText(item);
   const menu = useMotionMenu({ positioning: { placement: "bottom-end" } });
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    return draggable({
+      element,
+      getInitialData: () => drag.data(item.id),
+      onGenerateDragPreview: ({ nativeSetDragImage }) =>
+        drag.setPreview(item.id, nativeSetDragImage),
+    });
+  }, [drag, item.id]);
 
   const onClick = (event: ReactMouseEvent<HTMLElement>) => {
     if (isFromPortaledLayer(event)) return;
@@ -129,6 +157,7 @@ export default function PlaylistItemRow({
 
   return (
     <div
+      ref={ref}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 中に ▶ と … のボタンを持つので button にできない
       role="row"
       tabIndex={tabIndex}
@@ -144,6 +173,7 @@ export default function PlaylistItemRow({
         selected && cursor && "is-focused",
         now && "is-now",
         off && "is-off",
+        dragging && "is-dragging",
         (menuOpen || menu.open) && "is-menu-open",
       )}
       onFocus={(event) => {
