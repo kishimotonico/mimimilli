@@ -2,6 +2,11 @@
    集中モードでは面の中に暗い板（.mle-queue.is-dark）で出す。
    z-index の割り当ては docs/design-system.md の Overlay/z-index 一覧を参照。 */
 
+:root {
+  /* ドロワーの幅。ポップアップがよける幅も、ここを読む */
+  --queue-drawer-width: 340px;
+}
+
 .mle-queue {
   position: fixed;
   /* アプリのグリッドの上2行（トップバー 48px とアドレスバー 38px）の下 */
@@ -9,8 +14,7 @@
   right: 0;
   bottom: 0;
   z-index: 33;
-  /* QUEUE_DRAWER_WIDTH_PX（ポップアップがよける幅）と揃える */
-  width: 340px;
+  width: var(--queue-drawer-width);
   display: flex;
   flex-direction: column;
   min-height: 0;

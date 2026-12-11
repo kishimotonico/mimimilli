@@ -147,10 +147,12 @@ function QueueSurface({ tone }: { tone: "light" | "dark" }) {
   const { drawerSlide } = useMotionVariants();
   const { focusCurrent } = useAtomValue(queuePanelAtom);
   const { close } = useQueuePanelControls();
-  useQueuePanelDismiss(isPresent, close);
+  const panelRef = useRef<HTMLElement>(null);
+  useQueuePanelDismiss(panelRef, isPresent, close);
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 集中モードの面の再生の切り替えへ伝えないだけ
     <motion.aside
+      ref={panelRef}
       className={cn("mle-queue", tone === "dark" && "is-dark")}
       aria-label="キュー"
       data-queue-panel=""

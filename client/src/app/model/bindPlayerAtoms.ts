@@ -5,6 +5,8 @@ import {
   playerDurationAtom,
   playerQueueAtom,
 } from "../../entities/player/model/atoms";
+import { pruneHeadingKeys } from "../../entities/player/model/queue";
+import { queueCollapsedAtom } from "../../features/player/model/queuePanel";
 import { createPlayerQueueProjection } from "../../entities/player/model/playerQueueProjection";
 import { durationOf } from "../../entities/player/model/playbackState";
 import { projectPlayerCore } from "../../entities/player/model/playerCoreProjection";
@@ -22,7 +24,10 @@ export function bindPlayerAtoms(service: PlaybackService, store: JotaiStore): ()
     if (next !== previous) store.set(playerCoreAtom, next);
     const previousQueue = store.get(playerQueueAtom);
     const nextQueue = projectPlayerQueue(state, previousQueue);
-    if (nextQueue !== previousQueue) store.set(playerQueueAtom, nextQueue);
+    if (nextQueue !== previousQueue) {
+      store.set(playerQueueAtom, nextQueue);
+      store.set(queueCollapsedAtom, (keys) => pruneHeadingKeys(keys, nextQueue.entries));
+    }
     store.set(playerCurrentTimeAtom, state.positionSec);
     store.set(playerDurationAtom, durationOf(state));
   };

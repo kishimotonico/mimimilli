@@ -80,11 +80,16 @@ function clampOffset(offset: PlayerPopupOffset, constraints: DragConstraints): P
   };
 }
 
+/** キューのドロワーの幅（CSS 変数 --queue-drawer-width）。読めなければ 0 */
+function drawerWidthPx(el: HTMLElement): number {
+  return Number.parseFloat(getComputedStyle(el).getPropertyValue("--queue-drawer-width")) || 0;
+}
+
 /**
- * avoidRight を渡すと、そのぶん右を空ける。保存する位置は変えず、見た目の位置だけを範囲へ寄せるので、
+ * avoidDrawer が true の間、キューのドロワーの幅だけ右を空ける。保存する位置は変えず、見た目の位置だけを範囲へ寄せるので、
  * 空けなくてよくなれば元の位置へ戻る。
  */
-export function usePopupDrag(avoidRight = 0): PopupDragBind {
+export function usePopupDrag(avoidDrawer = false): PopupDragBind {
   const popupRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
   const [offset, setOffset] = useAtom(playerPopupOffsetAtom);
@@ -92,8 +97,8 @@ export function usePopupDrag(avoidRight = 0): PopupDragBind {
 
   const offsetRef = useRef(offset);
   offsetRef.current = offset;
-  const avoidRightRef = useRef(avoidRight);
-  avoidRightRef.current = avoidRight;
+  const avoidDrawerRef = useRef(avoidDrawer);
+  avoidDrawerRef.current = avoidDrawer;
 
   const x = useMotionValue(offset.x);
   const y = useMotionValue(offset.y);
@@ -132,7 +137,7 @@ export function usePopupDrag(avoidRight = 0): PopupDragBind {
         width: el.offsetWidth,
         height: el.offsetHeight,
       };
-      const next = popupConstraints(layout, avoidRightRef.current);
+      const next = popupConstraints(layout, avoidDrawerRef.current ? drawerWidthPx(el) : 0);
       setDragConstraints(next);
 
       const stored = offsetRef.current;
@@ -148,12 +153,12 @@ export function usePopupDrag(avoidRight = 0): PopupDragBind {
     recomputeConstraints();
   }, [recomputeConstraints]);
 
-  const avoidRightApplied = useRef(avoidRight);
+  const avoidDrawerApplied = useRef(avoidDrawer);
   useLayoutEffect(() => {
-    if (avoidRightApplied.current === avoidRight) return;
-    avoidRightApplied.current = avoidRight;
+    if (avoidDrawerApplied.current === avoidDrawer) return;
+    avoidDrawerApplied.current = avoidDrawer;
     recomputeConstraints(true);
-  }, [avoidRight, recomputeConstraints]);
+  }, [avoidDrawer, recomputeConstraints]);
 
   useEffect(() => {
     const onResize = () => recomputeConstraints();

@@ -4,7 +4,7 @@ export type QueueRowPosition = "played" | "current" | "upcoming";
 
 export interface QueueHeadingItem {
   kind: "heading";
-  /** 見出しの開閉を覚える鍵。まとまりの先頭の項目 ID */
+  /** 見出しの開閉を覚える鍵（HeadingRun.key） */
   key: string;
   workId: string | null;
   entryIds: EntryId[];
@@ -39,7 +39,7 @@ export function buildQueueList(
   for (const run of headingRuns(entries)) {
     const members = run.entryIds.map((id) => byId.get(id)!);
     const first = members[0]!;
-    const key = first.entry.id;
+    const key = run.key;
     const open = !collapsed.has(key);
     const current = members.find((member) => member.index === cursorIndex)?.entry ?? null;
     items.push({

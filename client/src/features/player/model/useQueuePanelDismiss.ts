@@ -1,16 +1,18 @@
-import { useEffect } from "react";
-import { SHORTCUTS } from "../../../shared/lib/shortcuts";
+import { trackDismissableElement } from "@zag-js/dismissable";
+import { useEffect, type RefObject } from "react";
 import { useLatest } from "../../../shared/lib/useLatest";
 import { hasDialogLayer, openLayers } from "../../../shared/ui/layer/layerDom";
-import { QUEUE_ENTRY_SELECTOR, QUEUE_PANEL_SELECTOR } from "./queuePanel";
+import {
+  QUEUE_ENTRY_SELECTOR,
+  QUEUE_KEEP_OPEN_ATTRIBUTE,
+  QUEUE_PANEL_SELECTOR,
+} from "./queuePanel";
 
-/** 押しても閉じない場所。パネル・入口・プレイヤー・ダイアログ・トースト */
+/** 押しても閉じない場所。パネル・入口・名乗り出た場所（プレイヤーなど）・ダイアログ・トースト */
 const KEEP_OPEN_SELECTOR = [
   QUEUE_PANEL_SELECTOR,
   QUEUE_ENTRY_SELECTOR,
-  ".mle-bar1",
-  ".mle-popup",
-  ".mle-focus__minicontrols",
+  `[${QUEUE_KEEP_OPEN_ATTRIBUTE}]`,
   '[data-scope="dialog"]',
   '[data-scope="toast"]',
 ].join(", ");
@@ -24,26 +26,31 @@ function isOutside(target: EventTarget | null): target is Element {
 }
 
 /**
- * 外側のクリックと Esc でパネルを閉じる。Esc はメニューなどの層が受けたものには反応せず、
- * document の bubble 段で受けて、window で受ける集中モードより先に閉じる。
+ * 外側のクリックと Esc でパネルを閉じる。Esc は Ark UI と同じ dismissable layer のスタックに
+ * 層として入り、最前面のときだけ受ける（メニュー → パネルの順）。受けた Esc は preventDefault するので、
+ * スタックの外にある集中モードは反応しない。
  * 層が開いている間のクリックは層だけを閉じる。集中モードの面そのもののクリックは再生の切り替えに渡さない
  * （ボタンなどの操作は閉じたうえで通す）
  */
 export function useQueuePanelDismiss(
+  panelRef: RefObject<HTMLElement | null>,
   active: boolean,
   close: (options?: { returnFocus?: boolean }) => void,
 ) {
   const closeRef = useLatest(close);
 
   useEffect(() => {
-    if (!active) return;
+    const panel = panelRef.current;
+    if (!active || !panel) return;
     let pressedOutside = false;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!SHORTCUTS.exitFocusMode.matches(event)) return;
-      if (event.defaultPrevented || event.isComposing || event.repeat || hasDialogLayer()) return;
-      event.preventDefault();
-      closeRef.current();
-    };
+    const untrack = trackDismissableElement(panel, {
+      onDismiss: () => closeRef.current(),
+      onEscapeKeyDown: (event) => {
+        if (event.defaultPrevented || event.repeat || hasDialogLayer()) event.preventDefault();
+      },
+      onPointerDownOutside: (event) => event.preventDefault(),
+      onFocusOutside: (event) => event.preventDefault(),
+    });
     const onPointerDown = (event: PointerEvent) => {
       pressedOutside = openLayers().length === 0 && isOutside(event.target);
     };
@@ -57,13 +64,12 @@ export function useQueuePanelDismiss(
       }
       closeRef.current({ returnFocus: false });
     };
-    document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("click", onClick, true);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      untrack?.();
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("click", onClick, true);
     };
-  }, [active, closeRef]);
+  }, [panelRef, active, closeRef]);
 }

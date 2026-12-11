@@ -146,6 +146,8 @@ export function moveEntries(
 }
 
 export interface HeadingRun {
+  /** 見出しの開閉を覚える鍵。作品まるごとは groupId、単独のトラックは workId、ファイルはフォルダー */
+  key: string;
   /** file の連続は null */
   workId: string | null;
   /** file の連続のフォルダー（root 直下は ""）。作品のトラックは null */
@@ -158,6 +160,11 @@ export function folderOf(path: WorkspacePath): string {
   return slash < 0 ? "" : path.slice(0, slash);
 }
 
+function headingKeyOf(entry: QueueEntry): string {
+  if (entry.kind === "file") return `folder:${folderOf(entry.path)}`;
+  return entry.whole ? `whole:${entry.whole.groupId}` : `work:${entry.workId}`;
+}
+
 /** 一覧の見出しの単位。同じ作品のトラック（または同じフォルダーのファイル）が続くところを1つにまとめる */
 export function headingRuns(entries: readonly QueueEntry[]): HeadingRun[] {
   const runs: HeadingRun[] = [];
@@ -166,9 +173,20 @@ export function headingRuns(entries: readonly QueueEntry[]): HeadingRun[] {
     const folder = entry.kind === "file" ? folderOf(entry.path) : null;
     const last = runs[runs.length - 1];
     if (last && last.workId === workId && last.folder === folder) last.entryIds.push(entry.id);
-    else runs.push({ workId, folder, entryIds: [entry.id] });
+    else runs.push({ key: headingKeyOf(entry), workId, folder, entryIds: [entry.id] });
   }
   return runs;
+}
+
+/** キューにあるまとまりの鍵だけを残す */
+export function pruneHeadingKeys(
+  keys: ReadonlySet<string>,
+  entries: readonly QueueEntry[],
+): ReadonlySet<string> {
+  if (keys.size === 0) return keys;
+  const live = new Set(headingRuns(entries).map((run) => run.key));
+  const kept = new Set([...keys].filter((key) => live.has(key)));
+  return kept.size === keys.size ? keys : kept;
 }
 
 /**

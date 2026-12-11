@@ -47,6 +47,7 @@ export default function FocusMiniControls({
   return (
     <div
       className={cn("mle-focus__minicontrols", idle && "is-idle")}
+      data-queue-keep-open=""
       aria-hidden={idle}
       inert={idle}
     >

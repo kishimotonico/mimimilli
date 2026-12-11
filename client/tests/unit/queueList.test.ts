@@ -10,7 +10,7 @@ import { fileEntry, singleEntry, wholeEntries } from "../helpers/playQueueFixtur
 const entries = [
   ...wholeEntries(1, 2),
   singleEntry(2, 0),
-  ...wholeEntries(1, 3).slice(2),
+  ...wholeEntries(1, 3, "g1b").slice(2),
   fileEntry("a"),
   fileEntry("b"),
 ];
@@ -18,7 +18,7 @@ const entries = [
 const shape = (items: QueueListItem[]) =>
   items.map((item) =>
     item.kind === "heading"
-      ? `H:${item.key}${item.open ? "" : "-"}${item.current ? `@${item.current.id}` : ""}${item.allPlayed ? "!" : ""}`
+      ? `H:${item.first.id}${item.open ? "" : "-"}${item.current ? `@${item.current.id}` : ""}${item.allPlayed ? "!" : ""}`
       : `${item.entry.id}:${item.ordinal}:${item.position}`,
   );
 
@@ -39,7 +39,7 @@ describe("キューの一覧", () => {
   });
 
   it("閉じた見出しは行を出さず、現在の行を含めば見出しが現在の項目を持つ", () => {
-    const items = buildQueueList(entries, "w1t1", new Set(["w1t0", "f-a"]));
+    const items = buildQueueList(entries, "w1t1", new Set(["whole:g1", "folder:dir"]));
     expect(shape(items)).toEqual([
       "H:w1t0-@w1t1",
       "H:s2t0",
@@ -59,9 +59,9 @@ describe("キューの一覧", () => {
 
 describe("落とした先", () => {
   const ids = (open: boolean) =>
-    buildQueueList(entries, "w1t0", open ? new Set() : new Set(["w1t0"]));
+    buildQueueList(entries, "w1t0", open ? new Set() : new Set(["whole:g1"]));
   const find = (items: QueueListItem[], key: string) =>
-    items.find((item) => (item.kind === "heading" ? `H:${item.key}` : item.entry.id) === key)!;
+    items.find((item) => (item.kind === "heading" ? `H:${item.first.id}` : item.entry.id) === key)!;
 
   it.each([
     ["行の前", true, "w1t1", "before", "w1t1"],
