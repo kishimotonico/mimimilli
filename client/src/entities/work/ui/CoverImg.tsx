@@ -45,6 +45,7 @@ export default function CoverImg({
       <img
         src={src}
         alt=""
+        draggable={false}
         loading={loading}
         width={fixedSize}
         height={fixedSize}

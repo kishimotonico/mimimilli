@@ -46,6 +46,7 @@ export default function CoverCollage({
             <img
               src={getCoverImageUrl(cover.workId, cover.version, requestWidth)}
               alt=""
+              draggable={false}
               loading="lazy"
             />
           )}
