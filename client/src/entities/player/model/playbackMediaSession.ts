@@ -1,6 +1,6 @@
 import { currentEntry } from "./queue";
 import { selectNavigation } from "./nowPlaying";
-import { durationOf, isActiveStatus, loadedSlotOf, type PlaybackState } from "./playbackMachine";
+import { durationOf, isActive, loadedOf, statusOf, type PlaybackState } from "./playbackState";
 import type { PlaybackService } from "./playbackService";
 import { playingTrackOf } from "./playerCoreProjection";
 import type { PlayingTrack } from "./playerCoreState";
@@ -36,7 +36,7 @@ function trySetActionHandler(
 function metadataKey(state: PlaybackState): string | null {
   const entry = currentEntry(state.queue);
   if (!entry) return null;
-  return `${entry.id}\u0000${loadedSlotOf(state)?.track.title ?? ""}`;
+  return `${entry.id}\u0000${loadedOf(state.phase)?.track.title ?? ""}`;
 }
 
 /** MediaSession を再生サービスの聞き手にする。戻り値で外す */
@@ -102,7 +102,7 @@ export function bindMediaSession(
 
   const updatePosition = (state: PlaybackState) => {
     const duration = durationOf(state);
-    const rate = state.settings.playbackRate;
+    const rate = service.getSettings().playbackRate;
     if (duration === null || !Number.isFinite(duration) || duration <= 0 || rate <= 0) {
       mediaSession.setPositionState();
       return;
@@ -132,20 +132,15 @@ export function bindMediaSession(
         unwatchDescription = workId && watchDescription ? watchDescription(workId, refresh) : null;
       }
     }
-    if (previous === null || state.status !== previous.status) {
+    const statusChanged = previous === null || statusOf(state.phase) !== statusOf(previous.phase);
+    if (statusChanged) {
       mediaSession.playbackState =
-        state.queue.cursorId === null
-          ? "none"
-          : isActiveStatus(state.status)
-            ? "playing"
-            : "paused";
+        state.queue.cursorId === null ? "none" : isActive(state.phase) ? "playing" : "paused";
     }
     const expected = previous?.positionSec ?? 0;
     if (
       previous === null ||
-      state.status !== previous.status ||
-      state.slot !== previous.slot ||
-      state.settings.playbackRate !== previous.settings.playbackRate ||
+      state.phase !== previous.phase ||
       Math.abs(state.positionSec - expected) > POSITION_JUMP_SEC
     ) {
       updatePosition(state);
@@ -154,8 +149,12 @@ export function bindMediaSession(
 
   apply(service.getState(), null);
   const unsubscribe = service.subscribe((state, previous) => apply(state, previous));
+  const unsubscribeSettings = service.subscribeSettings((settings, previous) => {
+    if (settings.playbackRate !== previous.playbackRate) updatePosition(service.getState());
+  });
   return () => {
     unsubscribe();
+    unsubscribeSettings();
     unwatchDescription?.();
     for (const action of ACTIONS) trySetActionHandler(mediaSession, action, null);
     mediaSession.metadata = null;

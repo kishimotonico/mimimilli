@@ -16,7 +16,10 @@ import { workDetailQueryOptions } from "../../entities/work/workDetailQueryOptio
 import { updateCachesAfterPlaybackPrepared } from "../../entities/work/model/workCacheUpdates";
 import { createAudioEngine } from "../../entities/player/model/audioEngine";
 import { audioUrlOf } from "../../entities/player/model/audioUrl";
-import { hasSamePlaybackFacts } from "../../entities/player/model/entryResolution";
+import {
+  hasSamePlaybackFacts,
+  preparedWorkOf,
+} from "../../entities/player/model/preparationLedger";
 import { bindMediaSession } from "../../entities/player/model/playbackMediaSession";
 import { createPlaybackRecorder } from "../../entities/player/model/playbackRecorder";
 import {
@@ -67,10 +70,10 @@ function watchWorkChanges(service: PlaybackService, queryClient: QueryClient): (
     const [root, workId] = event.query.queryKey;
     if (event.query.queryKey.length !== 2 || root !== WORK_QUERY_KEYS.allDetails()[0]) return;
     if (typeof workId !== "string") return;
-    const preparation = service.getState().preparations[workId];
+    const prepared = preparedWorkOf(service.getState().preparations, workId);
     const work = event.query.state.data as Work | undefined;
-    if (preparation?.status !== "ready" || !work) return;
-    if (!hasSamePlaybackFacts(preparation.work, work)) service.workChanged(workId);
+    if (!prepared || !work) return;
+    if (!hasSamePlaybackFacts(prepared, work)) service.workChanged(workId);
   });
 }
 

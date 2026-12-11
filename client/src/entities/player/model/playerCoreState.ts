@@ -1,7 +1,7 @@
-import type { PlaybackError, PlaybackStatus } from "./playbackMachine";
+import type { PlaybackError, PlaybackStatus } from "./playbackState";
 import type { RepeatMode } from "./queue";
 
-export type { PlaybackStatus } from "./playbackMachine";
+export type { PlaybackStatus } from "./playbackState";
 
 export interface AbRepeatRange {
   a: number | null;

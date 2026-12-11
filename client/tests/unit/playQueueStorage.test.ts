@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { durationOf, type PlaybackEvent } from "../../src/entities/player/model/playbackMachine";
+import type { PlaybackEvent } from "../../src/entities/player/model/playbackMachine";
+import { durationOf, statusOf } from "../../src/entities/player/model/playbackState";
 import {
   PLAY_QUEUE_LIST_KEY,
   PLAY_QUEUE_POSITION_KEY,
@@ -201,7 +202,7 @@ describe("persistPlayQueueOnChange", () => {
     engine().callbacks.onEnded();
     service.next();
     engine().callbacks.onEnded();
-    expect(service.getState().status).toBe("ended");
+    expect(statusOf(service.getState().phase)).toBe("ended");
     expect(JSON.parse(storage.data.get(PLAY_QUEUE_POSITION_KEY)!)).toMatchObject({
       cursorId: service.getState().queue.cursorId,
       positionSec: 0,
@@ -219,11 +220,11 @@ describe("復元", () => {
     const events: PlaybackEvent[] = [];
     service.subscribeEvents((event) => events.push(event));
     service.restore(queue, 12);
-    expect(service.getState()).toMatchObject({ status: "paused", positionSec: 12 });
+    expect(service.getState()).toMatchObject({ phase: { kind: "parked" }, positionSec: 12 });
     expect(service.getState().queue.cursorId).toBe("w1t1");
     expect(prepareWork.mock.calls).toEqual([["work-1"]]);
     await settle();
-    expect(service.getState()).toMatchObject({ status: "paused", positionSec: 12 });
+    expect(service.getState()).toMatchObject({ phase: { kind: "parked" }, positionSec: 12 });
     expect(durationOf(service.getState())).toBe(10);
     expect(events.map((event) => event.type)).toEqual(["queueChanged"]);
     expect(() => playback.engine()).toThrow();
@@ -234,7 +235,7 @@ describe("復元", () => {
     const { service, prepareWork } = playback;
     service.restore(queue, 12);
     await settle();
-    expect(service.getState()).toMatchObject({ status: "paused", positionSec: 12 });
+    expect(service.getState()).toMatchObject({ phase: { kind: "parked" }, positionSec: 12 });
     expect(durationOf(service.getState())).toBeNull();
     prepareWork.mockImplementation(() => Promise.resolve(queueWork(1, 2)));
     service.play();

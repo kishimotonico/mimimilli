@@ -14,12 +14,7 @@ import { SHORTCUTS } from "../../../../shared/lib/shortcuts";
 import { I } from "../../../../shared/ui/Icon";
 import WithTooltip from "../../../../shared/ui/tooltip/WithTooltip";
 import { useMotionVariants } from "../../../../shared/ui/useMotionVariants";
-import {
-  queueEntryView,
-  remainingSummary,
-  workFactsOf,
-  type QueueEntryView,
-} from "../../model/queueEntryView";
+import { queueEntryView, remainingSummary, type QueueEntryView } from "../../model/queueEntryView";
 import { buildQueueList } from "../../model/queueList";
 import { queueCollapsedAtom, queuePanelAtom, useQueuePanelControls } from "../../model/queuePanel";
 import { useCachedWorks } from "../../model/useCachedWorks";
@@ -54,7 +49,7 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
   const playback = usePlaybackService();
   const { close } = useQueuePanelControls();
   const [collapsed, setCollapsed] = useAtom(queueCollapsedAtom);
-  const { entries, cursorId, preparations } = queue;
+  const { entries, cursorId, playability } = queue;
 
   const workIds = useMemo(
     () => [...new Set(entries.flatMap((entry) => (entry.kind === "track" ? [entry.workId] : [])))],
@@ -64,11 +59,11 @@ function QueuePanelContent({ focusCurrent }: { focusCurrent: boolean }) {
   const views = useMemo(() => {
     const map = new Map<EntryId, QueueEntryView>();
     for (const entry of entries) {
-      const facts = entry.kind === "track" ? workFactsOf(entry.workId, works, preparations) : null;
-      map.set(entry.id, queueEntryView(entry, facts, preparations));
+      const cached = entry.kind === "track" ? (works.get(entry.workId) ?? null) : null;
+      map.set(entry.id, queueEntryView(entry, cached, playability.get(entry.id) ?? null));
     }
     return map;
-  }, [entries, works, preparations]);
+  }, [entries, works, playability]);
   const items = useMemo(
     () => buildQueueList(entries, cursorId, collapsed),
     [entries, cursorId, collapsed],

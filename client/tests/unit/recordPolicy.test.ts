@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { resolveEntry, type LoadedTrack } from "../../src/entities/player/model/entryResolution";
 import {
-  initialPlaybackState,
   transition,
   type PlaybackEvent,
   type PlaybackInput,
 } from "../../src/entities/player/model/playbackMachine";
+import { initialPlaybackState } from "../../src/entities/player/model/playbackState";
 import type { QueueEntry } from "../../src/entities/player/model/queue";
 import { recordWrites } from "../../src/entities/player/model/recordPolicy";
 import {

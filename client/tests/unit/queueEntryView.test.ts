@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   queueEntryView,
   remainingSummary,
-  workFactsOf,
   type QueueEntryView,
 } from "../../src/features/player/model/queueEntryView";
-import type { Preparations } from "../../src/entities/player/model/entryResolution";
+import { entryPlayability } from "../../src/entities/player/model/playerQueueProjection";
+import type { Preparations } from "../../src/entities/player/model/preparationLedger";
 import { fileEntry, queueWork, singleEntry } from "../helpers/playQueueFixtures";
 
 const work = queueWork(1, 3);
@@ -24,17 +24,20 @@ describe("キューの行の表示", () => {
     const ready: Preparations = { [work.id]: { status: "ready", work } };
     const entry = singleEntry(1, 1);
 
-    const cached = workFactsOf(work.id, new Map([[work.id, renamed]]), ready);
-    expect(queueEntryView(entry, cached, ready)).toEqual({
+    const playability = entryPlayability(entry, ready);
+    expect(queueEntryView(entry, renamed, playability)).toEqual({
       title: "新-w1-t1",
       number: 2,
       durationSec: 10,
       unplayable: null,
     });
-    expect(queueEntryView(entry, workFactsOf(work.id, new Map(), ready), ready).title).toBe(
-      "w1-t1",
-    );
-    expect(queueEntryView(entry, workFactsOf(work.id, new Map(), {}), {})).toEqual({
+    expect(queueEntryView(entry, null, playability)).toEqual({
+      title: "w1-t1",
+      number: 2,
+      durationSec: 10,
+      unplayable: null,
+    });
+    expect(queueEntryView(entry, null, entryPlayability(entry, {}))).toEqual({
       title: "w1-t1",
       number: null,
       durationSec: null,
@@ -45,14 +48,19 @@ describe("キューの行の表示", () => {
   it("再生できない理由を、作品が無いときとトラックが無いときで分ける", () => {
     for (const cause of ["notFound", "missing", "error"] as const) {
       const unavailable: Preparations = { [work.id]: { status: "unavailable", cause } };
-      expect(queueEntryView(singleEntry(1, 0), null, unavailable).unplayable).toBe(cause);
+      const entry = singleEntry(1, 0);
+      expect(queueEntryView(entry, null, entryPlayability(entry, unavailable)).unplayable).toBe(
+        cause,
+      );
     }
 
     const ready: Preparations = { [work.id]: { status: "ready", work } };
     const missing = { ...singleEntry(1, 0), trackId: "00000000-0000-4000-8000-000000000000" };
-    expect(queueEntryView(missing, work, ready).unplayable).toBe("missingTrack");
+    expect(queueEntryView(missing, work, entryPlayability(missing, ready)).unplayable).toBe(
+      "missingTrack",
+    );
 
-    expect(queueEntryView(fileEntry("a"), null, {}).unplayable).toBeNull();
+    expect(queueEntryView(fileEntry("a"), null, null).unplayable).toBeNull();
   });
 
   it("残りの長さは、1つでも分からない行があれば出さない", () => {

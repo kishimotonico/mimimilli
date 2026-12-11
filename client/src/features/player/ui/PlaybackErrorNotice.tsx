@@ -1,6 +1,6 @@
 // 再生エラーの通知（文言・再試行・閉じる）。
 
-import type { PlaybackError } from "../../../entities/player/model/playbackMachine";
+import type { PlaybackError } from "../../../entities/player/model/playbackState";
 import { formatPlaybackError } from "./formatPlaybackError";
 import { I } from "../../../shared/ui/Icon";
 import WithTooltip from "../../../shared/ui/tooltip/WithTooltip";

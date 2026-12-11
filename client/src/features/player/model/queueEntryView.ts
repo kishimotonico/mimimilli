@@ -1,15 +1,10 @@
 import type { Work } from "@mimimilli/shared";
 import {
-  resolveEntry,
-  type Preparations,
-  type UnavailableCause,
-} from "../../../entities/player/model/entryResolution";
+  trackFactsIn,
+  type EntryPlayability,
+  type UnplayableReason,
+} from "../../../entities/player/model/playerQueueProjection";
 import type { QueueEntry } from "../../../entities/player/model/queue";
-
-/** 一覧の表示に使う作品の事実。詳細キャッシュに無ければ再生準備の結果を使う */
-export type QueueWorkFacts = Pick<Work, "id" | "variants"> & Partial<Pick<Work, "title" | "cover">>;
-
-export type UnplayableReason = UnavailableCause | "missingTrack";
 
 export interface QueueEntryView {
   title: string;
@@ -19,40 +14,20 @@ export interface QueueEntryView {
   unplayable: UnplayableReason | null;
 }
 
-export function workFactsOf(
-  workId: string,
-  cached: ReadonlyMap<string, Work>,
-  preparations: Preparations,
-): QueueWorkFacts | null {
-  const work = cached.get(workId);
-  if (work) return work;
-  const preparation = preparations[workId];
-  return preparation?.status === "ready" ? preparation.work : null;
-}
-
+/** 題・番号・長さは詳細キャッシュを先に、無ければ準備の結果を、どちらも無ければ label を使う */
 export function queueEntryView(
   entry: QueueEntry,
-  facts: QueueWorkFacts | null,
-  preparations: Preparations,
+  cached: Pick<Work, "variants"> | null,
+  playability: EntryPlayability | null,
 ): QueueEntryView {
   if (entry.kind === "file") {
     return { title: entry.label.title, number: null, durationSec: null, unplayable: null };
   }
-  const resolution = resolveEntry(entry, preparations);
-  const preparation = preparations[entry.workId];
-  const unplayable: UnplayableReason | null =
-    resolution.kind !== "unplayable"
-      ? null
-      : preparation?.status === "unavailable"
-        ? preparation.cause
-        : "missingTrack";
-  for (const variant of facts?.variants ?? []) {
-    const index = variant.tracks.findIndex((track) => track.id === entry.trackId);
-    if (index < 0) continue;
-    const track = variant.tracks[index]!;
-    return { title: track.title, number: index + 1, durationSec: track.durationSec, unplayable };
-  }
-  return { title: entry.label.title, number: null, durationSec: null, unplayable };
+  const unplayable = playability?.unplayable ?? null;
+  const facts = cached ? trackFactsIn(cached, entry.trackId) : (playability?.track ?? null);
+  return facts
+    ? { title: facts.title, number: facts.number, durationSec: facts.durationSec, unplayable }
+    : { title: entry.label.title, number: null, durationSec: null, unplayable };
 }
 
 export const UNPLAYABLE_TEXT: Record<UnplayableReason, string> = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PLAYBACK_SETTINGS } from "../../src/entities/player/model/playbackMachine";
+import { DEFAULT_PLAYBACK_SETTINGS } from "../../src/entities/player/model/playbackSettings";
 import {
   PLAYER_PLAYBACK_PREFS_KEY,
   loadPlayerPlaybackPrefs,

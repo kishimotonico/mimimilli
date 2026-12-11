@@ -2,16 +2,18 @@ import type { Work, WorkspacePath } from "@mimimilli/shared";
 import type { AudioEngine, AudioEngineCallbacks } from "./audioEngine";
 import type { LoadedTrack } from "./entryResolution";
 import {
-  initialPlaybackState,
-  loadedSlotOf,
   transition,
   type EngineCommand,
   type PlaybackCommand,
   type PlaybackEvent,
   type PlaybackInput,
-  type PlaybackSettings,
-  type PlaybackState,
 } from "./playbackMachine";
+import {
+  createPlaybackSettingsStore,
+  type PlaybackSettings,
+  type PlaybackSettingsListener,
+} from "./playbackSettings";
+import { initialPlaybackState, loadedOf, type PlaybackState } from "./playbackState";
 import { createPlayRequestGuard } from "./playRequestGuard";
 import {
   planFiles,
@@ -40,6 +42,7 @@ export interface PlaybackServiceDeps {
   /** 準備の失敗を、作品が無い（灰色で残す）か通信エラー（止めて再試行を待つ）かに分ける */
   classifyPrepareError: (error: unknown) => { reason: "unavailable" | "network"; message: string };
   newId: () => string;
+  /** 起動時の音量・速度・左右の入れ替え */
   settings: PlaybackSettings;
   /** 位置を続きからとして書く間隔 */
   tickIntervalMs: number;
@@ -69,6 +72,9 @@ export interface PlaybackService {
   getState: () => PlaybackState;
   subscribe: (listener: PlaybackStateListener) => () => void;
   subscribeEvents: (listener: PlaybackEventListener) => () => void;
+  getSettings: () => PlaybackSettings;
+  /** 音量・速度・左右の入れ替えの変更を聞く。再生の状態とは別に流れる */
+  subscribeSettings: (listener: PlaybackSettingsListener) => () => void;
   /** 作品のトラック・構成が変わった。その作品の準備の結果を捨てる */
   workChanged: (workId: string) => void;
   /** 準備を済ませ、作品まるごとでキューを置き換えて鳴らす。準備に失敗したら reject する */
@@ -131,7 +137,8 @@ function reportFailure(error: unknown) {
 }
 
 export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackService {
-  let state = initialPlaybackState(deps.settings);
+  let state = initialPlaybackState();
+  const settings = createPlaybackSettingsStore(deps.settings, guarded);
   const stateListeners = new Set<PlaybackStateListener>();
   const eventListeners = new Set<PlaybackEventListener>();
   const drains = new Set<() => Promise<void>>();
@@ -156,11 +163,18 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
         onEnded: () => dispatch({ type: "audioEnded" }),
         onError: (error) => dispatch({ type: "audioFailed", error }),
       },
-      state.settings,
+      settings.get(),
     );
     engine = created;
     return created;
   }
+
+  settings.subscribe((next, previous) => {
+    if (!engine) return;
+    if (next.volume !== previous.volume) engine.setVolume(next.volume);
+    if (next.playbackRate !== previous.playbackRate) engine.setPlaybackRate(next.playbackRate);
+    if (next.channelSwap !== previous.channelSwap) engine.setChannelSwap(next.channelSwap);
+  });
 
   function load(command: Extract<EngineCommand, { type: "load" }>) {
     const target = ensureEngine();
@@ -172,7 +186,7 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     }
     loadCleanup?.();
     loadCleanup = target.load(deps.audioUrlOf(command.track), {
-      playbackRate: command.playbackRate,
+      playbackRate: settings.get().playbackRate,
       pendingSeekSec: command.audioSec > 0 ? command.audioSec : undefined,
       autoplay: command.autoplay,
     });
@@ -203,17 +217,11 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
         return engine?.pause();
       case "seek":
         return engine?.seek(command.audioSec);
-      case "setVolume":
-        return engine?.setVolume(command.volume);
-      case "setPlaybackRate":
-        return engine?.setPlaybackRate(command.playbackRate);
-      case "setChannelSwap":
-        return engine?.setChannelSwap(command.enabled);
     }
   }
 
   function updateTicker() {
-    const playing = state.status === "playing";
+    const playing = state.phase.kind === "playing";
     if (playing && tickTimer === null) {
       tickTimer = setInterval(() => dispatch({ type: "tick" }), deps.tickIntervalMs);
     } else if (!playing && tickTimer !== null) {
@@ -258,8 +266,12 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
     draining = false;
   }
 
+  function updateSettings(patch: Partial<PlaybackSettings>) {
+    if (!destroyed) settings.update(patch);
+  }
+
   function syncPosition() {
-    if (!engine || !loadedSlotOf(state)) return;
+    if (!engine || !loadedOf(state.phase)) return;
     dispatch({ type: "audioTimeChanged", audioSec: engine.getCurrentTime() });
   }
 
@@ -343,6 +355,8 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       eventListeners.add(listener);
       return () => eventListeners.delete(listener);
     },
+    getSettings: settings.get,
+    subscribeSettings: settings.subscribe,
     workChanged: (workId) => dispatch({ type: "workChanged", workId }),
     playWork,
     async playTrackRow(work, trackId) {
@@ -427,9 +441,9 @@ export function createPlaybackService(deps: PlaybackServiceDeps): PlaybackServic
       syncPosition();
       dispatch({ type: "seek", positionSec: state.positionSec + deltaSec });
     },
-    setVolume: (volume) => dispatch({ type: "setVolume", volume }),
-    setPlaybackRate: (playbackRate) => dispatch({ type: "setPlaybackRate", playbackRate }),
-    setChannelSwap: (enabled) => dispatch({ type: "setChannelSwap", enabled }),
+    setVolume: (volume) => updateSettings({ volume }),
+    setPlaybackRate: (playbackRate) => updateSettings({ playbackRate }),
+    setChannelSwap: (channelSwap) => updateSettings({ channelSwap }),
     setRepeat: (repeat) => dispatch({ type: "setRepeat", repeat }),
     setAbPoint(point, positionSec) {
       if (positionSec === undefined) syncPosition();

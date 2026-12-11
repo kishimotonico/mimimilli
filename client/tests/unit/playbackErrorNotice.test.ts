@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { expectTooltip, TooltipHostWrapper } from "../helpers/tooltip";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { PlaybackError } from "../../src/entities/player/model/playbackMachine";
+import type { PlaybackError } from "../../src/entities/player/model/playbackState";
 import PlaybackErrorNotice from "../../src/features/player/ui/PlaybackErrorNotice";
 
 const playbackError: PlaybackError = {

@@ -1,6 +1,6 @@
 import type { Work } from "@mimimilli/shared";
 import { getCircleName } from "../../work/model";
-import { hasNextEntry, type PlaybackState } from "./playbackMachine";
+import { hasNextEntry, type PlaybackState } from "./playbackState";
 import type { PlayingTrack } from "./playerCoreState";
 
 /** キューに項目があればいつも前へ移れる。次へは、鳴らせる項目が後ろにあるときだけ */

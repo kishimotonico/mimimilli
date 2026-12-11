@@ -5,7 +5,7 @@ import type {
   AudioEngine,
   AudioEngineCallbacks,
 } from "../../src/entities/player/model/audioEngine";
-import { DEFAULT_PLAYBACK_SETTINGS } from "../../src/entities/player/model/playbackMachine";
+import { DEFAULT_PLAYBACK_SETTINGS } from "../../src/entities/player/model/playbackSettings";
 import { PlaybackServiceProvider } from "../../src/entities/player/model/PlaybackServiceProvider";
 import {
   createPlaybackService,

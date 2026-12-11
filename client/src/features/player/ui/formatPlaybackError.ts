@@ -1,6 +1,6 @@
 // 再生エラーの表示用フォーマット。PlaybackErrorNotice が使う。
 
-import type { PlaybackError } from "../../../entities/player/model/playbackMachine";
+import type { PlaybackError } from "../../../entities/player/model/playbackState";
 
 interface FormattedPlaybackError {
   label: string;

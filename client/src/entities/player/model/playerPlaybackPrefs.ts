@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_PLAYBACK_SETTINGS, type PlaybackSettings } from "./playbackMachine";
+import { DEFAULT_PLAYBACK_SETTINGS, type PlaybackSettings } from "./playbackSettings";
 import type { PlaybackService } from "./playbackService";
 
 export const PLAYER_PLAYBACK_PREFS_KEY = "mimimilli:playerPlaybackPrefs";
@@ -37,7 +37,5 @@ export function persistPlaybackPrefsOnChange(
   service: PlaybackService,
   storage: PlayerPlaybackStorage = localStorage,
 ): () => void {
-  return service.subscribe((state, previous) => {
-    if (state.settings !== previous.settings) savePlayerPlaybackPrefs(state.settings, storage);
-  });
+  return service.subscribeSettings((settings) => savePlayerPlaybackPrefs(settings, storage));
 }

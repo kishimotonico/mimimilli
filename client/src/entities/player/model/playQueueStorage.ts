@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { workspacePathSchema } from "@mimimilli/shared";
 import type { PlaybackService } from "./playbackService";
+import { statusOf } from "./playbackState";
 import type { Queue, QueueEntry } from "./queue";
 
 export const PLAY_QUEUE_LIST_KEY = "mimimilli:playQueueList";
@@ -116,11 +117,11 @@ export function persistPlayQueueOnChange(
   function writePosition() {
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    const { queue, positionSec, status } = service.getState();
+    const { queue, positionSec, phase } = service.getState();
     lastWrittenAt = now();
     savePlayQueuePosition(
       queue.cursorId,
-      status === "ended" ? 0 : positionSec,
+      statusOf(phase) === "ended" ? 0 : positionSec,
       lastWrittenAt,
       storage,
     );
@@ -142,10 +143,11 @@ export function persistPlayQueueOnChange(
       savePlayQueueList(state.queue, storage);
     }
     const moved = state.queue.cursorId !== previous.queue.cursorId;
-    const stoppedPlaying = previous.status === "playing" && state.status !== "playing";
+    const playing = state.phase.kind === "playing";
+    const stoppedPlaying = previous.phase.kind === "playing" && !playing;
     if (moved || stoppedPlaying) return writePosition();
     if (state.positionSec === previous.positionSec) return;
-    if (state.status !== "playing") return writePosition();
+    if (!playing) return writePosition();
     const wait = POSITION_WRITE_INTERVAL_MS - (now() - lastWrittenAt);
     if (wait <= 0) return writePosition();
     timer ??= setTimeout(writePosition, wait);

@@ -1,22 +1,24 @@
 import { resolveEntry } from "./entryResolution";
 import { selectNavigation } from "./nowPlaying";
+import type { PlaybackSettings } from "./playbackSettings";
 import {
+  NO_AB,
+  errorOf,
   isActiveStatus,
-  loadedSlotOf,
+  loadedOf,
   nextEntry,
+  statusOf,
   type PlaybackError,
   type PlaybackState,
-} from "./playbackMachine";
+} from "./playbackState";
 import type { PlayerCoreState, PlayingTrack } from "./playerCoreState";
 import { currentEntry } from "./queue";
-
-const NO_AB = { a: null, b: null };
 
 export function playingTrackOf(state: PlaybackState): PlayingTrack | null {
   const entry = currentEntry(state.queue);
   if (!entry) return null;
-  const loaded = loadedSlotOf(state);
-  const resolved = resolveEntry(entry, state.preparations);
+  const loaded = loadedOf(state.phase);
+  const resolved = resolveEntry(entry, state.preparations.works);
   const track =
     loaded?.track.entry.id === entry.id
       ? loaded.track
@@ -76,32 +78,35 @@ function samePlaybackError(a: PlaybackError | null, b: PlaybackError | null): bo
 }
 
 /**
- * 再生サービスの状態を、表示の atom へ写す形にする。前回と同じ意味なら previous をそのまま返し、
+ * 再生サービスの状態と設定を、表示の atom へ写す形にする。前回と同じ意味なら previous をそのまま返し、
  * 位置だけの更新で購読者を描き直さない。詳細キャッシュには依らない
  */
 export function projectPlayerCore(
   state: PlaybackState,
+  settings: PlaybackSettings,
   previous: PlayerCoreState,
 ): PlayerCoreState {
   const currentTrack = playingTrackOf(state);
   const isFilePlayback = currentEntry(state.queue)?.kind === "file";
-  const ab = loadedSlotOf(state)?.abRepeat ?? NO_AB;
+  const ab = loadedOf(state.phase)?.abRepeat ?? NO_AB;
+  const status = statusOf(state.phase);
+  const error = errorOf(state.phase);
   const next: PlayerCoreState = {
-    isPlaying: isActiveStatus(state.status),
-    status: state.status,
+    isPlaying: isActiveStatus(status),
+    status,
     isFilePlayback,
     currentTrack: samePlayingTrack(previous.currentTrack, currentTrack)
       ? previous.currentTrack
       : currentTrack,
     nextWorkId: nextWorkIdOf(state),
-    volume: state.settings.volume,
+    volume: settings.volume,
     repeat: state.queue.repeat,
-    playbackRate: state.settings.playbackRate,
-    channelSwap: state.settings.channelSwap,
+    playbackRate: settings.playbackRate,
+    channelSwap: settings.channelSwap,
     abRepeat: ab.a === previous.abRepeat.a && ab.b === previous.abRepeat.b ? previous.abRepeat : ab,
-    playbackError: samePlaybackError(previous.playbackError, state.error)
+    playbackError: samePlaybackError(previous.playbackError, error)
       ? previous.playbackError
-      : state.error,
+      : error,
   };
   const keys = Object.keys(next) as (keyof PlayerCoreState)[];
   return keys.every((key) => Object.is(next[key], previous[key])) ? previous : next;

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Work } from "@mimimilli/shared";
 import { ApiRequestError } from "../../src/shared/api/http";
-import type { PlaybackEvent, PlaybackState } from "../../src/entities/player/model/playbackMachine";
+import type { PlaybackEvent } from "../../src/entities/player/model/playbackMachine";
+import type { PlaybackState } from "../../src/entities/player/model/playbackState";
 import { createPlaybackRecorder } from "../../src/entities/player/model/playbackRecorder";
 import { currentEntry } from "../../src/entities/player/model/queue";
 import type { RecordWrite } from "../../src/entities/player/model/recordPolicy";
@@ -71,7 +72,7 @@ describe("再生サービス: 先回りの準備", () => {
     await startPlayback(playback, [queueWork(1, 1), queueWork(2, 1)]);
     await enqueueWork(playback, queueWork(2, 1));
     await settle();
-    expect(playback.service.getState().preparations["work-2"]?.status).toBe("ready");
+    expect(playback.service.getState().preparations.works["work-2"]?.status).toBe("ready");
 
     playback.service.workChanged("work-2");
 
@@ -266,13 +267,13 @@ describe("再生サービス: 入力の列", () => {
     service.subscribe(() => {
       if (adjusted) return;
       adjusted = true;
-      service.setVolume(10);
+      service.setRepeat("queue");
     });
     service.subscribe((state, previous) => seen.push([state, previous]));
 
     service.playFiles(files, 0);
 
-    expect(seen.map(([state]) => state.settings.volume)).toEqual([75, 10]);
+    expect(seen.map(([state]) => state.queue.repeat)).toEqual(["off", "queue"]);
     expect(seen[1]![1]).toBe(seen[0]![0]);
   });
 
@@ -286,21 +287,42 @@ describe("再生サービス: 入力の列", () => {
     service.subscribe(() => {
       if (adjusted) return;
       adjusted = true;
-      service.setVolume(10);
+      service.setRepeat("queue");
       throw new Error("listener");
     });
     service.subscribeEvents((event) => events.push(event.type));
 
     service.playFiles(files, 0);
-    vi.mocked(playback.engine().setVolume).mockImplementation(() => {
+    vi.mocked(playback.engine().seek).mockImplementation(() => {
       throw new Error("engine");
     });
-    service.setVolume(20);
-    service.setVolume(30);
+    service.seek(20);
+    service.seek(30);
 
     expect(events).toContain("entered");
-    expect(service.getState().settings.volume).toBe(30);
+    expect(service.getState().queue.repeat).toBe("queue");
+    expect(service.getState().positionSec).toBe(30);
     expect(reportError).toHaveBeenCalledTimes(3);
+  });
+
+  it("音量・速度・左右の入れ替えは engine と設定の聞き手へ届き、再生の状態は変えない", () => {
+    const playback = createTestPlaybackService();
+    const { service } = playback;
+    service.playFiles(files, 0);
+    const state = service.getState();
+    const seen: number[] = [];
+    service.subscribeSettings((settings) => seen.push(settings.volume));
+
+    service.setVolume(150);
+    service.setVolume(100);
+    service.setPlaybackRate(1.5);
+    service.setChannelSwap(true);
+
+    expect(seen).toEqual([100, 100, 100]);
+    expect(playback.engine().setVolume).toHaveBeenCalledExactlyOnceWith(100);
+    expect(playback.engine().setPlaybackRate).toHaveBeenCalledWith(1.5);
+    expect(playback.engine().setChannelSwap).toHaveBeenCalledWith(true);
+    expect(service.getState()).toBe(state);
   });
 
   it("鳴らしている間だけ、5秒ごとに続きからの出来事を出す", async () => {
